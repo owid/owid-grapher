@@ -68,6 +68,7 @@
         "query": "tsx --tsconfig tsconfig.tsx.json devTools/db-ai-helpers/query.ts",
         "regenerateGdocMarkdown": "tsx --tsconfig tsconfig.tsx.json devTools/regenerateGdocMarkdown.ts",
         "refreshGdocComponentPreviews": "tsx --tsconfig tsconfig.tsx.json devTools/gdocs/refreshComponentPreviews.ts",
+        "gdocMigration": "tsx --tsconfig tsconfig.tsx.json devTools/gdocMigrations/cli.ts",
         "addIncomingForeignKeys": "tsx --tsconfig tsconfig.tsx.json devTools/db-ai-helpers/addIncomingForeignKeys.ts",
         "compareArchiveR2WithDb": "tsx --tsconfig tsconfig.tsx.json devTools/compareArchiveR2WithDb.ts",
         "checkChartConfigsAgainstSchema": "tsx --tsconfig tsconfig.tsx.json devTools/schema/checkChartConfigsAgainstSchema.ts"

@@ -1,0 +1,24 @@
+{
+    "extends": "../tsconfigs/tsconfig.base.json",
+    "compilerOptions": {
+        "outDir": "../../itsJustJavascript/devTools/gdocMigrations",
+        "rootDir": "."
+    },
+    "references": [
+        {
+            "path": "../../db"
+        },
+        {
+            "path": "../../settings"
+        },
+        {
+            "path": "../../packages/@ourworldindata/types"
+        },
+        {
+            "path": "../../packages/@ourworldindata/utils"
+        },
+        {
+            "path": "../../packages/@ourworldindata/gdoc-pipeline"
+        }
+    ]
+}

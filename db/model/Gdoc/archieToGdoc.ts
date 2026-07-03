@@ -13,10 +13,13 @@ import {
     type TextRange,
 } from "./archieMlFormatting.js"
 
-interface TextFragment {
+export interface TextFragment {
     text: string
     style: docs_v1.Schema$TextStyle
 }
+
+export const TEXT_STYLE_FIELDS =
+    "bold,italic,underline,strikethrough,baselineOffset,link"
 
 interface Line {
     fragments: TextFragment[]
@@ -30,8 +33,6 @@ const defaultStyle: docs_v1.Schema$TextStyle = {
     baselineOffset: "NONE",
     link: undefined,
 }
-const FRAGMENT_STYLE_FIELDS =
-    "bold,italic,underline,strikethrough,baselineOffset,link"
 
 // Every written line gets these explicitly, so nothing is inherited from the
 // paragraph Google keeps after the old content is deleted (a leftover heading
@@ -176,6 +177,20 @@ function* convertCheerioNodesToTextFragments(
     }
 }
 
+export function getDefaultTextStyle(): docs_v1.Schema$TextStyle {
+    return mergeStyleStack([])
+}
+
+/**
+ * Converts a single line of ArchieML text (which may contain span HTML such
+ * as <b>, <i>, <a href>) into styled text fragments for insertion into a
+ * Google Doc.
+ */
+export function htmlLineToTextFragments(line: string): TextFragment[] {
+    const $ = cheerio.load(line, null, false)
+    return [...convertCheerioNodesToTextFragments($.root().contents(), [])]
+}
+
 // Requests for one line, in *logical* order. The whole list is reversed
 // afterwards so that every insert can target index 1; after reversal this
 // executes bottom-up: the line's paragraph is created and given its base
@@ -203,7 +218,7 @@ function* lineToRequests(
                     endIndex: fragment.text.length + 1,
                 },
                 textStyle: fragment.style,
-                fields: FRAGMENT_STYLE_FIELDS,
+                fields: TEXT_STYLE_FIELDS,
             },
         }
         yield {
@@ -459,6 +474,39 @@ export async function createGdoc(
         },
     })
     return createResp.data.id!
+}
+
+/**
+ * Creates a new Google Doc in `targetFolder` containing the given ArchieML
+ * lines, optionally sharing it (as an editor) with the given email addresses.
+ * Used to build test docs for gdoc migrations.
+ */
+export async function createGdocFromArchieMlLines(
+    title: string,
+    archieMlLines: string[],
+    targetFolder: string,
+    shareWith: string[] = []
+): Promise<string> {
+    const auth = OwidGoogleAuth.getGoogleReadWriteAuth()
+    const client = googleDocs({ version: "v1", auth })
+    const driveClient = googleDrive({ version: "v3", auth })
+
+    const documentId = await createGdoc(driveClient, title, targetFolder)
+    await client.documents.batchUpdate({
+        documentId,
+        requestBody: {
+            requests: archieMlTextToRequests(archieMlLines.join("\n")),
+        },
+    })
+    for (const emailAddress of shareWith) {
+        await driveClient.permissions.create({
+            fileId: documentId,
+            supportsAllDrives: true,
+            sendNotificationEmail: false,
+            requestBody: { type: "user", role: "writer", emailAddress },
+        })
+    }
+    return documentId
 }
 
 export async function createGdocFromTemplate(
