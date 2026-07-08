@@ -1097,7 +1097,7 @@ export class SiteBaker {
         )
         await this.stageWrite(
             `${this.bakedSiteDir}/subscribe.html`,
-            await renderSubscribePage()
+            await renderSubscribePage(knex)
         )
         await this.bakeSpecialPage(`${this.bakedSiteDir}/404.html`, () =>
             renderNotFoundPage()
