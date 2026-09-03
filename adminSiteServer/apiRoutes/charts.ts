@@ -1,5 +1,6 @@
 import * as _ from "lodash-es"
 import * as R from "remeda"
+import * as z from "zod"
 import { defaultGrapherConfig } from "@ourworldindata/grapher"
 import {
     GrapherInterface,
@@ -680,6 +681,39 @@ export const saveGrapher = async (
     }
 }
 
+async function setChartPublished(
+    knex: db.KnexReadWriteTransaction,
+    chartId: number,
+    chart: GrapherInterface,
+    published: boolean,
+    user: DbPlainUser
+): Promise<void> {
+    const patchConfig = await expectPatchConfigByChartId(knex, chartId)
+    await saveGrapher(knex, {
+        user,
+        newConfig: { ...patchConfig, isPublished: published },
+        existingConfig: chart,
+    })
+}
+
+async function setChartForceDatapage(
+    knex: db.KnexReadWriteTransaction,
+    chartId: number,
+    forceDatapage: boolean,
+    user: DbPlainUser
+): Promise<void> {
+    const now = new Date()
+    await db.knexRaw(
+        knex,
+        `-- sql
+            UPDATE charts
+            SET forceDatapage=?, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+            WHERE id = ?
+        `,
+        [forceDatapage, now, now, user.id, chartId]
+    )
+}
+
 export async function getChartsJson(
     req: Request,
     res: HandlerResponse,
@@ -1029,6 +1063,51 @@ async function replaceChartDimensions(
         await db.knexRaw(trx, `DELETE FROM chart_dimensions WHERE id IN (?)`, [
             staleIds,
         ])
+}
+
+const chartPatchBodySchema = z.object({
+    published: z.boolean().optional(),
+    forceDatapage: z.boolean().optional(),
+})
+
+export async function patchChart(
+    req: Request,
+    res: HandlerResponse,
+    trx: db.KnexReadWriteTransaction
+) {
+    const parseResult = chartPatchBodySchema.safeParse(req.body)
+    if (!parseResult.success) {
+        throw new JsonError(
+            `Invalid request: ${parseResult.error.message}`,
+            400
+        )
+    }
+    const { published, forceDatapage } = parseResult.data
+    if (published === undefined && forceDatapage === undefined) {
+        throw new JsonError(
+            "Expected published or forceDatapage in the request body",
+            400
+        )
+    }
+
+    const chartId = await expectChartId(trx, req.params.chartId)
+    const chart = await expectChartById(trx, chartId)
+    const user = res.locals.user
+
+    const forceDatapageChanged =
+        forceDatapage !== undefined &&
+        forceDatapage !== (await getForceDatapageByChartId(trx, chartId))
+    if (forceDatapageChanged)
+        await setChartForceDatapage(trx, chartId, forceDatapage, user)
+
+    const publicationChanged =
+        published !== undefined && published !== (chart.isPublished ?? false)
+    if (publicationChanged)
+        await setChartPublished(trx, chartId, chart, published, user)
+    else if (forceDatapageChanged && chart.isPublished)
+        enqueueDeployChange(user, `Updating chart ${chart.slug}`)
+
+    return { success: true }
 }
 
 /**

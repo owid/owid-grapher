@@ -1708,12 +1708,6 @@ describe("Chart addressing by config UUID", { timeout: 15000 }, () => {
         return { chartId, configId: row.configId as string }
     }
 
-    function rawFetch(path: string): Promise<Response> {
-        return fetch(env.baseUrl + path, {
-            headers: { Authorization: `Bearer ${env.apiKey}` },
-        })
-    }
-
     it("serves chart endpoints addressed by config UUID", async () => {
         const { chartId, configId } = await createTestChart()
 
@@ -1755,13 +1749,17 @@ describe("Chart addressing by config UUID", { timeout: 15000 }, () => {
     it("rejects unknown config UUIDs and malformed chart ids", async () => {
         await createTestChart()
 
-        const unknownUuid = await rawFetch(
-            `/charts/0198c0e8-0000-7000-8000-000000000000.config.json`
-        )
-        expect(unknownUuid.status).toBe(404)
+        await env.request({
+            method: "GET",
+            path: `/charts/0198c0e8-0000-7000-8000-000000000000.config.json`,
+            expectStatus: 404,
+        })
 
-        const malformed = await rawFetch(`/charts/not-a-chart-id.config.json`)
-        expect(malformed.status).toBe(400)
+        await env.request({
+            method: "GET",
+            path: `/charts/not-a-chart-id.config.json`,
+            expectStatus: 400,
+        })
     })
 })
 
@@ -1785,21 +1783,6 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
     beforeEach(async () => {
         await seedDatasetAndVariables(env)
     })
-
-    function rawRequest(arg: {
-        method: "POST" | "PUT" | "DELETE"
-        path: string
-        body?: string
-    }): Promise<Response> {
-        return fetch(env.baseUrl + arg.path, {
-            method: arg.method,
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${env.apiKey}`,
-            },
-            body: arg.body,
-        })
-    }
 
     it("reports in the chart list how far an ETL chart drifted", async () => {
         const { chartId } = await env.request({
@@ -1927,22 +1910,22 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
     })
 
     it("rejects malformed config UUIDs", async () => {
-        const response = await rawRequest({
+        await env.request({
             method: "PUT",
             path: `/charts/by-config/not-a-uuid/etlConfig`,
             body: JSON.stringify(testEtlConfig),
+            expectStatus: 400,
         })
-        expect(response.status).toBe(400)
     })
 
     it("rejects malformed catalog paths", async () => {
         const chartConfigId = uuidv7()
-        const response = await rawRequest({
+        await env.request({
             method: "PUT",
             path: `/charts/by-config/${chartConfigId}/etlConfig?catalogPath=grapher/no/indicator/part`,
             body: JSON.stringify(testEtlConfig),
+            expectStatus: 400,
         })
-        expect(response.status).toBe(400)
 
         // ...and creates no chart along the way
         const chartRow = await env
@@ -2006,15 +1989,15 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
         expect(first.success).toBe(true)
         const chartCountAfterFirst = await env.getCount(ChartsTableName)
 
-        const response = await rawRequest({
+        await env.request({
             method: "PUT",
             path: `/charts/by-config/${uuidv7()}/etlConfig?catalogPath=${sharedCatalogPath}`,
             body: JSON.stringify({
                 ...testEtlConfig,
                 slug: "another-etl-chart",
             }),
+            expectStatus: 409,
         })
-        expect(response.status).toBe(409)
 
         // The conflict is preflighted before creating or uploading a draft.
         const chartCountAfterRejection = await env.getCount(ChartsTableName)
@@ -2074,11 +2057,223 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
             error: { status: 409 },
         })
 
-        const empty = await rawRequest({
+        await env.request({
             method: "POST",
             path: "/charts?configId=",
             body: JSON.stringify(testChartConfig),
+            expectStatus: 400,
         })
-        expect(empty.status).toBe(400)
+    })
+})
+
+describe("Chart publishing", { timeout: 15000 }, () => {
+    function draftConfig(slug?: string): GrapherInterface {
+        return {
+            $schema: latestGrapherConfigSchema,
+            slug,
+            title: "Chart to publish",
+            chartTypes: ["LineChart"],
+        }
+    }
+
+    async function createDraft(slug?: string): Promise<number> {
+        const response = await env.request({
+            method: "POST",
+            path: "/charts",
+            body: JSON.stringify(draftConfig(slug)),
+        })
+        return response.chartId
+    }
+
+    async function forceStoredSlug(
+        chartId: number,
+        slug: string
+    ): Promise<void> {
+        const { configId, patchConfigId } = await env
+            .testKnex(ChartsTableName)
+            .where("id", chartId)
+            .first()
+        await env
+            .testKnex(ChartConfigsTableName)
+            .whereIn("id", [configId, patchConfigId])
+            .update({
+                config: env.testKnex.raw("JSON_SET(config, '$.slug', ?)", [
+                    slug,
+                ]),
+            })
+    }
+
+    it("publishes a draft with a slug", async () => {
+        const chartId = await createDraft("publish-me")
+
+        const response = await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: true }),
+        })
+        expect(response).toEqual({ success: true })
+
+        const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
+        expect(fullConfig.isPublished).toBe(true)
+        const patchConfig = await env.fetchJson(
+            `/charts/${chartId}.patchConfig.json`
+        )
+        expect(patchConfig.isPublished).toBe(true)
+        expect(fullConfig.version).toBe(2)
+
+        const chartRow = await env
+            .testKnex(ChartsTableName)
+            .where("id", chartId)
+            .first()
+        expect(chartRow.publishedAt).not.toBeNull()
+        expect(chartRow.publishedByUserId).toBe(env.userId)
+    })
+
+    it("is a no-op when publishing an already-published chart", async () => {
+        const chartId = await createDraft("already-published")
+        await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: true }),
+        })
+
+        const response = await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: true }),
+        })
+        expect(response).toEqual({ success: true })
+
+        const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
+        expect(fullConfig.version).toBe(2)
+    })
+
+    it("unpublishes a chart and removes its slug redirects", async () => {
+        const chartId = await createDraft("unpublish-me")
+        await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: true }),
+        })
+        await env.testKnex("chart_slug_redirects").insert({
+            chart_id: chartId,
+            slug: "old-slug-for-unpublish-me",
+        })
+
+        const response = await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: false }),
+        })
+        expect(response).toEqual({ success: true })
+
+        const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
+        expect(fullConfig.isPublished).toBe(false)
+
+        const redirects = await env
+            .testKnex("chart_slug_redirects")
+            .where("chart_id", chartId)
+        expect(redirects).toHaveLength(0)
+    })
+
+    it("rejects publishing a draft with no slug", async () => {
+        const chartId = await createDraft()
+
+        const response = await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: true }),
+            expectStatus: 400,
+        })
+        expect(response.error.message).toContain("Invalid chart slug")
+    })
+
+    it("rejects publishing a draft whose slug is already used by another chart", async () => {
+        await createDraft("taken-slug")
+        const chartId = await createDraft("draft-with-conflicting-slug")
+        await forceStoredSlug(chartId, "taken-slug")
+
+        const response = await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: true }),
+            expectStatus: 400,
+        })
+        expect(response.error.message).toContain(
+            "This chart slug is in use by another chart"
+        )
+    })
+
+    it("updates forceDatapage without touching publication state", async () => {
+        const chartId = await createDraft()
+
+        const response = await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ forceDatapage: true }),
+        })
+        expect(response).toEqual({ success: true })
+
+        const settings = await env.fetchJson(`/charts/${chartId}.settings.json`)
+        expect(settings).toEqual({ forceDatapage: true })
+
+        const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
+        expect(fullConfig.version).toBe(1)
+        expect(fullConfig.isPublished).toBe(false)
+    })
+
+    it("rejects a body with neither published nor forceDatapage", async () => {
+        const chartId = await createDraft()
+
+        await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({}),
+            expectStatus: 400,
+        })
+
+        await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ published: "yes" }),
+            expectStatus: 400,
+        })
+    })
+
+    it("still publishes and unpublishes through a PUT that flips isPublished", async () => {
+        const chartId = await createDraft("put-still-publishes")
+
+        const published = await env.request({
+            method: "PUT",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({
+                ...draftConfig("put-still-publishes"),
+                isPublished: true,
+            }),
+        })
+        expect(published.success).toBe(true)
+        const publishedConfig = await env.fetchJson(
+            `/charts/${chartId}.config.json`
+        )
+        expect(publishedConfig.isPublished).toBe(true)
+        const publishedRow = await env
+            .testKnex(ChartsTableName)
+            .where("id", chartId)
+            .first()
+        expect(publishedRow.publishedAt).not.toBeNull()
+
+        const unpublished = await env.request({
+            method: "PUT",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({
+                ...draftConfig("put-still-publishes"),
+                isPublished: false,
+            }),
+        })
+        expect(unpublished.success).toBe(true)
+        const unpublishedConfig = await env.fetchJson(
+            `/charts/${chartId}.config.json`
+        )
+        expect(unpublishedConfig.isPublished).toBe(false)
     })
 })
