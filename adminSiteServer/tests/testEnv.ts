@@ -20,7 +20,7 @@ export interface TestEnv {
     // Helpers
     fetchJson(path: string): Promise<any>
     request(arg: {
-        method: "POST" | "PUT" | "PATCH" | "DELETE"
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
         path: string
         body?: string
         expectStatus?: number
@@ -79,7 +79,7 @@ export function getAdminTestEnv(): TestEnv {
     }
 
     async function request(arg: {
-        method: "POST" | "PUT" | "PATCH" | "DELETE"
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
         path: string
         body?: string
         expectStatus?: number
