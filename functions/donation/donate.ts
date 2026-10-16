@@ -101,6 +101,9 @@ export const onRequestPost: PagesFunction<Env> = async ({
     }
 }
 
+// TODO: replace with validateNewsletterCaptcha from _common/newsletterCaptcha.ts
+// once it accepts a "donate" action; that version adds a timeout and checks
+// the widget action.
 // Error codes: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/#error-codes
 async function verifyCaptcha(
     token: string,
