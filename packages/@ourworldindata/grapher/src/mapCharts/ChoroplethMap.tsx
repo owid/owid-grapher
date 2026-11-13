@@ -26,6 +26,7 @@ import {
     ANNOTATION_COLOR_DARK,
     RenderFeature,
     MapViewport,
+    MapViewportTransform,
     MAP_VIEWPORTS,
     MAP_REGION_LABELS,
 } from "./MapChartConstants"
@@ -46,6 +47,7 @@ import { getVisibleLabels } from "../chart/VisibleChartLabels"
 import { Patterns, makePatternId } from "../core/GrapherConstants"
 import {
     detectNearbyFeature,
+    fitMapViewportToBounds,
     getCountriesByRegion,
     getForegroundFeatures,
     sortFeaturesByInteractionStateAndSize,
@@ -115,59 +117,23 @@ export class ChoroplethMap extends React.Component<{
         return Bounds.merge(allBounds)
     }
 
-    // Calculate what scaling should be applied to the untransformed map to match the current viewport to the container
-    @computed private get viewportScale(): number {
-        const { bounds, viewport, mapBounds } = this
-        const viewportWidth = viewport.width * mapBounds.width
-        const viewportHeight = viewport.height * mapBounds.height
-        return Math.min(
-            bounds.width / viewportWidth,
-            bounds.height / viewportHeight
-        )
+    @computed private get viewportTransform(): MapViewportTransform {
+        const { bounds, mapBounds, viewport } = this
+        return fitMapViewportToBounds({ bounds, mapBounds, viewport })
     }
 
     @computed private get featurePatternScale(): number {
-        return (this.manager.patternScale ?? 1) / this.viewportScale
+        return (this.manager.patternScale ?? 1) / this.viewportTransform.scale
     }
 
     @computed private get viewportScaleSqrt(): number {
-        return Math.sqrt(this.viewportScale)
+        return Math.sqrt(this.viewportTransform.scale)
     }
 
     @computed private get matrixTransform(): string {
-        const { bounds, mapBounds, viewport, viewportScale } = this
-
-        // Calculate our reference dimensions. These values are independent of the current
-        // map translation and scaling.
-        const mapX = mapBounds.x + 1
-        const mapY = mapBounds.y + 1
-
-        // Work out how to center the map, accounting for the new scaling we've worked out
-        const newWidth = mapBounds.width * viewportScale
-        const newHeight = mapBounds.height * viewportScale
-        const boundsCenterX = bounds.left + bounds.width / 2
-        const boundsCenterY = bounds.top + bounds.height / 2
-        const newCenterX =
-            mapX + (viewportScale - 1) * mapBounds.x + viewport.x * newWidth
-        const newCenterY =
-            mapY + (viewportScale - 1) * mapBounds.y + viewport.y * newHeight
-        const newOffsetX = boundsCenterX - newCenterX
-        const newOffsetY = boundsCenterY - newCenterY
-
-        const matrixComponents = [
-            viewportScale,
-            0,
-            0,
-            viewportScale,
-            newOffsetX,
-            newOffsetY,
-        ]
-        const matrixComponentsRounded = matrixComponents.map((c) =>
-            _.round(c, 3)
-        )
-
-        const matrixStr = `matrix(${matrixComponentsRounded.join(",")})`
-        return matrixStr
+        const { scale, translateX, translateY } = this.viewportTransform
+        const matrixComponents = [scale, 0, 0, scale, translateX, translateY]
+        return `matrix(${matrixComponents.map((c) => _.round(c, 3)).join(",")})`
     }
 
     @computed private get features(): MapRenderFeature[] {
@@ -294,7 +260,7 @@ export class ChoroplethMap extends React.Component<{
                     feature,
                     projection: this.projection,
                     formattedValue: this.formatAnnotationLabel(series.value),
-                    fontSizeScale: this.viewportScale,
+                    fontSizeScale: this.viewportTransform.scale,
                     color: labelColor,
                 }
 

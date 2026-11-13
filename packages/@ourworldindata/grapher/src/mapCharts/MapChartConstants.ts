@@ -172,6 +172,12 @@ export interface MapViewport {
     ratio: number
 }
 
+export interface MapViewportTransform {
+    scale: number
+    translateX: number
+    translateY: number
+}
+
 export const GLOBE_VIEWPORTS: Record<GlobeRegionName, GlobeViewport> = {
     Europe: { rotation: [10, 55], zoom: 2.95 },
     Africa: { rotation: [20, 0], zoom: 1.55 },
