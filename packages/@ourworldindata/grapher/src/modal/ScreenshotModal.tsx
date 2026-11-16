@@ -1,7 +1,11 @@
 import * as React from "react"
 import { observable, computed, action, makeObservable, reaction } from "mobx"
 import { observer } from "mobx-react"
-import { Bounds, triggerDownloadFromBlob } from "@ourworldindata/utils"
+import {
+    Bounds,
+    canWriteToClipboard,
+    triggerDownloadFromBlob,
+} from "@ourworldindata/utils"
 import { OverlayHeader } from "@ourworldindata/components"
 import { type GrapherImageDownloadEvent } from "@ourworldindata/types"
 import { Modal } from "./Modal"
@@ -32,17 +36,26 @@ interface ScreenshotModalProps {
 const MODAL_MAX_WIDTH = 640
 const MODAL_PADDING = 24
 const MODAL_CHROME_HEIGHT = 140
+const COPIED_LABEL_DURATION_MS = 2000
 
 @observer
 export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
     private exportPromise: Promise<GrapherExport> | undefined = undefined
     private exportResult: GrapherExport | undefined = undefined
     private disposeBoundsReaction: (() => void) | undefined = undefined
+    private copiedTimeout: ReturnType<typeof setTimeout> | undefined = undefined
+    private canCopyToClipboard = false
+    private isCopied = false
 
     constructor(props: ScreenshotModalProps) {
         super(props)
-        makeObservable<ScreenshotModal, "exportResult">(this, {
+        makeObservable<
+            ScreenshotModal,
+            "exportResult" | "canCopyToClipboard" | "isCopied"
+        >(this, {
             exportResult: observable.ref,
+            canCopyToClipboard: observable,
+            isCopied: observable,
         })
     }
 
@@ -117,6 +130,41 @@ export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
         this.manager.logImageDownloadEvent?.("chart_screenshot_download_png")
     }
 
+    @action.bound private setCanCopyToClipboard(value: boolean): void {
+        this.canCopyToClipboard = value
+    }
+
+    @action.bound private setIsCopied(value: boolean): void {
+        this.isCopied = value
+    }
+
+    private onCopy(): void {
+        if (!this.exportPromise) return
+        // Safari requires clipboard.write to run synchronously within the
+        // click, so the ClipboardItem gets the promise instead of an awaited blob
+        // https://stackoverflow.com/a/68241516/10670163
+        navigator.clipboard
+            .write([
+                new ClipboardItem({
+                    "image/png": this.exportPromise.then(({ blob }) => blob),
+                }),
+            ])
+            .then(() => {
+                this.setIsCopied(true)
+                clearTimeout(this.copiedTimeout)
+                this.copiedTimeout = setTimeout(
+                    () => this.setIsCopied(false),
+                    COPIED_LABEL_DURATION_MS
+                )
+                this.manager.logImageDownloadEvent?.(
+                    "chart_screenshot_copy_png"
+                )
+            })
+            .catch((err) =>
+                console.error("couldn't copy screenshot to clipboard", err)
+            )
+    }
+
     @action.bound private onDismiss(): void {
         this.manager.activeModal = undefined
     }
@@ -127,10 +175,14 @@ export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
             () => this.export()
         )
         queueMicrotask(() => this.export())
+        void canWriteToClipboard().then((value) =>
+            this.setCanCopyToClipboard(value)
+        )
     }
 
     override componentWillUnmount(): void {
         this.disposeBoundsReaction?.()
+        clearTimeout(this.copiedTimeout)
     }
 
     override render(): React.ReactElement {
@@ -174,6 +226,17 @@ export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
                             >
                                 Download
                             </button>
+                            {this.canCopyToClipboard && (
+                                <button
+                                    type="button"
+                                    className="screenshot-modal__button screenshot-modal__button--secondary"
+                                    onClick={() => this.onCopy()}
+                                >
+                                    {this.isCopied
+                                        ? "Copied!"
+                                        : "Copy to clipboard"}
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -40,3 +40,9 @@
         cursor: default;
     }
 }
+
+.screenshot-modal__button--secondary {
+    background: transparent;
+    color: $blue-60;
+    box-shadow: inset 0 0 0 1px $blue-60;
+}
