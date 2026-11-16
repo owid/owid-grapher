@@ -84,7 +84,6 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
             downloadButtonWithLabelWidth,
             donateButtonWithLabelWidth,
             shareButtonWithLabelWidth,
-            fullScreenButtonWithLabelWidth,
             exploreTheDataButtonWithLabelWidth,
         } = this
 
@@ -96,7 +95,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
             width += shareButtonWithLabelWidth
         }
         if (hasFullScreenButton) {
-            width += fullScreenButtonWithLabelWidth
+            width += BUTTON_WIDTH_ICON_ONLY
         }
         if (hasDonateButton) {
             width += donateButtonWithLabelWidth
@@ -163,10 +162,6 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         return isInFullScreenMode ? "Exit full-screen" : "Enter full-screen"
     }
 
-    @computed private get fullScreenButtonWithLabelWidth(): number {
-        return ActionButtons.computeButtonWidth(this.fullScreenButtonLabel)
-    }
-
     @computed private get donateButtonWithLabelWidth(): number {
         return ActionButtons.computeButtonWidth("Donate")
     }
@@ -195,14 +190,8 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     }
 
     @computed private get fullScreenButtonWidth(): number {
-        const {
-            hasFullScreenButton,
-            showButtonLabels,
-            fullScreenButtonWithLabelWidth,
-        } = this
-        if (!hasFullScreenButton) return 0
-        if (!showButtonLabels) return BUTTON_WIDTH_ICON_ONLY
-        return fullScreenButtonWithLabelWidth
+        if (!this.hasFullScreenButton) return 0
+        return BUTTON_WIDTH_ICON_ONLY
     }
 
     @computed private get donateButtonWidth(): number {
@@ -347,7 +336,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                             <ActionButton
                                 label={this.fullScreenButtonLabel}
                                 dataTrackNote="chart_click_fullscreen"
-                                showLabel={this.showButtonLabels}
+                                showLabel={false}
                                 icon={
                                     manager.isInFullScreenMode
                                         ? faCompress
