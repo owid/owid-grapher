@@ -115,6 +115,7 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hideFullscreenButton?: boolean
     /** Hide the download button. */
     hideDownloadButton?: boolean
+    /** Hide the screenshot button. */
     hideScreenshotButton?: boolean
     /** Hide the share button. */
     hideShareButton?: boolean
