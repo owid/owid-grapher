@@ -3205,7 +3205,7 @@ export class GrapherState
         } finally {
             this.shouldIncludeDetailsInStaticExport =
                 _shouldIncludeDetailsInStaticExport
-            this.staticBounds = _staticBounds
+            if (bounds) this.staticBounds = _staticBounds
         }
     }
 
