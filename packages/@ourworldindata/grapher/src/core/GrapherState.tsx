@@ -241,6 +241,7 @@ import { SourcesModalManager } from "../modal/SourcesModal.js"
 import { DiscreteBarChartManager } from "../barCharts/DiscreteBarChartConstants.js"
 import { ShareMenuManager } from "../controls/ShareMenu.js"
 import { EmbedModalManager } from "../modal/EmbedModal.js"
+import { ScreenshotMenuManager } from "../controls/ScreenshotMenu.js"
 import { ScatterPlotManager } from "../scatterCharts/ScatterPlotChartConstants.js"
 import { MarimekkoChartManager } from "../marimekko/MarimekkoChartConstants.js"
 import { FacetChartManager } from "../facet/FacetChartConstants.js"
@@ -280,6 +281,7 @@ export class GrapherState
         DownloadModalManager,
         SourcesModalManager,
         EmbedModalManager,
+        ScreenshotMenuManager,
         ShareMenuManager,
         LegacyDimensionsManager
 {
@@ -618,6 +620,7 @@ export class GrapherState
     hideOriginUrl = false
     hideFullscreenButton = false
     hideDownloadButton = false
+    hideScreenshotButton = false
     hideEntityControls = false
     hideShareButton = false
     hideDonateButton = false
@@ -787,6 +790,7 @@ export class GrapherState
             hideOriginUrl: observable,
             hideFullscreenButton: observable,
             hideDownloadButton: observable,
+            hideScreenshotButton: observable,
             hideEntityControls: observable,
             hideControlsRow: observable,
             enableMapSelection: observable,
@@ -3738,7 +3742,6 @@ export class GrapherState
             document.documentElement.classList.remove("no-scroll")
         }
 
-        // Dismiss the share menu
         this.activeActionMenu = undefined
 
         this._isInFullScreenMode = newValue

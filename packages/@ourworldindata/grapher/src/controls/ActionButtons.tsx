@@ -7,6 +7,7 @@ import {
     faExpand,
     faCompress,
     faDownload,
+    faCamera,
     faArrowRight,
     IconDefinition,
     faHeart,
@@ -17,6 +18,7 @@ import {
     shareUsingShareApi,
     shouldShareUsingShareApi,
 } from "./ShareMenu.js"
+import { ScreenshotMenu, ScreenshotMenuManager } from "./ScreenshotMenu.js"
 import { Bounds, Tippy } from "@ourworldindata/utils"
 import classNames from "clsx"
 import {
@@ -26,7 +28,8 @@ import {
 } from "../core/GrapherConstants.js"
 import { DownloadModalTabName } from "../modal/DownloadModal.js"
 
-export interface ActionButtonsManager extends ShareMenuManager {
+export interface ActionButtonsManager
+    extends ShareMenuManager, ScreenshotMenuManager {
     isAdmin?: boolean
     activeActionMenu?: ActionMenu
     hideShareButton?: boolean
@@ -40,6 +43,7 @@ export interface ActionButtonsManager extends ShareMenuManager {
     isOnTableTab?: boolean
     hideFullScreenButton?: boolean
     hideDownloadButton?: boolean
+    hideScreenshotButton?: boolean
 }
 
 // keep in sync with sass variables in ActionButtons.scss
@@ -57,6 +61,8 @@ interface ActionButtonsProps {
 
 @observer
 export class ActionButtons extends React.Component<ActionButtonsProps> {
+    private readonly screenshotButtonRef = React.createRef<HTMLLIElement>()
+
     constructor(props: ActionButtonsProps) {
         super(props)
         makeObservable(this)
@@ -78,19 +84,24 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         const {
             buttonCount,
             hasDownloadButton,
-            hasDonateButton,
+            hasScreenshotButton,
             hasShareButton,
             hasFullScreenButton,
+            hasDonateButton,
             hasExploreTheDataButton,
             downloadButtonWithLabelWidth,
-            donateButtonWithLabelWidth,
+            screenshotButtonWithLabelWidth,
             shareButtonWithLabelWidth,
+            donateButtonWithLabelWidth,
             exploreTheDataButtonWithLabelWidth,
         } = this
 
         let width = 0
         if (hasDownloadButton) {
             width += downloadButtonWithLabelWidth
+        }
+        if (hasScreenshotButton) {
+            width += screenshotButtonWithLabelWidth
         }
         if (hasShareButton) {
             width += shareButtonWithLabelWidth
@@ -150,6 +161,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         )
     }
 
+    @computed private get screenshotButtonWithLabelWidth(): number {
+        return ActionButtons.computeButtonWidth("Screenshot")
+    }
+
     @computed private get downloadButtonWithLabelWidth(): number {
         return ActionButtons.computeButtonWidth("Download")
     }
@@ -169,6 +184,17 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
 
     @computed private get exploreTheDataButtonWithLabelWidth(): number {
         return ActionButtons.computeButtonWidth("Explore the data")
+    }
+
+    @computed private get screenshotButtonWidth(): number {
+        const {
+            hasScreenshotButton,
+            showButtonLabels,
+            screenshotButtonWithLabelWidth,
+        } = this
+        if (!hasScreenshotButton) return 0
+        if (!showButtonLabels) return BUTTON_WIDTH_ICON_ONLY
+        return screenshotButtonWithLabelWidth
     }
 
     @computed private get downloadButtonWidth(): number {
@@ -230,6 +256,19 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         this.manager.isInFullScreenMode = !this.manager.isInFullScreenMode
     }
 
+    @action.bound toggleScreenshotMenu(): void {
+        if (this.manager.activeActionMenu === ActionMenu.Screenshot) {
+            this.manager.activeActionMenu = undefined
+            return
+        }
+        this.manager.activeActionMenu = ActionMenu.Screenshot
+    }
+
+    @action.bound private onScreenshotMenuOpenChange(isOpen: boolean): void {
+        if (isOpen) return
+        this.manager.activeActionMenu = undefined
+    }
+
     @action.bound openDownloadModal(): void {
         this.manager.activeModal = GrapherModal.Download
 
@@ -239,6 +278,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         } else {
             this.manager.activeDownloadModalTab = DownloadModalTabName.Vis
         }
+    }
+
+    @computed private get hasScreenshotButton(): boolean {
+        return !this.manager.hideScreenshotButton && !this.manager.isOnTableTab
     }
 
     @computed private get hasDownloadButton(): boolean {
@@ -272,6 +315,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     @computed private get buttonCount(): number {
         let count = 0
         if (this.hasDownloadButton) count += 1
+        if (this.hasScreenshotButton) count += 1
         if (this.hasShareButton) count += 1
         if (this.hasFullScreenButton) count += 1
         if (this.hasDonateButton) count += 1
@@ -299,6 +343,8 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     override render(): React.ReactElement {
         const { manager } = this
         const isShareMenuOpen = manager.activeActionMenu === ActionMenu.Share
+        const isScreenshotMenuOpen =
+            manager.activeActionMenu === ActionMenu.Screenshot
 
         return (
             <div
@@ -317,6 +363,30 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                     this.openDownloadModal()
                                     e.stopPropagation()
                                 })}
+                            />
+                        </li>
+                    )}
+                    {this.hasScreenshotButton && (
+                        <li
+                            ref={this.screenshotButtonRef}
+                            style={{ width: this.screenshotButtonWidth }}
+                        >
+                            <ActionButton
+                                label="Screenshot"
+                                dataTrackNote="chart_click_screenshot"
+                                showLabel={this.showButtonLabels}
+                                icon={faCamera}
+                                onClick={action((e): void => {
+                                    this.toggleScreenshotMenu()
+                                    e.stopPropagation()
+                                })}
+                                isActive={isScreenshotMenuOpen}
+                            />
+                            <ScreenshotMenu
+                                manager={manager}
+                                triggerRef={this.screenshotButtonRef}
+                                isOpen={isScreenshotMenuOpen}
+                                onOpenChange={this.onScreenshotMenuOpenChange}
                             />
                         </li>
                     )}
@@ -393,6 +463,7 @@ export function ActionButton(props: {
     onMouseDown?: React.MouseEventHandler<HTMLDivElement>
     showLabel?: boolean
     isActive?: boolean
+    isDisabled?: boolean
     style?: React.CSSProperties
     className?: string
 }): React.ReactElement {
@@ -444,6 +515,7 @@ export function ActionButton(props: {
                         className={buttonClassnames}
                         aria-label={props.label}
                         type="button"
+                        disabled={props.isDisabled}
                     >
                         {buttonContents}
                     </button>
