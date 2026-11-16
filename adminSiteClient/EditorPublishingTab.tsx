@@ -122,12 +122,25 @@ export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
                     onSaveTags={this.props.onSaveTags}
                 />
                 <Section name="Data page">
-                    <Toggle
-                        label="Force to be a data page"
-                        secondaryLabel="Use metadata from the first Y indicator (same behavior as multi-dimensional data pages)."
-                        value={this.props.forceDatapage}
-                        onValue={this.props.onForceDatapageChange}
-                    />
+                    {grapherState.id !== undefined ? (
+                        <>
+                            <Toggle
+                                label="Force to be a data page"
+                                secondaryLabel="Use metadata from the first Y indicator (same behavior as multi-dimensional data pages)."
+                                value={this.props.forceDatapage}
+                                onValue={this.props.onForceDatapageChange}
+                            />
+                            <small className="form-text text-muted">
+                                Changes to this setting will be applied
+                                instantly, without the need to save the chart.
+                            </small>
+                        </>
+                    ) : (
+                        <p>
+                            Can't force this chart to be a data page, because it
+                            hasn't been saved yet.
+                        </p>
+                    )}
                 </Section>
             </>
         )

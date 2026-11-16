@@ -47,9 +47,8 @@ export class NarrativeChartSaveButtons extends Component<NarrativeChartSaveButto
                 "You have unsaved changes to this narrative chart. The Data Insight will use the saved version. Do you want to save your changes now before creating the DI?"
             )
             if (!shouldSave) return
-            let saveFailed = false
-            await editor.saveGrapher({ onError: () => (saveFailed = true) })
-            if (saveFailed) return
+            const isSaved = await editor.saveGrapher()
+            if (!isSaved) return
         }
         this.isCreateDataInsightModalOpen = true
     }

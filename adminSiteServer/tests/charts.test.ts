@@ -2222,6 +2222,19 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(fullConfig.isPublished).toBe(false)
     })
 
+    it("ignores forceDatapage in the save query string", async () => {
+        const chartId = await createDraft()
+
+        await env.request({
+            method: "PUT",
+            path: `/charts/${chartId}?forceDatapage=true`,
+            body: JSON.stringify({ ...draftConfig(), title: "Edited" }),
+        })
+
+        const settings = await env.fetchJson(`/charts/${chartId}.settings.json`)
+        expect(settings).toEqual({ forceDatapage: false })
+    })
+
     it("rejects a body with neither published nor forceDatapage", async () => {
         const chartId = await createDraft()
 
