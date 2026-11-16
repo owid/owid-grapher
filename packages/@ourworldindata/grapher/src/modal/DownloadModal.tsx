@@ -5,7 +5,6 @@ import { observable, computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import {
     Bounds,
-    canWriteToClipboard,
     fetchWithTimeout,
     getOriginAttributions,
     makeDownloadCodeExamples,
@@ -37,7 +36,6 @@ import { useDataApiDownloadConfig } from "../hooks.js"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faCircleExclamation,
-    faCopy,
     faInfoCircle,
 } from "@fortawesome/free-solid-svg-icons"
 import {
@@ -214,7 +212,6 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
             | "svgPreviewUrl"
             | "pngBlob"
             | "pngPreviewUrl"
-            | "canWriteToClipboard"
             | "isReady"
             | "shouldIncludeDetails"
         >(this, {
@@ -222,7 +219,6 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
             svgPreviewUrl: observable,
             pngBlob: observable,
             pngPreviewUrl: observable,
-            canWriteToClipboard: observable,
             isReady: observable,
             shouldIncludeDetails: observable,
         })
@@ -270,7 +266,6 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
 
     private pngBlob: Blob | undefined = undefined
     private pngPreviewUrl: string | undefined = undefined
-    private canWriteToClipboard: boolean = false
 
     private isReady: boolean = false
 
@@ -352,28 +347,8 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
         this.manager.activeModal = GrapherModal.Embed
     }
 
-    @computed get showCopyPngButton(): boolean {
-        return !!this.manager.showAdminControls && this.canWriteToClipboard
-    }
-
-    @action.bound async onCopyPng(): Promise<void> {
-        try {
-            if (!this.pngBlob) return
-            await navigator.clipboard.write([
-                new ClipboardItem({ "image/png": this.pngBlob }),
-            ])
-        } catch (err) {
-            console.error("couldn't copy PNG to clipboard", err)
-        }
-    }
-
     override componentDidMount(): void {
         queueMicrotask(() => this.export())
-
-        void canWriteToClipboard().then(
-            (canWriteToClipboard) =>
-                (this.canWriteToClipboard = canWriteToClipboard)
-        )
     }
 
     override render(): React.ReactElement {
@@ -449,16 +424,6 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
                             </Callout>
                         )}
                         <div className="download-modal__download-buttons">
-                            {this.showCopyPngButton && (
-                                <button
-                                    className="download-modal__copy-button"
-                                    onClick={this.onCopyPng}
-                                    disabled={isRegenerating}
-                                >
-                                    <FontAwesomeIcon icon={faCopy} />
-                                    Copy PNG
-                                </button>
-                            )}
                             <DownloadButton
                                 title="Image (PNG)"
                                 description="Suitable for most uses, widely compatible."
