@@ -3183,14 +3183,16 @@ export class GrapherState
         return new Bounds(0, 0, this.staticBounds.width, height)
     }
 
-    rasterize: GrapherRasterizeFn = async ({ includeDetails }) => {
+    rasterize: GrapherRasterizeFn = async ({ includeDetails, bounds }) => {
         const _shouldIncludeDetailsInStaticExport =
             this.shouldIncludeDetailsInStaticExport
+        const _staticBounds = this.staticBounds
         this.shouldIncludeDetailsInStaticExport = includeDetails
-
-        const { width, height } = this.staticBoundsWithDetails
+        if (bounds) this.staticBounds = bounds
 
         try {
+            const { width, height } = this.staticBoundsWithDetails
+
             // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
             const staticSVG = await this.generateStaticSvg(
                 reactRenderToStringClientOnly
@@ -3199,6 +3201,7 @@ export class GrapherState
         } finally {
             this.shouldIncludeDetailsInStaticExport =
                 _shouldIncludeDetailsInStaticExport
+            this.staticBounds = _staticBounds
         }
     }
 
