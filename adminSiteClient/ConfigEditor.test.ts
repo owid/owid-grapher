@@ -78,8 +78,7 @@ describe(ConfigEditor, () => {
         expect(editor.isModified).toBe(false)
     })
 
-    it("reports a failed save through onError and stays modified", async () => {
-        const onError = vi.fn()
+    it("reports a failed save and stays modified", async () => {
         const editor = makeEditor({
             onSave: () => {
                 throw new Error("nope")
@@ -89,9 +88,9 @@ describe(ConfigEditor, () => {
         runInAction(() => {
             editor.grapherState.title = "Edited title"
         })
-        await editor.saveGrapher({ onError })
+        const isSaved = await editor.saveGrapher()
 
-        expect(onError).toHaveBeenCalledOnce()
+        expect(isSaved).toBe(false)
         expect(editor.isModified).toBe(true)
     })
 

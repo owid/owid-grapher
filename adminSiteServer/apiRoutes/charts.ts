@@ -307,14 +307,12 @@ const saveNewChart = async (
     {
         config,
         user,
-        forceDatapage = false,
         // new charts inherit by default
         shouldInherit = true,
         chartConfigId: rawProvidedChartConfigId,
     }: {
         config: GrapherInterface
         user: DbPlainUser
-        forceDatapage?: boolean
         shouldInherit?: boolean
         // callers may supply the new chart's config UUID (e.g. the ETL, which
         // generates the chart's identity client-side); otherwise one is generated
@@ -376,24 +374,14 @@ const saveNewChart = async (
                 configId,
                 patchConfigId,
                 isInheritanceEnabled,
-                forceDatapage,
                 createdAt,
                 updatedAt,
                 lastEditedAt,
                 lastEditedByUserId
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         `,
-        [
-            chartConfigId,
-            patchConfigId,
-            shouldInherit,
-            forceDatapage,
-            now,
-            now,
-            now,
-            user.id,
-        ]
+        [chartConfigId, patchConfigId, shouldInherit, now, now, now, user.id]
     )
 
     // The chart config itself has an id field that should store the id of the
@@ -422,7 +410,6 @@ const updateExistingChart = async (
         config: GrapherInterface
         user: DbPlainUser
         chartId: number
-        forceDatapage?: boolean
         // if undefined, keep inheritance as is.
         // if true or false, enable or disable inheritance
         shouldInherit?: boolean
@@ -504,18 +491,15 @@ const updateExistingChart = async (
         now
     )
 
-    const forceDatapage =
-        params.forceDatapage ?? (await getForceDatapageByChartId(knex, chartId))
-
     // update charts row
     await db.knexRaw(
         knex,
         `-- sql
             UPDATE charts
-            SET isInheritanceEnabled=?, forceDatapage=?, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+            SET isInheritanceEnabled=?, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
             WHERE id = ?
         `,
-        [shouldInherit, forceDatapage, now, now, user.id, chartId]
+        [shouldInherit, now, now, user.id, chartId]
     )
 
     return { chartConfigId, patchConfig, fullConfig }
@@ -527,14 +511,12 @@ export const saveGrapher = async (
         user,
         newConfig,
         existingConfig,
-        forceDatapage,
         shouldInherit,
         chartConfigId: providedChartConfigId,
     }: {
         user: DbPlainUser
         newConfig: GrapherInterface
         existingConfig?: GrapherInterface
-        forceDatapage?: boolean
         // if undefined, keep inheritance as is.
         // if true or false, enable or disable inheritance
         shouldInherit?: boolean
@@ -601,7 +583,6 @@ export const saveGrapher = async (
             config: newConfig,
             user,
             chartId,
-            forceDatapage,
             shouldInherit,
         })
         chartConfigId = configs.chartConfigId
@@ -611,7 +592,6 @@ export const saveGrapher = async (
         const configs = await saveNewChart(knex, {
             config: newConfig,
             user,
-            forceDatapage,
             shouldInherit,
             chartConfigId: providedChartConfigId,
         })
@@ -935,10 +915,6 @@ export async function createChart(
     if (req.query.inheritance) {
         shouldInherit = req.query.inheritance === "enable"
     }
-    let forceDatapage: boolean | undefined
-    if (req.query.forceDatapage) {
-        forceDatapage = req.query.forceDatapage === "true"
-    }
     // optional caller-supplied config UUID, e.g. chart-sync carrying a chart's
     // identity from staging to production
     const rawChartConfigId = req.query.configId as string | undefined
@@ -951,7 +927,6 @@ export async function createChart(
         const { chartId } = await saveGrapher(trx, {
             user: res.locals.user,
             newConfig: req.body,
-            forceDatapage,
             shouldInherit,
             chartConfigId,
         })
@@ -989,10 +964,6 @@ export async function updateChart(
     if (req.query.inheritance) {
         shouldInherit = req.query.inheritance === "enable"
     }
-    let forceDatapage: boolean | undefined
-    if (req.query.forceDatapage) {
-        forceDatapage = req.query.forceDatapage === "true"
-    }
 
     const existingConfig = await expectChartById(trx, req.params.chartId)
 
@@ -1001,7 +972,6 @@ export async function updateChart(
             user: res.locals.user,
             newConfig: req.body,
             existingConfig,
-            forceDatapage,
             shouldInherit,
         })
 
