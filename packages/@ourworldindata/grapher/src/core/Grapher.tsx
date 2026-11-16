@@ -115,6 +115,7 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hideFullscreenButton?: boolean
     /** Hide the download button. */
     hideDownloadButton?: boolean
+    hideScreenshotButton?: boolean
     /** Hide the share button. */
     hideShareButton?: boolean
     /** Hide the "Donate" button, which is shown when the chart is rendered

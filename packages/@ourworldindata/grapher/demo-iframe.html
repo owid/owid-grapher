@@ -90,12 +90,13 @@
 
             <h2>
                 <code>canonicalUrl: null</code>,
+                <code>hideScreenshotButton: true</code>,
                 <code>hideDownloadButton: true</code>,
                 <code>hideDonateButton: true</code>
             </h2>
             <p>
-                No links to a chart page, and no share, download or donate
-                button.
+                No links to a chart page, and no share, screenshot, download or
+                donate button.
             </p>
             <div id="chart-standalone"></div>
         </div>
@@ -155,6 +156,7 @@ GrapherLoader.fromCsv({
             mountInIframe("chart-standalone", {
                 ...config,
                 canonicalUrl: null,
+                hideScreenshotButton: true,
                 hideDownloadButton: true,
                 hideDonateButton: true,
             })

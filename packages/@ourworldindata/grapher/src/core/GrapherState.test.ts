@@ -122,6 +122,13 @@ describe("hideFullScreenButton", () => {
     })
 })
 
+describe("hideScreenshotButton", () => {
+    it("respects the explicit hideScreenshotButton config", () => {
+        const grapher = new GrapherState({ hideScreenshotButton: true })
+        expect(grapher.hideScreenshotButton).toBe(true)
+    })
+})
+
 describe("hideDownloadButton", () => {
     it("respects the explicit hideDownloadButton config", () => {
         const grapher = new GrapherState({ hideDownloadButton: true })

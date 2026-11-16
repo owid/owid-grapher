@@ -7,6 +7,7 @@ import {
     faExpand,
     faCompress,
     faDownload,
+    faCamera,
     faArrowRight,
     IconDefinition,
     faHeart,
@@ -39,6 +40,7 @@ export interface ActionButtonsManager extends ShareMenuManager {
     isOnTableTab?: boolean
     hideFullScreenButton?: boolean
     hideDownloadButton?: boolean
+    hideScreenshotButton?: boolean
 }
 
 // keep in sync with sass variables in ActionButtons.scss
@@ -76,11 +78,13 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     @computed private get widthWithButtonLabels(): number {
         const {
             buttonCount,
+            hasScreenshotButton,
             hasDownloadButton,
             hasDonateButton,
             hasShareButton,
             hasFullScreenButton,
             hasExploreTheDataButton,
+            screenshotButtonWithLabelWidth,
             downloadButtonWithLabelWidth,
             donateButtonWithLabelWidth,
             shareButtonWithLabelWidth,
@@ -88,6 +92,9 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         } = this
 
         let width = 0
+        if (hasScreenshotButton) {
+            width += screenshotButtonWithLabelWidth
+        }
         if (hasDownloadButton) {
             width += downloadButtonWithLabelWidth
         }
@@ -149,6 +156,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         )
     }
 
+    @computed private get screenshotButtonWithLabelWidth(): number {
+        return ActionButtons.computeButtonWidth("Screenshot")
+    }
+
     @computed private get downloadButtonWithLabelWidth(): number {
         return ActionButtons.computeButtonWidth("Download")
     }
@@ -168,6 +179,17 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
 
     @computed private get exploreTheDataButtonWithLabelWidth(): number {
         return ActionButtons.computeButtonWidth("Explore the data")
+    }
+
+    @computed private get screenshotButtonWidth(): number {
+        const {
+            hasScreenshotButton,
+            showButtonLabels,
+            screenshotButtonWithLabelWidth,
+        } = this
+        if (!hasScreenshotButton) return 0
+        if (!showButtonLabels) return BUTTON_WIDTH_ICON_ONLY
+        return screenshotButtonWithLabelWidth
     }
 
     @computed private get downloadButtonWidth(): number {
@@ -225,6 +247,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         this.manager.isInFullScreenMode = !this.manager.isInFullScreenMode
     }
 
+    @action.bound openScreenshotModal(): void {
+        this.manager.activeModal = GrapherModal.Screenshot
+    }
+
     @action.bound openDownloadModal(): void {
         this.manager.activeModal = GrapherModal.Download
 
@@ -234,6 +260,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         } else {
             this.manager.activeDownloadModalTab = DownloadModalTabName.Vis
         }
+    }
+
+    @computed private get hasScreenshotButton(): boolean {
+        return !this.manager.hideScreenshotButton
     }
 
     @computed private get hasDownloadButton(): boolean {
@@ -266,6 +296,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
 
     @computed private get buttonCount(): number {
         let count = 0
+        if (this.hasScreenshotButton) count += 1
         if (this.hasDownloadButton) count += 1
         if (this.hasShareButton) count += 1
         if (this.hasFullScreenButton) count += 1
@@ -301,6 +332,20 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                 style={{ height: this.height, width: this.width }}
             >
                 <ul>
+                    {this.hasScreenshotButton && (
+                        <li style={{ width: this.screenshotButtonWidth }}>
+                            <ActionButton
+                                label="Screenshot"
+                                dataTrackNote="chart_click_screenshot"
+                                showLabel={this.showButtonLabels}
+                                icon={faCamera}
+                                onClick={action((e): void => {
+                                    this.openScreenshotModal()
+                                    e.stopPropagation()
+                                })}
+                            />
+                        </li>
+                    )}
                     {this.hasDownloadButton && (
                         <li style={{ width: this.downloadButtonWidth }}>
                             <ActionButton

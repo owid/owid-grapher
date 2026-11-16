@@ -618,6 +618,7 @@ export class GrapherState
     hideOriginUrl = false
     hideFullscreenButton = false
     hideDownloadButton = false
+    hideScreenshotButton = false
     hideEntityControls = false
     hideShareButton = false
     hideDonateButton = false
@@ -787,6 +788,7 @@ export class GrapherState
             hideOriginUrl: observable,
             hideFullscreenButton: observable,
             hideDownloadButton: observable,
+            hideScreenshotButton: observable,
             hideEntityControls: observable,
             hideControlsRow: observable,
             enableMapSelection: observable,
