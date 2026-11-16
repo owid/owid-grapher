@@ -178,6 +178,7 @@ export enum GrapherModal {
     Sources = "sources",
     Download = "download",
     Embed = "embed",
+    Screenshot = "screenshot",
 }
 
 export const CHART_TYPES_THAT_SHOW_ALL_ENTITIES: GrapherChartType[] = [

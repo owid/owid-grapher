@@ -240,6 +240,7 @@ import { SourcesModalManager } from "../modal/SourcesModal.js"
 import { DiscreteBarChartManager } from "../barCharts/DiscreteBarChartConstants.js"
 import { ShareMenuManager } from "../controls/ShareMenu.js"
 import { EmbedModalManager } from "../modal/EmbedModal.js"
+import { ScreenshotModalManager } from "../modal/ScreenshotModal.js"
 import { ScatterPlotManager } from "../scatterCharts/ScatterPlotChartConstants.js"
 import { MarimekkoChartManager } from "../marimekko/MarimekkoChartConstants.js"
 import { FacetChartManager } from "../facet/FacetChartConstants.js"
@@ -278,6 +279,7 @@ export class GrapherState
         DownloadModalManager,
         SourcesModalManager,
         EmbedModalManager,
+        ScreenshotModalManager,
         ShareMenuManager,
         LegacyDimensionsManager
 {
@@ -3982,6 +3984,7 @@ export class GrapherState
                 // have much of a use case, anyway.
                 return undefined
             })
+            .with(GrapherModal.Screenshot, () => undefined)
             .with(GrapherModal.Sources, () => "sources")
             .exhaustive()
     }

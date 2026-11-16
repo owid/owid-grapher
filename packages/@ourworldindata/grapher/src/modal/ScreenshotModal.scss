@@ -1,0 +1,42 @@
+.screenshot-modal-content {
+    color: $dark-text;
+    display: flex;
+    flex-direction: column;
+}
+
+.screenshot-modal__body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 0 var(--modal-padding) var(--modal-padding);
+}
+
+.screenshot-modal__preview {
+    background: $gray-10;
+    border: 1px solid $gray-10;
+
+    img {
+        display: block;
+    }
+}
+
+.screenshot-modal__buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.screenshot-modal__button {
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 4px;
+    background: $blue-60;
+    color: #fff;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}
