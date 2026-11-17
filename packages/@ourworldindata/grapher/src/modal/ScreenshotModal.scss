@@ -5,9 +5,8 @@
 }
 
 .screenshot-modal__body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    display: grid;
+    justify-content: center;
     gap: 16px;
     padding: 0 var(--modal-padding) var(--modal-padding);
 }
@@ -23,26 +22,7 @@
 
 .screenshot-modal__buttons {
     display: flex;
+    justify-content: flex-end;
     gap: 8px;
-}
-
-.screenshot-modal__button {
-    padding: 8px 16px;
-    border: 0;
-    border-radius: 4px;
-    background: $blue-60;
-    color: #fff;
-    font-weight: 500;
-    cursor: pointer;
-
-    &:disabled {
-        opacity: 0.5;
-        cursor: default;
-    }
-}
-
-.screenshot-modal__button--secondary {
-    background: transparent;
-    color: $blue-60;
-    box-shadow: inset 0 0 0 1px $blue-60;
+    height: 32px;
 }

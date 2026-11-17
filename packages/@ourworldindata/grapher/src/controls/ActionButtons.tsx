@@ -433,6 +433,7 @@ export function ActionButton(props: {
     onMouseDown?: React.MouseEventHandler<HTMLDivElement>
     showLabel?: boolean
     isActive?: boolean
+    isDisabled?: boolean
     style?: React.CSSProperties
     className?: string
 }): React.ReactElement {
@@ -484,6 +485,7 @@ export function ActionButton(props: {
                         className={buttonClassnames}
                         aria-label={props.label}
                         type="button"
+                        disabled={props.isDisabled}
                     >
                         {buttonContents}
                     </button>

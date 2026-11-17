@@ -8,7 +8,9 @@ import {
 } from "@ourworldindata/utils"
 import { OverlayHeader } from "@ourworldindata/components"
 import { type GrapherImageDownloadEvent } from "@ourworldindata/types"
+import { faCheck, faCopy, faDownload } from "@fortawesome/free-solid-svg-icons"
 import { Modal } from "./Modal"
+import { ActionButton } from "../controls/ActionButtons"
 import {
     GrapherExport,
     GrapherRasterizeFn,
@@ -228,25 +230,25 @@ export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
                             )}
                         </div>
                         <div className="screenshot-modal__buttons">
-                            <button
-                                type="button"
-                                className="screenshot-modal__button"
-                                onClick={this.onDownload}
-                                disabled={!exportResult}
-                            >
-                                Download
-                            </button>
                             {this.canCopyToClipboard && (
-                                <button
-                                    type="button"
-                                    className="screenshot-modal__button screenshot-modal__button--secondary"
+                                <ActionButton
+                                    label={
+                                        this.isCopied
+                                            ? "Copied!"
+                                            : "Copy to clipboard"
+                                    }
+                                    icon={this.isCopied ? faCheck : faCopy}
+                                    showLabel
                                     onClick={() => this.onCopy()}
-                                >
-                                    {this.isCopied
-                                        ? "Copied!"
-                                        : "Copy to clipboard"}
-                                </button>
+                                />
                             )}
+                            <ActionButton
+                                label="Download"
+                                icon={faDownload}
+                                showLabel
+                                isDisabled={!exportResult}
+                                onClick={this.onDownload}
+                            />
                         </div>
                     </div>
                 </div>
