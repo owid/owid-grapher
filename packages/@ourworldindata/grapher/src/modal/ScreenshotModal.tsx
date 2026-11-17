@@ -43,6 +43,7 @@ export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
     private exportPromise: Promise<GrapherExport> | undefined = undefined
     private exportResult: GrapherExport | undefined = undefined
     private disposeBoundsReaction: (() => void) | undefined = undefined
+    private exportTimeout: ReturnType<typeof setTimeout> | undefined = undefined
     private copiedTimeout: ReturnType<typeof setTimeout> | undefined = undefined
     private canCopyToClipboard = false
     private isCopied = false
@@ -169,12 +170,20 @@ export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
         this.manager.activeModal = undefined
     }
 
+    private scheduleExport(): void {
+        // A task, not a microtask: rasterize renders through flushSync, which
+        // would flush grapher's pending click-priority update mid-export and
+        // remount this modal, starting the export again
+        clearTimeout(this.exportTimeout)
+        this.exportTimeout = setTimeout(() => this.export())
+    }
+
     override componentDidMount(): void {
         this.disposeBoundsReaction = reaction(
             () => this.exportBounds,
-            () => this.export()
+            () => this.scheduleExport()
         )
-        queueMicrotask(() => this.export())
+        this.scheduleExport()
         void canWriteToClipboard().then((value) =>
             this.setCanCopyToClipboard(value)
         )
@@ -182,6 +191,7 @@ export class ScreenshotModal extends React.Component<ScreenshotModalProps> {
 
     override componentWillUnmount(): void {
         this.disposeBoundsReaction?.()
+        clearTimeout(this.exportTimeout)
         clearTimeout(this.copiedTimeout)
     }
 
