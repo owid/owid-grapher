@@ -2,21 +2,16 @@ import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faBell, faEnvelopeOpenText } from "@fortawesome/free-solid-svg-icons"
 import { Button } from "@ourworldindata/components"
-import { LatestUrlParam } from "@ourworldindata/types"
+import {
+    LatestUrlParam,
+    TopicNewsletterCardPlacement,
+} from "@ourworldindata/types"
 import { IS_ARCHIVE } from "../settings/clientSettings.mjs"
 import { PROD_URL } from "./SiteConstants.js"
 import { hasTopicNewsletterCard } from "./topicNewsletter.js"
 
 // We don't archive the subscribe page.
 const BASE_URL = IS_ARCHIVE ? PROD_URL : ""
-
-/** Where the card sits, so analytics can tell the placements apart. */
-export type TopicNewsletterCardPlacement =
-    | "topic_page"
-    | "latest"
-    | "grapher_page"
-    | "datapage_metadata"
-    | "about_this_data"
 
 export default function TopicNewsletterCard({
     topicArea,

@@ -1,4 +1,5 @@
 import {
+    ChartSettingTrackNote,
     FacetAxisDomain,
     FacetStrategy,
     GRAPHER_CHART_TYPES,
@@ -59,7 +60,7 @@ export interface SettingsContext {
 export interface ToggleSetting {
     label: string
     description: string
-    tracking: string
+    tracking: ChartSettingTrackNote
     isOn: boolean
     toggle: () => void
 }
