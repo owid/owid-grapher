@@ -31,8 +31,8 @@ interface GAConsentParams {
 
 type GAConsent = ["consent", "default" | "update", GAConsentParams]
 
-// Note: consent-based blocking dealt with at the Google Tag Manager level.
-// Events are discarded if consent not given.
+// Note: events are sent whether or not the visitor has accepted cookies.
+// Without consent, GA4 gets them without a cookie (see docs/analytics.md).
 export class GrapherAnalytics {
     constructor(environment: string = "") {
         this.isDev = environment === "development"
@@ -201,7 +201,7 @@ export class GrapherAnalytics {
             // ever become objects/arrays. Verified against the live container:
             // https://github.com/owid/owid-grapher/pull/6791#discussion_r3620246248
             // See also https://www.simoahava.com/analytics/two-simple-data-model-tricks/
-            // and docs/google-tag-manager.md.
+            // and docs/analytics.md.
             window.dataLayer?.push({ ...event, _clear: true })
         }
     }
