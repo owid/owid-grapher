@@ -19,6 +19,7 @@ import {
     type ArticleLinkDesign,
     armOpensOnLead,
     armShowsPanel,
+    isDesktopViewport,
     type PerspectivesLayout,
     readArm,
     readArticleLinkDesign,
@@ -57,14 +58,17 @@ interface Setup {
 
 function buildSetup(page: PerspectivePage): Setup {
     const arm = readArm()
-    const opensOnLead = armOpensOnLead(arm)
+    const isLeadArm = armOpensOnLead(arm)
 
+    // The entries are built whatever the screen size (the stylesheet hides
+    // the panel below desktop width), so the panel works if the window is
+    // widened later
     let items: PanelItem[] = []
     if (armShowsPanel(arm)) {
         const shown = drawPerspectives({
             page,
             seed: getVisitorSeed(),
-            pinLead: opensOnLead,
+            pinLead: isLeadArm,
         }).map(({ perspective, title, titleStyle }): PanelItem => ({
             id: perspective.id,
             title,
@@ -73,15 +77,16 @@ function buildSetup(page: PerspectivePage): Setup {
         }))
         // The entry for what the chart opens on comes first: the lead
         // perspective in the lead arms, the default view otherwise
-        items = opensOnLead
+        items = isLeadArm
             ? [shown[0], DEFAULT_ITEM, ...shown.slice(1)]
             : [DEFAULT_ITEM, ...shown]
     }
 
-    // A link that already sets up the chart (e.g. a shared view) keeps its view
+    // The chart opens on the lead perspective on desktop only, and a link
+    // that already sets up the chart (e.g. a shared view) keeps its view
     const queryStr = window.location.search
     const leadQueryStr =
-        opensOnLead && !hasChartSettings(queryStr)
+        isLeadArm && isDesktopViewport() && !hasChartSettings(queryStr)
             ? getLeadQueryStr(page, queryStr)
             : undefined
 
@@ -246,6 +251,12 @@ export function DataPerspectives({
             : undefined
 
     const articleLinkDesign = setup?.articleLinkDesign ?? "inline"
+    // A row of cards has no room below one card, so in the strip layout the
+    // inline link goes where the footer link does
+    const articleLinkPlace =
+        articleLinkDesign === "inline" && setup?.layout === "strip"
+            ? "footer"
+            : articleLinkDesign
     const articleLink = chosenId !== undefined && (
         <PerspectivesArticleLink
             article={page.article}
@@ -271,16 +282,19 @@ export function DataPerspectives({
                     isDraft={!!page.isPlaceholder}
                     onSelect={select}
                     renderBelowItem={
-                        articleLinkDesign === "inline"
+                        articleLinkPlace === "inline"
                             ? (item) => item.id === chosenId && articleLink
                             : undefined
                     }
-                    footer={articleLinkDesign === "footer" && articleLink}
+                    footer={articleLinkPlace === "footer" && articleLink}
                 />
                 {children(setup?.leadQueryStr ?? queryStr)}
                 {hasPanel && (
-                    <div className="data-perspectives__banner">
-                        {articleLinkDesign === "banner" && articleLink}
+                    <div
+                        className="data-perspectives__banner"
+                        aria-live="polite"
+                    >
+                        {articleLinkPlace === "banner" && articleLink}
                     </div>
                 )}
             </div>

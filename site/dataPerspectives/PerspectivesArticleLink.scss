@@ -62,9 +62,13 @@
     }
 }
 
+// Strip layout (staging-only comparison): one line below the row of cards
 body[data-perspectives-layout="strip"] {
     .perspectives-article-link--inline,
     .perspectives-article-link--footer {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
         margin-top: 0;
         padding: 8px 6px;
         border-top: 0;

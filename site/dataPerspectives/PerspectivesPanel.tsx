@@ -88,7 +88,9 @@ export function PerspectivesPanel({
                         </li>
                     ))}
                 </ul>
-                {footer}
+                <div className="perspectives-panel__footer" aria-live="polite">
+                    {footer}
+                </div>
             </div>
         </section>
     )

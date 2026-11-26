@@ -125,6 +125,7 @@ body[data-perspectives-layout="strip"] {
     .perspectives-panel__button {
         height: 100%;
         flex-direction: column;
+        justify-content: flex-start;
         align-items: stretch;
         gap: 4px;
         padding: 6px;

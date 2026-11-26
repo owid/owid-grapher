@@ -15,7 +15,7 @@ export const DATA_PERSPECTIVES_ARM_CLASS_PREFIX = `${EXPERIMENT_PREFIX}-${DATA_P
 
 const ARMS: readonly string[] = Object.values(DATA_PERSPECTIVES_ARMS)
 
-/** The beta is desktop only; keep in sync with `md-up` in DataPerspectives.scss. */
+/** Keep in sync with `md-up`, which DataPerspectives.scss uses. */
 const DESKTOP_MEDIA_QUERY = "(min-width: 961px)"
 
 export type PerspectivesLayout = "sidebar" | "strip"
@@ -62,19 +62,29 @@ export function armOpensOnLead(arm: DataPerspectivesArm | undefined): boolean {
 }
 
 /**
- * The visitor's arm, read from <body>. Undefined on the server, outside the
- * experiment, and below desktop width, where the beta doesn't run: there the
- * page behaves as the control arm, whatever the visitor was assigned.
+ * The visitor's arm, read from <body>. Undefined on the server and outside
+ * the experiment, where the page behaves as the control arm.
  */
 export function readArm(): DataPerspectivesArm | undefined {
     if (typeof document === "undefined") return undefined
-    if (!window.matchMedia(DESKTOP_MEDIA_QUERY).matches) return undefined
     for (const className of document.body.classList) {
         if (!className.startsWith(DATA_PERSPECTIVES_ARM_CLASS_PREFIX)) continue
         const arm = className.slice(DATA_PERSPECTIVES_ARM_CLASS_PREFIX.length)
         if (ARMS.includes(arm)) return arm as DataPerspectivesArm
     }
     return undefined
+}
+
+/**
+ * The beta is desktop only. The stylesheet hides the panel on smaller
+ * screens; this is the same test for behaviour that isn't styling, i.e.
+ * whether the chart opens on the lead perspective.
+ */
+export function isDesktopViewport(): boolean {
+    return (
+        typeof window !== "undefined" &&
+        window.matchMedia(DESKTOP_MEDIA_QUERY).matches
+    )
 }
 
 function readBodyAttribute<T extends string>(
