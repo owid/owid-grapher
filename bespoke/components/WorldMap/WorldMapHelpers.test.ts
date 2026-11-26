@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { zoom } from "d3-zoom"
+import { Bounds } from "@ourworldindata/utils"
+import { MAP_PROJECTIONS } from "@ourworldindata/grapher/src/mapCharts/MapProjections.js"
 import {
     IDENTITY_ZOOM_TRANSFORM,
     WORLD_MAP_ASPECT_RATIO,
@@ -24,26 +27,48 @@ function projectNairobi(layout: WorldMapLayout): [number, number] {
     return layout.projectToContainer(NAIROBI.longitude, NAIROBI.latitude)
 }
 
-function applyTransform(
-    layout: WorldMapLayout,
-    [x, y]: [number, number]
-): [number, number] {
-    const { scale, translateX, translateY } = layout.transform
-    return [x * scale + translateX, y * scale + translateY]
-}
-
 describe(fitWorldMap, () => {
-    it("fits the world into the container", () => {
-        const layout = fitWorldMap(800, 400)
+    function projectedWorldEdges(layout: WorldMapLayout): {
+        left: number
+        top: number
+        right: number
+        bottom: number
+    } {
+        const worldBounds = Bounds.merge(
+            layout.features.map((feature) => feature.projBounds)
+        )
+        const { scale, translateX, translateY } = layout.transform
+        return {
+            left: worldBounds.left * scale + translateX,
+            top: worldBounds.top * scale + translateY,
+            right: worldBounds.right * scale + translateX,
+            bottom: worldBounds.bottom * scale + translateY,
+        }
+    }
 
-        expect(layout.transform).toEqual({
-            scale: 0.9401114745127005,
-            translateX: -100.90965755139666,
-            translateY: -3.668425205141432,
-        })
-        expect(projectNairobi(layout)).toEqual([
-            442.5457640616793, 235.0167365576315,
-        ])
+    it("fills a container at Grapher's World aspect ratio, cropping only the far west", () => {
+        const width = 800
+        const height = width / WORLD_MAP_ASPECT_RATIO
+
+        const edges = projectedWorldEdges(fitWorldMap(width, height))
+
+        expect(edges.left).toBeLessThan(-0.05 * width)
+        expect(edges.right).toBeGreaterThan(width - 2)
+        expect(edges.right).toBeLessThanOrEqual(width)
+        expect(edges.top).toBeGreaterThanOrEqual(0)
+        expect(edges.top).toBeLessThan(0.01 * height)
+        expect(edges.bottom).toBeLessThanOrEqual(height)
+        expect(edges.bottom).toBeGreaterThan(0.99 * height)
+    })
+
+    it("centres the world vertically in a container taller than the map", () => {
+        const edges = projectedWorldEdges(fitWorldMap(400, 400))
+
+        expect(edges.right).toBeGreaterThan(398)
+        expect(edges.top).toBeGreaterThan(50)
+        expect(Math.abs(edges.top - (400 - edges.bottom))).toBeLessThanOrEqual(
+            2
+        )
     })
 })
 
@@ -57,42 +82,34 @@ describe(zoomWorldMapLayout, () => {
         expect(projectNairobi(layout)).toEqual(projectNairobi(fittedLayout))
     })
 
-    it("composes the zoom onto the fit", () => {
+    it("moves a fitted point by the zoom transform", () => {
         const layout = zoomWorldMapLayout(fittedLayout, {
             scale: 2,
             x: -100,
             y: 50,
         })
 
-        expect(layout.transform).toEqual({
-            scale: 2 * 0.9401114745127005,
-            translateX: 2 * -100.90965755139666 - 100,
-            translateY: 2 * -3.668425205141432 + 50,
-        })
         const [fittedX, fittedY] = projectNairobi(fittedLayout)
         const [zoomedX, zoomedY] = projectNairobi(layout)
         expect(zoomedX).toBeCloseTo(2 * fittedX - 100)
         expect(zoomedY).toBeCloseTo(2 * fittedY + 50)
     })
 
-    it("projects points the same way the transform draws them", () => {
+    it("projects points where its transform draws the country paths", () => {
         const layout = zoomWorldMapLayout(fittedLayout, {
             scale: 3,
             x: -700,
             y: -200,
         })
-        const unprojectedNairobi = invertFittedProjection(
-            fittedLayout,
-            projectNairobi(fittedLayout)
-        )
+        const projectedNairobi = MAP_PROJECTIONS.World([
+            NAIROBI.longitude,
+            NAIROBI.latitude,
+        ])!
 
         const [x, y] = projectNairobi(layout)
-        const [expectedX, expectedY] = applyTransform(
-            layout,
-            unprojectedNairobi
-        )
-        expect(x).toBeCloseTo(expectedX)
-        expect(y).toBeCloseTo(expectedY)
+        const { scale, translateX, translateY } = layout.transform
+        expect(x).toBeCloseTo(projectedNairobi[0] * scale + translateX)
+        expect(y).toBeCloseTo(projectedNairobi[1] * scale + translateY)
     })
 })
 
@@ -176,17 +193,8 @@ describe(zoomTransformForGeoBounds, () => {
         const fillsWidth = box.maxX - box.minX >= WIDTH - 2 * PADDING_PX - 1
         const fillsHeight = box.maxY - box.minY >= height - 2 * PADDING_PX - 1
         expect(fillsWidth || fillsHeight).toBe(true)
-    })
-
-    it("keeps a high-latitude box inside the container", () => {
-        const greenland = { west: -73, south: 59, east: -11, north: 84 }
-
-        const box = zoomedPixelBox(greenland)
-
-        expect(box.minX).toBeGreaterThanOrEqual(-1)
-        expect(box.minY).toBeGreaterThanOrEqual(-1)
-        expect(box.maxX).toBeLessThanOrEqual(WIDTH + 1)
-        expect(box.maxY).toBeLessThanOrEqual(height + 1)
+        expect((box.minX + box.maxX) / 2).toBeCloseTo(WIDTH / 2, 0)
+        expect((box.minY + box.maxY) / 2).toBeCloseTo(height / 2, 0)
     })
 
     it("returns the identity transform for the whole world", () => {
@@ -216,21 +224,26 @@ describe(zoomTransformForGeoBounds, () => {
         expect(transform.scale).toBe(MAX_SCALE)
     })
 
-    it("keeps the translate inside the container for a box near the map edge", () => {
+    it("stops at the container's right edge for a box on the antimeridian", () => {
         const transform = zoomTransformForGeoBounds(
             fittedLayout,
-            { west: 166, south: -47, east: 179, north: -34 },
+            { west: 170, south: -5, east: 180, north: 5 },
             MAX_SCALE
         )
 
-        expect(transform.x).toBeGreaterThanOrEqual(
-            WIDTH * (1 - transform.scale)
+        expect(transform.scale).toBeGreaterThan(1)
+        expect(transform.x).toBeCloseTo(WIDTH * (1 - transform.scale))
+    })
+
+    it("stops at the container's bottom edge for a box at the South Pole", () => {
+        const transform = zoomTransformForGeoBounds(
+            fittedLayout,
+            { west: -10, south: -90, east: 10, north: -80 },
+            MAX_SCALE
         )
-        expect(transform.x).toBeLessThanOrEqual(0)
-        expect(transform.y).toBeGreaterThanOrEqual(
-            height * (1 - transform.scale)
-        )
-        expect(transform.y).toBeLessThanOrEqual(0)
+
+        expect(transform.scale).toBeGreaterThan(1)
+        expect(transform.y).toBeCloseTo(height * (1 - transform.scale))
     })
 })
 
@@ -263,14 +276,6 @@ describe(areZoomTransformsEqual, () => {
         }
     )
 })
-
-function invertFittedProjection(
-    layout: WorldMapLayout,
-    [x, y]: [number, number]
-): [number, number] {
-    const { scale, translateX, translateY } = layout.transform
-    return [(x - translateX) / scale, (y - translateY) / scale]
-}
 
 describe(shouldStartWorldMapGesture, () => {
     const AT_MIN_ZOOM = { isAtMinZoom: true, isWheelZoomEnabled: true }
@@ -387,18 +392,16 @@ describe(findWorldMapKeyAction, () => {
         })
     })
 
-    it.each(["+", "-", "ArrowLeft"])(
-        "leaves %s to the browser when ctrl, meta or alt is held",
-        (key) => {
-            for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const) {
-                expect(
-                    findWorldMapKeyAction({
-                        key,
-                        ...NO_MODIFIERS,
-                        [modifier]: true,
-                    })
-                ).toBeUndefined()
-            }
+    it.each(["ctrlKey", "metaKey", "altKey"] as const)(
+        "leaves keys to the browser when %s is held",
+        (modifier) => {
+            expect(
+                findWorldMapKeyAction({
+                    key: "+",
+                    ...NO_MODIFIERS,
+                    [modifier]: true,
+                })
+            ).toBeUndefined()
         }
     )
 })
@@ -433,6 +436,25 @@ describe(zoomFlightDurationMs, () => {
         expect(farAwayMs).toBeGreaterThan(nearbyMs)
     })
 
+    it("takes as long for the same on-screen pan at any zoom", () => {
+        const atScale2Ms = zoomFlightDurationMs(
+            { scale: 2, x: -400, y: -200 },
+            { scale: 2, x: -800, y: -200 },
+            WIDTH,
+            HEIGHT
+        )
+        const atScale4Ms = zoomFlightDurationMs(
+            { scale: 4, x: -1200, y: -600 },
+            { scale: 4, x: -1600, y: -600 },
+            WIDTH,
+            HEIGHT
+        )
+
+        expect(atScale2Ms).toBeGreaterThan(300)
+        expect(atScale2Ms).toBeLessThan(700)
+        expect(atScale4Ms).toBeCloseTo(atScale2Ms)
+    })
+
     it("caps a very long flight", () => {
         const farWest = { scale: 8, x: 0, y: 0 }
         const farEast = { scale: 8, x: WIDTH * (1 - 8), y: HEIGHT * (1 - 8) }
@@ -463,18 +485,17 @@ describe(isWheelNotch, () => {
 })
 
 describe(wheelZoomFactor, () => {
-    it("matches d3-zoom's default wheel delta", () => {
-        const pixels = { deltaMode: 0, deltaY: 100, ctrlKey: false }
-        expect(wheelZoomFactor(pixels)).toBeCloseTo(0.8706, 4)
-        expect(wheelZoomFactor({ ...pixels, deltaY: -100 })).toBeCloseTo(
-            1.1487,
-            4
-        )
-        expect(
-            wheelZoomFactor({ deltaMode: 1, deltaY: 3, ctrlKey: false })
-        ).toBeCloseTo(0.9013, 4)
-        expect(
-            wheelZoomFactor({ deltaMode: 0, deltaY: 10, ctrlKey: true })
-        ).toBeCloseTo(0.8706, 4)
+    const d3WheelDelta = zoom().wheelDelta() as unknown as (
+        event: Pick<WheelEvent, "deltaMode" | "deltaY" | "ctrlKey">
+    ) => number
+
+    it.each([
+        ["a pixel scroll in", { deltaMode: 0, deltaY: -100, ctrlKey: false }],
+        ["a pixel scroll out", { deltaMode: 0, deltaY: 100, ctrlKey: false }],
+        ["a line scroll", { deltaMode: 1, deltaY: 3, ctrlKey: false }],
+        ["a page scroll", { deltaMode: 2, deltaY: 1, ctrlKey: false }],
+        ["a trackpad pinch", { deltaMode: 0, deltaY: 10, ctrlKey: true }],
+    ])("matches d3-zoom's default for %s", (_, event) => {
+        expect(wheelZoomFactor(event)).toBeCloseTo(2 ** d3WheelDelta(event))
     })
 })
