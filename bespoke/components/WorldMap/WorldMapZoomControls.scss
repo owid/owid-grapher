@@ -8,6 +8,10 @@
     background: white;
     border-radius: 4px;
     box-shadow: 0 4px 12.5px rgba(0, 0, 0, 0.08);
+
+    @include touch-device {
+        display: none;
+    }
 }
 
 .world-map-zoom-controls__divider {
