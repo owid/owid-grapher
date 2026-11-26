@@ -1,4 +1,8 @@
 import {
+    DATA_PERSPECTIVES_ARMS,
+    DATA_PERSPECTIVES_BETA_IS_LIVE,
+    DATA_PERSPECTIVES_BETA_SLUGS,
+    DATA_PERSPECTIVES_EXPERIMENT_ID,
     EXPERIMENT_PREFIX,
     LATEST_DATA_INSIGHTS_ARMS,
     LATEST_DATA_INSIGHTS_EXPERIMENT_ID,
@@ -49,6 +53,27 @@ export const experiments: Experiment[] = [
             { id: LATEST_DATA_INSIGHTS_ARMS.grid, fraction: 1 / 2 },
         ],
         paths: ["/"],
+    }),
+    // Data perspectives beta: on a few data pages, compare (1) the page as it
+    // is, (2) a panel of titled views of the chart, (3) the chart opening on
+    // a chosen "lead" view, and (4) both. Visitors are assigned within each
+    // page, and keep their arm across the beta pages.
+    //
+    // The experiment has no paths until DATA_PERSPECTIVES_BETA_IS_LIVE is
+    // set, so nobody is assigned an arm before launch (see that constant for
+    // why). Arm behaviour and page content: site/dataPerspectives/README.md.
+    new Experiment({
+        id: DATA_PERSPECTIVES_EXPERIMENT_ID,
+        expires: "2027-03-31T00:00:00.000Z",
+        arms: [
+            { id: DATA_PERSPECTIVES_ARMS.control, fraction: 1 / 4 },
+            { id: DATA_PERSPECTIVES_ARMS.panel, fraction: 1 / 4 },
+            { id: DATA_PERSPECTIVES_ARMS.leadDefault, fraction: 1 / 4 },
+            { id: DATA_PERSPECTIVES_ARMS.panelLeadDefault, fraction: 1 / 4 },
+        ],
+        paths: DATA_PERSPECTIVES_BETA_IS_LIVE
+            ? DATA_PERSPECTIVES_BETA_SLUGS.map((slug) => `/grapher/${slug}`)
+            : [],
     }),
 ]
 

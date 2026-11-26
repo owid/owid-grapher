@@ -427,6 +427,11 @@ export {
     LATEST_DATA_INSIGHTS_EXPERIMENT_ID,
     LATEST_DATA_INSIGHTS_ARMS,
     type LatestDataInsightsArm,
+    DATA_PERSPECTIVES_EXPERIMENT_ID,
+    DATA_PERSPECTIVES_ARMS,
+    DATA_PERSPECTIVES_BETA_SLUGS,
+    DATA_PERSPECTIVES_BETA_IS_LIVE,
+    type DataPerspectivesArm,
 } from "./experiments/constants.js"
 
 export {
