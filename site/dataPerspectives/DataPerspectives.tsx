@@ -13,6 +13,7 @@ import {
 } from "@ourworldindata/grapher"
 import { type DataPerspectivesArm } from "@ourworldindata/utils"
 import { reaction, runInAction, when } from "mobx"
+import { ENV } from "../../settings/clientSettings.mjs"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 import { drawPerspectives, getVisitorSeed } from "./drawPerspectives.js"
 import {
@@ -114,6 +115,26 @@ function getSetup(page: PerspectivePage): Setup {
 
 const subscribeToNothing = (): (() => void) => () => undefined
 
+/**
+ * An authoring check that needs the chart's data, so it can't be a unit
+ * test: two entries with the same view (e.g. a perspective that equals the
+ * chart's default) would highlight together, and one of them is pointless.
+ */
+function warnAboutSameViews(
+    page: PerspectivePage,
+    items: PanelItem[],
+    viewKeys: string[]
+): void {
+    if (ENV === "production") return
+    viewKeys.forEach((viewKey, index) => {
+        const first = viewKeys.indexOf(viewKey)
+        if (first !== index)
+            console.warn(
+                `Data perspectives: on "${page.slug}", "${items[index].id}" shows the same view as "${items[first].id}"`
+            )
+    })
+}
+
 /** `q` for a question title, `c` for a claim, `-` for the default view. */
 function titleStyleCode(item: PanelItem): string {
     return item.titleStyle?.[0] ?? "-"
@@ -181,12 +202,12 @@ export function DataPerspectives({
             when(
                 () => grapherState.isReady,
                 () => {
-                    setViewKeys(
-                        getViewKeys(
-                            grapherState,
-                            items.map((item) => item.view)
-                        )
+                    const keys = getViewKeys(
+                        grapherState,
+                        items.map((item) => item.view)
                     )
+                    setViewKeys(keys)
+                    warnAboutSameViews(page, items, keys)
                     disposers.push(
                         reaction(() => getViewKey(grapherState), setViewKey, {
                             fireImmediately: true,
@@ -196,7 +217,7 @@ export function DataPerspectives({
             )
         )
         return () => disposers.forEach((dispose) => dispose())
-    }, [grapherState, items])
+    }, [grapherState, items, page])
 
     const analyticsContext = useMemo(
         () => ({

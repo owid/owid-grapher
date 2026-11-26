@@ -11,9 +11,10 @@
     &:hover .perspectives-article-link__title {
         text-decoration: underline;
     }
+    // The site-wide focus ring, drawn inside the link so the panel doesn't
+    // clip it
     &:focus-visible {
-        outline: 3px solid $accent-electric-blue;
-        outline-offset: -3px;
+        outline-offset: -2px;
     }
 }
 

@@ -122,7 +122,7 @@ const perspectivePages: PerspectivePage[] = [
                 config: {
                     tab: "line",
                     country: "BGD~NLD~USA",
-                    time: "1950..latest",
+                    time: "1950..2023",
                 },
             },
             {
@@ -134,7 +134,7 @@ const perspectivePages: PerspectivePage[] = [
                 config: {
                     tab: "line",
                     country: "~OWID_WRL",
-                    time: "1800..latest",
+                    time: "1800..2023",
                 },
             },
             {
@@ -180,11 +180,11 @@ const perspectivePages: PerspectivePage[] = [
                 config: { tab: "map" },
             },
             {
-                id: "long-run",
+                id: "since-1800",
                 questionTitle:
-                    "How did the UK's food supply change over centuries?",
-                claimTitle: "The UK's long record shows centuries of scarcity",
-                config: { tab: "line", country: "~GBR" },
+                    "How has the UK's food supply changed since 1800?",
+                claimTitle: "The UK's food supply has risen since 1800",
+                config: { tab: "line", country: "~GBR", time: "1800..latest" },
             },
         ],
     },

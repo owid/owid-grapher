@@ -71,11 +71,12 @@
     &[aria-pressed="true"] {
         background: white;
     }
-    &:focus-visible {
-        outline: 3px solid $accent-electric-blue;
-        // Inside the button: the panel clips anything that sticks out
-        outline-offset: -3px;
-    }
+}
+
+// The site-wide focus ring, drawn inside the button: the panel clips
+// anything that sticks out. (Doubled class to outrank that site-wide rule.)
+.perspectives-panel__button.perspectives-panel__button:focus-visible {
+    outline-offset: -2px;
 }
 
 .perspectives-panel__thumbnail {

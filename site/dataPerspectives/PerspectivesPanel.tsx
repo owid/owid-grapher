@@ -54,7 +54,7 @@ export function PerspectivesPanel({
             ref={ref}
         >
             <h2 className="perspectives-panel__heading" id={HEADING_ID}>
-                Interesting views of this chart
+                Interesting views of this chart{" "}
                 {isDraft && (
                     <span className="perspectives-panel__draft-tag">
                         Draft text
