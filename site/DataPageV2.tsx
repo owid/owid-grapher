@@ -162,7 +162,7 @@ export const DataPageV2 = (props: {
                 />
             </Head>
             <body className="DataPage">
-                {getPerspectivePage(grapher?.slug) && (
+                {!isOnArchivalPage && getPerspectivePage(grapher?.slug) && (
                     <DataPerspectivesPreviewScript />
                 )}
                 <SiteHeader

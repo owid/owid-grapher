@@ -77,8 +77,12 @@ export const DataPageV2Content = ({
     const slug = grapherConfig.slug
     const queryStr =
         typeof window !== "undefined" ? window?.location?.search : undefined
-    // Data perspectives beta: set on the few pages that have perspectives
-    const perspectivePage = getPerspectivePage(slug)
+    // Data perspectives beta: set on the few pages that have perspectives.
+    // Archived snapshots are left out, the experiment doesn't run on them.
+    const perspectivePage =
+        archiveContext?.type === "archive-page"
+            ? undefined
+            : getPerspectivePage(slug)
 
     // Initialize the grapher for client-side rendering
     const mergedGrapherConfig: GrapherProgrammaticInterface = useMemo(
