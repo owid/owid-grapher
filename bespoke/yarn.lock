@@ -454,6 +454,8 @@ __metadata:
     "@ourworldindata/grapher": "link:../../packages/@ourworldindata/grapher"
     "@ourworldindata/types": "link:../../packages/@ourworldindata/types"
     "@ourworldindata/utils": "link:../../packages/@ourworldindata/utils"
+    "@types/d3-ease": "npm:^3.0.2"
+    "@types/d3-interpolate": "npm:^3.0.4"
     "@types/d3-sankey": "npm:^0.12.5"
     "@types/d3-selection": "npm:^3.0.11"
     "@types/d3-transition": "npm:^3.0.9"
@@ -461,6 +463,8 @@ __metadata:
     "@visx/drag": "npm:^4.0.0"
     "@visx/responsive": "npm:^4.0.0"
     clsx: "npm:^2.1.1"
+    d3-ease: "npm:^3.0.1"
+    d3-interpolate: "npm:^3.0.1"
     d3-sankey: "npm:^0.12.3"
     d3-selection: "npm:^3.0.0"
     d3-transition: "npm:^3.0.1"
@@ -1321,6 +1325,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/d3-ease@npm:^3.0.2":
+  version: 3.0.2
+  resolution: "@types/d3-ease@npm:3.0.2"
+  checksum: 10/d8f92a8a7a008da71f847a16227fdcb53a8938200ecdf8d831ab6b49aba91e8921769761d3bfa7e7191b28f62783bfd8b0937e66bae39d4dd7fb0b63b50d4a94
+  languageName: node
+  linkType: hard
+
 "@types/d3-format@npm:3.0.1":
   version: 3.0.1
   resolution: "@types/d3-format@npm:3.0.1"
@@ -1344,7 +1355,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/d3-interpolate@npm:*":
+"@types/d3-interpolate@npm:*, @types/d3-interpolate@npm:^3.0.4":
   version: 3.0.4
   resolution: "@types/d3-interpolate@npm:3.0.4"
   dependencies:
@@ -2038,7 +2049,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"d3-ease@npm:1 - 3":
+"d3-ease@npm:1 - 3, d3-ease@npm:^3.0.1":
   version: 3.0.2
   resolution: "d3-ease@npm:3.0.2"
   checksum: 10/62f12217638ee852edcaec7c5d1dfa8f53de81326bf1ee07c8e10201a3e4822902149c26af453441715dab4cfeb1be5743653d3152eded9f9f22de97b52b3e6c
@@ -2075,7 +2086,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"d3-interpolate@npm:1 - 3":
+"d3-interpolate@npm:1 - 3, d3-interpolate@npm:^3.0.1":
   version: 3.0.2
   resolution: "d3-interpolate@npm:3.0.2"
   dependencies:

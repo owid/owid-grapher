@@ -5,8 +5,11 @@ import {
     areZoomTransformsEqual,
     findWorldMapKeyAction,
     fitWorldMap,
+    isWheelNotch,
     rescaleZoomTransform,
     shouldStartWorldMapGesture,
+    wheelZoomFactor,
+    zoomFlightDurationMs,
     zoomTransformForGeoBounds,
     zoomWorldMapLayout,
     type GeoBounds,
@@ -398,4 +401,80 @@ describe(findWorldMapKeyAction, () => {
             }
         }
     )
+})
+
+describe(zoomFlightDurationMs, () => {
+    const WIDTH = 800
+    const HEIGHT = 400
+    const WORLD = { scale: 1, x: 0, y: 0 }
+
+    it("takes the minimum time when the view doesn't move", () => {
+        expect(zoomFlightDurationMs(WORLD, WORLD, WIDTH, HEIGHT)).toBe(300)
+    })
+
+    it("takes longer for a farther flight", () => {
+        const westOfCentre = { scale: 4, x: -1000, y: -600 }
+        const nearby = { scale: 4, x: -1100, y: -600 }
+        const farAway = { scale: 4, x: -2600, y: -600 }
+
+        const nearbyMs = zoomFlightDurationMs(
+            westOfCentre,
+            nearby,
+            WIDTH,
+            HEIGHT
+        )
+        const farAwayMs = zoomFlightDurationMs(
+            westOfCentre,
+            farAway,
+            WIDTH,
+            HEIGHT
+        )
+
+        expect(farAwayMs).toBeGreaterThan(nearbyMs)
+    })
+
+    it("caps a very long flight", () => {
+        const farWest = { scale: 8, x: 0, y: 0 }
+        const farEast = { scale: 8, x: WIDTH * (1 - 8), y: HEIGHT * (1 - 8) }
+
+        expect(zoomFlightDurationMs(farWest, farEast, WIDTH, HEIGHT)).toBe(700)
+    })
+})
+
+describe(isWheelNotch, () => {
+    const NOTCH = { deltaMode: 0, deltaX: 0, deltaY: 100, ctrlKey: false }
+
+    it.each([
+        ["a mouse notch in pixels", NOTCH],
+        ["a mouse notch scrolling out", { ...NOTCH, deltaY: -120 }],
+        ["a notch in lines", { ...NOTCH, deltaMode: 1, deltaY: 3 }],
+    ])("treats %s as a notch", (_, event) => {
+        expect(isWheelNotch(event)).toBe(true)
+    })
+
+    it.each([
+        ["a small trackpad delta", { ...NOTCH, deltaY: 4 }],
+        ["a fractional delta", { ...NOTCH, deltaY: 100.5 }],
+        ["a diagonal trackpad scroll", { ...NOTCH, deltaX: 3 }],
+        ["a trackpad pinch", { ...NOTCH, ctrlKey: true }],
+    ])("leaves %s to d3", (_, event) => {
+        expect(isWheelNotch(event)).toBe(false)
+    })
+})
+
+describe(wheelZoomFactor, () => {
+    it("matches d3-zoom's default wheel delta", () => {
+        const pixels = { deltaMode: 0, deltaY: 100, ctrlKey: false }
+        expect(wheelZoomFactor(pixels)).toBeCloseTo(0.8706, 4)
+        expect(wheelZoomFactor({ ...pixels, deltaY: -100 })).toBeCloseTo(
+            1.1487,
+            4
+        )
+        expect(
+            wheelZoomFactor({ deltaMode: 1, deltaY: 3, ctrlKey: false })
+        ).toBeCloseTo(0.9013, 4)
+        expect(
+            wheelZoomFactor({ deltaMode: 0, deltaY: 10, ctrlKey: true })
+        ).toBeCloseTo(0.8706, 4)
+    })
 })

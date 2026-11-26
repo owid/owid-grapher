@@ -8,6 +8,7 @@ import {
     MapViewportTransform,
 } from "@ourworldindata/grapher/src/mapCharts/MapChartConstants.js"
 import { fitMapViewportToBounds } from "@ourworldindata/grapher/src/mapCharts/MapHelpers.js"
+import { interpolateZoom } from "d3-interpolate"
 
 export const WORLD_MAP_ASPECT_RATIO = MAP_VIEWPORTS.World.ratio
 
@@ -37,6 +38,9 @@ export const IDENTITY_ZOOM_TRANSFORM: WorldMapZoomTransform = {
 const GEO_BOUNDS_PADDING_PX = 24
 const GEO_BOUNDS_SAMPLES_PER_EDGE = 16
 const ZOOM_TRANSFORM_EPSILON = 1e-6
+const MIN_FLIGHT_DURATION_MS = 300
+const MAX_FLIGHT_DURATION_MS = 700
+const WHEEL_NOTCH_MIN_DELTA_PX = 50
 
 const WORLD_FEATURES = getGeoFeaturesForMap(MapRegionName.World)
 
@@ -178,6 +182,45 @@ export function shouldStartWorldMapGesture(
     if (type === "wheel" && !isWheelZoomEnabled) return false
     if (type === "touchstart" && isAtMinZoom && touchCount === 1) return false
     return (!ctrlKey || type === "wheel") && !button
+}
+
+export function zoomFlightDurationMs(
+    from: WorldMapZoomTransform,
+    to: WorldMapZoomTransform,
+    width: number,
+    height: number
+): number {
+    const viewSize = Math.max(width, height)
+    const toView = (
+        transform: WorldMapZoomTransform
+    ): [x: number, y: number, size: number] => [
+        (width / 2 - transform.x) / transform.scale,
+        (height / 2 - transform.y) / transform.scale,
+        viewSize / transform.scale,
+    ]
+    const { duration } = interpolateZoom(toView(from), toView(to))
+    return clamp(duration, MIN_FLIGHT_DURATION_MS, MAX_FLIGHT_DURATION_MS)
+}
+
+export function isWheelNotch(
+    event: Pick<WheelEvent, "deltaMode" | "deltaX" | "deltaY" | "ctrlKey">
+): boolean {
+    if (event.deltaMode !== 0) return true
+    return (
+        !event.ctrlKey &&
+        event.deltaX === 0 &&
+        Number.isInteger(event.deltaY) &&
+        Math.abs(event.deltaY) >= WHEEL_NOTCH_MIN_DELTA_PX
+    )
+}
+
+/** d3-zoom's default wheel zoom factor, see https://d3js.org/d3-zoom#zoom_wheelDelta */
+export function wheelZoomFactor(
+    event: Pick<WheelEvent, "deltaMode" | "deltaY" | "ctrlKey">
+): number {
+    const deltaScale =
+        event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002
+    return 2 ** (-event.deltaY * deltaScale * (event.ctrlKey ? 10 : 1))
 }
 
 function clamp(value: number, min: number, max: number): number {
