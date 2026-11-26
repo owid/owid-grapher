@@ -5,7 +5,9 @@ import {
     findWorldMapKeyAction,
     fitWorldMap,
     rescaleZoomTransform,
+    shouldStartWorldMapGesture,
     zoomWorldMapLayout,
+    type WorldMapGestureStart,
     type WorldMapZoomAction,
     type WorldMapLayout,
 } from "./WorldMapHelpers.js"
@@ -121,6 +123,91 @@ function invertFittedProjection(
     const { scale, translateX, translateY } = layout.transform
     return [(x - translateX) / scale, (y - translateY) / scale]
 }
+
+describe(shouldStartWorldMapGesture, () => {
+    const AT_MIN_ZOOM = { isAtMinZoom: true, isWheelZoomEnabled: true }
+    const ZOOMED_IN = { isAtMinZoom: false, isWheelZoomEnabled: true }
+
+    function gestureStart(
+        overrides: Partial<WorldMapGestureStart> = {}
+    ): WorldMapGestureStart {
+        return {
+            type: "mousedown",
+            touchCount: 0,
+            ctrlKey: false,
+            button: 0,
+            isOnButton: false,
+            ...overrides,
+        }
+    }
+
+    it("lets a one-finger touch scroll the page at minimum zoom", () => {
+        const touch = gestureStart({ type: "touchstart", touchCount: 1 })
+        expect(shouldStartWorldMapGesture(touch, AT_MIN_ZOOM)).toBe(false)
+    })
+
+    it("starts a pinch when a second finger lands at minimum zoom", () => {
+        const touch = gestureStart({ type: "touchstart", touchCount: 2 })
+        expect(shouldStartWorldMapGesture(touch, AT_MIN_ZOOM)).toBe(true)
+    })
+
+    it("leaves mouse and wheel alone at minimum zoom", () => {
+        expect(shouldStartWorldMapGesture(gestureStart(), AT_MIN_ZOOM)).toBe(
+            true
+        )
+        expect(
+            shouldStartWorldMapGesture(
+                gestureStart({ type: "wheel" }),
+                AT_MIN_ZOOM
+            )
+        ).toBe(true)
+    })
+
+    it("pans with one finger once zoomed in", () => {
+        const touch = gestureStart({ type: "touchstart", touchCount: 1 })
+        expect(shouldStartWorldMapGesture(touch, ZOOMED_IN)).toBe(true)
+    })
+
+    it("ignores the wheel when wheel zoom is disabled", () => {
+        const wheel = gestureStart({ type: "wheel" })
+        expect(
+            shouldStartWorldMapGesture(wheel, {
+                ...AT_MIN_ZOOM,
+                isWheelZoomEnabled: false,
+            })
+        ).toBe(false)
+    })
+
+    it("accepts a ctrl+wheel trackpad pinch", () => {
+        const pinch = gestureStart({ type: "wheel", ctrlKey: true })
+        expect(shouldStartWorldMapGesture(pinch, AT_MIN_ZOOM)).toBe(true)
+    })
+
+    it("rejects ctrl+mousedown and a right-button mousedown", () => {
+        expect(
+            shouldStartWorldMapGesture(
+                gestureStart({ ctrlKey: true }),
+                AT_MIN_ZOOM
+            )
+        ).toBe(false)
+        expect(
+            shouldStartWorldMapGesture(gestureStart({ button: 2 }), AT_MIN_ZOOM)
+        ).toBe(false)
+    })
+
+    it.each([
+        { type: "mousedown", touchCount: 0 },
+        { type: "wheel", touchCount: 0 },
+        { type: "touchstart", touchCount: 2 },
+    ])("rejects a $type that starts on a button", (event) => {
+        expect(
+            shouldStartWorldMapGesture(
+                gestureStart({ ...event, isOnButton: true }),
+                ZOOMED_IN
+            )
+        ).toBe(false)
+    })
+})
 
 describe(findWorldMapKeyAction, () => {
     const NO_MODIFIERS = { ctrlKey: false, metaKey: false, altKey: false }

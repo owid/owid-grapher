@@ -13,6 +13,7 @@ import {
     WorldMapZoomTransform,
     findWorldMapKeyAction,
     rescaleZoomTransform,
+    shouldStartWorldMapGesture,
     zoomWorldMapLayout,
 } from "./WorldMapHelpers.js"
 
@@ -45,7 +46,8 @@ export interface WorldMapZoom {
     reset: () => void
 }
 
-const CONTAINER_STYLE: React.CSSProperties = { touchAction: "none" }
+const MIN_ZOOM_CONTAINER_STYLE: React.CSSProperties = { touchAction: "pan-y" }
+const ZOOMED_CONTAINER_STYLE: React.CSSProperties = { touchAction: "none" }
 
 export function useWorldMapZoom(
     fittedLayout: WorldMapLayout,
@@ -82,17 +84,27 @@ export function useWorldMapZoom(
                 [0, 0],
                 [width, height],
             ])
-            .filter(
-                (event: Event) =>
-                    (isWheelZoomEnabled || event.type !== "wheel") &&
-                    (!(event as MouseEvent).ctrlKey ||
-                        event.type === "wheel") &&
-                    !(event as MouseEvent).button &&
-                    !(
-                        event.target instanceof Element &&
-                        event.target.closest("button")
-                    )
-            )
+            .filter(function (
+                this: HTMLDivElement,
+                event: MouseEvent | WheelEvent | TouchEvent
+            ): boolean {
+                return shouldStartWorldMapGesture(
+                    {
+                        type: event.type,
+                        touchCount:
+                            "touches" in event ? event.touches.length : 0,
+                        ctrlKey: event.ctrlKey,
+                        button: "button" in event ? event.button : 0,
+                        isOnButton:
+                            event.target instanceof Element &&
+                            event.target.closest("button") !== null,
+                    },
+                    {
+                        isAtMinZoom: isMinZoomScale(zoomTransform(this).k),
+                        isWheelZoomEnabled,
+                    }
+                )
+            })
             .on("start", () => setIsInteracting(true))
             .on("zoom", (event) =>
                 setZoomTransformState({
@@ -212,19 +224,27 @@ export function useWorldMapZoom(
         [runZoomAction]
     )
 
+    const isAtMinZoom = isMinZoomScale(zoomTransformState.scale)
+
     return {
         layout,
         containerProps: {
             ref: containerRef,
-            style: CONTAINER_STYLE,
+            style: isAtMinZoom
+                ? MIN_ZOOM_CONTAINER_STYLE
+                : ZOOMED_CONTAINER_STYLE,
             tabIndex: 0,
             onKeyDown,
         },
-        isAtMinZoom: zoomTransformState.scale <= 1 + SCALE_EPSILON,
+        isAtMinZoom,
         isAtMaxZoom: zoomTransformState.scale >= maxScale - SCALE_EPSILON,
         isInteracting,
         zoomIn,
         zoomOut,
         reset,
     }
+}
+
+function isMinZoomScale(scale: number): boolean {
+    return scale <= 1 + SCALE_EPSILON
 }

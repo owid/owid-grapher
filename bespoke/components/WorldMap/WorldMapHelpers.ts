@@ -102,6 +102,28 @@ export function findWorldMapKeyAction(
         : undefined
 }
 
+export interface WorldMapGestureStart {
+    type: string
+    touchCount: number
+    ctrlKey: boolean
+    button: number
+    isOnButton: boolean
+}
+
+export function shouldStartWorldMapGesture(
+    gestureStart: WorldMapGestureStart,
+    {
+        isAtMinZoom,
+        isWheelZoomEnabled,
+    }: { isAtMinZoom: boolean; isWheelZoomEnabled: boolean }
+): boolean {
+    const { type, touchCount, ctrlKey, button, isOnButton } = gestureStart
+    if (isOnButton) return false
+    if (type === "wheel" && !isWheelZoomEnabled) return false
+    if (type === "touchstart" && isAtMinZoom && touchCount === 1) return false
+    return (!ctrlKey || type === "wheel") && !button
+}
+
 function buildWorldMapLayout(
     width: number,
     height: number,
