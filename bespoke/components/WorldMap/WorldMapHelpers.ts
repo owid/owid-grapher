@@ -34,6 +34,10 @@ export const IDENTITY_ZOOM_TRANSFORM: WorldMapZoomTransform = {
     y: 0,
 }
 
+const GEO_BOUNDS_PADDING_PX = 24
+const GEO_BOUNDS_SAMPLES_PER_EDGE = 16
+const ZOOM_TRANSFORM_EPSILON = 1e-6
+
 const WORLD_FEATURES = getGeoFeaturesForMap(MapRegionName.World)
 
 const WORLD_MAP_BOUNDS = Bounds.merge(
@@ -77,10 +81,62 @@ export function rescaleZoomTransform(
     }
 }
 
+/** Longitude/latitude box in degrees */
+export interface GeoBounds {
+    west: number
+    south: number
+    east: number
+    north: number
+}
+
+export function zoomTransformForGeoBounds(
+    fittedLayout: WorldMapLayout,
+    geoBounds: GeoBounds,
+    maxScale: number
+): WorldMapZoomTransform {
+    const { width, height } = fittedLayout
+    const { minX, minY, maxX, maxY } = projectedPixelBounds(
+        fittedLayout,
+        geoBounds
+    )
+    const boxWidth = maxX - minX
+    const boxHeight = maxY - minY
+
+    const fitScales = [
+        boxWidth > 0
+            ? (width - 2 * GEO_BOUNDS_PADDING_PX) / boxWidth
+            : Infinity,
+        boxHeight > 0
+            ? (height - 2 * GEO_BOUNDS_PADDING_PX) / boxHeight
+            : Infinity,
+    ]
+    const scale = clamp(Math.min(...fitScales), 1, maxScale)
+
+    const centerX = (minX + maxX) / 2
+    const centerY = (minY + maxY) / 2
+    return {
+        scale,
+        x: clamp(width / 2 - scale * centerX, width * (1 - scale), 0),
+        y: clamp(height / 2 - scale * centerY, height * (1 - scale), 0),
+    }
+}
+
+export function areZoomTransformsEqual(
+    a: WorldMapZoomTransform,
+    b: WorldMapZoomTransform
+): boolean {
+    return (
+        Math.abs(a.scale - b.scale) <= ZOOM_TRANSFORM_EPSILON &&
+        Math.abs(a.x - b.x) <= ZOOM_TRANSFORM_EPSILON &&
+        Math.abs(a.y - b.y) <= ZOOM_TRANSFORM_EPSILON
+    )
+}
+
 export type WorldMapZoomAction =
     | { kind: "zoom"; direction: "in" | "out" }
     | { kind: "pan"; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
     | { kind: "reset" }
+    | { kind: "bounds"; geoBounds: GeoBounds }
 
 const WORLD_MAP_KEY_ACTIONS: Record<string, WorldMapZoomAction> = {
     "+": { kind: "zoom", direction: "in" },
@@ -122,6 +178,41 @@ export function shouldStartWorldMapGesture(
     if (type === "wheel" && !isWheelZoomEnabled) return false
     if (type === "touchstart" && isAtMinZoom && touchCount === 1) return false
     return (!ctrlKey || type === "wheel") && !button
+}
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), max)
+}
+
+function projectedPixelBounds(
+    fittedLayout: WorldMapLayout,
+    { west, south, east, north }: GeoBounds
+): { minX: number; minY: number; maxX: number; maxY: number } {
+    const steps = GEO_BOUNDS_SAMPLES_PER_EDGE
+    const fractions = Array.from({ length: steps + 1 }, (_, i) => i / steps)
+    const samples: [longitude: number, latitude: number][] = fractions.flatMap(
+        (fraction) => {
+            const longitude = west + fraction * (east - west)
+            const latitude = south + fraction * (north - south)
+            return [
+                [longitude, south],
+                [longitude, north],
+                [west, latitude],
+                [east, latitude],
+            ]
+        }
+    )
+    const points = samples.map(([longitude, latitude]) =>
+        fittedLayout.projectToContainer(longitude, latitude)
+    )
+    const xs = points.map(([x]) => x)
+    const ys = points.map(([, y]) => y)
+    return {
+        minX: Math.min(...xs),
+        minY: Math.min(...ys),
+        maxX: Math.max(...xs),
+        maxY: Math.max(...ys),
+    }
 }
 
 function buildWorldMapLayout(

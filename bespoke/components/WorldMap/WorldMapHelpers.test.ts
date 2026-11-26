@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest"
 import {
     IDENTITY_ZOOM_TRANSFORM,
     WORLD_MAP_ASPECT_RATIO,
+    areZoomTransformsEqual,
     findWorldMapKeyAction,
     fitWorldMap,
     rescaleZoomTransform,
     shouldStartWorldMapGesture,
+    zoomTransformForGeoBounds,
     zoomWorldMapLayout,
+    type GeoBounds,
     type WorldMapGestureStart,
     type WorldMapZoomAction,
     type WorldMapLayout,
@@ -114,6 +117,148 @@ describe(rescaleZoomTransform, () => {
             wideY / wideLayout.height
         )
     })
+})
+
+describe(zoomTransformForGeoBounds, () => {
+    const WIDTH = 800
+    const fittedLayout = fitWorldMap(WIDTH, WIDTH / WORLD_MAP_ASPECT_RATIO)
+    const { height } = fittedLayout
+    const MAX_SCALE = 8
+    const PADDING_PX = 24
+
+    function zoomedPixelBox(geoBounds: GeoBounds): {
+        minX: number
+        minY: number
+        maxX: number
+        maxY: number
+    } {
+        const zoomTransform = zoomTransformForGeoBounds(
+            fittedLayout,
+            geoBounds,
+            MAX_SCALE
+        )
+        const zoomed = zoomWorldMapLayout(fittedLayout, zoomTransform)
+        const { west, south, east, north } = geoBounds
+        const points = Array.from({ length: 41 }, (_, i) => i / 40).flatMap(
+            (fraction) => {
+                const longitude = west + fraction * (east - west)
+                const latitude = south + fraction * (north - south)
+                return [
+                    zoomed.projectToContainer(longitude, south),
+                    zoomed.projectToContainer(longitude, north),
+                    zoomed.projectToContainer(west, latitude),
+                    zoomed.projectToContainer(east, latitude),
+                ]
+            }
+        )
+        const xs = points.map(([x]) => x)
+        const ys = points.map(([, y]) => y)
+        return {
+            minX: Math.min(...xs),
+            minY: Math.min(...ys),
+            maxX: Math.max(...xs),
+            maxY: Math.max(...ys),
+        }
+    }
+
+    it("fits the box inside the container and fills it along the tighter side", () => {
+        const africa = { west: -18, south: -35, east: 52, north: 38 }
+
+        const box = zoomedPixelBox(africa)
+
+        expect(box.minX).toBeGreaterThanOrEqual(PADDING_PX - 1)
+        expect(box.minY).toBeGreaterThanOrEqual(PADDING_PX - 1)
+        expect(box.maxX).toBeLessThanOrEqual(WIDTH - PADDING_PX + 1)
+        expect(box.maxY).toBeLessThanOrEqual(height - PADDING_PX + 1)
+        const fillsWidth = box.maxX - box.minX >= WIDTH - 2 * PADDING_PX - 1
+        const fillsHeight = box.maxY - box.minY >= height - 2 * PADDING_PX - 1
+        expect(fillsWidth || fillsHeight).toBe(true)
+    })
+
+    it("keeps a high-latitude box inside the container", () => {
+        const greenland = { west: -73, south: 59, east: -11, north: 84 }
+
+        const box = zoomedPixelBox(greenland)
+
+        expect(box.minX).toBeGreaterThanOrEqual(-1)
+        expect(box.minY).toBeGreaterThanOrEqual(-1)
+        expect(box.maxX).toBeLessThanOrEqual(WIDTH + 1)
+        expect(box.maxY).toBeLessThanOrEqual(height + 1)
+    })
+
+    it("returns the identity transform for the whole world", () => {
+        const transform = zoomTransformForGeoBounds(
+            fittedLayout,
+            { west: -180, south: -90, east: 180, north: 90 },
+            MAX_SCALE
+        )
+
+        expect(transform.scale).toBeCloseTo(1)
+        expect(transform.x).toBeCloseTo(0)
+        expect(transform.y).toBeCloseTo(0)
+    })
+
+    it("zooms a tiny box to the maximum scale", () => {
+        const transform = zoomTransformForGeoBounds(
+            fittedLayout,
+            {
+                west: NAIROBI.longitude - 0.05,
+                south: NAIROBI.latitude - 0.05,
+                east: NAIROBI.longitude + 0.05,
+                north: NAIROBI.latitude + 0.05,
+            },
+            MAX_SCALE
+        )
+
+        expect(transform.scale).toBe(MAX_SCALE)
+    })
+
+    it("keeps the translate inside the container for a box near the map edge", () => {
+        const transform = zoomTransformForGeoBounds(
+            fittedLayout,
+            { west: 166, south: -47, east: 179, north: -34 },
+            MAX_SCALE
+        )
+
+        expect(transform.x).toBeGreaterThanOrEqual(
+            WIDTH * (1 - transform.scale)
+        )
+        expect(transform.x).toBeLessThanOrEqual(0)
+        expect(transform.y).toBeGreaterThanOrEqual(
+            height * (1 - transform.scale)
+        )
+        expect(transform.y).toBeLessThanOrEqual(0)
+    })
+})
+
+describe(areZoomTransformsEqual, () => {
+    const transform = { scale: 2, x: -100, y: 50 }
+
+    it("treats identical transforms as equal", () => {
+        expect(areZoomTransformsEqual(transform, { ...transform })).toBe(true)
+    })
+
+    it("tolerates floating-point noise", () => {
+        expect(
+            areZoomTransformsEqual(transform, {
+                scale: 2 + 1e-9,
+                x: -100 - 1e-9,
+                y: 50 + 1e-9,
+            })
+        ).toBe(true)
+    })
+
+    it.each([{ scale: 2.01 }, { x: -99 }, { y: 51 }])(
+        "tells apart transforms that differ by %o",
+        (difference) => {
+            expect(
+                areZoomTransformsEqual(transform, {
+                    ...transform,
+                    ...difference,
+                })
+            ).toBe(false)
+        }
+    )
 })
 
 function invertFittedProjection(

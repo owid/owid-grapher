@@ -3,17 +3,20 @@ import { select } from "d3-selection"
 import "d3-transition"
 import type { Transition } from "d3-transition"
 import { zoom, zoomIdentity, zoomTransform } from "d3-zoom"
-import type { ZoomBehavior } from "d3-zoom"
+import type { ZoomBehavior, ZoomTransform } from "d3-zoom"
 import { match } from "ts-pattern"
 import { getPrefersReducedMotion } from "@ourworldindata/components"
 import {
+    GeoBounds,
     IDENTITY_ZOOM_TRANSFORM,
     WorldMapZoomAction,
     WorldMapLayout,
     WorldMapZoomTransform,
+    areZoomTransformsEqual,
     findWorldMapKeyAction,
     rescaleZoomTransform,
     shouldStartWorldMapGesture,
+    zoomTransformForGeoBounds,
     zoomWorldMapLayout,
 } from "./WorldMapHelpers.js"
 
@@ -28,6 +31,8 @@ export interface UseWorldMapZoomOptions {
     maxScale?: number
     isWheelZoomEnabled?: boolean
     stepFactor?: number
+    zoomTransform?: WorldMapZoomTransform
+    onZoomTransformChange?: (zoomTransform: WorldMapZoomTransform) => void
 }
 
 export interface WorldMapZoom {
@@ -44,6 +49,7 @@ export interface WorldMapZoom {
     zoomIn: () => void
     zoomOut: () => void
     reset: () => void
+    zoomToBounds: (geoBounds: GeoBounds) => void
 }
 
 const MIN_ZOOM_CONTAINER_STYLE: React.CSSProperties = { touchAction: "pan-y" }
@@ -65,8 +71,15 @@ export function useWorldMapZoom(
         unknown
     > | null>(null)
     const previousFittedLayoutRef = React.useRef<WorldMapLayout | null>(null)
-    const [zoomTransformState, setZoomTransformState] =
+    const [internalZoomTransform, setInternalZoomTransform] =
         React.useState<WorldMapZoomTransform>(IDENTITY_ZOOM_TRANSFORM)
+    const controlledZoomTransformRef = React.useRef(options.zoomTransform)
+    const onZoomTransformChangeRef = React.useRef(options.onZoomTransformChange)
+    React.useLayoutEffect(() => {
+        controlledZoomTransformRef.current = options.zoomTransform
+        onZoomTransformChangeRef.current = options.onZoomTransformChange
+    })
+    const currentZoomTransform = options.zoomTransform ?? internalZoomTransform
     const [isInteracting, setIsInteracting] = React.useState(false)
 
     React.useLayoutEffect(() => {
@@ -106,13 +119,16 @@ export function useWorldMapZoom(
                 )
             })
             .on("start", () => setIsInteracting(true))
-            .on("zoom", (event) =>
-                setZoomTransformState({
+            .on("zoom", (event) => {
+                const next: WorldMapZoomTransform = {
                     scale: event.transform.k,
                     x: event.transform.x,
                     y: event.transform.y,
-                })
-            )
+                }
+                if (controlledZoomTransformRef.current === undefined)
+                    setInternalZoomTransform(next)
+                onZoomTransformChangeRef.current?.(next)
+            })
             .on("end", () => setIsInteracting(false))
 
         const selection = select(container)
@@ -127,12 +143,7 @@ export function useWorldMapZoom(
                 previousFittedLayout,
                 fittedLayout
             )
-            behavior.transform(
-                selection,
-                zoomIdentity
-                    .translate(rescaled.x, rescaled.y)
-                    .scale(rescaled.scale)
-            )
+            behavior.transform(selection, toD3Transform(rescaled))
         }
         previousFittedLayoutRef.current = fittedLayout
 
@@ -142,9 +153,32 @@ export function useWorldMapZoom(
         }
     }, [fittedLayout, maxScale, isWheelZoomEnabled])
 
+    const controlledScale = options.zoomTransform?.scale
+    const controlledX = options.zoomTransform?.x
+    const controlledY = options.zoomTransform?.y
+    React.useLayoutEffect(() => {
+        const container = containerRef.current
+        const behavior = behaviorRef.current
+        if (
+            !container ||
+            !behavior ||
+            controlledScale === undefined ||
+            controlledX === undefined ||
+            controlledY === undefined
+        )
+            return
+        const controlled = {
+            scale: controlledScale,
+            x: controlledX,
+            y: controlledY,
+        }
+        if (isHeldByD3(container, controlled)) return
+        behavior.transform(select(container), toD3Transform(controlled))
+    }, [controlledScale, controlledX, controlledY])
+
     const layout = React.useMemo(
-        () => zoomWorldMapLayout(fittedLayout, zoomTransformState),
-        [fittedLayout, zoomTransformState]
+        () => zoomWorldMapLayout(fittedLayout, currentZoomTransform),
+        [fittedLayout, currentZoomTransform]
     )
 
     const animateZoom = React.useCallback(
@@ -197,9 +231,21 @@ export function useWorldMapZoom(
                     .with({ kind: "reset" }, () =>
                         behavior.transform(transition, zoomIdentity)
                     )
+                    .with({ kind: "bounds" }, ({ geoBounds }) =>
+                        behavior.transform(
+                            transition,
+                            toD3Transform(
+                                zoomTransformForGeoBounds(
+                                    fittedLayout,
+                                    geoBounds,
+                                    maxScale
+                                )
+                            )
+                        )
+                    )
                     .exhaustive()
             ),
-        [animateZoom, stepFactor, fittedLayout]
+        [animateZoom, stepFactor, fittedLayout, maxScale]
     )
 
     const zoomIn = React.useCallback(
@@ -214,6 +260,10 @@ export function useWorldMapZoom(
         () => runZoomAction({ kind: "reset" }),
         [runZoomAction]
     )
+    const zoomToBounds = React.useCallback(
+        (geoBounds: GeoBounds) => runZoomAction({ kind: "bounds", geoBounds }),
+        [runZoomAction]
+    )
     const onKeyDown = React.useCallback(
         (event: React.KeyboardEvent<HTMLDivElement>): void => {
             const action = findWorldMapKeyAction(event)
@@ -224,7 +274,7 @@ export function useWorldMapZoom(
         [runZoomAction]
     )
 
-    const isAtMinZoom = isMinZoomScale(zoomTransformState.scale)
+    const isAtMinZoom = isMinZoomScale(currentZoomTransform.scale)
 
     return {
         layout,
@@ -237,14 +287,33 @@ export function useWorldMapZoom(
             onKeyDown,
         },
         isAtMinZoom,
-        isAtMaxZoom: zoomTransformState.scale >= maxScale - SCALE_EPSILON,
+        isAtMaxZoom: currentZoomTransform.scale >= maxScale - SCALE_EPSILON,
         isInteracting,
         zoomIn,
         zoomOut,
         reset,
+        zoomToBounds,
     }
 }
 
 function isMinZoomScale(scale: number): boolean {
     return scale <= 1 + SCALE_EPSILON
+}
+
+function toD3Transform(zoomTransform: WorldMapZoomTransform): ZoomTransform {
+    return zoomIdentity
+        .translate(zoomTransform.x, zoomTransform.y)
+        .scale(zoomTransform.scale)
+}
+
+function isHeldByD3(
+    container: HTMLDivElement,
+    controlled: WorldMapZoomTransform
+): boolean {
+    const held = zoomTransform(container)
+    return areZoomTransformsEqual(controlled, {
+        scale: held.k,
+        x: held.x,
+        y: held.y,
+    })
 }
