@@ -212,21 +212,25 @@ export function useWorldMapZoom(
                         )
                     )
                     .with({ kind: "pan" }, ({ dx, dy }) =>
-                        behavior.transform(transition, function () {
-                            const current = zoomTransform(this)
-                            return zoomIdentity
-                                .translate(
-                                    current.x -
-                                        dx *
-                                            PAN_STEP_FRACTION *
-                                            fittedLayout.width,
-                                    current.y -
-                                        dy *
-                                            PAN_STEP_FRACTION *
-                                            fittedLayout.height
+                        behavior.translateBy(
+                            transition,
+                            function () {
+                                return (
+                                    (-dx *
+                                        PAN_STEP_FRACTION *
+                                        fittedLayout.width) /
+                                    zoomTransform(this).k
                                 )
-                                .scale(current.k)
-                        })
+                            },
+                            function () {
+                                return (
+                                    (-dy *
+                                        PAN_STEP_FRACTION *
+                                        fittedLayout.height) /
+                                    zoomTransform(this).k
+                                )
+                            }
+                        )
                     )
                     .with({ kind: "reset" }, () =>
                         behavior.transform(transition, zoomIdentity)
