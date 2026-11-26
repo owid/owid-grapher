@@ -10,6 +10,7 @@ import {
     WORLD_MAP_ASPECT_RATIO,
     fitWorldMap,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
+import { WorldMapZoomControls } from "../../../../components/WorldMap/WorldMapZoomControls.js"
 import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
 
 import type { ExampleConfig } from "../index.js"
@@ -88,6 +89,7 @@ function WorldMapWithCities({
                     )
                 })}
             </svg>
+            <WorldMapZoomControls zoom={zoom} />
         </div>
     )
 }
