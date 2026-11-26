@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react"
+import { useParentSize } from "@visx/responsive"
 
 import { OwidDistinctColors } from "@ourworldindata/grapher/src/color/CustomSchemes.js"
 
 import { Frame } from "../../../../components/Frame/Frame.js"
 import { ChartHeader } from "../../../../components/ChartHeader/ChartHeader.js"
-import { ResponsiveContainer } from "../../../../components/ResponsiveContainer/ResponsiveContainer.js"
 import { WorldMap } from "../../../../components/WorldMap/WorldMap.js"
 import {
     IDENTITY_ZOOM_TRANSFORM,
@@ -46,31 +46,22 @@ const REGIONS: { name: string; geoBounds: GeoBounds }[] = [
 ]
 
 export function WorldMapDemo({ config }: { config: ExampleConfig }) {
+    const { parentRef, width } = useParentSize()
     return (
         <Frame className="example-world-map">
             <ChartHeader
                 title={config.title}
                 subtitle="This shows the shared WorldMap with a few projected cities. Scroll or pinch to zoom, drag to pan."
             />
-            <div
-                className="example-world-map__area"
-                style={{ aspectRatio: WORLD_MAP_ASPECT_RATIO }}
-            >
-                <ResponsiveContainer>
-                    {(dimensions) => <WorldMapWithCities {...dimensions} />}
-                </ResponsiveContainer>
+            <div ref={parentRef}>
+                {width > 0 && <WorldMapWithCities width={width} />}
             </div>
         </Frame>
     )
 }
 
-function WorldMapWithCities({
-    width,
-    height,
-}: {
-    width: number
-    height: number
-}) {
+function WorldMapWithCities({ width }: { width: number }) {
+    const height = width / WORLD_MAP_ASPECT_RATIO
     const fittedLayout = useMemo(
         () => fitWorldMap(width, height),
         [width, height]
@@ -85,35 +76,7 @@ function WorldMapWithCities({
     const { layout } = zoom
 
     return (
-        <div
-            {...zoom.containerProps}
-            className="world-map-zoom example-world-map__zoom"
-        >
-            <WorldMap layout={layout} />
-            <svg
-                className="example-world-map__cities"
-                width={layout.width}
-                height={layout.height}
-            >
-                {CITIES.map((city) => {
-                    const [x, y] = layout.projectToContainer(
-                        city.longitude,
-                        city.latitude
-                    )
-                    return (
-                        <circle
-                            key={city.name}
-                            cx={x}
-                            cy={y}
-                            r={4}
-                            fill={OwidDistinctColors.Maroon}
-                        >
-                            <title>{city.name}</title>
-                        </circle>
-                    )
-                })}
-            </svg>
-            <WorldMapZoomControls zoom={zoom} />
+        <>
             <div className="example-world-map__regions">
                 <button
                     type="button"
@@ -133,6 +96,37 @@ function WorldMapWithCities({
                     </button>
                 ))}
             </div>
-        </div>
+            <div
+                {...zoom.containerProps}
+                className="world-map-zoom example-world-map__zoom"
+                style={{ ...zoom.containerProps.style, height }}
+            >
+                <WorldMap layout={layout} />
+                <svg
+                    className="example-world-map__cities"
+                    width={layout.width}
+                    height={layout.height}
+                >
+                    {CITIES.map((city) => {
+                        const [x, y] = layout.projectToContainer(
+                            city.longitude,
+                            city.latitude
+                        )
+                        return (
+                            <circle
+                                key={city.name}
+                                cx={x}
+                                cy={y}
+                                r={4}
+                                fill={OwidDistinctColors.Maroon}
+                            >
+                                <title>{city.name}</title>
+                            </circle>
+                        )
+                    })}
+                </svg>
+                <WorldMapZoomControls zoom={zoom} />
+            </div>
+        </>
     )
 }

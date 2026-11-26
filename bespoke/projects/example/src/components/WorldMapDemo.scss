@@ -2,12 +2,6 @@
     max-width: 800px;
 }
 
-.example-world-map__area {
-    position: relative;
-    width: 100%;
-    overflow: hidden;
-}
-
 .example-world-map .world-map,
 .example-world-map__cities {
     position: absolute;
@@ -17,23 +11,22 @@
 
 .example-world-map__zoom {
     width: 100%;
-    height: 100%;
+    overflow: hidden;
 }
 
 .example-world-map__regions {
-    position: absolute;
-    top: 12px;
-    left: 12px;
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
+    margin-bottom: 8px;
 }
 
 .example-world-map__region-button {
     padding: 6px 8px;
-    border: none;
+    border: 1px solid #e7e7e7;
     border-radius: 4px;
     background: white;
-    box-shadow: 0 4px 12.5px rgba(0, 0, 0, 0.08);
+    color: #5b5b5b;
     font: inherit;
     font-size: 13px;
     cursor: pointer;
