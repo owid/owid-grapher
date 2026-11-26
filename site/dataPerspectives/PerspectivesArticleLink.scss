@@ -1,0 +1,72 @@
+// The link to an article, offered after a perspective is chosen. One block,
+// three designs that differ in where DataPerspectives places the link.
+.perspectives-article-link {
+    display: block;
+    color: $blue-90;
+    font-family: $sans-serif-font-stack;
+    font-size: 13px;
+    line-height: 1.45;
+    text-decoration: none;
+
+    &:hover .perspectives-article-link__title {
+        text-decoration: underline;
+    }
+    &:focus-visible {
+        outline: 3px solid $accent-electric-blue;
+        outline-offset: -3px;
+    }
+}
+
+.perspectives-article-link__label {
+    display: block;
+    color: $gray-70;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.perspectives-article-link__title {
+    font-weight: 600;
+}
+
+.perspectives-article-link__icon {
+    margin-left: 6px;
+    font-size: 11px;
+}
+
+// Inline: right below the chosen perspective, lined up with its title
+// (8px padding + 80px thumbnail + 12px gap)
+.perspectives-article-link--inline {
+    padding: 4px 8px 12px 100px;
+}
+
+// Footer: at the end of the list
+.perspectives-article-link--footer {
+    margin-top: 8px;
+    padding: 12px 8px;
+    border-top: 1px solid $gray-30;
+}
+
+// Banner: a bar below the chart
+.perspectives-article-link--banner {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 12px 16px;
+    background: white;
+
+    .perspectives-article-link__label {
+        flex-shrink: 0;
+    }
+}
+
+body[data-perspectives-layout="strip"] {
+    .perspectives-article-link--inline,
+    .perspectives-article-link--footer {
+        margin-top: 0;
+        padding: 8px 6px;
+        border-top: 0;
+    }
+}

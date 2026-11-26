@@ -1,0 +1,142 @@
+// The list of perspectives. It sits on the tinted band that
+// DataPerspectives.scss gives the chart section, as a sidebar by default.
+.perspectives-panel {
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    font-family: $sans-serif-font-stack;
+}
+
+.perspectives-panel__heading {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 16px 16px 16px 8px;
+    color: $gray-70;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1.3333;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+// Marks placeholder text on staging; never shown once real text is in
+.perspectives-panel__draft-tag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 0 6px;
+    border-radius: 2px;
+    background: $gray-30;
+    color: $gray-80;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.perspectives-panel__content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.perspectives-panel__list {
+    display: grid;
+    grid-auto-rows: min-content;
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.perspectives-panel__item {
+    margin: 0;
+}
+
+.perspectives-panel__button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 8px;
+    border: 0;
+    border-radius: 4px 0 0 4px;
+    background: transparent;
+    color: $gray-80;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        background: rgba($blue-30, 0.4);
+    }
+    &[aria-pressed="true"] {
+        background: white;
+    }
+    &:focus-visible {
+        outline: 3px solid $accent-electric-blue;
+        // Inside the button: the panel clips anything that sticks out
+        outline-offset: -3px;
+    }
+}
+
+.perspectives-panel__thumbnail {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 80px;
+    height: 56px;
+    overflow: hidden;
+    background: white;
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.perspectives-panel__title {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+// Strip layout (staging-only comparison): the same list as a row of cards
+// above the chart
+body[data-perspectives-layout="strip"] {
+    .perspectives-panel__heading {
+        padding: 0 0 6px;
+    }
+    .perspectives-panel__content {
+        overflow: visible;
+    }
+    .perspectives-panel__list {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+    .perspectives-panel__item {
+        flex: 0 0 160px;
+    }
+    .perspectives-panel__button {
+        height: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        padding: 6px;
+        border-radius: 4px 4px 0 0;
+    }
+    .perspectives-panel__thumbnail {
+        width: 96px;
+        height: auto;
+        aspect-ratio: 300 / 160;
+    }
+    .perspectives-panel__title {
+        font-size: 12px;
+        line-height: 1.35;
+    }
+}
