@@ -16,6 +16,7 @@ import {
 import { type DataPerspectivesArm } from "@ourworldindata/utils"
 import { reaction, runInAction, when } from "mobx"
 import { ENV } from "../../settings/clientSettings.mjs"
+import { useWindowQueryParams } from "../hooks.js"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 import { drawPerspectives, getVisitorSeed } from "./drawPerspectives.js"
 import {
@@ -27,6 +28,7 @@ import {
     readArm,
     readLayout,
     readNextStepDesign,
+    readPreviewParams,
 } from "./perspectivesArm.js"
 import { PerspectivesBetaFlag } from "./PerspectivesBetaFlag.js"
 import { PerspectivesNextStep } from "./PerspectivesNextStep.js"
@@ -206,6 +208,27 @@ export function DataPerspectives({
 
     const items = setup?.items
     const hasPanel = !!items?.length
+
+    // Previewing (never in production): keep the preview parameters in the
+    // address bar, so the link can be copied and shared. Grapher rewrites
+    // the query string with its own parameters whenever the chart changes.
+    const windowQueryStr = useWindowQueryParams()
+    useEffect(() => {
+        const preview = readPreviewParams()
+        const params = new URLSearchParams(windowQueryStr)
+        let isMissing = false
+        for (const [key, value] of preview) {
+            if (params.get(key) === value) continue
+            params.set(key, value)
+            isMissing = true
+        }
+        if (isMissing)
+            window.history.replaceState(
+                null,
+                "",
+                `${window.location.pathname}?${params.toString()}${window.location.hash}`
+            )
+    }, [windowQueryStr])
 
     // Compare arms on the visitors who could have seen the beta: logged in
     // every arm, control included

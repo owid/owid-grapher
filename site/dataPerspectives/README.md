@@ -66,7 +66,9 @@ To launch: replace the placeholder text, remove `isPlaceholder` from each page, 
 
 ## Previewing on staging and local dev
 
-Outside production these URL parameters work on any beta page. A choice sticks for the browser tab, because Grapher drops unknown parameters from the URL once the chart is ready. `off`, or any unknown value, clears a choice.
+Outside production these URL parameters work on any beta page. A choice sticks for the browser tab and stays in the address bar, so the link can be copied and shared. `off`, or any unknown value, clears a choice.
+
+The arms only take effect in a window at least 1248px wide; in a narrower one, a previewed arm shows a note saying so.
 
 | Parameter                | Values                                                           |
 | ------------------------ | ---------------------------------------------------------------- |

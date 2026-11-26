@@ -84,6 +84,12 @@ export const PREVIEW_PARAMS = {
     thumbnails: "perspectivesThumbnails",
 } as const
 
+/**
+ * Set by the preview script to the preview parameters in force, as a query
+ * string (e.g. `perspectivesArm=panel`), whether they came from the URL or
+ * were remembered for the tab. Never present in production.
+ */
+export const PREVIEW_BODY_ATTRIBUTE = "data-perspectives-preview"
 export const LAYOUT_BODY_ATTRIBUTE = "data-perspectives-layout"
 export const NEXT_STEP_BODY_ATTRIBUTE = "data-perspectives-next-step"
 export const THUMBNAILS_BODY_ATTRIBUTE = "data-perspectives-thumbnails"
@@ -153,19 +159,33 @@ export function readThumbnailDesign(): ThumbnailDesign {
 }
 
 /**
+ * The preview parameters in force, as `URLSearchParams`; empty in production
+ * and when nothing is being previewed.
+ */
+export function readPreviewParams(): URLSearchParams {
+    return new URLSearchParams(
+        typeof document === "undefined"
+            ? ""
+            : (document.body.getAttribute(PREVIEW_BODY_ATTRIBUTE) ?? "")
+    )
+}
+
+/**
  * Source of the inline script that applies the preview parameters to <body>
  * before first paint, so a previewed arm lays out exactly as the real one
  * would (the middleware sets the same class on the server).
  *
- * Grapher rewrites the query string as soon as the chart is ready, which
- * drops the preview parameters from the URL. So each choice is also kept in
- * sessionStorage: it lasts across reloads and other beta pages in the same
- * tab, until another value is passed (`?perspectivesArm=off` clears it).
+ * Each choice is also kept in sessionStorage, so it lasts across reloads and
+ * other beta pages in the same tab until another value is passed
+ * (`?perspectivesArm=off` clears it). The choices in force are recorded on
+ * <body>, from where DataPerspectives keeps them in the address bar: Grapher
+ * rewrites the query string with its own parameters only.
  */
 export function getPreviewScript(): string {
     return `(function () {
     var params = new URLSearchParams(window.location.search)
     var body = document.body
+    var inForce = new URLSearchParams()
     function choice(param, allowed) {
         var value = params.get(param)
         try {
@@ -177,6 +197,7 @@ export function getPreviewScript(): string {
     var prefix = ${JSON.stringify(DATA_PERSPECTIVES_ARM_CLASS_PREFIX)}
     var arm = choice(${JSON.stringify(PREVIEW_PARAMS.arm)}, ${JSON.stringify(ARMS)})
     if (arm) {
+        inForce.set(${JSON.stringify(PREVIEW_PARAMS.arm)}, arm)
         body.className = body.className
             .split(/\\s+/)
             .filter(function (name) { return name && name.indexOf(prefix) !== 0 })
@@ -194,7 +215,12 @@ export function getPreviewScript(): string {
     ])}
     attributes.forEach(function (attribute) {
         var value = choice(attribute[0], attribute[1])
-        if (value) body.setAttribute(attribute[2], value)
+        if (!value) return
+        body.setAttribute(attribute[2], value)
+        // The first value is the default: no need to spell it out
+        if (value !== attribute[1][0]) inForce.set(attribute[0], value)
     })
+    if (inForce.toString())
+        body.setAttribute(${JSON.stringify(PREVIEW_BODY_ATTRIBUTE)}, inForce.toString())
 })()`
 }

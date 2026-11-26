@@ -14,6 +14,7 @@ import {
     readArm,
     readLayout,
     readNextStepDesign,
+    readPreviewParams,
     readThumbnailDesign,
 } from "./perspectivesArm.js"
 
@@ -32,6 +33,7 @@ beforeEach(() => {
         "data-perspectives-layout",
         "data-perspectives-next-step",
         "data-perspectives-thumbnails",
+        "data-perspectives-preview",
     ])
         document.body.removeAttribute(attribute)
     window.sessionStorage.clear()
@@ -100,6 +102,17 @@ describe("preview script", () => {
         expect(readLayout()).toBe("strip")
         expect(readNextStepDesign()).toBe("below-chart")
         expect(readThumbnailDesign()).toBe("stacked")
+    })
+
+    it("records the choices in force, wherever they came from", () => {
+        runPreviewScript("?perspectivesArm=panel")
+        runPreviewScript(
+            "?perspectivesThumbnails=stacked&perspectivesLayout=sidebar&utm_source=x"
+        )
+        expect(Object.fromEntries(readPreviewParams())).toEqual({
+            perspectivesArm: "panel",
+            perspectivesThumbnails: "stacked",
+        })
     })
 
     it("ignores a design it doesn't know", () => {

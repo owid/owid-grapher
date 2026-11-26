@@ -36,6 +36,24 @@ $data-perspectives-min-width: 1248px;
     }
 }
 
+// Previewing only (the attribute is never set in production): say why a
+// previewed arm does nothing in a window that is too narrow for the beta
+@media (max-width: #{$data-perspectives-min-width - 1px}) {
+    body[data-perspectives-preview*="perspectivesArm="]:not(
+            .exp-data-perspectives-v1--control
+        )
+        .data-perspectives::before {
+        content: "Data perspectives preview: this arm only takes effect in windows at least #{$data-perspectives-min-width} wide. Widen the window and reload.";
+        @include note-13-medium;
+        display: block;
+        margin-bottom: 8px;
+        padding: 8px 12px;
+        border-left: 3px solid $blue-40;
+        background: $blue-5;
+        color: $blue-90;
+    }
+}
+
 // The chart section becomes a tinted band across the page. Only the chart
 // stays white: the panel and Grapher's entity selector recede into the band,
 // and the chosen perspective turns white, joined to the chart like a tab.
