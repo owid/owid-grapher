@@ -1,92 +1,75 @@
 // The list of perspectives. It sits on the tinted band that
 // DataPerspectives.scss gives the chart section, as a sidebar by default.
 .perspectives-panel {
+    @include thin-scrollbar;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    font-family: $sans-serif-font-stack;
-}
-
-.perspectives-panel__heading {
-    flex-shrink: 0;
-    margin: 0;
-    padding: 16px 16px 16px 8px;
-    color: $gray-70;
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 900;
-    line-height: 1.3333;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-// Marks placeholder text on staging; never shown once real text is in
-.perspectives-panel__draft-tag {
-    display: inline-block;
-    margin-left: 8px;
-    padding: 0 6px;
-    border-radius: 2px;
-    background: $gray-30;
-    color: $gray-80;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-}
-
-.perspectives-panel__content {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
 }
 
 .perspectives-panel__list {
-    display: grid;
-    grid-auto-rows: min-content;
-    align-content: start;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
+// The chosen perspective is a white card that reaches the chart
 .perspectives-panel__item {
     margin: 0;
+    border-radius: 4px 0 0 4px;
+}
+
+.perspectives-panel__item--selected {
+    background: white;
 }
 
 .perspectives-panel__button {
     width: 100%;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 12px;
     padding: 12px 8px;
     border: 0;
-    border-radius: 4px 0 0 4px;
+    border-radius: inherit;
     background: transparent;
-    color: $gray-80;
-    font: inherit;
+    color: $blue-90;
     text-align: left;
     cursor: pointer;
 
     &:hover {
         background: rgba($blue-30, 0.4);
     }
-    &[aria-pressed="true"] {
-        background: white;
+    &[aria-pressed="true"],
+    &[aria-pressed="true"]:hover {
+        background: transparent;
     }
 }
 
 // The site-wide focus ring, drawn inside the button: the panel clips
 // anything that sticks out. (Doubled class to outrank that site-wide rule.)
-.perspectives-panel__button.perspectives-panel__button:focus-visible {
+.perspectives-panel__button.perspectives-panel__button:focus-visible,
+.perspectives-panel__back.perspectives-panel__back:focus-visible {
     outline-offset: -2px;
 }
 
+// In the markup the title comes first, as the button's name; a thumbnail
+// next to it shows on its left
+.perspectives-panel__title {
+    @include body-3-medium;
+    order: 2;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.4;
+}
+
+// Chart thumbnails keep the proportions they are rendered in (300 x 160)
 .perspectives-panel__thumbnail {
+    order: 1;
     flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 80px;
-    height: 56px;
+    width: 96px;
+    aspect-ratio: 300 / 160;
     overflow: hidden;
+    border: 1px solid $gray-20;
     background: white;
 
     img {
@@ -97,23 +80,56 @@
     }
 }
 
-.perspectives-panel__title {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 1.45;
+.perspectives-panel__footer {
+    padding-top: 4px;
+}
+
+.perspectives-panel__back {
+    @include note-13-medium;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        color: $blue-90;
+        text-decoration: underline;
+    }
+}
+
+// Thumbnail designs we are comparing: the title above a thumbnail the size
+// of those in the all-charts block, or no thumbnail at all
+body[data-perspectives-thumbnails="stacked"] {
+    .perspectives-panel__button {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .perspectives-panel__title {
+        order: 1;
+        flex: none;
+    }
+    .perspectives-panel__thumbnail {
+        order: 2;
+        width: 158px;
+    }
+}
+
+body[data-perspectives-thumbnails="none"] {
+    .perspectives-panel__thumbnail {
+        display: none;
+    }
 }
 
 // Strip layout (staging-only comparison): the same list as a row of cards
 // above the chart
 body[data-perspectives-layout="strip"] {
-    .perspectives-panel__heading {
-        padding: 0 0 6px;
-    }
-    .perspectives-panel__content {
-        overflow: visible;
-    }
     .perspectives-panel__list {
         display: flex;
         gap: 8px;
@@ -121,24 +137,29 @@ body[data-perspectives-layout="strip"] {
         overscroll-behavior-x: contain;
     }
     .perspectives-panel__item {
-        flex: 0 0 160px;
+        flex: 0 0 176px;
+        border-radius: 4px 4px 0 0;
     }
     .perspectives-panel__button {
         height: 100%;
         flex-direction: column;
         justify-content: flex-start;
-        align-items: stretch;
-        gap: 4px;
-        padding: 6px;
-        border-radius: 4px 4px 0 0;
-    }
-    .perspectives-panel__thumbnail {
-        width: 96px;
-        height: auto;
-        aspect-ratio: 300 / 160;
+        gap: 8px;
     }
     .perspectives-panel__title {
-        font-size: 12px;
-        line-height: 1.35;
+        order: 1;
+        flex: none;
+    }
+    .perspectives-panel__thumbnail {
+        order: 2;
+        width: 158px;
+    }
+    .perspectives-panel__footer {
+        display: flex;
+        align-items: baseline;
+        gap: 24px;
+    }
+    .perspectives-panel__back {
+        width: auto;
     }
 }

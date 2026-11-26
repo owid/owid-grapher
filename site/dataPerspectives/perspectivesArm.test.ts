@@ -12,8 +12,9 @@ import {
     DATA_PERSPECTIVES_ARM_CLASS_PREFIX,
     getPreviewScript,
     readArm,
-    readArticleLinkDesign,
     readLayout,
+    readNextStepDesign,
+    readThumbnailDesign,
 } from "./perspectivesArm.js"
 
 const armClass = (arm: string): string =>
@@ -27,8 +28,12 @@ function runPreviewScript(search: string): void {
 
 beforeEach(() => {
     document.body.className = "DataPage"
-    document.body.removeAttribute("data-perspectives-layout")
-    document.body.removeAttribute("data-perspectives-article-link")
+    for (const attribute of [
+        "data-perspectives-layout",
+        "data-perspectives-next-step",
+        "data-perspectives-thumbnails",
+    ])
+        document.body.removeAttribute(attribute)
     window.sessionStorage.clear()
 })
 
@@ -77,7 +82,8 @@ describe("preview script", () => {
         runPreviewScript("")
         expect(document.body.className).toBe("DataPage")
         expect(readLayout()).toBe("sidebar")
-        expect(readArticleLinkDesign()).toBe("inline")
+        expect(readNextStepDesign()).toBe("in-dp")
+        expect(readThumbnailDesign()).toBe("side")
     })
 
     it("sets the arm, replacing one the middleware assigned", () => {
@@ -87,12 +93,18 @@ describe("preview script", () => {
         expect(readArm()).toBe("panel")
     })
 
-    it("sets the layout and the article link design", () => {
+    it("sets the layout, next-step and thumbnail designs", () => {
         runPreviewScript(
-            "?perspectivesLayout=strip&perspectivesArticleLink=banner"
+            "?perspectivesLayout=strip&perspectivesNextStep=below-chart&perspectivesThumbnails=stacked"
         )
         expect(readLayout()).toBe("strip")
-        expect(readArticleLinkDesign()).toBe("banner")
+        expect(readNextStepDesign()).toBe("below-chart")
+        expect(readThumbnailDesign()).toBe("stacked")
+    })
+
+    it("ignores a design it doesn't know", () => {
+        runPreviewScript("?perspectivesNextStep=fireworks")
+        expect(readNextStepDesign()).toBe("in-dp")
     })
 
     it("remembers a choice once the parameter is gone from the URL", () => {

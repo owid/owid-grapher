@@ -15,8 +15,18 @@ export const DATA_PERSPECTIVES_ARM_CLASS_PREFIX = `${EXPERIMENT_PREFIX}-${DATA_P
 
 const ARMS: readonly string[] = Object.values(DATA_PERSPECTIVES_ARMS)
 
-/** Keep in sync with `md-up`, which DataPerspectives.scss uses. */
-const DESKTOP_MEDIA_QUERY = "(min-width: 961px)"
+/**
+ * The beta runs on wide screens only; below this width every arm behaves as
+ * control.
+ *
+ * Next to the panel, the chart must stay wider than 940px for Grapher to
+ * keep its always-open entity selector. The chart is 287px narrower than
+ * the page (240px panel plus gutters), so the page must be 1228px wide; the
+ * rest allows for a scrollbar, which the media query counts as page width.
+ *
+ * Keep in sync with $data-perspectives-min-width in DataPerspectives.scss.
+ */
+export const DATA_PERSPECTIVES_MIN_WIDTH = 1248
 
 export type PerspectivesLayout = "sidebar" | "strip"
 export const PERSPECTIVES_LAYOUTS: readonly PerspectivesLayout[] = [
@@ -24,28 +34,59 @@ export const PERSPECTIVES_LAYOUTS: readonly PerspectivesLayout[] = [
     "strip",
 ]
 
-/** Where the link to the article shows up after a perspective is chosen. */
-export type ArticleLinkDesign = "inline" | "footer" | "banner"
-export const ARTICLE_LINK_DESIGNS: readonly ArticleLinkDesign[] = [
-    "inline",
-    "footer",
-    "banner",
+/**
+ * What a reader is offered after choosing a perspective, and where:
+ * - `in-dp`: a link to that perspective's article, right below it
+ * - `below-list`: the same link, at the end of the list
+ * - `below-chart`: the same link, in a bar below the chart
+ * - `static`: a link to the page's article that is always at the end of
+ *   the list, whether or not a perspective was chosen
+ * - `none`: nothing
+ */
+export type NextStepDesign =
+    | "in-dp"
+    | "below-list"
+    | "below-chart"
+    | "static"
+    | "none"
+export const NEXT_STEP_DESIGNS: readonly NextStepDesign[] = [
+    "in-dp",
+    "below-list",
+    "below-chart",
+    "static",
+    "none",
+]
+
+/**
+ * How an entry shows its view:
+ * - `side`: a small thumbnail next to the title
+ * - `stacked`: the title above a thumbnail the size of those in the
+ *   all-charts block (158 x 84)
+ * - `none`: the title only
+ */
+export type ThumbnailDesign = "side" | "stacked" | "none"
+export const THUMBNAIL_DESIGNS: readonly ThumbnailDesign[] = [
+    "side",
+    "stacked",
+    "none",
 ]
 
 /**
  * Preview parameters, honoured outside production only (see
- * getPreviewScript): `?perspectivesArm=panel` shows an arm,
- * `?perspectivesLayout=strip` and `?perspectivesArticleLink=banner` switch
- * between the designs we are still comparing.
+ * getPreviewScript): `?perspectivesArm=panel` shows an arm, and the others
+ * switch between designs we are still comparing, e.g.
+ * `?perspectivesNextStep=below-chart&perspectivesThumbnails=stacked`.
  */
 export const PREVIEW_PARAMS = {
     arm: "perspectivesArm",
     layout: "perspectivesLayout",
-    articleLink: "perspectivesArticleLink",
+    nextStep: "perspectivesNextStep",
+    thumbnails: "perspectivesThumbnails",
 } as const
 
 export const LAYOUT_BODY_ATTRIBUTE = "data-perspectives-layout"
-export const ARTICLE_LINK_BODY_ATTRIBUTE = "data-perspectives-article-link"
+export const NEXT_STEP_BODY_ATTRIBUTE = "data-perspectives-next-step"
+export const THUMBNAILS_BODY_ATTRIBUTE = "data-perspectives-thumbnails"
 
 export function armShowsPanel(arm: DataPerspectivesArm | undefined): boolean {
     return (
@@ -76,14 +117,15 @@ export function readArm(): DataPerspectivesArm | undefined {
 }
 
 /**
- * The beta is desktop only. The stylesheet hides the panel on smaller
- * screens; this is the same test for behaviour that isn't styling, i.e.
- * whether the chart opens on the lead perspective.
+ * Whether the screen is wide enough for the beta. The stylesheet hides the
+ * panel on narrower screens; this is the same test for behaviour that isn't
+ * styling: opening on the lead perspective, and logging eligibility.
  */
-export function isDesktopViewport(): boolean {
+export function isWideEnough(): boolean {
     return (
         typeof window !== "undefined" &&
-        window.matchMedia(DESKTOP_MEDIA_QUERY).matches
+        window.matchMedia(`(min-width: ${DATA_PERSPECTIVES_MIN_WIDTH}px)`)
+            .matches
     )
 }
 
@@ -102,8 +144,12 @@ export function readLayout(): PerspectivesLayout {
     return readBodyAttribute(LAYOUT_BODY_ATTRIBUTE, PERSPECTIVES_LAYOUTS)
 }
 
-export function readArticleLinkDesign(): ArticleLinkDesign {
-    return readBodyAttribute(ARTICLE_LINK_BODY_ATTRIBUTE, ARTICLE_LINK_DESIGNS)
+export function readNextStepDesign(): NextStepDesign {
+    return readBodyAttribute(NEXT_STEP_BODY_ATTRIBUTE, NEXT_STEP_DESIGNS)
+}
+
+export function readThumbnailDesign(): ThumbnailDesign {
+    return readBodyAttribute(THUMBNAILS_BODY_ATTRIBUTE, THUMBNAIL_DESIGNS)
 }
 
 /**
@@ -137,9 +183,18 @@ export function getPreviewScript(): string {
             .concat(prefix + arm)
             .join(" ")
     }
-    var layout = choice(${JSON.stringify(PREVIEW_PARAMS.layout)}, ${JSON.stringify(PERSPECTIVES_LAYOUTS)})
-    if (layout) body.setAttribute(${JSON.stringify(LAYOUT_BODY_ATTRIBUTE)}, layout)
-    var articleLink = choice(${JSON.stringify(PREVIEW_PARAMS.articleLink)}, ${JSON.stringify(ARTICLE_LINK_DESIGNS)})
-    if (articleLink) body.setAttribute(${JSON.stringify(ARTICLE_LINK_BODY_ATTRIBUTE)}, articleLink)
+    var attributes = ${JSON.stringify([
+        [PREVIEW_PARAMS.layout, PERSPECTIVES_LAYOUTS, LAYOUT_BODY_ATTRIBUTE],
+        [PREVIEW_PARAMS.nextStep, NEXT_STEP_DESIGNS, NEXT_STEP_BODY_ATTRIBUTE],
+        [
+            PREVIEW_PARAMS.thumbnails,
+            THUMBNAIL_DESIGNS,
+            THUMBNAILS_BODY_ATTRIBUTE,
+        ],
+    ])}
+    attributes.forEach(function (attribute) {
+        var value = choice(attribute[0], attribute[1])
+        if (value) body.setAttribute(attribute[2], value)
+    })
 })()`
 }

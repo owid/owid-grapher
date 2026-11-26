@@ -6,6 +6,8 @@ import {
     useState,
     useSyncExternalStore,
 } from "react"
+import { faRotateLeft } from "@fortawesome/free-solid-svg-icons"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     type GrapherState,
     GuidedChartContext,
@@ -17,17 +19,23 @@ import { ENV } from "../../settings/clientSettings.mjs"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 import { drawPerspectives, getVisitorSeed } from "./drawPerspectives.js"
 import {
-    type ArticleLinkDesign,
     armOpensOnLead,
     armShowsPanel,
-    isDesktopViewport,
+    isWideEnough,
+    type NextStepDesign,
     type PerspectivesLayout,
     readArm,
-    readArticleLinkDesign,
     readLayout,
+    readNextStepDesign,
 } from "./perspectivesArm.js"
-import { PerspectivesArticleLink } from "./PerspectivesArticleLink.js"
-import { getPerspectiveView, type PerspectivePage } from "./perspectivePages.js"
+import { PerspectivesBetaFlag } from "./PerspectivesBetaFlag.js"
+import { PerspectivesNextStep } from "./PerspectivesNextStep.js"
+import {
+    getPerspectiveArticle,
+    getPerspectiveView,
+    type PerspectivePage,
+    type PerspectiveView,
+} from "./perspectivePages.js"
 import { type PanelItem, PerspectivesPanel } from "./PerspectivesPanel.js"
 import {
     applyView,
@@ -40,17 +48,17 @@ import {
 
 const analytics = new SiteAnalytics()
 
-const DEFAULT_ITEM: PanelItem = {
-    id: "default",
-    title: "Default view",
-    view: DEFAULT_VIEW,
-}
+// A page has one panel, so a fixed id is safe (and, unlike useId, the same
+// on the server and in the browser)
+const HEADING_ID = "data-perspectives-heading"
 
 /** What this visitor gets, worked out once in the browser. */
 interface Setup {
     arm: DataPerspectivesArm | undefined
+    /** In the experiment, on a screen wide enough for the beta */
+    isEligible: boolean
     layout: PerspectivesLayout
-    articleLinkDesign: ArticleLinkDesign
+    nextStepDesign: NextStepDesign
     /** The panel's entries in order; empty in the arms without a panel */
     items: PanelItem[]
     /** Set when the chart should open on the lead perspective */
@@ -59,42 +67,39 @@ interface Setup {
 
 function buildSetup(page: PerspectivePage): Setup {
     const arm = readArm()
+    const isEligible = arm !== undefined && isWideEnough()
     const isLeadArm = armOpensOnLead(arm)
 
     // The entries are built whatever the screen size (the stylesheet hides
-    // the panel below desktop width), so the panel works if the window is
+    // the panel on narrow screens), so the panel works if the window is
     // widened later
-    let items: PanelItem[] = []
-    if (armShowsPanel(arm)) {
-        const shown = drawPerspectives({
-            page,
-            seed: getVisitorSeed(),
-            pinLead: isLeadArm,
-        }).map(({ perspective, title, titleStyle }): PanelItem => ({
-            id: perspective.id,
-            title,
-            titleStyle,
-            view: getPerspectiveView(perspective),
-        }))
-        // The entry for what the chart opens on comes first: the lead
-        // perspective in the lead arms, the default view otherwise
-        items = isLeadArm
-            ? [shown[0], DEFAULT_ITEM, ...shown.slice(1)]
-            : [DEFAULT_ITEM, ...shown]
-    }
+    const items = armShowsPanel(arm)
+        ? drawPerspectives({
+              page,
+              seed: getVisitorSeed(),
+              pinLead: isLeadArm,
+          }).map(({ perspective, title, titleStyle }): PanelItem => ({
+              id: perspective.id,
+              title,
+              titleStyle,
+              view: getPerspectiveView(perspective),
+              article: getPerspectiveArticle(page, perspective),
+          }))
+        : []
 
-    // The chart opens on the lead perspective on desktop only, and a link
-    // that already sets up the chart (e.g. a shared view) keeps its view
+    // The chart opens on the lead perspective on wide screens only, and a
+    // link that already sets up the chart (e.g. a shared view) keeps its view
     const queryStr = window.location.search
     const leadQueryStr =
-        isLeadArm && isDesktopViewport() && !hasChartSettings(queryStr)
+        isLeadArm && isEligible && !hasChartSettings(queryStr)
             ? getLeadQueryStr(page, queryStr)
             : undefined
 
     return {
         arm,
+        isEligible,
         layout: readLayout(),
-        articleLinkDesign: readArticleLinkDesign(),
+        nextStepDesign: readNextStepDesign(),
         items,
         leadQueryStr,
     }
@@ -115,29 +120,33 @@ function getSetup(page: PerspectivePage): Setup {
 
 const subscribeToNothing = (): (() => void) => () => undefined
 
+// Eligibility is logged once per page load, however often effects re-run
+const loggedEligible = new WeakSet<Setup>()
+
 /**
  * An authoring check that needs the chart's data, so it can't be a unit
- * test: two entries with the same view (e.g. a perspective that equals the
- * chart's default) would highlight together, and one of them is pointless.
+ * test: two entries with the same view would highlight together, and a
+ * perspective equal to the chart's default view does nothing when chosen.
  */
 function warnAboutSameViews(
     page: PerspectivePage,
     items: PanelItem[],
-    viewKeys: string[]
+    viewKeys: string[],
+    defaultViewKey: string
 ): void {
     if (ENV === "production") return
     viewKeys.forEach((viewKey, index) => {
+        const id = items[index].id
         const first = viewKeys.indexOf(viewKey)
         if (first !== index)
             console.warn(
-                `Data perspectives: on "${page.slug}", "${items[index].id}" shows the same view as "${items[first].id}"`
+                `Data perspectives: on "${page.slug}", "${id}" shows the same view as "${items[first].id}"`
+            )
+        if (viewKey === defaultViewKey)
+            console.warn(
+                `Data perspectives: on "${page.slug}", "${id}" is the chart's default view`
             )
     })
-}
-
-/** `q` for a question title, `c` for a claim, `-` for the default view. */
-function titleStyleCode(item: PanelItem): string {
-    return item.titleStyle?.[0] ?? "-"
 }
 
 /**
@@ -175,7 +184,11 @@ export function DataPerspectives({
     const [grapherState, setGrapherState] = useState<GrapherState>()
     const [viewKeys, setViewKeys] = useState<string[]>()
     const [viewKey, setViewKey] = useState<string>()
-    // The last perspective the visitor chose; the default view doesn't count
+    // The reader's own view: what the chart showed before they chose a
+    // perspective, and what going back returns to. Starts as the default
+    // view, which is also right when the chart opens on the lead.
+    const [ownView, setOwnView] = useState<PerspectiveView>(DEFAULT_VIEW)
+    // The last perspective the reader chose, for the next-step link
     const [chosenId, setChosenId] = useState<string>()
 
     const guidedChartContext = useMemo(
@@ -194,6 +207,15 @@ export function DataPerspectives({
     const items = setup?.items
     const hasPanel = !!items?.length
 
+    // Compare arms on the visitors who could have seen the beta: logged in
+    // every arm, control included
+    useEffect(() => {
+        if (!setup?.isEligible || !setup.arm || loggedEligible.has(setup))
+            return
+        loggedEligible.add(setup)
+        analytics.logDataPerspectives("eligible", setup.arm)
+    }, [setup])
+
     // Follow the chart's view once Grapher and its data are ready
     useEffect(() => {
         if (!grapherState || !items?.length) return
@@ -202,16 +224,26 @@ export function DataPerspectives({
             when(
                 () => grapherState.isReady,
                 () => {
-                    const keys = getViewKeys(
+                    const [defaultViewKey, ...keys] = getViewKeys(
                         grapherState,
-                        items.map((item) => item.view)
+                        [DEFAULT_VIEW, ...items.map((item) => item.view)]
                     )
                     setViewKeys(keys)
-                    warnAboutSameViews(page, items, keys)
+                    warnAboutSameViews(page, items, keys, defaultViewKey)
                     disposers.push(
-                        reaction(() => getViewKey(grapherState), setViewKey, {
-                            fireImmediately: true,
-                        })
+                        reaction(
+                            () => getViewKey(grapherState),
+                            (key) => {
+                                setViewKey(key)
+                                // Any view that isn't a perspective is the
+                                // reader's own
+                                if (!keys.includes(key))
+                                    setOwnView({
+                                        ...grapherState.changedParams,
+                                    })
+                            },
+                            { fireImmediately: true }
+                        )
                     )
                 }
             )
@@ -219,17 +251,8 @@ export function DataPerspectives({
         return () => disposers.forEach((dispose) => dispose())
     }, [grapherState, items, page])
 
-    const analyticsContext = useMemo(
-        () => ({
-            slug: page.slug,
-            arm: setup?.arm ?? "",
-            layout: setup?.layout ?? "",
-        }),
-        [page.slug, setup]
-    )
-
     // Log once per page view, when the panel comes on screen: at least its
-    // heading and first entry (100px), whatever the panel's height
+    // first entry (100px), whatever the panel's height
     useEffect(() => {
         const panel = panelRef.current
         if (!panel || !items?.length) return
@@ -237,32 +260,18 @@ export function DataPerspectives({
             (entries) => {
                 if (!entries.some((entry) => entry.isIntersecting)) return
                 observer.disconnect()
-                analytics.logDataPerspectivesShown(
+                analytics.logDataPerspectives(
+                    "shown",
                     items
-                        .map((item) => `${item.id}:${titleStyleCode(item)}`)
-                        .join("|"),
-                    analyticsContext
+                        .map((item) => `${item.id}:${item.titleStyle[0]}`)
+                        .join("|")
                 )
             },
             { rootMargin: "-100px 0px" }
         )
         observer.observe(panel)
         return () => observer.disconnect()
-    }, [items, analyticsContext])
-
-    const select = (item: PanelItem, position: number): void => {
-        if (!grapherState) return
-        runInAction(() => applyView(grapherState, item.view))
-        setChosenId(item === DEFAULT_ITEM ? undefined : item.id)
-        analytics.logDataPerspectiveClick(
-            `${item.id}:${titleStyleCode(item)}:${position}`,
-            analyticsContext
-        )
-        // Bring the chart back if the panel was scrolled past it
-        const chart = layoutRef.current?.querySelector(".GrapherWithFallback")
-        if (chart && chart.getBoundingClientRect().top < 0)
-            chart.scrollIntoView({ block: "start", behavior: "instant" })
-    }
+    }, [items])
 
     // A view that matches no entry, e.g. after the reader changes the chart,
     // leaves them all unselected
@@ -271,53 +280,104 @@ export function DataPerspectives({
             ? items[viewKeys.indexOf(viewKey)]?.id
             : undefined
 
-    const articleLinkDesign = setup?.articleLinkDesign ?? "inline"
+    const goBack = (how: "toggle" | "button"): void => {
+        if (!grapherState || selectedId === undefined) return
+        runInAction(() => applyView(grapherState, ownView))
+        setChosenId(undefined)
+        analytics.logDataPerspectives("undo", `${selectedId}:${how}`)
+    }
+
+    const select = (item: PanelItem, position: number): void => {
+        if (!grapherState) return
+        // Pressing the chosen entry again undoes it
+        if (item.id === selectedId) return goBack("toggle")
+        runInAction(() => applyView(grapherState, item.view))
+        setChosenId(item.id)
+        analytics.logDataPerspectives(
+            "click",
+            `${item.id}:${item.titleStyle[0]}:${position}`
+        )
+        // Bring the chart back if the panel was scrolled past it
+        const chart = layoutRef.current?.querySelector(".GrapherWithFallback")
+        if (chart && chart.getBoundingClientRect().top < 0)
+            chart.scrollIntoView({ block: "start", behavior: "instant" })
+    }
+
+    const nextStepDesign = setup?.nextStepDesign ?? "in-dp"
     // A row of cards has no room below one card, so in the strip layout the
-    // inline link goes where the footer link does
-    const articleLinkPlace =
-        articleLinkDesign === "inline" && setup?.layout === "strip"
-            ? "footer"
-            : articleLinkDesign
-    const articleLink = chosenId !== undefined && (
-        <PerspectivesArticleLink
-            article={page.article}
-            design={articleLinkDesign}
-            onClick={() =>
-                analytics.logDataPerspectiveArticleClick(
-                    `${chosenId}:${articleLinkDesign}`,
-                    analyticsContext
-                )
-            }
+    // link goes below the row
+    const nextStepPlace =
+        nextStepDesign === "in-dp" && setup?.layout === "strip"
+            ? "below-list"
+            : nextStepDesign
+    const chosenItem = items?.find((item) => item.id === chosenId)
+    const logNextStepClick = (): void =>
+        analytics.logDataPerspectives(
+            "article_click",
+            `${chosenId ?? "-"}:${nextStepDesign}`
+        )
+    // After a perspective is chosen, the link to its article
+    const chosenNextStep = chosenItem && (
+        <PerspectivesNextStep
+            article={chosenItem.article}
+            design={nextStepDesign}
+            onClick={logNextStepClick}
         />
     )
+
+    const ownViewIsDefault = Object.keys(ownView).length === 0
 
     return (
         <GuidedChartContext.Provider value={guidedChartContext}>
             <div className="data-perspectives__layout" ref={layoutRef}>
+                <div className="data-perspectives__header">
+                    <h2 className="data-perspectives__heading" id={HEADING_ID}>
+                        Interesting views of this chart
+                    </h2>
+                    <PerspectivesBetaFlag />
+                </div>
                 <PerspectivesPanel
                     className="data-perspectives__panel"
                     ref={panelRef}
                     slug={page.slug}
                     items={items ?? []}
                     selectedId={selectedId}
-                    isDraft={!!page.isPlaceholder}
+                    labelledBy={HEADING_ID}
                     onSelect={select}
                     renderBelowItem={
-                        articleLinkPlace === "inline"
-                            ? (item) => item.id === chosenId && articleLink
+                        nextStepPlace === "in-dp"
+                            ? (item) => item.id === chosenId && chosenNextStep
                             : undefined
                     }
-                    footer={articleLinkPlace === "footer" && articleLink}
+                    footer={
+                        <>
+                            {selectedId !== undefined && (
+                                <button
+                                    type="button"
+                                    className="perspectives-panel__back"
+                                    onClick={() => goBack("button")}
+                                >
+                                    <FontAwesomeIcon icon={faRotateLeft} />
+                                    {ownViewIsDefault
+                                        ? "Back to the default view"
+                                        : "Back to your previous view"}
+                                </button>
+                            )}
+                            {nextStepPlace === "below-list" && chosenNextStep}
+                            {nextStepPlace === "static" && hasPanel && (
+                                <PerspectivesNextStep
+                                    article={page.article}
+                                    design={nextStepDesign}
+                                    onClick={logNextStepClick}
+                                />
+                            )}
+                        </>
+                    }
                 />
                 {children(setup?.leadQueryStr ?? queryStr)}
-                {hasPanel && (
-                    <div
-                        className="data-perspectives__banner"
-                        aria-live="polite"
-                    >
-                        {articleLinkPlace === "banner" && articleLink}
-                    </div>
-                )}
+                <div className="data-perspectives__next" aria-live="polite">
+                    {nextStepPlace === "below-chart" && chosenNextStep}
+                </div>
             </div>
         </GuidedChartContext.Provider>
     )

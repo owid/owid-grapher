@@ -3,16 +3,20 @@
 //
 // The experiments middleware adds `exp-data-perspectives-v1--<arm>` to <body>
 // (outside production, `?perspectivesArm=<arm>` sets the same class; see
-// DataPerspectivesPreviewScript). The markup is the same in every arm, and
-// everything here is inert until a panel arm's class is present: the wrapper
-// is `display: contents` and the panel is hidden, so the control arm, the
-// lead-default arm and small screens lay out exactly as a page without
-// perspectives.
+// getPreviewScript). The markup is the same in every arm, and everything
+// here is inert until a panel arm's class is present: the wrapper is
+// `display: contents` and the heading and panel are hidden, so the control
+// arm, the lead-default arm and narrow screens lay out exactly as a page
+// without perspectives.
 
-// Styles for the two arms that show the panel, on desktop, with JavaScript
-// (the panel's entries only render in the browser)
+// Keep in sync with DATA_PERSPECTIVES_MIN_WIDTH in perspectivesArm.ts, which
+// explains the number
+$data-perspectives-min-width: 1248px;
+
+// Styles for the two arms that show the panel, on wide screens, with
+// JavaScript (the panel's entries only render in the browser)
 @mixin data-perspectives-with-panel {
-    @include md-up {
+    @media (min-width: $data-perspectives-min-width) {
         .js-enabled body.exp-data-perspectives-v1--panel &,
         .js-enabled body.exp-data-perspectives-v1--panel-lead-default & {
             @content;
@@ -24,7 +28,7 @@
 // panel is arranged
 @mixin data-perspectives-strip-layout {
     $strip: 'body[data-perspectives-layout="strip"]';
-    @include md-up {
+    @media (min-width: $data-perspectives-min-width) {
         .js-enabled #{$strip}.exp-data-perspectives-v1--panel &,
         .js-enabled #{$strip}.exp-data-perspectives-v1--panel-lead-default & {
             @content;
@@ -34,7 +38,7 @@
 
 // The chart section becomes a tinted band across the page. Only the chart
 // stays white: the panel and Grapher's entity selector recede into the band,
-// and the selected perspective turns white, joined to the chart like a tab.
+// and the chosen perspective turns white, joined to the chart like a tab.
 .DataPageContent .data-perspectives {
     $tint: $gray-10;
     // A step darker than Grapher's usual hover colours, to stand out
@@ -76,19 +80,6 @@
                 background: $gray-50;
             }
         }
-
-        // The metadata box pulls itself up into the chart section's bottom
-        // padding, which the band doesn't have
-        & ~ .indicator-metadata-box {
-            margin-top: 24px;
-        }
-
-        // On the older page layout, "About this data" follows the chart
-        // inside this section. The beta pages all use the newer layout, so
-        // this only keeps that block clear of the chart; it isn't designed.
-        .data-perspectives__layout ~ * {
-            margin-top: 24px;
-        }
     }
 }
 
@@ -100,9 +91,12 @@
         // Grapher's entity selector takes 3 of the chart's 12 columns, so a
         // 1:4 split makes the panel as wide as the entity selector
         grid-template-columns: minmax(240px, 1fr) minmax(0, 4fr);
+        // The heading has its own row, so the first perspective lines up
+        // with the top of the chart
         grid-template-areas:
+            "header header"
             "panel chart"
-            ". banner";
+            ". next";
         align-items: stretch;
         min-width: 0;
 
@@ -110,7 +104,7 @@
             grid-area: chart;
             min-width: 0;
             // Tuck the chart's transparent border under the panel, so the
-            // selected perspective touches the white chart area
+            // chosen perspective touches the white chart area
             margin: 0 0 0 -1px;
             scroll-margin-top: 24px;
         }
@@ -119,14 +113,33 @@
     @include data-perspectives-strip-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
+            "header"
             "panel"
             "chart"
-            "banner";
+            "next";
 
         .GrapherWithFallback {
             margin: -1px 0 0;
         }
     }
+}
+
+.data-perspectives__header {
+    display: none;
+
+    @include data-perspectives-with-panel {
+        display: flex;
+        grid-area: header;
+        align-items: center;
+        gap: 8px;
+        padding: 0 8px 8px;
+    }
+}
+
+.data-perspectives__heading {
+    @include overline-black-caps;
+    margin: 0;
+    color: $blue-60;
 }
 
 .data-perspectives__panel {
@@ -136,9 +149,9 @@
         display: flex;
         grid-area: panel;
         // Let the chart set the row height, however many perspectives there
-        // are; the list scrolls inside
+        // are; the panel scrolls inside
         contain: size;
-        overflow: hidden;
+        overflow-y: auto;
     }
 
     @include data-perspectives-strip-layout {
@@ -147,12 +160,12 @@
     }
 }
 
-.data-perspectives__banner {
+.data-perspectives__next {
     display: none;
 
     @include data-perspectives-with-panel {
         display: block;
-        grid-area: banner;
+        grid-area: next;
         min-width: 0;
     }
 }

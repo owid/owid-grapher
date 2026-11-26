@@ -1,35 +1,35 @@
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { type ArticleLinkDesign } from "./perspectivesArm.js"
-import { type PerspectivePage } from "./perspectivePages.js"
+import { type NextStepDesign } from "./perspectivesArm.js"
+import { type PerspectiveArticle } from "./perspectivePages.js"
 
 /**
  * The next step after choosing a perspective: a link to an article that
- * discusses the chart. It comes in three designs, which differ in where the
+ * goes deeper on it. It comes in several designs, which differ in where the
  * link sits (see DataPerspectives) and how it is styled.
  */
-export function PerspectivesArticleLink({
+export function PerspectivesNextStep({
     article,
     design,
     onClick,
 }: {
-    article: PerspectivePage["article"]
-    design: ArticleLinkDesign
+    article: PerspectiveArticle
+    design: NextStepDesign
     onClick: () => void
 }) {
     return (
         <a
-            className={`perspectives-article-link perspectives-article-link--${design}`}
+            className={`perspectives-next-step perspectives-next-step--${design}`}
             href={`/${article.slug}`}
             onClick={onClick}
         >
-            <span className="perspectives-article-link__label">
+            <span className="perspectives-next-step__label">
                 Read the full story
             </span>
-            <span className="perspectives-article-link__title">
+            <span className="perspectives-next-step__title">
                 {article.title}
                 <FontAwesomeIcon
-                    className="perspectives-article-link__icon"
+                    className="perspectives-next-step__icon"
                     icon={faArrowRight}
                 />
             </span>

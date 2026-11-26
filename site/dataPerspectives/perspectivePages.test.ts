@@ -8,6 +8,7 @@ import { MAX_PERSPECTIVES_SHOWN } from "./drawPerspectives.js"
 import {
     getAllPerspectivePages,
     getLeadPerspective,
+    getPerspectiveArticle,
     getPerspectivePage,
     getPerspectiveView,
 } from "./perspectivePages.js"
@@ -30,15 +31,15 @@ describe("perspective pages", () => {
     it.each(pages)("$slug is well-formed", (page) => {
         const ids = page.perspectives.map((perspective) => perspective.id)
         expect(new Set(ids).size).toBe(ids.length)
-        // "default" is the panel's entry for the chart as authored
-        expect(ids).not.toContain("default")
         expect(getLeadPerspective(page).id).toBe(page.leadPerspectiveId)
-        expect(page.article.slug).not.toMatch(/^\/|^https?:/)
 
         for (const perspective of page.perspectives) {
             // Ids are packed into one analytics field of at most 100
-            // characters: "default:-|" plus "<id>:<style>|" per shown entry
+            // characters: "<id>:<style>|" per shown entry
             expect(perspective.id).toMatch(/^[a-z0-9-]{1,12}$/)
+            const article = getPerspectiveArticle(page, perspective)
+            expect(article.slug).not.toMatch(/^\/|^https?:/)
+            expect(article.title.trim()).not.toBe("")
             expect(perspective.questionTitle.trim()).toMatch(/\?$/)
             expect(perspective.claimTitle.trim()).not.toMatch(/\?$/)
 
@@ -51,7 +52,7 @@ describe("perspective pages", () => {
     })
 
     it("keeps a panel's ids within one analytics field", () => {
-        const longest = "default:-|".length + MAX_PERSPECTIVES_SHOWN * (12 + 3)
+        const longest = MAX_PERSPECTIVES_SHOWN * (12 + 3)
         expect(longest).toBeLessThanOrEqual(100)
     })
 

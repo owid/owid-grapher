@@ -10,6 +10,13 @@ export type PerspectiveView = Partial<GrapherQueryParams>
  * Each perspective has two titles for the same view, a question and a claim;
  * a visitor sees one of them (see drawPerspectives).
  */
+/** Where a reader can go next: an article that discusses the chart. */
+export interface PerspectiveArticle {
+    /** Path of the article on our site, without the leading slash */
+    slug: string
+    title: string
+}
+
 export interface Perspective {
     /**
      * Stable and short (at most 12 characters): it is logged with every
@@ -20,6 +27,13 @@ export interface Perspective {
     claimTitle: string
     /** Read this through `getPerspectiveView`, never directly. */
     config: PerspectiveView
+    /**
+     * The article that goes deeper on this perspective. Give perspectives
+     * different articles where we have them: a link that is the same for
+     * every perspective says nothing about the one just chosen. Falls back
+     * to the page's article.
+     */
+    article?: PerspectiveArticle
 }
 
 export interface PerspectivePage {
@@ -27,14 +41,13 @@ export interface PerspectivePage {
     slug: string
     /**
      * True while the perspectives are stand-ins written to build and test
-     * the feature. The panel then labels itself as draft text, and a test
-     * stops the beta from going live.
+     * the feature. A test then stops the beta from going live.
      */
     isPlaceholder?: boolean
     /** The perspective the chart opens on in the lead arms. */
     leadPerspectiveId: string
-    /** Where a reader can go next: an article that discusses this chart. */
-    article: { slug: string; title: string }
+    /** The article for perspectives that don't name their own. */
+    article: PerspectiveArticle
     perspectives: Perspective[]
 }
 
@@ -71,6 +84,10 @@ const perspectivePages: PerspectivePage[] = [
                 claimTitle:
                     "Life expectancy still differs by decades between countries",
                 config: { tab: "map" },
+                article: {
+                    slug: "life-expectancy-globally",
+                    title: "Twice as long – life expectancy around the world",
+                },
             },
             {
                 id: "sweden",
@@ -78,6 +95,10 @@ const perspectivePages: PerspectivePage[] = [
                     "How has life expectancy in Sweden changed since 1751?",
                 claimTitle: "Sweden's records show how recent long lives are",
                 config: { tab: "line", country: "~SWE" },
+                article: {
+                    slug: "its-not-just-about-child-mortality-life-expectancy-improved-at-all-ages",
+                    title: "It’s not just about child mortality; life expectancy increased at all ages",
+                },
             },
             {
                 id: "since-1950",
@@ -95,12 +116,20 @@ const perspectivePages: PerspectivePage[] = [
                     country: "JPN~USA",
                     time: "1900..latest",
                 },
+                article: {
+                    slug: "us-life-expectancy-low",
+                    title: "Why is life expectancy in the US lower than in other rich countries?",
+                },
             },
             {
                 id: "africa-map",
                 questionTitle: "How does life expectancy vary across Africa?",
                 claimTitle: "Life expectancy varies widely within Africa",
                 config: { tab: "map", region: "Africa" },
+                article: {
+                    slug: "art-lives-saved",
+                    title: "Antiretroviral therapy has saved millions of lives from AIDS and could save more",
+                },
             },
         ],
     },
@@ -135,6 +164,10 @@ const perspectivePages: PerspectivePage[] = [
                     tab: "line",
                     country: "~OWID_WRL",
                     time: "1800..2023",
+                },
+                article: {
+                    slug: "world-population-cartogram",
+                    title: "The map we need if we want to think about how global living conditions are changing",
                 },
             },
             {
@@ -178,6 +211,10 @@ const perspectivePages: PerspectivePage[] = [
                 claimTitle:
                     "Food supply per person is lowest in parts of Africa",
                 config: { tab: "map" },
+                article: {
+                    slug: "food-supply",
+                    title: "Food Supply",
+                },
             },
             {
                 id: "since-1800",
@@ -185,6 +222,10 @@ const perspectivePages: PerspectivePage[] = [
                     "How has the UK's food supply changed since 1800?",
                 claimTitle: "The UK's food supply has risen since 1800",
                 config: { tab: "line", country: "~GBR", time: "1800..latest" },
+                article: {
+                    slug: "breaking-the-malthusian-trap",
+                    title: "Breaking out of the Malthusian trap",
+                },
             },
         ],
     },
@@ -242,12 +283,20 @@ const perspectivePages: PerspectivePage[] = [
                 claimTitle:
                     "Smoking rates differ several-fold between countries",
                 config: { tab: "discrete-bar" },
+                article: {
+                    slug: "which-countries-smoke-most",
+                    title: "In which countries do people smoke the most?",
+                },
             },
             {
                 id: "map-2000",
                 questionTitle: "What did the map look like in 2000?",
                 claimTitle: "In 2000 smoking was more common almost everywhere",
                 config: { tab: "map", time: "2000" },
+                article: {
+                    slug: "which-countries-smoke-most",
+                    title: "In which countries do people smoke the most?",
+                },
             },
             {
                 id: "europe",
@@ -287,6 +336,14 @@ export function getPerspectivePage(
  */
 export function getPerspectiveView(perspective: Perspective): PerspectiveView {
     return perspective.config
+}
+
+/** The article to offer after a perspective is chosen. */
+export function getPerspectiveArticle(
+    page: PerspectivePage,
+    perspective: Perspective
+): PerspectiveArticle {
+    return perspective.article ?? page.article
 }
 
 export function getLeadPerspective(page: PerspectivePage): Perspective {

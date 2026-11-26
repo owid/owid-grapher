@@ -1,0 +1,81 @@
+// The link to an article, offered after a perspective is chosen. One block;
+// the designs differ in where DataPerspectives places the link.
+.perspectives-next-step {
+    display: block;
+    color: $blue-90;
+    text-decoration: none;
+
+    &:hover .perspectives-next-step__title {
+        text-decoration: underline;
+    }
+    // The site-wide focus ring, drawn inside the link so the panel doesn't
+    // clip it
+    &:focus-visible {
+        outline-offset: -2px;
+    }
+}
+
+.perspectives-next-step__label {
+    @include note-1-regular;
+    display: block;
+    color: $blue-60;
+}
+
+.perspectives-next-step__title {
+    @include body-3-medium;
+    line-height: 1.4;
+}
+
+.perspectives-next-step__icon {
+    margin-left: 6px;
+    font-size: 0.75rem;
+}
+
+// In the chosen perspective's card, lined up with its title
+// (8px padding + 96px thumbnail + 12px gap)
+.perspectives-next-step--in-dp {
+    padding: 0 8px 12px 116px;
+}
+
+body[data-perspectives-thumbnails="stacked"],
+body[data-perspectives-thumbnails="none"] {
+    .perspectives-next-step--in-dp {
+        padding-left: 8px;
+    }
+}
+
+// At the end of the list: after a perspective is chosen, or always
+.perspectives-next-step--below-list,
+.perspectives-next-step--static {
+    margin-top: 8px;
+    padding: 12px 8px;
+    border-top: 1px solid $gray-30;
+}
+
+// A bar below the chart
+.perspectives-next-step--below-chart {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 12px 16px;
+    background: white;
+
+    .perspectives-next-step__label {
+        flex-shrink: 0;
+    }
+}
+
+// Strip layout (staging-only comparison): one line below the row of cards
+body[data-perspectives-layout="strip"] {
+    .perspectives-next-step--below-list,
+    .perspectives-next-step--static,
+    .perspectives-next-step--in-dp {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        margin-top: 0;
+        padding: 8px;
+        border-top: 0;
+    }
+}

@@ -90,44 +90,33 @@ export class SiteAnalytics extends GrapherAnalytics {
     }
 
     /**
-     * Data perspectives beta (site/dataPerspectives). All three events are
-     * site clicks, whose action and target already reach GA4; everything the
-     * analysis needs is in `eventTarget`, kept under GA4's 100 characters.
-     * `eventContext` repeats it as JSON for readability. The visitor's arm
-     * rides on every event through the experiment params.
+     * Data perspectives beta (site/dataPerspectives). Every event is a site
+     * click, whose action and target already reach GA4. What the analysis
+     * needs is in `eventTarget`, kept well under GA4's 100 characters. The
+     * visitor's arm also rides on every event through the experiment params.
      *
-     * `items` are the panel's entries in order, e.g. `default:-|sweden:q|map:c`
-     * (id, then `q` for a question title, `c` for a claim, `-` for none).
+     * `eventAction` is `data_perspectives_<name>`:
+     * - `eligible`: once per page view, in EVERY arm including control, when
+     *   the screen is wide enough for the beta. The target is the arm. This
+     *   is the population to compare arms on.
+     * - `shown`: once per page view, when the panel comes on screen. The
+     *   target lists its entries in order, e.g. `sweden:q|map:c` (id, then
+     *   `q` for a question title or `c` for a claim).
+     * - `click`: a perspective is chosen. `<id>:<q|c>:<position, from 1>`.
+     * - `undo`: the reader goes back to the view they had before.
+     *   `<id>:<toggle|button>` (pressed the chosen entry again, or the
+     *   back button).
+     * - `article_click`: the next-step link is followed.
+     *   `<id, or - if none is chosen>:<next-step design>`.
      */
-    logDataPerspectivesShown(items: string, context: Record<string, string>) {
-        this.logToGA({
-            event: EventCategory.SiteClick,
-            eventAction: "data_perspectives_shown",
-            eventTarget: items,
-            eventContext: JSON.stringify(context),
-        })
-    }
-
-    /** `item` is `<id>:<q|c|->:<position, from 1>`, e.g. `sweden:q:3`. */
-    logDataPerspectiveClick(item: string, context: Record<string, string>) {
-        this.logToGA({
-            event: EventCategory.SiteClick,
-            eventAction: "data_perspective_click",
-            eventTarget: item,
-            eventContext: JSON.stringify(context),
-        })
-    }
-
-    /** `link` is `<perspective id>:<link design>`, e.g. `sweden:inline`. */
-    logDataPerspectiveArticleClick(
-        link: string,
-        context: Record<string, string>
+    logDataPerspectives(
+        name: "eligible" | "shown" | "click" | "undo" | "article_click",
+        target: string
     ) {
         this.logToGA({
             event: EventCategory.SiteClick,
-            eventAction: "data_perspective_article_click",
-            eventTarget: link,
-            eventContext: JSON.stringify(context),
+            eventAction: `data_perspectives_${name}`,
+            eventTarget: target,
         })
     }
 
