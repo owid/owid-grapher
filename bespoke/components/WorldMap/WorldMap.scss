@@ -8,3 +8,12 @@
     stroke-width: 0.5px;
     vector-effect: non-scaling-stroke;
 }
+
+.world-map-zoom {
+    position: relative;
+    cursor: grab;
+}
+
+.world-map-zoom:active {
+    cursor: grabbing;
+}

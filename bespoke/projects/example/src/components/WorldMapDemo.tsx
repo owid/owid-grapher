@@ -10,6 +10,7 @@ import {
     WORLD_MAP_ASPECT_RATIO,
     fitWorldMap,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
+import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
 
 import type { ExampleConfig } from "../index.js"
 
@@ -30,7 +31,7 @@ export function WorldMapDemo({ config }: { config: ExampleConfig }) {
         <Frame className="example-world-map">
             <ChartHeader
                 title={config.title}
-                subtitle="This shows the shared WorldMap with a few projected cities."
+                subtitle="This shows the shared WorldMap with a few projected cities. Scroll or pinch to zoom, drag to pan."
             />
             <div
                 className="example-world-map__area"
@@ -51,10 +52,18 @@ function WorldMapWithCities({
     width: number
     height: number
 }) {
-    const layout = useMemo(() => fitWorldMap(width, height), [width, height])
+    const fittedLayout = useMemo(
+        () => fitWorldMap(width, height),
+        [width, height]
+    )
+    const zoom = useWorldMapZoom(fittedLayout)
+    const { layout } = zoom
 
     return (
-        <>
+        <div
+            {...zoom.containerProps}
+            className="world-map-zoom example-world-map__zoom"
+        >
             <WorldMap layout={layout} />
             <svg
                 className="example-world-map__cities"
@@ -79,6 +88,6 @@ function WorldMapWithCities({
                     )
                 })}
             </svg>
-        </>
+        </div>
     )
 }
