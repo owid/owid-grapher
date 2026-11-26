@@ -82,6 +82,13 @@
         & ~ .indicator-metadata-box {
             margin-top: 24px;
         }
+
+        // On the older page layout, "About this data" follows the chart
+        // inside this section. The beta pages all use the newer layout, so
+        // this only keeps that block clear of the chart; it isn't designed.
+        .data-perspectives__layout ~ * {
+            margin-top: 24px;
+        }
     }
 }
 
