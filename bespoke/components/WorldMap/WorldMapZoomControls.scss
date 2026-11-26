@@ -82,6 +82,25 @@
     font-weight: 500;
     line-height: 1;
     letter-spacing: 0.01em;
+    transform-origin: top right;
+    transition:
+        opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+        transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@starting-style {
+    .world-map-zoom-controls__reset {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    @starting-style {
+        .world-map-zoom-controls__reset {
+            transform: none;
+        }
+    }
 }
 
 .world-map-zoom-controls__reset-icon {
