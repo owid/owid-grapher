@@ -89,6 +89,48 @@ export class SiteAnalytics extends GrapherAnalytics {
         )
     }
 
+    /**
+     * Data perspectives beta (site/dataPerspectives). All three events are
+     * site clicks, whose action and target already reach GA4; everything the
+     * analysis needs is in `eventTarget`, kept under GA4's 100 characters.
+     * `eventContext` repeats it as JSON for readability. The visitor's arm
+     * rides on every event through the experiment params.
+     *
+     * `items` are the panel's entries in order, e.g. `default:-|sweden:q|map:c`
+     * (id, then `q` for a question title, `c` for a claim, `-` for none).
+     */
+    logDataPerspectivesShown(items: string, context: Record<string, string>) {
+        this.logToGA({
+            event: EventCategory.SiteClick,
+            eventAction: "data_perspectives_shown",
+            eventTarget: items,
+            eventContext: JSON.stringify(context),
+        })
+    }
+
+    /** `item` is `<id>:<q|c|->:<position, from 1>`, e.g. `sweden:q:3`. */
+    logDataPerspectiveClick(item: string, context: Record<string, string>) {
+        this.logToGA({
+            event: EventCategory.SiteClick,
+            eventAction: "data_perspective_click",
+            eventTarget: item,
+            eventContext: JSON.stringify(context),
+        })
+    }
+
+    /** `link` is `<perspective id>:<link design>`, e.g. `sweden:inline`. */
+    logDataPerspectiveArticleClick(
+        link: string,
+        context: Record<string, string>
+    ) {
+        this.logToGA({
+            event: EventCategory.SiteClick,
+            eventAction: "data_perspective_article_click",
+            eventTarget: link,
+            eventContext: JSON.stringify(context),
+        })
+    }
+
     logDodShown(id: string, location?: string) {
         this.logToGA({
             event: EventCategory.DetailOnDemand,
