@@ -17,7 +17,6 @@ import { WorldMapZoomControls } from "../../../../components/WorldMap/WorldMapZo
 import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
 
 import { WORLD_MAP_DEMO_CITIES } from "../core/constants.js"
-import type { ExampleConfig } from "../index.js"
 
 import "./InteractiveWorldMapDemo.scss"
 
@@ -36,22 +35,22 @@ const REGIONS: { name: string; geoBounds: GeoBounds }[] = [
     },
 ]
 
-export function InteractiveWorldMapDemo({ config }: { config: ExampleConfig }) {
+export function InteractiveWorldMapDemo() {
     const { parentRef, width } = useParentSize()
     return (
         <Frame className="example-interactive-world-map">
             <ChartHeader
-                title={config.title}
+                title="Interactive world map"
                 subtitle="The shared WorldMap with useWorldMapZoom. Scroll or pinch to zoom, drag to pan, or jump to a region."
             />
             <div ref={parentRef}>
-                {width > 0 && <ZoomableWorldMapWithCities width={width} />}
+                {width > 0 && <InteractiveWorldMapWithCities width={width} />}
             </div>
         </Frame>
     )
 }
 
-function ZoomableWorldMapWithCities({ width }: { width: number }) {
+function InteractiveWorldMapWithCities({ width }: { width: number }) {
     const height = width / WORLD_MAP_ASPECT_RATIO
     const fittedLayout = useMemo(
         () => fitWorldMap(width, height),

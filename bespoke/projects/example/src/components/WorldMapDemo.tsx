@@ -12,15 +12,14 @@ import {
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 
 import { WORLD_MAP_DEMO_CITIES } from "../core/constants.js"
-import type { ExampleConfig } from "../index.js"
 
 import "./WorldMapDemo.scss"
 
-export function WorldMapDemo({ config }: { config: ExampleConfig }) {
+export function WorldMapDemo() {
     return (
         <Frame className="example-world-map">
             <ChartHeader
-                title={config.title}
+                title="World map"
                 subtitle="This shows the shared WorldMap with a few projected cities."
             />
             <div
