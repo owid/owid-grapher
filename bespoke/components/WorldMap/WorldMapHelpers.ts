@@ -77,6 +77,31 @@ export function rescaleZoomTransform(
     }
 }
 
+export type WorldMapZoomAction =
+    | { kind: "zoom"; direction: "in" | "out" }
+    | { kind: "pan"; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
+    | { kind: "reset" }
+
+const WORLD_MAP_KEY_ACTIONS: Record<string, WorldMapZoomAction> = {
+    "+": { kind: "zoom", direction: "in" },
+    "=": { kind: "zoom", direction: "in" },
+    "-": { kind: "zoom", direction: "out" },
+    ArrowLeft: { kind: "pan", dx: -1, dy: 0 },
+    ArrowRight: { kind: "pan", dx: 1, dy: 0 },
+    ArrowUp: { kind: "pan", dx: 0, dy: -1 },
+    ArrowDown: { kind: "pan", dx: 0, dy: 1 },
+    Escape: { kind: "reset" },
+}
+
+export function findWorldMapKeyAction(
+    event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">
+): WorldMapZoomAction | undefined {
+    if (event.ctrlKey || event.metaKey || event.altKey) return undefined
+    return Object.hasOwn(WORLD_MAP_KEY_ACTIONS, event.key)
+        ? WORLD_MAP_KEY_ACTIONS[event.key]
+        : undefined
+}
+
 function buildWorldMapLayout(
     width: number,
     height: number,

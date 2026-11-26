@@ -17,3 +17,8 @@
 .world-map-zoom:active {
     cursor: grabbing;
 }
+
+.world-map-zoom:focus-visible {
+    outline: 2px solid $controls-color;
+    outline-offset: -2px;
+}

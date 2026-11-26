@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest"
 import {
     IDENTITY_ZOOM_TRANSFORM,
     WORLD_MAP_ASPECT_RATIO,
+    findWorldMapKeyAction,
     fitWorldMap,
     rescaleZoomTransform,
     zoomWorldMapLayout,
+    type WorldMapZoomAction,
     type WorldMapLayout,
 } from "./WorldMapHelpers.js"
 
@@ -119,3 +121,49 @@ function invertFittedProjection(
     const { scale, translateX, translateY } = layout.transform
     return [(x - translateX) / scale, (y - translateY) / scale]
 }
+
+describe(findWorldMapKeyAction, () => {
+    const NO_MODIFIERS = { ctrlKey: false, metaKey: false, altKey: false }
+
+    it.each<[string, WorldMapZoomAction]>([
+        ["+", { kind: "zoom", direction: "in" }],
+        ["=", { kind: "zoom", direction: "in" }],
+        ["-", { kind: "zoom", direction: "out" }],
+        ["ArrowLeft", { kind: "pan", dx: -1, dy: 0 }],
+        ["ArrowRight", { kind: "pan", dx: 1, dy: 0 }],
+        ["ArrowUp", { kind: "pan", dx: 0, dy: -1 }],
+        ["ArrowDown", { kind: "pan", dx: 0, dy: 1 }],
+        ["Escape", { kind: "reset" }],
+    ])("maps %s to its action", (key, expected) => {
+        expect(findWorldMapKeyAction({ key, ...NO_MODIFIERS })).toEqual(
+            expected
+        )
+    })
+
+    it.each(["a", "Enter", "toString"])("ignores unbound key %s", (key) => {
+        expect(findWorldMapKeyAction({ key, ...NO_MODIFIERS })).toBeUndefined()
+    })
+
+    it("still zooms in on + when Shift is held", () => {
+        const event = { key: "+", shiftKey: true, ...NO_MODIFIERS }
+        expect(findWorldMapKeyAction(event)).toEqual({
+            kind: "zoom",
+            direction: "in",
+        })
+    })
+
+    it.each(["+", "-", "ArrowLeft"])(
+        "leaves %s to the browser when ctrl, meta or alt is held",
+        (key) => {
+            for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const) {
+                expect(
+                    findWorldMapKeyAction({
+                        key,
+                        ...NO_MODIFIERS,
+                        [modifier]: true,
+                    })
+                ).toBeUndefined()
+            }
+        }
+    )
+})

@@ -4,11 +4,14 @@ import "d3-transition"
 import type { Transition } from "d3-transition"
 import { zoom, zoomIdentity, zoomTransform } from "d3-zoom"
 import type { ZoomBehavior } from "d3-zoom"
+import { match } from "ts-pattern"
 import { getPrefersReducedMotion } from "@ourworldindata/components"
 import {
     IDENTITY_ZOOM_TRANSFORM,
+    WorldMapZoomAction,
     WorldMapLayout,
     WorldMapZoomTransform,
+    findWorldMapKeyAction,
     rescaleZoomTransform,
     zoomWorldMapLayout,
 } from "./WorldMapHelpers.js"
@@ -18,6 +21,7 @@ const DEFAULT_IS_WHEEL_ZOOM_ENABLED = true
 const DEFAULT_STEP_FACTOR = 2
 const ZOOM_TRANSITION_DURATION_MS = 300
 const SCALE_EPSILON = 1e-6
+const PAN_STEP_FRACTION = 0.2
 
 export interface UseWorldMapZoomOptions {
     maxScale?: number
@@ -30,6 +34,8 @@ export interface WorldMapZoom {
     containerProps: {
         ref: React.RefObject<HTMLDivElement | null>
         style: React.CSSProperties
+        tabIndex: 0
+        onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void
     }
     isAtMinZoom: boolean
     isAtMaxZoom: boolean
@@ -149,31 +155,71 @@ export function useWorldMapZoom(
         []
     )
 
-    const zoomIn = React.useCallback(
-        () =>
+    const runZoomAction = React.useCallback(
+        (action: WorldMapZoomAction): void =>
             animateZoom((behavior, transition) =>
-                behavior.scaleBy(transition, stepFactor)
+                match(action)
+                    .with({ kind: "zoom" }, ({ direction }) =>
+                        behavior.scaleBy(
+                            transition,
+                            direction === "in" ? stepFactor : 1 / stepFactor
+                        )
+                    )
+                    .with({ kind: "pan" }, ({ dx, dy }) =>
+                        behavior.transform(transition, function () {
+                            const current = zoomTransform(this)
+                            return zoomIdentity
+                                .translate(
+                                    current.x -
+                                        dx *
+                                            PAN_STEP_FRACTION *
+                                            fittedLayout.width,
+                                    current.y -
+                                        dy *
+                                            PAN_STEP_FRACTION *
+                                            fittedLayout.height
+                                )
+                                .scale(current.k)
+                        })
+                    )
+                    .with({ kind: "reset" }, () =>
+                        behavior.transform(transition, zoomIdentity)
+                    )
+                    .exhaustive()
             ),
-        [animateZoom, stepFactor]
+        [animateZoom, stepFactor, fittedLayout]
+    )
+
+    const zoomIn = React.useCallback(
+        () => runZoomAction({ kind: "zoom", direction: "in" }),
+        [runZoomAction]
     )
     const zoomOut = React.useCallback(
-        () =>
-            animateZoom((behavior, transition) =>
-                behavior.scaleBy(transition, 1 / stepFactor)
-            ),
-        [animateZoom, stepFactor]
+        () => runZoomAction({ kind: "zoom", direction: "out" }),
+        [runZoomAction]
     )
     const reset = React.useCallback(
-        () =>
-            animateZoom((behavior, transition) =>
-                behavior.transform(transition, zoomIdentity)
-            ),
-        [animateZoom]
+        () => runZoomAction({ kind: "reset" }),
+        [runZoomAction]
+    )
+    const onKeyDown = React.useCallback(
+        (event: React.KeyboardEvent<HTMLDivElement>): void => {
+            const action = findWorldMapKeyAction(event)
+            if (!action) return
+            event.preventDefault()
+            runZoomAction(action)
+        },
+        [runZoomAction]
     )
 
     return {
         layout,
-        containerProps: { ref: containerRef, style: CONTAINER_STYLE },
+        containerProps: {
+            ref: containerRef,
+            style: CONTAINER_STYLE,
+            tabIndex: 0,
+            onKeyDown,
+        },
         isAtMinZoom: zoomTransformState.scale <= 1 + SCALE_EPSILON,
         isAtMaxZoom: zoomTransformState.scale >= maxScale - SCALE_EPSILON,
         isInteracting,
