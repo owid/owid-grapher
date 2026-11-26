@@ -22,6 +22,18 @@ export interface WorldMapLayout {
     ) => [x: number, y: number]
 }
 
+export interface WorldMapZoomTransform {
+    scale: number
+    x: number
+    y: number
+}
+
+export const IDENTITY_ZOOM_TRANSFORM: WorldMapZoomTransform = {
+    scale: 1,
+    x: 0,
+    y: 0,
+}
+
 const WORLD_FEATURES = getGeoFeaturesForMap(MapRegionName.World)
 
 const WORLD_MAP_BOUNDS = Bounds.merge(
@@ -34,6 +46,42 @@ export function fitWorldMap(width: number, height: number): WorldMapLayout {
         mapBounds: WORLD_MAP_BOUNDS,
         viewport: MAP_VIEWPORTS.World,
     })
+    return buildWorldMapLayout(width, height, transform)
+}
+
+export function zoomWorldMapLayout(
+    fittedLayout: WorldMapLayout,
+    zoomTransform: WorldMapZoomTransform
+): WorldMapLayout {
+    const { scale, translateX, translateY } = fittedLayout.transform
+    return buildWorldMapLayout(fittedLayout.width, fittedLayout.height, {
+        scale: zoomTransform.scale * scale,
+        translateX: zoomTransform.scale * translateX + zoomTransform.x,
+        translateY: zoomTransform.scale * translateY + zoomTransform.y,
+    })
+}
+
+export function rescaleZoomTransform(
+    zoomTransform: WorldMapZoomTransform,
+    previousFittedLayout: WorldMapLayout,
+    nextFittedLayout: WorldMapLayout
+): WorldMapZoomTransform {
+    const previous = previousFittedLayout.transform
+    const next = nextFittedLayout.transform
+    const ratio = next.scale / previous.scale
+    const { scale, x, y } = zoomTransform
+    return {
+        scale,
+        x: ratio * (scale * previous.translateX + x) - scale * next.translateX,
+        y: ratio * (scale * previous.translateY + y) - scale * next.translateY,
+    }
+}
+
+function buildWorldMapLayout(
+    width: number,
+    height: number,
+    transform: MapViewportTransform
+): WorldMapLayout {
     const { scale, translateX, translateY } = transform
 
     function projectToContainer(
