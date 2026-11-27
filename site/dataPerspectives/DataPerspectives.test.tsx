@@ -91,7 +91,7 @@ describe(DataPerspectives, () => {
                 {() => <div data-testid="chart" />}
             </DataPerspectives>
         )
-        expect(html).toContain("Suggested views")
+        expect(html).toContain("Try these views")
         expect(html).toContain('data-testid="chart"')
         expect(html).not.toContain("perspectives-panel__button")
     })
@@ -182,9 +182,9 @@ describe(DataPerspectives, () => {
         const { container, getByLabelText } = renderPage(makePage())
         const isCollapsed = (): boolean =>
             !!container.querySelector(".data-perspectives__layout--collapsed")
-        fireEvent.click(getByLabelText("Hide suggested views"))
+        fireEvent.click(getByLabelText("Hide the panel of views"))
         expect(isCollapsed()).toBe(true)
-        fireEvent.click(getByLabelText("Show suggested views"))
+        fireEvent.click(getByLabelText("Show the panel of views"))
         expect(isCollapsed()).toBe(false)
         expect(events().slice(-2)).toEqual([
             "data_perspectives_collapse panel",

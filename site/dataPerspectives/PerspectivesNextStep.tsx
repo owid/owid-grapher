@@ -4,7 +4,7 @@ import { formatAuthors } from "@ourworldindata/utils"
 import { isInlineNextStep, type NextStepDesign } from "./perspectivesArm.js"
 import { type PerspectiveArticle } from "./perspectivePages.js"
 
-const NEXT_STEP_LABEL = "Dig deeper"
+const NEXT_STEP_LABEL = "Go deeper"
 
 /**
  * The next step after choosing a perspective: a link to an article that

@@ -65,7 +65,7 @@ const analytics = new SiteAnalytics()
 // A page has one panel, so a fixed id is safe (and, unlike useId, the same
 // on the server and in the browser)
 const HEADING_ID = "data-perspectives-heading"
-const HEADING = "Suggested views"
+const HEADING = "Try these views"
 
 /** What this visitor gets, worked out once in the browser. */
 interface Setup {
@@ -499,7 +499,7 @@ export function DataPerspectives({
                         type="button"
                         className="data-perspectives__rail"
                         onClick={expand}
-                        aria-label={`Show ${HEADING.toLowerCase()}`}
+                        aria-label="Show the panel of views"
                         title="Show this panel"
                         ref={railRef}
                     >

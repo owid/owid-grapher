@@ -80,7 +80,7 @@ export function PerspectivesPanel({
                     type="button"
                     className="perspectives-panel__collapse"
                     onClick={onCollapse}
-                    aria-label={`Hide ${heading.toLowerCase()}`}
+                    aria-label="Hide the panel of views"
                     title="Hide this panel"
                     ref={collapseButtonRef}
                 >

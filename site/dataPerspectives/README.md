@@ -28,14 +28,14 @@ The panel's entries render in the browser only, because they depend on the visit
 
 ## What a visitor sees
 
-- **Panel:** a heading ("Suggested views") with the Beta flag, the list of entries, and a footer that stays in place while the list scrolls.
+- **Panel:** a heading ("Try these views") with the Beta flag, the list of entries, and a footer that stays in place while the list scrolls.
 - **Entries:** an entry is pressed while the chart shows its view. When the visitor changes the chart themselves, no entry is pressed.
 - **Going back:** once a visitor has chosen a perspective, "Back to previous view" in the footer (or pressing the chosen entry again) returns to the view they had before: their own view if they had set one up, otherwise the chart's default. A chart that opens on the lead perspective has no previous view, so there the button only appears after a choice.
 - **Order:** shuffled once per visitor and kept on refresh, so a perspective's pull can be told apart from its position. In the lead arms the lead comes first.
 - **Titles:** each perspective has a question title and a claim title. A visitor sees one of them per perspective, and every batch of five mixes the two styles.
 - **More perspectives:** the panel opens with five entries. "Show more views" reveals the next five. A page may have more than ten; each visitor then sees a stable draw of ten.
 - **Related charts:** a link in the footer jumps to the page's related charts, for visitors who find nothing in the list.
-- **Next step:** after a visitor chooses a perspective, a link to that perspective's article ("Dig deeper") appears below it, indented under the entry.
+- **Next step:** after a visitor chooses a perspective, a link to that perspective's article ("Go deeper") appears below it, indented under the entry.
 - **Collapsing:** a button in the heading collapses the panel to a rail the height of the chart; pressing the rail brings it back. It is not remembered across page views.
 - **Beta flag:** next to the heading; on hover or focus it explains that this is an experiment and links to the feedback page.
 
