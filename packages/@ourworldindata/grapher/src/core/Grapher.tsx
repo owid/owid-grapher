@@ -555,7 +555,16 @@ export class Grapher extends React.Component<GrapherProps> {
                     <Chart manager={this.grapherState} />
 
                     {this.grapherState.sidePanelBounds && (
-                        <SidePanel bounds={this.grapherState.sidePanelBounds}>
+                        <SidePanel
+                            bounds={this.grapherState.sidePanelBounds}
+                            onCollapse={
+                                this.grapherState
+                                    .isEntitySelectorPanelCollapsible
+                                    ? this.grapherState
+                                          .collapseEntitySelectorPanel
+                                    : undefined
+                            }
+                        >
                             <EntitySelector
                                 manager={this.grapherState}
                                 selection={entitySelectorArray}

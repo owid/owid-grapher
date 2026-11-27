@@ -536,6 +536,8 @@ export type EntitySelectorEvent =
     | "sortOrder"
     | "filterBy"
     | "clear"
+    | "collapse"
+    | "expand"
 
 export type GrapherImageDownloadEvent =
     | "chart_download_png"

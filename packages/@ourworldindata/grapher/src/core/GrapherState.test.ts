@@ -21,6 +21,7 @@ import {
     MultipleOwidVariableDataDimensionsMap,
     CoreValueType,
     PeerCountryStrategy,
+    GrapherWindowType,
 } from "@ourworldindata/types"
 import {
     TimeBoundValue,
@@ -3283,4 +3284,36 @@ it("clears the peer params along with the other query params", () => {
 
     expect(grapher.peerCountryStrategy).toBeUndefined()
     expect(grapher.peerCount).toBeUndefined()
+})
+describe("collapsing the entity selector's side panel", () => {
+    const makeWideGrapher = (): GrapherState =>
+        new GrapherState({
+            bounds: new Bounds(0, 0, 1200, 680),
+            // A data page hands the chart its bounds
+            isEmbeddedInADataPage: true,
+        })
+
+    it("shows the side panel in a wide chart", () => {
+        const grapher = makeWideGrapher()
+        expect(grapher.shouldShowEntitySelectorAs).toBe(GrapherWindowType.panel)
+        expect(grapher.canExpandEntitySelectorPanel).toBe(false)
+    })
+
+    it("ignores a collapse unless the page allows it", () => {
+        const grapher = makeWideGrapher()
+        grapher.isEntitySelectorPanelCollapsed = true
+        expect(grapher.shouldShowEntitySelectorAs).toBe(GrapherWindowType.panel)
+    })
+
+    it("collapses the panel and brings it back", () => {
+        const grapher = makeWideGrapher()
+        grapher.isEntitySelectorPanelCollapsible = true
+        grapher.collapseEntitySelectorPanel()
+        expect(grapher.shouldShowEntitySelectorAs).toBe(
+            GrapherWindowType.drawer
+        )
+        expect(grapher.canExpandEntitySelectorPanel).toBe(true)
+        grapher.expandEntitySelectorPanel()
+        expect(grapher.shouldShowEntitySelectorAs).toBe(GrapherWindowType.panel)
+    })
 })
