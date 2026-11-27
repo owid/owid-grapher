@@ -29,7 +29,7 @@ The panel's entries render in the browser only, because they depend on the visit
 ## What a visitor sees
 
 - **Panel:** a heading ("Try these views") with the Beta flag, the list of entries, and a footer that stays in place while the list scrolls.
-- **Entries:** an entry is pressed while the chart shows its view. When the visitor changes the chart themselves, no entry is pressed.
+- **Entries:** an entry is pressed while the chart shows its view. When the visitor changes the chart themselves, no entry is pressed. An entry chosen while the chart is still loading is applied as soon as the chart is ready.
 - **Going back:** once a visitor has chosen a perspective, "Back to previous view" in the footer (or pressing the chosen entry again) returns to the view they had before: their own view if they had set one up, otherwise the chart's default. A chart that opens on the lead perspective has no previous view, so there the button only appears after a choice.
 - **Order:** shuffled once per visitor and kept on refresh, so a perspective's pull can be told apart from its position. In the lead arms the lead comes first.
 - **Titles:** each perspective has a question title and a claim title. A visitor sees one of them per perspective, and every batch of five mixes the two styles.
@@ -46,7 +46,9 @@ The draw is seeded by a random number kept in the browser's `localStorage` (`dra
 ## Adding, changing or dropping a page
 
 1. Edit `DATA_PERSPECTIVES_BETA_SLUGS` in `packages/@ourworldindata/utils/src/experiments/constants.ts`.
-2. Edit the page's entry in `perspectivePages.ts`.
+2. Edit the page's entry in `perspectivePagesData.ts`.
+
+All twelve pages have ten drafted perspectives. They were drafted with an LLM against each chart's data and every view was checked on the chart, but no author has signed them off: each page keeps `isPlaceholder: true` until one has.
 
 Writing a perspective:
 
@@ -123,7 +125,8 @@ Thumbnails are requested with `imType=thumbnail&imMinimal=1`, which production s
 
 | File                                | What it holds                                                   |
 | ----------------------------------- | --------------------------------------------------------------- |
-| `perspectivePages.ts`               | The perspectives of each beta page, and their types             |
+| `perspectivePages.ts`               | The format of a page's perspectives, and how to read them       |
+| `perspectivePagesData.ts`           | The perspectives of each beta page, and the articles they link  |
 | `drawPerspectives.ts`               | A visitor's draw: which perspectives, their order, their titles |
 | `perspectivesArm.ts`                | Reading the arm and the preview parameters                      |
 | `perspectiveViews.ts`               | Applying a view to the chart and comparing views                |
