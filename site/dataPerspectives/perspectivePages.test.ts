@@ -4,7 +4,7 @@ import {
     DATA_PERSPECTIVES_BETA_IS_LIVE,
     DATA_PERSPECTIVES_BETA_SLUGS,
 } from "@ourworldindata/utils"
-import { MAX_PERSPECTIVES_SHOWN } from "./drawPerspectives.js"
+import { PERSPECTIVES_PER_BATCH } from "./drawPerspectives.js"
 import {
     getAllPerspectivePages,
     getLeadPerspective,
@@ -51,8 +51,8 @@ describe("perspective pages", () => {
         }
     })
 
-    it("keeps a panel's ids within one analytics field", () => {
-        const longest = MAX_PERSPECTIVES_SHOWN * (12 + 3)
+    it("keeps a batch's ids within one analytics field", () => {
+        const longest = PERSPECTIVES_PER_BATCH * (12 + 3)
         expect(longest).toBeLessThanOrEqual(100)
     })
 

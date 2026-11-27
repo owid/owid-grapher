@@ -37,6 +37,7 @@ export const PERSPECTIVES_LAYOUTS: readonly PerspectivesLayout[] = [
 /**
  * What a reader is offered after choosing a perspective, and where:
  * - `in-dp`: a link to that perspective's article, right below it
+ * - `in-dp-detail`: the same, with the article's authors and excerpt
  * - `below-list`: the same link, at the end of the list
  * - `below-chart`: the same link, in a bar below the chart
  * - `static`: a link to the page's article that is always at the end of
@@ -45,17 +46,24 @@ export const PERSPECTIVES_LAYOUTS: readonly PerspectivesLayout[] = [
  */
 export type NextStepDesign =
     | "in-dp"
+    | "in-dp-detail"
     | "below-list"
     | "below-chart"
     | "static"
     | "none"
 export const NEXT_STEP_DESIGNS: readonly NextStepDesign[] = [
     "in-dp",
+    "in-dp-detail",
     "below-list",
     "below-chart",
     "static",
     "none",
 ]
+
+/** Whether a design puts the link right below the chosen perspective. */
+export function isInlineNextStep(design: NextStepDesign): boolean {
+    return design === "in-dp" || design === "in-dp-detail"
+}
 
 /**
  * How an entry shows its view:

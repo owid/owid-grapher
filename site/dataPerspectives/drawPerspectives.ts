@@ -9,8 +9,11 @@ export interface ShownPerspective {
     title: string
 }
 
+/** The panel opens with this many entries; "Show more" reveals as many again. */
+export const PERSPECTIVES_PER_BATCH = 5
+
 /** A page may have more perspectives than this; each visitor sees a draw. */
-export const MAX_PERSPECTIVES_SHOWN = 5
+export const MAX_PERSPECTIVES_SHOWN = 10
 
 const SEED_STORAGE_KEY = "owid-data-perspectives-seed"
 
@@ -82,19 +85,22 @@ function shuffle<T>(items: readonly T[], random: () => number): T[] {
  *   position. With `pinLead` the page's lead perspective comes first.
  * - If the page has more than `maxShown` perspectives, the shown set is the
  *   first `maxShown` of that shuffle (the lead is always in it when pinned).
- * - Each title is a question or a claim at random, but a panel of two or
- *   more always has at least one of each.
+ * - The panel reveals the draw in batches of `batchSize`. Each title is a
+ *   question or a claim at random, but a batch of two or more always has at
+ *   least one of each.
  */
 export function drawPerspectives({
     page,
     seed,
     pinLead,
     maxShown = MAX_PERSPECTIVES_SHOWN,
+    batchSize = PERSPECTIVES_PER_BATCH,
 }: {
     page: PerspectivePage
     seed: number
     pinLead: boolean
     maxShown?: number
+    batchSize?: number
 }): ShownPerspective[] {
     const random = makeRandom(seed ^ hashString(page.slug))
 
@@ -111,12 +117,16 @@ export function drawPerspectives({
     }
     const shown = ordered.slice(0, maxShown)
 
-    const styles: TitleStyle[] = shown.map(() =>
-        random() < 0.5 ? "question" : "claim"
-    )
-    if (styles.length >= 2 && styles.every((style) => style === styles[0])) {
-        const flipped = Math.floor(random() * styles.length)
-        styles[flipped] = styles[0] === "question" ? "claim" : "question"
+    const styles: TitleStyle[] = []
+    for (let start = 0; start < shown.length; start += batchSize) {
+        const batch: TitleStyle[] = shown
+            .slice(start, start + batchSize)
+            .map(() => (random() < 0.5 ? "question" : "claim"))
+        if (batch.length >= 2 && batch.every((style) => style === batch[0])) {
+            const flipped = Math.floor(random() * batch.length)
+            batch[flipped] = batch[0] === "question" ? "claim" : "question"
+        }
+        styles.push(...batch)
     }
 
     return shown.map((perspective, index) => ({

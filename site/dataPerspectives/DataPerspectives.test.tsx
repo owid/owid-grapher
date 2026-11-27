@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { renderToStaticMarkup } from "react-dom/server"
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DataPerspectives } from "./DataPerspectives.js"
 import { DATA_PERSPECTIVES_ARM_CLASS_PREFIX } from "./perspectivesArm.js"
@@ -12,23 +12,25 @@ const gtmWindow = window as unknown as {
 }
 
 /** A fresh page per test: a visitor's setup is cached per page object. */
-function makePage(): PerspectivePage {
+function makePage(count = 3): PerspectivePage {
     return {
         slug: "test-page",
         leadPerspectiveId: "p2",
         article: { slug: "page-article", title: "Page article" },
-        perspectives: [1, 2, 3].map((n) => ({
-            id: `p${n}`,
-            questionTitle: `Question ${n}?`,
-            claimTitle: `Claim ${n}`,
-            config: { tab: "map", time: `${1990 + n}` },
-        })),
+        perspectives: Array.from({ length: count }, (_, i) => i + 1).map(
+            (n) => ({
+                id: `p${n}`,
+                questionTitle: `Question ${n}?`,
+                claimTitle: `Claim ${n}`,
+                config: { tab: "map", time: `${1990 + n}` },
+            })
+        ),
     }
 }
 
 function renderPage(page: PerspectivePage, queryStr = "") {
     return render(
-        <DataPerspectives page={page} queryStr={queryStr}>
+        <DataPerspectives page={page} queryStr={queryStr} hasRelatedCharts>
             {(chartQueryStr) => (
                 <div data-testid="chart" data-query={chartQueryStr ?? ""} />
             )}
@@ -81,11 +83,15 @@ afterEach(() => {
 describe(DataPerspectives, () => {
     it("bakes the same markup for every arm: heading, empty list, chart", () => {
         const html = renderToStaticMarkup(
-            <DataPerspectives page={makePage()} queryStr={undefined}>
+            <DataPerspectives
+                page={makePage()}
+                queryStr={undefined}
+                hasRelatedCharts
+            >
                 {() => <div data-testid="chart" />}
             </DataPerspectives>
         )
-        expect(html).toContain("Interesting views of this chart")
+        expect(html).toContain("Suggested views")
         expect(html).toContain('data-testid="chart"')
         expect(html).not.toContain("perspectives-panel__button")
     })
@@ -152,6 +158,46 @@ describe(DataPerspectives, () => {
         window.history.replaceState(null, "", "?country=~FRA")
         const { getByTestId } = renderPage(makePage(), "?country=~FRA")
         expect(getByTestId("chart").dataset.query).toBe("?country=~FRA")
+    })
+
+    it("shows five entries, and the rest when asked for more", () => {
+        setArm("panel")
+        const { container, getByText, queryByText } = renderPage(makePage(7))
+        const count = (): number =>
+            container.querySelectorAll(".perspectives-panel__button").length
+        expect(count()).toBe(5)
+        expect(events()[1]).toMatch(
+            /^data_perspectives_shown (p\d:[qc]\|){4}p\d:[qc]$/
+        )
+        fireEvent.click(getByText("Show more views"))
+        expect(count()).toBe(7)
+        expect(queryByText("Show more views")).toBeNull()
+        expect(events()[2]).toMatch(
+            /^data_perspectives_more p\d:[qc]\|p\d:[qc]$/
+        )
+    })
+
+    it("collapses to a rail and comes back", () => {
+        setArm("panel")
+        const { container, getByLabelText } = renderPage(makePage())
+        const isCollapsed = (): boolean =>
+            !!container.querySelector(".data-perspectives__layout--collapsed")
+        fireEvent.click(getByLabelText("Hide suggested views"))
+        expect(isCollapsed()).toBe(true)
+        fireEvent.click(getByLabelText("Show suggested views"))
+        expect(isCollapsed()).toBe(false)
+        expect(events().slice(-2)).toEqual([
+            "data_perspectives_collapse panel",
+            "data_perspectives_expand panel",
+        ])
+    })
+
+    it("links to the page's related charts, if it has any", () => {
+        setArm("panel")
+        const { getByText } = renderPage(makePage())
+        expect(getByText("Related charts").getAttribute("href")).toBe(
+            "#related-charts"
+        )
     })
 
     it("behaves as control on a narrow screen, and says so by not logging", () => {

@@ -6,22 +6,34 @@ import {
     useState,
     useSyncExternalStore,
 } from "react"
-import { faRotateLeft } from "@fortawesome/free-solid-svg-icons"
+import {
+    faAnglesRight,
+    faArrowDown,
+    faChevronDown,
+    faRotateLeft,
+} from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { DATAPAGE_RELATED_CHARTS_SECTION_ID } from "@ourworldindata/components"
 import {
     type GrapherState,
     GuidedChartContext,
     type GuidedChartContextValue,
 } from "@ourworldindata/grapher"
 import { type DataPerspectivesArm } from "@ourworldindata/utils"
+import cx from "clsx"
 import { reaction, runInAction, when } from "mobx"
 import { ENV } from "../../settings/clientSettings.mjs"
 import { useWindowQueryParams } from "../hooks.js"
 import { SiteAnalytics } from "../SiteAnalytics.js"
-import { drawPerspectives, getVisitorSeed } from "./drawPerspectives.js"
+import {
+    drawPerspectives,
+    getVisitorSeed,
+    PERSPECTIVES_PER_BATCH,
+} from "./drawPerspectives.js"
 import {
     armOpensOnLead,
     armShowsPanel,
+    isInlineNextStep,
     isWideEnough,
     type NextStepDesign,
     type PerspectivesLayout,
@@ -53,6 +65,7 @@ const analytics = new SiteAnalytics()
 // A page has one panel, so a fixed id is safe (and, unlike useId, the same
 // on the server and in the browser)
 const HEADING_ID = "data-perspectives-heading"
+const HEADING = "Suggested views"
 
 /** What this visitor gets, worked out once in the browser. */
 interface Setup {
@@ -61,7 +74,10 @@ interface Setup {
     isEligible: boolean
     layout: PerspectivesLayout
     nextStepDesign: NextStepDesign
-    /** The panel's entries in order; empty in the arms without a panel */
+    /**
+     * The visitor's entries in order, of which the panel shows the first
+     * batch until they ask for more; empty in the arms without a panel
+     */
     items: PanelItem[]
     /** Set when the chart should open on the lead perspective */
     leadQueryStr: string | undefined
@@ -122,6 +138,11 @@ function getSetup(page: PerspectivePage): Setup {
 
 const subscribeToNothing = (): (() => void) => () => undefined
 
+/** Entries as logged: `<id>:<q or c>`, joined by `|` */
+function describe(items: PanelItem[]): string {
+    return items.map((item) => `${item.id}:${item.titleStyle[0]}`).join("|")
+}
+
 // Eligibility is logged once per page load, however often effects re-run
 const loggedEligible = new WeakSet<Setup>()
 
@@ -163,16 +184,21 @@ function warnAboutSameViews(
 export function DataPerspectives({
     page,
     queryStr,
+    hasRelatedCharts,
     children,
 }: {
     page: PerspectivePage
     /** The query string the chart would otherwise open with */
     queryStr: string | undefined
+    /** The page has a related charts section the panel can point to */
+    hasRelatedCharts: boolean
     /** Renders the chart, given the query string to open it with */
     children: (chartQueryStr: string | undefined) => ReactNode
 }) {
     const layoutRef = useRef<HTMLDivElement>(null)
     const panelRef = useRef<HTMLElement>(null)
+    const collapseButtonRef = useRef<HTMLButtonElement>(null)
+    const railRef = useRef<HTMLButtonElement>(null)
     // The arm is only known in the browser: undefined while the baked HTML
     // hydrates, then set in a second render that React runs before paint.
     // That is before GrapherWithFallback mounts the chart, so in the lead
@@ -192,6 +218,10 @@ export function DataPerspectives({
     const [ownView, setOwnView] = useState<PerspectiveView>(DEFAULT_VIEW)
     // The last perspective the reader chose, for the next-step link
     const [chosenId, setChosenId] = useState<string>()
+    // How many entries are on show: one batch, until the reader asks for more
+    const [shownCount, setShownCount] = useState(PERSPECTIVES_PER_BATCH)
+    // The reader can collapse the panel to a rail, for this page view
+    const [isCollapsed, setIsCollapsed] = useState(false)
 
     const guidedChartContext = useMemo(
         (): GuidedChartContextValue => ({
@@ -208,6 +238,14 @@ export function DataPerspectives({
 
     const items = setup?.items
     const hasPanel = !!items?.length
+    const shownItems = useMemo(
+        () => items?.slice(0, shownCount) ?? [],
+        [items, shownCount]
+    )
+    const firstBatch = useMemo(
+        () => items?.slice(0, PERSPECTIVES_PER_BATCH) ?? [],
+        [items]
+    )
 
     // Previewing (never in production): keep the preview parameters in the
     // address bar, so the link can be copied and shared. Grapher rewrites
@@ -238,6 +276,15 @@ export function DataPerspectives({
         loggedEligible.add(setup)
         analytics.logDataPerspectives("eligible", setup.arm)
     }, [setup])
+
+    // With the panel, the reader can also collapse Grapher's entity selector
+    // on the chart's other side
+    useEffect(() => {
+        if (!grapherState || !hasPanel) return
+        runInAction(() => {
+            grapherState.isEntitySelectorPanelCollapsible = true
+        })
+    }, [grapherState, hasPanel])
 
     // Follow the chart's view once Grapher and its data are ready
     useEffect(() => {
@@ -278,23 +325,18 @@ export function DataPerspectives({
     // first entry (100px), whatever the panel's height
     useEffect(() => {
         const panel = panelRef.current
-        if (!panel || !items?.length) return
+        if (!panel || !firstBatch.length) return
         const observer = new IntersectionObserver(
             (entries) => {
                 if (!entries.some((entry) => entry.isIntersecting)) return
                 observer.disconnect()
-                analytics.logDataPerspectives(
-                    "shown",
-                    items
-                        .map((item) => `${item.id}:${item.titleStyle[0]}`)
-                        .join("|")
-                )
+                analytics.logDataPerspectives("shown", describe(firstBatch))
             },
             { rootMargin: "-100px 0px" }
         )
         observer.observe(panel)
         return () => observer.disconnect()
-    }, [items])
+    }, [firstBatch])
 
     // A view that matches no entry, e.g. after the reader changes the chart,
     // leaves them all unselected
@@ -326,13 +368,36 @@ export function DataPerspectives({
             chart.scrollIntoView({ block: "start", behavior: "instant" })
     }
 
+    const showMore = (): void => {
+        if (!items) return
+        const nextCount = shownCount + PERSPECTIVES_PER_BATCH
+        analytics.logDataPerspectives(
+            "more",
+            describe(items.slice(shownCount, nextCount))
+        )
+        setShownCount(nextCount)
+    }
+
+    // Keyboard focus follows the button that was pressed to its counterpart
+    const collapse = (): void => {
+        setIsCollapsed(true)
+        analytics.logDataPerspectives("collapse", "panel")
+        requestAnimationFrame(() => railRef.current?.focus())
+    }
+    const expand = (): void => {
+        setIsCollapsed(false)
+        analytics.logDataPerspectives("expand", "panel")
+        requestAnimationFrame(() => collapseButtonRef.current?.focus())
+    }
+
     const nextStepDesign = setup?.nextStepDesign ?? "in-dp"
     // A row of cards has no room below one card, so in the strip layout the
     // link goes below the row
-    const nextStepPlace =
-        nextStepDesign === "in-dp" && setup?.layout === "strip"
-            ? "below-list"
-            : nextStepDesign
+    const nextStepPlace = !isInlineNextStep(nextStepDesign)
+        ? nextStepDesign
+        : setup?.layout === "strip"
+          ? "below-list"
+          : "inline"
     const chosenItem = items?.find((item) => item.id === chosenId)
     const logNextStepClick = (): void =>
         analytics.logDataPerspectives(
@@ -348,42 +413,59 @@ export function DataPerspectives({
         />
     )
 
-    const ownViewIsDefault = Object.keys(ownView).length === 0
+    // "Back" is offered once the reader has chosen a perspective: it returns
+    // to the view they had before, whether their own or the chart's default.
+    // (A chart that opens on the lead perspective has no view to go back to.)
+    const canGoBack = selectedId !== undefined && chosenId !== undefined
+    const hasMore = !!items && items.length > shownCount
 
     return (
         <GuidedChartContext.Provider value={guidedChartContext}>
-            <div className="data-perspectives__layout" ref={layoutRef}>
-                <div className="data-perspectives__header">
-                    <h2 className="data-perspectives__heading" id={HEADING_ID}>
-                        Interesting views of this chart
-                    </h2>
-                    <PerspectivesBetaFlag />
-                </div>
+            <div
+                className={cx("data-perspectives__layout", {
+                    "data-perspectives__layout--collapsed": isCollapsed,
+                })}
+                ref={layoutRef}
+            >
                 <PerspectivesPanel
                     className="data-perspectives__panel"
                     ref={panelRef}
+                    collapseButtonRef={collapseButtonRef}
                     slug={page.slug}
-                    items={items ?? []}
+                    heading={HEADING}
+                    headingId={HEADING_ID}
+                    headingExtra={<PerspectivesBetaFlag />}
+                    items={shownItems}
                     selectedId={selectedId}
-                    labelledBy={HEADING_ID}
                     onSelect={select}
+                    onCollapse={collapse}
                     renderBelowItem={
-                        nextStepPlace === "in-dp"
+                        nextStepPlace === "inline"
                             ? (item) => item.id === chosenId && chosenNextStep
                             : undefined
                     }
+                    afterList={
+                        hasMore && (
+                            <button
+                                type="button"
+                                className="perspectives-panel__action"
+                                onClick={showMore}
+                            >
+                                <FontAwesomeIcon icon={faChevronDown} />
+                                Show more views
+                            </button>
+                        )
+                    }
                     footer={
                         <>
-                            {selectedId !== undefined && (
+                            {canGoBack && (
                                 <button
                                     type="button"
-                                    className="perspectives-panel__back"
+                                    className="perspectives-panel__action"
                                     onClick={() => goBack("button")}
                                 >
                                     <FontAwesomeIcon icon={faRotateLeft} />
-                                    {ownViewIsDefault
-                                        ? "Back to the default view"
-                                        : "Back to your previous view"}
+                                    Back to previous view
                                 </button>
                             )}
                             {nextStepPlace === "below-list" && chosenNextStep}
@@ -394,9 +476,39 @@ export function DataPerspectives({
                                     onClick={logNextStepClick}
                                 />
                             )}
+                            {hasRelatedCharts && hasPanel && (
+                                <a
+                                    className="perspectives-panel__action"
+                                    href={`#${DATAPAGE_RELATED_CHARTS_SECTION_ID}`}
+                                    onClick={() =>
+                                        analytics.logDataPerspectives(
+                                            "related_click",
+                                            String(shownItems.length)
+                                        )
+                                    }
+                                >
+                                    <FontAwesomeIcon icon={faArrowDown} />
+                                    Related charts
+                                </a>
+                            )}
                         </>
                     }
                 />
+                {isCollapsed && (
+                    <button
+                        type="button"
+                        className="data-perspectives__rail"
+                        onClick={expand}
+                        aria-label={`Show ${HEADING.toLowerCase()}`}
+                        title="Show this panel"
+                        ref={railRef}
+                    >
+                        <FontAwesomeIcon icon={faAnglesRight} />
+                        <span className="data-perspectives__rail-label">
+                            {HEADING}
+                        </span>
+                    </button>
+                )}
                 {children(setup?.leadQueryStr ?? queryStr)}
                 <div className="data-perspectives__next" aria-live="polite">
                     {nextStepPlace === "below-chart" && chosenNextStep}

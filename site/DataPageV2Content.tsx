@@ -1,7 +1,10 @@
 import { useMemo } from "react"
 import cx from "clsx"
 import { GrapherProgrammaticInterface } from "@ourworldindata/grapher"
-import { DATAPAGE_ABOUT_THIS_DATA_SECTION_ID } from "@ourworldindata/components"
+import {
+    DATAPAGE_ABOUT_THIS_DATA_SECTION_ID,
+    DATAPAGE_RELATED_CHARTS_SECTION_ID,
+} from "@ourworldindata/components"
 import {
     DataPageV2ContentFields,
     GrapherInterface,
@@ -170,6 +173,10 @@ export const DataPageV2Content = ({
                                     <DataPerspectives
                                         page={perspectivePage}
                                         queryStr={queryStr}
+                                        hasRelatedCharts={
+                                            datapageData.relatedCharts.length >
+                                            0
+                                        }
                                     >
                                         {renderPageChart}
                                     </DataPerspectives>
@@ -201,7 +208,10 @@ export const DataPageV2Content = ({
                         )}
                         {datapageData.relatedCharts.length > 0 && (
                             <>
-                                <h2 className="datapage-v2__related-charts-heading span-cols-12 col-start-2 h2-bold">
+                                <h2
+                                    className="datapage-v2__related-charts-heading span-cols-12 col-start-2 h2-bold"
+                                    id={DATAPAGE_RELATED_CHARTS_SECTION_ID}
+                                >
                                     Related charts
                                 </h2>
                                 <div className="span-cols-14 grid grid-cols-12-full-width">

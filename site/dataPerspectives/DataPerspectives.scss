@@ -12,6 +12,7 @@
 // Keep in sync with DATA_PERSPECTIVES_MIN_WIDTH in perspectivesArm.ts, which
 // explains the number
 $data-perspectives-min-width: 1248px;
+$data-perspectives-rail-width: 40px;
 
 // Styles for the two arms that show the panel, on wide screens, with
 // JavaScript (the panel's entries only render in the browser)
@@ -59,10 +60,11 @@ $data-perspectives-min-width: 1248px;
 // and the chosen perspective turns white, joined to the chart like a tab.
 .DataPageContent .data-perspectives {
     $tint: $gray-10;
-    // A step darker than Grapher's usual hover colours, to stand out
-    // against the tint
-    $hover: rgba($blue-30, 0.4);
-    $hover-strong: rgba($blue-30, 0.6);
+    // Grapher's hover colours are made for a white background; these are
+    // one step up, to show on the tint (the panel's entries use the same)
+    $hover: $blue-20;
+    // Rows with a bar: a tone that shows the bar, which is $blue-20 here
+    $hover-strong: rgba($blue-30, 0.4);
 
     @include data-perspectives-with-panel {
         grid-column: 1 / -1;
@@ -109,10 +111,7 @@ $data-perspectives-min-width: 1248px;
         // Grapher's entity selector takes 3 of the chart's 12 columns, so a
         // 1:4 split makes the panel as wide as the entity selector
         grid-template-columns: minmax(240px, 1fr) minmax(0, 4fr);
-        // The heading has its own row, so the first perspective lines up
-        // with the top of the chart
         grid-template-areas:
-            "header header"
             "panel chart"
             ". next";
         align-items: stretch;
@@ -131,7 +130,6 @@ $data-perspectives-min-width: 1248px;
     @include data-perspectives-strip-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
-            "header"
             "panel"
             "chart"
             "next";
@@ -142,22 +140,16 @@ $data-perspectives-min-width: 1248px;
     }
 }
 
-.data-perspectives__header {
-    display: none;
-
+// The reader collapsed the panel: it becomes a rail, and the chart takes
+// the room
+.data-perspectives__layout--collapsed {
     @include data-perspectives-with-panel {
-        display: flex;
-        grid-area: header;
-        align-items: center;
-        gap: 8px;
-        padding: 0 8px 8px;
-    }
-}
+        grid-template-columns: $data-perspectives-rail-width minmax(0, 1fr);
 
-.data-perspectives__heading {
-    @include overline-black-caps;
-    margin: 0;
-    color: $blue-60;
+        .data-perspectives__panel {
+            display: none;
+        }
+    }
 }
 
 .data-perspectives__panel {
@@ -167,15 +159,50 @@ $data-perspectives-min-width: 1248px;
         display: flex;
         grid-area: panel;
         // Let the chart set the row height, however many perspectives there
-        // are; the panel scrolls inside
+        // are; the list scrolls inside the panel
         contain: size;
-        overflow-y: auto;
     }
 
     @include data-perspectives-strip-layout {
         contain: none;
-        overflow: visible;
     }
+}
+
+// The collapsed panel: a narrow button the height of the chart that brings
+// the panel back
+.data-perspectives__rail {
+    display: none;
+
+    @include data-perspectives-with-panel {
+        display: flex;
+        grid-area: panel;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        // Line the icon up with the collapse button it replaces
+        padding: 18px 0 0;
+        border: 0;
+        border-radius: 4px 0 0 4px;
+        background: transparent;
+        color: $blue-60;
+        font-size: 12px;
+        cursor: pointer;
+
+        &:hover {
+            background: $blue-20;
+            color: $blue-90;
+        }
+        &:focus-visible {
+            outline-offset: -2px;
+        }
+    }
+}
+
+.data-perspectives__rail-label {
+    @include overline-black-caps;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
 }
 
 .data-perspectives__next {

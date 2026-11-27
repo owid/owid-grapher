@@ -4,19 +4,22 @@ import { DATA_PERSPECTIVES_BETA_SLUGS } from "@ourworldindata/utils"
 /** One view of a chart: the Grapher query parameters that produce it. */
 export type PerspectiveView = Partial<GrapherQueryParams>
 
+/** Where a reader can go next: an article that discusses the chart. */
+export interface PerspectiveArticle {
+    /** Path of the article on our site, without the leading slash */
+    slug: string
+    title: string
+    /** Shown by the next-step design that has room for them */
+    authors?: string[]
+    excerpt?: string
+}
+
 /**
  * A titled view of a data page's chart. Choosing one redraws the live chart.
  *
  * Each perspective has two titles for the same view, a question and a claim;
  * a visitor sees one of them (see drawPerspectives).
  */
-/** Where a reader can go next: an article that discusses the chart. */
-export interface PerspectiveArticle {
-    /** Path of the article on our site, without the leading slash */
-    slug: string
-    title: string
-}
-
 export interface Perspective {
     /**
      * Stable and short (at most 12 characters): it is logged with every
@@ -51,6 +54,72 @@ export interface PerspectivePage {
     perspectives: Perspective[]
 }
 
+// Articles the placeholder perspectives link to, with the authors and
+// excerpt our site shows for them
+const ARTICLES = {
+    lifeExpectancyMeaning: {
+        slug: "life-expectancy-how-is-it-calculated-and-how-should-it-be-interpreted",
+        title: "Life expectancy: what does this actually mean?",
+        authors: ["Esteban Ortiz-Ospina"],
+        excerpt:
+            "How is life expectancy calculated, and what does it mean? What’s the difference between period and cohort life expectancy?",
+    },
+    lifeExpectancyGlobally: {
+        slug: "life-expectancy-globally",
+        title: "Twice as long – life expectancy around the world",
+        authors: ["Max Roser"],
+        excerpt:
+            "Life expectancy has doubled over the last two centuries around the world. How has this happened?",
+    },
+    lifeExpectancyAllAges: {
+        slug: "its-not-just-about-child-mortality-life-expectancy-improved-at-all-ages",
+        title: "It’s not just about child mortality; life expectancy increased at all ages",
+        authors: ["Max Roser"],
+        excerpt:
+            "It’s often argued that life expectancy across the world has only increased because child mortality has fallen. But this is untrue. The data shows that life expectancy has increased at all ages.",
+    },
+    lifeExpectancyUS: {
+        slug: "us-life-expectancy-low",
+        title: "Why is life expectancy in the US lower than in other rich countries?",
+        authors: ["Max Roser"],
+        excerpt:
+            "Americans have a lower life expectancy than people in other rich countries despite paying much more for healthcare. What factors may explain this?",
+    },
+    antiretroviralTherapy: {
+        slug: "art-lives-saved",
+        title: "Antiretroviral therapy has saved millions of lives from AIDS and could save more",
+        authors: ["Bernadeta Dadonaite"],
+        excerpt:
+            "Since the late 1980s, antiretroviral therapy has already saved millions of lives from HIV/AIDS. But millions of people with HIV still aren’t getting this life-saving treatment.",
+    },
+    hivAids: {
+        slug: "hiv-aids",
+        title: "HIV / AIDS",
+        authors: ["Max Roser", "Hannah Ritchie"],
+        excerpt:
+            "A global epidemic and the leading cause of death in some countries.",
+    },
+    famines: {
+        slug: "famines",
+        title: "Famines",
+        authors: [
+            "Bastian Herre",
+            "Veronika Samborska",
+            "Joe Hasell",
+            "Max Roser",
+        ],
+        excerpt:
+            "In many parts of the world famines have been common in the past. What causes famines? How can famines be averted?",
+    },
+    economicInequality: {
+        slug: "global-economic-inequality-introduction",
+        title: "Global economic inequality: what matters most for your living conditions is not who you are, but where you are",
+        authors: ["Max Roser"],
+        excerpt:
+            "How much does it matter to be born into a productive, industrialized economy?",
+    },
+} satisfies Record<string, PerspectiveArticle>
+
 /**
  * Perspectives per beta page.
  *
@@ -64,72 +133,131 @@ export interface PerspectivePage {
  * easiest way to write one is to set the view up on the live chart and copy
  * the query string.
  *
- * EVERYTHING BELOW IS PLACEHOLDER TEXT. The titles were written to exercise
- * the feature (every arm, map and chart tabs, country and time selections)
- * and have not been checked against the data or signed off by an author.
+ * EVERYTHING BELOW IS PLACEHOLDER TEXT, written to exercise the feature
+ * (every arm, map and chart tabs, country and time selections, more than one
+ * batch of entries). None of it has been signed off by an author. The
+ * life-expectancy views and claim titles come from the first drafts in the
+ * writing playground; its question titles and every other page were written
+ * here and have not been checked against the data.
  */
 const perspectivePages: PerspectivePage[] = [
     {
         slug: "life-expectancy",
         isPlaceholder: true,
         leadPerspectiveId: "map",
-        article: {
-            slug: "life-expectancy-how-is-it-calculated-and-how-should-it-be-interpreted",
-            title: "Life expectancy: what does this actually mean?",
-        },
+        article: ARTICLES.lifeExpectancyMeaning,
         perspectives: [
             {
                 id: "map",
-                questionTitle: "Where do people live longest today?",
+                questionTitle: "Where is life expectancy highest and lowest?",
                 claimTitle:
                     "Life expectancy still differs by decades between countries",
                 config: { tab: "map" },
-                article: {
-                    slug: "life-expectancy-globally",
-                    title: "Twice as long – life expectancy around the world",
-                },
+                article: ARTICLES.lifeExpectancyGlobally,
             },
             {
-                id: "sweden",
-                questionTitle:
-                    "How has life expectancy in Sweden changed since 1751?",
-                claimTitle: "Sweden's records show how recent long lives are",
-                config: { tab: "line", country: "~SWE" },
-                article: {
-                    slug: "its-not-just-about-child-mortality-life-expectancy-improved-at-all-ages",
-                    title: "It’s not just about child mortality; life expectancy increased at all ages",
-                },
-            },
-            {
-                id: "since-1950",
-                questionTitle: "Which regions gained most since 1950?",
-                claimTitle: "Every region has gained years of life since 1950",
-                config: { tab: "line", time: "1950..latest" },
-            },
-            {
-                id: "japan-us",
-                questionTitle: "How do Japan and the United States compare?",
+                id: "map-1950",
+                questionTitle: "How has the map changed since 1950?",
                 claimTitle:
-                    "Japan overtook the United States in the 20th century",
+                    "Life expectancy in every country in 1950 and in 2023",
+                config: { tab: "map", time: "1950..latest" },
+            },
+            {
+                id: "africa",
+                questionTitle:
+                    "How has life expectancy changed across Africa since 2000?",
+                claimTitle:
+                    "Life expectancy rose in almost every African country between 2000 and 2023",
+                config: {
+                    tab: "map",
+                    time: "2000..latest",
+                    region: "Africa",
+                },
+                article: ARTICLES.antiretroviralTherapy,
+            },
+            {
+                id: "continents",
+                questionTitle: "How do the world's regions compare today?",
+                claimTitle:
+                    "In 2023, life expectancy in Africa was 15 years lower than in Europe",
+                config: { tab: "discrete-bar", time: "latest" },
+            },
+            {
+                id: "income",
+                questionTitle:
+                    "Is the gap between rich and poor countries closing?",
+                claimTitle:
+                    "The gap between high- and low-income countries has narrowed by 14 years since 1950",
                 config: {
                     tab: "line",
-                    country: "JPN~USA",
-                    time: "1900..latest",
+                    time: "1950..latest",
+                    country: "High-income countries~Low-income countries",
                 },
-                article: {
-                    slug: "us-life-expectancy-low",
-                    title: "Why is life expectancy in the US lower than in other rich countries?",
+                article: ARTICLES.economicInequality,
+            },
+            {
+                id: "uk",
+                questionTitle:
+                    "How long did people in the UK live over the last five centuries?",
+                claimTitle:
+                    "Life expectancy in the UK stayed below 45 from the 1500s until the 1880s",
+                config: {
+                    tab: "line",
+                    time: "earliest..latest",
+                    country: "~GBR",
+                },
+                article: ARTICLES.lifeExpectancyAllAges,
+            },
+            {
+                id: "china",
+                questionTitle:
+                    "What happened to life expectancy in China around 1960?",
+                claimTitle:
+                    "Life expectancy in China fell by 15 years during the Great Leap Forward famine",
+                config: {
+                    tab: "line",
+                    time: "1950..1980",
+                    country: "~CHN",
+                },
+                article: ARTICLES.famines,
+            },
+            {
+                id: "hiv",
+                questionTitle:
+                    "How did HIV/AIDS change life expectancy in southern Africa?",
+                claimTitle:
+                    "Life expectancy fell in southern Africa during the HIV/AIDS epidemic, then recovered",
+                config: {
+                    tab: "line",
+                    time: "1980..latest",
+                    country: "BWA~ZAF~SWZ~ZWE",
+                },
+                article: ARTICLES.hivAids,
+            },
+            {
+                id: "world",
+                questionTitle:
+                    "How much has life expectancy risen worldwide since 1900?",
+                claimTitle:
+                    "Life expectancy worldwide has more than doubled since 1900",
+                config: {
+                    tab: "line",
+                    time: "1900..latest",
+                    country: "~OWID_WRL",
                 },
             },
             {
-                id: "africa-map",
-                questionTitle: "How does life expectancy vary across Africa?",
-                claimTitle: "Life expectancy varies widely within Africa",
-                config: { tab: "map", region: "Africa" },
-                article: {
-                    slug: "art-lives-saved",
-                    title: "Antiretroviral therapy has saved millions of lives from AIDS and could save more",
+                id: "us-rich",
+                questionTitle:
+                    "How does life expectancy in the US compare with other rich countries?",
+                claimTitle:
+                    "People in the US live shorter lives than in other rich countries",
+                config: {
+                    tab: "discrete-bar",
+                    time: "latest",
+                    country: "USA~GBR~DEU~CAN~FRA~ITA~ESP~SWE~AUS~JPN",
                 },
+                article: ARTICLES.lifeExpectancyUS,
             },
         ],
     },

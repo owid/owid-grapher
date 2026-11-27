@@ -118,6 +118,18 @@ describe(drawPerspectives, () => {
         }
     })
 
+    it("draws up to ten, and mixes the title styles in each batch of five", () => {
+        const page = makePage(12)
+        for (const seed of seeds) {
+            const draw = drawPerspectives({ page, seed, pinLead: false })
+            expect(draw).toHaveLength(10)
+            for (const batch of [draw.slice(0, 5), draw.slice(5)])
+                expect(
+                    new Set(batch.map((shown) => shown.titleStyle)).size
+                ).toBe(2)
+        }
+    })
+
     it("uses both styles about equally often for a given perspective", () => {
         const page = makePage(5)
         const questions = seeds.filter(
