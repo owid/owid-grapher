@@ -138,6 +138,13 @@ function getSetup(page: PerspectivePage): Setup {
 
 const subscribeToNothing = (): (() => void) => () => undefined
 
+function logChoice(item: PanelItem, position: number): void {
+    analytics.logDataPerspectives(
+        "click",
+        `${item.id}:${item.titleStyle[0]}:${position}`
+    )
+}
+
 /** Entries as logged: `<id>:<q or c>`, joined by `|` */
 function describe(items: PanelItem[]): string {
     return items.map((item) => `${item.id}:${item.titleStyle[0]}`).join("|")
@@ -222,6 +229,8 @@ export function DataPerspectives({
     const [shownCount, setShownCount] = useState(PERSPECTIVES_PER_BATCH)
     // The reader can collapse the panel to a rail, for this page view
     const [isCollapsed, setIsCollapsed] = useState(false)
+    // A perspective chosen before the chart was ready, applied once it is
+    const pendingRef = useRef<{ item: PanelItem; position: number }>(undefined)
 
     const guidedChartContext = useMemo(
         (): GuidedChartContextValue => ({
@@ -300,6 +309,17 @@ export function DataPerspectives({
                     )
                     setViewKeys(keys)
                     warnAboutSameViews(page, items, keys, defaultViewKey)
+                    // The reader chose a perspective while the chart was
+                    // still loading
+                    const pending = pendingRef.current
+                    if (pending) {
+                        pendingRef.current = undefined
+                        runInAction(() =>
+                            applyView(grapherState, pending.item.view)
+                        )
+                        setChosenId(pending.item.id)
+                        logChoice(pending.item, pending.position)
+                    }
                     disposers.push(
                         reaction(
                             () => getViewKey(grapherState),
@@ -353,15 +373,16 @@ export function DataPerspectives({
     }
 
     const select = (item: PanelItem, position: number): void => {
-        if (!grapherState) return
+        // The chart is still loading: the choice is applied once it is ready
+        if (!grapherState || !viewKeys) {
+            pendingRef.current = { item, position }
+            return
+        }
         // Pressing the chosen entry again undoes it
         if (item.id === selectedId) return goBack("toggle")
         runInAction(() => applyView(grapherState, item.view))
         setChosenId(item.id)
-        analytics.logDataPerspectives(
-            "click",
-            `${item.id}:${item.titleStyle[0]}:${position}`
-        )
+        logChoice(item, position)
         // Bring the chart back if the panel was scrolled past it
         const chart = layoutRef.current?.querySelector(".GrapherWithFallback")
         if (chart && chart.getBoundingClientRect().top < 0)
