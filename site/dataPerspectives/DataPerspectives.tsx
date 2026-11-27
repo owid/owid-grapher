@@ -262,7 +262,11 @@ export function DataPerspectives({
     const windowQueryStr = useWindowQueryParams()
     useEffect(() => {
         const preview = readPreviewParams()
-        const params = new URLSearchParams(windowQueryStr)
+        // While the page hydrates, the hook still reports an empty query
+        // string: read the address bar itself then
+        const params = new URLSearchParams(
+            windowQueryStr || window.location.search
+        )
         let isMissing = false
         for (const [key, value] of preview) {
             if (params.get(key) === value) continue
