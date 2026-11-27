@@ -48,13 +48,13 @@ The draw is seeded by a random number kept in the browser's `localStorage` (`dra
 1. Edit `DATA_PERSPECTIVES_BETA_SLUGS` in `packages/@ourworldindata/utils/src/experiments/constants.ts`.
 2. Edit the page's entry in `perspectivePagesData.ts`.
 
-All twelve pages have ten drafted perspectives. They were drafted with an LLM against each chart's data and every view was checked on the chart, but no author has signed them off: each page keeps `isPlaceholder: true` until one has.
+All twelve pages have drafted perspectives: ten each, except the natural disasters page, whose chart only supports seven worth showing. They were drafted with an LLM against each chart's data, then re-checked by an independent review that recomputed every claim, and every view was clicked through on the page. No author has signed them off yet: each page keeps `isPlaceholder: true` until one has.
 
 Writing a perspective:
 
 - **`config`:** set the view up on the live chart and copy the query string.
 - **`id`:** short (12 characters at most) and stable, since it is logged.
-- **`article`:** give perspectives different articles where we have them. If every perspective links to the page's one article, the link says nothing about the perspective just chosen.
+- **`article`:** give perspectives different articles where we have them. If every perspective links to the page's one article, the link says nothing about the perspective just chosen. The best target is a data insight built on the same view (`slug: "data-insights/<slug>"`); a loose match is worse than none, since the page's article is used then.
 
 Two things only show up on the running page, so check each new perspective there:
 
