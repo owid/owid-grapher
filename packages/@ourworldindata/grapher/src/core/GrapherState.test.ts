@@ -3317,3 +3317,15 @@ describe("collapsing the entity selector's side panel", () => {
         expect(grapher.shouldShowEntitySelectorAs).toBe(GrapherWindowType.panel)
     })
 })
+
+it("clears the facet settings along with the other query params", () => {
+    const grapher = new GrapherState({})
+    const authoredFacetDomain = grapher.yAxis.facetDomain
+    grapher.populateFromQueryParams({ facet: "entity", uniformYAxis: "0" })
+    expect(grapher.selectedFacetStrategy).toBe(FacetStrategy.entity)
+    expect(grapher.yAxis.facetDomain).not.toBe(authoredFacetDomain)
+
+    grapher.clearQueryParams()
+    expect(grapher.selectedFacetStrategy).toBeUndefined()
+    expect(grapher.yAxis.facetDomain).toBe(authoredFacetDomain)
+})
