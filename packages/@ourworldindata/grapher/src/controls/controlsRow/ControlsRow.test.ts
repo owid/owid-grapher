@@ -80,7 +80,6 @@ describe(ControlsRow.measureWidth, () => {
             "showTableFilter: false": "unchanged",
             "tabs.labelMode: icon, tabs.visibleTabCount: 5": "narrower",
             "entityLabel: actionOnly": "narrower",
-            "tabs.paddingPx: 8": "narrower",
         })
     })
 
@@ -96,7 +95,6 @@ describe(ControlsRow.measureWidth, () => {
             "showTableFilter: false": "unchanged",
             "tabs.labelMode: icon, tabs.visibleTabCount: 5": "narrower",
             "entityLabel: actionOnly": "unchanged",
-            "tabs.paddingPx: 8": "narrower",
         })
     })
 
@@ -112,7 +110,6 @@ describe(ControlsRow.measureWidth, () => {
             "showTableFilter: false": "narrower",
             "tabs.labelMode: icon, tabs.visibleTabCount: 5": "narrower",
             "entityLabel: actionOnly": "unchanged",
-            "tabs.paddingPx: 8": "narrower",
         })
     })
 

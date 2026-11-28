@@ -20,7 +20,7 @@ const FULL_LAYOUT: ControlsRowLayout = {
 }
 
 const MOST_COMPACT_LAYOUT: ControlsRowLayout = {
-    tabs: { labelMode: "icon", paddingPx: 8, visibleTabCount: 3 },
+    tabs: { labelMode: "icon", paddingPx: 12, visibleTabCount: 3 },
     entityLabel: "actionOnly",
     settingsLabel: "icon",
     showTableFilter: false,
@@ -72,7 +72,6 @@ describe(findControlsRowLayout, () => {
             "tabs.labelMode: icon, tabs.visibleTabCount: 4",
             "tabs.visibleTabCount: 3",
             "entityLabel: actionOnly",
-            "tabs.paddingPx: 8",
         ])
     })
 
@@ -86,7 +85,6 @@ describe(findControlsRowLayout, () => {
             "showTableFilter: false",
             "tabs.labelMode: icon",
             "entityLabel: actionOnly",
-            "tabs.paddingPx: 8",
         ])
     })
 })
