@@ -116,6 +116,7 @@ export class MapRegionDropdown extends React.Component<MapRegionDropdownProps> {
                     "map-region-dropdown--compact":
                         this.props.fieldWidth === "compact",
                 })}
+                menuClassName="map-region-dropdown-menu"
                 options={this.options}
                 onChange={this.onChange}
                 value={this.value}
