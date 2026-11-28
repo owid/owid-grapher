@@ -1,5 +1,9 @@
 .map-zoom-dropdown {
     flex: 0 1 202px;
+
+    &.map-zoom-dropdown--compact {
+        flex-basis: 120px;
+    }
 }
 
 .map-zoom-dropdown-local-icon {

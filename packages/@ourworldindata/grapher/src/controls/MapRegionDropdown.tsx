@@ -1,13 +1,17 @@
 import * as React from "react"
 import { computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
+import cx from "clsx"
 import { MapConfig } from "../mapCharts/MapConfig"
 import { MapRegionName } from "@ourworldindata/types"
 import { Dropdown } from "./Dropdown"
 import { MAP_REGION_LABELS } from "../mapCharts/MapChartConstants"
 import { GlobeController } from "../mapCharts/GlobeController"
+import { FieldWidth } from "./controlsRow/ControlsRowHelpers"
 
-const REGION_DROPDOWN_WIDTH_PX = 155 // keep in sync with the flex-basis in MapRegionDropdown.scss
+// Keep in sync with MapRegionDropdown.scss
+const REGION_DROPDOWN_WIDTH_PX = 155
+const COMPACT_REGION_DROPDOWN_WIDTH_PX = 120
 
 export interface MapRegionDropdownManager {
     mapConfig?: MapConfig
@@ -22,11 +26,14 @@ interface MapRegionDropdownOption {
     trackNote: "map_zoom_to_region"
 }
 
-@observer
-export class MapRegionDropdown extends React.Component<{
+interface MapRegionDropdownProps {
     manager: MapRegionDropdownManager
-}> {
-    constructor(props: { manager: MapRegionDropdownManager }) {
+    fieldWidth?: FieldWidth
+}
+
+@observer
+export class MapRegionDropdown extends React.Component<MapRegionDropdownProps> {
+    constructor(props: MapRegionDropdownProps) {
         super(props)
         makeObservable(this)
     }
@@ -36,9 +43,14 @@ export class MapRegionDropdown extends React.Component<{
         return menu.showMenu
     }
 
-    static measureWidth(manager: MapRegionDropdownManager): number | undefined {
+    static measureWidth(
+        manager: MapRegionDropdownManager,
+        fieldWidth: FieldWidth = "full"
+    ): number | undefined {
         if (!MapRegionDropdown.shouldShow(manager)) return undefined
-        return REGION_DROPDOWN_WIDTH_PX
+        return fieldWidth === "compact"
+            ? COMPACT_REGION_DROPDOWN_WIDTH_PX
+            : REGION_DROPDOWN_WIDTH_PX
     }
 
     @computed private get manager(): MapRegionDropdownManager {
@@ -100,7 +112,10 @@ export class MapRegionDropdown extends React.Component<{
 
         return (
             <Dropdown
-                className="map-region-dropdown"
+                className={cx("map-region-dropdown", {
+                    "map-region-dropdown--compact":
+                        this.props.fieldWidth === "compact",
+                })}
                 options={this.options}
                 onChange={this.onChange}
                 value={this.value}

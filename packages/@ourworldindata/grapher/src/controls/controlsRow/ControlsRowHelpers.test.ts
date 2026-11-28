@@ -17,6 +17,7 @@ const FULL_LAYOUT: ControlsRowLayout = {
     entityLabel: "full",
     settingsLabel: "label",
     showTableFilter: true,
+    fieldWidth: "full",
 }
 
 const MOST_COMPACT_LAYOUT: ControlsRowLayout = {
@@ -24,6 +25,7 @@ const MOST_COMPACT_LAYOUT: ControlsRowLayout = {
     entityLabel: "actionOnly",
     settingsLabel: "icon",
     showTableFilter: false,
+    fieldWidth: "compact",
 }
 
 describe(findControlsRowLayout, () => {
@@ -51,6 +53,7 @@ describe(findControlsRowLayout, () => {
             entityLabel: "short",
             settingsLabel: "icon",
             showTableFilter: true,
+            fieldWidth: "full",
         })
     })
 
@@ -66,7 +69,11 @@ describe(findControlsRowLayout, () => {
         ).toEqual([
             "entityLabel: short",
             "settingsLabel: icon",
-            "showTableFilter: false",
+            "fieldWidth: compact",
+            "tabs.visibleTabCount: 3",
+            "tabs.labelMode: icon, tabs.visibleTabCount: 4",
+            "tabs.visibleTabCount: 3",
+            "tabs.labelMode: label, tabs.visibleTabCount: 4, showTableFilter: false",
             "tabs.visibleTabCount: 3",
             "tabs.labelMode: icon, tabs.visibleTabCount: 4",
             "tabs.visibleTabCount: 3",
@@ -80,7 +87,9 @@ describe(findControlsRowLayout, () => {
         ).toEqual([
             "entityLabel: short",
             "settingsLabel: icon",
-            "showTableFilter: false",
+            "fieldWidth: compact",
+            "tabs.labelMode: icon",
+            "tabs.labelMode: label, showTableFilter: false",
             "tabs.labelMode: icon",
             "entityLabel: actionOnly",
         ])

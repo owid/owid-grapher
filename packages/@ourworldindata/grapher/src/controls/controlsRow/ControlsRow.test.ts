@@ -45,17 +45,15 @@ const makeFiveTabGrapher = (
 
 const describeWidthChangeByStep = (
     grapherState: GrapherState
-): Record<string, WidthChange> =>
-    Object.fromEntries(
-        listCompactionSteps(grapherState.availableTabs.length)
-            .filter((step) => !isTabHidingStep(step))
-            .map(({ changedFields, before, after }) => {
-                const widthChange =
-                    ControlsRow.measureWidth(grapherState, after) -
-                    ControlsRow.measureWidth(grapherState, before)
-                return [changedFields, describeWidthChange(widthChange)]
-            })
-    )
+): [string, WidthChange][] =>
+    listCompactionSteps(grapherState.availableTabs.length)
+        .filter((step) => !isTabHidingStep(step))
+        .map(({ changedFields, before, after }) => {
+            const widthChange =
+                ControlsRow.measureWidth(grapherState, after) -
+                ControlsRow.measureWidth(grapherState, before)
+            return [changedFields, describeWidthChange(widthChange)]
+        })
 
 const isTabHidingStep = ({ changedFields }: CompactionStep): boolean =>
     changedFields.startsWith("tabs.visibleTabCount")
@@ -68,47 +66,57 @@ function describeWidthChange(widthChange: number): WidthChange {
     return "unchanged"
 }
 
+const SWITCH_TO_ICONS = "tabs.labelMode: icon, tabs.visibleTabCount: 5"
+const HIDE_TABLE_FILTER =
+    "tabs.labelMode: label, tabs.visibleTabCount: 5, showTableFilter: false"
+
 describe(ControlsRow.measureWidth, () => {
-    it("narrows the chart tab's row at every step but the table filter's", () => {
+    it("narrows the chart tab's row at every step but the compact fields and the table filter's", () => {
         expect(
             describeWidthChangeByStep(
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.chart)
             )
-        ).toEqual({
-            "entityLabel: short": "narrower",
-            "settingsLabel: icon": "narrower",
-            "showTableFilter: false": "unchanged",
-            "tabs.labelMode: icon, tabs.visibleTabCount: 5": "narrower",
-            "entityLabel: actionOnly": "narrower",
-        })
+        ).toEqual([
+            ["entityLabel: short", "narrower"],
+            ["settingsLabel: icon", "narrower"],
+            ["fieldWidth: compact", "unchanged"],
+            [SWITCH_TO_ICONS, "narrower"],
+            [HIDE_TABLE_FILTER, "wider"],
+            [SWITCH_TO_ICONS, "narrower"],
+            ["entityLabel: actionOnly", "narrower"],
+        ])
     })
 
-    it("narrows the map tab's row at the tab steps only", () => {
+    it("narrows the map tab's row at the tab steps and the compact fields only", () => {
         expect(
             describeWidthChangeByStep(
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
             )
-        ).toEqual({
-            "entityLabel: short": "unchanged",
-            "settingsLabel: icon": "unchanged",
-            "showTableFilter: false": "unchanged",
-            "tabs.labelMode: icon, tabs.visibleTabCount: 5": "narrower",
-            "entityLabel: actionOnly": "unchanged",
-        })
+        ).toEqual([
+            ["entityLabel: short", "unchanged"],
+            ["settingsLabel: icon", "unchanged"],
+            ["fieldWidth: compact", "narrower"],
+            [SWITCH_TO_ICONS, "narrower"],
+            [HIDE_TABLE_FILTER, "wider"],
+            [SWITCH_TO_ICONS, "narrower"],
+            ["entityLabel: actionOnly", "unchanged"],
+        ])
     })
 
-    it("narrows the table tab's row at the tab steps and the table filter only", () => {
+    it("narrows the table tab's row at the tab steps and the compact fields only", () => {
         expect(
             describeWidthChangeByStep(
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.table)
             )
-        ).toEqual({
-            "entityLabel: short": "unchanged",
-            "settingsLabel: icon": "unchanged",
-            "showTableFilter: false": "narrower",
-            "tabs.labelMode: icon, tabs.visibleTabCount: 5": "narrower",
-            "entityLabel: actionOnly": "unchanged",
-        })
+        ).toEqual([
+            ["entityLabel: short", "unchanged"],
+            ["settingsLabel: icon", "unchanged"],
+            ["fieldWidth: compact", "narrower"],
+            [SWITCH_TO_ICONS, "narrower"],
+            [HIDE_TABLE_FILTER, "wider"],
+            [SWITCH_TO_ICONS, "narrower"],
+            ["entityLabel: actionOnly", "unchanged"],
+        ])
     })
 
     it("narrows the row with every tab hidden into the +N menu", () => {
@@ -118,7 +126,7 @@ describe(ControlsRow.measureWidth, () => {
         const tabHidingSteps = listCompactionSteps(
             grapherState.availableTabs.length
         ).filter(isTabHidingStep)
-        expect(tabHidingSteps).toHaveLength(4)
+        expect(tabHidingSteps).toHaveLength(8)
         for (const { before, after } of tabHidingSteps) {
             expect(ControlsRow.measureWidth(grapherState, after)).toBeLessThan(
                 ControlsRow.measureWidth(grapherState, before)
@@ -134,6 +142,7 @@ describe(ControlsRow.measureWidth, () => {
         entityLabel: "full",
         settingsLabel: "label",
         showTableFilter: true,
+        fieldWidth: "full",
     })
     const SIDES_GAP = 16
     const CONTROLS_GAP = 8
@@ -281,6 +290,7 @@ describe("choosing how many tabs to show", () => {
         entityLabel: "short",
         settingsLabel: "icon",
         showTableFilter: false,
+        fieldWidth: "compact",
     })
 
     const findLayout = (
@@ -302,6 +312,7 @@ describe("choosing how many tabs to show", () => {
             entityLabel: "full",
             settingsLabel: "label",
             showTableFilter: true,
+            fieldWidth: "full",
         }
         const layout = findLayout(
             grapherState,
