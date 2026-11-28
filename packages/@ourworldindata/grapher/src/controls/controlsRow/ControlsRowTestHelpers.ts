@@ -19,7 +19,7 @@ export function listCompactionSteps(tabCount: number): CompactionStep[] {
 
 function listLayoutsInStepOrder(tabCount: number): ControlsRowLayout[] {
     const layouts: ControlsRowLayout[] = []
-    const mostCompact = findControlsRowLayout(
+    findControlsRowLayout(
         (layout) => {
             layouts.push(layout)
             return 1
@@ -27,7 +27,7 @@ function listLayoutsInStepOrder(tabCount: number): ControlsRowLayout[] {
         0,
         tabCount
     )
-    return [...layouts, mostCompact]
+    return layouts
 }
 
 function flattenLayout(
