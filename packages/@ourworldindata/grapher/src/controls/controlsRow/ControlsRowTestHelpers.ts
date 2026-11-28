@@ -39,5 +39,6 @@ function flattenLayout(
         entityLabel: layout.entityLabel,
         settingsLabel: layout.settingsLabel,
         showTableFilter: layout.showTableFilter,
+        fieldWidth: layout.fieldWidth,
     }
 }
