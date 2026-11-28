@@ -1,7 +1,7 @@
 import { GrapherTabName } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
 
-export type TabPaddingPx = 16 | 12 | 8
+export type TabPaddingPx = 16 | 12
 
 export type EntityLabelMode =
     | "full" // "Edit countries and regions"
@@ -120,7 +120,6 @@ function listCompactionSteps(tabCount: number): ControlsRowStep[] {
         switchTabsToIcons(tabCount),
         ...hideTabsOneByOne({ from: tabCount, downTo: 3 }),
         setEntityLabel("actionOnly"),
-        setTabPadding(8),
     ]
 }
 

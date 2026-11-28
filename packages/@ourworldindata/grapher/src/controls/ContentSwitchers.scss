@@ -49,10 +49,6 @@ $active-icon: $blue-50;
             --tab-padding: 12px;
         }
 
-        &.ContentSwitchers--tab-padding-8 .Tabs__Tab {
-            --tab-padding: 8px;
-        }
-
         &.ContentSwitchers--icon-only .ContentSwitchers__TabContent {
             justify-content: center;
         }
