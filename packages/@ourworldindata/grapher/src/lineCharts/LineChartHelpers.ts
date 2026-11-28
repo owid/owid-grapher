@@ -415,9 +415,16 @@ export function toSeriesLabelAnnotations(
             text,
         })),
     ]
-    return _.sortBy(entries, (entry) => entry.startTime).map(
-        ({ heading, text, timeScope }) => ({ heading, text, timeScope })
+    const sortedEntries = _.sortBy(entries, (entry) => entry.startTime)
+    const entriesByTimeScopeAndText = _.groupBy(
+        sortedEntries,
+        (entry) => `${entry.timeScope}:${entry.text.trim()}`
     )
+    return Object.values(entriesByTimeScopeAndText).map((group) => ({
+        heading: group.map((entry) => entry.heading).join(", "),
+        text: group[0].text,
+        timeScope: group[0].timeScope,
+    }))
 }
 
 export function transitionAnnotationTooltipState(

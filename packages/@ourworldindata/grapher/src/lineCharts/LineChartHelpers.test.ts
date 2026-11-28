@@ -163,6 +163,39 @@ describe(toSeriesLabelAnnotations, () => {
             { heading: "2000 to 2005", text: "range 2000", timeScope: "range" },
         ])
     })
+
+    it("lists the years of repeated text in one entry, at the first year", () => {
+        const entries = toSeriesLabelAnnotations(
+            {
+                pointAnnotations: [
+                    point("Less comparable", 1993),
+                    point("Less comparable", 1996),
+                    point("Methodology change", 1997),
+                    point("Less comparable ", 2010),
+                ],
+                rangeAnnotations: [range("Less comparable", 1998, 2002)],
+            },
+            new OwidTable({ year: [2000], value: [1] }).timeColumn
+        )
+
+        expect(entries).toEqual([
+            {
+                heading: "1993, 1996, 2010",
+                text: "Less comparable",
+                timeScope: "point",
+            },
+            {
+                heading: "1997",
+                text: "Methodology change",
+                timeScope: "point",
+            },
+            {
+                heading: "1998 to 2002",
+                text: "Less comparable",
+                timeScope: "range",
+            },
+        ])
+    })
 })
 
 describe(placeRangeAnnotation, () => {
