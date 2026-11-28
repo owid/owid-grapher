@@ -128,7 +128,6 @@ export class ContentSwitchers extends React.Component<ContentSwitchersProps> {
                     variant="slim"
                     className={cx("ContentSwitchers", {
                         "ContentSwitchers--tab-padding-12": paddingPx === 12,
-                        "ContentSwitchers--tab-padding-8": paddingPx === 8,
                         "ContentSwitchers--icon-only": labelMode === "icon",
                     })}
                     items={this.tabItems}
