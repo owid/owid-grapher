@@ -75,7 +75,6 @@ describe(ControlsRow.measureWidth, () => {
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.chart)
             )
         ).toEqual({
-            "tabs.paddingPx: 12": "narrower",
             "entityLabel: short": "narrower",
             "settingsLabel: icon": "narrower",
             "showTableFilter: false": "unchanged",
@@ -90,7 +89,6 @@ describe(ControlsRow.measureWidth, () => {
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
             )
         ).toEqual({
-            "tabs.paddingPx: 12": "narrower",
             "entityLabel: short": "narrower",
             "settingsLabel: icon": "unchanged",
             "showTableFilter: false": "unchanged",
@@ -105,7 +103,6 @@ describe(ControlsRow.measureWidth, () => {
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.table)
             )
         ).toEqual({
-            "tabs.paddingPx: 12": "narrower",
             "entityLabel: short": "unchanged",
             "settingsLabel: icon": "unchanged",
             "showTableFilter: false": "narrower",
@@ -132,7 +129,6 @@ describe(ControlsRow.measureWidth, () => {
     const makeFullLayout = (grapherState: GrapherState): ControlsRowLayout => ({
         tabs: {
             labelMode: "label",
-            paddingPx: 16,
             visibleTabCount: grapherState.availableTabs.length,
         },
         entityLabel: "full",
@@ -281,7 +277,7 @@ describe("choosing how many tabs to show", () => {
         labelMode: "label" | "icon",
         visibleTabCount: number
     ): ControlsRowLayout => ({
-        tabs: { labelMode, paddingPx: 12, visibleTabCount },
+        tabs: { labelMode, visibleTabCount },
         entityLabel: "short",
         settingsLabel: "icon",
         showTableFilter: false,
@@ -302,7 +298,7 @@ describe("choosing how many tabs to show", () => {
     it("shows five tabs and +2 on a seven-tab chart, even with room for all seven", () => {
         const grapherState = makeSevenTabGrapher()
         const fullLayout: ControlsRowLayout = {
-            tabs: { labelMode: "label", paddingPx: 16, visibleTabCount: 5 },
+            tabs: { labelMode: "label", visibleTabCount: 5 },
             entityLabel: "full",
             settingsLabel: "label",
             showTableFilter: true,

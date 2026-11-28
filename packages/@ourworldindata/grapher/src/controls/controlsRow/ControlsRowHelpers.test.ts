@@ -13,14 +13,14 @@ import { listCompactionSteps } from "./ControlsRowTestHelpers"
 const TAB_COUNT = 4
 
 const FULL_LAYOUT: ControlsRowLayout = {
-    tabs: { labelMode: "label", paddingPx: 16, visibleTabCount: TAB_COUNT },
+    tabs: { labelMode: "label", visibleTabCount: TAB_COUNT },
     entityLabel: "full",
     settingsLabel: "label",
     showTableFilter: true,
 }
 
 const MOST_COMPACT_LAYOUT: ControlsRowLayout = {
-    tabs: { labelMode: "icon", paddingPx: 12, visibleTabCount: 3 },
+    tabs: { labelMode: "icon", visibleTabCount: 3 },
     entityLabel: "actionOnly",
     settingsLabel: "icon",
     showTableFilter: false,
@@ -47,7 +47,7 @@ describe(findControlsRowLayout, () => {
                 TAB_COUNT
             )
         ).toEqual({
-            tabs: { labelMode: "label", paddingPx: 12, visibleTabCount: 4 },
+            tabs: { labelMode: "label", visibleTabCount: 4 },
             entityLabel: "short",
             settingsLabel: "icon",
             showTableFilter: true,
@@ -64,7 +64,6 @@ describe(findControlsRowLayout, () => {
         expect(
             listCompactionSteps(TAB_COUNT).map((step) => step.changedFields)
         ).toEqual([
-            "tabs.paddingPx: 12",
             "entityLabel: short",
             "settingsLabel: icon",
             "showTableFilter: false",
@@ -79,7 +78,6 @@ describe(findControlsRowLayout, () => {
         expect(
             listCompactionSteps(tabCount).map((step) => step.changedFields)
         ).toEqual([
-            "tabs.paddingPx: 12",
             "entityLabel: short",
             "settingsLabel: icon",
             "showTableFilter: false",

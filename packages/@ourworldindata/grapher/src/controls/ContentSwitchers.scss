@@ -45,7 +45,7 @@ $active-icon: $blue-50;
     }
 
     .Tabs.ContentSwitchers {
-        &.ContentSwitchers--tab-padding-12 .Tabs__Tab {
+        .Tabs__Tab {
             --tab-padding: 12px;
         }
 

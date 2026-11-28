@@ -35,7 +35,6 @@ function flattenLayout(
 ): Record<string, string | number | boolean> {
     return {
         "tabs.labelMode": layout.tabs.labelMode,
-        "tabs.paddingPx": layout.tabs.paddingPx,
         "tabs.visibleTabCount": layout.tabs.visibleTabCount,
         entityLabel: layout.entityLabel,
         settingsLabel: layout.settingsLabel,

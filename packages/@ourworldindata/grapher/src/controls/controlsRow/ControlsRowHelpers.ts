@@ -1,8 +1,6 @@
 import { GrapherTabName } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
 
-export type TabPaddingPx = 16 | 12
-
 export type EntityLabelMode =
     | "full" // "Edit countries and regions"
     | "short" // "Edit countries", or "Edit" for a label without a suffix
@@ -17,7 +15,6 @@ export interface EntityLabelParts {
 export interface ControlsRowLayout {
     tabs: {
         labelMode: "label" | "icon"
-        paddingPx: TabPaddingPx
         visibleTabCount: number
     }
     entityLabel: EntityLabelMode
@@ -108,7 +105,6 @@ function makeFullLayout(maxVisibleTabCount: number): ControlsRowLayout {
     return {
         tabs: {
             labelMode: "label",
-            paddingPx: 16,
             visibleTabCount: maxVisibleTabCount,
         },
         entityLabel: "full",
@@ -119,7 +115,6 @@ function makeFullLayout(maxVisibleTabCount: number): ControlsRowLayout {
 
 function listCompactionSteps(maxVisibleTabCount: number): ControlsRowStep[] {
     return [
-        setTabPadding(12),
         setEntityLabel("short"),
         showSettingsAsIcon,
         hideTableFilter,
@@ -128,10 +123,6 @@ function listCompactionSteps(maxVisibleTabCount: number): ControlsRowStep[] {
         ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
         setEntityLabel("actionOnly"),
     ]
-}
-
-function setTabPadding(paddingPx: TabPaddingPx): ControlsRowStep {
-    return (layout) => withTabs(layout, { paddingPx })
 }
 
 function setEntityLabel(entityLabel: EntityLabelMode): ControlsRowStep {
