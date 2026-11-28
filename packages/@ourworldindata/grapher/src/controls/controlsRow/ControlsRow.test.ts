@@ -83,13 +83,13 @@ describe(ControlsRow.measureWidth, () => {
         })
     })
 
-    it("narrows the map tab's row at the tab steps and the short entity label only", () => {
+    it("narrows the map tab's row at the tab steps only", () => {
         expect(
             describeWidthChangeByStep(
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
             )
         ).toEqual({
-            "entityLabel: short": "narrower",
+            "entityLabel: short": "unchanged",
             "settingsLabel: icon": "unchanged",
             "showTableFilter: false": "unchanged",
             "tabs.labelMode: icon, tabs.visibleTabCount: 5": "narrower",
