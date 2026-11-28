@@ -40,13 +40,16 @@ const MENU_TOGGLE_ICON_PX = 12
 const MENU_TOGGLE_ICON_MARGIN_PX = 5
 const MENU_TOGGLE_ICON_ONLY_MARGIN_PX = 2
 
+const MAX_VISIBLE_TABS = 5
+
 export function findControlsRowLayout(
     measureWidth: (layout: ControlsRowLayout) => number,
     maxWidth: number,
     tabCount: number
 ): ControlsRowLayout {
-    let layout = makeFullLayout(tabCount)
-    for (const step of listCompactionSteps(tabCount)) {
+    const maxVisibleTabCount = Math.min(tabCount, MAX_VISIBLE_TABS)
+    let layout = makeFullLayout(maxVisibleTabCount)
+    for (const step of listCompactionSteps(maxVisibleTabCount)) {
         if (measureWidth(layout) <= maxWidth) return layout
         layout = step(layout)
     }
@@ -101,24 +104,28 @@ export function resolveEntityLabel(
     }
 }
 
-function makeFullLayout(tabCount: number): ControlsRowLayout {
+function makeFullLayout(maxVisibleTabCount: number): ControlsRowLayout {
     return {
-        tabs: { labelMode: "label", paddingPx: 16, visibleTabCount: tabCount },
+        tabs: {
+            labelMode: "label",
+            paddingPx: 16,
+            visibleTabCount: maxVisibleTabCount,
+        },
         entityLabel: "full",
         settingsLabel: "label",
         showTableFilter: true,
     }
 }
 
-function listCompactionSteps(tabCount: number): ControlsRowStep[] {
+function listCompactionSteps(maxVisibleTabCount: number): ControlsRowStep[] {
     return [
         setTabPadding(12),
         setEntityLabel("short"),
         showSettingsAsIcon,
         hideTableFilter,
-        ...hideTabsOneByOne({ from: tabCount, downTo: 3 }),
-        switchTabsToIcons(tabCount),
-        ...hideTabsOneByOne({ from: tabCount, downTo: 3 }),
+        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
+        switchTabsToIcons(maxVisibleTabCount),
+        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
         setEntityLabel("actionOnly"),
     ]
 }
@@ -155,9 +162,8 @@ function hideOneTab(layout: ControlsRowLayout): ControlsRowLayout {
     })
 }
 
-function switchTabsToIcons(tabCount: number): ControlsRowStep {
-    return (layout) =>
-        withTabs(layout, { labelMode: "icon", visibleTabCount: tabCount })
+function switchTabsToIcons(visibleTabCount: number): ControlsRowStep {
+    return (layout) => withTabs(layout, { labelMode: "icon", visibleTabCount })
 }
 
 function withTabs(
