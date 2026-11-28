@@ -1,5 +1,6 @@
 import { GrapherTabName } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
+import * as R from "remeda"
 
 export type EntityLabelMode =
     | "full" // "Edit countries and regions"
@@ -31,8 +32,6 @@ export interface TabPartition {
     hidden: GrapherTabName[]
 }
 
-export type ControlsRowStep = (layout: ControlsRowLayout) => ControlsRowLayout
-
 // Keep in sync with Controls.scss
 const MENU_TOGGLE_FONT_SIZE_PX = 13
 const MENU_TOGGLE_PADDING_PX = 7
@@ -42,19 +41,18 @@ const MENU_TOGGLE_ICON_MARGIN_PX = 5
 const MENU_TOGGLE_ICON_ONLY_MARGIN_PX = 2
 
 const MAX_VISIBLE_TABS = 5
+const MIN_VISIBLE_TABS = 3
 
 export function findControlsRowLayout(
     measureWidth: (layout: ControlsRowLayout) => number,
     maxWidth: number,
     tabCount: number
 ): ControlsRowLayout {
-    const maxVisibleTabCount = Math.min(tabCount, MAX_VISIBLE_TABS)
-    let layout = makeFullLayout(maxVisibleTabCount)
-    for (const step of listCompactionSteps(maxVisibleTabCount)) {
-        if (measureWidth(layout) <= maxWidth) return layout
-        layout = step(layout)
-    }
-    return layout
+    const layouts = listCandidateLayouts(Math.min(tabCount, MAX_VISIBLE_TABS))
+    return (
+        layouts.find((layout) => measureWidth(layout) <= maxWidth) ??
+        layouts[layouts.length - 1]
+    )
 }
 
 export function pickVisibleTabs(
@@ -106,81 +104,65 @@ export function resolveEntityLabel(
     }
 }
 
-function makeFullLayout(maxVisibleTabCount: number): ControlsRowLayout {
-    return {
-        tabs: {
-            labelMode: "label",
-            visibleTabCount: maxVisibleTabCount,
-        },
+function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
+    const tabStates = listTabStates(maxVisibleTabCount)
+    const full: ControlsRowLayout = {
+        tabs: tabStates[0],
         entityLabel: "full",
         settingsLabel: "label",
         showTableFilter: true,
         fieldWidth: "full",
     }
-}
-
-function listCompactionSteps(maxVisibleTabCount: number): ControlsRowStep[] {
-    return [
-        setEntityLabel("short"),
-        showSettingsAsIcon,
-        compactFields,
-        ...collapseTabs(maxVisibleTabCount),
-        hideTableFilter(maxVisibleTabCount),
-        ...collapseTabs(maxVisibleTabCount),
-        setEntityLabel("actionOnly"),
-    ]
-}
-
-function setEntityLabel(entityLabel: EntityLabelMode): ControlsRowStep {
-    return (layout) => ({ ...layout, entityLabel })
-}
-
-function showSettingsAsIcon(layout: ControlsRowLayout): ControlsRowLayout {
-    return { ...layout, settingsLabel: "icon" }
-}
-
-function collapseTabs(maxVisibleTabCount: number): ControlsRowStep[] {
-    return [
-        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
-        switchTabsToIcons(maxVisibleTabCount),
-        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
-    ]
-}
-
-function hideTableFilter(visibleTabCount: number): ControlsRowStep {
-    return (layout) => ({
-        ...withTabs(layout, { labelMode: "label", visibleTabCount }),
+    const shortEntity: ControlsRowLayout = { ...full, entityLabel: "short" }
+    const iconSettings: ControlsRowLayout = {
+        ...shortEntity,
+        settingsLabel: "icon",
+    }
+    const compactFields: ControlsRowLayout = {
+        ...iconSettings,
+        fieldWidth: "compact",
+    }
+    const noTableFilter: ControlsRowLayout = {
+        ...compactFields,
         showTableFilter: false,
-    })
+    }
+    const collapsingTabs: ControlsRowLayout[] = tabStates.map((tabs) => ({
+        ...compactFields,
+        tabs,
+    }))
+    const collapsingTabsWithoutTableFilter: ControlsRowLayout[] = tabStates.map(
+        (tabs) => ({ ...noTableFilter, tabs })
+    )
+    const actionOnlyEntity: ControlsRowLayout = {
+        ...collapsingTabsWithoutTableFilter[
+            collapsingTabsWithoutTableFilter.length - 1
+        ],
+        entityLabel: "actionOnly",
+    }
+    return [
+        full,
+        shortEntity,
+        iconSettings,
+        ...collapsingTabs,
+        ...collapsingTabsWithoutTableFilter,
+        actionOnlyEntity,
+    ]
 }
 
-function compactFields(layout: ControlsRowLayout): ControlsRowLayout {
-    return { ...layout, fieldWidth: "compact" }
-}
-
-function hideTabsOneByOne({
-    from,
-    downTo,
-}: {
-    from: number
-    downTo: number
-}): ControlsRowStep[] {
-    return Array.from({ length: Math.max(0, from - downTo) }, () => hideOneTab)
-}
-
-function hideOneTab(layout: ControlsRowLayout): ControlsRowLayout {
-    return withTabs(layout, {
-        visibleTabCount: layout.tabs.visibleTabCount - 1,
-    })
-}
-
-function switchTabsToIcons(visibleTabCount: number): ControlsRowStep {
-    return (layout) => withTabs(layout, { labelMode: "icon", visibleTabCount })
-}
-
-function withTabs(
-    layout: ControlsRowLayout,
-    tabs: Partial<ControlsRowLayout["tabs"]>
-): ControlsRowLayout {
-    return { ...layout, tabs: { ...layout.tabs, ...tabs } }
+/** Labelled tabs from the most to the fewest, then icon tabs the same way */
+function listTabStates(
+    maxVisibleTabCount: number
+): ControlsRowLayout["tabs"][] {
+    const minVisibleTabCount = Math.min(maxVisibleTabCount, MIN_VISIBLE_TABS)
+    const counts = R.range(minVisibleTabCount, maxVisibleTabCount + 1).reverse()
+    return [
+        ...counts.map((visibleTabCount) => ({
+            labelMode: "label" as const,
+            visibleTabCount,
+        })),
+        ...counts.map((visibleTabCount) => ({
+            labelMode: "icon" as const,
+            visibleTabCount,
+        })),
+    ]
 }
