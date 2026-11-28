@@ -1,7 +1,9 @@
+$series-label-annotations-line-height: 1.4;
+
 .series-label-annotations {
     color: $gray-100;
     font-size: 0.875rem;
-    line-height: 1.4;
+    line-height: $series-label-annotations-line-height;
 
     @include sm-only {
         font-size: 13px;
@@ -56,7 +58,8 @@
     .series-label-annotations__glyph {
         grid-column: 1;
         grid-row: 1;
-        align-self: center;
+        align-self: start;
+        height: #{$series-label-annotations-line-height}em;
         display: flex;
         align-items: center;
         justify-content: center;
