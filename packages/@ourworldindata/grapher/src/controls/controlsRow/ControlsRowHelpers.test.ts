@@ -115,6 +115,20 @@ describe(resolveEntityLabel, () => {
             resolveAllModes({ action: "Edit", entity: "provinces" })
         ).toEqual({ full: "Edit provinces", short: "Edit", actionOnly: "Edit" })
     })
+
+    it("never drops an entity name it has to keep", () => {
+        expect(
+            resolveAllModes({
+                action: "Select",
+                entity: "countries",
+                shouldKeepEntity: true,
+            })
+        ).toEqual({
+            full: "Select countries",
+            short: "Select countries",
+            actionOnly: "Select countries",
+        })
+    })
 })
 
 describe(pickVisibleTabs, () => {

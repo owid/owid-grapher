@@ -3,13 +3,14 @@ import { Bounds } from "@ourworldindata/utils"
 
 export type EntityLabelMode =
     | "full" // "Edit countries and regions"
-    | "short" // "Edit countries", or "Edit" for a label without a suffix
+    | "short" // "Edit countries", or "Edit" for a label without a suffix unless it keeps its entity
     | "actionOnly" // "Edit"
 
 export interface EntityLabelParts {
     action: string
     entity: string
     entitySuffix?: string
+    shouldKeepEntity?: boolean
 }
 
 export interface ControlsRowLayout {
@@ -89,15 +90,16 @@ export function measureIconOnlyMenuToggleWidth(): number {
 
 export function resolveEntityLabel(
     mode: EntityLabelMode,
-    { action, entity, entitySuffix }: EntityLabelParts
+    { action, entity, entitySuffix, shouldKeepEntity }: EntityLabelParts
 ): string {
+    const actionAndEntity = `${action} ${entity}`
     switch (mode) {
         case "full":
-            return `${action} ${entity}${entitySuffix ?? ""}`
+            return `${actionAndEntity}${entitySuffix ?? ""}`
         case "short":
-            return entitySuffix ? `${action} ${entity}` : action
+            return entitySuffix || shouldKeepEntity ? actionAndEntity : action
         case "actionOnly":
-            return action
+            return shouldKeepEntity ? actionAndEntity : action
     }
 }
 

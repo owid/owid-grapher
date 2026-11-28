@@ -103,6 +103,7 @@ export class EntitySelectionToggle extends React.Component<EntitySelectionToggle
             return {
                 action: "Select",
                 entity: "countries",
+                shouldKeepEntity: true,
                 icon: <FontAwesomeIcon icon={faPen} />,
             }
 
