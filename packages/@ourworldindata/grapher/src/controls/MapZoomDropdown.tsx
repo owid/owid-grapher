@@ -267,6 +267,7 @@ export class MapZoomDropdown extends React.Component<MapZoomDropdownProps> {
                     options={
                         this.searchInput ? this.filteredOptions : this.options
                     }
+                    menuClassName="map-zoom-dropdown-menu"
                     onChange={this.onChange}
                     value={this.value}
                     inputValue={this.searchInput}
