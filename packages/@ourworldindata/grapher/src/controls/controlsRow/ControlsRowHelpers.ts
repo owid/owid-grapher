@@ -13,6 +13,8 @@ export interface EntityLabelParts {
     shouldKeepEntity?: boolean
 }
 
+export type FieldWidth = "full" | "compact"
+
 export interface ControlsRowLayout {
     tabs: {
         labelMode: "label" | "icon"
@@ -21,6 +23,7 @@ export interface ControlsRowLayout {
     entityLabel: EntityLabelMode
     settingsLabel: "label" | "icon"
     showTableFilter: boolean
+    fieldWidth: FieldWidth
 }
 
 export interface TabPartition {
@@ -112,6 +115,7 @@ function makeFullLayout(maxVisibleTabCount: number): ControlsRowLayout {
         entityLabel: "full",
         settingsLabel: "label",
         showTableFilter: true,
+        fieldWidth: "full",
     }
 }
 
@@ -119,10 +123,10 @@ function listCompactionSteps(maxVisibleTabCount: number): ControlsRowStep[] {
     return [
         setEntityLabel("short"),
         showSettingsAsIcon,
-        hideTableFilter,
-        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
-        switchTabsToIcons(maxVisibleTabCount),
-        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
+        compactFields,
+        ...collapseTabs(maxVisibleTabCount),
+        hideTableFilter(maxVisibleTabCount),
+        ...collapseTabs(maxVisibleTabCount),
         setEntityLabel("actionOnly"),
     ]
 }
@@ -135,8 +139,23 @@ function showSettingsAsIcon(layout: ControlsRowLayout): ControlsRowLayout {
     return { ...layout, settingsLabel: "icon" }
 }
 
-function hideTableFilter(layout: ControlsRowLayout): ControlsRowLayout {
-    return { ...layout, showTableFilter: false }
+function collapseTabs(maxVisibleTabCount: number): ControlsRowStep[] {
+    return [
+        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
+        switchTabsToIcons(maxVisibleTabCount),
+        ...hideTabsOneByOne({ from: maxVisibleTabCount, downTo: 3 }),
+    ]
+}
+
+function hideTableFilter(visibleTabCount: number): ControlsRowStep {
+    return (layout) => ({
+        ...withTabs(layout, { labelMode: "label", visibleTabCount }),
+        showTableFilter: false,
+    })
+}
+
+function compactFields(layout: ControlsRowLayout): ControlsRowLayout {
+    return { ...layout, fieldWidth: "compact" }
 }
 
 function hideTabsOneByOne({

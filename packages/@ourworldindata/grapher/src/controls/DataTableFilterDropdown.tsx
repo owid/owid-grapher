@@ -1,6 +1,7 @@
 import * as React from "react"
 import { computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
+import cx from "clsx"
 import { Dropdown } from "./Dropdown"
 import {
     DataTableConfig,
@@ -9,8 +10,11 @@ import {
 } from "../dataTable/DataTableConstants"
 import { hasDataTableFilterChoice } from "../dataTable/DataTableHelpers"
 import { regionGroupLabels } from "../core/RegionGroups"
+import { FieldWidth } from "./controlsRow/ControlsRowHelpers"
 
-const TABLE_FILTER_WIDTH_PX = 194 // keep in sync with the width in DataTableFilterDropdown.scss
+// Keep in sync with DataTableFilterDropdown.scss
+const TABLE_FILTER_WIDTH_PX = 194
+const COMPACT_TABLE_FILTER_WIDTH_PX = 130
 
 const FILTER_LABELS: Record<DataTableFilter, string> = {
     all: "All",
@@ -30,11 +34,14 @@ interface DropdownOption extends DataTableFilterOption {
     trackNote: "data_table_filter_by"
 }
 
-@observer
-export class DataTableFilterDropdown extends React.Component<{
+interface DataTableFilterDropdownProps {
     manager: DataTableFilterDropdownManager
-}> {
-    constructor(props: { manager: DataTableFilterDropdownManager }) {
+    fieldWidth?: FieldWidth
+}
+
+@observer
+export class DataTableFilterDropdown extends React.Component<DataTableFilterDropdownProps> {
+    constructor(props: DataTableFilterDropdownProps) {
         super(props)
         makeObservable(this)
     }
@@ -46,11 +53,14 @@ export class DataTableFilterDropdown extends React.Component<{
 
     static measureWidth(
         manager: DataTableFilterDropdownManager,
-        showTableFilter: boolean
+        showTableFilter: boolean,
+        fieldWidth: FieldWidth = "full"
     ): number | undefined {
         if (!showTableFilter || !DataTableFilterDropdown.shouldShow(manager))
             return undefined
-        return TABLE_FILTER_WIDTH_PX
+        return fieldWidth === "compact"
+            ? COMPACT_TABLE_FILTER_WIDTH_PX
+            : TABLE_FILTER_WIDTH_PX
     }
 
     @computed private get manager(): DataTableFilterDropdownManager {
@@ -92,7 +102,10 @@ export class DataTableFilterDropdown extends React.Component<{
 
         return (
             <Dropdown<DropdownOption>
-                className="data-table-filter-dropdown"
+                className={cx("data-table-filter-dropdown", {
+                    "data-table-filter-dropdown--compact":
+                        this.props.fieldWidth === "compact",
+                })}
                 menuClassName="data-table-filter-dropdown-menu"
                 options={this.options}
                 onChange={this.onChange}
