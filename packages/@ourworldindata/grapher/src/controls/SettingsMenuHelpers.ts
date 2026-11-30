@@ -28,6 +28,8 @@ const SETTING_IDS = [
 
 export type SettingId = (typeof SETTING_IDS)[number]
 
+export type PromotableSettingId = Exclude<SettingId, "facetStrategy">
+
 export interface DrawerState {
     isRelativeMode: boolean
     yScaleType: ScaleType
@@ -51,6 +53,14 @@ export interface SettingsContext {
     isRelativeModeAllowedByChart: boolean
     hasTimeline: boolean
     hasXOverrideTime: boolean
+}
+
+export interface ToggleSetting {
+    label: string
+    description: string
+    tracking: string
+    isOn: boolean
+    toggle: () => void
 }
 
 export type SettingsGroupId = "chartView" | "axisScale"
@@ -174,7 +184,7 @@ export function listVisibleSettings(
 export function findPromotedSetting(
     context: SettingsContext,
     drawerState: DrawerState
-): SettingId | undefined {
+): PromotableSettingId | undefined {
     const setting = findLoneSetting(context, drawerState)
     // The facet control is never promoted. The three-way control has no row
     // rendering, and a two-way control is almost never alone, because faceting

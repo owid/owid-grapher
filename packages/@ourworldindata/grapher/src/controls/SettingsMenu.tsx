@@ -184,10 +184,7 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
                         <AxisScaleToggle axis={xAxis} subtitle={xLabel} />
                     )}
                     <div className="config-subtitle">
-                        A linear scale evenly spaces values, where each
-                        increment represents a consistent change. A logarithmic
-                        scale uses multiples of the starting value, with each
-                        increment representing the same percentage increase.
+                        {AxisScaleToggle.makeSetting(yAxis).description}
                     </div>
                 </SettingsGroup>
             </>
