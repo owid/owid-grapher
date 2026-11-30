@@ -153,7 +153,11 @@ function CaptionedTutorialVariant(
                 }
             )}
         >
-            {hasRail ? (
+            {/* Nothing until the width is measured (here and in the chart
+                below): whether there's a rail depends on it, and laying out
+                without one first would draw the chart at the wrong size for
+                a moment */}
+            {width === 0 ? null : hasRail ? (
                 <>
                     {!hideControls && (
                         // Kept in place while a walkthrough plays, so the
@@ -191,7 +195,7 @@ function CaptionedTutorialVariant(
                 className="income-distribution-tutorial__chart"
                 {...swipeHandlers}
             >
-                {walkthrough && slide ? (
+                {width === 0 ? null : walkthrough && slide ? (
                     <SlideFrame
                         walkthrough={walkthrough}
                         slide={slide}

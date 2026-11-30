@@ -109,7 +109,10 @@ export function IncomeDistributionChart(
     props: IncomeDistributionChartProps
 ): React.ReactElement {
     return (
-        <ResponsiveContainer>
+        // Measured at once, before each paint: the frame settles its layout
+        // (e.g. the walkthroughs' rail) just after the chart mounts, and a
+        // debounced size would leave it drawn at the old one meanwhile
+        <ResponsiveContainer immediate>
             {(dimensions) => (
                 <IncomeDistributionChartContent {...props} {...dimensions} />
             )}
@@ -454,7 +457,9 @@ function IncomeDistributionChartContent({
         [onHoverEntity, hoveredEntity]
     )
 
-    const clipPathId = `income-distribution-highlight-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
+    const chartId = useId().replace(/[^a-zA-Z0-9_-]/g, "")
+    const clipPathId = `income-distribution-highlight-${chartId}`
+    const plotClipId = `income-distribution-plot-${chartId}`
 
     const hoveredIncome = pointer?.income ?? null
     const threshold = povertyLine ?? hoveredIncome
@@ -511,6 +516,15 @@ function IncomeDistributionChartContent({
                 style={isInteractive ? undefined : { cursor: "default" }}
             >
                 <defs>
+                    <clipPath id={plotClipId}>
+                        <rect
+                            x={plotLeft}
+                            y={0}
+                            width={Math.max(plotRight - plotLeft, 0)}
+                            // The baseline's stroke reaches a little below
+                            height={plotBottom + 2}
+                        />
+                    </clipPath>
                     <clipPath id={clipPathId}>
                         <rect
                             x={0}
@@ -538,50 +552,27 @@ function IncomeDistributionChartContent({
                     }
                 />
 
-                <g
-                    className="income-distribution-chart__areas"
-                    opacity={
-                        ghostSeries
-                            ? GHOST_OPACITY
-                            : thresholdX !== null
-                              ? FADED_OPACITY
-                              : 1
-                    }
-                    onPointerOver={
-                        isInteractive ? handleAreaPointerOver : undefined
-                    }
-                    onPointerLeave={
-                        isInteractive ? handleAreaPointerLeave : undefined
-                    }
-                    onPointerDown={
-                        isInteractive ? handleAreaPointerDown : undefined
-                    }
-                >
-                    <AreaLayer
-                        series={model.series}
-                        paths={paths}
-                        topPaths={topPaths}
-                        isStacked={isStacked}
-                        highlightedKeys={highlightedKeys}
-                        xScale={xScale}
-                        plotTop={plotTop}
-                        plotBottom={plotBottom}
-                        maskIdBase={`${clipPathId}-fade`}
-                    />
-                </g>
-                {fillBelowLine && totalPaths && povertyLine !== null && (
-                    <path
-                        className="income-distribution-chart__fill-below-line"
-                        d={totalPaths.area}
-                        fill={WORLD_COLOR}
-                        clipPath={`url(#${clipPathId})`}
-                        pointerEvents="none"
-                    />
-                )}
-                {thresholdX !== null && !ghostSeries && (
+                {/* What's drawn from the data stays inside the plot, whatever
+                    size it was laid out for */}
+                <g clipPath={`url(#${plotClipId})`}>
                     <g
-                        className="income-distribution-chart__areas income-distribution-chart__areas--highlight"
-                        clipPath={`url(#${clipPathId})`}
+                        className="income-distribution-chart__areas"
+                        opacity={
+                            ghostSeries
+                                ? GHOST_OPACITY
+                                : thresholdX !== null
+                                  ? FADED_OPACITY
+                                  : 1
+                        }
+                        onPointerOver={
+                            isInteractive ? handleAreaPointerOver : undefined
+                        }
+                        onPointerLeave={
+                            isInteractive ? handleAreaPointerLeave : undefined
+                        }
+                        onPointerDown={
+                            isInteractive ? handleAreaPointerDown : undefined
+                        }
                     >
                         <AreaLayer
                             series={model.series}
@@ -592,67 +583,96 @@ function IncomeDistributionChartContent({
                             xScale={xScale}
                             plotTop={plotTop}
                             plotBottom={plotBottom}
-                            maskIdBase={`${clipPathId}-fade-highlight`}
+                            maskIdBase={`${clipPathId}-fade`}
                         />
                     </g>
-                )}
-
-                {showWorldLine && totalPaths && (
-                    // Faded right of the hover or poverty line, like the
-                    // areas: a faded copy, and a full one clipped to its left
-                    <g
-                        className="income-distribution-chart__world-line"
-                        // Dimmed like the areas while a region is the target
-                        opacity={isWorldDimmed ? DIMMED_OPACITY : undefined}
-                        fill="none"
-                        stroke={WORLD_COLOR}
-                        strokeWidth={2}
-                        strokeLinejoin="round"
-                        pointerEvents="none"
-                    >
+                    {fillBelowLine && totalPaths && povertyLine !== null && (
                         <path
-                            d={totalPaths.outline}
-                            opacity={thresholdX !== null ? FADED_OPACITY : 1}
+                            className="income-distribution-chart__fill-below-line"
+                            d={totalPaths.area}
+                            fill={WORLD_COLOR}
+                            clipPath={`url(#${clipPathId})`}
+                            pointerEvents="none"
                         />
-                        {thresholdX !== null && (
-                            <path
-                                d={totalPaths.outline}
-                                clipPath={`url(#${clipPathId})`}
+                    )}
+                    {thresholdX !== null && !ghostSeries && (
+                        <g
+                            className="income-distribution-chart__areas income-distribution-chart__areas--highlight"
+                            clipPath={`url(#${clipPathId})`}
+                        >
+                            <AreaLayer
+                                series={model.series}
+                                paths={paths}
+                                topPaths={topPaths}
+                                isStacked={isStacked}
+                                highlightedKeys={highlightedKeys}
+                                xScale={xScale}
+                                plotTop={plotTop}
+                                plotBottom={plotBottom}
+                                maskIdBase={`${clipPathId}-fade-highlight`}
                             />
-                        )}
-                    </g>
-                )}
+                        </g>
+                    )}
 
-                {outlineTotal && totalPaths && totalPeak && (
-                    <g
-                        className="income-distribution-chart__outline"
-                        pointerEvents="none"
-                    >
-                        <DrawnPath
-                            d={totalPaths.outline}
-                            durationMs={OUTLINE_DRAW_MS}
+                    {showWorldLine && totalPaths && (
+                        // Faded right of the hover or poverty line, like the
+                        // areas: a faded copy, and a full one clipped to its left
+                        <g
+                            className="income-distribution-chart__world-line"
+                            // Dimmed like the areas while a region is the target
+                            opacity={isWorldDimmed ? DIMMED_OPACITY : undefined}
                             fill="none"
                             stroke={WORLD_COLOR}
                             strokeWidth={2}
                             strokeLinejoin="round"
-                        />
-                        {/* Once the outline has drawn itself */}
-                        <g className="income-distribution-chart__outline-extras">
-                            {outlineTotal.label && (
-                                <text
-                                    className="income-distribution-chart__outline-label"
-                                    x={totalPeak.x + OUTLINE_LABEL_OFFSET}
-                                    y={totalPeak.y}
-                                    dy="0.71em"
-                                    fontSize={isNarrow ? 13 : 14}
-                                    fill={WORLD_COLOR}
-                                >
-                                    {outlineTotal.label}
-                                </text>
+                            pointerEvents="none"
+                        >
+                            <path
+                                d={totalPaths.outline}
+                                opacity={
+                                    thresholdX !== null ? FADED_OPACITY : 1
+                                }
+                            />
+                            {thresholdX !== null && (
+                                <path
+                                    d={totalPaths.outline}
+                                    clipPath={`url(#${clipPathId})`}
+                                />
                             )}
                         </g>
-                    </g>
-                )}
+                    )}
+
+                    {outlineTotal && totalPaths && totalPeak && (
+                        <g
+                            className="income-distribution-chart__outline"
+                            pointerEvents="none"
+                        >
+                            <DrawnPath
+                                d={totalPaths.outline}
+                                durationMs={OUTLINE_DRAW_MS}
+                                fill="none"
+                                stroke={WORLD_COLOR}
+                                strokeWidth={2}
+                                strokeLinejoin="round"
+                            />
+                            {/* Once the outline has drawn itself */}
+                            <g className="income-distribution-chart__outline-extras">
+                                {outlineTotal.label && (
+                                    <text
+                                        className="income-distribution-chart__outline-label"
+                                        x={totalPeak.x + OUTLINE_LABEL_OFFSET}
+                                        y={totalPeak.y}
+                                        dy="0.71em"
+                                        fontSize={isNarrow ? 13 : 14}
+                                        fill={WORLD_COLOR}
+                                    >
+                                        {outlineTotal.label}
+                                    </text>
+                                )}
+                            </g>
+                        </g>
+                    )}
+                </g>
 
                 {axisEndLabels && (
                     <AxisEndLabels
