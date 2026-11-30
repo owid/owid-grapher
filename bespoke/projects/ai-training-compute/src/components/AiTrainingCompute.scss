@@ -25,6 +25,8 @@
 
 .y-scale-switch {
     display: flex;
+    // Stays on the right when it's the only control
+    margin-left: auto;
     align-items: center;
     gap: 8px;
 }
