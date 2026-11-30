@@ -229,15 +229,32 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         expect(config.title).toBe("Total energy use")
     })
 
-    it("keeps views published when the indicator's config changes", async () => {
+    it("flips the multi-dim's published column without stamping view configs", async () => {
         await upsertMultiDim([totalView, perCapitaView])
         const viewConfigIds = await getViewConfigIds()
 
-        await publishMultiDim()
-
-        for (const chartConfigId of Object.values(viewConfigIds)) {
-            expect((await getConfig(chartConfigId)).isPublished).toBe(true)
+        async function getPublished(): Promise<boolean> {
+            const row = await env
+                .testKnex(MultiDimDataPagesTableName)
+                .where({ catalogPath })
+                .first()
+            return Boolean(row.published)
         }
+
+        async function expectNoStampedPublication(): Promise<void> {
+            for (const chartConfigId of Object.values(viewConfigIds)) {
+                expect(await getConfig(chartConfigId)).not.toHaveProperty(
+                    "isPublished"
+                )
+            }
+        }
+
+        expect(await getPublished()).toBe(false)
+        await expectNoStampedPublication()
+
+        await publishMultiDim()
+        expect(await getPublished()).toBe(true)
+        await expectNoStampedPublication()
 
         await env.request({
             method: "PUT",
@@ -247,9 +264,22 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
                 note: "Indicator note",
             }),
         })
+        expect((await getConfig(viewConfigIds["metric=total"])).note).toBe(
+            "Indicator note"
+        )
+        expect(await getPublished()).toBe(true)
+        await expectNoStampedPublication()
 
-        const config = await getConfig(viewConfigIds["metric=total"])
-        expect(config.isPublished).toBe(true)
-        expect(config.note).toBe("Indicator note")
+        const multiDim = await env
+            .testKnex(MultiDimDataPagesTableName)
+            .where({ catalogPath })
+            .first()
+        await env.request({
+            method: "PATCH",
+            path: `/multi-dims/${multiDim.id}`,
+            body: JSON.stringify({ published: false }),
+        })
+        expect(await getPublished()).toBe(false)
+        await expectNoStampedPublication()
     })
 })
