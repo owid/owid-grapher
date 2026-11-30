@@ -1566,3 +1566,55 @@ Papua New Guinea,1983,5.5,1983,`
         expect(columnDef.nonRedistributable).toEqual(true)
     })
 })
+
+describe("input validation", () => {
+    // Entity ids and years are used without parsing, so anything else is a
+    // data error that should fail loudly
+    const buildTable = (data: {
+        entities: unknown[]
+        years: unknown[]
+    }): unknown =>
+        legacyToOwidTableAndDimensions(
+            new Map([
+                [
+                    2,
+                    {
+                        data: { ...data, values: [1, 2] },
+                        metadata: {
+                            id: 2,
+                            dimensions: {
+                                years: { values: [] },
+                                entities: {
+                                    values: [{ id: 1, name: "World" }],
+                                },
+                            },
+                        },
+                    } as OwidVariableDataMetadataDimensions,
+                ],
+            ]),
+            [{ variableId: 2, property: DimensionProperty.y }],
+            undefined
+        )
+
+    it("accepts numeric entity ids and years", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, 2001] })
+        ).not.toThrow()
+    })
+
+    it("throws on a non-numeric entity id", () => {
+        expect(() =>
+            buildTable({ entities: [1, "1"], years: [2000, 2001] })
+        ).toThrow(
+            'Indicator 2 has a non-numeric value in its entity ids at row 1: "1"'
+        )
+    })
+
+    it("throws on a missing year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, null] })
+        ).toThrow(
+            "Indicator 2 has a non-numeric value in its years at row 1: null"
+        )
+    })
+})
