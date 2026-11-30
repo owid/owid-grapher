@@ -37,6 +37,7 @@ export function LivingPlanetChart({
                         <LivingPlanetMap
                             width={layout.mapWidth}
                             height={layout.mapHeight}
+                            populations={data.metadata.populations}
                             initialView={initialUrlState.view}
                             onViewChange={(view) => writeUrlState({ view })}
                         />

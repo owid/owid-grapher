@@ -13,6 +13,10 @@ export const TREND_COLORS: Record<TrendClass, string> = {
     increasing: OwidDistinctColors.Teal,
 }
 
-export const MAP_LITTLE_CHANGE_COLOR = GRAY_70
+export const MAP_TREND_COLORS: Record<TrendClass, string> = {
+    declining: "#a33d1e",
+    littleChange: GRAY_70,
+    increasing: TREND_COLORS.increasing,
+}
 
 export const MAX_MAP_ZOOM = 24
