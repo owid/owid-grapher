@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
     DimensionProperty,
+    FacetAxisDomain,
     FacetStrategy,
     GRAPHER_CHART_TYPES,
     ScaleType,
@@ -45,6 +46,9 @@ function makeDrawerState(overrides: Partial<DrawerState> = {}): DrawerState {
         isRelativeMode: false,
         yScaleType: ScaleType.linear,
         xScaleType: ScaleType.linear,
+        zoomToSelection: false,
+        showNoDataArea: false,
+        yAxisFacetDomain: FacetAxisDomain.shared,
         ...overrides,
     }
 }
