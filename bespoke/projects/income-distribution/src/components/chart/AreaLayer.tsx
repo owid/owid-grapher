@@ -20,6 +20,33 @@ export const DIMMED_OPACITY = 0.3
  * handlers. Memoised: its props only change with the model, the size or the
  * hovered entity, so pointer moves don't redraw the paths.
  */
+/** Gradient stops per fade: enough for the curve to look smooth */
+const FADE_STEPS = 12
+/** Where a fade starts, the tail is already this faded */
+const FADE_START_OPACITY = 0.9
+/** Where it ends, and on to the chart's edge, the tail is this faint */
+const FADE_END_OPACITY = 0.2
+
+/**
+ * A fade's gradient stops from `inner` to `outer`: the tail steps down to
+ * FADE_START_OPACITY right at `inner`, then falls fast at first, with the
+ * cube of what's left, (1 - d)³, to FADE_END_OPACITY at `outer`
+ */
+function fadeStops(
+    inner: number,
+    outer: number
+): { x: number; opacity: number }[] {
+    return Array.from({ length: FADE_STEPS + 1 }, (_, i) => {
+        const d = i / FADE_STEPS
+        return {
+            x: inner + d * (outer - inner),
+            opacity:
+                FADE_END_OPACITY +
+                (FADE_START_OPACITY - FADE_END_OPACITY) * (1 - d) ** 3,
+        }
+    })
+}
+
 export const AreaLayer = memo(function AreaLayer({
     series,
     paths,
@@ -45,27 +72,32 @@ export const AreaLayer = memo(function AreaLayer({
 }): React.ReactElement {
     // A long tail fades out towards the edge: the curve is drawn through a
     // mask that goes from opaque at the fade's inner end to clear at its outer
-    // end (see tails.ts)
+    // end (see tails.ts), quickly at first (fadeStops)
     const [x0, x1] = xScale.range()
     const fadeMasks = new Map(
         series.flatMap((s, i) => {
             const { left, right } = s.fades ?? {}
             if (!left && !right) return []
             const stops: { x: number; opacity: number }[] = [
-                { x: x0, opacity: left ? 0 : 1 },
+                { x: x0, opacity: left ? FADE_END_OPACITY : 1 },
+                // A stop at full opacity on the fade's start too, so the
+                // step down happens right there, not across the curve
                 ...(left
                     ? [
-                          { x: xScale(left.from), opacity: 0 },
+                          ...fadeStops(
+                              xScale(left.to),
+                              xScale(left.from)
+                          ).reverse(),
                           { x: xScale(left.to), opacity: 1 },
                       ]
                     : []),
                 ...(right
                     ? [
                           { x: xScale(right.to), opacity: 1 },
-                          { x: xScale(right.from), opacity: 0 },
+                          ...fadeStops(xScale(right.to), xScale(right.from)),
                       ]
                     : []),
-                { x: x1, opacity: right ? 0 : 1 },
+                { x: x1, opacity: right ? FADE_END_OPACITY : 1 },
             ]
             return [[i, { id: `${maskIdBase}-${i}`, stops }]]
         })

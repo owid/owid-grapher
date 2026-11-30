@@ -1,28 +1,23 @@
 /**
- * Long tails of a country's distribution. A few countries' lowest incomes
+ * Stray tails of a country's distribution. Some countries' lowest incomes
  * run far below the rest (income surveys record near-zero and bottom-coded
- * incomes, around $0.28 a day, for the poorest half-percent), which the
- * density estimate draws as a thin sliver trailing off to the chart's edge.
- * Rather than claim precision there, the chart fades such a tail out.
+ * incomes, around $0.28 a day, for the poorest half-percent), and a single
+ * top bin can sit far above it; the density estimate draws these as small
+ * bumps past a gap, trailing off to the chart's edge. Rather than claim
+ * precision there, the chart fades such a tail out.
  */
 
 /**
- * A tail counts as long when the log gap between the 0.5th and 1st
- * percentile (or the 99th and 99.5th) is above this. In a log-normal
- * distribution of typical spread the gap is about 0.2, and across the feed
- * the median is 0.24 with most countries below 0.5; the bottom-coded income
- * surveys sit at 1.4–2.4.
+ * A dip only counts below this share of the curve's peak, so a low point in
+ * the body of the distribution (between two modes, or a wiggle) isn't one
  */
-export const LONG_TAIL_LOG_GAP = 0.8
+export const ALMOST_ZERO_SHARE = 0.005
 
 /**
- * Or when the very end, the 0.1th percentile (or 99.9th), is this far in log
- * terms from the 0.5th (99.5th): the one bin that a smaller bottom-coded
- * group lands in. The end bin is naturally further out (log-normal: about
- * 0.35; the feed's median is 0.6, and regional models sit at 0.8–1.15), so
- * the bar is higher; the income surveys with such a group sit at 1.3–3.7.
+ * The least a fade runs past its dip, in log terms, when the country's
+ * outermost income is closer
  */
-export const EXTREME_TAIL_LOG_GAP = 1.2
+const MIN_FADE_LOG_WIDTH = 0.3
 
 /** Where a fade runs, in int-$/day: fully faded at `from`, fully drawn at `to` */
 export interface TailFade {
@@ -47,33 +42,84 @@ function quantile(avgs: number[], p: number, side: "lower" | "upper"): number {
     return avgs[Math.min(avgs.length - 1, Math.max(0, index))]
 }
 
+/** A country's density curve: its heights at the grid's incomes (ascending) */
+export interface DensityCurve {
+    incomes: number[]
+    y: number[]
+}
+
 /**
- * The fades a country's curve needs, if any: a long left tail fades out
- * between the 2nd and the 0.5th percentile, or, when only its very end is
- * far out, between the 1st and the 0.1th; mirrored on the right
+ * At most this share of the population lies beyond a tail's dip: more, and
+ * what's beyond it is part of the distribution rather than a stray tail
  */
-export function tailFades(avgs: number[]): TailFades {
+export const MAX_TAIL_POPULATION_SHARE = 0.02
+
+/**
+ * The fades a country's curve needs, if any. Going out from the median on
+ * either side, a tail starts at the curve's first local minimum that's
+ * almost zero (see tailDips); when only a small share of the population
+ * lies beyond it, the tail fades from there out to the country's outermost
+ * income.
+ */
+export function tailFades(avgs: number[], curve: DensityCurve): TailFades {
     if (avgs.length < 1000) return {}
+    const dips = tailDips(curve, quantile(avgs, 0.5, "upper"))
     const fades: TailFades = {}
-    const left = tailFade(
-        [0.001, 0.005, 0.01, 0.02].map((p) => quantile(avgs, p, "lower"))
-    )
-    if (left) fades.left = left
-    const right = tailFade(
-        [0.999, 0.995, 0.99, 0.98].map((p) => quantile(avgs, p, "upper"))
-    )
-    if (right) fades.right = right
+    if (dips.left !== undefined) {
+        const dip = dips.left
+        const share = avgs.filter((avg) => avg < dip).length / avgs.length
+        if (share <= MAX_TAIL_POPULATION_SHARE)
+            fades.left = {
+                from: Math.min(avgs[0], dip * Math.exp(-MIN_FADE_LOG_WIDTH)),
+                to: dip,
+            }
+    }
+    if (dips.right !== undefined) {
+        const dip = dips.right
+        const share = avgs.filter((avg) => avg > dip).length / avgs.length
+        if (share <= MAX_TAIL_POPULATION_SHARE)
+            fades.right = {
+                from: Math.max(
+                    avgs[avgs.length - 1],
+                    dip * Math.exp(MIN_FADE_LOG_WIDTH)
+                ),
+                to: dip,
+            }
+    }
     return fades
 }
 
 /**
- * One side's fade from its four quantiles, outermost first: the 0.1th,
- * 0.5th, 1st and 2nd percentile on the left (the mirror on the right)
+ * Going out from the median on either side, the income at the first local
+ * minimum that's almost zero: where the curve stops falling and the tail's
+ * first bump begins. A flat bottom counts too (a clean gap, where the curve
+ * sits at zero), from where the curve first reaches it.
  */
-function tailFade([end, p05, p1, p2]: number[]): TailFade | undefined {
-    const gap = (inner: number, outer: number): number =>
-        outer > 0 && inner > 0 ? Math.abs(Math.log(inner / outer)) : 0
-    if (gap(p1, p05) > LONG_TAIL_LOG_GAP) return { from: p05, to: p2 }
-    if (gap(p05, end) > EXTREME_TAIL_LOG_GAP) return { from: end, to: p1 }
-    return undefined
+export function tailDips(
+    { incomes, y }: DensityCurve,
+    median: number
+): { left?: number; right?: number } {
+    const peak = Math.max(...y)
+    if (!(peak > 0)) return {}
+    const start = incomes.findIndex((income) => income >= median)
+    if (start < 0) return {}
+    const dipFrom = (step: 1 | -1): number | undefined => {
+        const inRange = (i: number): boolean => i >= 0 && i < y.length
+        for (let i = start + step; inRange(i + step); i += step) {
+            if (!(y[i] < y[i - step]) || y[i] >= ALMOST_ZERO_SHARE * peak)
+                continue
+            // A local minimum, or the start of a flat bottom (a clean gap,
+            // where the curve sits at zero) that it rises out of further out
+            let j = i + step
+            while (inRange(j) && y[j] === y[i]) j += step
+            if (inRange(j) && y[j] > y[i]) return incomes[i]
+        }
+        return undefined
+    }
+    const dips: { left?: number; right?: number } = {}
+    const left = dipFrom(-1)
+    if (left !== undefined) dips.left = left
+    const right = dipFrom(1)
+    if (right !== undefined) dips.right = right
+    return dips
 }

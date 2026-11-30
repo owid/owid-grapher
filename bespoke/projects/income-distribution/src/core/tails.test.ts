@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { tailFades } from "./tails.js"
+import { DENSITY_GRID, estimateLogDensity } from "./density.js"
+import { MAX_TAIL_POPULATION_SHARE, tailDips, tailFades } from "./tails.js"
 
 /** 1000 ascending bin means of a log-normal-ish spread: no long tails */
 function regularAvgs(): number[] {
@@ -45,49 +46,67 @@ function inverseNormal(p: number): number {
     )
 }
 
-describe(tailFades, () => {
-    it("finds no long tails in a regular distribution", () => {
-        expect(tailFades(regularAvgs())).toEqual({})
+/** The chart's density curve for these bin means */
+function curveOf(avgs: number[]): { incomes: number[]; y: number[] } {
+    return { incomes: DENSITY_GRID.incomes, y: estimateLogDensity(avgs) }
+}
+
+describe(tailDips, () => {
+    const incomes = [1, 2, 3, 4, 5, 6, 7]
+
+    it("finds the first almost-zero local minimum on either side of the median", () => {
+        const y = [0.3, 0.02, 1, 10, 1, 0.02, 0.4]
+        expect(tailDips({ incomes, y }, 4)).toEqual({ left: 2, right: 6 })
     })
 
-    it("fades a left tail of bottom-coded incomes, from the 0.5th to the 2nd percentile", () => {
+    it("skips a low point in the body of the distribution", () => {
+        // A valley between two modes, at 20% of the peak
+        const y = [0.3, 0.02, 2, 10, 2, 8, 0]
+        expect(tailDips({ incomes, y }, 4)).toEqual({ left: 2 })
+    })
+
+    it("finds nothing on a curve that falls all the way out", () => {
+        const y = [0, 0.5, 3, 10, 3, 0.5, 0]
+        expect(tailDips({ incomes, y }, 4)).toEqual({})
+    })
+})
+
+describe(tailFades, () => {
+    it("finds no tails in a regular distribution", () => {
+        const avgs = regularAvgs()
+        expect(tailFades(avgs, curveOf(avgs))).toEqual({})
+    })
+
+    it("fades a left tail of bottom-coded incomes from the gap before it", () => {
         // As in an income survey: the poorest half-percent at $0.28 a day
         const avgs = regularAvgs()
         for (let i = 0; i < 5; i++) avgs[i] = 0.28
-        const fades = tailFades(avgs)
+        const fades = tailFades(avgs, curveOf(avgs))
         expect(fades.right).toBeUndefined()
-        expect(fades.left).toEqual({ from: 0.28, to: avgs[19] })
+        // Fully drawn down to the gap, faded out to the bottom-coded incomes
+        expect(fades.left!.to).toBeGreaterThan(0.28)
+        expect(fades.left!.to).toBeLessThan(avgs[5])
+        expect(fades.left!.from).toBeLessThanOrEqual(0.28)
     })
 
-    it("fades from the 0.1th to the 1st percentile when only the very end is far out", () => {
-        // A smaller near-zero group: just the poorest tenth of a percent (this
-        // synthetic distribution's 0.5th percentile is at $0.80, so the end
-        // has to sit well below the $0.28 real bottom-codes land at)
-        const avgs = regularAvgs()
-        avgs[0] = 0.1
-        const fades = tailFades(avgs)
-        expect(fades.right).toBeUndefined()
-        expect(fades.left).toEqual({ from: 0.1, to: avgs[9] })
-    })
-
-    it("mirrors that at the top end", () => {
+    it("fades a single top bin far out at the right", () => {
         const avgs = regularAvgs()
         avgs[999] = avgs[998] * 10
-        expect(tailFades(avgs).right).toEqual({
-            from: avgs[999],
-            to: avgs[990],
-        })
+        const fades = tailFades(avgs, curveOf(avgs))
+        expect(fades.left).toBeUndefined()
+        expect(fades.right!.to).toBeGreaterThan(avgs[998])
+        expect(fades.right!.to).toBeLessThan(avgs[999])
+        expect(fades.right!.from).toBeGreaterThanOrEqual(avgs[999])
     })
 
-    it("fades a long right tail the same way", () => {
+    it("leaves a tail alone that holds more than a small share of the population", () => {
         const avgs = regularAvgs()
-        for (let i = 995; i < 1000; i++) avgs[i] = avgs[994] * 5
-        const fades = tailFades(avgs)
-        expect(fades.left).toBeUndefined()
-        expect(fades.right).toEqual({ from: avgs[995], to: avgs[980] })
+        const count = Math.ceil((MAX_TAIL_POPULATION_SHARE + 0.01) * 1000)
+        for (let i = 0; i < count; i++) avgs[i] = 0.28
+        expect(tailFades(avgs, curveOf(avgs)).left).toBeUndefined()
     })
 
     it("ignores distributions too coarse to have tails", () => {
-        expect(tailFades([1, 2, 3])).toEqual({})
+        expect(tailFades([1, 2, 3], curveOf([1, 2, 3]))).toEqual({})
     })
 })

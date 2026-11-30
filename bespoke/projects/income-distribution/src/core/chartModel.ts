@@ -131,14 +131,18 @@ function buildCountries(
 
     const series = names.map((name): ChartSeries => {
         const country = year.byName.get(name)!
+        const y1 = estimateLogDensity(country.avgs)
         return {
             key: name,
             region: country.region,
             color: colors.get(name)!,
             y0: zeros,
             // Per capita, so countries of any size are comparable
-            y1: estimateLogDensity(country.avgs),
-            fades: tailFades(country.avgs),
+            y1,
+            fades: tailFades(country.avgs, {
+                incomes: DENSITY_GRID.incomes,
+                y: y1,
+            }),
         }
     })
 
