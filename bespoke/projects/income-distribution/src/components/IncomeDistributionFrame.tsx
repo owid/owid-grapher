@@ -137,10 +137,6 @@ export function IncomeDistributionFrame({
     // stack (unless a walkthrough outlines it in its own colour), so it gets
     // a legend entry; with a poverty line, every view lists World's share
     const drawsWorldLine = view === "global" && !presentation?.outlineTotal
-    // The top of the stack, which the World line follows
-    const worldLine = drawsWorldLine
-        ? model.series[model.series.length - 1]?.y1
-        : undefined
     const legendEntries = useMemo<LegendEntry[]>(
         () =>
             povertyLine !== null || drawsWorldLine
@@ -280,7 +276,7 @@ export function IncomeDistributionFrame({
                         {showInlineLegend && (
                             <IncomeDistributionLegend
                                 entries={shownLegendEntries}
-                                worldLine={worldLine}
+                                hasWorldLine={drawsWorldLine}
                                 hoveredEntity={hoveredEntity}
                                 onHoverEntity={setHoveredEntity}
                                 sharesBelowLine={sharesBelowLine}
@@ -334,7 +330,7 @@ export function IncomeDistributionFrame({
                                     <IncomeDistributionLegend
                                         layout="overlay"
                                         entries={shownLegendEntries}
-                                        worldLine={worldLine}
+                                        hasWorldLine={drawsWorldLine}
                                         hoveredEntity={hoveredEntity}
                                         onHoverEntity={setHoveredEntity}
                                         sharesBelowLine={sharesBelowLine}

@@ -19,6 +19,13 @@
     gap: 5px;
 }
 
+// The row of swatches sets World apart with a line before it instead
+.income-distribution-legend--swatches
+    .income-distribution-legend__entry--separated {
+    padding-left: 12px;
+    border-left: 1px solid $blue-20;
+}
+
 .income-distribution-legend__entry {
     transition: opacity 150ms;
 }
@@ -38,12 +45,11 @@
     border-radius: 2px;
 }
 
-// After World's name, where the chart draws it as a line along the top of
-// the stack
-.income-distribution-legend__line-icon {
-    display: inline-block;
-    margin-left: 6px;
-    vertical-align: -1px;
+// World's square where the chart draws it as a line along the top of the
+// stack: hollow, an outline of the whole (the colour comes inline)
+.income-distribution-legend__swatch--outline {
+    box-sizing: border-box;
+    border: 2px solid;
 }
 
 .income-distribution-legend__header {
@@ -283,6 +289,14 @@
     grid-template-columns: subgrid;
     align-items: center;
     padding: 2px 0;
+}
+
+// World, below the regions it adds up, with a line between
+.income-distribution-legend--overlay
+    .income-distribution-legend__entry--separated {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid $blue-20;
 }
 
 .income-distribution-legend__mark {
