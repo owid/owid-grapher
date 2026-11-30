@@ -32,6 +32,7 @@ export function WorldMap({
             <g
                 transform={`matrix(${scale},0,0,${scale},${translateX},${translateY})`}
             >
+                <path className="world-map__sphere" d={layout.spherePath} />
                 {countryPaths}
             </g>
         </svg>

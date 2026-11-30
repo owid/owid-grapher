@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
+import { geoPath } from "d3-geo"
 import { zoom } from "d3-zoom"
-import { Bounds } from "@ourworldindata/utils"
 import { MAP_PROJECTIONS } from "@ourworldindata/grapher/src/mapCharts/MapProjections.js"
 import {
     IDENTITY_ZOOM_TRANSFORM,
@@ -28,49 +28,67 @@ function projectNairobi(layout: WorldMapLayout): [number, number] {
 }
 
 describe(fitWorldMap, () => {
-    function projectedCountryEdges(layout: WorldMapLayout): {
+    const PADDING_PX = 10
+    const CENTRING_OFFSET_PX = 1 + 1e-6
+
+    function projectedSphereBox(layout: WorldMapLayout): {
         left: number
         top: number
         right: number
         bottom: number
     } {
-        const countryBounds = Bounds.merge(
-            layout.features
-                .filter((feature) => feature.id !== "Antarctica")
-                .map((feature) => feature.projBounds)
-        )
+        const [[west, north], [east, south]] = geoPath(
+            MAP_PROJECTIONS.World
+        ).bounds({ type: "Sphere" })
         const { scale, translateX, translateY } = layout.transform
         return {
-            left: countryBounds.left * scale + translateX,
-            top: countryBounds.top * scale + translateY,
-            right: countryBounds.right * scale + translateX,
-            bottom: countryBounds.bottom * scale + translateY,
+            left: west * scale + translateX,
+            top: north * scale + translateY,
+            right: east * scale + translateX,
+            bottom: south * scale + translateY,
         }
     }
 
-    it("fills a container at Grapher's World aspect ratio, cropping only the far west", () => {
-        const width = 800
-        const height = width / WORLD_MAP_ASPECT_RATIO
+    it("pads the limiting height and centres horizontally in a wide container", () => {
+        const width = 940
+        const height = 262
+        const globeHeight = height - 2 * PADDING_PX
+        const globeWidth = globeHeight * WORLD_MAP_ASPECT_RATIO
 
-        const edges = projectedCountryEdges(fitWorldMap(width, height))
+        const box = projectedSphereBox(fitWorldMap(width, height))
 
-        expect(edges.left).toBeLessThan(-0.05 * width)
-        expect(edges.right).toBeGreaterThan(width - 2)
-        expect(edges.right).toBeLessThanOrEqual(width)
-        expect(edges.top).toBeGreaterThanOrEqual(0)
-        expect(edges.top).toBeLessThan(0.01 * height)
-        expect(edges.bottom).toBeLessThanOrEqual(height)
-        expect(edges.bottom).toBeGreaterThan(0.99 * height)
+        expect(box.bottom - box.top).toBeCloseTo(globeHeight, 6)
+        expect(box.right - box.left).toBeCloseTo(globeWidth, 6)
+        expect(Math.abs(box.top - PADDING_PX)).toBeLessThanOrEqual(
+            CENTRING_OFFSET_PX
+        )
+        expect(Math.abs(height - box.bottom - PADDING_PX)).toBeLessThanOrEqual(
+            CENTRING_OFFSET_PX
+        )
+        expect(
+            Math.abs((box.left + box.right) / 2 - width / 2)
+        ).toBeLessThanOrEqual(CENTRING_OFFSET_PX)
     })
 
-    it("centres the world vertically in a container taller than the map", () => {
-        const edges = projectedCountryEdges(fitWorldMap(400, 400))
+    it("pads the limiting width and centres vertically in a tall container", () => {
+        const width = 436
+        const height = 540
+        const globeWidth = width - 2 * PADDING_PX
+        const globeHeight = globeWidth / WORLD_MAP_ASPECT_RATIO
 
-        expect(edges.right).toBeGreaterThan(398)
-        expect(edges.top).toBeGreaterThan(50)
-        expect(Math.abs(edges.top - (400 - edges.bottom))).toBeLessThanOrEqual(
-            2
+        const box = projectedSphereBox(fitWorldMap(width, height))
+
+        expect(box.right - box.left).toBeCloseTo(globeWidth, 6)
+        expect(box.bottom - box.top).toBeCloseTo(globeHeight, 6)
+        expect(Math.abs(box.left - PADDING_PX)).toBeLessThanOrEqual(
+            CENTRING_OFFSET_PX
         )
+        expect(Math.abs(width - box.right - PADDING_PX)).toBeLessThanOrEqual(
+            CENTRING_OFFSET_PX
+        )
+        expect(
+            Math.abs((box.top + box.bottom) / 2 - height / 2)
+        ).toBeLessThanOrEqual(CENTRING_OFFSET_PX)
     })
 
     it("draws Antarctica", () => {
@@ -122,29 +140,46 @@ describe(zoomWorldMapLayout, () => {
 })
 
 describe(rescaleZoomTransform, () => {
-    it("keeps a point at the same fraction of a container resized at the same aspect ratio", () => {
-        const wideLayout = fitWorldMap(800, 800 / WORLD_MAP_ASPECT_RATIO)
-        const narrowLayout = fitWorldMap(400, 400 / WORLD_MAP_ASPECT_RATIO)
-        const zoomTransform = { scale: 4, x: -1200, y: -500 }
+    function centerOn(
+        layout: WorldMapLayout,
+        point: [number, number],
+        scale: number
+    ): { scale: number; x: number; y: number } {
+        return {
+            scale,
+            x: layout.width / 2 - scale * point[0],
+            y: layout.height / 2 - scale * point[1],
+        }
+    }
 
-        const rescaled = rescaleZoomTransform(
-            zoomTransform,
-            wideLayout,
-            narrowLayout
-        )
+    it.each([
+        { resize: "at the same aspect ratio", width: 400, height: 220 },
+        { resize: "to a different aspect ratio", width: 600, height: 300 },
+    ])(
+        "keeps the point at the center in the center when resized $resize",
+        ({ width, height }) => {
+            const previousLayout = fitWorldMap(800, 440)
+            const nextLayout = fitWorldMap(width, height)
+            const zoomTransform = centerOn(
+                previousLayout,
+                projectNairobi(previousLayout),
+                4
+            )
 
-        expect(rescaled.scale).toBe(4)
-        const [wideX, wideY] = projectNairobi(
-            zoomWorldMapLayout(wideLayout, zoomTransform)
-        )
-        const [narrowX, narrowY] = projectNairobi(
-            zoomWorldMapLayout(narrowLayout, rescaled)
-        )
-        expect(narrowX / 400).toBeCloseTo(wideX / 800)
-        expect(narrowY / narrowLayout.height).toBeCloseTo(
-            wideY / wideLayout.height
-        )
-    })
+            const rescaled = rescaleZoomTransform(
+                zoomTransform,
+                previousLayout,
+                nextLayout
+            )
+
+            expect(rescaled.scale).toBe(4)
+            const [x, y] = projectNairobi(
+                zoomWorldMapLayout(nextLayout, rescaled)
+            )
+            expect(x).toBeCloseTo(width / 2, 6)
+            expect(y).toBeCloseTo(height / 2, 6)
+        }
+    )
 })
 
 describe(zoomTransformForGeoBounds, () => {

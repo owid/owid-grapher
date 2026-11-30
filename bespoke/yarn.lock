@@ -455,6 +455,7 @@ __metadata:
     "@ourworldindata/types": "link:../../packages/@ourworldindata/types"
     "@ourworldindata/utils": "link:../../packages/@ourworldindata/utils"
     "@types/d3-ease": "npm:^3.0.2"
+    "@types/d3-geo": "npm:^3.1.1"
     "@types/d3-interpolate": "npm:^3.0.4"
     "@types/d3-sankey": "npm:^0.12.5"
     "@types/d3-selection": "npm:^3.0.11"
@@ -464,6 +465,7 @@ __metadata:
     "@visx/responsive": "npm:^4.0.0"
     clsx: "npm:^2.1.1"
     d3-ease: "npm:^3.0.1"
+    d3-geo: "npm:^3.1.1"
     d3-interpolate: "npm:^3.0.1"
     d3-sankey: "npm:^0.12.3"
     d3-selection: "npm:^3.0.0"
@@ -1348,6 +1350,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/d3-geo@npm:^3.1.1":
+  version: 3.1.1
+  resolution: "@types/d3-geo@npm:3.1.1"
+  dependencies:
+    "@types/geojson": "npm:*"
+  checksum: 10/9543f4928f9289120e03e19c9057386eaa63078bf24b2712d2537438cd2f139f291b477e3055ebf6735b8ac392e8de5f5e59e523bfcaf02ca629d41231928adc
+  languageName: node
+  linkType: hard
+
 "@types/d3-hierarchy@npm:^3.1.7":
   version: 3.1.7
   resolution: "@types/d3-hierarchy@npm:3.1.7"
@@ -2076,6 +2087,15 @@ __metadata:
   dependencies:
     d3-array: "npm:2.5.0 - 3"
   checksum: 10/d214c2951c327501699b49f73fcbf417284468f41b31cd8f34c1975137a2544e4bb8080f35fa216659dba91c60f35b7bc857cd6b8297cf4f0fd37343269d9f8a
+  languageName: node
+  linkType: hard
+
+"d3-geo@npm:^3.1.1":
+  version: 3.1.2
+  resolution: "d3-geo@npm:3.1.2"
+  dependencies:
+    d3-array: "npm:2.5.0 - 3"
+  checksum: 10/843db3011666caafdc859c515db699b6d8190d450b89aa4d7dff0bdf159ccc7940b2a4fbba8d97475c404a123d79e5516ab219bfe024710c9177c567387f9cc5
   languageName: node
   linkType: hard
 

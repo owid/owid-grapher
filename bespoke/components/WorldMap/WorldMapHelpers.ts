@@ -1,24 +1,20 @@
-import { MapRegionName } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
-import {
-    getGeoFeaturesForMap,
-    getGeoFeaturesForWorldMapWithAntarctica,
-} from "@ourworldindata/grapher/src/mapCharts/GeoFeatures.js"
+import { getGeoFeaturesForWorldMapWithAntarctica } from "@ourworldindata/grapher/src/mapCharts/GeoFeatures.js"
 import { MAP_PROJECTIONS } from "@ourworldindata/grapher/src/mapCharts/MapProjections.js"
 import {
-    MAP_VIEWPORTS,
     MapRenderFeature,
+    MapViewport,
     MapViewportTransform,
 } from "@ourworldindata/grapher/src/mapCharts/MapChartConstants.js"
 import { fitMapViewportToBounds } from "@ourworldindata/grapher/src/mapCharts/MapHelpers.js"
+import { geoPath } from "d3-geo"
 import { interpolateZoom } from "d3-interpolate"
-
-export const WORLD_MAP_ASPECT_RATIO = MAP_VIEWPORTS.World.ratio
 
 export interface WorldMapLayout {
     width: number
     height: number
     features: MapRenderFeature[]
+    spherePath: string
     transform: MapViewportTransform
     projectToContainer: (
         longitude: number,
@@ -47,17 +43,38 @@ const WHEEL_NOTCH_MIN_DELTA_PX = 50
 
 const WORLD_FEATURES = getGeoFeaturesForWorldMapWithAntarctica()
 
-const WORLD_MAP_BOUNDS = Bounds.merge(
-    getGeoFeaturesForMap(MapRegionName.World).map(
-        (feature) => feature.projBounds
-    )
+const WORLD_SPHERE_PATH =
+    geoPath(MAP_PROJECTIONS.World)({ type: "Sphere" }) ?? ""
+
+const [[SPHERE_LEFT, SPHERE_TOP], [SPHERE_RIGHT, SPHERE_BOTTOM]] = geoPath(
+    MAP_PROJECTIONS.World
+).bounds({ type: "Sphere" })
+
+const WORLD_SPHERE_BOUNDS = new Bounds(
+    SPHERE_LEFT,
+    SPHERE_TOP,
+    SPHERE_RIGHT - SPHERE_LEFT,
+    SPHERE_BOTTOM - SPHERE_TOP
 )
+
+export const WORLD_MAP_ASPECT_RATIO =
+    WORLD_SPHERE_BOUNDS.width / WORLD_SPHERE_BOUNDS.height
+
+const WHOLE_SPHERE_VIEWPORT: MapViewport = {
+    x: 0.5,
+    y: 0.5,
+    width: 1,
+    height: 1,
+    ratio: WORLD_MAP_ASPECT_RATIO,
+}
+
+const GLOBE_PADDING_PX = 10
 
 export function fitWorldMap(width: number, height: number): WorldMapLayout {
     const transform = fitMapViewportToBounds({
-        bounds: new Bounds(0, 0, width, height),
-        mapBounds: WORLD_MAP_BOUNDS,
-        viewport: MAP_VIEWPORTS.World,
+        bounds: new Bounds(0, 0, width, height).pad(GLOBE_PADDING_PX),
+        mapBounds: WORLD_SPHERE_BOUNDS,
+        viewport: WHOLE_SPHERE_VIEWPORT,
     })
     return buildWorldMapLayout(width, height, transform)
 }
@@ -85,8 +102,14 @@ export function rescaleZoomTransform(
     const { scale, x, y } = zoomTransform
     return {
         scale,
-        x: ratio * (scale * previous.translateX + x) - scale * next.translateX,
-        y: ratio * (scale * previous.translateY + y) - scale * next.translateY,
+        x:
+            nextFittedLayout.width / 2 -
+            ratio * (previousFittedLayout.width / 2 - x) +
+            scale * (ratio * previous.translateX - next.translateX),
+        y:
+            nextFittedLayout.height / 2 -
+            ratio * (previousFittedLayout.height / 2 - y) +
+            scale * (ratio * previous.translateY - next.translateY),
     }
 }
 
@@ -289,6 +312,7 @@ function buildWorldMapLayout(
         width,
         height,
         features: WORLD_FEATURES,
+        spherePath: WORLD_SPHERE_PATH,
         transform,
         projectToContainer,
     }
