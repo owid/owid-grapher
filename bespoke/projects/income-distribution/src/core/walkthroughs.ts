@@ -45,7 +45,11 @@ export type SlideChartField = keyof SlideChartState
  * reader's own chart, not only the slide: the fields it sets are released
  * from the slide (see resolveSlideChartState).
  */
-export type SlideControl = "view" | "measuredIn" | "editCountries"
+export type SlideControl =
+    | "view"
+    | "measuredIn"
+    | "povertyLine"
+    | "editCountries"
 
 /**
  * Text with `**bold**`, `*italic*` and `[[Entity]]` markers (see
@@ -175,6 +179,8 @@ export const WALKTHROUGHS: Walkthrough[] = [
                     povertyLine: EXAMPLE_POVERTY_LINE,
                     ...MONTHLY_INT_DOLLARS,
                 },
+                // Changes the line on this slide only, as dragging it does
+                control: "povertyLine",
                 legend: "auto",
                 // Under the line's label, so it moves with the line
                 emphasis: {

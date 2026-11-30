@@ -209,20 +209,10 @@ export function IncomeDistributionControls({
                 setTimeInterval={setTimeInterval}
                 isNarrow={isNarrow}
             />
-            <LabeledControl
-                label="Poverty line"
-                className={cx(
-                    "income-distribution-controls__switcher",
-                    "income-distribution-controls__poverty-line"
-                )}
-            >
-                <Switcher
-                    items={POVERTY_LINE_ITEMS}
-                    selectedKey={povertyLineMode}
-                    onChange={setPovertyLineMode}
-                    ariaLabel="Poverty line"
-                />
-            </LabeledControl>
+            <PovertyLineControl
+                povertyLineMode={povertyLineMode}
+                setPovertyLineMode={setPovertyLineMode}
+            />
         </>
     )
 
@@ -237,6 +227,35 @@ export function IncomeDistributionControls({
         <Controls className="income-distribution-controls">
             <ControlsRow>{controls}</ControlsRow>
         </Controls>
+    )
+}
+
+/** The poverty line switcher, Off | International Poverty Line | Custom, with its label */
+export function PovertyLineControl({
+    povertyLineMode,
+    setPovertyLineMode,
+    hideLabel = false,
+}: Pick<
+    IncomeDistributionControlsProps,
+    "povertyLineMode" | "setPovertyLineMode"
+> & { hideLabel?: boolean }): React.ReactElement {
+    const className = cx(
+        "income-distribution-controls__switcher",
+        "income-distribution-controls__poverty-line"
+    )
+    const switcher = (
+        <Switcher
+            items={POVERTY_LINE_ITEMS}
+            selectedKey={povertyLineMode}
+            onChange={setPovertyLineMode}
+            ariaLabel="Poverty line"
+        />
+    )
+    if (hideLabel) return <div className={className}>{switcher}</div>
+    return (
+        <LabeledControl label="Poverty line" className={className}>
+            {switcher}
+        </LabeledControl>
     )
 }
 

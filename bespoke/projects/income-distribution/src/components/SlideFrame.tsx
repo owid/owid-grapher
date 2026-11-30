@@ -19,6 +19,7 @@ import type { ChartAnnotation } from "../core/presentation.js"
 import { welfareTypeLookup } from "../core/welfareType.js"
 import {
     MeasuredInControl,
+    PovertyLineControl,
     ViewControl,
     type IncomeDistributionControlsProps,
 } from "./IncomeDistributionControls.js"
@@ -99,6 +100,10 @@ export function SlideFrame({
             return <MeasuredInControl {...controlsProps} hideLabel />
         if (someSlide.control === "view")
             return <ViewControl {...controlsProps} hideLabel={isNarrow} />
+        if (someSlide.control === "povertyLine")
+            return (
+                <PovertyLineControl {...controlsProps} hideLabel={isNarrow} />
+            )
         // Narrow charts have no legend to put the link in
         if (someSlide.control === "editCountries" && isNarrow)
             return (
