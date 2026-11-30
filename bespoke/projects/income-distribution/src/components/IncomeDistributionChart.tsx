@@ -351,6 +351,23 @@ function IncomeDistributionChartContent({
                 pointer !== null &&
                 povertyLine === null))
 
+    // Compare-countries view: every country whose area the pointer is
+    // inside, as overlapping areas are all under it at once
+    const countriesAtPointer = useMemo((): string[] => {
+        if (isStacked || !pointer) return []
+        const { x, y } = pointer.position
+        const xs = incomes.map((income) => xScale(income))
+        const i = xs.findIndex((px) => px >= x)
+        if (i <= 0 || y > plotBottom) return []
+        const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+        return model.series
+            .filter((s) => {
+                const top = yScale(s.y1[i - 1] + t * (s.y1[i] - s.y1[i - 1]))
+                return y >= top
+            })
+            .map((s) => s.key)
+    }, [isStacked, pointer, incomes, xScale, yScale, plotBottom, model.series])
+
     // A region (hovered in the legend or on the plot) is the target
     const isWorldDimmed =
         hoveredEntity !== null && hoveredEntity !== WORLD_ENTITY_NAME
@@ -359,6 +376,8 @@ function IncomeDistributionChartContent({
     // region; none, so every area dims, when World is the target
     const highlightedKeys = useMemo(() => {
         if (isWorldTarget) return new Set<string>()
+        // Every country the tooltip lists
+        if (countriesAtPointer.length > 0) return new Set(countriesAtPointer)
         if (hoveredEntity === null) return undefined
         const keys = new Set(
             model.series
@@ -370,7 +389,7 @@ function IncomeDistributionChartContent({
                 .map((series) => series.key)
         )
         return keys.size > 0 ? keys : undefined
-    }, [model.series, hoveredEntity, isWorldTarget])
+    }, [model.series, hoveredEntity, isWorldTarget, countriesAtPointer])
 
     const handlePointerMove = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
@@ -430,11 +449,28 @@ function IncomeDistributionChartContent({
         [width, height]
     )
 
-    const tooltipEntity = hoveredEntity ?? WORLD_ENTITY_NAME
-    const tooltipColor =
-        tooltipEntity === WORLD_ENTITY_NAME
-            ? WORLD_COLOR
-            : seriesColors.get(tooltipEntity)
+    // The tooltip's entities: World or a region hovered in the legend
+    // (global view), or the countries under the pointer
+    const tooltipEntities = useMemo(() => {
+        if (isStacked) {
+            const key = hoveredEntity ?? WORLD_ENTITY_NAME
+            return [
+                {
+                    key,
+                    color:
+                        key === WORLD_ENTITY_NAME
+                            ? WORLD_COLOR
+                            : seriesColors.get(key),
+                },
+            ]
+        }
+        // Right on an outline the geometry may miss the hovered area
+        const keys =
+            countriesAtPointer.length > 0 || hoveredEntity === null
+                ? countriesAtPointer
+                : [hoveredEntity]
+        return keys.map((key) => ({ key, color: seriesColors.get(key) }))
+    }, [isStacked, hoveredEntity, countriesAtPointer, seriesColors])
 
     const noun = timeIntervalNoun(timeInterval)
     const ariaLabel = isStacked
@@ -693,22 +729,19 @@ function IncomeDistributionChartContent({
             {/* With a line set, its figure is fixed by the line and the
                 legend already shows it. In the compare-countries view off
                 any country, there's no figure that matches what's drawn */}
-            {pointer &&
-                povertyLine === null &&
-                (isStacked || hoveredEntity !== null) && (
-                    <IncomeDistributionTooltip
-                        position={pointer.position}
-                        containerBounds={containerBounds}
-                        isPinned={isPinned}
-                        line={pointer.income}
-                        hoveredEntity={hoveredEntity}
-                        yearData={yearData}
-                        year={year}
-                        currency={currency}
-                        timeInterval={timeInterval}
-                        color={tooltipColor}
-                    />
-                )}
+            {pointer && povertyLine === null && tooltipEntities.length > 0 && (
+                <IncomeDistributionTooltip
+                    position={pointer.position}
+                    containerBounds={containerBounds}
+                    isPinned={isPinned}
+                    line={pointer.income}
+                    entities={tooltipEntities}
+                    yearData={yearData}
+                    year={year}
+                    currency={currency}
+                    timeInterval={timeInterval}
+                />
+            )}
 
             {placedAnnotations.map(({ key, content, style }) => (
                 <div
