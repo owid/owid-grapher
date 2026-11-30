@@ -176,16 +176,37 @@ const engineInfo = (
 })
 
 /**
+ * When a reranked row counts as a match. The vector half always returns its
+ * whole pool, however unrelated, so without a cutoff no search would come
+ * back empty. The rerank model scores most rows near 1 (relevant) or near 0,
+ * but a query whose words the results can't fully answer scores everything
+ * low ("gdp france": 0.01–0.03, since charts cover every country), so rows
+ * are cut relative to the best one, and a search matches nothing only when
+ * even its best row scores near zero ("asdfghjk": 0.000).
+ */
+const MIN_TOP_RERANK_SCORE = 0.01
+const MIN_RERANK_SCORE_OF_TOP = 0.1
+
+function relevantRows(rows: Row[]): Row[] {
+    // The best score, not the first row's, since `popw` re-sorts the rows
+    const top = Math.max(0, ...rows.map((row) => Number(row.$dist ?? 0)))
+    if (top < MIN_TOP_RERANK_SCORE) return []
+    return rows.filter(
+        (row) => Number(row.$dist ?? 0) >= top * MIN_RERANK_SCORE_OF_TOP
+    )
+}
+
+/**
  * The ranked rows of a search with a query, cached for a while: its later
  * pages, and the topic recommendations voted by the same chart search, reuse
  * them instead of paying for the rerank again
  */
-function rankedRows(
+async function rankedRows(
     request: TurbopufferRequest,
     index: TurbopufferIndex,
     params: TurbopufferQuery
 ): Promise<TurbopufferResult> {
-    return cachedJson(
+    const result = await cachedJson(
         request.cache.origin,
         JSON.stringify({
             namespace: index.namespace,
@@ -196,6 +217,10 @@ function rankedRows(
         () => queryTurbopuffer(request.apiKey, index, params, request.region),
         request.cache.waitUntil
     )
+    // Only T4 scores rows by relevance; the other arms' scores aren't comparable
+    return params.arm === "T4"
+        ? { ...result, rows: relevantRows(result.rows) }
+        : result
 }
 
 /** The charts index query for a search state, shared by charts and topic recommendations */
@@ -263,7 +288,7 @@ async function searchIndex(
     return {
         result,
         rows: result.rows.slice(offset, offset + length),
-        nbHits: Math.min(total, MAX_BROWSED_RESULTS),
+        nbHits: total,
     }
 }
 
@@ -308,7 +333,8 @@ export async function searchChartsTurbopuffer(
         results,
         nbHits,
         page,
-        nbPages: Math.ceil(nbHits / hitsPerPage),
+        // Browsing pages no further than the 1000th result
+        nbPages: Math.ceil(Math.min(nbHits, MAX_BROWSED_RESULTS) / hitsPerPage),
         hitsPerPage,
         engine: engineInfo(request, params, result),
     }

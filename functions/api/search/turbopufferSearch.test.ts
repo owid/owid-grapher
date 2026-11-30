@@ -255,6 +255,24 @@ describe("/api/search on turbopuffer", () => {
             expect(json).toMatchObject({ nbHits: 2, nbPages: 2, page: 1 })
         })
 
+        it("keeps the rows the rerank model scores near the best, and none when even the best is unrelated", async () => {
+            rows = [lifeExpectancy, { ...covidDeaths, $dist: 0.05 }]
+            const json = await searchJson("q=life")
+            expect(json.results.map((hit) => hit.slug)).toEqual([
+                "life-expectancy",
+            ])
+            expect(json.nbHits).toBe(1)
+
+            // The vector half returns its pool even for gibberish
+            rows = [
+                { ...lifeExpectancy, $dist: 0.004 },
+                { ...covidDeaths, $dist: 0.001 },
+            ]
+            const gibberish = await searchJson("q=asdfghjk")
+            expect(gibberish.results).toEqual([])
+            expect(gibberish.nbHits).toBe(0)
+        })
+
         it("browses without a query by popularity, counting every chart except featured-metric copies", async () => {
             count = 12_000
             const json = await searchJson("topics=Health&page=2&hitsPerPage=20")
@@ -266,13 +284,14 @@ describe("/api/search on turbopuffer", () => {
             expect(JSON.stringify(counting.filters)).toContain(
                 '["isFM","Eq",false]'
             )
-            // Browsing pages no further than the 1000th result
-            expect(json).toMatchObject({ nbHits: 1000, nbPages: 50 })
+            // An exact count, though browsing pages no further than the 1000th result
+            expect(json).toMatchObject({ nbHits: 12_000, nbPages: 50 })
         })
     })
 
     describe("pages", () => {
         const chunk = {
+            $dist: 0.9,
             type: "article",
             slug: "vaccines",
             path: "/vaccines",

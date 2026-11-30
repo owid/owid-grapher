@@ -122,7 +122,8 @@ const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
     [SearchUrlParam.TOPIC, ["charts", "pages", "topics", "featured-viz"]],
     [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "pages", "topics"]],
     ...DATASET_PARAMS.map(
-        ([param]) => [param, ["charts"]] as [string, readonly SearchType[]]
+        ([param]) =>
+            [param, ["charts", "topics"]] as [string, readonly SearchType[]]
     ),
     ["pageTypes", ["pages"]],
     ["page", ["charts", "pages", "topics"]],
