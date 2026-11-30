@@ -40,7 +40,6 @@ const MENU_TOGGLE_ICON_PX = 12
 const MENU_TOGGLE_ICON_MARGIN_PX = 5
 const MENU_TOGGLE_ICON_ONLY_MARGIN_PX = 2
 
-const MAX_VISIBLE_TABS = 5
 const MIN_VISIBLE_TABS = 3
 
 export function findControlsRowLayout(
@@ -48,7 +47,7 @@ export function findControlsRowLayout(
     maxWidth: number,
     tabCount: number
 ): ControlsRowLayout {
-    const layouts = listCandidateLayouts(Math.min(tabCount, MAX_VISIBLE_TABS))
+    const layouts = listCandidateLayouts(tabCount)
     return (
         layouts.find((layout) => measureWidth(layout) <= maxWidth) ??
         layouts[layouts.length - 1]
