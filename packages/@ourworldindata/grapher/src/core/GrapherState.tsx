@@ -2,6 +2,7 @@ import {
     MarkdownTextWrap,
     sumTextWrapHeights,
     reactRenderToStringClientOnly,
+    getWindowDetails,
 } from "@ourworldindata/components"
 import {
     OwidTable,
@@ -57,7 +58,6 @@ import {
     SeriesColorMap,
     OwidChartDimensionInterface,
     DimensionProperty,
-    DetailDictionary,
     DetailsMarker,
     EnrichedDetail,
     ProjectionColumnInfo,
@@ -2384,9 +2384,8 @@ export class GrapherState
         return this.detailsOrderedByReference.map((term, i) => {
             const referenceLabel = `${i + 1}.`
             let text = `**${referenceLabel}** `
-            const detail: EnrichedDetail | undefined = (
-                window as Window & { details?: DetailDictionary }
-            ).details?.[term]
+            const detail: EnrichedDetail | undefined =
+                getWindowDetails()?.[term]
             if (detail?.text) {
                 const lines = detail.text.split("\n")
                 const title = lines[0].trim()

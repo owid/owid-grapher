@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { runInAction } from "mobx"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { getWindowDetails } from "@ourworldindata/components"
 import {
     ColumnTypeNames,
     DimensionProperty,
@@ -180,7 +181,3 @@ describe("GrapherEditor callbacks", () => {
         expect(getWindowDetails()).toEqual(newDetails)
     })
 })
-
-function getWindowDetails(): unknown {
-    return (window as unknown as { details?: unknown }).details
-}
