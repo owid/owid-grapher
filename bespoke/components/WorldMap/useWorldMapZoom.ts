@@ -41,6 +41,7 @@ const DEFAULT_STEP_FACTOR = 2
 const DOUBLE_CLICK_DURATION_MS = 250
 const SCALE_EPSILON = 1e-6
 const PAN_STEP_FRACTION = 0.2
+const CLICK_DISTANCE_PX = 5
 
 export interface UseWorldMapZoomOptions {
     maxScale?: number
@@ -196,6 +197,7 @@ export function useWorldMapZoom(
         if (!container) return
         const selection = select(container)
         behavior
+            .clickDistance(CLICK_DISTANCE_PX)
             .filter(function (
                 this: HTMLDivElement,
                 event: MouseEvent | WheelEvent | TouchEvent
