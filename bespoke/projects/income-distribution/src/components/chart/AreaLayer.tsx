@@ -145,10 +145,10 @@ export const AreaLayer = memo(function AreaLayer({
                 // Stacked bands as in Grapher's stacked area charts: the fill a
                 // little translucent, and the band's top edge drawn in its own
                 // colour at full strength as the border. Country curves overlap,
-                // so they're more see-through, each outlined in its colour.
-                // A highlighted country shows its whole outline, the curve and
-                // the line along the bottom, at full strength out to the ends
-                // of its faded tails
+                // so they're more see-through, each outlined along its curve
+                // (not along the bottom) in its colour. A highlighted country
+                // shows its whole curve at full strength, out to the ends of
+                // its faded tails
                 const showsFullOutline =
                     !isStacked && isHighlighted && maskId !== undefined
                 return (
@@ -168,24 +168,27 @@ export const AreaLayer = memo(function AreaLayer({
                                             : GRAPHER_AREA_OPACITY_DEFAULT
                                         : 0.5
                                 }
-                                stroke={isStacked ? "none" : s.color}
-                                strokeWidth={isHighlighted ? 2.5 : 1.5}
-                                strokeLinejoin="round"
                             />
-                            {isStacked && (
-                                <path
-                                    d={topPaths[i]}
-                                    fill="none"
-                                    stroke={s.color}
-                                    strokeWidth={isHighlighted ? 1.5 : 1}
-                                    strokeLinejoin="round"
-                                    pointerEvents="none"
-                                />
-                            )}
+                            <path
+                                d={topPaths[i]}
+                                fill="none"
+                                stroke={s.color}
+                                strokeWidth={
+                                    isStacked
+                                        ? isHighlighted
+                                            ? 1.5
+                                            : 1
+                                        : isHighlighted
+                                          ? 2.5
+                                          : 1.5
+                                }
+                                strokeLinejoin="round"
+                                pointerEvents="none"
+                            />
                         </g>
                         {showsFullOutline && (
                             <path
-                                d={paths[i]}
+                                d={topPaths[i]}
                                 fill="none"
                                 stroke={s.color}
                                 strokeWidth={2.5}
