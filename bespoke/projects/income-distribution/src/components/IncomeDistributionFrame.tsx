@@ -266,11 +266,15 @@ export function IncomeDistributionFrame({
                   welfareTypeOf
               )
             : undefined
+    const hasFadedTails =
+        view === "countries" &&
+        model.series.some((series) => series.fades?.left || series.fades?.right)
     const noteSegments = chartNoteSegments(
         currency,
         year,
         isInternationalPovertyLine,
-        welfareSentence
+        welfareSentence,
+        hasFadedTails
     )
     // A plain string unless a term needs its details-on-demand span
     const note = noteSegments.every(

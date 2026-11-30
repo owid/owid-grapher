@@ -50,7 +50,9 @@ export function chartNoteSegments(
     year: number,
     isInternationalLine: boolean,
     /** Countries view: which of the countries shown report which (welfareTypeSentence) */
-    welfareSentence?: NoteSegment[]
+    welfareSentence?: NoteSegment[],
+    /** Countries view: some country's tail is drawn faded (see tails.ts) */
+    hasFadedTails = false
 ): NoteSegment[] {
     // Each sentence's segments; the countries' own sentence says what each
     // reports, so it replaces the general one
@@ -59,6 +61,10 @@ export function chartNoteSegments(
             "Depending on the country, the data relates to income measured after taxes and benefits, or to consumption, per capita.",
         ],
     ]
+    if (hasFadedTails)
+        sentences.push([
+            "Estimates at the very top and bottom of a country's distribution are less reliable, so we show them faded.",
+        ])
     // Below the plot rather than in the subtitle, so picking or dragging the
     // line never reflows the chart above it
     if (isInternationalLine)

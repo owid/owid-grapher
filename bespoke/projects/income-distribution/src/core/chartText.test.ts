@@ -113,6 +113,20 @@ describe(chartNoteSegments, () => {
         ).toContain("adjusted for inflation to 2024 prices.")
     })
 
+    it("says when some country's tail is drawn faded", () => {
+        expect(
+            chartNoteSegments(
+                INTERNATIONAL_DOLLAR,
+                2020,
+                false,
+                ["Germany reports income."],
+                true
+            )
+        ).toEqual([
+            "Germany reports income. Estimates at the very top and bottom of a country's distribution are less reliable, so we show them faded.",
+        ])
+    })
+
     it("lets the countries' own sentence replace the general one, keeping its terms as segments", () => {
         expect(
             chartNoteSegments(INTERNATIONAL_DOLLAR, 2025, false, [
