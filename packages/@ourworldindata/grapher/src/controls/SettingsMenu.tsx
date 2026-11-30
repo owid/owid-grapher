@@ -67,14 +67,11 @@ export interface SettingsMenuManager
         FacetStrategySelectionManager {
     // ArchieML directives
     hideFacetControl?: boolean
-    hideRelativeToggle?: boolean
-    hideEntityControls?: boolean
 
     // chart state
     activeChartType?: GrapherChartType
     isRelativeMode?: boolean
     selection?: SelectionArray | EntityName[]
-    canChangeAddOrHighlightEntities?: boolean
     filledDimensions: ChartDimension[]
     xColumnSlug?: string
     xOverrideTime?: number
@@ -85,9 +82,6 @@ export interface SettingsMenuManager
     // linear/log scales
     yAxis: AxisConfig
     xAxis: AxisConfig
-
-    // TODO: show intermediate scatterplot points
-    compareEndPointsOnly?: boolean
 }
 
 interface SettingsMenuProps {
@@ -233,8 +227,6 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
             this.showFacetControl ||
             this.showAbsRelToggle
         )
-
-        // TODO: add a showCompareEndPointsOnlyToggle to complement compareEndPointsOnly
     }
 
     @action.bound private toggleVisibility(open?: boolean): void {
@@ -261,13 +253,7 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
             showAbsRelToggle,
         } = this
 
-        const {
-            yAxis,
-            xAxis,
-            // compareEndPointsOnly,
-            filledDimensions,
-            isOnChartTab,
-        } = manager
+        const { yAxis, xAxis, filledDimensions, isOnChartTab } = manager
 
         const yLabel =
                 filledDimensions.find((d: ChartDimension) => d.property === "y")
