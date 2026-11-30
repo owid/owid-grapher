@@ -15,14 +15,15 @@ export function timeIntervalNoun(interval: TimeInterval): string {
 }
 
 /**
- * "12%", "<1%", ">99%" from a 0–1 share. Never "0%" or "100%": the
- * estimates come from smoothed distributions, so neither nobody nor everyone
- * is a claim worth making.
+ * "12%", "<2%", ">98%" from a 0–1 share. Nothing nearer the ends than that,
+ * so never "0%" or "100%", nor "1%" or "99%": the estimates come from
+ * smoothed distributions, so neither nobody nor everyone is a claim worth
+ * making, and the last percent either way is too fine to state.
  */
 export function formatShare(share: number): string {
     const rounded = Math.round(share * 100)
-    if (rounded < 1) return "<1%"
-    if (rounded > 99) return ">99%"
+    if (rounded < 2) return "<2%"
+    if (rounded > 98) return ">98%"
     return `${rounded}%`
 }
 
