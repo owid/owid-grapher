@@ -17,7 +17,9 @@ import {
     DrawerState,
     SettingId,
     SettingsContext,
+    findPromotedSetting,
     listVisibleSettings,
+    withDrawerFieldToggled,
 } from "./SettingsMenuHelpers"
 import { buildSettingsContext, readDrawerState } from "./SettingsMenu"
 import { GrapherState } from "../core/GrapherState"
@@ -181,6 +183,112 @@ describe(listVisibleSettings, () => {
             listVisibleSettings(context, makeDrawerState(drawerState))
         ).toEqual(expected)
     })
+})
+
+describe(findPromotedSetting, () => {
+    const scatterWithRelative = makeContext({
+        chartType: ScatterPlot,
+        isRelativeModeAllowedByChart: true,
+    })
+
+    it.each<{
+        name: string
+        context: SettingsContext
+        drawerState?: Partial<DrawerState>
+        expected: SettingId | undefined
+    }>([
+        {
+            name: "line chart with only the log toggle promotes yScale from linear",
+            context: makeContext({ canChangeYScaleType: true }),
+            expected: "yScale",
+        },
+        {
+            name: "line chart with only the log toggle promotes yScale from log",
+            context: makeContext({ canChangeYScaleType: true }),
+            drawerState: { yScaleType: ScaleType.log },
+            expected: "yScale",
+        },
+        {
+            name: "line chart with log and relative promotes nothing from linear",
+            context: lineWithLogAndRelative,
+            expected: undefined,
+        },
+        {
+            name: "line chart with log and relative promotes nothing from log",
+            context: lineWithLogAndRelative,
+            drawerState: { yScaleType: ScaleType.log },
+            expected: undefined,
+        },
+        {
+            name: "line chart with log and relative promotes nothing from relative mode",
+            context: lineWithLogAndRelative,
+            drawerState: { isRelativeMode: true },
+            expected: undefined,
+        },
+        {
+            name: "scatter with relative and no selection promotes relative",
+            context: scatterWithRelative,
+            expected: "relative",
+        },
+        {
+            name: "scatter with relative and a selection promotes nothing",
+            context: { ...scatterWithRelative, hasSelection: true },
+            expected: undefined,
+        },
+        {
+            name: "facet selector alone promotes nothing",
+            context: makeContext({
+                availableFacetStrategies: [
+                    FacetStrategy.entity,
+                    FacetStrategy.metric,
+                ],
+            }),
+            expected: undefined,
+        },
+        {
+            name: "facet selector with the y-domain toggle promotes nothing",
+            context: makeContext({
+                availableFacetStrategies: [
+                    FacetStrategy.entity,
+                    FacetStrategy.metric,
+                ],
+                isFaceted: true,
+            }),
+            expected: undefined,
+        },
+        {
+            name: "faceted stacked area with only the y-axis toggle promotes facetYDomain",
+            context: makeContext({
+                chartType: StackedArea,
+                isFaceted: true,
+                availableFacetStrategies: [FacetStrategy.entity],
+            }),
+            expected: "facetYDomain",
+        },
+        {
+            name: "nothing promotes off the chart tab",
+            context: { ...scatterWithRelative, isOnChartTab: false },
+            expected: undefined,
+        },
+    ])("$name", ({ context, drawerState, expected }) => {
+        expect(findPromotedSetting(context, makeDrawerState(drawerState))).toBe(
+            expected
+        )
+    })
+})
+
+describe(withDrawerFieldToggled, () => {
+    it.each(R.keys(makeDrawerState()))(
+        "toggling %s twice restores it",
+        (field) => {
+            const drawerState = makeDrawerState()
+            const toggledOnce = withDrawerFieldToggled(drawerState, field)
+            const toggledTwice = withDrawerFieldToggled(toggledOnce, field)
+
+            expect(toggledOnce[field]).not.toEqual(drawerState[field])
+            expect(toggledTwice).toEqual(drawerState)
+        }
+    )
 })
 
 describe("settings drawer on a real scatter plot", () => {
