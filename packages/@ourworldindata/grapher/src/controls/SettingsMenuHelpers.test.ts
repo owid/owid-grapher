@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import * as _ from "lodash-es"
+import * as R from "remeda"
 import {
     DimensionProperty,
     FacetAxisDomain,
@@ -19,8 +21,10 @@ import {
 } from "./SettingsMenuHelpers"
 import { buildSettingsContext, readDrawerState } from "./SettingsMenu"
 import { GrapherState } from "../core/GrapherState"
+import { GrapherProgrammaticInterface } from "../core/Grapher"
 
-const { LineChart, ScatterPlot, StackedDiscreteBar } = GRAPHER_CHART_TYPES
+const { LineChart, ScatterPlot, StackedArea, StackedDiscreteBar } =
+    GRAPHER_CHART_TYPES
 
 function makeContext(overrides: Partial<SettingsContext>): SettingsContext {
     return {
@@ -210,5 +214,186 @@ describe("settings drawer on a real scatter plot", () => {
         grapher.stackMode = StackMode.relative
 
         expect(listVisible()).toEqual(["relative"])
+    })
+})
+
+const toggleDrawerField: Record<
+    keyof DrawerState,
+    (grapher: GrapherState) => void
+> = {
+    isRelativeMode: (grapher) => {
+        grapher.stackMode =
+            grapher.stackMode === StackMode.relative
+                ? StackMode.absolute
+                : StackMode.relative
+    },
+    yScaleType: (grapher) => {
+        grapher.yAxis.scaleType =
+            grapher.yAxis.scaleType === ScaleType.log
+                ? ScaleType.linear
+                : ScaleType.log
+    },
+    xScaleType: (grapher) => {
+        grapher.xAxis.scaleType =
+            grapher.xAxis.scaleType === ScaleType.log
+                ? ScaleType.linear
+                : ScaleType.log
+    },
+    zoomToSelection: (grapher) => {
+        grapher.zoomToSelection = !grapher.zoomToSelection
+    },
+    showNoDataArea: (grapher) => {
+        grapher.showNoDataArea = !grapher.showNoDataArea
+    },
+    yAxisFacetDomain: (grapher) => {
+        grapher.yAxis.facetDomain =
+            grapher.yAxis.facetDomain === FacetAxisDomain.independent
+                ? FacetAxisDomain.shared
+                : FacetAxisDomain.independent
+    },
+}
+
+function findFieldsThatChangeContext(
+    makeGrapher: () => GrapherState,
+    buildContext: (grapher: GrapherState) => object
+): (keyof DrawerState)[] {
+    return R.keys(toggleDrawerField).filter((field) => {
+        const grapher = makeGrapher()
+        const before = buildContext(grapher)
+        toggleDrawerField[field](grapher)
+        return !_.isEqual(buildContext(grapher), before)
+    })
+}
+
+function makeLineChart(
+    config: Partial<GrapherProgrammaticInterface> = {}
+): GrapherState {
+    const table = SynthesizeGDPTable(
+        { entityCount: 2, timeRange: [2000, 2010] },
+        1
+    )
+    return new GrapherState({
+        table,
+        chartTypes: [LineChart],
+        hideRelativeToggle: false,
+        dimensions: [
+            { slug: SampleColumnSlugs.GDP, property: DimensionProperty.y },
+        ],
+        selectedEntityNames: table.availableEntityNames,
+        yAxis: { canChangeScaleType: true },
+        ...config,
+    })
+}
+
+function makeScatter(): GrapherState {
+    const table = SynthesizeGDPTable(
+        { entityCount: 2, timeRange: [2000, 2010] },
+        1
+    )
+    return new GrapherState({
+        table,
+        chartTypes: [ScatterPlot],
+        hideRelativeToggle: false,
+        dimensions: [
+            { slug: SampleColumnSlugs.GDP, property: DimensionProperty.x },
+            {
+                slug: SampleColumnSlugs.LifeExpectancy,
+                property: DimensionProperty.y,
+            },
+        ],
+        selectedEntityNames: table.availableEntityNames,
+        xAxis: { canChangeScaleType: true },
+        yAxis: { canChangeScaleType: true },
+    })
+}
+
+function makeStackedArea(): GrapherState {
+    const table = SynthesizeGDPTable(
+        { entityCount: 2, timeRange: [2000, 2010] },
+        1
+    )
+    return new GrapherState({
+        table,
+        chartTypes: [StackedArea],
+        hideRelativeToggle: false,
+        dimensions: [
+            { slug: SampleColumnSlugs.GDP, property: DimensionProperty.y },
+        ],
+        selectedEntityNames: table.availableEntityNames,
+    })
+}
+
+describe("settings context", () => {
+    it.each<{
+        name: string
+        makeGrapher: () => GrapherState
+        visibleSettings: SettingId[]
+    }>([
+        {
+            name: "line chart with log and relative toggles",
+            makeGrapher: makeLineChart,
+            visibleSettings: ["relative", "yScale"],
+        },
+        {
+            name: "scatter with both scale toggles and relative",
+            makeGrapher: makeScatter,
+            visibleSettings: ["relative", "zoom", "yScale", "xScale"],
+        },
+        {
+            name: "stacked area with relative",
+            makeGrapher: makeStackedArea,
+            visibleSettings: ["relative"],
+        },
+        {
+            name: "faceted line chart",
+            makeGrapher: (): GrapherState =>
+                makeLineChart({ selectedFacetStrategy: FacetStrategy.entity }),
+            visibleSettings: ["facetYDomain", "relative", "yScale"],
+        },
+    ])(
+        "ignores every drawer setting on a $name",
+        ({ makeGrapher, visibleSettings }) => {
+            const grapher = makeGrapher()
+            expect(
+                listVisibleSettings(
+                    buildSettingsContext(grapher),
+                    readDrawerState(grapher)
+                )
+            ).toEqual(visibleSettings)
+
+            expect(
+                findFieldsThatChangeContext(makeGrapher, buildSettingsContext)
+            ).toEqual([])
+        }
+    )
+
+    it.each(R.keys(toggleDrawerField))(
+        "toggling %s changes only that drawer field",
+        (field) => {
+            const grapher = makeScatter()
+            const before = readDrawerState(grapher)
+            toggleDrawerField[field](grapher)
+            const after = readDrawerState(grapher)
+
+            expect(
+                R.keys(after).filter((key) => after[key] !== before[key])
+            ).toEqual([field])
+        }
+    )
+
+    it("catches a context field that reads drawer state", () => {
+        const buildContextWithRelativeToggle = (
+            grapher: GrapherState
+        ): object => ({
+            ...buildSettingsContext(grapher),
+            canToggleRelativeMode: grapher.canToggleRelativeMode,
+        })
+
+        expect(
+            findFieldsThatChangeContext(
+                makeLineChart,
+                buildContextWithRelativeToggle
+            )
+        ).toEqual(["yScaleType"])
     })
 })
