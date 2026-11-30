@@ -345,9 +345,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@anthropic-ai/sdk@npm:^1.6.0":
-  version: 1.6.0
-  resolution: "@anthropic-ai/sdk@npm:1.6.0"
+"@anthropic-ai/sdk@npm:^1.14.0":
+  version: 1.14.0
+  resolution: "@anthropic-ai/sdk@npm:1.14.0"
   dependencies:
     "@opentelemetry/api": "npm:^1.4.1"
     json-schema-to-ts: "npm:^3.1.1"
@@ -359,7 +359,7 @@ __metadata:
       optional: true
   bin:
     anthropic-ai-sdk: bin/cli
-  checksum: 10/396e8a7f750c93fad67bfe32cc883abfebee5b3f24dcc066f3f5f59b0d09a2cc0f1f9b25ab6036dfda95158dbc7099b6f59571c9923b54ac2417cc6686f7e223
+  checksum: 10/8a25670219f6ab2c14709d9e8c4dde415352ccf81a36ff120790788f0c1efd8c439384d20b50417624161ee3a5c999054cb4f1e7bccd319ceec37895ddc77942
   languageName: node
   linkType: hard
 
@@ -2990,12 +2990,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@pydantic/genai-prices@npm:^0.2.1":
-  version: 0.2.1
-  resolution: "@pydantic/genai-prices@npm:0.2.1"
+"@pydantic/genai-prices@npm:^0.2.5":
+  version: 0.2.5
+  resolution: "@pydantic/genai-prices@npm:0.2.5"
   bin:
     genai-prices: dist/cli.js
-  checksum: 10/029884e2565fc4ef4b69915298021f3ad8317b1adc7149e98215b1f080b12ba3f138eea38274502d529374b9ea492adb352083ed37e3b9156382e31bb4fc0e67
+  checksum: 10/9428625a495b47c3f7af961f6c95d8dc1c19da5507446422bda611cdfdf6414d7d5701ab7577eb71dbf46ece92dde44d9ff173912a13bc38ca9b689b57546d32
   languageName: node
   linkType: hard
 
@@ -8305,7 +8305,7 @@ __metadata:
     "@algolia/client-common": "npm:^5.65.0"
     "@algolia/requester-fetch": "npm:^5.65.0"
     "@ant-design/icons": "npm:^6.3.4"
-    "@anthropic-ai/sdk": "npm:^1.6.0"
+    "@anthropic-ai/sdk": "npm:^1.14.0"
     "@aws-sdk/client-s3": "npm:^3.1089.0"
     "@codemirror/commands": "npm:^6.10.4"
     "@codemirror/lang-markdown": "npm:^6.5.2"
@@ -8332,7 +8332,7 @@ __metadata:
     "@ourworldindata/types": "workspace:^"
     "@ourworldindata/utils": "workspace:^"
     "@playwright/test": "npm:^1.63.0"
-    "@pydantic/genai-prices": "npm:^0.2.1"
+    "@pydantic/genai-prices": "npm:^0.2.5"
     "@react-aria/optimize-locales-plugin": "npm:^2.1.0"
     "@react-querybuilder/antd": "npm:^8.23.1"
     "@rollup/plugin-swc": "npm:^0.4.1"

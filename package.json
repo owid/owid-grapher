@@ -73,7 +73,7 @@
         "@algolia/client-common": "^5.65.0",
         "@algolia/requester-fetch": "^5.65.0",
         "@ant-design/icons": "^6.3.4",
-        "@anthropic-ai/sdk": "^1.6.0",
+        "@anthropic-ai/sdk": "^1.14.0",
         "@aws-sdk/client-s3": "^3.1089.0",
         "@codemirror/commands": "^6.10.4",
         "@codemirror/lang-markdown": "^6.5.2",
@@ -178,7 +178,7 @@
     },
     "devDependencies": {
         "@playwright/test": "^1.63.0",
-        "@pydantic/genai-prices": "^0.2.1",
+        "@pydantic/genai-prices": "^0.2.5",
         "@react-aria/optimize-locales-plugin": "^2.1.0",
         "@rollup/plugin-swc": "^0.4.1",
         "@sentry/bundler-plugins": "^11.11.0",
