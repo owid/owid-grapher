@@ -35,6 +35,12 @@ const POINT_RADIUS = 2.75
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
 const AXIS_TITLE = "Training compute (FLOP)"
+const RANGE_WIDTH = 1.25
+
+/** A gradient id that is valid for any color string */
+function rangeGradientId(color: string): string {
+    return `compute-chart-range-${color.replace(/[^a-zA-Z0-9]/g, "")}`
+}
 
 export function ComputeChart({
     width,
@@ -231,6 +237,37 @@ export function ComputeChart({
                             height={plot.height + 2 * POINT_RADIUS + 4}
                         />
                     </clipPath>
+                    {/* Uncertainty ranges fade from their estimate out to
+                        their ends */}
+                    {showUncertainty &&
+                        R.unique(
+                            visibleModels.map((m) => getColor(colorBy, m))
+                        ).map((color) => (
+                            <linearGradient
+                                key={color}
+                                id={rangeGradientId(color)}
+                                x1={0}
+                                y1={0}
+                                x2={0}
+                                y2={1}
+                            >
+                                <stop
+                                    offset="0%"
+                                    stopColor={color}
+                                    stopOpacity={0.2}
+                                />
+                                <stop
+                                    offset="50%"
+                                    stopColor={color}
+                                    stopOpacity={0.4}
+                                />
+                                <stop
+                                    offset="100%"
+                                    stopColor={color}
+                                    stopOpacity={0.2}
+                                />
+                            </linearGradient>
+                        ))}
                 </defs>
 
                 {/* Gridlines */}
@@ -331,19 +368,20 @@ export function ComputeChart({
                             if (!range) return null
                             const x = xScale(model.year)
                             return (
-                                <line
+                                <rect
                                     key={`range-${model.model}-${model.date.getTime()}`}
-                                    x1={x}
-                                    x2={x}
-                                    y1={yScale(
-                                        Math.max(range[0], yAxis.domain[0])
+                                    x={x - RANGE_WIDTH / 2}
+                                    y={yScale(range[1])}
+                                    width={RANGE_WIDTH}
+                                    // Clipped to the plot where it runs past
+                                    height={Math.max(
+                                        0,
+                                        yScale(range[0]) - yScale(range[1])
                                     )}
-                                    y2={yScale(range[1])}
-                                    stroke={getColor(colorBy, model)}
-                                    strokeOpacity={
-                                        isInFocus(model) ? 0.35 : 0.06
-                                    }
-                                    strokeWidth={1.25}
+                                    fill={`url(#${rangeGradientId(
+                                        getColor(colorBy, model)
+                                    )})`}
+                                    fillOpacity={isInFocus(model) ? 1 : 0.15}
                                 />
                             )
                         })}
