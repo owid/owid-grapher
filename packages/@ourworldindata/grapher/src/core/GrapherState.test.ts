@@ -3284,3 +3284,78 @@ it("clears the peer params along with the other query params", () => {
     expect(grapher.peerCountryStrategy).toBeUndefined()
     expect(grapher.peerCount).toBeUndefined()
 })
+
+describe("setStackMode", () => {
+    const makeGrapherAtSingleTime = (
+        chartType: GrapherChartType
+    ): GrapherState => {
+        const table = SynthesizeGDPTable({
+            entityCount: 3,
+            timeRange: [2000, 2010],
+        })
+        const grapher = new GrapherState({
+            table,
+            selectedEntityNames: table.availableEntityNames.slice(0, 2),
+            ySlugs: SampleColumnSlugs.GDP,
+            xSlug: SampleColumnSlugs.Population,
+            chartTypes: [chartType],
+            minTime: 2005,
+            maxTime: 2005,
+        })
+        return grapher
+    }
+
+    it("turns a single-time scatter into a range ending at that time when relative mode turns on", () => {
+        const grapher = makeGrapherAtSingleTime(GRAPHER_CHART_TYPES.ScatterPlot)
+
+        grapher.setStackMode(StackMode.relative)
+
+        expect(grapher.timelineHandleTimeBounds).toEqual([-Infinity, 2005])
+    })
+
+    it("returns the scatter to a single time at the range's end when relative mode turns off", () => {
+        const grapher = makeGrapherAtSingleTime(GRAPHER_CHART_TYPES.ScatterPlot)
+        grapher.setStackMode(StackMode.relative)
+
+        grapher.setStackMode(StackMode.absolute)
+
+        expect(grapher.timelineHandleTimeBounds).toEqual([2005, 2005])
+    })
+
+    it("keeps an authored time range when relative mode turns off", () => {
+        const table = SynthesizeGDPTable({
+            entityCount: 3,
+            timeRange: [2000, 2010],
+        })
+        const grapher = new GrapherState({
+            table,
+            selectedEntityNames: table.availableEntityNames.slice(0, 2),
+            ySlugs: SampleColumnSlugs.GDP,
+            xSlug: SampleColumnSlugs.Population,
+            chartTypes: [GRAPHER_CHART_TYPES.ScatterPlot],
+            minTime: 2000,
+            maxTime: 2009,
+        })
+        grapher.setStackMode(StackMode.relative)
+
+        grapher.setStackMode(StackMode.absolute)
+
+        expect(grapher.timelineHandleTimeBounds).toEqual([2000, 2009])
+    })
+
+    it("leaves a single-time scatter at a single time in absolute mode", () => {
+        const grapher = makeGrapherAtSingleTime(GRAPHER_CHART_TYPES.ScatterPlot)
+
+        grapher.setStackMode(StackMode.absolute)
+
+        expect(grapher.timelineHandleTimeBounds).toEqual([2005, 2005])
+    })
+
+    it("leaves a single-time stacked area chart at a single time", () => {
+        const grapher = makeGrapherAtSingleTime(GRAPHER_CHART_TYPES.StackedArea)
+
+        grapher.setStackMode(StackMode.relative)
+
+        expect(grapher.timelineHandleTimeBounds).toEqual([2005, 2005])
+    })
+})

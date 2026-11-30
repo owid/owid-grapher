@@ -2052,6 +2052,13 @@ export class GrapherState
         ].includes(tabName as any)
     }
 
+    @action.bound setStackMode(stackMode: StackMode): void {
+        this.stackMode = stackMode
+
+        if (this.isOnScatterTab && !this.isEditor)
+            this.ensureTimeHandlesAreSensibleForTab(this.activeTab)
+    }
+
     @action.bound ensureTimeHandlesAreSensibleForTab(
         tab: GrapherTabName
     ): void {

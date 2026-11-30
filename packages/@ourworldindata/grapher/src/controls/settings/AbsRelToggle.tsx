@@ -13,6 +13,7 @@ const { LineChart, ScatterPlot, SlopeChart } = GRAPHER_CHART_TYPES
 
 export interface AbsRelToggleManager {
     stackMode?: StackMode
+    setStackMode: (stackMode: StackMode) => void
     relativeToggleLabel?: string
     activeChartType?: GrapherChartType
 }
@@ -40,11 +41,10 @@ export class AbsRelToggle extends React.Component<{
                       : "Show values as their share of the total or as actual values in their original units.",
             tracking: "chart_abs_rel_toggle",
             isOn,
-            toggle: () => {
-                manager.stackMode = isOn
-                    ? StackMode.absolute
-                    : StackMode.relative
-            },
+            toggle: () =>
+                manager.setStackMode(
+                    isOn ? StackMode.absolute : StackMode.relative
+                ),
         }
     }
 
