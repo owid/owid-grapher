@@ -1,4 +1,5 @@
 import {
+    FacetAxisDomain,
     FacetStrategy,
     GRAPHER_CHART_TYPES,
     GrapherChartType,
@@ -31,6 +32,9 @@ export interface DrawerState {
     isRelativeMode: boolean
     yScaleType: ScaleType
     xScaleType: ScaleType
+    zoomToSelection: boolean
+    showNoDataArea: boolean
+    yAxisFacetDomain: FacetAxisDomain
 }
 
 export interface SettingsContext {
@@ -54,7 +58,7 @@ export type SettingsGroupId = "chartView" | "axisScale"
 interface SettingRule {
     group: SettingsGroupId
     isVisible(context: SettingsContext, drawerState: DrawerState): boolean
-    writes?: keyof DrawerState
+    writes: keyof DrawerState | undefined
 }
 
 const CHART_TYPES_WITH_LOG_SCALE: GrapherChartType[] = [
@@ -84,6 +88,7 @@ const CHART_TYPES_WITH_FACET_CONTROL: GrapherChartType[] = [
 const SETTING_RULES: Record<SettingId, SettingRule> = {
     facetStrategy: {
         group: "chartView",
+        writes: undefined,
         isVisible: (context) => {
             const { availableFacetStrategies } = context
 
@@ -103,6 +108,7 @@ const SETTING_RULES: Record<SettingId, SettingRule> = {
     },
     facetYDomain: {
         group: "chartView",
+        writes: "yAxisFacetDomain",
         isVisible: (context) => {
             const hasDiscreteYRange = context.chartType === StackedDiscreteBar
             return context.isFaceted && !hasDiscreteYRange
@@ -127,11 +133,13 @@ const SETTING_RULES: Record<SettingId, SettingRule> = {
     },
     noDataArea: {
         group: "chartView",
+        writes: "showNoDataArea",
         isVisible: (context) =>
             context.chartType === Marimekko && context.hasXColumn,
     },
     zoom: {
         group: "chartView",
+        writes: "zoomToSelection",
         isVisible: (context) =>
             context.chartType === ScatterPlot && context.hasSelection,
     },
