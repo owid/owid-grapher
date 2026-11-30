@@ -119,7 +119,7 @@ Each section fetches its results with a GET to `/api/search` (`SEARCH_API_URL`),
 - **Facet Filtering**: countries, topics and dataset filters are sent as the same URL parameters the search page uses.
 - **Search Analytics**: Algolia Insights for click tracking (not ported over from the legacy system)
 
-The search bar's autocomplete and the /latest page still query Algolia directly.
+The search bar's autocomplete (`Autocomplete.tsx`) asks `/api/search?type=autocomplete` once per query, after a 200 ms debounce, and splits the answer into its profile, page, featured-viz and chart suggestions; the topic and country suggestions are computed in the browser. The /latest page still queries Algolia directly.
 
 #### Topic page recommendations
 
@@ -127,7 +127,7 @@ The "Topic page" cards in the Research & Writing section are not a text search o
 
 #### Empty-query caching proxy
 
-The autocomplete's and /latest's Algolia requests with empty queries are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
+/latest's Algolia requests with empty queries are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
 
 Queries on the chronological index (which backs /latest and sorts by date) are only cached for 15 minutes, so newly published articles show up quickly.
 

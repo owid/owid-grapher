@@ -330,6 +330,37 @@ export async function queryFeaturedViz(
     return result
 }
 
+/** A page the search bar suggests, with the typed words in its title */
+export interface AutocompletePageHit {
+    title: string
+    slug: string
+    type: OwidGdocType
+    highlights?: SearchChartHit["highlights"]
+}
+
+/** What the search bar suggests for a query typed so far */
+export interface AutocompleteResults {
+    /** The best-matching country profile, the reader's own country first */
+    profiles: AutocompletePageHit[]
+    /** Pages other than profiles and featured viz */
+    pages: AutocompletePageHit[]
+    /** The featured viz pinned for the query, if any */
+    featuredViz: AutocompletePageHit | null
+    charts: SearchChartHit[]
+}
+
+export async function queryAutocomplete(
+    query: string,
+    userCountry: string | undefined
+): Promise<AutocompleteResults> {
+    return fetchSearchApi<AutocompleteResults>({
+        type: "autocomplete",
+        // Matching ignores case, so equal queries share a cached URL
+        [SearchUrlParam.QUERY]: query.trim().toLowerCase(),
+        userCountry,
+    })
+}
+
 export interface LatestPagesResult {
     response: SearchResponse<PageChronologicalRecord>
     /** The type filter this page was fetched with. The UI judges displayed
