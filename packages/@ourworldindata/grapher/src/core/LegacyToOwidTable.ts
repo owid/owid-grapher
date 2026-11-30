@@ -30,7 +30,6 @@ import {
     isIndicatorDimension,
 } from "@ourworldindata/types"
 import {
-    ErrorValueTypes,
     OwidTable,
     makeOriginalTimeSlugFromColumnSlug,
 } from "@ourworldindata/core-table"
@@ -276,13 +275,9 @@ const buildIndicatorFrame = (
     const timeDef = TIME_COLUMN_DEF_BY_INTERVAL[interval]
     const valueColumn = buildValueColumn(metadata, dimension, data.values ?? [])
 
-    const entityIds = data.entities ?? []
-    const numRows = entityIds.length
-    const parsedIds: CoreValueType[] = new Array(numRows)
-    for (let i = 0; i < numRows; i++) parsedIds[i] = parseNumber(entityIds[i])
-
     return {
-        entityIds: parsedIds,
+        // Our API serves ids and years as integers, so they need no parsing
+        entityIds: data.entities ?? [],
         times: timeValuesFromOwidVariable(metadata, data.years ?? []),
         timeDef,
         valueColumn,
@@ -466,25 +461,6 @@ const withFinestTimeColumnInterval = (
 }
 
 // ---------------------------------------------------------------------------
-// Parsing, matching what OwidTable does for untyped input
-// ---------------------------------------------------------------------------
-
-const parseNumber = (value: unknown): CoreValueType => {
-    if (typeof value === "number" && !Number.isNaN(value)) return value
-    if (value === null) return ErrorValueTypes.NullButShouldBeNumber
-    if (value === undefined) return ErrorValueTypes.UndefinedButShouldBeNumber
-    if (value === "") return ErrorValueTypes.BlankButShouldBeNumber
-    if (Number.isNaN(Number(value))) return ErrorValueTypes.NaNButShouldBeNumber
-    const parsed = parseFloat(String(value))
-    return Number.isNaN(parsed)
-        ? ErrorValueTypes.NotAParseableNumberButShouldBeNumber
-        : parsed
-}
-
-const parseTime = (value: number): number =>
-    Number.isInteger(value) ? value : parseInt(String(value))
-
-// ---------------------------------------------------------------------------
 // Time columns
 // ---------------------------------------------------------------------------
 
@@ -529,7 +505,7 @@ const timeValuesFromOwidVariable = (
 ): number[] => {
     const { display } = metadata
     const interval = getTimeInterval(display)
-    if (!isSubYearly(interval)) return years.map(parseTime)
+    if (!isSubYearly(interval)) return years
 
     // Day-encoded values might specify a custom zeroDay for the indicator; shift them
     // onto the shared EPOCH_DATE so that variables are comparable
@@ -540,12 +516,10 @@ const timeValuesFromOwidVariable = (
             : 0
 
     if (interval === TimeInterval.Day)
-        return years.map((year) => parseTime(year + offset))
+        return offset === 0 ? years : years.map((year) => year + offset)
 
     // Snap sub-yearly values (except days) to the start of their period,
     // so that variables that pick different representative days for the same
     // period still align
-    return years.map((year) =>
-        parseTime(snapToIntervalStart(year + offset, interval))
-    )
+    return years.map((year) => snapToIntervalStart(year + offset, interval))
 }
