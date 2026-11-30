@@ -736,6 +736,7 @@ function IncomeDistributionChartContent({
                     isPinned={isPinned}
                     line={pointer.income}
                     entities={tooltipEntities}
+                    asList={!isStacked}
                     yearData={yearData}
                     year={year}
                     currency={currency}

@@ -1,12 +1,10 @@
 import { useMemo } from "react"
+import * as R from "remeda"
 
 import { Bounds } from "@ourworldindata/utils"
 import { GrapherTooltipAnchor } from "@ourworldindata/types"
 import { TooltipCard } from "@ourworldindata/grapher/src/tooltip/TooltipCard.js"
-import {
-    TooltipTable,
-    TooltipValue,
-} from "@ourworldindata/grapher/src/tooltip/TooltipContents.js"
+import { TooltipValue } from "@ourworldindata/grapher/src/tooltip/TooltipContents.js"
 
 import { sharesBelowDisplayedLine } from "../core/density.js"
 import { formatShare } from "../core/format.js"
@@ -33,6 +31,11 @@ export interface IncomeDistributionTooltipProps {
      * countries
      */
     entities: { key: string; color?: string }[]
+    /**
+     * Compare-countries view: the share heads the card and each country gets
+     * a row (swatch, name, dotted leader, value), however many there are
+     */
+    asList?: boolean
     yearData: IncomeDistributionYear
     year: number
     currency: Currency
@@ -45,6 +48,7 @@ export function IncomeDistributionTooltip({
     isPinned,
     line,
     entities,
+    asList = false,
     yearData,
     year,
     currency,
@@ -77,29 +81,41 @@ export function IncomeDistributionTooltip({
         anchor: isPinned ? GrapherTooltipAnchor.Bottom : undefined,
     }
 
-    if (entities.length > 1) {
+    if (asList) {
         // Highest share first
-        const rows = entities
-            .map(({ key, color }) => ({
-                name: displayEntityName(key),
-                swatch: { color },
-                values: [shares.get(key)],
-            }))
-            .sort((a, b) => (b.values[0] ?? -1) - (a.values[0] ?? -1))
+        const rows = R.sortBy(
+            entities.map(({ key, color }) => ({
+                key,
+                color,
+                share: shares.get(key),
+            })),
+            [({ share }) => share ?? -1, "desc"]
+        )
         return (
             <TooltipCard {...cardProps} title={label} subtitle={year}>
-                <TooltipTable
-                    columns={[
-                        {
-                            label,
-                            formatValue: (value) =>
-                                typeof value === "number"
-                                    ? formatShare(value)
-                                    : "",
-                        },
-                    ]}
-                    rows={rows}
-                />
+                <ul className="income-distribution-tooltip-list">
+                    {rows.map(({ key, color, share }) => (
+                        <li
+                            key={key}
+                            className="income-distribution-tooltip-list__row"
+                        >
+                            <span
+                                className="income-distribution-tooltip-list__swatch"
+                                style={{ backgroundColor: color }}
+                            />
+                            <span className="income-distribution-tooltip-list__name">
+                                {displayEntityName(key)}
+                            </span>
+                            <span
+                                className="income-distribution-tooltip-list__leader"
+                                aria-hidden
+                            />
+                            <span className="income-distribution-tooltip-list__value">
+                                {share !== undefined ? formatShare(share) : "–"}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
             </TooltipCard>
         )
     }
