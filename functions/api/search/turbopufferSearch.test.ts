@@ -39,18 +39,18 @@ const lifeExpectancy = {
     slug: "life-expectancy",
     queryParams: "",
     title: "Life expectancy",
-    subtitle: "",
+    subtitle: "Period life expectancy at birth",
     variantName: "",
     containerTitle: "",
     availableEntities: ["France"],
     availableTabs: ["chart", "map"],
     tags: ["Life Expectancy"],
     popularity: 9000,
-    title_highlight: [
+    subtitle_highlight: [
         {
-            text: "Life expectancy",
-            fragment_range: [0, 15],
-            match_ranges: [[0, 4]],
+            text: "Period life expectancy at birth",
+            fragment_range: [0, 31],
+            match_ranges: [[7, 11]],
         },
     ],
 }
@@ -209,18 +209,19 @@ describe("/api/search on turbopuffer", () => {
             )
         })
 
-        it("returns hits with links, the search page's attributes and the query's words in the title", async () => {
+        it("returns hits with links, the search page's attributes and the query's words in the subtitle", async () => {
             const json = await searchJson("q=life")
 
             expect(json.results).toEqual([
                 {
                     title: "Life expectancy",
                     slug: "life-expectancy",
+                    subtitle: "Period life expectancy at birth",
                     type: "chart",
                     availableEntities: ["France"],
                     availableTabs: ["chart", "map"],
                     url: "http://localhost/grapher/life-expectancy",
-                    highlights: { title: [[0, 4]] },
+                    highlights: { subtitle: [[7, 11]] },
                 },
                 {
                     title: "Covid deaths",

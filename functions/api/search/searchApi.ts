@@ -6,6 +6,7 @@ import {
     SearchChartHit,
     OwidGdocType,
     TagGraphRoot,
+    SearchHitHighlights,
 } from "@ourworldindata/types"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import {
@@ -34,24 +35,8 @@ export class SearchValidationError extends Error {
     }
 }
 
-/** Where the query's words are in a hit, as [start, end) UTF-16 offsets */
-export interface SearchHitHighlights {
-    highlights?: { title?: [number, number][] }
-    /** The hit's best-matching sentence, for pages */
-    snippet?: { text: string; highlights: [number, number][] }
-}
-
-/**
- * Enriched search result with URL added
- * This is what we return from the API after processing Algolia results
- */
-export type EnrichedSearchChartHit = Omit<
-    SearchChartHit,
-    "objectID" | "_highlightResult" | "_snippetResult"
-> &
-    SearchHitHighlights & {
-        url: string
-    }
+/** A chart hit as the API returns it, with its URL */
+export type EnrichedSearchChartHit = SearchChartHit
 
 /**
  * Page search hit from Algolia
@@ -66,6 +51,7 @@ export interface SearchPageHit {
     authors?: string[]
     excerpt?: string
     excerptLong?: string[]
+    availableEntities?: string[]
     objectID: string
 }
 

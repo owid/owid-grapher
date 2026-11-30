@@ -105,6 +105,7 @@ const PUBLIC_PARAMS = [
     ...DATASET_PARAMS.map(([param]) => param),
     "pageTypes",
     "page",
+    "offset",
     "hitsPerPage",
 ]
 
@@ -127,6 +128,7 @@ const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
     ),
     ["pageTypes", ["pages"]],
     ["page", ["charts", "pages", "topics"]],
+    ["offset", ["pages", "topics"]],
     ["hitsPerPage", ["charts", "pages", "topics"]],
     ...EXPERIMENT_PARAMS.map(
         (param) =>
@@ -416,6 +418,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             )
         }
 
+        // Pages and topics can start at any result instead of a page, so a
+        // first page can be shorter than the later ones
+        const offsetParam = url.searchParams.get("offset")
+        const offset = offsetParam ? parseInt(offsetParam) : page * hitsPerPage
+        if (!(offset >= 0 && offset <= MAX_PAGE * MAX_HITS_PER_PAGE))
+            throw new SearchValidationError(
+                `offset must be between 0 and ${MAX_PAGE * MAX_HITS_PER_PAGE}`
+            )
+
         // Countries and dataset values are separated by tilde (~), as in the
         // search page's and Grapher's URLs
         const countries = splitList(
@@ -486,7 +497,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                             requireAllCountries,
                             topic,
                         },
-                        page * hitsPerPage,
+                        offset,
                         hitsPerPage,
                         baseUrl
                     )
@@ -495,7 +506,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         tpuf,
                         searchState,
                         () => fetchTagGraph(env, baseUrl),
-                        page * hitsPerPage,
+                        offset,
                         hitsPerPage,
                         baseUrl
                     )
@@ -526,7 +537,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     return searchPages(
                         algoliaConfig,
                         query,
-                        page * hitsPerPage, // Convert page to offset
+                        offset,
                         hitsPerPage,
                         pageTypes, // undefined -> searchPages()'s own default
                         baseUrl
@@ -536,7 +547,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         algoliaConfig,
                         searchState,
                         () => fetchTagGraph(env, baseUrl),
-                        page * hitsPerPage, // Convert page to offset
+                        offset,
                         hitsPerPage,
                         baseUrl
                     )

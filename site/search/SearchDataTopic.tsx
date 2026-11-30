@@ -2,7 +2,7 @@ import { faArrowRight } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { commafyNumber } from "@ourworldindata/utils"
 import type { SearchChartHit } from "@ourworldindata/types"
-import type { SearchResponse } from "algoliasearch"
+import type { SearchResults } from "./queries.js"
 import { useSearchContext } from "./SearchContext.js"
 import { useSelectedRegionNames } from "./searchHooks.js"
 import { SearchChartHitComponent } from "./SearchChartHitComponent.js"
@@ -12,7 +12,7 @@ export const SearchDataTopic = ({
 }: {
     result: {
         title: string
-        charts: SearchResponse<SearchChartHit>
+        charts: SearchResults<SearchChartHit>
     }
 }) => {
     const {
@@ -65,10 +65,7 @@ export const SearchDataTopic = ({
             <div className="search-data-topic-hits">
                 <ul className="search-data-topic-list">
                     {charts.hits.map((hit, hitIndex) => (
-                        <li
-                            className="search-data-topic-hit"
-                            key={hit.objectID}
-                        >
+                        <li className="search-data-topic-hit" key={hit.url}>
                             <SearchChartHitComponent
                                 hit={hit}
                                 variant={hitIndex === 0 ? "medium" : "small"}

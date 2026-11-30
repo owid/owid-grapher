@@ -146,18 +146,18 @@ function matchRanges(
     }
 }
 
-/** The query's words in the hit's title, and for pages its best sentence */
+/** The query's words in a chart's subtitle (what the site highlights), and a page's best sentence */
 function highlightsOf(
     row: Row
 ): Pick<EnrichedSearchPageHit, "highlights" | "snippet"> {
-    const title = matchRanges(
-        row.title_highlight as TurbopufferHighlight[] | undefined
+    const subtitle = matchRanges(
+        row.subtitle_highlight as TurbopufferHighlight[] | undefined
     )
     const snippet = matchRanges(
         row.content_highlight as TurbopufferHighlight[] | undefined
     )
     return {
-        ...(title && { highlights: { title: title.highlights } }),
+        ...(subtitle && { highlights: { subtitle: subtitle.highlights } }),
         ...(snippet && { snippet }),
     }
 }
@@ -250,7 +250,7 @@ function chartsQuery(
             },
         }),
         limit: MAX_RANKED_RESULTS,
-        highlight: { title: "none" },
+        highlight: { subtitle: "none" },
     }
 }
 
@@ -349,7 +349,12 @@ export interface PageSearchParams {
 }
 
 // The site's article and featured viz cards also show the excerpts
-const PAGE_HIT_ATTRIBUTES = [...PAGE_ATTRIBUTES, "excerpt", "excerptLong"]
+const PAGE_HIT_ATTRIBUTES = [
+    ...PAGE_ATTRIBUTES,
+    "excerpt",
+    "excerptLong",
+    "availableEntities",
+]
 
 const toPageHits = (rows: Row[], baseUrl: string): EnrichedSearchPageHit[] =>
     rows.map((row): EnrichedSearchPageHit => {
@@ -388,7 +393,7 @@ export async function searchPagesTurbopuffer(
         query,
         filters,
         limit: MAX_RANKED_RESULTS,
-        highlight: { title: "none", content: "sentence" },
+        highlight: { content: "sentence" },
     }
     const { result, rows, nbHits } = await searchIndex(
         request,
