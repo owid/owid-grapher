@@ -70,7 +70,7 @@
         "remeda": "^2.52.0",
         "ts-pattern": "^5.8.0",
         "tsdown": "^0.23.0",
-        "vitest": "^5.0.5",
+        "vitest": "^5.1.2",
         "zod": "^4.6.7"
     },
     "license": "SEE LICENSE IN LICENSE.md"
