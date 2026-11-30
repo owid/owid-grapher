@@ -152,6 +152,12 @@ GET /api/detect-country
 }
 ```
 
+## `/api/latest`
+
+The /latest feed: published articles, data insights and announcements, newest first. `topics` (`Energy~Health`) and `type` (`data-insight`, `~`-separated for several) each keep records matching any of their values; `offset` and `length` (at most 100) page through them. Besides the page of `hits` and `nbHits`, it returns `tagFacetCounts` and `latestTypeFacetCounts`, each counted under the other filter alone, which /latest uses to disable filter options that would show nothing.
+
+It answers from `/latest.json`, which the bake writes (every chronological record, newest first), so a published page shows up with the deploy that bakes it. The dynamic `/atom.xml?topics=…&type=…` feed reads the same file. A local functions server has no bake, so in development both read the file from the admin server (`ADMIN_BASE_URL`, which `yarn startLocalCloudflareFunctions` sets from `ADMIN_SERVER_PORT`), which builds it from the local database.
+
 ## `/api/search`
 
 This route provides a search API for charts, pages (articles, about pages) and topics. `type=topics` returns topic recommendations derived from the best-ranked matching charts, the same way the site's search page does (see "Topic page recommendations" in `site/search/README.md`); it reads the baked `/topicTagGraph.json` to map chart tags to topic pages.

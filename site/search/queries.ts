@@ -1,7 +1,6 @@
 import * as R from "remeda"
 import {
     EntityName,
-    LATEST_FEED_TYPE_VALUES,
     OwidGdocType,
     TagGraphRoot,
     SearchState,
@@ -14,7 +13,8 @@ import {
     FilterType,
     LatestType,
     ProfileHit,
-    PageChronologicalRecord,
+    type LatestFeedPage,
+    LatestUrlParam,
     DataInsightHit,
     FlatArticleHit,
     FeaturedVizHit,
@@ -28,7 +28,6 @@ import {
     getSelectableTopics,
     CHARTS_INDEX,
     PAGES_INDEX,
-    PAGES_CHRONOLOGICAL_INDEX,
     DATA_CATALOG_ATTRIBUTES,
     formatDisjunctiveFacetFilters,
     getFeaturedVizFilters,
@@ -41,8 +40,8 @@ import {
     searchSingleForHitsWithClosestMatches,
     recommendTopicPages,
     TOPIC_PAGE_TYPE_FILTER,
-    MAX_FACET_VALUES,
 } from "@ourworldindata/utils"
+import { LATEST_API_URL } from "../../settings/clientSettings.mjs"
 import { RichDataComponentVariant } from "./SearchChartHitRichDataTypes.js"
 import { type AllChartsBlockQuery } from "./searchState.js"
 
@@ -90,7 +89,6 @@ export const allChartsBlockQueryKeys = {
 export const latestPagesQueryKey = {
     latestPages: (topics: string[], latestType: LatestType | null) =>
         [
-            PAGES_CHRONOLOGICAL_INDEX,
             "latest",
             topics.length > 0 ? topics.sort().join("~") : "all",
             latestType ?? "all",
@@ -426,109 +424,32 @@ export async function queryFeaturedViz(
     return response.hits[0] ?? null
 }
 
-export interface LatestPagesResult {
-    response: SearchResponse<PageChronologicalRecord>
+export interface LatestPagesResult extends LatestFeedPage {
     /** The type filter this page was fetched with. The UI judges displayed
      *  results by the filters that produced them (not the URL's, which run
      *  ahead of the data during a filter change). */
     latestType: LatestType | null
-    /** Tag facet counts filtered by the active type, disjunctive on topics.
-     *  Used to determine which topic pills to disable. */
-    tagFacetCounts: Record<string, number>
-    /** latestType facet counts filtered by topics only (no type filter).
-     *  Used to determine which type options in the "Filter by type"
-     *  dropdown to disable. */
-    latestTypeFacetCounts: Record<string, number>
 }
 
-// The gdoc-type guard that excludes topic pages and linear topic pages
-// (indexed for the atom feed but hidden from /latest).
-const LATEST_BASE_FILTER = LATEST_FEED_TYPE_VALUES.map((t) => `type:${t}`).join(
-    " OR "
-)
-
-// Issues three searches in a single batched `liteSearchClient.searchForHits([...])`
-// call (one network round-trip): the paginated card list plus per-axis facet
-// counts used to disable filter options that would yield zero results. Each
-// facet-count query drops its own axis so the returned counts reflect "what
-// would happen if the user picked a different value here?" rather than being
-// self-narrowed to the current selection.
-//
-// `facetFilters` uses Algolia's array-of-arrays form: outer array is AND,
-// inner array is OR (cf. `formatDisjunctiveFacetFilters` in searchUtils.tsx).
+/** A page of the /latest feed from /api/latest, with the counts that disable
+ * filter options that would show nothing */
 export async function queryLatestPages(
-    liteSearchClient: LiteClient,
     topics: string[],
     offset: number,
     length: number,
     latestType: LatestType | null = null
-) {
-    // Each axis lives in its own `facetFilters` group so queries can include
-    // or omit it independently. Multiple topics are OR'd within their group.
-    const topicFacetFilters =
-        topics.length > 0
-            ? formatDisjunctiveFacetFilters(new Set(topics), "tags")
-            : []
-    const latestTypeFacetFilter = latestType
-        ? formatDisjunctiveFacetFilters(new Set([latestType]), "latestType")
-        : []
-
-    const searchParams = [
-        // Query 1: paginated cards (apply both user filters)
-        {
-            indexName: PAGES_CHRONOLOGICAL_INDEX,
-            query: "",
-            filters: LATEST_BASE_FILTER,
-            facetFilters: [...topicFacetFilters, ...latestTypeFacetFilter],
-            offset,
-            length,
-        },
-        // Query 2: latestType counts under topic selection (drop type
-        // filter) — drives disabling of type options in the "Filter by
-        // type" dropdown.
-        {
-            indexName: PAGES_CHRONOLOGICAL_INDEX,
-            query: "",
-            filters: LATEST_BASE_FILTER,
-            facetFilters: topicFacetFilters,
-            offset: 0,
-            length: 0,
-            facets: ["latestType"],
-        },
-        // Query 3: tag counts under type selection (drop topic filter) —
-        // drives disabling of topic pills.
-        {
-            indexName: PAGES_CHRONOLOGICAL_INDEX,
-            query: "",
-            filters: LATEST_BASE_FILTER,
-            facetFilters: latestTypeFacetFilter,
-            offset: 0,
-            length: 0,
-            facets: ["tags"],
-            // Algolia returns at most 100 values per facet unless asked for
-            // more, and this index carries appreciably more topic tags than
-            // that. Today the caller only looks up the tag graph's ~10
-            // top-level areas, all of which are common enough to survive the
-            // truncation, so nothing is visibly wrong — but a tag absent from
-            // these counts reads as "0 results" and disables its pill (see
-            // LatestSearch), and the same hook already exposes the full
-            // searchable-topic list next to the areas. Ask for the lot rather
-            // than leave that waiting to happen.
-            maxValuesPerFacet: MAX_FACET_VALUES,
-        },
-    ]
-
-    const response =
-        await liteSearchClient.searchForHits<PageChronologicalRecord>(
-            searchParams
-        )
-    const [mainResult, typeResult, topicResult] = response.results
-    return {
-        response: mainResult,
-        latestType,
-        tagFacetCounts: topicResult.facets?.tags ?? {},
-        latestTypeFacetCounts: typeResult.facets?.latestType ?? {},
-    }
+): Promise<LatestPagesResult> {
+    const params = new URLSearchParams({
+        offset: String(offset),
+        length: String(length),
+    })
+    if (topics.length)
+        params.set(LatestUrlParam.TOPICS, [...topics].sort().join("~"))
+    if (latestType) params.set(LatestUrlParam.TYPE, latestType)
+    const response = await fetch(`${LATEST_API_URL}?${params}`)
+    if (!response.ok) throw new Error(`/api/latest failed: ${response.status}`)
+    const page: LatestFeedPage = await response.json()
+    return { ...page, latestType }
 }
 
 export async function queryWritingTopics(

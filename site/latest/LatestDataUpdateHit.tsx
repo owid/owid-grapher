@@ -15,13 +15,11 @@ import {
     makeAttachments,
 } from "./latestUtils.js"
 import { useLatestContext } from "./LatestContext.js"
-import { useIsLikelyBaked } from "./latestHooks.js"
 import AvatarByline from "../gdocs/components/AvatarByline.js"
 import CopyLinkButton from "../gdocs/components/CopyLinkButton.js"
 
 /** Compact cards link to the announcement page. Expanded cards render the
- * full update with independent body and author links — and so, being that
- * page's content rather than a link to it, don't wait on its bake. */
+ * full update with independent body and author links. */
 export const LatestDataUpdateHit = ({
     hit,
     selectedTopic,
@@ -40,14 +38,10 @@ export const LatestDataUpdateHit = ({
         slug: hit.slug,
         content: { type: OwidGdocType.Announcement },
     })
-    const isLikelyBaked = useIsLikelyBaked(hit)
     const firstImage = findThumbnailImageBlock(hit.body)
     const otherBlocks = hit.body.filter((block) => block !== firstImage)
     const titleId = `latest-hit-${hit.slug}-title`
     const Card = isExpanded ? "div" : "a"
-
-    // Only the compact card's destination depends on this publish's bake.
-    if (!isExpanded && !isLikelyBaked) return null
 
     return (
         <AttachmentsContext.Provider value={makeAttachments(hit)}>
