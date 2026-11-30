@@ -171,6 +171,35 @@ export function listVisibleSettings(
     )
 }
 
+export function findPromotedSetting(
+    context: SettingsContext,
+    drawerState: DrawerState
+): SettingId | undefined {
+    const setting = findLoneSetting(context, drawerState)
+    // The facet control is never promoted. The three-way control has no row
+    // rendering, and a two-way control is almost never alone, because faceting
+    // shows the y-axis alignment toggle
+    if (!setting || setting === "facetStrategy") return undefined
+
+    const { writes } = SETTING_RULES[setting]
+    if (!writes) return undefined
+
+    const stateAfterClick = withDrawerFieldToggled(drawerState, writes)
+    if (findLoneSetting(context, stateAfterClick) !== setting) return undefined
+
+    return setting
+}
+
+export function withDrawerFieldToggled<K extends keyof DrawerState>(
+    drawerState: DrawerState,
+    field: K
+): DrawerState {
+    return {
+        ...drawerState,
+        [field]: DRAWER_FIELD_TOGGLES[field](drawerState[field]),
+    }
+}
+
 export function isSettingInGroup(
     id: SettingId,
     group: SettingsGroupId
@@ -185,4 +214,34 @@ export function isRelativeModeBlockedByScale(
     const isLineOrSlopeChart =
         chartType === LineChart || chartType === SlopeChart
     return isLineOrSlopeChart && yScaleType === ScaleType.log
+}
+
+const DRAWER_FIELD_TOGGLES: {
+    [K in keyof DrawerState]: (value: DrawerState[K]) => DrawerState[K]
+} = {
+    isRelativeMode: (value) => !value,
+    yScaleType: toggleScaleType,
+    xScaleType: toggleScaleType,
+    zoomToSelection: (value) => !value,
+    showNoDataArea: (value) => !value,
+    yAxisFacetDomain: toggleFacetAxisDomain,
+}
+
+function toggleScaleType(scaleType: ScaleType): ScaleType {
+    if (scaleType === ScaleType.log) return ScaleType.linear
+    return ScaleType.log
+}
+
+function toggleFacetAxisDomain(domain: FacetAxisDomain): FacetAxisDomain {
+    if (domain === FacetAxisDomain.independent) return FacetAxisDomain.shared
+    return FacetAxisDomain.independent
+}
+
+function findLoneSetting(
+    context: SettingsContext,
+    drawerState: DrawerState
+): SettingId | undefined {
+    const visibleSettings = listVisibleSettings(context, drawerState)
+    if (visibleSettings.length !== 1) return undefined
+    return visibleSettings[0]
 }
