@@ -1,4 +1,5 @@
 import {
+    ChartRecordType,
     FilterType,
     OwidGdocType,
     SearchChartHit,
@@ -42,19 +43,27 @@ import {
     ROWS_CACHE_SECONDS,
 } from "./searchCache.js"
 
+const CHARTS_TUNING = {
+    arm: "T4",
+    expandSynonyms: true,
+    fuzzy: true,
+    poolSize: 50,
+    rerankModel: "zeroentropy/zerank-2",
+} as const satisfies TurbopufferTuning
+
 /**
  * How the site searches each index: T4 with zerank-2 (the arm and tuning
  * evaluated in baker/turbopuffer/readme.md). Outside production, a request can
  * override them (see parseTurbopufferRequest in index.ts) for the evaluator.
  */
 export const SEARCH_TUNING = {
-    charts: {
-        arm: "T4",
-        expandSynonyms: true,
-        fuzzy: true,
-        poolSize: 50,
-        rerankModel: "zeroentropy/zerank-2",
-    },
+    charts: CHARTS_TUNING,
+    // The all-charts block searches one topic's charts, where the rerank
+    // scores many of them alike and readers expect the topic's flagship
+    // charts first. A little popularity puts them there: Algolia's first
+    // chart was in the top 5 for 128 of 172 typed searches of the blocks
+    // without it and 162–163 with any weight from 0.05 to 0.3.
+    allChartsBlock: { ...CHARTS_TUNING, rerankPopularityWeight: 0.2 },
     // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
     // and the vector half already finds typos
     pages: {
@@ -240,35 +249,45 @@ async function rankedRows(
         : result
 }
 
+type ChartFilterOptions = Parameters<typeof chartFilters>[0]
+
+/** A charts index query: the request's overrides on `tuning`, and `filters` for `query` */
+function chartsIndexQuery(
+    request: TurbopufferRequest,
+    tuning: TurbopufferTuning,
+    query: string,
+    filters: Omit<ChartFilterOptions, "query">
+): TurbopufferQuery {
+    const trimmed = query.trim() ? query : ""
+    return {
+        ...tuning,
+        ...request.overrides,
+        query: trimmed,
+        filters: chartFilters({ ...filters, query: trimmed }),
+        limit: MAX_RANKED_RESULTS,
+        highlight: { subtitle: "none" },
+    }
+}
+
 /** The charts index query for a search state, shared by charts and topic recommendations */
 function chartsQuery(
     request: TurbopufferRequest,
     state: SearchState
 ): TurbopufferQuery {
-    const [topic] = getFilterNamesOfType(state.filters, FilterType.TOPIC)
     const names = (type: FilterType): string[] => [
         ...getFilterNamesOfType(state.filters, type),
     ]
-    const query = state.query.trim() ? state.query : ""
-    return {
-        ...SEARCH_TUNING.charts,
-        ...request.overrides,
-        query,
-        filters: chartFilters({
-            query,
-            countries: names(FilterType.COUNTRY),
-            requireAllCountries: state.requireAllCountries,
-            topic,
-            datasets: {
-                datasetProducts: names(FilterType.DATASET_PRODUCT),
-                datasetNamespaces: names(FilterType.DATASET_NAMESPACE),
-                datasetVersions: names(FilterType.DATASET_VERSION),
-                datasetProducers: names(FilterType.DATASET_PRODUCER),
-            },
-        }),
-        limit: MAX_RANKED_RESULTS,
-        highlight: { subtitle: "none" },
-    }
+    return chartsIndexQuery(request, SEARCH_TUNING.charts, state.query, {
+        countries: names(FilterType.COUNTRY),
+        requireAllCountries: state.requireAllCountries,
+        topics: names(FilterType.TOPIC),
+        datasets: {
+            datasetProducts: names(FilterType.DATASET_PRODUCT),
+            datasetNamespaces: names(FilterType.DATASET_NAMESPACE),
+            datasetVersions: names(FilterType.DATASET_VERSION),
+            datasetProducers: names(FilterType.DATASET_PRODUCER),
+        },
+    })
 }
 
 /** One page of results from rows ranked by a query, or browsed without one */
@@ -317,37 +336,48 @@ const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
         ) as unknown as SearchChartHit
         return {
             ...hit,
+            // Only multi-dim views can be data explorers
+            ...(row.isDataExplorer === true && { isDataExplorer: true }),
             url: chartHitUrl(hit, baseUrl),
             ...highlightsOf(row),
         }
     })
 
 /**
- * Answers a type=charts search: ranked by T4 with a query, by popularity
- * without one, when featured-metric copies of the topic's charts come first.
+ * One page of a charts index search: ranked by T4 with a query, by
+ * popularity without one, when featured-metric copies of the topic's charts
+ * come first
  */
-export async function searchChartsTurbopuffer(
+async function searchChartRows(
     request: TurbopufferRequest,
-    state: SearchState,
+    params: TurbopufferQuery,
+    hasTopics: boolean,
+    query: string,
     page: number,
     hitsPerPage: number,
     baseUrl: string
 ): Promise<TurbopufferSearchApiResponse> {
-    const params = chartsQuery(request, state)
     const { result, rows, nbHits } = await searchIndex(
         request,
         TURBOPUFFER_CHARTS_INDEX,
         params,
         page * hitsPerPage,
         hitsPerPage,
-        // FM copies duplicate a chart, so they aren't counted
-        {
-            filters: [...(params.filters ?? []), ["isFM", "Eq", false]],
-            distinct: false,
-        }
+        // Browsing counts what it lists, one row per chart. An FM copy shares
+        // its chart's `chart_key`, so the two are one result; but under a topic
+        // the copy can be listed without its chart (FMs are picked per topic,
+        // and the chart needn't carry the tag), so only counting charts would
+        // miss it. Without a topic every chart is listed and a distinct count
+        // would pass turbopuffer's 10,000 groups, so FM copies are left out.
+        hasTopics
+            ? { filters: params.filters ?? [], distinct: true }
+            : {
+                  filters: [...(params.filters ?? []), ["isFM", "Eq", false]],
+                  distinct: false,
+              }
     )
     return {
-        query: state.query,
+        query,
         results: toChartHits(rows, baseUrl),
         nbHits,
         page,
@@ -356,6 +386,60 @@ export async function searchChartsTurbopuffer(
         hitsPerPage,
         engine: engineInfo(request, params, result),
     }
+}
+
+/** Answers a type=charts search */
+export async function searchChartsTurbopuffer(
+    request: TurbopufferRequest,
+    state: SearchState,
+    page: number,
+    hitsPerPage: number,
+    baseUrl: string
+): Promise<TurbopufferSearchApiResponse> {
+    return searchChartRows(
+        request,
+        chartsQuery(request, state),
+        getFilterNamesOfType(state.filters, FilterType.TOPIC).size > 0,
+        state.query,
+        page,
+        hitsPerPage,
+        baseUrl
+    )
+}
+
+export interface AllChartsBlockSearch {
+    query: string
+    /** The gdoc's topics; a chart tagged with any of them belongs to the block */
+    topics: string[]
+    /** Countries a chart must have data for, all of them */
+    countries: string[]
+}
+
+/**
+ * Answers a type=all-charts search: the charts and multi-dim views of the
+ * all-charts block, which lists every chart of a gdoc's topics
+ */
+export async function searchAllChartsBlockTurbopuffer(
+    request: TurbopufferRequest,
+    { query, topics, countries }: AllChartsBlockSearch,
+    page: number,
+    hitsPerPage: number,
+    baseUrl: string
+): Promise<TurbopufferSearchApiResponse> {
+    return searchChartRows(
+        request,
+        chartsIndexQuery(request, SEARCH_TUNING.allChartsBlock, query, {
+            countries,
+            requireAllCountries: true,
+            topics,
+            types: [ChartRecordType.Chart, ChartRecordType.MultiDimView],
+        }),
+        topics.length > 0,
+        query,
+        page,
+        hitsPerPage,
+        baseUrl
+    )
 }
 
 export interface PageSearchParams {

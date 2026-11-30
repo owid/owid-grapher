@@ -204,7 +204,7 @@ describe("/api/search on turbopuffer", () => {
                             ["availableEntities", "Contains", "Spain"],
                         ],
                     ],
-                    ["tags", "Contains", "Health"],
+                    ["tags", "ContainsAny", ["Health"]],
                     ["datasetProducts", "ContainsAny", ["WDI", "UN WPP"]],
                     ["datasetProducers", "ContainsAny", ["World Bank"]],
                 ])
@@ -277,19 +277,109 @@ describe("/api/search on turbopuffer", () => {
             expect(gibberish.nbHits).toBe(0)
         })
 
-        it("browses without a query by popularity, counting every chart except featured-metric copies", async () => {
+        it("browses without a query by popularity, in the same order every time, counting every chart except featured-metric copies", async () => {
             count = 12_000
-            const json = await searchJson("topics=Health&page=2&hitsPerPage=20")
+            const json = await searchJson("page=2&hitsPerPage=20")
 
             const [query, counting] = sent().map(({ body }) => body)
-            expect(query.rank_by).toEqual(["popularity", "desc"])
+            // Each page is its own query, so ties need a stable order
+            expect(query.rank_by).toEqual([
+                ["popularity", "desc"],
+                ["id", "asc"],
+            ])
             expect(query.limit.total).toBe(60)
             expect(counting.aggregate_by).toEqual({ count: ["Count"] })
+            expect(counting.group_by).toBeUndefined()
             expect(JSON.stringify(counting.filters)).toContain(
                 '["isFM","Eq",false]'
             )
             // An exact count, though browsing pages no further than the 1000th result
             expect(json).toMatchObject({ nbHits: 12_000, nbPages: 50 })
+        })
+
+        it("counts a topic's charts one per chart, featured-metric copies included", async () => {
+            // A topic's FM copy can be listed without its chart, which
+            // needn't carry the topic's tag
+            count = 13
+            const json = await searchJson("topics=Health")
+
+            const counting = sent()[1].body
+            expect(counting.group_by).toEqual(["chart_key"])
+            expect(JSON.stringify(counting.filters)).not.toContain("isFM")
+            expect(json.nbHits).toBe(13)
+        })
+    })
+
+    describe("all-charts", () => {
+        it("lists the charts and multi-dim views of any of the topics with data for every country", async () => {
+            await searchJson(
+                "type=all-charts&q=life&topics=Health~Life%20Expectancy&countries=France~Spain"
+            )
+            const filters = sent()[0].body.queries[1].filters[1]
+            expect(filters).toEqual(
+                expect.arrayContaining([
+                    ["tags", "ContainsAny", ["Health", "Life Expectancy"]],
+                    ["type", "In", ["chart", "multiDimView"]],
+                    [
+                        "And",
+                        [
+                            ["availableEntities", "Contains", "France"],
+                            ["availableEntities", "Contains", "Spain"],
+                        ],
+                    ],
+                    ["isFM", "Eq", false],
+                ])
+            )
+        })
+
+        it("blends popularity into the rerank, so a topic's flagship charts come first", async () => {
+            rows = [
+                { ...covidDeaths, $dist: 0.9, popularity: 0 },
+                { ...lifeExpectancy, $dist: 0.85, popularity: 9000 },
+            ]
+            const json = await searchJson(
+                "type=all-charts&q=life&topics=Health"
+            )
+
+            expect(json.results.map((hit) => hit.slug)).toEqual([
+                "life-expectancy",
+                "covid",
+            ])
+            // The search page ranks by relevance alone
+            const page = await searchJson("q=life&topics=Health")
+            expect(page.results.map((hit) => hit.slug)).toEqual([
+                "covid",
+                "life-expectancy",
+            ])
+        })
+
+        it("tells data explorers among multi-dim views apart", async () => {
+            rows = [
+                {
+                    ...lifeExpectancy,
+                    type: "multiDimView",
+                    queryParams: "?metric=a",
+                    isDataExplorer: true,
+                },
+                { ...lifeExpectancy, isDataExplorer: false },
+            ]
+            const json = await searchJson("type=all-charts&topics=Health")
+            expect(
+                json.results.map((hit) =>
+                    "isDataExplorer" in hit ? hit.isDataExplorer : undefined
+                )
+            ).toEqual([true, undefined])
+        })
+
+        it("warns that requireAllCountries doesn't apply, since every country is required", async () => {
+            const json = await searchJson(
+                "type=all-charts&topics=Health&countries=France&requireAllCountries=true"
+            )
+            expect(json.warnings).toEqual([
+                expect.stringContaining(
+                    'Ignored parameter "requireAllCountries"'
+                ),
+            ])
         })
     })
 

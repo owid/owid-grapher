@@ -4,7 +4,7 @@ Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com),
 
 ## What's here
 
-- `indexToTurbopuffer.ts --index charts` builds the same records as the Algolia charts index (charts, explorer views, multi-dim views) through `getScoredChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-spike-v2` namespace (v1, the first load without stemming and with a shorter `search_text`, is kept in Frankfurt as a baseline).
+- `indexToTurbopuffer.ts --index charts` builds the same records as the Algolia charts index (charts, explorer views, multi-dim views) through `getScoredChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-spike-v3` namespace (v1, the first load without stemming and with a shorter `search_text`, is kept in Frankfurt as a baseline).
 - `indexToTurbopuffer.ts --index pages` does the same for the Algolia pages index's records (`getPagesRecords` in `baker/algolia/utils/pages.ts`: articles, data insights, topic, about and profile pages, one record per 1,000-character content chunk) and the `owid-pages-spike-v1` namespace.
 - `queryTurbopuffer.ts` runs a few queries through the query shapes (T0–T4 below) and runs post-load checks.
 - `namespaces.ts` holds the schemas and the record-to-row mappings.
@@ -166,6 +166,12 @@ Measured 2026-11-30 from a laptop in Europe against Frankfurt, 37 partial querie
 Cost: four queries at the 1.28 GB minimum, about $5 per million uncached answers (unmeasured volume: at an assumed 40,000 uncached answers a day, about $6 a month).
 
 Against Algolia's current suggestions, prefixes ("pop", "life exp", "co2", "gdp per", "child mort", "energy", "covid", "literacy") give comparable charts and pages. Known differences: a fully misspelled word ("poulation", "eletricity") suggests nothing (Algolia's typo tolerance finds them; `Fuzzy` on titles brought in unrelated popular charts), stemming can match a different word ("fertility r" → "Fertilizers"), the highlight covers the whole matched word rather than the typed prefix, and "co2" finds "CO₂" titles without highlighting them.
+
+## All-charts block
+
+`/api/search?type=all-charts` answers the all-charts block on topic pages (`searchAllChartsBlockTurbopuffer`), and the bake fetches each block's first page from it. It searches like the search page's charts (T4, zerank-2, synonyms, fuzzy, pool 50), filtered to charts and multi-dim views tagged with any of the gdoc's topics and available for every country typed into the block, with `rerankPopularityWeight` 0.2. Without a query it lists the topics' charts by popularity, featured-metric copies first, and counts one result per `chart_key` (a topic's FM copy can be listed without its chart, which needn't carry the tag).
+
+The weight comes from replaying 172 typed block searches (the suggestion chips and a chip plus a country on the blocks' gdocs) against Algolia's results for the same searches (2026-11-30). Algolia's first chart was in turbopuffer's top 5 for 128 of them with T4 alone, since the rerank scores a topic's charts alike and ranks narrow ones above the topic's flagship charts ("cigarettes" on Smoking put sales above the share of adults who smoke), and for 162–163 with any weight from 0.05 to 0.3. Agreement with Algolia leans towards popularity, so it can't pick the weight within that range; 0.2 put measles vaccination coverage first for "measles". Where it still disagrees: "cropland" and "grazing" on Land Use list the popular agricultural-land charts before the literal matches at every weight, and "conflict" on War and Peace (653 charts) starts with "Deaths in wars" and "Rate of wars", without Algolia's first chart (deaths in state-based conflicts by region) in its top 40.
 
 ## Open items
 

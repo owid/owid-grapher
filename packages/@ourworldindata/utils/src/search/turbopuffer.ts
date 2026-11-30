@@ -89,6 +89,7 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         "availableTabs",
         "chartConfigId",
         "explorerType",
+        "isDataExplorer",
         "tags",
         "popularity",
     ],
@@ -315,29 +316,35 @@ export interface ChartDatasetFilters {
 
 /**
  * The charts index's filters, as the Algolia index's facet filters: country,
- * topic and dataset filters, and which featured-metric (FM) copies take part.
- * FM copies are editorial picks for browsing a topic, so a typed search leaves
- * them out; the income-group-specific ones (an FM restricted to, say,
- * low-income countries) only show once a country is selected.
+ * topic, record type and dataset filters, and which featured-metric (FM)
+ * copies take part. FM copies are editorial picks for browsing a topic, so a
+ * typed search leaves them out; the income-group-specific ones (an FM
+ * restricted to, say, low-income countries) only show once a country is
+ * selected.
  */
 export function chartFilters({
     query = "",
     countries = [],
     requireAllCountries = false,
-    topic,
+    topics = [],
+    types = [],
     datasets = {},
 }: {
     query?: string
     countries?: string[]
     requireAllCountries?: boolean
-    topic?: string
+    /** Charts tagged with any of these topics */
+    topics?: string[]
+    /** Records of any of these types (chart, explorerView, multiDimView) */
+    types?: string[]
     datasets?: ChartDatasetFilters
 }): Filter[] {
     const filters: Filter[] = []
     if (countries.length > 0)
         filters.push(entityFilter(countries, requireAllCountries))
     else filters.push(["isIncomeGroupSpecificFM", "Eq", false])
-    if (topic) filters.push(["tags", "Contains", topic])
+    if (topics.length > 0) filters.push(["tags", "ContainsAny", topics])
+    if (types.length > 0) filters.push(["type", "In", types])
     for (const [attribute, values] of Object.entries(datasets))
         if (values && values.length > 0)
             filters.push([attribute, "ContainsAny", values])
@@ -460,10 +467,16 @@ function buildSingleQuery(
         limit = 30,
     } = params
     const facetFilters = params.filters ?? []
-    // Without text to match, list the most popular rows, as Algolia does
+    // Without text to match, list the most popular rows, as Algolia does.
+    // Many rows share a popularity, and turbopuffer orders ties differently
+    // from one query to the next, so `id` breaks them: every page is cut from
+    // its own query and would otherwise repeat or skip rows.
     if (!query.trim())
         return {
-            rank_by: ["popularity", "desc"],
+            rank_by: [
+                ["popularity", "desc"],
+                ["id", "asc"],
+            ],
             filters: combine(facetFilters),
             limit: distinctLimit(index, limit),
             include_attributes: [...index.attributes],

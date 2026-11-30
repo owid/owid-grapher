@@ -17,6 +17,7 @@ import { DocumentContext } from "../DocumentContext.js"
 import type { GrapherWithFallbackProps } from "../../GrapherWithFallback.js"
 import { AllCharts } from "./AllCharts.js"
 
+/** Answers the block's /api/search requests, called with their parameters */
 const searchForHits = vi.hoisted(() => vi.fn())
 const getUserCountryInformation = vi.hoisted(() => vi.fn())
 
@@ -24,16 +25,6 @@ vi.mock(import("@ourworldindata/utils"), async (importOriginal) => ({
     ...(await importOriginal()),
     getUserCountryInformation,
 }))
-
-vi.mock(import("../../search/searchClients.js"), async (importOriginal) => {
-    const actual = await importOriginal()
-    return {
-        ...actual,
-        getLiteSearchClient: (() => ({
-            searchForHits,
-        })) as unknown as typeof actual.getLiteSearchClient,
-    }
-})
 
 vi.mock(import("../../GrapherWithFallback.js"), () => ({
     GrapherWithFallback: ({
@@ -278,7 +269,7 @@ it.each([
 })
 
 it("shows the error panel, linking to the topic in search, when the first page fails", async () => {
-    searchForHits.mockRejectedValueOnce(new Error("Algolia is down"))
+    searchForHits.mockRejectedValueOnce(new Error("Search is down"))
     renderBlock()
     fireIntersectionObserversMatching("section")
 
@@ -291,7 +282,7 @@ it("shows the error panel, linking to the topic in search, when the first page f
 
 it("keeps the loaded rows and stops loading when a later page fails", async () => {
     searchForHits.mockImplementation(async ([{ page }]: [{ page: number }]) => {
-        if (page > 0) throw new Error("Algolia is down")
+        if (page > 0) throw new Error("Search is down")
         return makeResponse(page, PAGES[page])
     })
     renderBlock()
@@ -386,9 +377,7 @@ it("filters by countries typed into the search and shows them on the rows, thumb
     })
 
     await vi.waitFor(() =>
-        expect(requestedFacetFilters().at(-1)).toContain(
-            "availableEntities:Spain"
-        )
+        expect(requestedCountries().at(-1)).toContain("Spain")
     )
     await vi.waitFor(() =>
         expect(
@@ -414,16 +403,14 @@ it("sends one request for two spellings of the same country", async () => {
     fireEvent.change(screen.getByRole("searchbox"), {
         target: { value: "UK" },
     })
-    await vi.waitFor(() => expect(requestedFacetFilters()).toHaveLength(2))
+    await vi.waitFor(() => expect(requestedCountries()).toHaveLength(2))
     fireEvent.change(screen.getByRole("searchbox"), {
         target: { value: "United Kingdom" },
     })
     await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
 
-    expect(requestedFacetFilters()).toHaveLength(2)
-    expect(requestedFacetFilters().at(-1)).toContain(
-        "availableEntities:United Kingdom"
-    )
+    expect(requestedCountries()).toHaveLength(2)
+    expect(requestedCountries().at(-1)).toContain("United Kingdom")
 })
 
 it("keeps the same chart preview while its tab and countries change", async () => {
@@ -446,14 +433,15 @@ it("keeps the same chart preview while its tab and countries change", async () =
     expect(screen.getByTestId("preview")).toBe(preview)
 })
 
-it("asks for charts and multi-dim views on the topic", async () => {
+it("asks for the block's charts of the gdoc's topics", async () => {
     renderBlock()
     fireIntersectionObserversMatching("section")
     await screen.findByText("Title of alpha")
 
-    const facetFilters = requestedFacetFilters()[0] as unknown[]
-    expect(facetFilters).toContainEqual(["type:chart", "type:multiDimView"])
-    expect(facetFilters).toContainEqual(["tags:Poverty"])
+    expect(searchForHits.mock.calls[0][0][0]).toMatchObject({
+        type: "all-charts",
+        topics: ["Poverty"],
+    })
 })
 
 it("previews a multi-dim view live with its view params, the tab and no controls", async () => {
@@ -655,9 +643,7 @@ it("puts a clicked country in the search box and fills its slot with the next ke
 
     expect(screen.getByRole("searchbox")).toHaveValue("Czechia")
     await vi.waitFor(() =>
-        expect(requestedFacetFilters().at(-1)).toContain(
-            "availableEntities:Czechia"
-        )
+        expect(requestedCountries().at(-1)).toContain("Czechia")
     )
     expect(getSuggestions()).toEqual([
         "GDP per capita",
@@ -682,9 +668,7 @@ it("adds a clicked keyword to the country in the search box, and a second keywor
     await vi.waitFor(() =>
         expect(requestedQueries().at(-1)).toBe("extreme poverty")
     )
-    expect(requestedFacetFilters().at(-1)).toContain(
-        "availableEntities:Czechia"
-    )
+    expect(requestedCountries().at(-1)).toContain("Czechia")
     expect(getSuggestions()).not.toContain("extreme poverty")
 
     fireEvent.click(screen.getByRole("button", { name: "consumption" }))
@@ -693,9 +677,7 @@ it("adds a clicked keyword to the country in the search box, and a second keywor
     await vi.waitFor(() =>
         expect(requestedQueries().at(-1)).toBe("consumption")
     )
-    expect(requestedFacetFilters().at(-1)).toContain(
-        "availableEntities:Czechia"
-    )
+    expect(requestedCountries().at(-1)).toContain("Czechia")
 })
 
 it.each([
@@ -710,7 +692,7 @@ it.each([
         },
     },
 ])("shows no suggestions for $scenario", async ({ fetchVocabulary }) => {
-    vi.stubGlobal("fetch", vi.fn(fetchVocabulary))
+    stubFetch(fetchVocabulary)
     renderBlock()
     fireIntersectionObserversMatching("section")
     await screen.findByText("Title of alpha")
@@ -753,7 +735,7 @@ it("shows no suggestions on a topic with fewer than 10 charts, and never fetches
     await flushEffects()
 
     expect(document.querySelector(".all-charts-block-suggestions")).toBeNull()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(vocabularyRequests()).toHaveLength(0)
     expect(getUserCountryInformation).not.toHaveBeenCalled()
 })
 
@@ -808,10 +790,37 @@ function detectCzechia(): void {
 }
 
 function stubVocabulary(vocabulary: object): void {
+    stubFetch(async () => new Response(JSON.stringify(vocabulary)))
+}
+
+/** Sends /api/search requests to `searchForHits` and the rest to `fetchVocabulary` */
+function stubFetch(fetchVocabulary: () => Promise<Response>): void {
     vi.stubGlobal(
         "fetch",
-        vi.fn(async () => new Response(JSON.stringify(vocabulary)))
+        vi.fn(async (input: string | URL) => {
+            const url = new URL(String(input))
+            if (!url.pathname.endsWith("/api/search")) return fetchVocabulary()
+            const list = (name: string): string[] =>
+                url.searchParams.get(name)?.split("~") ?? []
+            return Response.json(
+                await searchForHits([
+                    {
+                        type: url.searchParams.get("type"),
+                        page: Number(url.searchParams.get("page") ?? 0),
+                        query: url.searchParams.get("q") ?? "",
+                        topics: list("topics"),
+                        countries: list("countries"),
+                    },
+                ])
+            )
+        })
     )
+}
+
+function vocabularyRequests(): unknown[] {
+    return vi
+        .mocked(fetch)
+        .mock.calls.filter(([input]) => !String(input).includes("/api/search"))
 }
 
 function getSuggestions(): string[] {
@@ -821,7 +830,7 @@ function getSuggestions(): string[] {
 }
 
 function makeResponse(page: number, ids: string[], nbHits = 3): unknown {
-    return { results: [{ hits: makeHits(ids), nbHits, page, nbPages: 2 }] }
+    return { results: makeHits(ids), nbHits, page, nbPages: 2 }
 }
 
 function makeHits(ids: string[]): unknown[] {
@@ -829,7 +838,7 @@ function makeHits(ids: string[]): unknown[] {
         const queryParams = MDIM_VIEWS[id]
         return queryParams
             ? {
-                  objectID: id,
+                  url: `https://ourworldindata.org/grapher/shared-mdim${queryParams}`,
                   type: ChartRecordType.MultiDimView,
                   slug: "shared-mdim",
                   queryParams,
@@ -837,7 +846,7 @@ function makeHits(ids: string[]): unknown[] {
                   ...makeHitFields(id),
               }
             : {
-                  objectID: id,
+                  url: `https://ourworldindata.org/grapher/${id}`,
                   type: ChartRecordType.Chart,
                   slug: id,
                   ...makeHitFields(id),
@@ -909,8 +918,8 @@ function requestedPages(): number[] {
     return searchForHits.mock.calls.map(([[params]]) => params.page)
 }
 
-function requestedFacetFilters(): unknown[] {
-    return searchForHits.mock.calls.map(([[params]]) => params.facetFilters)
+function requestedCountries(): string[][] {
+    return searchForHits.mock.calls.map(([[params]]) => params.countries)
 }
 
 function requestedQueries(): string[] {

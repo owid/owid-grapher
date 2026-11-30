@@ -41,6 +41,8 @@ export type ChartRow = {
     availableTabs: string[]
     chartConfigId: string
     explorerType: string
+    /** Multi-dim views: shown as a data explorer, which the all-charts block previews differently */
+    isDataExplorer: boolean
     datasetNamespaces: string[]
     datasetVersions: string[]
     datasetProducts: string[]
@@ -80,6 +82,7 @@ export const CHARTS_SCHEMA: Record<string, AttributeSchema> = {
     availableTabs: { type: "[]string", filterable: false },
     chartConfigId: { type: "string", filterable: false },
     explorerType: { type: "string", filterable: false },
+    isDataExplorer: { type: "bool", filterable: false },
     datasetNamespaces: "[]string",
     datasetVersions: "[]string",
     datasetProducts: "[]string",
@@ -146,6 +149,8 @@ export function toChartRow(record: ChartRecord, indexedAt: number): ChartRow {
         chartConfigId: record.chartConfigId ?? "",
         explorerType:
             "explorerType" in record ? String(record.explorerType) : "",
+        isDataExplorer:
+            "isDataExplorer" in record && record.isDataExplorer === true,
         datasetNamespaces: record.datasetNamespaces,
         datasetVersions: record.datasetVersions,
         datasetProducts: record.datasetProducts,

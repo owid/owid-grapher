@@ -152,10 +152,8 @@ export type SearchMultiDimViewHit = BaseSearchChartHit & {
     isDataExplorer?: boolean
 }
 
-/** A chart or multi-dim view as the all-charts block gets it from Algolia */
-export type AllChartsBlockHit = (SearchChartViewHit | SearchMultiDimViewHit) & {
-    objectID: string
-}
+/** A chart or multi-dim view as the all-charts block lists it; `url` tells hits apart */
+export type AllChartsBlockHit = SearchChartViewHit | SearchMultiDimViewHit
 
 export interface AllChartsBlockResultsPage {
     hits: AllChartsBlockHit[]

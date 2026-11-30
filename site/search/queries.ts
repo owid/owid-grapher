@@ -7,7 +7,6 @@ import {
     SearchChartHit,
     type AllChartsBlockHit,
     type AllChartsBlockResultsPage,
-    ChartRecordType,
     StackedArticleHit,
     TopicPageHit,
     FilterType,
@@ -20,22 +19,14 @@ import {
     FeaturedVizHit,
     SearchUrlParam,
 } from "@ourworldindata/types"
-import { type LiteClient } from "algoliasearch/lite"
 import {
     getFilterNamesOfType,
     getSelectableTopics,
     CHARTS_INDEX,
     PAGES_INDEX,
-    createCountryFilter,
-    createTopicFilter,
 } from "./searchUtils.js"
+import { normalizePinnedSearch } from "@ourworldindata/utils"
 import {
-    buildChartsFacetFilters,
-    normalizePinnedSearch,
-    searchSingleForHits,
-} from "@ourworldindata/utils"
-import {
-    BAKED_GRAPHER_URL,
     LATEST_API_URL,
     SEARCH_API_URL,
 } from "../../settings/clientSettings.mjs"
@@ -434,63 +425,26 @@ export async function queryWritingTopics(
     )
 }
 
+/** A page of the all-charts block: the charts of any of `topics` with data for every country */
 export async function queryAllChartsBlock(
-    liteSearchClient: LiteClient,
     topics: string[],
     { textQuery, countries }: AllChartsBlockQuery,
     page: number
 ): Promise<AllChartsBlockResultsPage> {
-    const facetFilters = [
-        ...buildChartsFacetFilters({
-            query: textQuery,
-            filters: [
-                ...topics.map(createTopicFilter),
-                ...countries.map(createCountryFilter),
-            ],
-            requireAllCountries: true,
-        }),
-        [
-            `type:${ChartRecordType.Chart}`,
-            `type:${ChartRecordType.MultiDimView}`,
-        ],
-    ]
-
-    const searchParams = {
-        indexName: CHARTS_INDEX,
-        query: textQuery,
-        facetFilters,
-        attributesToRetrieve: [
-            "title",
-            "slug",
-            "variantName",
-            "type",
-            "queryParams",
-            "availableTabs",
-            "source",
-            "isDataExplorer",
-        ],
-        attributesToHighlight: [],
-        attributesToSnippet: [],
-        hitsPerPage: 20,
+    const response = await searchApi<AllChartsBlockHit>({
+        type: "all-charts",
+        [SearchUrlParam.QUERY]: textQuery,
+        [SearchUrlParam.TOPIC]: topics.join("~"),
+        [SearchUrlParam.COUNTRY]: countries.join("~"),
         page,
-    }
-
-    // Algolia's records have no url; it's added below
-    type AlgoliaHit<T> = T extends unknown ? Omit<T, "url"> : never
-    const response = await searchSingleForHits<AlgoliaHit<AllChartsBlockHit>>(
-        liteSearchClient,
-        searchParams
-    )
+        hitsPerPage: 20,
+    })
     const searchedQuery = [textQuery, ...countries]
         .filter((term) => term !== "")
         .join(" ")
     return {
-        // Charts and multi-dim views both live under /grapher
-        hits: response.hits.map((hit): AllChartsBlockHit => ({
-            ...hit,
-            url: `${BAKED_GRAPHER_URL}/${hit.slug}${"queryParams" in hit ? hit.queryParams : ""}`,
-        })),
-        nbHits: response.nbHits ?? response.hits.length,
+        hits: response.hits,
+        nbHits: response.nbHits,
         page: response.page ?? page,
         nbPages: response.nbPages ?? 1,
         query: searchedQuery,

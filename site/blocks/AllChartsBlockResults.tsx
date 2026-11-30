@@ -126,8 +126,7 @@ function AllChartsBlockResultsGrid({
             ? storedSelection
             : undefined
 
-    const selectedHit =
-        hits.find((hit) => hit.objectID === selection?.id) ?? hits[0]
+    const selectedHit = hits.find((hit) => hit.url === selection?.id) ?? hits[0]
     const selectedTab =
         selection?.tab ??
         getDefaultTab(pickThumbnailTabs(selectedHit.availableTabs), countries)
@@ -155,7 +154,7 @@ function AllChartsBlockResultsGrid({
         hit: AllChartsBlockHit,
         tab: GrapherTabName | undefined
     ): void => {
-        setSelection({ fetchedQuery, id: hit.objectID, tab })
+        setSelection({ fetchedQuery, id: hit.url, tab })
         if (hit === selectedHit && tab)
             preview.apply(
                 hit,
@@ -231,10 +230,10 @@ function AllChartsBlockList({
         <div className="all-charts-block-results__list-wrapper span-cols-5 span-md-cols-12">
             <ul className="all-charts-block-results__list" ref={setListElement}>
                 {hits.map((hit) => {
-                    const isSelected = hit.objectID === selectedHit.objectID
+                    const isSelected = hit.url === selectedHit.url
                     return (
                         <AllChartsBlockListItem
-                            key={hit.objectID}
+                            key={hit.url}
                             hit={hit}
                             countries={countries}
                             selectedTab={isSelected ? selectedTab : undefined}
@@ -579,7 +578,7 @@ function AllChartsBlockPreview({
             ).updateQueryParams({ hideControls: "true" }).fullUrl
             return (
                 <MultiDimEmbed
-                    key={viewHit.objectID}
+                    key={viewHit.url}
                     url={url}
                     chartConfig={
                         viewHit.isDataExplorer

@@ -33,6 +33,7 @@ import {
 import {
     autocompleteTurbopuffer,
     recommendTopicPagesTurbopuffer,
+    searchAllChartsBlockTurbopuffer,
     searchChartsTurbopuffer,
     searchFeaturedVizTurbopuffer,
     searchPagesTurbopuffer,
@@ -80,13 +81,16 @@ const MAX_PAGE = 1000
 // topics recommends topic pages for a query, like the site's topic cards;
 // featured-viz finds the featured viz pinned for a query or topic;
 // autocomplete suggests a few results of each kind for a query typed so far,
-// like the site's search bar
+// like the site's search bar; all-charts lists the charts and multi-dim views
+// of any of several topics with data for every country, like the all-charts
+// block on topic pages
 const SEARCH_TYPES = [
     "charts",
     "pages",
     "topics",
     "featured-viz",
     "autocomplete",
+    "all-charts",
 ] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
 
@@ -131,21 +135,24 @@ const knownParams = (env: Env): Set<string> =>
 // type that doesn't read it gets a warning instead of a silently different
 // answer (e.g. `pageTypes` sent to a type=charts search).
 const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
-    [SearchUrlParam.COUNTRY, ["charts", "pages", "topics"]],
-    [SearchUrlParam.TOPIC, ["charts", "pages", "topics", "featured-viz"]],
+    [SearchUrlParam.COUNTRY, ["charts", "pages", "topics", "all-charts"]],
+    [
+        SearchUrlParam.TOPIC,
+        ["charts", "pages", "topics", "featured-viz", "all-charts"],
+    ],
     [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "pages", "topics"]],
     ...DATASET_PARAMS.map(
         ([param]) =>
             [param, ["charts", "topics"]] as [string, readonly SearchType[]]
     ),
     ["pageTypes", ["pages"]],
-    ["page", ["charts", "pages", "topics"]],
+    ["page", ["charts", "pages", "topics", "all-charts"]],
     ["offset", ["pages", "topics"]],
-    ["hitsPerPage", ["charts", "pages", "topics"]],
+    ["hitsPerPage", ["charts", "pages", "topics", "all-charts"]],
     ["userCountry", ["autocomplete"]],
     ...EXPERIMENT_PARAMS.map(
         (param) =>
-            [param, ["charts", "pages", "topics"]] as [
+            [param, ["charts", "pages", "topics", "all-charts"]] as [
                 string,
                 readonly SearchType[],
             ]
@@ -447,7 +454,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             url.searchParams.get(SearchUrlParam.COUNTRY),
             "~"
         )
-        // Only a single topic (the UI doesn't support several)
+        // A single topic (the search page doesn't support several), except
+        // for type=all-charts
         const topic = topicParam?.trim() || undefined
         const filters: Filter[] = [
             ...countries.map((name) => ({ type: FilterType.COUNTRY, name })),
@@ -540,6 +548,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                             undefined,
                         baseUrl
                     )
+                case "all-charts":
+                    return searchAllChartsBlockTurbopuffer(
+                        tpuf,
+                        {
+                            query,
+                            // Separated by tilde (~), like countries
+                            topics: splitList(topicParam, "~"),
+                            countries,
+                        },
+                        page,
+                        hitsPerPage,
+                        baseUrl
+                    )
             }
         }
 
@@ -576,6 +597,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     )
                 case "featured-viz":
                 case "autocomplete":
+                case "all-charts":
                     throw new SearchValidationError(
                         `type=${searchType} needs turbopuffer`
                     )
