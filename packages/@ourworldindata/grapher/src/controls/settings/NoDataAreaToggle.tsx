@@ -2,6 +2,7 @@ import * as React from "react"
 import { computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import { LabeledSwitch } from "@ourworldindata/components"
+import { ToggleSetting } from "./ToggleSetting"
 
 export interface NoDataAreaToggleManager {
     showNoDataArea?: boolean
@@ -16,8 +17,21 @@ export class NoDataAreaToggle extends React.Component<{
         makeObservable(this)
     }
 
+    static makeSetting(manager: NoDataAreaToggleManager): ToggleSetting {
+        return {
+            label: "Show ‘no data’ area",
+            description:
+                "Include entities for which ‘no data’ is available in the chart.",
+            tracking: "chart_no_data_area_toggle",
+            isOn: !!manager.showNoDataArea,
+            toggle: () => {
+                manager.showNoDataArea = !manager.showNoDataArea
+            },
+        }
+    }
+
     @action.bound onToggle(): void {
-        this.manager.showNoDataArea = !this.manager.showNoDataArea
+        NoDataAreaToggle.makeSetting(this.manager).toggle()
     }
 
     @computed get manager(): NoDataAreaToggleManager {
@@ -25,13 +39,14 @@ export class NoDataAreaToggle extends React.Component<{
     }
 
     override render(): React.ReactElement {
+        const setting = NoDataAreaToggle.makeSetting(this.manager)
         return (
             <LabeledSwitch
-                label={"Show \u2018no data\u2019 area"}
-                value={this.manager.showNoDataArea}
-                tooltip="Include entities for which ‘no data’ is available in the chart."
+                label={setting.label}
+                value={setting.isOn}
+                tooltip={setting.description}
                 onToggle={this.onToggle}
-                tracking="chart_no_data_area_toggle"
+                tracking={setting.tracking}
             />
         )
     }

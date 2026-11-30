@@ -28,6 +28,8 @@ const SETTING_IDS = [
 
 export type SettingId = (typeof SETTING_IDS)[number]
 
+export type PromotableSettingId = Exclude<SettingId, "facetStrategy">
+
 export interface DrawerState {
     isRelativeMode: boolean
     yScaleType: ScaleType
@@ -174,7 +176,7 @@ export function listVisibleSettings(
 export function findPromotedSetting(
     context: SettingsContext,
     drawerState: DrawerState
-): SettingId | undefined {
+): PromotableSettingId | undefined {
     const setting = findLoneSetting(context, drawerState)
     // The facet control is never promoted. The three-way control has no row
     // rendering, and a two-way control is almost never alone, because faceting
