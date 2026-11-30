@@ -71,7 +71,6 @@ help:
 	@echo '  make up.full                start dev environment via docker-compose and tmux'
 	@echo '  make update.chart-entities  update the charts_x_entities join table'
 	@echo '  make reindex                reindex (or initialise) search in Algolia'
-	@echo '  make bench.search           run search benchmarks'
 	@echo '  make sync-cloudflare-images sync Cloudflare Images with local DB'
 
 up: export DEBUG = 'knex:query'
@@ -547,10 +546,6 @@ index-scheduled: node_modules
 delete-algolia-index: node_modules
 	@echo '==> Deleting Algolia index'
 	yarn tsx --tsconfig tsconfig.tsx.json baker/algolia/deleteAlgoliaIndex.js
-
-bench.search: node_modules
-	@echo '==> Running search benchmarks'
-	@yarn tsx --tsconfig tsconfig.tsx.json site/search/evaluateSearch.js
 
 local-bake: node_modules
 	@echo '==> Baking site'
