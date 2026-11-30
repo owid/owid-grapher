@@ -89,7 +89,11 @@ describe(queryLatestFeed, () => {
     })
 
     it("pages through the matches and counts them all", () => {
-        const page = queryLatestFeed(RECORDS, { ...query, offset: 1, length: 2 })
+        const page = queryLatestFeed(RECORDS, {
+            ...query,
+            offset: 1,
+            length: 2,
+        })
         expect(slugs(page.hits)).toEqual(["health-article", "both-article"])
         expect(page.nbHits).toBe(4)
     })
@@ -131,7 +135,9 @@ describe(loadLatestFeed, () => {
     })
 
     it("builds the file from the admin server on a local functions server", async () => {
-        const fetchAsset = vi.fn(async () => new Response(null, { status: 404 }))
+        const fetchAsset = vi.fn(
+            async () => new Response(null, { status: 404 })
+        )
         const env = {
             ENV: "development",
             ADMIN_BASE_URL: "http://localhost:3030",
@@ -155,7 +161,9 @@ describe("GET /api/latest", () => {
     } as unknown as Env
     const get = (query: string) =>
         onRequestGet({
-            request: new Request(`https://ourworldindata.org/api/latest${query}`),
+            request: new Request(
+                `https://ourworldindata.org/api/latest${query}`
+            ),
             env,
         } as any)
 
