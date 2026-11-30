@@ -10,7 +10,7 @@
         "@ourworldindata/grapher": "workspace:^",
         "@ourworldindata/types": "workspace:^",
         "@ourworldindata/utils": "workspace:^",
-        "@sentry/cloudflare": "^11.11.0",
+        "@sentry/cloudflare": "^11.19.0",
         "algoliasearch": "^5.65.0",
         "cookie": "^2.0.2",
         "entities": "^9.0.0",
