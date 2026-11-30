@@ -190,6 +190,10 @@ describe(findPromotedSetting, () => {
         chartType: ScatterPlot,
         isRelativeModeAllowedByChart: true,
     })
+    const stackedAreaWithRelative = makeContext({
+        chartType: StackedArea,
+        isRelativeModeAllowedByChart: true,
+    })
 
     it.each<{
         name: string
@@ -226,13 +230,13 @@ describe(findPromotedSetting, () => {
             expected: undefined,
         },
         {
-            name: "scatter with relative and no selection promotes relative",
-            context: scatterWithRelative,
+            name: "stacked area with only relative promotes relative",
+            context: stackedAreaWithRelative,
             expected: "relative",
         },
         {
-            name: "scatter with relative and a selection promotes nothing",
-            context: { ...scatterWithRelative, hasSelection: true },
+            name: "scatter with only relative promotes nothing",
+            context: scatterWithRelative,
             expected: undefined,
         },
         {
@@ -267,7 +271,7 @@ describe(findPromotedSetting, () => {
         },
         {
             name: "nothing promotes off the chart tab",
-            context: { ...scatterWithRelative, isOnChartTab: false },
+            context: { ...stackedAreaWithRelative, isOnChartTab: false },
             expected: undefined,
         },
     ])("$name", ({ context, drawerState, expected }) => {
