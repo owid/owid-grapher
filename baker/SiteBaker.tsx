@@ -51,7 +51,7 @@ import {
     LATEST_FEED_JSON_PATH,
 } from "@ourworldindata/utils"
 import { execWrapper } from "../db/execWrapper.js"
-import { getLatestFeedRecords } from "./algolia/utils/pagesChronological.js"
+import { getLatestFeedRecords } from "./latestFeed.js"
 import { getCloudflarePagesRedirects } from "./redirects.js"
 import { bakeAllChangedGrapherPagesAndDeleteRemovedGraphers } from "./GrapherBaker.js"
 import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"

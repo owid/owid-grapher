@@ -127,7 +127,6 @@ export interface ChartRecord {
 
 export enum SearchIndexName {
     Pages = "pages",
-    PagesChronological = "pages-chronological",
     ExplorerViewsMdimViewsAndCharts = "explorer-views-and-charts",
 }
 

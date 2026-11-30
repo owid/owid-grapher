@@ -16,8 +16,10 @@ import { Env } from "./env.js"
  * for as long as the deployment serves the same file.
  */
 
-let parsed: { etag: string; records: Promise<PageChronologicalRecord[]> } | null =
-    null
+let parsed: {
+    etag: string
+    records: Promise<PageChronologicalRecord[]>
+} | null = null
 
 // Development only: the admin server takes seconds to build the file, so a
 // local functions server keeps its copy for a minute
@@ -30,9 +32,7 @@ let adminCopy: {
 async function fetchFromAdmin(
     adminBaseUrl: string
 ): Promise<PageChronologicalRecord[]> {
-    const response = await fetch(
-        new URL(LATEST_FEED_JSON_PATH, adminBaseUrl)
-    )
+    const response = await fetch(new URL(LATEST_FEED_JSON_PATH, adminBaseUrl))
     if (!response.ok)
         throw new Error(
             `Failed to fetch ${LATEST_FEED_JSON_PATH} from the admin server: ${response.status}`
@@ -130,8 +130,7 @@ export function queryLatestFeed(
     const matchesTopics = (record: PageChronologicalRecord): boolean =>
         topics.size === 0 || record.tags.some((tag) => topics.has(tag))
     const matchesType = (record: PageChronologicalRecord): boolean =>
-        latestTypes.size === 0 ||
-        latestTypes.has(latestTypeOf(record) ?? "")
+        latestTypes.size === 0 || latestTypes.has(latestTypeOf(record) ?? "")
 
     const shown = query.includeTopicPages
         ? records
@@ -142,8 +141,9 @@ export function queryLatestFeed(
     return {
         hits: matching.slice(query.offset, query.offset + query.length),
         nbHits: matching.length,
-        tagFacetCounts: countValues(shown.filter(matchesType), (record) =>
-            record.tags
+        tagFacetCounts: countValues(
+            shown.filter(matchesType),
+            (record) => record.tags
         ),
         latestTypeFacetCounts: countValues(
             shown.filter(matchesTopics),

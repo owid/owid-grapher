@@ -47,7 +47,7 @@ import {
     SlideTemplate,
     LATEST_FEED_JSON_PATH,
 } from "@ourworldindata/utils"
-import { getLatestFeedRecords } from "../baker/algolia/utils/pagesChronological.js"
+import { getLatestFeedRecords } from "../baker/latestFeed.js"
 import { checkShouldProfileRender } from "../db/model/Gdoc/dataCallouts.js"
 import {
     EXPLORERS_ROUTE_FOLDER,
