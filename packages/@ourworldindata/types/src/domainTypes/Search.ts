@@ -9,7 +9,7 @@ export type SearchMatchRanges = [number, number][]
 /** Where a search hit matches the query, as /api/search returns it */
 export interface SearchHitHighlights {
     /** The query's words in the hit's own attributes */
-    highlights?: { subtitle?: SearchMatchRanges }
+    highlights?: { subtitle?: SearchMatchRanges; title?: SearchMatchRanges }
     /** A page's best-matching sentence, with the query's words in it */
     snippet?: { text: string; highlights: SearchMatchRanges }
 }

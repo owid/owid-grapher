@@ -178,6 +178,13 @@ export interface TurbopufferQuery {
     limit?: number
     /** Also match the query's synonyms from `synonyms.ts`, as Algolia does */
     expandSynonyms?: boolean
+    /**
+     * Synonyms only widen which rows match, without adding to their score, so
+     * a row matching the query's own words ranks above one matching a synonym
+     */
+    synonymsMatchOnly?: boolean
+    /** Rows passing `filter` score `weight` more, e.g. the reader's country's profiles */
+    boost?: { filter: Filter; weight: number }
     /** Add T2's whole-query fuzzy match to T1 and to T3's text half */
     fuzzy?: boolean
     /** Rows each T3/T4 sub-query contributes to the fusion or rerank (default: `limit`) */
@@ -197,6 +204,8 @@ export interface TurbopufferQuery {
      * `<attribute>_highlight` with the text and the matched ranges.
      */
     highlight?: Partial<Record<string, "none" | "sentence">>
+    /** Also highlight the words the query's last word starts with, as the text match matches them */
+    highlightPrefix?: boolean
 }
 
 /** One highlighted fragment of a text attribute, as turbopuffer returns it */
@@ -414,7 +423,14 @@ function highlightAttributes(
                     fragment_by: fragmentBy,
                     fragment_limit: 1,
                     include_offsets: "utf-16",
-                    rank_fragments_by: ["$fragment", "BM25", params.query],
+                    rank_fragments_by: params.highlightPrefix
+                        ? [
+                              "$fragment",
+                              "BM25",
+                              params.query,
+                              { last_as_prefix: true },
+                          ]
+                        : ["$fragment", "BM25", params.query],
                 },
             ],
         ])
@@ -458,9 +474,12 @@ function buildSingleQuery(
     // Synonyms match like the query's own words, without the prefix match
     const synonyms = params.expandSynonyms ? querySynonyms(query) : ""
     if (synonyms) {
-        terms.push(...bm25Terms(index, synonyms, false))
+        if (!params.synonymsMatchOnly)
+            terms.push(...bm25Terms(index, synonyms, false))
         matchFilters.push(...tokenFilters(index, synonyms))
     }
+    if (params.boost)
+        terms.push(["Product", params.boost.weight, params.boost.filter])
     if (arm !== "T0")
         terms.push([
             "Product",

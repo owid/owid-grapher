@@ -11,6 +11,7 @@ import {
     getPrefixedGdocPath,
     normalizePinnedSearch,
     pageFilters,
+    pageTypeFilters,
     queryTurbopuffer,
     rankTopicsOfChartHits,
     TOPIC_PAGE_TYPES,
@@ -35,7 +36,11 @@ import {
     SearchPagesApiResponse,
     SearchState,
 } from "./searchApi.js"
-import { cachedJson, ROWS_CACHE_SECONDS } from "./searchCache.js"
+import {
+    cachedJson,
+    RESPONSE_CACHE_SECONDS,
+    ROWS_CACHE_SECONDS,
+} from "./searchCache.js"
 
 /**
  * How the site searches each index: T4 with zerank-2 (the arm and tuning
@@ -147,18 +152,29 @@ function matchRanges(
     }
 }
 
-/** The query's words in a chart's subtitle (what the site highlights), and a page's best sentence */
+/**
+ * The query's words in a chart's subtitle (what the search page highlights)
+ * or a hit's title (the search bar's suggestions), and a page's best sentence
+ */
 function highlightsOf(
     row: Row
 ): Pick<EnrichedSearchPageHit, "highlights" | "snippet"> {
-    const subtitle = matchRanges(
-        row.subtitle_highlight as TurbopufferHighlight[] | undefined
-    )
+    const ranges = (attribute: string) =>
+        matchRanges(
+            row[`${attribute}_highlight`] as TurbopufferHighlight[] | undefined
+        )?.highlights
+    const subtitle = ranges("subtitle")
+    const title = ranges("title")
     const snippet = matchRanges(
         row.content_highlight as TurbopufferHighlight[] | undefined
     )
     return {
-        ...(subtitle && { highlights: { subtitle: subtitle.highlights } }),
+        ...((subtitle || title) && {
+            highlights: {
+                ...(subtitle && { subtitle }),
+                ...(title && { title }),
+            },
+        }),
         ...(snippet && { snippet }),
     }
 }
@@ -293,6 +309,19 @@ async function searchIndex(
     }
 }
 
+const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
+    rows.map((row): EnrichedSearchChartHit => {
+        const hit = pickAttributes(
+            row,
+            CHART_ATTRIBUTES
+        ) as unknown as SearchChartHit
+        return {
+            ...hit,
+            url: chartHitUrl(hit, baseUrl),
+            ...highlightsOf(row),
+        }
+    })
+
 /**
  * Answers a type=charts search: ranked by T4 with a query, by popularity
  * without one, when featured-metric copies of the topic's charts come first.
@@ -317,21 +346,9 @@ export async function searchChartsTurbopuffer(
             distinct: false,
         }
     )
-    const results = rows.map((row): EnrichedSearchChartHit => {
-        const hit = pickAttributes(
-            row,
-            CHART_ATTRIBUTES
-        ) as unknown as SearchChartHit
-        return {
-            ...hit,
-            url: chartHitUrl(hit, baseUrl),
-            ...highlightsOf(row),
-        }
-    })
-
     return {
         query: state.query,
-        results,
+        results: toChartHits(rows, baseUrl),
         nbHits,
         page,
         // Browsing pages no further than the 1000th result
@@ -518,4 +535,181 @@ export async function searchFeaturedVizTurbopuffer(
         request.region
     )
     return toPageHits(rows, baseUrl)[0] ?? null
+}
+
+/**
+ * How the search bar suggests results as the reader types: a text match on
+ * titles with the last word as a prefix, without vectors or a rerank, so each
+ * keystroke costs a few ~10 ms queries (see baker/turbopuffer/readme.md)
+ */
+const AUTOCOMPLETE_TUNING = {
+    arm: "T1",
+    // Synonyms let "co2" find titles that write "CO₂"; scoring them too put
+    // "Gross domestic product (GDP)" above "GDP per capita" for "gdp"
+    expandSynonyms: true,
+    synonymsMatchOnly: true,
+    // Saturate(popularity) stays below 1, the score of one prefix match, so
+    // the title match decides and popularity orders equal matches
+    popularityWeight: 1,
+    // Popularity's 99th percentile, so popularity still separates the charts
+    // people open most instead of scoring every popular chart near 1
+    popularityMidpoint: 1170,
+    highlight: { title: "none" },
+    highlightPrefix: true,
+} as const satisfies Omit<TurbopufferQuery, "query">
+
+/**
+ * An index as the suggestions query it: by title only, since a match in a
+ * subtitle or a page's body reads as noise next to the typed text, and
+ * returning only what a suggestion shows and links to
+ */
+const autocompleteIndex = (
+    index: TurbopufferIndex,
+    attributes: string[]
+): TurbopufferIndex => ({ ...index, textFields: [["title", 1]], attributes })
+
+const AUTOCOMPLETE_CHARTS_INDEX = autocompleteIndex(TURBOPUFFER_CHARTS_INDEX, [
+    "chart_key",
+    "type",
+    "slug",
+    "queryParams",
+    "title",
+])
+const AUTOCOMPLETE_PAGES_INDEX = autocompleteIndex(TURBOPUFFER_PAGES_INDEX, [
+    "path",
+    "type",
+    "slug",
+    "title",
+])
+
+const AUTOCOMPLETE_CHARTS = 3
+const AUTOCOMPLETE_PAGES = 2
+// Charts are fetched deeper than shown, since a chart, its explorer view and
+// its multi-dim view often share a title, and the suggestions show each title
+// once
+const AUTOCOMPLETE_CHARTS_FETCHED = 10
+
+// Profiles and featured viz each have their own suggestion
+const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
+    OwidGdocType.Profile,
+    OwidGdocType.FeaturedViz,
+]
+
+export interface SearchAutocompleteApiResponse {
+    query: string
+    /** The best-matching country profile, the reader's own country first */
+    profiles: EnrichedSearchPageHit[]
+    /** Pages other than profiles and featured viz */
+    pages: EnrichedSearchPageHit[]
+    /** The featured viz pinned for the query, if any */
+    featuredViz: EnrichedSearchPageHit | null
+    charts: EnrichedSearchChartHit[]
+}
+
+/** The first hit of each title, in order */
+function distinctTitles<T extends { title: string }>(hits: T[]): T[] {
+    const seen = new Set<string>()
+    return hits.filter((hit) => {
+        if (seen.has(hit.title)) return false
+        seen.add(hit.title)
+        return true
+    })
+}
+
+/** The suggestions that don't depend on the reader */
+async function autocompleteSuggestions(
+    request: TurbopufferRequest,
+    query: string,
+    baseUrl: string
+): Promise<Omit<SearchAutocompleteApiResponse, "query" | "profiles">> {
+    const [charts, pages, featuredViz] = await Promise.all([
+        queryTurbopuffer(
+            request.apiKey,
+            AUTOCOMPLETE_CHARTS_INDEX,
+            {
+                ...AUTOCOMPLETE_TUNING,
+                query,
+                filters: chartFilters({ query }),
+                limit: AUTOCOMPLETE_CHARTS_FETCHED,
+            },
+            request.region
+        ),
+        queryTurbopuffer(
+            request.apiKey,
+            AUTOCOMPLETE_PAGES_INDEX,
+            {
+                ...AUTOCOMPLETE_TUNING,
+                query,
+                filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
+                limit: AUTOCOMPLETE_PAGES,
+            },
+            request.region
+        ),
+        searchFeaturedVizTurbopuffer(request, query, undefined, baseUrl),
+    ])
+    return {
+        pages: toPageHits(pages.rows, baseUrl),
+        featuredViz,
+        charts: distinctTitles(toChartHits(charts.rows, baseUrl)).slice(
+            0,
+            AUTOCOMPLETE_CHARTS
+        ),
+    }
+}
+
+/**
+ * Answers a type=autocomplete search: a few hits per kind of suggestion the
+ * search bar shows, for a query that may end mid-word. What doesn't depend on
+ * the reader is cached by query alone, so readers in every country share it.
+ */
+export async function autocompleteTurbopuffer(
+    request: TurbopufferRequest,
+    query: string,
+    userCountry: string | undefined,
+    baseUrl: string
+): Promise<SearchAutocompleteApiResponse> {
+    // Matching ignores case and surrounding spaces, so the cache can too
+    const normalizedQuery = query.trim().toLowerCase()
+    if (!normalizedQuery)
+        return { query, profiles: [], pages: [], featuredViz: null, charts: [] }
+    const [suggestions, profiles] = await Promise.all([
+        cachedJson(
+            request.cache.origin,
+            JSON.stringify({
+                autocomplete: normalizedQuery,
+                region: request.region,
+                baseUrl,
+            }),
+            RESPONSE_CACHE_SECONDS,
+            () => autocompleteSuggestions(request, normalizedQuery, baseUrl),
+            request.cache.waitUntil
+        ),
+        queryTurbopuffer(
+            request.apiKey,
+            AUTOCOMPLETE_PAGES_INDEX,
+            {
+                ...AUTOCOMPLETE_TUNING,
+                query: normalizedQuery,
+                filters: pageTypeFilters([OwidGdocType.Profile]),
+                // The reader's country comes before popularity but after the
+                // title match: "energy" suggests the reader's energy profile,
+                // "energy france" France's. Both weights stay below 1, the
+                // score of one prefix match, and the boost above popularity.
+                popularityWeight: 0.5,
+                ...(userCountry && {
+                    boost: {
+                        filter: ["availableEntities", "Contains", userCountry],
+                        weight: 0.5,
+                    },
+                }),
+                limit: 1,
+            },
+            request.region
+        ),
+    ])
+    return {
+        query,
+        profiles: toPageHits(profiles.rows, baseUrl),
+        ...suggestions,
+    }
 }

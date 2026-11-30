@@ -10,6 +10,7 @@ import { onRequestGet } from "./index.js"
 import type { Env } from "../../_common/env.js"
 import type { EnrichedSearchPageHit } from "./searchApi.js"
 import type {
+    SearchAutocompleteApiResponse,
     TurbopufferPagesApiResponse,
     TurbopufferSearchApiResponse,
 } from "./turbopufferSearch.js"
@@ -493,6 +494,229 @@ describe("/api/search on turbopuffer", () => {
                 "type=featured-viz&q=%3F!"
             )
             expect(json.result).toBeNull()
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe("autocomplete", () => {
+        type Autocomplete = SearchAutocompleteApiResponse
+        const page = (type: string, slug: string, title: string) => ({
+            type,
+            slug,
+            title,
+            path: `/${slug}`,
+        })
+        const chartTitled = (slug: string, title: string) => ({
+            ...lifeExpectancy,
+            chart_key: `grapher/${slug}`,
+            slug,
+            title,
+        })
+        /** The rows each kind of suggestion's query returns */
+        let profileRows: unknown[]
+        let featuredVizRows: unknown[]
+        /** The body sent for each kind of suggestion */
+        const sentFor = (
+            kind: "charts" | "pages" | "profiles" | "featuredViz"
+        ): any =>
+            sent().find(({ url, body }) => kindOf(url, body) === kind)?.body
+        const kindOf = (url: string, body: any): string => {
+            if (!url.includes("owid-pages")) return "charts"
+            const filters = JSON.stringify(body.filters)
+            if (filters.includes("pinnedForSearches")) return "featuredViz"
+            if (filters.includes('["type","In",["profile"]]')) return "profiles"
+            return "pages"
+        }
+
+        beforeEach(() => {
+            profileRows = []
+            featuredVizRows = []
+            fetchMock.mockImplementation(
+                async (url: string, init: RequestInit) => {
+                    const body = JSON.parse(init.body as string)
+                    const kind = kindOf(url, body)
+                    return respond(
+                        body,
+                        kind === "charts"
+                            ? rows
+                            : kind === "profiles"
+                              ? profileRows
+                              : kind === "featuredViz"
+                                ? featuredVizRows
+                                : pageRows,
+                        count
+                    )
+                }
+            )
+        })
+
+        it("matches titles alone with the last word as a prefix, ordering equal matches by popularity, without vectors or a rerank", async () => {
+            await searchJson<Autocomplete>("type=autocomplete&q=CO2%20emis")
+
+            const charts = sentFor("charts")
+            expect(charts.rank_by).toEqual([
+                "Sum",
+                [
+                    ["title", "BM25", "co2 emis", { last_as_prefix: true }],
+                    [
+                        "Product",
+                        1,
+                        [
+                            "Saturate",
+                            ["Attribute", "popularity"],
+                            { midpoint: 1170 },
+                        ],
+                    ],
+                ],
+            ])
+            expect(charts.rerank_by).toBeUndefined()
+            expect(charts.queries).toBeUndefined()
+            // Synonyms widen which titles match ("CO₂") without scoring
+            expect(JSON.stringify(charts.filters)).toContain(
+                '["title","ContainsAnyToken","co₂ c02 carbon dioxide",{"last_as_prefix":true}]'
+            )
+            expect(JSON.stringify(charts.filters)).toContain(
+                '["isFM","Eq",false]'
+            )
+            expect(charts.include_attributes).toEqual([
+                "chart_key",
+                "type",
+                "slug",
+                "queryParams",
+                "title",
+            ])
+        })
+
+        it("suggests each chart title once, the first three, with the typed words highlighted", async () => {
+            rows = [
+                {
+                    ...chartTitled("co2", "CO₂ emissions"),
+                    title_highlight: [
+                        {
+                            text: "CO₂ emissions",
+                            fragment_range: [0, 13],
+                            match_ranges: [[4, 13]],
+                        },
+                    ],
+                },
+                // The same chart as an explorer view
+                { ...covidDeaths, title: "CO₂ emissions" },
+                chartTitled("co2-per-capita", "CO₂ emissions per capita"),
+                chartTitled("co2-by-fuel", "CO₂ emissions by fuel"),
+                chartTitled("co2-by-sector", "CO₂ emissions by sector"),
+            ]
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=co2%20emis"
+            )
+
+            expect(sentFor("charts").limit.total).toBe(10)
+            expect(json.charts.map((hit) => hit.slug)).toEqual([
+                "co2",
+                "co2-per-capita",
+                "co2-by-fuel",
+            ])
+            expect(json.charts[0]).toMatchObject({
+                url: "http://localhost/grapher/co2",
+                highlights: { title: [[4, 13]] },
+            })
+        })
+
+        it("suggests pages other than profiles and featured viz, which have their own suggestions", async () => {
+            pageRows = [page("article", "co2-emissions", "CO₂ emissions")]
+            profileRows = [page("profile", "co2/france", "CO₂ in France")]
+            featuredVizRows = [
+                page("featured-viz", "co2-explained", "CO₂ explained"),
+            ]
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=co2"
+            )
+
+            expect(sentFor("pages").filters[1][0]).toEqual([
+                "type",
+                "NotIn",
+                ["profile", "featured-viz"],
+            ])
+            expect(sentFor("pages").limit.total).toBe(2)
+            expect(sentFor("featuredViz").filters[1]).toContainEqual([
+                "pinnedForSearches",
+                "Contains",
+                "co2",
+            ])
+            expect(json).toMatchObject({
+                query: "co2",
+                pages: [{ slug: "co2-emissions" }],
+                profiles: [{ slug: "co2/france" }],
+                featuredViz: { slug: "co2-explained" },
+            })
+        })
+
+        it("ranks the reader's country's profile above more popular ones, but below a better title match", async () => {
+            await searchJson<Autocomplete>(
+                "type=autocomplete&q=energy&userCountry=Canada"
+            )
+            const { rank_by } = sentFor("profiles")
+            // A prefix match scores 1; the boost and popularity stay below it
+            expect(rank_by[1]).toEqual([
+                ["title", "BM25", "energy", { last_as_prefix: true }],
+                ["Product", 0.5, ["availableEntities", "Contains", "Canada"]],
+                [
+                    "Product",
+                    0.5,
+                    [
+                        "Saturate",
+                        ["Attribute", "popularity"],
+                        { midpoint: 1170 },
+                    ],
+                ],
+            ])
+            expect(sentFor("profiles").limit.total).toBe(1)
+
+            fetchMock.mockClear()
+            await searchJson<Autocomplete>("type=autocomplete&q=energy")
+            expect(JSON.stringify(sentFor("profiles").rank_by)).not.toContain(
+                "availableEntities"
+            )
+        })
+
+        it("suggests nothing for a blank query, without asking turbopuffer", async () => {
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=%20%20"
+            )
+            expect(json).toMatchObject({
+                profiles: [],
+                pages: [],
+                featuredViz: null,
+                charts: [],
+            })
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+
+        it("keeps its tuning when a request tries to override it, with a warning", async () => {
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=co2&arm=T4&fuzzy=1"
+            )
+            expect(sentFor("charts").rerank_by).toBeUndefined()
+            expect(JSON.stringify(sentFor("charts"))).not.toContain("Fuzzy")
+            expect(json.warnings).toEqual(
+                expect.arrayContaining([
+                    expect.stringContaining('Ignored parameter "arm"'),
+                ])
+            )
+        })
+
+        it("warns that userCountry applies only to autocomplete", async () => {
+            const json = await searchJson("q=life&userCountry=France")
+            expect(json.warnings).toEqual([
+                expect.stringContaining('Ignored parameter "userCountry"'),
+            ])
+        })
+
+        it("rejects autocomplete on a deployment without turbopuffer", async () => {
+            const response = await search("type=autocomplete&q=co2", {
+                ...env,
+                TURBOPUFFER_API_KEY: undefined,
+            })
+            expect(response.status).toBe(400)
             expect(fetchMock).not.toHaveBeenCalled()
         })
     })

@@ -31,10 +31,12 @@ import {
     type TurbopufferTuning,
 } from "@ourworldindata/utils"
 import {
+    autocompleteTurbopuffer,
     recommendTopicPagesTurbopuffer,
     searchChartsTurbopuffer,
     searchFeaturedVizTurbopuffer,
     searchPagesTurbopuffer,
+    SearchAutocompleteApiResponse,
     TurbopufferPagesApiResponse,
     TurbopufferRequest,
     TurbopufferSearchApiResponse,
@@ -76,8 +78,16 @@ const MAX_HITS_PER_PAGE = 100
 const MAX_PAGE = 1000
 
 // topics recommends topic pages for a query, like the site's topic cards;
-// featured-viz finds the featured viz pinned for a query or topic
-const SEARCH_TYPES = ["charts", "pages", "topics", "featured-viz"] as const
+// featured-viz finds the featured viz pinned for a query or topic;
+// autocomplete suggests a few results of each kind for a query typed so far,
+// like the site's search bar
+const SEARCH_TYPES = [
+    "charts",
+    "pages",
+    "topics",
+    "featured-viz",
+    "autocomplete",
+] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
 
 // gdoc content types the `pageTypes` param (type=pages only) may request, as
@@ -107,6 +117,8 @@ const PUBLIC_PARAMS = [
     "page",
     "offset",
     "hitsPerPage",
+    // The reader's country, whose profile autocomplete suggests first
+    "userCountry",
 ]
 
 const knownParams = (env: Env): Set<string> =>
@@ -130,6 +142,7 @@ const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
     ["page", ["charts", "pages", "topics"]],
     ["offset", ["pages", "topics"]],
     ["hitsPerPage", ["charts", "pages", "topics"]],
+    ["userCountry", ["autocomplete"]],
     ...EXPERIMENT_PARAMS.map(
         (param) =>
             [param, ["charts", "pages", "topics"]] as [
@@ -477,6 +490,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ): Promise<
             | TurbopufferSearchApiResponse
             | TurbopufferPagesApiResponse
+            | SearchAutocompleteApiResponse
             | { result: EnrichedSearchPageHit | null }
         > => {
             switch (searchType) {
@@ -518,6 +532,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         topic,
                         baseUrl
                     ).then((result) => ({ result }))
+                case "autocomplete":
+                    return autocompleteTurbopuffer(
+                        tpuf,
+                        query,
+                        url.searchParams.get("userCountry")?.trim() ||
+                            undefined,
+                        baseUrl
+                    )
             }
         }
 
@@ -553,8 +575,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         baseUrl
                     )
                 case "featured-viz":
+                case "autocomplete":
                     throw new SearchValidationError(
-                        "type=featured-viz needs turbopuffer"
+                        `type=${searchType} needs turbopuffer`
                     )
             }
         }

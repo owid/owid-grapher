@@ -1,6 +1,6 @@
 # turbopuffer (spike)
 
-Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com), next to the Algolia ones in `baker/algolia/`. They test whether turbopuffer's BM25, vector search and managed rerank in one service can replace Algolia. `/api/search` answers from them when it has a `TURBOPUFFER_API_KEY`, and the search page fetches every section from `/api/search`.
+Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com), next to the Algolia ones in `baker/algolia/`. They test whether turbopuffer's BM25, vector search and managed rerank in one service can replace Algolia. `/api/search` answers from them when it has a `TURBOPUFFER_API_KEY`, and the search page and the search bar's suggestions fetch from `/api/search`.
 
 ## What's here
 
@@ -149,6 +149,24 @@ T4 with zerank-2 on every section, against production Algolia on fresh volume-we
 - **Latency** from a laptop in Europe to Frankfurt, median: production (Algolia, called directly) 63–65 ms; T4 through the function 224 ms for charts, 277 ms for articles, 238 ms for data insights, of which 186–265 ms is turbopuffer's server time. A results page queries its sections in parallel, so it waits for the slowest. From America, Frankfurt adds roughly 60–80 ms.
 - **Cost** at ~7,700 searches/day: the three reranks bill ~16,500 tokens per search, ≈ $96/month with zerank-2 (GA4 counted 7,470 non-empty searches a day on the search page for Nov 19–25; Algolia's request counts are higher because each search page, topic browse and autocomplete keystroke sends several requests); queries ≈ $2; a full reindex of both namespaces is $0.40 per region (≤ $12/month if daily). About $100–115/month in one region, which covers the $16 plan minimum.
 
+## Search bar autocomplete
+
+`/api/search?type=autocomplete` answers the search bar's suggestions (`autocompleteTurbopuffer` in `functions/api/search/turbopufferSearch.ts`). It fires on every keystroke after a 200 ms debounce, so it needs no rerank and leaves out vectors: T1 over titles only (no subtitle, tags or page body, whose matches read as noise next to the typed text), the last word as a prefix, and synonyms that widen the match without scoring, so "co2" finds "CO₂" titles while "gdp" keeps "GDP per capita" above "Gross domestic product (GDP)". Popularity (`Saturate`, midpoint 1,170, its 99th percentile) stays below the 1.0 a prefix match scores, so the title match decides and popularity orders equal matches. Each answer runs four queries in parallel: charts (ten fetched, shown three with each title once, since a chart and its explorer and multi-dim views often share one), pages other than profiles and featured viz (two), the featured viz pinned for the query, and one profile, with a 0.5 boost for the reader's country (`userCountry`). All but the profile are cached at the edge by query for an hour, shared across countries.
+
+Measured 2026-11-30 from a laptop in Europe against Frankfurt, 37 partial queries (typos and a nonsense string included):
+
+| Path                                              | p50               |
+| ------------------------------------------------- | ----------------- |
+| turbopuffer server time per query                 | ~11 ms            |
+| one query, laptop → Frankfurt                     | ~43 ms            |
+| Algolia autocomplete (production, direct)         | ~40 ms            |
+| local `wrangler pages dev`, uncached (30 queries) | 51 ms (p90 70 ms) |
+| local `wrangler pages dev`, edge-cached           | 3 ms              |
+
+Cost: four queries at the 1.28 GB minimum, about $5 per million uncached answers, a few dollars a month.
+
+Against Algolia's current suggestions, prefixes ("pop", "life exp", "co2", "gdp per", "child mort", "energy", "covid", "literacy") give comparable charts and pages. Known differences: a fully misspelled word ("poulation", "eletricity") suggests nothing (Algolia's typo tolerance finds them; `Fuzzy` on titles brought in unrelated popular charts), stemming can match a different word ("fertility r" → "Fertilizers"), the highlight covers the whole matched word rather than the typed prefix, and "co2" finds "CO₂" titles without highlighting them.
+
 ## Open items
 
 - **Cost gate before production:** `pool`, `model` and `arm` come from the request, so with the key in production anyone could make each search cost more (`pool=200`, voyage on pages). Fix them server-side, or keep `engine=tpuf` off production.
@@ -156,7 +174,6 @@ T4 with zerank-2 on every section, against production Algolia on fresh volume-we
 - **Cold starts:** Pages Functions compile every route into one Worker, so `/api/search` loads the grapher and thumbnail code too, and a cold isolate could add noticeable time to a search. If it does, a search-only Worker on a route under `/api/search*` keeps the origin but loses the per-branch staging copy.
 - Peak search rate against the rerank rate limit (2,500 candidates per second per model; a search page sends up to ~180 across its three sections, so about 14 searches per second).
 - Facet counts: `/latest` (pages-chronological index) and the tag list in `functions/api/search/searchApi.ts` use Algolia facet counts. Neither is part of the charts spike.
-- Topic-page recommendations (`type=topics`), profiles and featured-viz pins still read Algolia; the pages namespace holds their records but no backend queries them.
 - FM records and empty-query topic browsing need their own design.
 - The `engine=tpuf` backend lacks Algolia's closest matches, topic validation, and `availableTabs` and dates on hits; `nbHits` counts only the rows returned (at most 100).
 - Highlights and snippets (beta in turbopuffer) are not used.
