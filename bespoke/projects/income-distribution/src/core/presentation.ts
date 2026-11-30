@@ -31,8 +31,8 @@ export interface ChartPresentation {
     /** The line can't be dragged or moved by key; default false */
     isPovertyLineFixed?: boolean
     /**
-     * Whether hovering shows the tooltip and a click sets the line; default
-     * true. Dragging an existing line works either way.
+     * Whether hovering shows the tooltip and the hover line; default true.
+     * Dragging an existing line works either way.
      */
     isInteractive?: boolean
 }

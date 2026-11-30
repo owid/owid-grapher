@@ -84,7 +84,7 @@ export const CONFIG_SPEC = {
         format: "A positive number, such as `8.3`",
         parse: parsePositiveNumber,
         description:
-            "Poverty line drawn first, in international-$ per day; `3` is the World Bank's international poverty line. If unset, the chart starts without one, and the user can add one from the controls or by clicking the chart",
+            "Poverty line drawn first, in international-$ per day; `3` is the World Bank's international poverty line. If unset, the chart starts without one, and the user can add one from the controls",
     },
     timeInterval: {
         type: "enum",

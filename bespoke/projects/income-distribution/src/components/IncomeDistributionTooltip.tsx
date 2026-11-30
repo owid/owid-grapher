@@ -1,10 +1,9 @@
 import { useMemo } from "react"
 
-import { Bounds, isTouchDevice } from "@ourworldindata/utils"
+import { Bounds } from "@ourworldindata/utils"
 import { GrapherTooltipAnchor } from "@ourworldindata/types"
 import { TooltipCard } from "@ourworldindata/grapher/src/tooltip/TooltipCard.js"
 import { TooltipValue } from "@ourworldindata/grapher/src/tooltip/TooltipContents.js"
-import { TooltipFooterIcon } from "@ourworldindata/grapher/src/tooltip/TooltipProps.js"
 
 import { sharesBelowDisplayedLine } from "../core/density.js"
 import { formatShare } from "../core/format.js"
@@ -33,12 +32,6 @@ export interface IncomeDistributionTooltipProps {
     timeInterval: TimeInterval
     /** Colour of the entity's swatch in the chart, for the value */
     color?: string
-    /**
-     * Show only the click hint, with no entity or share. Used in the
-     * compare-countries view over empty space, where a World figure
-     * wouldn't match anything drawn.
-     */
-    hintOnly?: boolean
 }
 
 export function IncomeDistributionTooltip({
@@ -52,7 +45,6 @@ export function IncomeDistributionTooltip({
     currency,
     timeInterval,
     color,
-    hintOnly = false,
 }: IncomeDistributionTooltipProps): React.ReactElement {
     const entity = hoveredEntity ?? WORLD_ENTITY_NAME
 
@@ -65,25 +57,16 @@ export function IncomeDistributionTooltip({
         [yearData, line, currency, timeInterval, entity]
     )
 
-    const verb = isTouchDevice() ? "Tap" : "Click"
     const cardProps = {
         id: "income-distribution-tooltip",
         x: position.x,
         y: position.y,
         offsetX: 12,
         offsetY: 12,
-        footer: [
-            {
-                icon: TooltipFooterIcon.None,
-                text: `${verb} to set a poverty line here`,
-            },
-        ],
         style: { maxWidth: 280 },
         containerBounds: isPinned ? undefined : containerBounds,
         anchor: isPinned ? GrapherTooltipAnchor.Bottom : undefined,
     }
-
-    if (hintOnly) return <TooltipCard {...cardProps} />
 
     return (
         <TooltipCard

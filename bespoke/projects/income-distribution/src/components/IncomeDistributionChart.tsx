@@ -72,9 +72,8 @@ export interface IncomeDistributionChartProps extends ChartPresentation {
     /** Whether the line reads as the international poverty line in the current units */
     isInternationalPovertyLine: boolean
     /**
-     * Called with the income to put the line at: on a click in the plot
-     * (which sets the line, or moves it there), and while it's dragged or
-     * moved with the arrow keys
+     * Called with the income to move the line to, while it's dragged or
+     * moved with the arrow keys (it's added from the controls, not the plot)
      */
     onSetPovertyLine: (income: number) => void
     /** Removes the line; without it the line has no × and ignores Delete */
@@ -105,9 +104,6 @@ const GHOST_OPACITY = 0.18
 const OUTLINE_LABEL_OFFSET = 28
 /** The emphasised outline draws itself in over this long when it appears */
 const OUTLINE_DRAW_MS = 1500
-
-/** A pointer that moves further than this between down and click was dragging */
-const DRAG_THRESHOLD = 5
 
 export function IncomeDistributionChart(
     props: IncomeDistributionChartProps
@@ -277,7 +273,6 @@ function IncomeDistributionChartContent({
     )
 
     const svgRef = useRef<SVGSVGElement>(null)
-    const pointerDownRef = useRef<Position | null>(null)
 
     // Touch only: a tap outside the chart or scrolling it away also ends
     // the entity highlight a tap on an area started
@@ -393,26 +388,10 @@ function IncomeDistributionChartContent({
     )
     const handlePointerDown = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
-            pointerDownRef.current = { x: event.clientX, y: event.clientY }
             if (event.pointerType !== "mouse")
                 setPointer(pointerStateFromEvent(event))
         },
         [pointerStateFromEvent]
-    )
-    const handleClick = useCallback(
-        (event: React.MouseEvent<SVGSVGElement>) => {
-            const start = pointerDownRef.current
-            pointerDownRef.current = null
-            if (
-                start &&
-                Math.hypot(event.clientX - start.x, event.clientY - start.y) >
-                    DRAG_THRESHOLD
-            )
-                return
-            const state = pointerStateFromEvent(event)
-            if (state) onSetPovertyLine(state.income)
-        },
-        [pointerStateFromEvent, onSetPovertyLine]
     )
 
     // Entity hover, delegated from the area paths via their data-key
@@ -476,7 +455,6 @@ function IncomeDistributionChartContent({
                 onPointerMove={isInteractive ? handlePointerMove : undefined}
                 onPointerLeave={isInteractive ? handlePointerLeave : undefined}
                 onPointerDown={isInteractive ? handlePointerDown : undefined}
-                onClick={isInteractive ? handleClick : undefined}
                 style={isInteractive ? undefined : { cursor: "default" }}
             >
                 <defs>
@@ -713,23 +691,24 @@ function IncomeDistributionChartContent({
             </svg>
 
             {/* With a line set, its figure is fixed by the line and the
-                legend already shows it, so only the hover line previews
-                where a click would move the line */}
-            {pointer && povertyLine === null && (
-                <IncomeDistributionTooltip
-                    position={pointer.position}
-                    containerBounds={containerBounds}
-                    isPinned={isPinned}
-                    line={pointer.income}
-                    hoveredEntity={hoveredEntity}
-                    yearData={yearData}
-                    year={year}
-                    currency={currency}
-                    timeInterval={timeInterval}
-                    color={tooltipColor}
-                    hintOnly={!isStacked && hoveredEntity === null}
-                />
-            )}
+                legend already shows it. In the compare-countries view off
+                any country, there's no figure that matches what's drawn */}
+            {pointer &&
+                povertyLine === null &&
+                (isStacked || hoveredEntity !== null) && (
+                    <IncomeDistributionTooltip
+                        position={pointer.position}
+                        containerBounds={containerBounds}
+                        isPinned={isPinned}
+                        line={pointer.income}
+                        hoveredEntity={hoveredEntity}
+                        yearData={yearData}
+                        year={year}
+                        currency={currency}
+                        timeInterval={timeInterval}
+                        color={tooltipColor}
+                    />
+                )}
 
             {placedAnnotations.map(({ key, content, style }) => (
                 <div

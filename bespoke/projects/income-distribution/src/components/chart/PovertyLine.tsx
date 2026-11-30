@@ -405,7 +405,7 @@ export function PovertyLine({
     )
 }
 
-/** The hover line where a click would put the poverty line, with the income under the axis */
+/** The hover line the tooltip's figure is for, with the income under the axis */
 export function PointerLine({
     x,
     plotTop,
