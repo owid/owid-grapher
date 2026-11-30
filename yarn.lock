@@ -2279,7 +2279,7 @@ __metadata:
     typedoc-plugin-markdown: "npm:^4.14.0"
     url-join: "npm:^5.0.0"
     usehooks-ts: "npm:^3.1.1"
-    versor: "npm:^0.2.0"
+    versor: "npm:^1.0.1"
     vitest: "npm:^5.1.2"
     yaml: "npm:^2.8.3"
   peerDependencies:
@@ -13545,10 +13545,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"versor@npm:^0.2.0":
-  version: 0.2.0
-  resolution: "versor@npm:0.2.0"
-  checksum: 10/ac56c17e22f56effe1fb8a1cab8180141afae242e062e15a92b8ebc6cf45b5e09c9ac3aa94427472dea8fd9ebdde3ba2299494b744aac3b56bfd9ffeecc39551
+"versor@npm:^1.0.1":
+  version: 1.0.1
+  resolution: "versor@npm:1.0.1"
+  checksum: 10/edbf5f4a240601b0eda03b726c78137351544d684a66be5c1751d74cf8735d79b6ad11d2a6232286f5a491fc19656556db3db716c866ea9ff55f9df13e0f9c23
   languageName: node
   linkType: hard
 
