@@ -1,13 +1,23 @@
+// The site's --grid-gap at the widths that show the rail (it is 16px only on
+// viewports up to 768px)
+$rail-grid-gap: 24px;
+
 // Wide charts: the rail of walkthroughs left of the chart, level with its
 // frame; the controls card above the frame keeps its place while a
-// walkthrough plays (hidden), so the chart doesn't jump
+// walkthrough plays (hidden), so the chart doesn't jump.
+// The component spans 12 columns of the site's grid and the rail takes two of
+// them, so the chart's left edge lines up with the page's col-start-4 blocks
+// (e.g. the "About this data" box below it on featured-viz pages). Mirrors
+// railWidth() in TutorialVariant.tsx.
 .income-distribution-tutorial--with-rail {
     display: grid;
-    grid-template-columns: 193px minmax(0, 1fr);
+    grid-template-columns:
+        calc((100% - 11 * #{$rail-grid-gap}) / 6 + #{$rail-grid-gap})
+        minmax(0, 1fr);
     grid-template-areas:
         ". controls"
         "rail chart";
-    column-gap: 32px;
+    column-gap: $rail-grid-gap;
     // The same gap as between sibling frames (.frame + .frame), which the
     // grid's wrappers break
     row-gap: 16px;

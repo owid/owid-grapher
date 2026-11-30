@@ -27,9 +27,16 @@ import { useWalkthroughNavigation } from "../components/walkthroughInteractions.
 
 /** From this container width on, the walkthroughs sit in a rail left of the chart */
 const RAIL_BREAKPOINT = 900
-/** The rail's width and the gap after it (TutorialVariant.scss) */
-const RAIL_WIDTH = 193
-const RAIL_GAP = 32
+/** The site's grid gap, also the gap after the rail (TutorialVariant.scss) */
+const RAIL_GAP = 24
+
+/**
+ * The rail spans two of the twelve site-grid columns the component fills, so
+ * the chart lines up with the page's col-start-4 blocks (TutorialVariant.scss)
+ */
+function railWidth(width: number): number {
+    return (width - 11 * RAIL_GAP) / 6 + RAIL_GAP
+}
 
 export function TutorialVariant(
     props: BespokeVariantProps<IncomeDistributionConfig>
@@ -48,7 +55,7 @@ function CaptionedTutorialVariant(
     const { config, state, metadata, yearData } = props
     const { width, node, ref } = useContainerWidth()
     const hasRail = width >= RAIL_BREAKPOINT
-    const columnWidth = hasRail ? width - RAIL_WIDTH - RAIL_GAP : width
+    const columnWidth = hasRail ? width - railWidth(width) - RAIL_GAP : width
     const isNarrow = width > 0 && columnWidth < NARROW_BREAKPOINT
     const { chartState: readerState, setters } = state
 
