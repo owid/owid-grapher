@@ -166,10 +166,6 @@ Three more types serve the site rather than API consumers. `type=featured-viz` r
 
 For detailed API documentation, including all parameters, response schemas, and examples, see [search-api.openapi.yaml](../docs/search-api.openapi.yaml).
 
-## `/api/search/cached-queries`
-
-A caching proxy for empty-query Algolia searches. The site routes Algolia multi-query requests where every query string is empty — the "browse" requests issued by default states like the all-charts block's unfiltered view — to this endpoint (see `site/search/searchClients.ts`), which forwards them to Algolia and caches the response for a day. Requests containing a non-empty query are rejected with a 400 and should go to Algolia directly; the client falls back to a direct Algolia request whenever this endpoint fails or rejects.
-
 ## `/deleted/:slug`
 
 This route is used to handle deleted pages. They are fully baked we just want them to return a 404 status code instead of a 200.

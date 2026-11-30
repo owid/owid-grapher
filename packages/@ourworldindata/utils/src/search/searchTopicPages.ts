@@ -82,9 +82,6 @@ export async function searchTopicPagesOfMatchingCharts<
     // one request and paginate locally. Algolia returns them in its own
     // order; the ranking is what we want. Both layouts of topic page are
     // always returned: which one a topic uses is a presentation detail.
-    // The paths are sorted because this request goes through the search
-    // cache (api/search/cached-queries), whose key would otherwise depend on
-    // the order of the topics.
     const paths = rankedTopics.flatMap((topic) =>
         TOPIC_PAGE_TYPES.map((type) =>
             getPrefixedGdocPath("", { slug: topic.slug, content: { type } })

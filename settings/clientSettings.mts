@@ -92,15 +92,6 @@ export const SEARCH_API_URL: string =
 // The /latest feed (functions/api/latest.ts)
 export const LATEST_API_URL: string = `${FUNCTIONS_BASE_URL}/api/latest`
 
-// Endpoint of the Cloudflare function that proxies empty-query Algolia
-// searches and caches their results aggressively (see
-// functions/api/search/cached-queries.ts).
-// Set it to http://localhost:8788/api/search/cached-queries to test against
-// `yarn startLocalCloudflareFunctions`.
-export const ALGOLIA_CACHED_QUERIES_URL: string =
-    process.env.ALGOLIA_CACHED_QUERIES_URL ??
-    (ENV === "development" ? "" : `${BAKED_BASE_URL}/api/search/cached-queries`)
-
 // Cloudflare Images has one store shared by all environments, so in development
 // images come from the production delivery URL unless set. `||` rather than `??`
 // because .env.example-full sets it to an empty value.

@@ -466,7 +466,6 @@ export {
     rankTopicsOfChartHits,
 } from "./search/topicRecommendations.js"
 
-export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
 export {
     synonyms,
     buildSynonymMap,

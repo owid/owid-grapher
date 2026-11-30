@@ -8315,8 +8315,6 @@ __metadata:
     "@algolia/autocomplete-js": "npm:^1.19.13"
     "@algolia/autocomplete-plugin-recent-searches": "npm:^1.19.13"
     "@algolia/autocomplete-theme-classic": "npm:^1.19.13"
-    "@algolia/client-common": "npm:^5.65.0"
-    "@algolia/requester-fetch": "npm:^5.65.0"
     "@ant-design/icons": "npm:^6.3.4"
     "@anthropic-ai/sdk": "npm:^1.14.0"
     "@aws-sdk/client-s3": "npm:^3.1089.0"

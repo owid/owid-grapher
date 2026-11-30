@@ -1,10 +1,6 @@
 import type { PageRecord } from "@ourworldindata/types"
 
-/**
- * The pages-index attribute holding the searches a featured viz is pinned
- * for. The site filters on it, and the cached-queries proxy looks for it to
- * keep those requests out of its cache, so both must use this constant.
- */
+/** The pages-index attribute holding the searches a featured viz is pinned for */
 export const PINNED_SEARCHES_ATTRIBUTE =
     "pinnedForSearches" satisfies keyof PageRecord
 

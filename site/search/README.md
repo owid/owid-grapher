@@ -125,10 +125,6 @@ The search bar's autocomplete (`Autocomplete.tsx`) asks `/api/search?type=autoco
 
 The "Topic page" cards in the Research & Writing section are not a text search over topic pages. Topic pages consist mostly of charts and key indicators, whose text isn't indexed, so their records rarely contain the words a user searches for ("gdp" appears nowhere in the Economic Growth page's records) while long-form pages match on passing mentions. Instead, `/api/search?type=topics` looks at the best-ranked charts matching the query and shows the topic pages of their tags, weighted by chart rank (`rankTopicsOfChartHits` in `@ourworldindata/utils`), so a topic with hundreds of poorly-ranked matching explorer views can't outvote the charts at the top. Text search over topic pages is the fallback for empty queries and queries no chart matches.
 
-#### Empty-query caching proxy
-
-Algolia requests with empty queries (the all-charts block's unfiltered view) are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
-
 ### React Query Integration
 
 - **Regular Queries**: Standard search queries using an unpaginated `useQuery` for getting all writing or data topics.
