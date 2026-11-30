@@ -368,7 +368,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
         const expectedMergedViewConfigUpdated = {
             ...expectedMergedViewConfig,
             subtitle: "Newly updated subtitle",
-            isPublished: false,
         }
         const fullViewConfig1Updated = await env
             .testKnex(ChartConfigsTableName)

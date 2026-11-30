@@ -30,15 +30,14 @@ export function SiteSlideChartEmbed(props: {
 
     // For multi-dim with bake-time resolution, use the pre-resolved config UUID.
     // For regular graphers, use the slug-based config URL.
-    const isMultiDim = resolvedInfo?.type === "multi-dim"
-    const configUrl = isMultiDim
-        ? `${GRAPHER_DYNAMIC_CONFIG_URL}/by-uuid/${resolvedInfo.configId}.config.json`
-        : `${GRAPHER_DYNAMIC_CONFIG_URL}/${parsed.slug}.config.json`
+    const configUrl =
+        resolvedInfo?.type === "multi-dim"
+            ? `${GRAPHER_DYNAMIC_CONFIG_URL}/by-uuid/${resolvedInfo.configId}.config.json`
+            : `${GRAPHER_DYNAMIC_CONFIG_URL}/${parsed.slug}.config.json`
 
     return (
         <SiteSlideGrapher
             configUrl={configUrl}
-            isFetchedBySlug={!isMultiDim}
             queryStr={parsed.queryString}
             interactiveCharts={interactiveCharts}
         />

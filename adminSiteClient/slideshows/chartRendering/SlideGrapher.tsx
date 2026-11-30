@@ -86,6 +86,7 @@ export function SlideGrapher(props: SlideGrapherProps): React.ReactElement {
             ...getSlideshowGrapherConfig({
                 interactiveCharts: props.interactiveCharts ?? false,
             }),
+            isPublished: true,
         }),
         [props.interactiveCharts]
     )

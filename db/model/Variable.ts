@@ -302,11 +302,7 @@ async function findAllMultiDimViewsThatInheritFromIndicator(
             inheritingViews.push({
                 chartConfigId: view.fullConfigId,
                 isPublished,
-                patchConfig: buildMdimViewPatchConfig(
-                    multiDim.config,
-                    view,
-                    isPublished
-                ),
+                patchConfig: buildMdimViewPatchConfig(multiDim.config, view),
             })
         }
     }
