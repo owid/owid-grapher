@@ -5,7 +5,7 @@
       "entryFile": "bespoke/projects/ai-training-compute/src/index.tsx",
       "sidecarFile": "bespoke/projects/ai-training-compute/docs.md",
       "prose": {
-        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with the data from OWID's \"Notable AI models\" multidim. Reach for it in articles about the growth of AI training, where a narrower time range, fixed axis ends or the uncertainty of the estimates help make a point.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n  {}\n{}\n```",
+        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with the data from OWID's \"Notable AI models\" multidim. Reach for it in articles about the growth of AI training, where a narrower time range, fixed axis ends or the uncertainty of the estimates help make a point.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. About half of notable models have no compute figure and are not shown. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}\n```",
         "notes": "The y-axis ends take a number of FLOP in any common notation: `1e24`, `10^24`, `10²⁴` or `3 × 10^24`. Note that `10e24` means 10 × 10²⁴, which is 10²⁵.\n\nWithout an authored subtitle, the chart uses the multidim's subtitle for the current color, which explains what the colors show, so it changes when a reader switches the color.\n\nThe uncertainty ranges come from Epoch AI's confidence in each estimate (within 3×, 10× or 31× either way, as 90% intervals). The OWID data doesn't carry the confidence label yet, so the bundle looks it up by model name in a file generated from Epoch AI's data; a model new to the OWID data shows no range until that file is regenerated."
       },
       "examples": [
@@ -22,7 +22,7 @@
           "position": 1
         },
         {
-          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n  {}\n{}",
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. About half of notable models have no compute figure and are not shown. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}",
           "flavour": "archie",
           "section": "intro",
           "position": 2
@@ -131,6 +131,12 @@
           "type": "string",
           "description": "Comma-separated model names (as in the data) to label on the chart, most important first",
           "default": "GPT-6 Astra, Llama 3.1-405B, GPT-4 (Mar 2023), GPT-3 175B (davinci), AlexNet, Perceptron Mark I, Theseus"
+        },
+        {
+          "name": "linearLabeledModels",
+          "type": "string",
+          "description": "Comma-separated model names (as in the data) to label only on the linear y-axis, after those in labeledModels",
+          "default": "Grok 4, GPT-4.5, Grok 3"
         }
       ]
     },

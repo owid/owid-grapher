@@ -92,14 +92,16 @@ function CaptionedScatterVariant({
     const [focus, setFocus] = useState<{ colorBy: ColorBy; group: string }>()
     const focusedGroup = focus?.colorBy === colorBy ? focus.group : undefined
 
-    const labeledModels = useMemo(
-        () =>
-            config.labeledModels
-                .split(",")
-                .map((name) => name.trim())
-                .filter(Boolean),
-        [config.labeledModels]
-    )
+    const labeledModels = useMemo(() => {
+        const names =
+            yScaleType === "linear"
+                ? `${config.labeledModels},${config.linearLabeledModels}`
+                : config.labeledModels
+        return names
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean)
+    }, [config.labeledModels, config.linearLabeledModels, yScaleType])
     // The timeline runs over the data's years; the configured start and
     // end years only set where it starts
     const yearExtent = useMemo(() => getYearExtent(data.models), [data.models])

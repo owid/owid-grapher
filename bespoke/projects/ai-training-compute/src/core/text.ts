@@ -7,7 +7,7 @@ import { ColorBy } from "./constants.js"
  */
 export const DEFAULT_SUBTITLES: Record<ColorBy, string> = {
     reporting:
-        "Each dot is a notable AI model, placed by its publication date and the computation used to train it. Colors show whether its training compute was directly reported by the developer or indirectly estimated by Epoch AI.",
+        "Each dot is a notable AI model, shown by its publication date and the computation used to train it. Colors show whether its training compute was directly reported by the developer or indirectly estimated by Epoch AI.",
     developer:
-        "Each dot is a notable AI model, placed by its publication date and the computation used to train it. Colors show the company that developed it.",
+        "Each dot is a notable AI model, shown by its publication date and the computation used to train it. Colors show the company that developed it.",
 }

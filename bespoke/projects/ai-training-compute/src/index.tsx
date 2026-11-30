@@ -124,6 +124,12 @@ export const CONFIG_SPEC = {
         description:
             "Comma-separated model names (as in the data) to label on the chart, most important first",
     },
+    linearLabeledModels: {
+        type: "string",
+        default: "Grok 4, GPT-4.5, Grok 3",
+        description:
+            "Comma-separated model names (as in the data) to label only on the linear y-axis, after those in labeledModels",
+    },
 } as const satisfies BespokeConfigSpec
 
 export type AiTrainingComputeConfig = ConfigFromSpec<typeof CONFIG_SPEC>

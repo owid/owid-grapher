@@ -159,6 +159,9 @@ export function ComputeChart({
                 yScale,
                 plot,
                 obstacles: arrows?.labels.map((label) => label.box) ?? [],
+                // The linear axis has room to spare, so labels can sit
+                // further apart than on the crowded log axis
+                padding: isLog ? 2 : 6,
             }),
         // Everything here derives from these inputs
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -507,6 +510,7 @@ function layoutModelLabels({
     yScale,
     plot,
     obstacles,
+    padding,
 }: {
     models: AiModel[]
     labeledModels: string[]
@@ -514,6 +518,8 @@ function layoutModelLabels({
     yScale: (value: number) => number
     plot: Bounds
     obstacles: Box[]
+    /** Minimum gap between labels */
+    padding: number
 }): ModelLabelPlacement[] {
     const candidates = labeledModels.flatMap((name) => {
         const model = models.find((m) => m.model === name)
@@ -562,7 +568,7 @@ function layoutModelLabels({
             options: candidate.positions.map((p) => p.box),
         })),
         { x: plot.left, y: plot.top, width: plot.width, height: plot.height },
-        { obstacles }
+        { obstacles, padding }
     )
 
     return placed.map(({ item, optionIndex }) => {
