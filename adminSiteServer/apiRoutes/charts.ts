@@ -651,6 +651,11 @@ export const saveGrapher = async (
     } else if (fullConfig.isPublished)
         enqueueDeployChange(user, `Updating chart ${fullConfig.slug}`)
 
+    await db.knexRaw(knex, `UPDATE charts SET published = ? WHERE id = ?`, [
+        Boolean(fullConfig.isPublished),
+        chartId,
+    ])
+
     await enqueueExplorerRefreshJobsForDependencies(knex, {
         chartIds: [chartId],
     })

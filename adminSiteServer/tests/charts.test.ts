@@ -2127,6 +2127,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
             .first()
         expect(chartRow.publishedAt).not.toBeNull()
         expect(chartRow.publishedByUserId).toBe(env.userId)
+        expect(chartRow.published).toBe(1)
     })
 
     it("is a no-op when publishing an already-published chart", async () => {
@@ -2169,6 +2170,11 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
         expect(fullConfig.isPublished).toBe(false)
+        const chartRow = await env
+            .testKnex(ChartsTableName)
+            .where("id", chartId)
+            .first()
+        expect(chartRow.published).toBe(0)
 
         const redirects = await env
             .testKnex("chart_slug_redirects")
@@ -2242,6 +2248,11 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
     it("still publishes and unpublishes through a PUT that flips isPublished", async () => {
         const chartId = await createDraft("put-still-publishes")
+        const draftRow = await env
+            .testKnex(ChartsTableName)
+            .where("id", chartId)
+            .first()
+        expect(draftRow.published).toBe(0)
 
         const published = await env.request({
             method: "PUT",
@@ -2261,6 +2272,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
             .where("id", chartId)
             .first()
         expect(publishedRow.publishedAt).not.toBeNull()
+        expect(publishedRow.published).toBe(1)
 
         const unpublished = await env.request({
             method: "PUT",
@@ -2275,5 +2287,27 @@ describe("Chart publishing", { timeout: 15000 }, () => {
             `/charts/${chartId}.config.json`
         )
         expect(unpublishedConfig.isPublished).toBe(false)
+        const unpublishedRow = await env
+            .testKnex(ChartsTableName)
+            .where("id", chartId)
+            .first()
+        expect(unpublishedRow.published).toBe(0)
+    })
+
+    it("creates a published chart through a POST with isPublished", async () => {
+        const created = await env.request({
+            method: "POST",
+            path: "/charts",
+            body: JSON.stringify({
+                ...draftConfig("post-published"),
+                isPublished: true,
+            }),
+        })
+
+        const chartRow = await env
+            .testKnex(ChartsTableName)
+            .where("id", created.chartId)
+            .first()
+        expect(chartRow.published).toBe(1)
     })
 })
