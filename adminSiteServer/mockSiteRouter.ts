@@ -255,7 +255,7 @@ getPlainRouteWithROTransaction(
             () => undefined
         )
         if (chartRow) {
-            res.json(chartRow.config)
+            res.json({ ...chartRow.config, isPublished: chartRow.published })
             return
         }
 
@@ -273,7 +273,10 @@ getPlainRouteWithROTransaction(
             )
             const config = await getChartConfigByUuid(trx, view.fullConfigId)
             if (config) {
-                res.json(config)
+                res.json({
+                    ...config,
+                    isPublished: Boolean(multiDim.published),
+                })
                 return
             }
         }
@@ -311,7 +314,8 @@ getPlainRouteWithROTransaction(
                 await renderPreviewDataPageOrGrapherPage(
                     chartRow.config,
                     chartRow.id,
-                    trx
+                    trx,
+                    { isPublished: chartRow.published }
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -388,6 +392,7 @@ getPlainRouteWithROTransaction(
                     variableId,
                     variableMetadata,
                     isPreviewing: true,
+                    isPublished: false,
                     useIndicatorGrapherConfigs: true,
                 },
                 trx

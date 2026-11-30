@@ -57,6 +57,7 @@ export function MultiDimEmbed({
                     localGrapherConfig={chartConfig}
                     queryStr={queryStr}
                     isPreviewing={isPreviewing}
+                    isPublished
                 />
             ) : (
                 <>

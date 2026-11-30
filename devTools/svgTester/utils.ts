@@ -334,6 +334,8 @@ interface SvgDifference {
 interface JobDirectory {
     viewId: string
     configPath: string
+    /** Standalone charts are published; the config of a multi-dim view says for itself */
+    isPublished?: boolean
 }
 
 interface JobConfigAndData {
@@ -683,6 +685,7 @@ export async function renderSvg({
 
     const config: GrapherProgrammaticInterface = {
         ...configAndData.config,
+        ...(dir.isPublished ? { isPublished: true } : {}),
         adminBaseUrl: "https://ourworldindata.org",
         bakedGrapherURL: "https://ourworldindata.org/grapher",
         ...SVG_RENDER_VARIANT_OPTIONS[variant],

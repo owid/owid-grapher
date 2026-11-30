@@ -53,6 +53,7 @@ export default function MultiDim({
     queryStr,
     archiveContext,
     isPreviewing,
+    isPublished,
     explorerTitle,
 }: {
     config: MultiDimDataPageConfig
@@ -61,6 +62,7 @@ export default function MultiDim({
     queryStr: string
     archiveContext?: ArchiveContext
     isPreviewing?: boolean
+    isPublished: boolean
     // Shown next to the controls, e.g. "Explore data on COVID-19". Only set
     // for data explorers embedded on other sites, where nothing else around
     // the embed says which explorer it is.
@@ -235,6 +237,7 @@ export default function MultiDim({
                     ...viewGrapherConfig,
                     ...baseGrapherConfig,
                     ...localGrapherConfig,
+                    isPublished,
                 }
                 if (slug) {
                     grapherConfig.slug = slug // Needed for the URL used for sharing.
@@ -288,6 +291,7 @@ export default function MultiDim({
         assetMap,
         config,
         isPreviewing,
+        isPublished,
         localGrapherConfig,
         searchParams,
         settings,

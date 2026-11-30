@@ -80,6 +80,7 @@ async function exportGraphers(args: ReturnType<typeof parseArguments>) {
                 dir: {
                     viewId: chart.viewId,
                     configPath: utils.configPathFor(configsDir, chart.viewId),
+                    isPublished: settings.configsSuite === "graphers",
                 },
                 queryStr: chart.queryStr,
                 outDir,

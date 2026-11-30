@@ -99,7 +99,11 @@ async function verifyGraphers(args: ReturnType<typeof parseArguments>) {
                 const referenceEntry = referenceDataByChartKey.get(key)!
                 const configPath = utils.configPathFor(configsDir, viewId)
                 return {
-                    dir: { viewId: chart.viewId, configPath },
+                    dir: {
+                        viewId: chart.viewId,
+                        configPath,
+                        isPublished: settings.configsSuite === "graphers",
+                    },
                     referenceEntry,
                     referenceDir: referencesDir,
                     outDir: differencesDir,

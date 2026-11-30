@@ -2225,7 +2225,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response).toEqual({ success: true })
 
         const settings = await env.fetchJson(`/charts/${chartId}.settings.json`)
-        expect(settings).toEqual({ forceDatapage: true })
+        expect(settings).toEqual({ forceDatapage: true, published: false })
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
         expect(fullConfig.version).toBe(1)
@@ -2242,7 +2242,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         })
 
         const settings = await env.fetchJson(`/charts/${chartId}.settings.json`)
-        expect(settings).toEqual({ forceDatapage: false })
+        expect(settings).toEqual({ forceDatapage: false, published: false })
     })
 
     it("rejects a body with neither published nor forceDatapage", async () => {

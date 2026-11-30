@@ -16,10 +16,11 @@ import { getSlideshowGrapherConfig } from "./slideshowUtils.js"
  */
 export function SiteSlideGrapher(props: {
     configUrl: string
+    isFetchedBySlug?: boolean
     queryStr?: string
     interactiveCharts?: boolean
 }): React.ReactElement {
-    const { configUrl, queryStr, interactiveCharts } = props
+    const { configUrl, isFetchedBySlug, queryStr, interactiveCharts } = props
     const containerRef = useRef<HTMLDivElement>(null)
     const bounds = useElementBounds(containerRef)
 
@@ -30,8 +31,9 @@ export function SiteSlideGrapher(props: {
             ...getSlideshowGrapherConfig({
                 interactiveCharts: interactiveCharts ?? false,
             }),
+            ...(isFetchedBySlug ? { isPublished: true } : {}),
         }),
-        [interactiveCharts]
+        [interactiveCharts, isFetchedBySlug]
     )
 
     return (
