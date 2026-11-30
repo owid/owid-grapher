@@ -36,16 +36,26 @@ export const isTurbopufferRegion = (
     (TURBOPUFFER_REGIONS as readonly string[]).includes(value)
 
 /**
+ * Regions whose namespaces hold the current versions. Load the US with
+ * `yarn indexToTurbopuffer --regions aws-us-east-1` and add it here before
+ * launch.
+ */
+const LOADED_REGIONS: readonly TurbopufferRegion[] = ["aws-eu-central-1"]
+
+/**
  * The region nearer a reader on this continent (Cloudflare's
  * `request.cf.continent`): the Americas query N. Virginia, everyone else
- * Frankfurt
+ * Frankfurt, as long as that region is loaded
  */
 export const turbopufferRegionForContinent = (
     continent: string | undefined
-): TurbopufferRegion =>
-    continent === "NA" || continent === "SA"
-        ? "aws-us-east-1"
-        : DEFAULT_TURBOPUFFER_REGION
+): TurbopufferRegion => {
+    const nearer: TurbopufferRegion =
+        continent === "NA" || continent === "SA"
+            ? "aws-us-east-1"
+            : DEFAULT_TURBOPUFFER_REGION
+    return LOADED_REGIONS.includes(nearer) ? nearer : DEFAULT_TURBOPUFFER_REGION
+}
 
 /** What a query needs to know about one namespace's rows */
 export interface TurbopufferIndex {
@@ -62,7 +72,7 @@ export interface TurbopufferIndex {
 }
 
 export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
-    namespace: "owid-charts-spike-v2",
+    namespace: "owid-charts-spike-v3",
     attributes: [
         "chart_key",
         "type",
@@ -73,6 +83,12 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         "variantName",
         "containerTitle",
         "availableEntities",
+        "originalAvailableEntities",
+        "titleVariant",
+        "availableTabs",
+        "chartConfigId",
+        "explorerType",
+        "tags",
         "popularity",
     ],
     textFields: [
@@ -95,17 +111,21 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
  * chunk, as in Algolia's pages index
  */
 export const TURBOPUFFER_PAGES_INDEX: TurbopufferIndex = {
-    namespace: "owid-pages-spike-v1",
+    namespace: "owid-pages-spike-v2",
     attributes: [
         "path",
         "type",
         "slug",
         "title",
+        "excerpt",
+        "excerptLong",
         "content",
         "authors",
+        "tags",
         "date",
         "modifiedDate",
         "thumbnailUrl",
+        "availableEntities",
         "popularity",
     ],
     textFields: [
@@ -170,6 +190,21 @@ export interface TurbopufferQuery {
      * model's score, so popularity breaks near-ties between relevant results
      */
     rerankPopularityWeight?: number
+    /**
+     * Text attributes to highlight the query's words in, each as a whole
+     * (`none`) or as its best-matching sentence (`sentence`). Each row gets a
+     * `<attribute>_highlight` with the text and the matched ranges.
+     */
+    highlight?: Partial<Record<string, "none" | "sentence">>
+}
+
+/** One highlighted fragment of a text attribute, as turbopuffer returns it */
+export interface TurbopufferHighlight {
+    text: string
+    /** Where `text` sits in the attribute, in UTF-16 code units */
+    fragment_range: [number, number]
+    /** The matched words, in UTF-16 code units of the attribute */
+    match_ranges: [number, number][]
 }
 
 /** The query shape and tuning switches, without the query and its filters */
@@ -244,37 +279,146 @@ const fuzzyMatch = (query: string): Filter => [
     },
 ]
 
-/** The charts index's country and topic filters */
+/** Rows with data for any (or every) one of the countries */
+const entityFilter = (
+    countries: string[],
+    requireAllCountries: boolean
+): Filter =>
+    requireAllCountries
+        ? [
+              "And",
+              countries.map((country): Filter => [
+                  "availableEntities",
+                  "Contains",
+                  country,
+              ]),
+          ]
+        : ["availableEntities", "ContainsAny", countries]
+
+/** The dataset facets a chart search can narrow by, each a list of values to match any of */
+export interface ChartDatasetFilters {
+    datasetProducts?: string[]
+    datasetNamespaces?: string[]
+    datasetVersions?: string[]
+    datasetProducers?: string[]
+}
+
+/**
+ * The charts index's filters, as the Algolia index's facet filters: country,
+ * topic and dataset filters, and which featured-metric (FM) copies take part.
+ * FM copies are editorial picks for browsing a topic, so a typed search leaves
+ * them out; the income-group-specific ones (an FM restricted to, say,
+ * low-income countries) only show once a country is selected.
+ */
 export function chartFilters({
+    query = "",
     countries = [],
     requireAllCountries = false,
     topic,
+    datasets = {},
 }: {
+    query?: string
     countries?: string[]
     requireAllCountries?: boolean
     topic?: string
+    datasets?: ChartDatasetFilters
 }): Filter[] {
     const filters: Filter[] = []
     if (countries.length > 0)
-        filters.push(
-            requireAllCountries
-                ? [
-                      "And",
-                      countries.map((country): Filter => [
-                          "availableEntities",
-                          "Contains",
-                          country,
-                      ]),
-                  ]
-                : ["availableEntities", "ContainsAny", countries]
-        )
+        filters.push(entityFilter(countries, requireAllCountries))
+    else filters.push(["isIncomeGroupSpecificFM", "Eq", false])
     if (topic) filters.push(["tags", "Contains", topic])
+    for (const [attribute, values] of Object.entries(datasets))
+        if (values && values.length > 0)
+            filters.push([attribute, "ContainsAny", values])
+    if (query.trim()) filters.push(["isFM", "Eq", false])
     return filters
 }
 
 /** The pages index's filter on gdoc types */
 export const pageTypeFilters = (pageTypes: string[]): Filter[] =>
     pageTypes.length > 0 ? [["type", "In", pageTypes]] : []
+
+/**
+ * The pages index's filters. Profiles list the countries they exist for;
+ * other pages aren't tagged with countries, so a country filter keeps those
+ * whose title or topic tags name every selected country, i.e. pages about the
+ * country rather than ones mentioning it in passing ("Unlike Germany, …").
+ */
+export function pageFilters({
+    pageTypes = [],
+    countries = [],
+    requireAllCountries = false,
+    topic,
+    pinnedFor,
+}: {
+    pageTypes?: string[]
+    countries?: string[]
+    requireAllCountries?: boolean
+    topic?: string
+    /** Featured viz: a normalized search the page must be pinned for */
+    pinnedFor?: string
+}): Filter[] {
+    const filters = pageTypeFilters(pageTypes)
+    if (countries.length > 0) {
+        const namesCountry = (country: string): Filter => [
+            "Or",
+            [
+                ["title", "ContainsTokenSequence", country],
+                ["tags", "ContainsTokenSequence", country],
+            ],
+        ]
+        filters.push([
+            "Or",
+            [
+                [
+                    "And",
+                    [
+                        ["type", "Eq", "profile"],
+                        entityFilter(countries, requireAllCountries),
+                    ],
+                ],
+                [
+                    "And",
+                    [
+                        ["type", "NotEq", "profile"],
+                        ...countries.map(namesCountry),
+                    ],
+                ],
+            ],
+        ])
+    }
+    if (topic) filters.push(["tags", "Contains", topic])
+    if (pinnedFor) filters.push(["pinnedForSearches", "Contains", pinnedFor])
+    return filters
+}
+
+/**
+ * The `<attribute>_highlight` computed attributes a query asks for: the
+ * attribute's best fragment by BM25 on the query, with the matched words'
+ * ranges
+ */
+function highlightAttributes(
+    params: TurbopufferQuery
+): NamespaceQueryParams["compute_attributes"] {
+    const entries = Object.entries(params.highlight ?? {})
+    if (entries.length === 0 || !params.query.trim()) return undefined
+    return Object.fromEntries(
+        entries.map(([attribute, fragmentBy]) => [
+            `${attribute}_highlight`,
+            [
+                "Highlight",
+                attribute,
+                {
+                    fragment_by: fragmentBy,
+                    fragment_limit: 1,
+                    include_offsets: "utf-16",
+                    rank_fragments_by: ["$fragment", "BM25", params.query],
+                },
+            ],
+        ])
+    )
+}
 
 const combine = (filters: Filter[]): Filter | undefined =>
     filters.length === 0
@@ -342,6 +486,7 @@ function buildSingleQuery(
         filters: combine(filters),
         limit: distinctLimit(index, limit),
         include_attributes: [...index.attributes],
+        compute_attributes: highlightAttributes(params),
     }
 }
 
@@ -373,6 +518,7 @@ function buildHybridQuery(
                 filters: combine(params.filters ?? []),
                 limit: distinctLimit(index, poolSize),
                 include_attributes,
+                compute_attributes: highlightAttributes(params),
             },
         ],
         rerank_by: reranked
@@ -423,6 +569,31 @@ export interface TurbopufferResult {
     billing: QueryBilling
 }
 
+/** One query or multi-query against a namespace, over plain `fetch` */
+async function postQuery<TResponse>(
+    apiKey: string,
+    namespace: string,
+    body: unknown,
+    region: TurbopufferRegion
+): Promise<TResponse> {
+    const response = await fetch(
+        `https://${region}.turbopuffer.com/v2/namespaces/${encodeURIComponent(namespace)}/query`,
+        {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+        }
+    )
+    if (!response.ok)
+        throw new Error(
+            `turbopuffer query failed: ${response.status} ${await response.text()}`
+        )
+    return (await response.json()) as TResponse
+}
+
 /**
  * Runs one arm over plain `fetch`, so it works in Cloudflare Functions as well
  * as in Node (the SDK depends on undici).
@@ -439,24 +610,9 @@ export async function queryTurbopuffer(
     const body = hybrid
         ? buildHybridQuery(index, params)
         : buildSingleQuery(index, params)
-    const response = await fetch(
-        `https://${region}.turbopuffer.com/v2/namespaces/${encodeURIComponent(index.namespace)}/query`,
-        {
-            method: "POST",
-            headers: {
-                Authorization: `Bearer ${apiKey}`,
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(body),
-        }
-    )
-    if (!response.ok)
-        throw new Error(
-            `turbopuffer query failed: ${response.status} ${await response.text()}`
-        )
-    const json = (await response.json()) as
-        | NamespaceQueryResponse
-        | NamespaceMultiQueryResponse
+    const json = await postQuery<
+        NamespaceQueryResponse | NamespaceMultiQueryResponse
+    >(apiKey, index.namespace, body, region)
     const rows = ("results" in json ? json.results[0]?.rows : json.rows) ?? []
     return {
         rows: hybrid
@@ -470,4 +626,37 @@ export async function queryTurbopuffer(
         performance: json.performance,
         billing: json.billing,
     }
+}
+
+/** turbopuffer's most groups per query, above the ~2,000 pages a grouped count sees */
+const MAX_COUNTED_GROUPS = 10_000
+
+/**
+ * How many results pass the filters, as Algolia's `nbHits` counts them for an
+ * empty query: every row, or with `distinct`, every value of the index's
+ * `distinctBy` (a page, not its chunks)
+ */
+export async function countTurbopuffer(
+    apiKey: string,
+    index: TurbopufferIndex,
+    filters: Filter[],
+    region: TurbopufferRegion,
+    { distinct }: { distinct: boolean }
+): Promise<number> {
+    const json = await postQuery<NamespaceQueryResponse>(
+        apiKey,
+        index.namespace,
+        {
+            aggregate_by: { count: ["Count"] },
+            filters: combine(filters),
+            ...(distinct && {
+                group_by: [index.distinctBy],
+                top_k: MAX_COUNTED_GROUPS,
+            }),
+        },
+        region
+    )
+    return distinct
+        ? (json.aggregation_groups?.length ?? 0)
+        : Number(json.aggregations?.count ?? 0)
 }

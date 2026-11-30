@@ -33,6 +33,19 @@ export type ChartRow = {
     containerTitle: string
     tags: string[]
     availableEntities: string[]
+    /** Featured-metric copies only: the chart's entities before the income-group filter, else [] */
+    originalAvailableEntities: string[]
+    titleVariant: string
+    availableTabs: string[]
+    chartConfigId: string
+    explorerType: string
+    datasetNamespaces: string[]
+    datasetVersions: string[]
+    datasetProducts: string[]
+    datasetProducers: string[]
+    /** A featured-metric copy: listed first when browsing its topic, left out of typed searches */
+    isFM: boolean
+    isIncomeGroupSpecificFM: boolean
     /** Title, variant, container, the start of the subtitle and tags: embedded, fuzzy-matched, and the text a reranker would score */
     search_text: string
     /**
@@ -59,6 +72,17 @@ export const CHARTS_SCHEMA: Record<string, AttributeSchema> = {
     // Full-text attributes aren't filterable by default, but tags are also a topic filter
     tags: { type: "[]string", full_text_search: STEMMED, filterable: true },
     availableEntities: "[]string",
+    originalAvailableEntities: { type: "[]string", filterable: false },
+    titleVariant: { type: "string", filterable: false },
+    availableTabs: { type: "[]string", filterable: false },
+    chartConfigId: { type: "string", filterable: false },
+    explorerType: { type: "string", filterable: false },
+    datasetNamespaces: "[]string",
+    datasetVersions: "[]string",
+    datasetProducts: "[]string",
+    datasetProducers: "[]string",
+    isFM: "bool",
+    isIncomeGroupSpecificFM: "bool",
     search_text: {
         type: "string",
         embed: EMBEDDING_MODEL,
@@ -96,8 +120,8 @@ export function makeSearchText(record: ChartRecord): string {
 }
 
 /**
- * One row per non-FM record. FM records are Algolia's editorial copies for
- * empty-query topic browsing; typed searches already exclude them.
+ * One row per record. Featured-metric (FM) copies share their chart's
+ * `chart_key`, so the distinct limit keeps one of the two.
  */
 export function toChartRow(record: ChartRecord, indexedAt: number): ChartRow {
     return {
@@ -112,6 +136,18 @@ export function toChartRow(record: ChartRecord, indexedAt: number): ChartRow {
         containerTitle: record.containerTitle ?? "",
         tags: record.tags,
         availableEntities: record.availableEntities,
+        originalAvailableEntities: record.originalAvailableEntities ?? [],
+        titleVariant: record.titleVariant ?? "",
+        availableTabs: record.availableTabs,
+        chartConfigId: record.chartConfigId ?? "",
+        explorerType:
+            "explorerType" in record ? String(record.explorerType) : "",
+        datasetNamespaces: record.datasetNamespaces,
+        datasetVersions: record.datasetVersions,
+        datasetProducts: record.datasetProducts,
+        datasetProducers: record.datasetProducers,
+        isFM: record.isFM,
+        isIncomeGroupSpecificFM: record.isIncomeGroupSpecificFM,
         search_text: makeSearchText(record),
         // Explorer views downranked as near-duplicates have negative scores; none do today
         popularity: Math.max(0, record.score - MIN_SCALED_RECORD_SCORE),
@@ -134,6 +170,12 @@ export type PageRow = {
     date: string
     modifiedDate: string
     thumbnailUrl: string
+    /** Topic pages: the longer excerpt's paragraphs */
+    excerptLong: string[]
+    /** Profiles: the entities the profile exists for */
+    availableEntities: string[]
+    /** Featured viz: the normalized searches the page is pinned for */
+    pinnedForSearches: string[]
     /** Title, excerpt and this chunk: embedded, fuzzy-matched, and the text the rerank model scores */
     search_text: string
     /** The record score: 1,000 × importance + 7-day views, clamped to ≥ 0 */
@@ -153,6 +195,9 @@ export const PAGES_SCHEMA: Record<string, AttributeSchema> = {
     date: { type: "string", filterable: false },
     modifiedDate: { type: "string", filterable: false },
     thumbnailUrl: { type: "string", filterable: false },
+    excerptLong: { type: "[]string", filterable: false },
+    availableEntities: "[]string",
+    pinnedForSearches: "[]string",
     search_text: {
         type: "string",
         embed: EMBEDDING_MODEL,
@@ -178,6 +223,9 @@ export function toPageRow(record: PageRecord, indexedAt: number): PageRow {
         date: record.date ?? "",
         modifiedDate: record.modifiedDate ?? "",
         thumbnailUrl: record.thumbnailUrl,
+        excerptLong: record.excerptLong ?? [],
+        availableEntities: record.availableEntities ?? [],
+        pinnedForSearches: record.pinnedForSearches ?? [],
         search_text: [record.title, excerpt, record.content]
             .filter(Boolean)
             .map((part) => part.trim().replace(/\.$/, ""))

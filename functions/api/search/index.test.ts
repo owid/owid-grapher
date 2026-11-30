@@ -306,7 +306,7 @@ describe("Search API endpoint", () => {
             ])
         })
 
-        it("warns when type=pages is sent a filter only charts and topics read", async () => {
+        it("warns when type=pages is sent a filter only charts read", async () => {
             vi.spyOn(searchApi, "searchPages").mockResolvedValue({
                 query: "vaccines",
                 results: [],
@@ -316,7 +316,7 @@ describe("Search API endpoint", () => {
             })
 
             const request = new Request(
-                "http://localhost/api/search?q=vaccines&type=pages&pageTypes=topic-page&topics=Health"
+                "http://localhost/api/search?q=vaccines&type=pages&pageTypes=topic-page&datasetProducts=WDI"
             )
             const response = await onRequestGet({
                 request,
@@ -328,7 +328,7 @@ describe("Search API endpoint", () => {
                 typeof body === "object" && body !== null && "warnings" in body
             )
             expect(body.warnings).toEqual([
-                'Ignored parameter "topics": it applies only to type=charts and type=topics.',
+                'Ignored parameter "datasetProducts": it applies only to type=charts.',
             ])
         })
 

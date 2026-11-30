@@ -460,6 +460,11 @@ export {
     TOPIC_PAGE_TYPE_FILTER,
     recommendTopicPages,
 } from "./search/searchTopicPages.js"
+export {
+    TOPIC_PAGE_TYPES,
+    TOPIC_VOTING_CHART_HITS,
+    rankTopicsOfChartHits,
+} from "./search/topicRecommendations.js"
 
 export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
 export {
@@ -487,9 +492,13 @@ export {
     TURBOPUFFER_RERANK_MODELS,
     type TurbopufferRerankModel,
     isTurbopufferRerankModel,
+    type TurbopufferHighlight,
+    type ChartDatasetFilters,
     chartFilters,
     pageTypeFilters,
+    pageFilters,
     queryTurbopuffer,
+    countTurbopuffer,
 } from "./search/turbopuffer.js"
 export {
     type AlgoliaHostOption,

@@ -19,7 +19,7 @@ import {
  * multi-dim views), independent of the search engine they are sent to.
  *
  * Engine-specific steps stay with each indexer: Algolia shrinks records to its
- * size limit and adds the featured-metric (FM) copies.
+ * size limit; both add the featured-metric (FM) copies.
  */
 export async function getScoredChartIndexRecords(
     trx: db.KnexReadonlyTransaction

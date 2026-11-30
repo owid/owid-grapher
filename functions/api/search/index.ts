@@ -3,6 +3,7 @@ import { Env } from "../../_common/env.js"
 import { getAlgoliaConfig } from "./algoliaClient.js"
 import {
     DEFAULT_PAGE_TYPES,
+    EnrichedSearchPageHit,
     searchCharts,
     searchPages,
     searchTopicPages,
@@ -27,23 +28,34 @@ import {
     TURBOPUFFER_REGIONS,
     TURBOPUFFER_RERANK_MODELS,
     turbopufferRegionForContinent,
+    type TurbopufferTuning,
 } from "@ourworldindata/utils"
 import {
+    recommendTopicPagesTurbopuffer,
     searchChartsTurbopuffer,
+    searchFeaturedVizTurbopuffer,
     searchPagesTurbopuffer,
     TurbopufferPagesApiResponse,
     TurbopufferRequest,
     TurbopufferSearchApiResponse,
 } from "./turbopufferSearch.js"
+import {
+    cachedJson,
+    normalizedSearchUrl,
+    RESPONSE_CACHE_SECONDS,
+} from "./searchCache.js"
 
-// Experimental: `engine=tpuf` answers type=charts and type=pages from
-// turbopuffer, from the region nearer the reader unless `region` names one, with
-// `arm` choosing the query shape, `midpoint` the popularity midpoint, and
-// `synonyms=1`, `fuzzy=1` and `pool` switching on query tuning, `model`
-// choosing T4's rerank model, and `rsyn=1` (synonyms in the rerank query) and
-// `popw` (popularity blended into the rerank score) tuning T4's rerank (see
-// turbopufferSearch.ts)
-const TURBOPUFFER_PARAMS = [
+// Searches go to turbopuffer when the deployment has its key, and to Algolia
+// otherwise. Outside production, these parameters experiment with it:
+// `engine=algolia` asks Algolia instead, `region` names the turbopuffer region
+// to query instead of the one nearer the reader, and the others override the
+// site's tuning (SEARCH_TUNING in turbopufferSearch.ts): `arm` the query shape,
+// `midpoint` the popularity midpoint, `synonyms`, `fuzzy` (each 0 or 1) and
+// `pool` the query tuning, `model` T4's rerank model, and `rsyn=1` (synonyms
+// in the rerank query) and `popw` (popularity blended into the rerank score)
+// T4's rerank. In production they are unknown parameters, so a stray one
+// can't change what readers get.
+const EXPERIMENT_PARAMS = [
     "engine",
     "arm",
     "midpoint",
@@ -56,50 +68,71 @@ const TURBOPUFFER_PARAMS = [
     "region",
 ]
 
-/** The most rows a T3 sub-query may contribute to the fusion */
+/** The most rows a T3/T4 sub-query may contribute to the fusion or rerank */
 const MAX_TURBOPUFFER_POOL = 200
 
 const DEFAULT_HITS_PER_PAGE = 20
 const MAX_HITS_PER_PAGE = 100
 const MAX_PAGE = 1000
 
-// topics recommends topic pages for a query, like the site's topic cards
-const SEARCH_TYPES = ["charts", "pages", "topics"] as const
+// topics recommends topic pages for a query, like the site's topic cards;
+// featured-viz finds the featured viz pinned for a query or topic
+const SEARCH_TYPES = ["charts", "pages", "topics", "featured-viz"] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
 
 // gdoc content types the `pageTypes` param (type=pages only) may request, as
 // a Set for O(1) membership checks.
 const VALID_PAGE_TYPES = new Set<string>(ALL_GDOC_TYPES)
 
+const DATASET_PARAMS = [
+    [SearchUrlParam.DATASET_PRODUCT, FilterType.DATASET_PRODUCT],
+    [SearchUrlParam.DATASET_NAMESPACE, FilterType.DATASET_NAMESPACE],
+    [SearchUrlParam.DATASET_VERSION, FilterType.DATASET_VERSION],
+    [SearchUrlParam.DATASET_PRODUCER, FilterType.DATASET_PRODUCER],
+] as const
+
 // Every query parameter this endpoint reads. Anything else is ignored, since
 // callers routinely append their own (utm_* tags, cache-busters), but it's
 // named in a `warnings` field so a misspelled or misplaced parameter is still
 // visible (e.g. the search page's `resultType=writing` returns charts, since
 // `type` defaults to "charts").
-const KNOWN_PARAMS = new Set<string>([
+const PUBLIC_PARAMS = [
     "type",
     SearchUrlParam.QUERY,
     SearchUrlParam.COUNTRY,
     SearchUrlParam.TOPIC,
     SearchUrlParam.REQUIRE_ALL_COUNTRIES,
+    ...DATASET_PARAMS.map(([param]) => param),
     "pageTypes",
     "page",
     "hitsPerPage",
-    ...TURBOPUFFER_PARAMS,
-])
+]
+
+const knownParams = (env: Env): Set<string> =>
+    new Set([
+        ...PUBLIC_PARAMS,
+        ...(env.ENV === "production" ? [] : EXPERIMENT_PARAMS),
+    ])
 
 // The parameters only some search types read. A request that sends one to a
 // type that doesn't read it gets a warning instead of a silently different
-// answer (e.g. a type=pages search with `topics`, which only filters charts
-// and topic recommendations).
+// answer (e.g. `pageTypes` sent to a type=charts search).
 const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
-    [SearchUrlParam.COUNTRY, ["charts", "topics"]],
-    [SearchUrlParam.TOPIC, ["charts", "topics"]],
-    [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "topics"]],
+    [SearchUrlParam.COUNTRY, ["charts", "pages", "topics"]],
+    [SearchUrlParam.TOPIC, ["charts", "pages", "topics", "featured-viz"]],
+    [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "pages", "topics"]],
+    ...DATASET_PARAMS.map(
+        ([param]) => [param, ["charts"]] as [string, readonly SearchType[]]
+    ),
     ["pageTypes", ["pages"]],
-    ...TURBOPUFFER_PARAMS.map(
+    ["page", ["charts", "pages", "topics"]],
+    ["hitsPerPage", ["charts", "pages", "topics"]],
+    ...EXPERIMENT_PARAMS.map(
         (param) =>
-            [param, ["charts", "pages"]] as [string, readonly SearchType[]]
+            [param, ["charts", "pages", "topics"]] as [
+                string,
+                readonly SearchType[],
+            ]
     ),
 ])
 
@@ -136,26 +169,29 @@ async function fetchTagGraph(env: Env, baseUrl: string): Promise<TagGraphRoot> {
     return response.json()
 }
 
-/** The `engine=tpuf` parameters: the region to query and the arm and its tuning */
-function parseTurbopufferRequest(
-    env: Env,
-    params: URLSearchParams,
-    continent: string | undefined
-): TurbopufferRequest {
-    // A client error, so requests to a deployment without the key don't reach Sentry
-    if (!env.TURBOPUFFER_API_KEY)
-        throw new SearchValidationError("engine=tpuf isn't available here")
-    const arm = params.get("arm") || "T1"
-    if (!isTurbopufferArm(arm))
+const optionalNumber = (params: URLSearchParams, name: string) => {
+    const value = params.get(name)
+    return value ? Number(value) : undefined
+}
+
+const optionalSwitch = (params: URLSearchParams, name: string) => {
+    const value = params.get(name)
+    return value ? value === "1" : undefined
+}
+
+/** Overrides of the site's tuning, from the experiment parameters */
+function parseTuningOverrides(
+    params: URLSearchParams
+): Partial<TurbopufferTuning> {
+    const arm = params.get("arm") || undefined
+    if (arm !== undefined && !isTurbopufferArm(arm))
         throw new SearchValidationError(
             `Invalid arm "${arm}". Valid arms: ${TURBOPUFFER_ARMS.join(", ")}`
         )
-    const midpointParam = params.get("midpoint")
-    const midpoint = midpointParam ? Number(midpointParam) : undefined
+    const midpoint = optionalNumber(params, "midpoint")
     if (midpoint !== undefined && !(Number.isFinite(midpoint) && midpoint > 0))
         throw new SearchValidationError("midpoint must be a positive number")
-    const poolParam = params.get("pool")
-    const poolSize = poolParam ? Number(poolParam) : undefined
+    const poolSize = optionalNumber(params, "pool")
     if (
         poolSize !== undefined &&
         !(
@@ -172,15 +208,47 @@ function parseTurbopufferRequest(
         throw new SearchValidationError(
             `Invalid model "${rerankModel}". Valid models: ${TURBOPUFFER_RERANK_MODELS.join(", ")}`
         )
-    const popwParam = params.get("popw")
-    const rerankPopularityWeight = popwParam ? Number(popwParam) : undefined
+    const rerankPopularityWeight = optionalNumber(params, "popw")
     if (
         rerankPopularityWeight !== undefined &&
         !(rerankPopularityWeight >= 0 && rerankPopularityWeight <= 1)
     )
         throw new SearchValidationError("popw must be a number from 0 to 1")
+    const overrides: Partial<TurbopufferTuning> = {
+        arm,
+        popularityMidpoint: midpoint,
+        expandSynonyms: optionalSwitch(params, "synonyms"),
+        fuzzy: optionalSwitch(params, "fuzzy"),
+        poolSize,
+        rerankModel,
+        rerankSynonyms: optionalSwitch(params, "rsyn"),
+        rerankPopularityWeight,
+    }
+    // Only what the request sets, so the rest keeps the site's tuning
+    return Object.fromEntries(
+        Object.entries(overrides).filter(([, value]) => value !== undefined)
+    )
+}
+
+/** Where and how to query turbopuffer, or undefined to ask Algolia */
+function parseTurbopufferRequest(
+    env: Env,
+    params: URLSearchParams,
+    continent: string | undefined,
+    cache: TurbopufferRequest["cache"]
+): TurbopufferRequest | undefined {
+    const experimenting = env.ENV !== "production"
+    const engine = experimenting ? params.get("engine") : null
+    if (engine === "algolia") return undefined
+    if (!env.TURBOPUFFER_API_KEY) {
+        // A client error, so requests to a deployment without the key don't reach Sentry
+        if (engine === "tpuf")
+            throw new SearchValidationError("engine=tpuf isn't available here")
+        return undefined
+    }
     const region =
-        params.get("region") || turbopufferRegionForContinent(continent)
+        (experimenting && params.get("region")) ||
+        turbopufferRegionForContinent(continent)
     if (!isTurbopufferRegion(region))
         throw new SearchValidationError(
             `Invalid region "${region}". Valid regions: ${TURBOPUFFER_REGIONS.join(", ")}`
@@ -188,34 +256,26 @@ function parseTurbopufferRequest(
     return {
         apiKey: env.TURBOPUFFER_API_KEY,
         region,
-        tuning: {
-            arm,
-            popularityMidpoint: midpoint,
-            expandSynonyms: params.get("synonyms") === "1",
-            fuzzy: params.get("fuzzy") === "1",
-            poolSize,
-            rerankModel,
-            rerankSynonyms: params.get("rsyn") === "1",
-            rerankPopularityWeight,
-        },
+        overrides: experimenting ? parseTuningOverrides(params) : {},
+        cache,
     }
 }
 
-const hasSearchEnvVars = (env: Env): boolean => {
+const hasAlgoliaEnvVars = (env: Env): boolean => {
     return !!env.ALGOLIA_ID && !!env.ALGOLIA_SEARCH_KEY
 }
+
+const splitList = (value: string | null, separator: string): string[] =>
+    (value ?? "")
+        .split(separator)
+        .map((item) => item.trim())
+        .filter(Boolean)
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
     const { request, env } = context
     const url = new URL(request.url)
 
     try {
-        if (!hasSearchEnvVars(env)) {
-            throw new Error(
-                "Missing environment variables. Please check that both ALGOLIA_ID and ALGOLIA_SEARCH_KEY are set."
-            )
-        }
-
         const typeParam = url.searchParams.get("type") || "charts"
         if (!isSearchType(typeParam)) {
             return new Response(
@@ -235,6 +295,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const searchType = typeParam
 
         // utm_* tags are expected noise, not mistakes worth a warning
+        const KNOWN_PARAMS = knownParams(env)
         const sentParams = [...new Set(url.searchParams.keys())]
         const unknownParams = sentParams.filter(
             (param) => !KNOWN_PARAMS.has(param) && !param.startsWith("utm_")
@@ -242,6 +303,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         // An empty value is as good as not sending the parameter
         const unusedParams = sentParams.filter(
             (param) =>
+                KNOWN_PARAMS.has(param) &&
                 url.searchParams.get(param) &&
                 PARAMS_BY_TYPE.get(param)?.includes(searchType) === false
         )
@@ -286,7 +348,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const query = url.searchParams.get(SearchUrlParam.QUERY) || ""
 
         // Parse filter parameters
-        const countriesParam = url.searchParams.get(SearchUrlParam.COUNTRY)
         const topicParam = url.searchParams.get(SearchUrlParam.TOPIC)
         const requireAllCountries =
             url.searchParams.get(SearchUrlParam.REQUIRE_ALL_COUNTRIES) ===
@@ -302,10 +363,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             searchType === "pages" ? url.searchParams.get("pageTypes") : null
         let pageTypes: string[] | undefined
         if (pageTypesParam) {
-            pageTypes = pageTypesParam
-                .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean)
+            pageTypes = splitList(pageTypesParam, ",")
             const invalidTypes = pageTypes.filter(
                 (t) => !VALID_PAGE_TYPES.has(t)
             )
@@ -357,33 +415,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             )
         }
 
-        // Build filters array
-        const filters: Filter[] = []
-
-        if (countriesParam) {
-            // Countries are separated by tilde (~) to match Grapher URL format
-            const countries = countriesParam
-                .split("~")
-                .map((c) => c.trim())
-                .filter(Boolean)
-            countries.forEach((country) => {
-                filters.push({
-                    type: FilterType.COUNTRY,
-                    name: country,
-                })
-            })
-        }
-
-        // Only support single topic (UI doesn't support multiple topics)
-        if (topicParam) {
-            const topic = topicParam.trim()
-            if (topic) {
-                filters.push({
-                    type: FilterType.TOPIC,
-                    name: topic,
-                })
-            }
-        }
+        // Countries and dataset values are separated by tilde (~), as in the
+        // search page's and Grapher's URLs
+        const countries = splitList(
+            url.searchParams.get(SearchUrlParam.COUNTRY),
+            "~"
+        )
+        // Only a single topic (the UI doesn't support several)
+        const topic = topicParam?.trim() || undefined
+        const filters: Filter[] = [
+            ...countries.map((name) => ({ type: FilterType.COUNTRY, name })),
+            ...(topic ? [{ type: FilterType.TOPIC, name: topic }] : []),
+            ...DATASET_PARAMS.flatMap(([param, type]) =>
+                splitList(url.searchParams.get(param), "~").map((name) => ({
+                    type,
+                    name,
+                }))
+            ),
+        ]
 
         // Build search state
         const searchState: SearchState = {
@@ -392,38 +441,79 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             requireAllCountries,
         }
 
-        // Get Algolia config
-        const algoliaConfig = getAlgoliaConfig(env)
-
         // Extract base URL from request (for staging/preview deployments)
         const baseUrl = `${url.protocol}//${url.host}`
 
-        const tpuf =
-            url.searchParams.get("engine") === "tpuf"
-                ? parseTurbopufferRequest(
-                      env,
-                      url.searchParams,
-                      request.cf?.continent
-                  )
-                : undefined
+        const tpuf = parseTurbopufferRequest(
+            env,
+            url.searchParams,
+            request.cf?.continent,
+            {
+                origin: url.origin,
+                waitUntil: (promise) => context.waitUntil(promise),
+            }
+        )
+        if (!tpuf && !hasAlgoliaEnvVars(env)) {
+            throw new Error(
+                "Missing environment variables. Please check that TURBOPUFFER_API_KEY, or both ALGOLIA_ID and ALGOLIA_SEARCH_KEY, are set."
+            )
+        }
 
-        const search = (): Promise<
-            | SearchApiResponse
-            | SearchPagesApiResponse
-            | SearchTopicsApiResponse
+        const searchTurbopuffer = (
+            tpuf: TurbopufferRequest
+        ): Promise<
             | TurbopufferSearchApiResponse
             | TurbopufferPagesApiResponse
+            | { result: EnrichedSearchPageHit | null }
         > => {
             switch (searchType) {
                 case "charts":
-                    if (tpuf)
-                        return searchChartsTurbopuffer(
-                            tpuf,
-                            searchState,
-                            page,
-                            hitsPerPage,
-                            baseUrl
-                        )
+                    return searchChartsTurbopuffer(
+                        tpuf,
+                        searchState,
+                        page,
+                        hitsPerPage,
+                        baseUrl
+                    )
+                case "pages":
+                    return searchPagesTurbopuffer(
+                        tpuf,
+                        {
+                            query,
+                            pageTypes: pageTypes ?? DEFAULT_PAGE_TYPES,
+                            countries,
+                            requireAllCountries,
+                            topic,
+                        },
+                        page * hitsPerPage,
+                        hitsPerPage,
+                        baseUrl
+                    )
+                case "topics":
+                    return recommendTopicPagesTurbopuffer(
+                        tpuf,
+                        searchState,
+                        () => fetchTagGraph(env, baseUrl),
+                        page * hitsPerPage,
+                        hitsPerPage,
+                        baseUrl
+                    )
+                case "featured-viz":
+                    return searchFeaturedVizTurbopuffer(
+                        tpuf,
+                        query,
+                        topic,
+                        baseUrl
+                    ).then((result) => ({ result }))
+            }
+        }
+
+        const searchAlgolia = (): Promise<
+            SearchApiResponse | SearchPagesApiResponse | SearchTopicsApiResponse
+        > => {
+            const algoliaConfig = getAlgoliaConfig(env)
+            switch (searchType) {
+                case "charts":
                     return searchCharts(
                         algoliaConfig,
                         searchState,
@@ -432,15 +522,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         baseUrl
                     )
                 case "pages":
-                    if (tpuf)
-                        return searchPagesTurbopuffer(
-                            tpuf,
-                            query,
-                            page * hitsPerPage,
-                            hitsPerPage,
-                            pageTypes ?? DEFAULT_PAGE_TYPES,
-                            baseUrl
-                        )
                     return searchPages(
                         algoliaConfig,
                         query,
@@ -458,9 +539,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         hitsPerPage,
                         baseUrl
                     )
+                case "featured-viz":
+                    throw new SearchValidationError(
+                        "type=featured-viz needs turbopuffer"
+                    )
             }
         }
-        const results = await search()
+
+        // The same few searches come in all day, so each answer is kept at
+        // the edge for a while (see searchCache.ts)
+        const results = tpuf
+            ? await cachedJson(
+                  url.origin,
+                  normalizedSearchUrl(url),
+                  RESPONSE_CACHE_SECONDS,
+                  () => searchTurbopuffer(tpuf),
+                  tpuf.cache.waitUntil
+              )
+            : await searchAlgolia()
 
         return new Response(JSON.stringify({ ...results, warnings }, null, 2), {
             status: 200,

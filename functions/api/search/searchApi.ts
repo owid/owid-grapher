@@ -34,6 +34,13 @@ export class SearchValidationError extends Error {
     }
 }
 
+/** Where the query's words are in a hit, as [start, end) UTF-16 offsets */
+export interface SearchHitHighlights {
+    highlights?: { title?: [number, number][] }
+    /** The hit's best-matching sentence, for pages */
+    snippet?: { text: string; highlights: [number, number][] }
+}
+
 /**
  * Enriched search result with URL added
  * This is what we return from the API after processing Algolia results
@@ -41,9 +48,10 @@ export class SearchValidationError extends Error {
 export type EnrichedSearchChartHit = Omit<
     SearchChartHit,
     "objectID" | "_highlightResult" | "_snippetResult"
-> & {
-    url: string
-}
+> &
+    SearchHitHighlights & {
+        url: string
+    }
 
 /**
  * Page search hit from Algolia
@@ -56,6 +64,8 @@ export interface SearchPageHit {
     date?: string
     content?: string
     authors?: string[]
+    excerpt?: string
+    excerptLong?: string[]
     objectID: string
 }
 
@@ -65,9 +75,10 @@ export interface SearchPageHit {
 export type EnrichedSearchPageHit = Omit<
     SearchPageHit,
     "objectID" | "_highlightResult" | "_snippetResult"
-> & {
-    url: string
-}
+> &
+    SearchHitHighlights & {
+        url: string
+    }
 
 export interface SearchState {
     query: string

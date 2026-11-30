@@ -9,6 +9,7 @@ import { runSentryScript } from "../../serverUtils/sentryTracing.js"
 import * as db from "../../db/db.js"
 import { getScoredChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
+import { createFeaturedMetricRecords } from "../algolia/utils/shared.js"
 import {
     isTurbopufferRegion,
     TURBOPUFFER_INDEXES,
@@ -43,14 +44,23 @@ interface IndexSource {
 }
 
 const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
-    // Charts, explorer views and multi-dim views, without featured-metric copies
+    // Charts, explorer views and multi-dim views, plus the featured-metric
+    // copies the Algolia index also gets
     charts: {
         index: TURBOPUFFER_INDEXES.charts,
         schema: CHARTS_SCHEMA,
-        buildRows: async (trx, indexedAt) =>
-            (await getScoredChartIndexRecords(trx)).map((record) =>
+        buildRows: async (trx, indexedAt) => {
+            const records = await getScoredChartIndexRecords(trx)
+            const { records: fmRecords, failures } =
+                await createFeaturedMetricRecords(trx, records)
+            if (failures.length > 0)
+                console.warn(
+                    `${failures.length} featured metrics not found: ${failures.map((f) => f.url).join(", ")}`
+                )
+            return [...records, ...fmRecords].map((record) =>
                 toChartRow(record, indexedAt)
-            ),
+            )
+        },
     },
     // The Algolia pages index's records: one per content chunk of each page
     pages: {
@@ -69,7 +79,7 @@ Builds an index's records, the same ones the Algolia index gets, and writes
 them to its turbopuffer namespace in every region (${TURBOPUFFER_REGIONS.join(", ")}).
 
 Options:
-  --index <name>     charts (charts, explorer views, multi-dim views; no
+  --index <name>     charts (charts, explorer views, multi-dim views and
                      featured-metric copies) or pages (articles, data insights,
                      topic, about and profile pages, one row per content chunk)
   --dry-run          Build the rows, print stats and write them to tmp/ without uploading

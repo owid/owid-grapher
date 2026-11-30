@@ -1,79 +1,150 @@
+/**
+ * /api/search answered from turbopuffer, as the site and API consumers get it
+ * when the deployment has a turbopuffer key. The tests stub `fetch` and check
+ * both sides of the boundary: the query bodies sent to turbopuffer (which
+ * namespace, filters and tuning) and the responses built from its rows
+ * (hits, highlights, paging and counts).
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { onRequestGet } from "./index.js"
 import type { Env } from "../../_common/env.js"
+import type { EnrichedSearchPageHit } from "./searchApi.js"
 import type {
     TurbopufferPagesApiResponse,
     TurbopufferSearchApiResponse,
 } from "./turbopufferSearch.js"
 
 const env = {
+    ENV: "development",
     ALGOLIA_ID: "test-app-id",
     ALGOLIA_SEARCH_KEY: "test-api-key",
     TURBOPUFFER_API_KEY: "tpuf_test",
 } as Env
 
-const turbopufferResponse = {
-    rows: [
+const performance = {
+    server_total_ms: 21,
+    embedding_ms: 8,
+    cache_temperature: "hot",
+}
+const billing = {
+    billable_logical_bytes_queried: 1,
+    billable_logical_bytes_returned: 1,
+}
+
+const lifeExpectancy = {
+    id: "1",
+    $dist: 0.9,
+    chart_key: "grapher/life-expectancy",
+    type: "chart",
+    slug: "life-expectancy",
+    queryParams: "",
+    title: "Life expectancy",
+    subtitle: "",
+    variantName: "",
+    containerTitle: "",
+    availableEntities: ["France"],
+    availableTabs: ["chart", "map"],
+    tags: ["Life Expectancy"],
+    popularity: 9000,
+    title_highlight: [
         {
-            id: "1",
-            $dist: 12.3,
-            chart_key: "grapher/life-expectancy",
-            type: "chart",
-            slug: "life-expectancy",
-            queryParams: "",
-            title: "Life expectancy",
-            subtitle: "",
-            variantName: "",
-            containerTitle: "",
-            availableEntities: ["France"],
-            popularity: 9000,
-        },
-        {
-            id: "covid-3",
-            $dist: 4.5,
-            chart_key: "explorer/covid?metric=deaths",
-            type: "explorerView",
-            slug: "covid",
-            queryParams: "?metric=deaths",
-            title: "Covid deaths",
-            subtitle: "Confirmed deaths",
-            variantName: "",
-            containerTitle: "Covid explorer",
-            availableEntities: ["France"],
-            popularity: 5000,
+            text: "Life expectancy",
+            fragment_range: [0, 15],
+            match_ranges: [[0, 4]],
         },
     ],
-    performance: {
-        server_total_ms: 21,
-        embedding_ms: 8,
-        cache_temperature: "hot",
-    },
-    billing: {
-        billable_logical_bytes_queried: 1,
-        billable_logical_bytes_returned: 1,
-    },
+}
+const covidDeaths = {
+    id: "covid-3",
+    $dist: 0.5,
+    chart_key: "explorer/covid?metric=deaths",
+    type: "explorerView",
+    slug: "covid",
+    queryParams: "?metric=deaths",
+    title: "Covid deaths",
+    subtitle: "Confirmed deaths",
+    variantName: "",
+    containerTitle: "Covid explorer",
+    availableEntities: ["France"],
+    availableTabs: ["chart"],
+    explorerType: "indicator",
+    tags: ["COVID-19"],
+    popularity: 5000,
+}
+
+/** What turbopuffer answers a query with, by the shape of the query */
+function respond(
+    body: Record<string, unknown>,
+    rows: unknown[],
+    count: number
+): Response {
+    if (body.aggregate_by)
+        return new Response(
+            JSON.stringify(
+                body.group_by
+                    ? {
+                          aggregation_groups: Array.from(
+                              { length: count },
+                              (_, i) => ({ path: `/${i}`, count: 2 })
+                          ),
+                          performance,
+                          billing,
+                      }
+                    : { aggregations: { count }, performance, billing }
+            )
+        )
+    if (body.queries)
+        return new Response(
+            JSON.stringify({ results: [{ rows }], performance, billing })
+        )
+    return new Response(JSON.stringify({ rows, performance, billing }))
 }
 
 const search = async (
     params: string,
-    searchEnv: Env = env
+    searchEnv: Env = env,
+    continent?: string
 ): Promise<Response> =>
     onRequestGet({
-        request: new Request(`http://localhost/api/search?${params}`),
+        request: Object.assign(
+            new Request(`http://localhost/api/search?${params}`),
+            { cf: { continent } }
+        ),
         env: searchEnv,
     } as any)
 
-const searchJson = async (
-    params: string
-): Promise<TurbopufferSearchApiResponse> =>
-    (await search(params)).json<TurbopufferSearchApiResponse>()
+const searchJson = async <T = TurbopufferSearchApiResponse>(
+    params: string,
+    searchEnv: Env = env
+): Promise<T & { warnings?: string[] }> => {
+    const response = await search(params, searchEnv)
+    expect(response.status).toBe(200)
+    return response.json()
+}
 
-describe("engine=tpuf", () => {
+describe("/api/search on turbopuffer", () => {
     const fetchMock = vi.fn()
+    /** The rows each namespace returns, and the count of every count query */
+    let rows: unknown[]
+    let pageRows: unknown[]
+    let count: number
+    /** The bodies turbopuffer was sent, with the namespace each went to */
+    const sent = (): { url: string; body: any }[] =>
+        fetchMock.mock.calls.map(([url, init]) => ({
+            url,
+            body: JSON.parse(init.body),
+        }))
 
     beforeEach(() => {
-        fetchMock.mockResolvedValue(
-            new Response(JSON.stringify(turbopufferResponse))
+        rows = [lifeExpectancy, covidDeaths]
+        pageRows = []
+        count = 2
+        fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
+            respond(
+                JSON.parse(init.body as string),
+                url.includes("owid-pages") ? pageRows : rows,
+                count
+            )
         )
         vi.stubGlobal("fetch", fetchMock)
     })
@@ -83,273 +154,411 @@ describe("engine=tpuf", () => {
         fetchMock.mockReset()
     })
 
-    it("queries the namespace with the arm's shape and the request's filters", async () => {
-        const response = await search(
-            "q=life&engine=tpuf&arm=T1&countries=France~Spain&requireAllCountries=true&topics=Health"
-        )
-        expect(response.status).toBe(200)
+    describe("charts", () => {
+        it("searches with the site's tuning: T4 reranked by zerank-2 over synonyms and fuzzy matches", async () => {
+            await searchJson("q=life")
 
-        const [url, init] = fetchMock.mock.calls[0]
-        expect(url).toBe(
-            "https://aws-eu-central-1.turbopuffer.com/v2/namespaces/owid-charts-spike-v2/query"
-        )
-        expect(init.headers.Authorization).toBe("Bearer tpuf_test")
-        const body = JSON.parse(init.body)
-        expect(body.limit).toEqual({
-            total: 21,
-            per: { attributes: ["chart_key"], limit: 1 },
-        })
-        const [, [countries, topic, textMatch]] = body.filters
-        expect(countries).toEqual([
-            "And",
-            [
-                ["availableEntities", "Contains", "France"],
-                ["availableEntities", "Contains", "Spain"],
-            ],
-        ])
-        expect(topic).toEqual(["tags", "Contains", "Health"])
-        // T1 adds popularity, so it must keep out rows matching no query token
-        expect(textMatch[0]).toBe("Or")
-        expect(JSON.stringify(body.rank_by)).toContain("Saturate")
-    })
-
-    it("returns hits in the Algolia backend's shape, with turbopuffer's timings", async () => {
-        const json = await searchJson("q=life&engine=tpuf")
-
-        expect(json.results).toEqual([
-            {
-                title: "Life expectancy",
-                slug: "life-expectancy",
-                type: "chart",
-                availableEntities: ["France"],
-                url: "http://localhost/grapher/life-expectancy",
-            },
-            {
-                title: "Covid deaths",
-                containerTitle: "Covid explorer",
-                slug: "covid",
-                subtitle: "Confirmed deaths",
-                type: "explorerView",
-                queryParams: "?metric=deaths",
-                availableEntities: ["France"],
-                url: "http://localhost/explorers/covid?metric=deaths",
-            },
-        ])
-        expect(json.engine).toEqual({
-            name: "turbopuffer",
-            arm: "T1",
-            region: "aws-eu-central-1",
-            serverMs: 21,
-            embeddingMs: 8,
-            cacheTemperature: "hot",
-        })
-    })
-
-    it("sends T3 as a hybrid multi-query fused with RRF", async () => {
-        fetchMock.mockResolvedValue(
-            new Response(
-                JSON.stringify({
-                    ...turbopufferResponse,
-                    rows: undefined,
-                    results: [{ rows: turbopufferResponse.rows }],
-                })
+            const [{ url, body }] = sent()
+            expect(url).toBe(
+                "https://aws-eu-central-1.turbopuffer.com/v2/namespaces/owid-charts-spike-v3/query"
             )
-        )
-        const json = await searchJson("q=life&engine=tpuf&arm=T3")
-
-        const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-        expect(body.rerank_by).toEqual(["RRF"])
-        expect(body.queries[1].rank_by).toEqual([
-            "search_text",
-            "ANN",
-            ["Embed", "life"],
-        ])
-        expect(json.results).toHaveLength(2)
-    })
-
-    it("sends T4 as the same two queries over a deeper pool, scored by a rerank model", async () => {
-        fetchMock.mockResolvedValue(
-            new Response(
-                JSON.stringify({
-                    ...turbopufferResponse,
-                    rows: undefined,
-                    results: [{ rows: turbopufferResponse.rows }],
-                })
-            )
-        )
-        await search(
-            "q=defense&engine=tpuf&arm=T4&pool=50&synonyms=1&fuzzy=1&model=voyage/rerank-3"
-        )
-
-        const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-        expect(body.rerank_by).toEqual({
-            model: "voyage/rerank-3",
-            attribute: "search_text",
-            query: "defense",
+            expect(body.rerank_by.model).toBe("zeroentropy/zerank-2")
+            // A pool of 50 from each half
+            expect(body.queries[0].limit.total).toBe(50)
+            expect(body.limit).toBe(100)
+            const textRanking = JSON.stringify(body.queries[0].rank_by)
+            expect(textRanking).toContain("Fuzzy")
+            expect(textRanking).toContain('"life"')
         })
-        // Every candidate comes back, to be collapsed to one row per chart before the page is cut
-        expect(body.limit).toBe(100)
-        for (const query of body.queries) {
-            expect(query.limit.total).toBe(50)
-            expect(query.include_attributes).toContain("search_text")
-        }
-        // The text query also matches the synonyms ("military") and the fuzzy query
-        const textQuery = JSON.stringify(body.queries[0])
-        expect(textQuery).toContain("military")
-        expect(textQuery).toContain("Fuzzy")
-    })
 
-    it("tunes T4's rerank with the query's synonyms and a popularity blend", async () => {
-        const [life, covid] = turbopufferResponse.rows
-        fetchMock.mockResolvedValue(
-            new Response(
-                JSON.stringify({
-                    ...turbopufferResponse,
-                    rows: undefined,
-                    // The model's order: a near-tie the more popular chart wins after the blend
-                    results: [
-                        {
-                            rows: [
-                                { ...covid, $dist: 0.6, popularity: 0 },
-                                { ...life, $dist: 0.58, popularity: 9000 },
-                            ],
-                        },
-                    ],
-                })
-            )
-        )
-        const json = await searchJson(
-            "q=defense&engine=tpuf&arm=T4&pool=50&synonyms=1&rsyn=1&popw=0.05"
-        )
+        it("leaves out featured-metric copies from a typed search, and income-group ones without a country", async () => {
+            await searchJson("q=life")
+            const filters = JSON.stringify(sent()[0].body.queries[1].filters)
+            expect(filters).toContain('["isFM","Eq",false]')
+            expect(filters).toContain('["isIncomeGroupSpecificFM","Eq",false]')
 
-        const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-        expect(body.rerank_by.query).toMatch(/^defense \(.*military.*\)$/)
-        expect(json.results.map((hit) => hit.slug)).toEqual([
-            "life-expectancy",
-            "covid",
-        ])
-    })
-
-    it("queries the copy nearer the reader, unless the request names a region", async () => {
-        const fromContinent = async (
-            continent: string,
-            params = "q=life&engine=tpuf"
-        ): Promise<string> => {
             fetchMock.mockClear()
-            const request = Object.assign(
-                new Request(`http://localhost/api/search?${params}`),
-                { cf: { continent } }
+            await searchJson("q=life&countries=France")
+            const withCountry = JSON.stringify(
+                sent()[0].body.queries[1].filters
             )
-            await onRequestGet({ request, env } as any)
-            return new URL(fetchMock.mock.calls[0][0]).host
-        }
-        expect(await fromContinent("NA")).toBe("aws-us-east-1.turbopuffer.com")
-        expect(await fromContinent("SA")).toBe("aws-us-east-1.turbopuffer.com")
-        expect(await fromContinent("EU")).toBe(
-            "aws-eu-central-1.turbopuffer.com"
-        )
-        expect(await fromContinent("AS")).toBe(
-            "aws-eu-central-1.turbopuffer.com"
-        )
-        expect(
-            await fromContinent(
-                "NA",
-                "q=life&engine=tpuf&region=aws-eu-central-1"
+            expect(withCountry).not.toContain("isIncomeGroupSpecificFM")
+            expect(withCountry).toContain(
+                '["availableEntities","ContainsAny",["France"]]'
             )
-        ).toBe("aws-eu-central-1.turbopuffer.com")
+        })
+
+        it("filters by topic, all countries and dataset facets", async () => {
+            await searchJson(
+                "q=life&countries=France~Spain&requireAllCountries=true&topics=Health&datasetProducts=WDI~UN%20WPP&datasetProducers=World%20Bank"
+            )
+            const filters = sent()[0].body.queries[1].filters[1]
+            expect(filters).toEqual(
+                expect.arrayContaining([
+                    [
+                        "And",
+                        [
+                            ["availableEntities", "Contains", "France"],
+                            ["availableEntities", "Contains", "Spain"],
+                        ],
+                    ],
+                    ["tags", "Contains", "Health"],
+                    ["datasetProducts", "ContainsAny", ["WDI", "UN WPP"]],
+                    ["datasetProducers", "ContainsAny", ["World Bank"]],
+                ])
+            )
+        })
+
+        it("returns hits with links, the search page's attributes and the query's words in the title", async () => {
+            const json = await searchJson("q=life")
+
+            expect(json.results).toEqual([
+                {
+                    title: "Life expectancy",
+                    slug: "life-expectancy",
+                    type: "chart",
+                    availableEntities: ["France"],
+                    availableTabs: ["chart", "map"],
+                    url: "http://localhost/grapher/life-expectancy",
+                    highlights: { title: [[0, 4]] },
+                },
+                {
+                    title: "Covid deaths",
+                    containerTitle: "Covid explorer",
+                    slug: "covid",
+                    subtitle: "Confirmed deaths",
+                    type: "explorerView",
+                    queryParams: "?metric=deaths",
+                    availableEntities: ["France"],
+                    availableTabs: ["chart"],
+                    explorerType: "indicator",
+                    url: "http://localhost/explorers/covid?metric=deaths",
+                },
+            ])
+            expect(json.engine).toEqual({
+                name: "turbopuffer",
+                arm: "T4",
+                region: "aws-eu-central-1",
+                serverMs: 21,
+                embeddingMs: 8,
+                cacheTemperature: "hot",
+            })
+        })
+
+        it("cuts every page of a typed search from the same ranked rows, and counts only those", async () => {
+            const json = await searchJson("q=life&page=1&hitsPerPage=1")
+
+            // The rerank scores a fixed pool, so page 1 asks for the same top 100
+            expect(sent()).toHaveLength(1)
+            expect(sent()[0].body.limit).toBe(100)
+            expect(json.results.map((hit) => hit.slug)).toEqual(["covid"])
+            expect(json).toMatchObject({ nbHits: 2, nbPages: 2, page: 1 })
+        })
+
+        it("browses without a query by popularity, counting every chart except featured-metric copies", async () => {
+            count = 12_000
+            const json = await searchJson("topics=Health&page=2&hitsPerPage=20")
+
+            const [query, counting] = sent().map(({ body }) => body)
+            expect(query.rank_by).toEqual(["popularity", "desc"])
+            expect(query.limit.total).toBe(60)
+            expect(counting.aggregate_by).toEqual({ count: ["Count"] })
+            expect(JSON.stringify(counting.filters)).toContain(
+                '["isFM","Eq",false]'
+            )
+            // Browsing pages no further than the 1000th result
+            expect(json).toMatchObject({ nbHits: 1000, nbPages: 50 })
+        })
     })
 
-    it("searches pages of the requested types, one hit per page", async () => {
+    describe("pages", () => {
         const chunk = {
-            type: "data-insight",
-            slug: "vaccines-saved-lives",
-            path: "/data-insights/vaccines-saved-lives",
-            title: "Vaccines saved lives",
+            type: "article",
+            slug: "vaccines",
+            path: "/vaccines",
+            title: "Vaccines",
             thumbnailUrl: "https://example.org/thumb.png",
             date: "2026-01-01T00:00:00.000Z",
             authors: ["A. Author"],
-            excerpt: "",
+            excerpt: "How vaccines work",
+            excerptLong: [],
             popularity: 40,
-            search_text: "Vaccines saved lives. …",
         }
-        fetchMock.mockResolvedValue(
-            new Response(
-                JSON.stringify({
-                    ...turbopufferResponse,
-                    rows: undefined,
-                    // The text and vector halves found different chunks of one page
-                    results: [
+
+        it("searches the requested page types without fuzzy matching, one hit per page, with its best sentence", async () => {
+            pageRows = [
+                {
+                    ...chunk,
+                    id: "a-c1",
+                    content: "First. Vaccines saved lives.",
+                    content_highlight: [
                         {
-                            rows: [
-                                { ...chunk, id: "a-c0", content: "First" },
-                                {
-                                    ...chunk,
-                                    id: "b-c0",
-                                    slug: "measles",
-                                    path: "/data-insights/measles",
-                                    title: "Measles",
-                                    content: "Measles",
-                                },
-                                { ...chunk, id: "a-c1", content: "Second" },
-                            ],
+                            text: "Vaccines saved lives.",
+                            fragment_range: [7, 28],
+                            match_ranges: [[7, 15]],
                         },
                     ],
-                })
+                },
+            ]
+            const json = await searchJson<TurbopufferPagesApiResponse>(
+                "type=pages&q=vaccines&pageTypes=article"
             )
-        )
-        const response = await search(
-            "type=pages&q=vaccines&engine=tpuf&arm=T4&pool=20&pageTypes=data-insight"
-        )
-        expect(response.status).toBe(200)
-        const json = await response.json<
-            TurbopufferPagesApiResponse & { warnings?: string[] }
-        >()
 
-        const [url, init] = fetchMock.mock.calls[0]
-        expect(url).toContain("/v2/namespaces/owid-pages-spike-v1/query")
-        const body = JSON.parse(init.body)
-        expect(body.queries[1].filters).toEqual([
-            "type",
-            "In",
-            ["data-insight"],
-        ])
-        expect(body.queries[1].limit.per.attributes).toEqual(["path"])
-        expect(json.warnings).toBeUndefined()
-        expect(json.results).toEqual([
-            {
-                type: "data-insight",
-                slug: "vaccines-saved-lives",
-                title: "Vaccines saved lives",
-                thumbnailUrl: "https://example.org/thumb.png",
-                date: "2026-01-01T00:00:00.000Z",
-                authors: ["A. Author"],
-                content: "First",
-                url: "http://localhost/data-insights/vaccines-saved-lives",
-            },
-            expect.objectContaining({
-                slug: "measles",
-                url: "http://localhost/data-insights/measles",
-            }),
-        ])
+            const [{ url, body }] = sent()
+            expect(url).toContain("/v2/namespaces/owid-pages-spike-v2/query")
+            expect(body.queries[1].filters).toEqual(["type", "In", ["article"]])
+            expect(body.queries[1].limit.per.attributes).toEqual(["path"])
+            expect(body.queries[0].limit.total).toBe(20)
+            expect(JSON.stringify(body.queries[0].rank_by)).not.toContain(
+                "Fuzzy"
+            )
+            expect(json.warnings).toBeUndefined()
+            expect(json.results).toEqual([
+                {
+                    type: "article",
+                    slug: "vaccines",
+                    title: "Vaccines",
+                    thumbnailUrl: "https://example.org/thumb.png",
+                    date: "2026-01-01T00:00:00.000Z",
+                    authors: ["A. Author"],
+                    content: "First. Vaccines saved lives.",
+                    excerpt: "How vaccines work",
+                    url: "http://localhost/vaccines",
+                    // Relative to the sentence, as the site renders it
+                    snippet: {
+                        text: "Vaccines saved lives.",
+                        highlights: [[0, 8]],
+                    },
+                },
+            ])
+        })
+
+        it("keeps profiles for the country and other pages that name it", async () => {
+            await searchJson<TurbopufferPagesApiResponse>(
+                "type=pages&q=health&countries=Chad&topics=Health"
+            )
+            const filters = JSON.stringify(sent()[0].body.queries[1].filters)
+            expect(filters).toContain('["type","Eq","profile"]')
+            expect(filters).toContain(
+                '["title","ContainsTokenSequence","Chad"]'
+            )
+            expect(filters).toContain('["tags","Contains","Health"]')
+        })
+
+        it("counts pages, not their chunks, when browsing", async () => {
+            count = 7
+            const json = await searchJson<TurbopufferPagesApiResponse>(
+                "type=pages&pageTypes=data-insight"
+            )
+            const counting = sent()[1].body
+            expect(counting.group_by).toEqual(["path"])
+            expect(json.nbHits).toBe(7)
+        })
     })
 
-    it("rejects an unknown arm, model, pool or region, a non-finite midpoint and a missing key", async () => {
-        expect((await search("q=life&engine=tpuf&popw=2")).status).toBe(400)
-        expect((await search("q=life&engine=tpuf&region=mars")).status).toBe(
-            400
-        )
-        expect((await search("q=life&engine=tpuf&arm=T9")).status).toBe(400)
-        expect(
-            (await search("q=life&engine=tpuf&arm=T4&model=gpt")).status
-        ).toBe(400)
-        expect((await search("q=life&engine=tpuf&pool=1000")).status).toBe(400)
-        expect(
-            (await search("q=life&engine=tpuf&midpoint=Infinity")).status
-        ).toBe(400)
-        const withoutKey = { ...env, TURBOPUFFER_API_KEY: undefined }
-        expect((await search("q=life&engine=tpuf", withoutKey)).status).toBe(
-            400
-        )
-        expect(fetchMock).not.toHaveBeenCalled()
+    describe("topics", () => {
+        const tagGraph = {
+            name: "tag-graph-root",
+            isTopic: false,
+            children: [
+                {
+                    name: "Health",
+                    isTopic: false,
+                    slug: null,
+                    children: [
+                        {
+                            name: "Life Expectancy",
+                            isTopic: true,
+                            slug: "life-expectancy",
+                            children: [],
+                        },
+                        {
+                            name: "COVID-19",
+                            isTopic: true,
+                            slug: "coronavirus",
+                            children: [],
+                        },
+                    ],
+                },
+            ],
+        }
+        const envWithAssets = {
+            ...env,
+            ASSETS: {
+                fetch: vi.fn(
+                    async () => new Response(JSON.stringify(tagGraph))
+                ),
+            },
+        } as unknown as Env
+
+        it("recommends the topic pages of the best-ranked charts, best first", async () => {
+            pageRows = [
+                {
+                    type: "topic-page",
+                    slug: "coronavirus",
+                    title: "COVID-19",
+                    path: "/coronavirus",
+                },
+                {
+                    type: "topic-page",
+                    slug: "life-expectancy",
+                    title: "Life Expectancy",
+                    path: "/life-expectancy",
+                },
+            ]
+            const json = await searchJson<TurbopufferPagesApiResponse>(
+                "type=topics&q=life",
+                envWithAssets
+            )
+
+            const [charts, pages] = sent()
+            expect(charts.url).toContain("owid-charts-spike-v3")
+            expect(pages.body.filters[1]).toContainEqual([
+                "path",
+                "In",
+                ["/life-expectancy", "/coronavirus"],
+            ])
+            expect(json.results.map((hit) => hit.slug)).toEqual([
+                "life-expectancy",
+                "coronavirus",
+            ])
+        })
+
+        it("searches topic pages by their text when no chart has a topic page", async () => {
+            rows = [{ ...covidDeaths, tags: ["Uncharted"] }]
+            await searchJson<TurbopufferPagesApiResponse>(
+                "type=topics&q=life",
+                envWithAssets
+            )
+            const pages = sent()[1]
+            expect(pages.url).toContain("owid-pages-spike-v2")
+            expect(JSON.stringify(pages.body)).toContain(
+                '["type","In",["topic-page","linear-topic-page"]]'
+            )
+        })
+    })
+
+    describe("featured viz", () => {
+        it("finds the featured viz pinned for the normalized search, within the topic", async () => {
+            pageRows = [
+                {
+                    type: "featured-viz",
+                    slug: "causes-of-death",
+                    title: "Causes of death",
+                    path: "/causes-of-death",
+                },
+            ]
+            const json = await searchJson<{
+                result: EnrichedSearchPageHit | null
+            }>("type=featured-viz&q=Cause-of-Death%3F&topics=Health")
+
+            expect(sent()[0].body.filters).toEqual([
+                "And",
+                [
+                    ["type", "In", ["featured-viz"]],
+                    ["tags", "Contains", "Health"],
+                    ["pinnedForSearches", "Contains", "cause of death"],
+                ],
+            ])
+            expect(json.result).toMatchObject({
+                slug: "causes-of-death",
+                url: "http://localhost/causes-of-death",
+            })
+        })
+
+        it("has none for a search of punctuation alone", async () => {
+            const json = await searchJson<{ result: null }>(
+                "type=featured-viz&q=%3F!"
+            )
+            expect(json.result).toBeNull()
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe("regions", () => {
+        it("queries Frankfurt, the only copy loaded so far, unless the request names a region", async () => {
+            const host = async (
+                continent: string,
+                params = "q=life"
+            ): Promise<string> => {
+                fetchMock.mockClear()
+                await search(params, env, continent)
+                return new URL(fetchMock.mock.calls[0][0]).host
+            }
+            expect(await host("NA")).toBe("aws-eu-central-1.turbopuffer.com")
+            expect(await host("EU")).toBe("aws-eu-central-1.turbopuffer.com")
+            expect(await host("EU", "q=life&region=aws-us-east-1")).toBe(
+                "aws-us-east-1.turbopuffer.com"
+            )
+        })
+    })
+
+    describe("experiments", () => {
+        it("lets a request outside production override the tuning", async () => {
+            await searchJson("q=life&arm=T1&synonyms=0&fuzzy=0")
+            const { body } = sent()[0]
+            // T1 is a single query that adds popularity to BM25
+            expect(body.queries).toBeUndefined()
+            expect(JSON.stringify(body.rank_by)).toContain("Saturate")
+            expect(JSON.stringify(body.rank_by)).not.toContain("Fuzzy")
+        })
+
+        it("asks Algolia for engine=algolia", async () => {
+            const algoliaFetch = vi.fn(
+                async (_input: RequestInfo | URL) =>
+                    new Response(
+                        JSON.stringify({
+                            results: [
+                                {
+                                    hits: [],
+                                    nbHits: 0,
+                                    page: 0,
+                                    nbPages: 0,
+                                    hitsPerPage: 20,
+                                },
+                            ],
+                        })
+                    )
+            )
+            vi.stubGlobal("fetch", algoliaFetch)
+            await search("q=life&engine=algolia")
+            expect(String(algoliaFetch.mock.calls[0]?.[0])).toContain("algolia")
+        })
+
+        it("ignores the experiment parameters in production, with a warning", async () => {
+            const json = await searchJson(
+                "q=life&arm=T1&region=aws-us-east-1",
+                {
+                    ...env,
+                    ENV: "production",
+                }
+            )
+            const [{ url, body }] = sent()
+            expect(url).toContain("aws-eu-central-1")
+            expect(body.rerank_by.model).toBe("zeroentropy/zerank-2")
+            expect(json.warnings?.[0]).toContain(
+                'Ignored unknown parameter(s): "arm", "region".'
+            )
+        })
+
+        it("rejects an unknown arm, model, pool or region, a non-finite midpoint and engine=tpuf without a key", async () => {
+            const status = async (
+                params: string,
+                searchEnv: Env = env
+            ): Promise<number> => (await search(params, searchEnv)).status
+            expect(await status("q=life&popw=2")).toBe(400)
+            expect(await status("q=life&region=mars")).toBe(400)
+            expect(await status("q=life&arm=T9")).toBe(400)
+            expect(await status("q=life&model=gpt")).toBe(400)
+            expect(await status("q=life&pool=1000")).toBe(400)
+            expect(await status("q=life&midpoint=Infinity")).toBe(400)
+            expect(
+                await status("q=life&engine=tpuf", {
+                    ...env,
+                    TURBOPUFFER_API_KEY: undefined,
+                })
+            ).toBe(400)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
     })
 })
