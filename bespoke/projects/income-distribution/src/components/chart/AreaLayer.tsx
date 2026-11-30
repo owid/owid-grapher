@@ -20,6 +20,10 @@ export const DIMMED_OPACITY = 0.3
  * handlers. Memoised: its props only change with the model, the size or the
  * hovered entity, so pointer moves don't redraw the paths.
  */
+/** A country area's outline along the bottom, thinner than along its curve */
+const COUNTRY_BOTTOM_WIDTH = 0.75
+const COUNTRY_BOTTOM_WIDTH_HIGHLIGHTED = 1
+
 /** Gradient stops per fade: enough for the curve to look smooth */
 const FADE_STEPS = 12
 /** Where a fade starts, the tail is already this faded */
@@ -145,10 +149,10 @@ export const AreaLayer = memo(function AreaLayer({
                 // Stacked bands as in Grapher's stacked area charts: the fill a
                 // little translucent, and the band's top edge drawn in its own
                 // colour at full strength as the border. Country curves overlap,
-                // so they're more see-through, each outlined along its curve
-                // (not along the bottom) in its colour. A highlighted country
-                // shows its whole curve at full strength, out to the ends of
-                // its faded tails
+                // so they're more see-through, each outlined in its colour: the
+                // curve, and more thinly the line along the bottom. A
+                // highlighted country shows its whole outline at full
+                // strength, out to the ends of its faded tails
                 const showsFullOutline =
                     !isStacked && isHighlighted && maskId !== undefined
                 return (
@@ -168,6 +172,13 @@ export const AreaLayer = memo(function AreaLayer({
                                             : GRAPHER_AREA_OPACITY_DEFAULT
                                         : 0.5
                                 }
+                                stroke={isStacked ? "none" : s.color}
+                                strokeWidth={
+                                    isHighlighted
+                                        ? COUNTRY_BOTTOM_WIDTH_HIGHLIGHTED
+                                        : COUNTRY_BOTTOM_WIDTH
+                                }
+                                strokeLinejoin="round"
                             />
                             <path
                                 d={topPaths[i]}
@@ -187,14 +198,20 @@ export const AreaLayer = memo(function AreaLayer({
                             />
                         </g>
                         {showsFullOutline && (
-                            <path
-                                d={topPaths[i]}
+                            <g
                                 fill="none"
                                 stroke={s.color}
-                                strokeWidth={2.5}
                                 strokeLinejoin="round"
                                 pointerEvents="none"
-                            />
+                            >
+                                <path
+                                    d={paths[i]}
+                                    strokeWidth={
+                                        COUNTRY_BOTTOM_WIDTH_HIGHLIGHTED
+                                    }
+                                />
+                                <path d={topPaths[i]} strokeWidth={2.5} />
+                            </g>
                         )}
                     </Fragment>
                 )
