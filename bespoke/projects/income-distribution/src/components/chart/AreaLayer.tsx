@@ -13,7 +13,7 @@ import type { CurveLabelLayout } from "../../core/curveLabels.js"
 
 export const COUNTRY_LABEL_FONT_WEIGHT = 700
 /** Series and labels other than the hovered entity's */
-const DIMMED_OPACITY = 0.3
+export const DIMMED_OPACITY = 0.3
 
 /**
  * The series' areas, each a path carrying its key for the delegated hover

@@ -40,7 +40,12 @@ import {
 } from "../core/chartGeometry.js"
 import type { ChartPresentation } from "../core/presentation.js"
 import { IncomeDistributionTooltip } from "./IncomeDistributionTooltip.js"
-import { AreaLayer, CountryLabelLayer, seriesKeyOf } from "./chart/AreaLayer.js"
+import {
+    AreaLayer,
+    CountryLabelLayer,
+    DIMMED_OPACITY,
+    seriesKeyOf,
+} from "./chart/AreaLayer.js"
 import { AxisEndLabels, XAxis } from "./chart/XAxis.js"
 import {
     internationalPovertyLineAmount,
@@ -341,9 +346,24 @@ function IncomeDistributionChartContent({
         [model.series]
     )
 
+    // World is what's pointed at when it's hovered in the legend, or when the
+    // tooltip shows its figures (hovering the global view off any region,
+    // without a poverty line): then only the World line stands out
+    const isWorldTarget =
+        showWorldLine &&
+        (hoveredEntity === WORLD_ENTITY_NAME ||
+            (hoveredEntity === null &&
+                pointer !== null &&
+                povertyLine === null))
+
+    // A region (hovered in the legend or on the plot) is the target
+    const isWorldDimmed =
+        hoveredEntity !== null && hoveredEntity !== WORLD_ENTITY_NAME
+
     // Series the hovered entity covers: itself, or the countries of a hovered
-    // region
+    // region; none, so every area dims, when World is the target
     const highlightedKeys = useMemo(() => {
+        if (isWorldTarget) return new Set<string>()
         if (hoveredEntity === null) return undefined
         const keys = new Set(
             model.series
@@ -355,7 +375,7 @@ function IncomeDistributionChartContent({
                 .map((series) => series.key)
         )
         return keys.size > 0 ? keys : undefined
-    }, [model.series, hoveredEntity])
+    }, [model.series, hoveredEntity, isWorldTarget])
 
     const handlePointerMove = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
@@ -551,6 +571,8 @@ function IncomeDistributionChartContent({
                     // areas: a faded copy, and a full one clipped to its left
                     <g
                         className="income-distribution-chart__world-line"
+                        // Dimmed like the areas while a region is the target
+                        opacity={isWorldDimmed ? DIMMED_OPACITY : undefined}
                         fill="none"
                         stroke={WORLD_COLOR}
                         strokeWidth={2}

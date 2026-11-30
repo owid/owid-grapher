@@ -26,6 +26,24 @@ const OVERLAY_PEOPLE_BAR_MAX_WIDTH = 72
 /** The shortest bar, so a share near zero still shows its colour */
 const OVERLAY_BAR_MIN_WIDTH = 2
 
+/** The World line's miniature after its name, in px */
+const LINE_ICON = { width: 22, height: 10, inset: 1 }
+
+/** An SVG path of `values`, spread evenly across the miniature and scaled to its height */
+function miniLinePath(values: readonly number[]): string | undefined {
+    const max = Math.max(...values)
+    if (values.length < 2 || !(max > 0)) return undefined
+    const { width, height, inset } = LINE_ICON
+    const step = (width - 2 * inset) / (values.length - 1)
+    return values
+        .map((value, i) => {
+            const x = inset + i * step
+            const y = height - inset - (value / max) * (height - 2 * inset)
+            return `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`
+        })
+        .join("")
+}
+
 const MEASURE_LABELS: Record<LegendMeasure, string> = {
     share: "Share of population",
     people: "Number of people",
@@ -71,6 +89,12 @@ export interface IncomeDistributionLegendProps {
     isNarrow?: boolean
     /** Overlay layout only: below the rows, e.g. a link to edit the entries */
     footer?: React.ReactNode
+    /**
+     * Where the chart draws World as a line (along the top of the global
+     * stack), its heights across the income grid: World's entry then shows a
+     * miniature of that line after the name
+     */
+    worldLine?: readonly number[]
 }
 
 export function IncomeDistributionLegend({
@@ -88,7 +112,32 @@ export function IncomeDistributionLegend({
     layout = "inline",
     isNarrow = false,
     footer,
+    worldLine,
 }: IncomeDistributionLegendProps): React.ReactElement {
+    const worldLinePath = useMemo(
+        () => (worldLine ? miniLinePath(worldLine) : undefined),
+        [worldLine]
+    )
+    const worldLineIcon = (entry: LegendEntry): React.ReactNode =>
+        worldLinePath && entry.key === WORLD_ENTITY_NAME ? (
+            <svg
+                className="income-distribution-legend__line-icon"
+                width={LINE_ICON.width}
+                height={LINE_ICON.height}
+                viewBox={`0 0 ${LINE_ICON.width} ${LINE_ICON.height}`}
+                aria-hidden
+            >
+                <path
+                    d={worldLinePath}
+                    fill="none"
+                    stroke={entry.color}
+                    strokeWidth={1.5}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                />
+            </svg>
+        ) : null
+
     const shares = povertyLine !== null ? sharesBelowLine : undefined
     const showPeople =
         shares !== undefined &&
@@ -257,17 +306,7 @@ export function IncomeDistributionLegend({
                                     )}
                                     {/* The swatch is the bar: it grows from a square to the value's length */}
                                     <span
-                                        className={cx(
-                                            "income-distribution-legend__swatch",
-                                            {
-                                                // World is drawn as a line
-                                                // along the stack's top
-                                                "income-distribution-legend__swatch--line":
-                                                    !showShares &&
-                                                    entry.key ===
-                                                        WORLD_ENTITY_NAME,
-                                            }
-                                        )}
+                                        className="income-distribution-legend__swatch"
                                         style={{
                                             backgroundColor: entry.color,
                                             width: showShares
@@ -290,12 +329,14 @@ export function IncomeDistributionLegend({
                                         broken label is only as wide as its
                                         longest line and the rows, which set
                                         the box's width, stay narrow */}
-                                    {labelLines.map((line) => (
+                                    {labelLines.map((line, i) => (
                                         <span
                                             key={line}
                                             className="income-distribution-legend__label-line"
                                         >
                                             {line}
+                                            {i === labelLines.length - 1 &&
+                                                worldLineIcon(entry)}
                                         </span>
                                     ))}
                                 </span>
@@ -328,17 +369,12 @@ export function IncomeDistributionLegend({
                         {...pointerHandlers(entry.key)}
                     >
                         <span
-                            className={cx(
-                                "income-distribution-legend__swatch",
-                                {
-                                    "income-distribution-legend__swatch--line":
-                                        entry.key === WORLD_ENTITY_NAME,
-                                }
-                            )}
+                            className="income-distribution-legend__swatch"
                             style={{ backgroundColor: entry.color }}
                         />
                         <span className="income-distribution-legend__label">
                             {formatLegendLabel(entry.key)}
+                            {worldLineIcon(entry)}
                         </span>
                     </li>
                 ))}
@@ -380,6 +416,7 @@ export function IncomeDistributionLegend({
                         >
                             <span className="income-distribution-legend__label">
                                 {formatLegendLabel(entry.key)}
+                                {worldLineIcon(entry)}
                             </span>
                             <span className="income-distribution-legend__bar-cell">
                                 <span className="income-distribution-legend__bar-track">
