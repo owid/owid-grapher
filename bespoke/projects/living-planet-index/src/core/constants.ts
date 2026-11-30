@@ -2,7 +2,7 @@ import { GRAY_70 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 import { OwidDistinctColors } from "@ourworldindata/grapher/src/color/CustomSchemes.js"
 import type { TrendClass } from "./populationHelpers.js"
 
-export type VariantName = "populations"
+export type VariantName = "map"
 
 export const DATA_URL =
     "https://owid-public.owid.io/bespoke/living-planet-database/"

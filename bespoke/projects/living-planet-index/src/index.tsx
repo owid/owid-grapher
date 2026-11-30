@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client"
 import { enableShadowDOM } from "@react-stately/flags"
 
 import { VariantName } from "./core/constants.js"
-import { PopulationsVariant } from "./variants/PopulationsVariant.js"
+import { LivingPlanetVariant } from "./variants/LivingPlanetVariant.js"
 
 import type {
     BespokeComponentMountFn,
@@ -22,10 +22,10 @@ enableShadowDOM()
 
 export const VARIANTS = [
     {
-        name: "populations",
+        name: "map",
         description:
             "World map of wildlife populations in the Living Planet Index",
-        component: PopulationsVariant,
+        component: LivingPlanetVariant,
         defaultSize: "widest",
     },
 ] satisfies BespokeComponentVariantsList<VariantName>

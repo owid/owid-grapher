@@ -1,7 +1,18 @@
 @import "normalize.css";
 @import "@fortawesome/fontawesome-svg-core/styles.css";
 
+@import "tippy.js/dist/tippy.css";
+@import "tippy.js/themes/light.css";
+
 @import "./grapher.scss";
 @import "./base.scss";
 
-@import "./variants/PopulationsVariant.scss";
+@import "../../../components/Frame/Frame.scss";
+@import "../../../components/ChartHeader/ChartHeader.scss";
+@import "../../../components/ChartFooter/ChartFooter.scss";
+@import "../../../components/MetadataModal/MetadataModal.scss";
+@import "../../../components/ChartSkeleton/ChartSkeleton.scss";
+@import "../../../components/ChartError/ChartError.scss";
+
+@import "./variants/LivingPlanetVariant.scss";
+@import "./components/LivingPlanetChart.scss";

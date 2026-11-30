@@ -1,0 +1,25 @@
+.living-planet-index-captioned-chart {
+    height: 700px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+.living-planet-index-chart-box {
+    height: 700px;
+}
+
+.living-planet-index.living-planet-index--stacked {
+    .chart-header .chart-header__title {
+        font-size: 1.125rem;
+        line-height: 1.2;
+    }
+
+    .chart-header .chart-header__subtitle {
+        font-size: 0.8125rem;
+    }
+
+    .chart-header .chart-header__logo {
+        height: 28px;
+    }
+}

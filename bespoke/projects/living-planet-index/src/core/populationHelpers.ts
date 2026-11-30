@@ -3,6 +3,11 @@ import type { Population } from "./livingPlanetDataHelpers.js"
 
 export type TrendClass = "declining" | "littleChange" | "increasing"
 
+export interface TrendShares {
+    declinedPercent: number
+    increasedOrConstantPercent: number
+}
+
 export interface PopulationLocation {
     placeLabel: string
     country: string | null
@@ -30,6 +35,25 @@ export function getTrendClass(annual: number | null): TrendClass {
     if (annual < -1) return "declining"
     if (annual > 1) return "increasing"
     return "littleChange"
+}
+
+export function computeTrendShares(
+    populations: readonly Pick<Population, "annual">[]
+): TrendShares {
+    const declinedCount = populations.filter(
+        (population) => getTrendClass(population.annual) === "declining"
+    ).length
+    const declinedPercent = Math.round(
+        (100 * declinedCount) / populations.length
+    )
+    return {
+        declinedPercent,
+        increasedOrConstantPercent: 100 - declinedPercent,
+    }
+}
+
+export function formatIntroShare(percent: number): string {
+    return percent === 50 ? "half" : `${percent}%`
 }
 
 export function formatPlaceLabel(

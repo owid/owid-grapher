@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
+    computeTrendShares,
+    formatIntroShare,
     formatRate,
     getLocation,
     getShortCountryName,
@@ -112,5 +114,46 @@ describe(getShortCountryName, () => {
         expect(getShortCountryName("Bosnia and Herzegovina")).toBe(
             "Bosnia and Herz."
         )
+    })
+})
+
+describe(computeTrendShares, () => {
+    function populationsWithRates(
+        annuals: (number | null)[]
+    ): { annual: number | null }[] {
+        return annuals.map((annual) => ({ annual }))
+    }
+
+    it("counts only populations declining by more than 1% a year as declined", () => {
+        expect(
+            computeTrendShares(populationsWithRates([-1.5, -1, null, 0.5, 2]))
+        ).toEqual({ declinedPercent: 20, increasedOrConstantPercent: 80 })
+    })
+
+    it("rounds the declined share and gives the rest what makes 100", () => {
+        expect(
+            computeTrendShares(populationsWithRates([-2, 0, 0, 0, 0, 0, 0, 0]))
+        ).toEqual({ declinedPercent: 13, increasedOrConstantPercent: 87 })
+    })
+
+    it("rounds the 2026 report's 15,002 of 30,154 declined to half", () => {
+        const populations = populationsWithRates([
+            ...Array<number>(15_002).fill(-2),
+            ...Array<number>(30_154 - 15_002).fill(2),
+        ])
+        expect(computeTrendShares(populations)).toEqual({
+            declinedPercent: 50,
+            increasedOrConstantPercent: 50,
+        })
+    })
+})
+
+describe(formatIntroShare, () => {
+    it.each([
+        { percent: 50, expected: "half" },
+        { percent: 49, expected: "49%" },
+        { percent: 51, expected: "51%" },
+    ])("writes $percent as $expected", ({ percent, expected }) => {
+        expect(formatIntroShare(percent)).toBe(expected)
     })
 })
