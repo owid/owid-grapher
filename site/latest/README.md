@@ -16,12 +16,12 @@ Gdoc components (images, article blocks, linked-author pills, …) normally rend
 
 The contract has two ends:
 
-- **Indexing side** (in [`baker/algolia/utils/pagesChronological.ts`](../../baker/algolia/utils/pagesChronological.ts)) decides, per content type, which linked content to load from the DB and which fields to write onto the record.
+- **Indexing side** (in [`baker/latestFeed.ts`](../../baker/latestFeed.ts)) decides, per content type, which linked content to load from the DB and which fields to write onto the record.
 - **Rendering side** (in [`makeAttachments`](./latestUtils.ts) here) reads those fields back out into the shape gdoc components expect, then wraps each card in an `AttachmentsContext.Provider`.
 
 ### 2. The feed is baked
 
-Every deploy bakes the whole feed into `/latest.json`: every published chronological gdoc, newest first, with its linked content loaded from the DB ([`getLatestFeedRecords`](../../baker/algolia/utils/pagesChronological.ts)). [`/api/latest`](../../functions/api/latest.ts) answers from that file, so a card appears with the same deploy that bakes the page it links to, and never links to a page that doesn't exist yet. In development the admin server builds the file from the local database (see `/api/latest` in [`functions/README.md`](../../functions/README.md)).
+Every deploy bakes the whole feed into `/latest.json`: every published chronological gdoc, newest first, with its linked content loaded from the DB ([`getLatestFeedRecords`](../../baker/latestFeed.ts)). [`/api/latest`](../../functions/api/latest.ts) answers from that file, so a card appears with the same deploy that bakes the page it links to, and never links to a page that doesn't exist yet. In development the admin server builds the file from the local database (see `/api/latest` in [`functions/README.md`](../../functions/README.md)).
 
 ### 3. URL is the source of truth for filter state
 

@@ -238,9 +238,9 @@ export type PageChronologicalLinearTopicPageRecord = z.infer<
 
 /* Chronological record unions */
 
-// Lightweight record for the chronological pages index (one per page, no
-// chunked content). Strict objects reject unknown keys, so fields from another
-// variant fail validation instead of being silently stripped before indexing.
+// Lightweight record for /latest.json (one per page, no chunked content).
+// Strict objects reject unknown keys, so fields from another variant fail
+// validation instead of being silently stripped before baking.
 export const PageChronologicalRecordSchema = z.discriminatedUnion("type", [
     PageChronologicalDataInsightRecordSchema,
     PageChronologicalArticleRecordSchema,

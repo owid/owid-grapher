@@ -155,7 +155,7 @@ T4 with zerank-2 on every section, against production Algolia on fresh volume-we
 - `--namespace` on the indexer deletes rows the run didn't write, so pointing it at another index's namespace would empty that namespace.
 - **Cold starts:** Pages Functions compile every route into one Worker, so `/api/search` loads the grapher and thumbnail code too, and a cold isolate could add noticeable time to a search. If it does, a search-only Worker on a route under `/api/search*` keeps the origin but loses the per-branch staging copy.
 - Peak search rate against the rerank rate limit (2,500 candidates per second per model; a search page sends up to ~180 across its three sections, so about 14 searches per second).
-- Facet counts: `/latest` (pages-chronological index) and the tag list in `functions/api/search/searchApi.ts` use Algolia facet counts. Neither is part of the charts spike.
+- Facet counts: the tag list in `functions/api/search/searchApi.ts` uses Algolia facet counts. It isn't part of the charts spike. (`/latest` counts over the baked `/latest.json` instead.)
 - Topic-page recommendations (`type=topics`), profiles and featured-viz pins still read Algolia; the pages namespace holds their records but no backend queries them.
 - FM records and empty-query topic browsing need their own design.
 - The `engine=tpuf` backend lacks Algolia's closest matches, topic validation, and `availableTabs` and dates on hits; `nbHits` counts only the rows returned (at most 100).

@@ -1,6 +1,6 @@
 import * as _ from "lodash-es"
 import * as R from "remeda"
-import * as db from "../../../db/db.js"
+import * as db from "../db/db.js"
 import {
     OwidGdocType,
     checkIsChronologicalGdoc,
@@ -18,21 +18,17 @@ import {
     PageChronologicalAnnouncementRecordPayload,
     PageChronologicalDataInsightRecordPayload,
     PageChronologicalLinkedAttachments,
-    SearchIndexName,
     DbEnrichedImage,
 } from "@ourworldindata/types"
 import { extractFilenamesFromBlocks } from "@ourworldindata/gdoc-pipeline"
-import { gdocFromJSON } from "../../../db/model/Gdoc/GdocFactory.js"
-import { GdocBase } from "../../../db/model/Gdoc/GdocBase.js"
-import { GdocPost } from "../../../db/model/Gdoc/GdocPost.js"
-import { GdocDataInsight } from "../../../db/model/Gdoc/GdocDataInsight.js"
-import { GdocAnnouncement } from "../../../db/model/Gdoc/GdocAnnouncement.js"
-import { getAlgoliaClient } from "../configureAlgolia.js"
-import { getIndexName } from "../../../site/search/searchClient.js"
-import { ALGOLIA_INDEXING } from "../../../settings/serverSettings.js"
-import { getThumbnailUrl, getExcerptFromGdoc } from "./pages.js"
+import { gdocFromJSON } from "../db/model/Gdoc/GdocFactory.js"
+import { GdocBase } from "../db/model/Gdoc/GdocBase.js"
+import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
+import { GdocDataInsight } from "../db/model/Gdoc/GdocDataInsight.js"
+import { GdocAnnouncement } from "../db/model/Gdoc/GdocAnnouncement.js"
+import { getThumbnailUrl, getExcerptFromGdoc } from "./algolia/utils/pages.js"
 import { match, P } from "ts-pattern"
-import { logErrorAndMaybeCaptureInSentry } from "../../../serverUtils/errorLog.js"
+import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 
 /**
  * Like `checkIsChronologicalGdoc`, but narrows to the Gdoc *class* so
@@ -53,11 +49,6 @@ function isChronologicalGdocInstance(
  * `content` shape (from the interface union) and the `loadLinkedX(knex)`
  * methods (declared on the GdocBase class). Class instances from `gdocFromJSON`
  * satisfy both.
- *
- * Used only by the bulk indexing path (`getPagesChronologicalRecords`). The
- * individual indexing path is fed a `nextJson` that already went through
- * `loadState()` in the admin save flow, so its linkedAuthors / linkedDocuments
- * are already populated.
  */
 async function loadAttachmentsForChronologicalIndexing(
     gdoc: ChronologicalGdoc & GdocBase,
@@ -85,10 +76,10 @@ async function loadAttachmentsForChronologicalIndexing(
             await g.loadLinkedCharts(knex)
             await g.loadLinkedDocuments(knex)
         })
-        // Topic pages are indexed for the atom feed but don't need linked
+        // Topic pages are in the feed for the atom feed but don't need linked
         // content loaded — they only carry their title/excerpt/date in the
-        // record. (They're filtered out of /latest entirely by
-        // LATEST_BASE_FILTER, so their /latest-card body is never rendered.)
+        // record. (/latest never shows them, so their card body is never
+        // rendered.)
         .with(
             {
                 content: {
@@ -130,11 +121,8 @@ function copyImageMetadataIfPresent(
 /**
  * Build the per-type variant payload for a PageChronologicalRecord, including
  * a slimmed-down `imageMetadata` lookup table holding only the images the card
- * actually renders. The broader `gdoc.linkedImageFilenames` set would push
- * long Article records past Algolia's 20KB record limit.
- *
- * Dispatches on `content.type` so it works both for class instances (bulk
- * path) and plain objects from `toJSON()` (individual path).
+ * actually renders. The broader `gdoc.linkedImageFilenames` set would make
+ * long Article records several times larger, and /latest.json with them.
  */
 function buildVariantPayload(
     gdoc: ChronologicalGdoc,
@@ -252,10 +240,10 @@ function buildVariantPayload(
                 )
                 return payload
             })
-            // Topic pages are indexed for the atom feed but don't need any
+            // Topic pages are in the feed for the atom feed but don't need any
             // type-specific attachment fields — only the base record's
-            // title/excerpt/date matters. (They're filtered out of /latest
-            // entirely by LATEST_BASE_FILTER, so no card body ever renders.)
+            // title/excerpt/date matters. (/latest never shows them, so no
+            // card body ever renders.)
             .with({ content: { type: OwidGdocType.TopicPage } }, () => ({
                 type: OwidGdocType.TopicPage,
             }))
@@ -287,7 +275,7 @@ async function validateChronologicalRecord(
 
     void logErrorAndMaybeCaptureInSentry(
         new Error(
-            `Invalid pages-chronological record for gdoc ${gdoc.id} (${gdoc.slug}): ${formatZodIssues(parsed.error.issues)}`
+            `Invalid /latest feed record for gdoc ${gdoc.id} (${gdoc.slug}): ${formatZodIssues(parsed.error.issues)}`
         )
     )
     return null
@@ -311,81 +299,6 @@ async function buildChronologicalRecord(
     }
     const payload = buildVariantPayload(gdoc, cloudflareImagesByFilename)
     return validateChronologicalRecord({ ...base, ...payload }, gdoc)
-}
-
-export async function indexIndividualGdocInChronological(
-    gdoc: ChronologicalGdoc,
-    knex: db.KnexReadonlyTransaction
-): Promise<void> {
-    if (!ALGOLIA_INDEXING) return
-
-    // Don't index scheduled posts (publishedAt in the future); they're picked
-    // up by indexScheduledPagesChronologicalToAlgolia once they go live.
-    const isScheduled = gdoc.publishedAt
-        ? gdoc.publishedAt.getTime() > Date.now()
-        : false
-    if (isScheduled) return
-
-    const client = getAlgoliaClient()
-    if (!client) {
-        console.error(
-            "Failed indexing to pages-chronological (Algolia client not initialized)"
-        )
-        return
-    }
-
-    const cloudflareImagesByFilename =
-        await db.getCloudflareImagesByFilename(knex)
-
-    const topicHierarchiesByChildName =
-        await db.getTopicHierarchiesByChildName(knex)
-    const originalTagNames = gdoc.tags?.map((t) => t.name) ?? []
-    const topicTags = getUniqueNamesFromTagHierarchies(
-        originalTagNames,
-        topicHierarchiesByChildName
-    )
-
-    const indexName = getIndexName(SearchIndexName.PagesChronological)
-    const record = await buildChronologicalRecord(
-        gdoc,
-        topicTags,
-        cloudflareImagesByFilename
-    )
-    if (!record) return
-
-    try {
-        await client.saveObjects({
-            indexName,
-            objects: [record],
-        })
-    } catch (e) {
-        console.error("Error indexing gdoc to pages-chronological:", e)
-    }
-}
-
-export async function removeIndividualGdocFromChronological(
-    gdocId: string
-): Promise<void> {
-    if (!ALGOLIA_INDEXING) return
-
-    const client = getAlgoliaClient()
-    if (!client) {
-        console.error(
-            "Failed removing from pages-chronological (Algolia client not initialized)"
-        )
-        return
-    }
-
-    const indexName = getIndexName(SearchIndexName.PagesChronological)
-
-    try {
-        await client.deleteObjects({
-            indexName,
-            objectIDs: [gdocId],
-        })
-    } catch (e) {
-        console.error("Error removing gdoc from pages-chronological:", e)
-    }
 }
 
 export async function getPagesChronologicalRecords(

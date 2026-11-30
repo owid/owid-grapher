@@ -19,7 +19,6 @@ import {
     OwidGdocErrorMessageType,
 } from "@ourworldindata/types"
 import {
-    checkIsChronologicalGdoc,
     checkShouldDataCalloutRender,
     getEntitiesForProfile,
     makeCalloutGrapherStateKey,
@@ -41,10 +40,6 @@ import {
     removeIndividualProfileFromIndex,
     checkIsIndexableInPages,
 } from "../../baker/algolia/utils/pages.js"
-import {
-    indexIndividualGdocInChronological,
-    removeIndividualGdocFromChronological,
-} from "../../baker/algolia/utils/pagesChronological.js"
 import { getMinimalGdocPostsByIds } from "../../db/model/Gdoc/GdocBase.js"
 import { prepareCalloutTableForUrl } from "../../db/model/Gdoc/dataCallouts.js"
 import {
@@ -331,8 +326,6 @@ async function indexAndBakeGdocIfNecessary(
     const shouldIndexInPages = checkIsIndexableInPages(nextJson)
     const wasProfile = checkIsProfile(prevJson)
     const isProfile = checkIsProfile(nextJson)
-    const wasChronologicalPost = checkIsChronologicalGdoc(prevJson)
-    const isChronologicalPost = checkIsChronologicalGdoc(nextJson)
 
     await match(action)
         .with(GdocPublishingAction.SavingDraft, _.noop)
@@ -349,9 +342,6 @@ async function indexAndBakeGdocIfNecessary(
             if (isProfile) {
                 await indexIndividualProfile(nextGdoc as GdocProfile, trx)
             }
-            if (isChronologicalPost) {
-                await indexIndividualGdocInChronological(nextJson, trx)
-            }
             enqueueDeployChange(user, `${action} ${nextJson.slug}`)
         })
         .with(GdocPublishingAction.Updating, async () => {
@@ -361,9 +351,6 @@ async function indexAndBakeGdocIfNecessary(
             if (isProfile) {
                 await indexIndividualProfile(nextGdoc as GdocProfile, trx)
             }
-            if (isChronologicalPost) {
-                await indexIndividualGdocInChronological(nextJson, trx)
-            }
             enqueueDeployChange(user, `${action} ${nextJson.slug}`)
         })
         .with(GdocPublishingAction.Unpublishing, async () => {
@@ -372,9 +359,6 @@ async function indexAndBakeGdocIfNecessary(
             }
             if (wasProfile) {
                 await removeIndividualProfileFromIndex(prevGdoc as GdocProfile)
-            }
-            if (wasChronologicalPost) {
-                await removeIndividualGdocFromChronological(prevJson.id)
             }
             enqueueDeployChange(user, `${action} ${nextJson.slug}`)
         })
@@ -589,9 +573,6 @@ export async function deleteGdoc(
             await removeIndividualProfileFromIndex(
                 gdoc as unknown as GdocProfile
             )
-        }
-        if (checkIsChronologicalGdoc(gdoc)) {
-            await removeIndividualGdocFromChronological(gdoc.id)
         }
         if (!tombstone && gdocSlug && gdocSlug !== "/") {
             // Assets have TTL of one week in Cloudflare. Add a redirect to make sure

@@ -127,9 +127,7 @@ The "Topic page" cards in the Research & Writing section are not a text search o
 
 #### Empty-query caching proxy
 
-The autocomplete's and /latest's Algolia requests with empty queries are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
-
-Queries on the chronological index (which backs /latest and sorts by date) are only cached for 15 minutes, so newly published articles show up quickly.
+Algolia requests with empty queries are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
 
 ### React Query Integration
 
