@@ -194,6 +194,9 @@ function IncomeDistributionChartContent({
     // The world's line along the top of the stack, in World's colour (the
     // legend's World entry), unless a walkthrough outlines the total its own way
     const showWorldLine = isStacked && !outlineTotal
+    const outlineColor = outlineTotal?.inWorldColor
+        ? WORLD_COLOR
+        : EMPHASIS_COLOR
 
     // The top of the stack, for its outlines and the fill below the line
     const totalTop = isStacked
@@ -633,7 +636,7 @@ function IncomeDistributionChartContent({
                             d={totalPaths.outline}
                             durationMs={OUTLINE_DRAW_MS}
                             fill="none"
-                            stroke={EMPHASIS_COLOR}
+                            stroke={outlineColor}
                             strokeWidth={2}
                             strokeLinejoin="round"
                         />
@@ -646,7 +649,7 @@ function IncomeDistributionChartContent({
                                     y={totalPeak.y}
                                     dy="0.71em"
                                     fontSize={isNarrow ? 13 : 14}
-                                    fill={EMPHASIS_COLOR}
+                                    fill={outlineColor}
                                 >
                                     {outlineTotal.label}
                                 </text>

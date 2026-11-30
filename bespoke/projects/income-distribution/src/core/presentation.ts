@@ -17,8 +17,12 @@ export interface ChartAnnotation extends AnnotationPlacement {
 export interface ChartPresentation {
     /** Draw the areas very faded, as a backdrop */
     ghostSeries?: boolean
-    /** Global view: outline the top of the stack, optionally labelled at its peak */
-    outlineTotal?: { label?: string }
+    /**
+     * Global view: outline the top of the stack, optionally labelled at its
+     * peak, in the emphasis colour or (`inWorldColor`) World's, as the World
+     * line is drawn outside the walkthroughs
+     */
+    outlineTotal?: { label?: string; inWorldColor?: boolean }
     /** Global view, with a poverty line: fill the whole stack below the line */
     fillBelowLine?: boolean
     /** Label the regions in their bands, or the countries above their curves; default true */
