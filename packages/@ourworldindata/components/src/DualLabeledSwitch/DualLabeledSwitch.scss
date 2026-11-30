@@ -1,0 +1,64 @@
+@use "sass:color";
+
+.dual-labeled-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 400 12px/16px $sans-serif-font-stack;
+    letter-spacing: 0.01em;
+    -webkit-user-select: none;
+    user-select: none;
+    white-space: nowrap;
+
+    .dual-labeled-switch__label {
+        color: $gray-70;
+        cursor: pointer;
+    }
+
+    .dual-labeled-switch__label--active {
+        color: $blue-90;
+    }
+
+    .dual-labeled-switch__control {
+        position: relative;
+        display: flex;
+        cursor: pointer;
+    }
+
+    input {
+        position: absolute;
+        opacity: 0;
+    }
+
+    .dual-labeled-switch__track {
+        position: relative;
+        width: 29px;
+        height: 16px;
+        background: $blue-20;
+        border-radius: 8px;
+        pointer-events: none;
+    }
+
+    .dual-labeled-switch__knob {
+        position: relative;
+        width: 10px;
+        height: 10px;
+        background: $blue-50;
+        border-radius: 5px;
+        top: 3px;
+        left: 3px;
+        transition: transform var(--duration-press) var(--ease-out);
+    }
+
+    &:hover .dual-labeled-switch__knob {
+        background: color.adjust($blue-50, $lightness: -13%);
+    }
+
+    input:checked + .dual-labeled-switch__track .dual-labeled-switch__knob {
+        transform: translate(13px, 0);
+    }
+
+    input:focus-visible + .dual-labeled-switch__track {
+        outline: 2px solid $controls-color;
+    }
+}
