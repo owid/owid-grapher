@@ -398,11 +398,18 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         published: boolean
     ): Promise<void> {
         const { grapherState } = editor
-        await this.admin.requestJSON(
-            `/api/charts/${grapherState.id}`,
-            { published },
-            "PATCH"
-        )
+        // requestJSON has already shown the error
+        const isPatched = await this.admin
+            .requestJSON(
+                `/api/charts/${grapherState.id}`,
+                { published },
+                "PATCH"
+            )
+            .then(
+                () => true,
+                () => false
+            )
+        if (!isPatched) return
         runInAction(() => {
             grapherState.isPublished = published || undefined
             grapherState.version += 1
@@ -467,6 +474,10 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                         grapherState.displaySlug
                     )
                     if (!window.confirm(message)) return
+                    if (!grapherState.slug)
+                        runInAction(
+                            () => (grapherState.slug = grapherState.displaySlug)
+                        )
                     if (editor.isModified && !(await editor.saveGrapher()))
                         return
                     await this.setPublished(editor, true)
