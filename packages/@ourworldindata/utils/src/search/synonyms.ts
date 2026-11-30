@@ -1,7 +1,7 @@
 import * as R from "remeda"
 import { SynonymMap } from "@ourworldindata/types"
 import { countries } from "../regions/index.js"
-import { excludeUndefined } from "../Util.js"
+import { excludeUndefined, lazy } from "../Util.js"
 
 export const synonyms = [
     // Organizations
@@ -392,6 +392,7 @@ export const synonyms = [
         "llm",
         "large language model",
     ],
+    ["compute", "computation", "computing", "computational"],
     ["internet", "broadband", "online"],
     [
         "mobile phone",
@@ -549,3 +550,5 @@ export function findQuerySynonyms(
             if (!phrases.has(synonym)) found.add(synonym)
     return [...found]
 }
+
+export const getSynonymMap = lazy(buildSynonymMap)

@@ -1,5 +1,6 @@
 import { OwidGdocType } from "../gdocTypes/Gdoc.js"
 import { GrapherTabName } from "../grapherTypes/GrapherTypes.js"
+import { OwidVariableWithSourceAndDimension } from "../OwidVariable.js"
 import * as z from "zod/mini"
 
 /** [start, end) offsets of the search's words in a text, in UTF-16 code units */
@@ -70,11 +71,13 @@ export interface ChartRecord {
     chartConfigId?: string
     slug: string
     queryParams?: string
+    isDataExplorer?: boolean
     title: string
     containerTitle?: string
     subtitle: string | undefined
     variantName: string
     titleVariant?: string
+    source?: string
     availableTabs: GrapherTabName[]
     keyChartForTags: string[]
     tags: string[]
@@ -126,13 +129,14 @@ interface BaseSearchChartHit {
     variantName?: string
     titleVariant?: string
     subtitle?: string
+    source?: string
     availableTabs: GrapherTabName[]
     /** The chart's page, which also tells hits apart */
     url: string
     highlights?: SearchHitHighlights["highlights"]
 }
 
-type SearchChartViewHit = BaseSearchChartHit & {
+export type SearchChartViewHit = BaseSearchChartHit & {
     type: ChartRecordType.Chart
 }
 
@@ -142,10 +146,31 @@ type SearchExplorerViewHit = BaseSearchChartHit & {
     queryParams: string
 }
 
-type SearchMultiDimViewHit = BaseSearchChartHit & {
+export type SearchMultiDimViewHit = BaseSearchChartHit & {
     type: ChartRecordType.MultiDimView
     queryParams: string
     chartConfigId: string
+    isDataExplorer?: boolean
+}
+
+/** A chart or multi-dim view as the all-charts block gets it from Algolia */
+export type AllChartsBlockHit = (SearchChartViewHit | SearchMultiDimViewHit) & {
+    objectID: string
+}
+
+export interface AllChartsBlockResultsPage {
+    hits: AllChartsBlockHit[]
+    nbHits: number
+    page: number
+    nbPages: number
+    query: string
+    countries: string[]
+}
+
+/** First page of the all-charts block's default results, fetched at bake time */
+export interface BakedAllChartsBlockResults {
+    page: AllChartsBlockResultsPage
+    fetchedAtMs: number
 }
 
 /**
@@ -320,6 +345,10 @@ export type ChartViewsMap = {
     byGrapherSlug: Map<string, number>
 }
 
+export type IndicatorMetadataLoader = (
+    indicatorId: number
+) => Promise<OwidVariableWithSourceAndDimension>
+
 /**
  * Context object containing shared enrichment data needed for Algolia indexing of chart, explorer and multi-dim views.
  */
@@ -333,6 +362,7 @@ export interface IndexingContext {
         Array<Array<{ id: number; name: string; slug: string | null }>>
     >
     chartViewsMap: ChartViewsMap
+    loadIndicatorMetadata: IndicatorMetadataLoader
 }
 
 export type ChartsIndexingContext = IndexingContext & {

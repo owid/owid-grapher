@@ -45,7 +45,7 @@ import {
     OwidGdocType,
     queryParamsToStr,
     registerKeyboardShortcuts,
-    buildSynonymMap,
+    getSynonymMap,
 } from "@ourworldindata/utils"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 import * as Sentry from "@sentry/react"
@@ -526,7 +526,7 @@ export function Autocomplete({
     })
     const { allTopics } = useTagGraphTopics(topicTagGraph)
 
-    const synonymMap = useMemo(() => buildSynonymMap(), [])
+    const synonymMap = getSynonymMap()
     const recentSearchesPlugin = useMemo(() => buildRecentSearchesPlugin(), [])
     const debouncedResolveSources = useMemo(
         () =>

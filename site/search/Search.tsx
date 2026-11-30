@@ -33,7 +33,7 @@ import { SearchTemplatesAll } from "./SearchTemplatesAll.js"
 import { SearchTemplatesData } from "./SearchTemplatesData.js"
 import { SearchTemplatesWriting } from "./SearchTemplatesWriting.js"
 import { SearchNoResults } from "./SearchNoResults.js"
-import { buildSynonymMap, listedRegionsNames } from "@ourworldindata/utils"
+import { getSynonymMap, listedRegionsNames } from "@ourworldindata/utils"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 
 const analytics = new SiteAnalytics()
@@ -49,7 +49,7 @@ export const Search = ({ topicTagGraph }: { topicTagGraph: TagGraphRoot }) => {
         [eligibleAreas, eligibleTopics]
     )
 
-    const synonymMap = useMemo(() => buildSynonymMap(), [])
+    const synonymMap = getSynonymMap()
 
     // State derived from URL - single source of truth (includes automatic filter detection)
     const { state, actions } = useSearchParamsState(

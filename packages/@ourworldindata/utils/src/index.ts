@@ -470,6 +470,7 @@ export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
 export {
     synonyms,
     buildSynonymMap,
+    getSynonymMap,
     findQuerySynonyms,
 } from "./search/synonyms.js"
 export {

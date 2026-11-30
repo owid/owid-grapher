@@ -103,6 +103,7 @@ const CHART_ATTRIBUTES = [
     "containerTitle",
     "slug",
     "subtitle",
+    "source",
     "variantName",
     "titleVariant",
     "type",

@@ -29,6 +29,8 @@ export type ChartRow = {
     queryParams: string
     title: string
     subtitle: string
+    /** The chart's sources line, shown under its title */
+    source: string
     variantName: string
     containerTitle: string
     tags: string[]
@@ -67,6 +69,7 @@ export const CHARTS_SCHEMA: Record<string, AttributeSchema> = {
     queryParams: { type: "string", filterable: false },
     title: { type: "string", full_text_search: STEMMED },
     subtitle: { type: "string", full_text_search: STEMMED },
+    source: { type: "string", filterable: false },
     variantName: { type: "string", full_text_search: STEMMED },
     containerTitle: { type: "string", full_text_search: STEMMED },
     // Full-text attributes aren't filterable by default, but tags are also a topic filter
@@ -132,6 +135,7 @@ export function toChartRow(record: ChartRecord, indexedAt: number): ChartRow {
         queryParams: record.queryParams ?? "",
         title: record.title,
         subtitle: record.subtitle ?? "",
+        source: record.source ?? "",
         variantName: record.variantName ?? "",
         containerTitle: record.containerTitle ?? "",
         tags: record.tags,

@@ -1,6 +1,6 @@
 # turbopuffer (spike)
 
-Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com), next to the Algolia ones in `baker/algolia/`. They exist to test whether turbopuffer's BM25, vector search and managed rerank in one service can replace Algolia plus the topic embedding and rerank steps of `/api/search`. Nothing on the site reads from them.
+Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com), next to the Algolia ones in `baker/algolia/`. They test whether turbopuffer's BM25, vector search and managed rerank in one service can replace Algolia. `/api/search` answers from them when it has a `TURBOPUFFER_API_KEY`, and the search page fetches every section from `/api/search`.
 
 ## What's here
 
@@ -39,6 +39,7 @@ One row per record, with featured-metric (FM) copies left out: typed searches al
 | `title`, `subtitle`, `variantName`, `containerTitle` | full-text, stemmed             | same                                                                                                                         |
 | `tags`                                               | full-text, stemmed, filterable | same                                                                                                                         |
 | `availableEntities`                                  | filterable                     | same, for the country filter; not searched                                                                                   |
+| `source`                                             |                                | same, the sources line shown under a hit's title                                                                             |
 | `search_text`                                        | `baai/bge-m3` embedding, fuzzy | title (variant), container title, the first 300 characters of the subtitle, and tags; also the text T4's rerank model scores |
 | `popularity`                                         |                                | record score minus the 1000 floor it is scaled to, clamped to ≥ 0                                                            |
 
