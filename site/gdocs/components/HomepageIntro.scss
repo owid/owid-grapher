@@ -279,6 +279,10 @@
         color: $blue-70;
     }
 
+    .newsletter-form__verification--visible {
+        margin-top: 6px;
+    }
+
     @include md-down {
         background-color: $gray-5;
         padding-top: 8px;

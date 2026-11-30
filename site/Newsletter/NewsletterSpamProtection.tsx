@@ -54,14 +54,12 @@ export function NewsletterSpamProtection({
                     options={{
                         action,
                         appearance: "interaction-only",
-                        size: "flexible",
                     }}
                     onSuccess={(token) => {
                         onToken(token)
                         setError(null)
                     }}
                     onBeforeInteractive={() => setIsInteractive(true)}
-                    onAfterInteractive={() => setIsInteractive(false)}
                     onExpire={() => onToken("")}
                     onTimeout={() => onToken("")}
                     onError={onError}
