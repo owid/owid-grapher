@@ -43,9 +43,9 @@ import {
 import { GRAPHER_SETTINGS_CLASS } from "../core/GrapherConstants"
 import { LONG_CHART_TYPE_LABEL } from "../chart/ChartTabs"
 import {
-    ControlsRowLayout,
     measureIconOnlyMenuToggleWidth,
     measureMenuToggleWidth,
+    SettingsLabelMode,
 } from "./controlsRow/ControlsRowHelpers"
 import {
     DrawerState,
@@ -86,7 +86,7 @@ export interface SettingsMenuManager
 
 interface SettingsMenuProps {
     manager: SettingsMenuManager
-    labelMode: ControlsRowLayout["settingsLabel"]
+    labelMode: SettingsLabelMode
     popoverMaxWidth?: number
     popoverMaxHeight?: number
 }
@@ -107,10 +107,10 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
 
     static measureWidth(
         manager: SettingsMenuManager,
-        settingsLabel: ControlsRowLayout["settingsLabel"]
+        labelMode: SettingsLabelMode
     ): number | undefined {
         if (!SettingsMenu.shouldShow(manager)) return undefined
-        if (settingsLabel === "icon") return measureIconOnlyMenuToggleWidth()
+        if (labelMode === "icon") return measureIconOnlyMenuToggleWidth()
         return measureMenuToggleWidth(SETTINGS_LABEL)
     }
 

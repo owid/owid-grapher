@@ -7,6 +7,12 @@ export type EntityLabelMode =
     | "short" // "Edit countries", or "Edit" for a label without a suffix unless it keeps its entity
     | "actionOnly" // "Edit"
 
+export type SettingsLabelMode = "label" | "icon"
+
+export type SettingsDisplay =
+    | SettingsLabelMode // the Settings button
+    | "promoted" // the drawer's lone setting as a switch in the row
+
 export interface EntityLabelParts {
     action: string
     entity: string
@@ -22,7 +28,7 @@ export interface ControlsRowLayout {
         visibleTabCount: number
     }
     entityLabel: EntityLabelMode
-    settingsLabel: "label" | "icon"
+    settingsDisplay: SettingsDisplay
     showTableFilter: boolean
     fieldWidth: FieldWidth
 }
@@ -42,12 +48,18 @@ const MENU_TOGGLE_ICON_ONLY_MARGIN_PX = 2
 
 const MIN_VISIBLE_TABS = 3
 
-export function findControlsRowLayout(
-    measureWidth: (layout: ControlsRowLayout) => number,
-    maxWidth: number,
+export function findControlsRowLayout({
+    measureWidth,
+    maxWidth,
+    tabCount,
+    canPromoteSetting,
+}: {
+    measureWidth: (layout: ControlsRowLayout) => number
+    maxWidth: number
     tabCount: number
-): ControlsRowLayout {
-    const layouts = listCandidateLayouts(tabCount)
+    canPromoteSetting: boolean
+}): ControlsRowLayout {
+    const layouts = listCandidateLayouts(tabCount, canPromoteSetting)
     return (
         layouts.find((layout) => measureWidth(layout) <= maxWidth) ??
         layouts[layouts.length - 1]
@@ -103,19 +115,26 @@ export function resolveEntityLabel(
     }
 }
 
-function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
+function listCandidateLayouts(
+    maxVisibleTabCount: number,
+    canPromoteSetting: boolean
+): ControlsRowLayout[] {
     const tabStates = listTabStates(maxVisibleTabCount)
     const full: ControlsRowLayout = {
         tabs: tabStates[0],
         entityLabel: "full",
-        settingsLabel: "label",
+        settingsDisplay: "label",
         showTableFilter: true,
         fieldWidth: "full",
+    }
+    const promotedSettings: ControlsRowLayout = {
+        ...full,
+        settingsDisplay: "promoted",
     }
     const shortEntity: ControlsRowLayout = { ...full, entityLabel: "short" }
     const iconSettings: ControlsRowLayout = {
         ...shortEntity,
-        settingsLabel: "icon",
+        settingsDisplay: "icon",
     }
     const compactFields: ControlsRowLayout = {
         ...iconSettings,
@@ -138,7 +157,7 @@ function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
         ],
         entityLabel: "actionOnly",
     }
-    return [
+    const layouts = [
         full,
         shortEntity,
         iconSettings,
@@ -146,6 +165,8 @@ function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
         ...collapsingTabsWithoutTableFilter,
         actionOnlyEntity,
     ]
+    if (!canPromoteSetting) return layouts
+    return [promotedSettings, ...layouts]
 }
 
 /** Labelled tabs from the most to the fewest, then icon tabs the same way */

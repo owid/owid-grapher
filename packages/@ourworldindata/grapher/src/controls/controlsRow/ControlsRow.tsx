@@ -13,7 +13,17 @@ import {
     MapRegionDropdown,
     MapRegionDropdownManager,
 } from "../MapRegionDropdown"
-import { SettingsMenu, SettingsMenuManager } from "../SettingsMenu"
+import {
+    SettingsMenu,
+    SettingsMenuManager,
+    buildSettingsContext,
+    readDrawerState,
+} from "../SettingsMenu"
+import {
+    PromotableSettingId,
+    findPromotedSetting,
+} from "../SettingsMenuHelpers"
+import { PromotedSetting } from "./PromotedSetting"
 import { GRAPHER_FRAME_PADDING_HORIZONTAL } from "../../core/GrapherConstants"
 import { MapResetButton, MapResetButtonManager } from "../MapResetButton"
 import {
@@ -29,7 +39,12 @@ import {
     MapZoomToSelectionButtonManager,
 } from "../MapZoomToSelectionButton"
 import { MapZoomDropdown, MapZoomDropdownManager } from "../MapZoomDropdown"
-import { ControlsRowLayout, findControlsRowLayout } from "./ControlsRowHelpers"
+import {
+    ControlsRowLayout,
+    SettingsDisplay,
+    SettingsLabelMode,
+    findControlsRowLayout,
+} from "./ControlsRowHelpers"
 
 // Keep in sync with CaptionedChart.scss and Controls.scss
 const ROW_SIDES_GAP_PX = 16
@@ -47,6 +62,7 @@ export interface ControlsRowManager
         DataTableFilterDropdownManager,
         DataTableSearchFieldManager {
     sidePanelBounds?: Bounds
+    isSemiNarrow?: boolean
 }
 
 interface ControlsRowProps {
@@ -83,11 +99,37 @@ export class ControlsRow extends Component<ControlsRowProps> {
         return this.props.manager
     }
 
+    @computed private get promotedSetting(): PromotableSettingId | undefined {
+        return findRowPromotedSetting(this.manager)
+    }
+
     @computed private get layout(): ControlsRowLayout {
-        return findControlsRowLayout(
-            (layout) => ControlsRow.measureWidth(this.manager, layout),
-            this.props.maxWidth,
-            this.manager.availableTabs?.length ?? 0
+        return findControlsRowLayout({
+            measureWidth: (layout) =>
+                ControlsRow.measureWidth(this.manager, layout),
+            maxWidth: this.props.maxWidth,
+            tabCount: this.manager.availableTabs?.length ?? 0,
+            canPromoteSetting: this.promotedSetting !== undefined,
+        })
+    }
+
+    private renderSettings(): React.ReactElement {
+        const { settingsDisplay } = this.layout
+        if (settingsDisplay === "promoted" && this.promotedSetting) {
+            return (
+                <PromotedSetting
+                    manager={this.manager}
+                    settingId={this.promotedSetting}
+                />
+            )
+        }
+        return (
+            <SettingsMenu
+                manager={this.manager}
+                labelMode={toSettingsLabelMode(settingsDisplay)}
+                popoverMaxWidth={this.props.popoverMaxWidth}
+                popoverMaxHeight={this.props.popoverMaxHeight}
+            />
         )
     }
 
@@ -98,12 +140,7 @@ export class ControlsRow extends Component<ControlsRowProps> {
                     manager={this.manager}
                     labelMode={this.layout.entityLabel}
                 />
-                <SettingsMenu
-                    manager={this.manager}
-                    labelMode={this.layout.settingsLabel}
-                    popoverMaxWidth={this.props.popoverMaxWidth}
-                    popoverMaxHeight={this.props.popoverMaxHeight}
-                />
+                {this.renderSettings()}
             </div>
         )
     }
@@ -249,8 +286,41 @@ function measureControlWidths(
 
     return [
         EntitySelectionToggle.measureWidth(manager, layout.entityLabel),
-        SettingsMenu.measureWidth(manager, layout.settingsLabel),
+        measureSettingsWidth(manager, layout),
     ]
+}
+
+function measureSettingsWidth(
+    manager: ControlsRowManager,
+    layout: ControlsRowLayout
+): number | undefined {
+    if (layout.settingsDisplay === "promoted") {
+        const promotedSetting = findRowPromotedSetting(manager)
+        if (promotedSetting)
+            return PromotedSetting.measureWidth(manager, promotedSetting)
+    }
+    return SettingsMenu.measureWidth(
+        manager,
+        toSettingsLabelMode(layout.settingsDisplay)
+    )
+}
+
+function toSettingsLabelMode(
+    settingsDisplay: SettingsDisplay
+): SettingsLabelMode {
+    if (settingsDisplay === "promoted") return "label"
+    return settingsDisplay
+}
+
+function findRowPromotedSetting(
+    manager: ControlsRowManager
+): PromotableSettingId | undefined {
+    if (manager.isSemiNarrow) return undefined
+    if (EntitySelectionToggle.shouldShow(manager)) return undefined
+    return findPromotedSetting(
+        buildSettingsContext(manager),
+        readDrawerState(manager)
+    )
 }
 
 function measureControlsRowWidth(

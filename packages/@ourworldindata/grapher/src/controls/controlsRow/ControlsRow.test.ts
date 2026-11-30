@@ -45,7 +45,7 @@ const makeFiveTabGrapher = (
 const describeWidthChangeByStep = (
     grapherState: GrapherState
 ): [string, WidthChange][] =>
-    listCompactionSteps(grapherState.availableTabs.length)
+    listCompactionSteps({ tabCount: grapherState.availableTabs.length })
         .filter((step) => !isTabHidingStep(step))
         .map(({ changedFields, before, after }) => {
             const widthChange =
@@ -77,7 +77,7 @@ describe(ControlsRow.measureWidth, () => {
             )
         ).toEqual([
             ["entityLabel: short", "narrower"],
-            ["settingsLabel: icon", "narrower"],
+            ["settingsDisplay: icon", "narrower"],
             ["fieldWidth: compact", "unchanged"],
             [SWITCH_TO_ICONS, "narrower"],
             [HIDE_TABLE_FILTER, "wider"],
@@ -93,7 +93,7 @@ describe(ControlsRow.measureWidth, () => {
             )
         ).toEqual([
             ["entityLabel: short", "unchanged"],
-            ["settingsLabel: icon", "unchanged"],
+            ["settingsDisplay: icon", "unchanged"],
             ["fieldWidth: compact", "narrower"],
             [SWITCH_TO_ICONS, "narrower"],
             [HIDE_TABLE_FILTER, "wider"],
@@ -109,7 +109,7 @@ describe(ControlsRow.measureWidth, () => {
             )
         ).toEqual([
             ["entityLabel: short", "unchanged"],
-            ["settingsLabel: icon", "unchanged"],
+            ["settingsDisplay: icon", "unchanged"],
             ["fieldWidth: compact", "narrower"],
             [SWITCH_TO_ICONS, "narrower"],
             [HIDE_TABLE_FILTER, "wider"],
@@ -122,9 +122,9 @@ describe(ControlsRow.measureWidth, () => {
         const grapherState = makeFiveTabGrapher(
             GRAPHER_TAB_CONFIG_OPTIONS.chart
         )
-        const tabHidingSteps = listCompactionSteps(
-            grapherState.availableTabs.length
-        ).filter(isTabHidingStep)
+        const tabHidingSteps = listCompactionSteps({
+            tabCount: grapherState.availableTabs.length,
+        }).filter(isTabHidingStep)
         expect(tabHidingSteps).toHaveLength(8)
         for (const { before, after } of tabHidingSteps) {
             expect(ControlsRow.measureWidth(grapherState, after)).toBeLessThan(
@@ -139,7 +139,7 @@ describe(ControlsRow.measureWidth, () => {
             visibleTabCount: grapherState.availableTabs.length,
         },
         entityLabel: "full",
-        settingsLabel: "label",
+        settingsDisplay: "label",
         showTableFilter: true,
         fieldWidth: "full",
     })
@@ -287,7 +287,7 @@ describe("choosing how many tabs to show", () => {
     ): ControlsRowLayout => ({
         tabs: { labelMode, visibleTabCount },
         entityLabel: "short",
-        settingsLabel: "icon",
+        settingsDisplay: "icon",
         showTableFilter: false,
         fieldWidth: "compact",
     })
@@ -296,11 +296,13 @@ describe("choosing how many tabs to show", () => {
         grapherState: GrapherState,
         maxWidth: number
     ): ControlsRowLayout =>
-        findControlsRowLayout(
-            (layout) => ControlsRow.measureWidth(grapherState, layout),
+        findControlsRowLayout({
+            measureWidth: (layout) =>
+                ControlsRow.measureWidth(grapherState, layout),
             maxWidth,
-            grapherState.availableTabs.length
-        )
+            tabCount: grapherState.availableTabs.length,
+            canPromoteSetting: false,
+        })
 
     const SWEPT_WIDTHS_PX = Array.from({ length: 201 }, (_, i) => i * 5)
 
@@ -309,7 +311,7 @@ describe("choosing how many tabs to show", () => {
         const fullLayout: ControlsRowLayout = {
             tabs: { labelMode: "label", visibleTabCount: 7 },
             entityLabel: "full",
-            settingsLabel: "label",
+            settingsDisplay: "label",
             showTableFilter: true,
             fieldWidth: "full",
         }

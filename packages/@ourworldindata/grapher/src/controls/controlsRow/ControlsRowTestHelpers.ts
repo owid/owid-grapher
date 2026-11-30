@@ -6,8 +6,15 @@ export interface CompactionStep {
     after: ControlsRowLayout
 }
 
-export function listCompactionSteps(tabCount: number): CompactionStep[] {
-    const layouts = listLayoutsInStepOrder(tabCount)
+interface CandidateLayoutOptions {
+    tabCount: number
+    canPromoteSetting?: boolean
+}
+
+export function listCompactionSteps(
+    options: CandidateLayoutOptions
+): CompactionStep[] {
+    const layouts = listLayoutsInStepOrder(options)
     return layouts.slice(1).map((after, i) => {
         const before = layouts[i]
         const changes = Object.entries(flattenLayout(after))
@@ -17,16 +24,20 @@ export function listCompactionSteps(tabCount: number): CompactionStep[] {
     })
 }
 
-function listLayoutsInStepOrder(tabCount: number): ControlsRowLayout[] {
+function listLayoutsInStepOrder({
+    tabCount,
+    canPromoteSetting = false,
+}: CandidateLayoutOptions): ControlsRowLayout[] {
     const layouts: ControlsRowLayout[] = []
-    findControlsRowLayout(
-        (layout) => {
+    findControlsRowLayout({
+        measureWidth: (layout) => {
             layouts.push(layout)
             return 1
         },
-        0,
-        tabCount
-    )
+        maxWidth: 0,
+        tabCount,
+        canPromoteSetting,
+    })
     return layouts
 }
 
@@ -37,7 +48,7 @@ function flattenLayout(
         "tabs.labelMode": layout.tabs.labelMode,
         "tabs.visibleTabCount": layout.tabs.visibleTabCount,
         entityLabel: layout.entityLabel,
-        settingsLabel: layout.settingsLabel,
+        settingsDisplay: layout.settingsDisplay,
         showTableFilter: layout.showTableFilter,
         fieldWidth: layout.fieldWidth,
     }
