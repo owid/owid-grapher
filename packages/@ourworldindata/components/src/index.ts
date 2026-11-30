@@ -76,6 +76,7 @@ export { BespokeMetadataKeyData } from "./BespokeMetadata/BespokeMetadataKeyData
 export { getBespokeKeyDataRows } from "./BespokeMetadata/bespokeKeyDataRows.js"
 export { BespokeMetadataSections } from "./BespokeMetadata/BespokeMetadataSections.js"
 
+export { DualLabeledSwitch } from "./DualLabeledSwitch/DualLabeledSwitch.js"
 export { LabeledSwitch } from "./LabeledSwitch/LabeledSwitch.js"
 export { Checkbox } from "./Checkbox.js"
 export { RadioButton } from "./RadioButton.js"
