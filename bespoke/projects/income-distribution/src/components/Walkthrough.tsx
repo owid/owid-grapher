@@ -7,6 +7,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
+import { useMediaQuery } from "../../../../hooks/useMediaQuery.js"
 import { RichText } from "./RichText.js"
 
 /** "TIP", "INSIGHT" or a walkthrough's title, small caps after a lightbulb */
@@ -206,6 +207,30 @@ function NextButton({
 }
 
 /**
+ * How to get to the next slide, naming only the inputs this device likely
+ * has: swiping on a touch screen, and the arrow keys where there's a mouse or
+ * trackpad, the best hint at a physical keyboard browsers give
+ */
+function ContinueHint(): React.ReactElement {
+    const hasTouch = useMediaQuery("(any-pointer: coarse)")
+    const hasKeyboard = useMediaQuery("(any-pointer: fine)")
+    const ways = [
+        "Click",
+        ...(hasTouch ? ["swipe"] : []),
+        ...(hasKeyboard ? ["use arrow keys"] : []),
+    ]
+    const text =
+        ways.length > 1
+            ? `${ways.slice(0, -1).join(", ")} or ${ways[ways.length - 1]}`
+            : ways[0]
+    return (
+        <span className="income-distribution-tutorial__continue">
+            {text} to continue
+        </span>
+    )
+}
+
+/**
  * Takes the chart footer's place while a walkthrough plays: the previous
  * and next buttons, centred, with the slide count; "CC BY" below. Narrow
  * charts keep only the count here: their buttons sit over the chart
@@ -243,11 +268,7 @@ export function SlideFooter({
                     <span className="income-distribution-tutorial-footer__count">
                         {slide} of {slideCount}
                     </span>
-                    {slide === 1 && !isNarrow && (
-                        <span className="income-distribution-tutorial__continue">
-                            Click or swipe to continue
-                        </span>
-                    )}
+                    {slide === 1 && !isNarrow && <ContinueHint />}
                 </div>
             </div>
             <a
