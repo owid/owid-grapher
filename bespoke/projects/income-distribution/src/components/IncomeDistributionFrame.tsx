@@ -95,6 +95,10 @@ export function IncomeDistributionFrame({
         chartState
 
     const [hoveredEntity, setHoveredEntity] = useState<string | null>(null)
+    // Kept here, as "Edit countries" moves between the legend and a button
+    // over the plot when the selection empties or fills; the list stays open
+    // across the move (e.g. after "Clear selection")
+    const [isEditCountriesOpen, setIsEditCountriesOpen] = useState(false)
 
     // What floats over the plot, measured so the chart's labels keep clear
     const [chartArea, setChartArea] = useState<HTMLDivElement | null>(null)
@@ -207,6 +211,9 @@ export function IncomeDistributionFrame({
         isNarrow,
         hasNoCountries,
     })
+    // Leaving the countries view takes "Edit countries" away; coming back
+    // shouldn't reopen its list
+    if (!showEditCountries && isEditCountriesOpen) setIsEditCountriesOpen(false)
 
     const welfareTypeOf = welfareTypeLookup(yearData)
     const editCountriesControl = (
@@ -219,6 +226,8 @@ export function IncomeDistributionFrame({
             welfareTypeOf={welfareTypeOf}
             isNarrow={isNarrow}
             appearance={appearance}
+            isOpen={isEditCountriesOpen}
+            onOpenChange={setIsEditCountriesOpen}
         />
     )
 

@@ -54,6 +54,13 @@ export interface CountryMultiSelectProps {
     isNarrow: boolean
     /** A bordered button (as Grapher's), or a blue text link, e.g. inside a legend */
     appearance?: "button" | "link"
+    /**
+     * Whether the list is open, for a caller that swaps one trigger for
+     * another as the selection changes and wants the list to stay open
+     * across the swap; uncontrolled when left out
+     */
+    isOpen?: boolean
+    onOpenChange?: (open: boolean) => void
 }
 
 export function CountryMultiSelect({
@@ -63,8 +70,11 @@ export function CountryMultiSelect({
     welfareTypeOf,
     isNarrow,
     appearance = "button",
+    isOpen: controlledIsOpen,
+    onOpenChange,
 }: CountryMultiSelectProps): React.ReactElement {
-    const [isOpen, setIsOpen] = useState(false)
+    const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false)
+    const isOpen = controlledIsOpen ?? uncontrolledIsOpen
     // The selection as it was when the menu opened, pinned to the top so the
     // reader sees what's selected without options jumping while they toggle
     const [pinnedCountries, setPinnedCountries] =
@@ -73,9 +83,10 @@ export function CountryMultiSelect({
     const handleOpenChange = useCallback(
         (open: boolean) => {
             if (open) setPinnedCountries(selectedCountries)
-            setIsOpen(open)
+            setUncontrolledIsOpen(open)
+            onOpenChange?.(open)
         },
-        [selectedCountries]
+        [selectedCountries, onOpenChange]
     )
 
     return (
