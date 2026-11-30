@@ -4,7 +4,6 @@ import {
     getLocation,
     getShortCountryName,
     getTrendClass,
-    getYearRange,
 } from "./populationHelpers.js"
 
 describe(getTrendClass, () => {
@@ -113,14 +112,5 @@ describe(getShortCountryName, () => {
         expect(getShortCountryName("Bosnia and Herzegovina")).toBe(
             "Bosnia and Herz."
         )
-    })
-})
-
-describe(getYearRange, () => {
-    it("ends at the year of the last value", () => {
-        expect(getYearRange({ firstYear: 1985 }, [10, null, 12])).toEqual({
-            start: 1985,
-            end: 1987,
-        })
     })
 })

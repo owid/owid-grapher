@@ -37,10 +37,18 @@ export interface Population {
     annual: number | null
     n: number
     firstYear: number
+    lastYear: number
     /** Empty when the source doesn't record them */
     units: string
     unitNote: string
 }
+
+export interface SpeciesDescription {
+    firstParagraph: string
+    articleTitle: string
+}
+
+export type DescriptionsByScientificName = Map<string, SpeciesDescription>
 
 export type ValuesByYearOffset = readonly (number | null)[]
 
@@ -64,6 +72,8 @@ export interface LivingPlanetCitationsFile {
     rows: readonly unknown[]
 }
 
+export type LivingPlanetDescriptionsFile = Readonly<Record<string, unknown>>
+
 const REQUIRED_COLUMNS = [
     "id",
     "species",
@@ -77,6 +87,7 @@ const REQUIRED_COLUMNS = [
     "annual",
     "n",
     "y0",
+    "y1",
     "units",
     "unote",
 ] as const
@@ -107,6 +118,7 @@ export function decodeMetadata(
             annual: readNullableNumber(row, columns, "annual"),
             n: readNumber(row, columns, "n"),
             firstYear: readNumber(row, columns, "y0"),
+            lastYear: readNumber(row, columns, "y1"),
             units: readDictString(file.dicts, row, columns, "units"),
             unitNote: readDictString(file.dicts, row, columns, "unote"),
         }
@@ -152,6 +164,22 @@ export function decodeCitations(
         if (typeof citation === "string") return citation
         throw new Error(`Citations row ${rowIndex}: index out of range`)
     })
+}
+
+export function decodeDescriptions(
+    file: LivingPlanetDescriptionsFile
+): DescriptionsByScientificName {
+    const descriptions: DescriptionsByScientificName = new Map()
+    for (const [scientificName, entry] of Object.entries(file)) {
+        if (!isDescriptionEntry(entry)) {
+            throw new Error(
+                `Description for "${scientificName}": expected [firstParagraph, articleTitle]`
+            )
+        }
+        const [firstParagraph, articleTitle] = entry
+        descriptions.set(scientificName, { firstParagraph, articleTitle })
+    }
+    return descriptions
 }
 
 type ColumnName = (typeof REQUIRED_COLUMNS)[number]
@@ -266,4 +294,12 @@ function decodePhoto(photo: unknown): Photo | null {
         throw new Error("Species photo: invalid iNaturalist entry")
     }
     return { source: "inaturalist", id, photographer, licence }
+}
+
+function isDescriptionEntry(entry: unknown): entry is [string, string] {
+    return (
+        Array.isArray(entry) &&
+        entry.length === 2 &&
+        entry.every((item) => typeof item === "string")
+    )
 }

@@ -1,19 +1,11 @@
 import { formatValue, getRegionByName } from "@ourworldindata/utils"
-import type {
-    Population,
-    ValuesByYearOffset,
-} from "./livingPlanetDataHelpers.js"
+import type { Population } from "./livingPlanetDataHelpers.js"
 
 export type TrendClass = "declining" | "littleChange" | "increasing"
 
 export interface PopulationLocation {
     placeLabel: string
     country: string | null
-}
-
-export interface YearRange {
-    start: number
-    end: number
 }
 
 // TODO: Double-check the short country names
@@ -75,16 +67,6 @@ export function formatRate(annual: number | null): string {
         trailingZeroes: true,
         showPlus: annual !== 0,
     })
-}
-
-export function getYearRange(
-    population: Pick<Population, "firstYear">,
-    values: ValuesByYearOffset
-): YearRange {
-    return {
-        start: population.firstYear,
-        end: population.firstYear + values.length - 1,
-    }
 }
 
 function containsWords(text: string, phrase: string): boolean {

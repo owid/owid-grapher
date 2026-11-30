@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
     decodeCitations,
+    decodeDescriptions,
     decodeMetadata,
     decodeValues,
     type LivingPlanetMetadataFile,
@@ -19,6 +20,7 @@ const FIELDS = [
     "annual",
     "n",
     "y0",
+    "y1",
     "units",
     "unote",
     "sub",
@@ -44,9 +46,9 @@ const DICTS = {
 }
 
 const ROWS_IN_FIELDS_ORDER: unknown[][] = [
-    [4, 0, 2, 0, 0, 0, 0, -4.5, 55.9, -5.1, 14, 1976, 1, 0, "x"],
-    [9, 1, 0, 1, 1, 1, 1, 1.25, 36.8, null, 3, 1990, 2, 1, "y"],
-    [12, 2, 3, 0, 0, 1, 0, -33, -70, 0.5, 8, 2001, 0, 0, "z"],
+    [4, 0, 2, 0, 0, 0, 0, -4.5, 55.9, -5.1, 14, 1976, 2019, 1, 0, "x"],
+    [9, 1, 0, 1, 1, 1, 1, 1.25, 36.8, null, 3, 1990, 1994, 2, 1, "y"],
+    [12, 2, 3, 0, 0, 1, 0, -33, -70, 0.5, 8, 2001, 2001, 0, 0, "z"],
 ]
 
 function buildFile(
@@ -72,6 +74,8 @@ describe(decodeMetadata, () => {
             detail: "",
             units: "Individuals",
             unitNote: "",
+            firstYear: 1976,
+            lastYear: 2019,
         })
         expect(populations[1]).toMatchObject({
             group: "Amphibians",
@@ -172,5 +176,36 @@ describe(decodeCitations, () => {
         expect(() =>
             decodeCitations({ cite: ["Smith (2001)"], rows: [1] }, 1)
         ).toThrow("index out of range")
+    })
+})
+
+describe(decodeDescriptions, () => {
+    it("keys each paragraph and article title by scientific name", () => {
+        const descriptions = decodeDescriptions({
+            "Abramis brama": ["The common bream is a fish.", "Common bream"],
+        })
+        expect([...descriptions]).toEqual([
+            [
+                "Abramis brama",
+                {
+                    firstParagraph: "The common bream is a fish.",
+                    articleTitle: "Common bream",
+                },
+            ],
+        ])
+    })
+
+    it.each([
+        ["not an array", "The common bream is a fish."],
+        [
+            "three elements",
+            ["The common bream is a fish.", "Common bream", "Bream"],
+        ],
+        ["a non-string paragraph", [null, "Common bream"]],
+        ["a non-string title", ["The common bream is a fish.", 7]],
+    ])("throws naming the species for an entry with %s", (_case, entry) => {
+        expect(() => decodeDescriptions({ "Abramis brama": entry })).toThrow(
+            "Abramis brama"
+        )
     })
 })
