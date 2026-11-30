@@ -76,6 +76,23 @@ const geoBoundsForFeatures = GeoFeatures.map((feature) => {
     )
 })
 
+const buildGeoFeaturesForMap = (
+    regionName: MapRegionName
+): MapRenderFeature[] => {
+    const projBounds = geoBoundsFor(regionName)
+    const projPaths = geoPathsFor(regionName)
+
+    return GeoFeatures.map((geo, index) => ({
+        type: RenderFeatureType.Map,
+        id: geo.id as string,
+        geo: geo,
+        projBounds: projBounds[index], // projected
+        geoBounds: geoBoundsForFeatures[index], // unprojected
+        geoCentroid: geoCentroidsForFeatures[index], // unprojected
+        path: projPaths[index],
+    })) satisfies MapRenderFeature[]
+}
+
 const geoFeaturesForMapCache = new Map<MapRegionName, MapRenderFeature[]>()
 export const getGeoFeaturesForMap = (
     regionName: MapRegionName
@@ -83,24 +100,18 @@ export const getGeoFeaturesForMap = (
     if (geoFeaturesForMapCache.has(regionName))
         return geoFeaturesForMapCache.get(regionName)!
 
-    const projBounds = geoBoundsFor(regionName)
-    const projPaths = geoPathsFor(regionName)
-
-    const features = (
-        GeoFeatures.map((geo, index) => ({
-            type: RenderFeatureType.Map,
-            id: geo.id as string,
-            geo: geo,
-            projBounds: projBounds[index], // projected
-            geoBounds: geoBoundsForFeatures[index], // unprojected
-            geoCentroid: geoCentroidsForFeatures[index], // unprojected
-            path: projPaths[index],
-        })) satisfies MapRenderFeature[]
-    ).filter((feature) => feature.id !== "Antarctica") // exclude Antarctica since it's distorted and uses up too much space
+    const features = buildGeoFeaturesForMap(regionName).filter(
+        (feature) => feature.id !== "Antarctica" // exclude Antarctica since it's distorted and uses up too much space
+    )
 
     geoFeaturesForMapCache.set(regionName, features)
     return geoFeaturesForMapCache.get(regionName)!
 }
+
+/** World map features, Antarctica included */
+export const getGeoFeaturesForWorldMapWithAntarctica = lazy(
+    (): MapRenderFeature[] => buildGeoFeaturesForMap(MapRegionName.World)
+)
 
 export const getGeoFeaturesForGlobe = lazy((): GlobeRenderFeature[] => {
     return GeoFeatures.map((geo, index) => {

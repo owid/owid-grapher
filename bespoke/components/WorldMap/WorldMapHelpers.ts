@@ -1,6 +1,9 @@
 import { MapRegionName } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
-import { getGeoFeaturesForMap } from "@ourworldindata/grapher/src/mapCharts/GeoFeatures.js"
+import {
+    getGeoFeaturesForMap,
+    getGeoFeaturesForWorldMapWithAntarctica,
+} from "@ourworldindata/grapher/src/mapCharts/GeoFeatures.js"
 import { MAP_PROJECTIONS } from "@ourworldindata/grapher/src/mapCharts/MapProjections.js"
 import {
     MAP_VIEWPORTS,
@@ -42,10 +45,12 @@ const MIN_FLIGHT_DURATION_MS = 300
 const MAX_FLIGHT_DURATION_MS = 700
 const WHEEL_NOTCH_MIN_DELTA_PX = 50
 
-const WORLD_FEATURES = getGeoFeaturesForMap(MapRegionName.World)
+const WORLD_FEATURES = getGeoFeaturesForWorldMapWithAntarctica()
 
 const WORLD_MAP_BOUNDS = Bounds.merge(
-    WORLD_FEATURES.map((feature) => feature.projBounds)
+    getGeoFeaturesForMap(MapRegionName.World).map(
+        (feature) => feature.projBounds
+    )
 )
 
 export function fitWorldMap(width: number, height: number): WorldMapLayout {

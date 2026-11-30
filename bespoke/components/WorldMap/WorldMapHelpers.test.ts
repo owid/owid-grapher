@@ -28,21 +28,23 @@ function projectNairobi(layout: WorldMapLayout): [number, number] {
 }
 
 describe(fitWorldMap, () => {
-    function projectedWorldEdges(layout: WorldMapLayout): {
+    function projectedCountryEdges(layout: WorldMapLayout): {
         left: number
         top: number
         right: number
         bottom: number
     } {
-        const worldBounds = Bounds.merge(
-            layout.features.map((feature) => feature.projBounds)
+        const countryBounds = Bounds.merge(
+            layout.features
+                .filter((feature) => feature.id !== "Antarctica")
+                .map((feature) => feature.projBounds)
         )
         const { scale, translateX, translateY } = layout.transform
         return {
-            left: worldBounds.left * scale + translateX,
-            top: worldBounds.top * scale + translateY,
-            right: worldBounds.right * scale + translateX,
-            bottom: worldBounds.bottom * scale + translateY,
+            left: countryBounds.left * scale + translateX,
+            top: countryBounds.top * scale + translateY,
+            right: countryBounds.right * scale + translateX,
+            bottom: countryBounds.bottom * scale + translateY,
         }
     }
 
@@ -50,7 +52,7 @@ describe(fitWorldMap, () => {
         const width = 800
         const height = width / WORLD_MAP_ASPECT_RATIO
 
-        const edges = projectedWorldEdges(fitWorldMap(width, height))
+        const edges = projectedCountryEdges(fitWorldMap(width, height))
 
         expect(edges.left).toBeLessThan(-0.05 * width)
         expect(edges.right).toBeGreaterThan(width - 2)
@@ -62,13 +64,19 @@ describe(fitWorldMap, () => {
     })
 
     it("centres the world vertically in a container taller than the map", () => {
-        const edges = projectedWorldEdges(fitWorldMap(400, 400))
+        const edges = projectedCountryEdges(fitWorldMap(400, 400))
 
         expect(edges.right).toBeGreaterThan(398)
         expect(edges.top).toBeGreaterThan(50)
         expect(Math.abs(edges.top - (400 - edges.bottom))).toBeLessThanOrEqual(
             2
         )
+    })
+
+    it("draws Antarctica", () => {
+        expect(
+            fitWorldMap(800, 400).features.map((feature) => feature.id)
+        ).toContain("Antarctica")
     })
 })
 
