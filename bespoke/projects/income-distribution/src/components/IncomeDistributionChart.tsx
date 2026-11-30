@@ -187,16 +187,31 @@ function IncomeDistributionChartContent({
         [model.series, incomes, xScale, yScale]
     )
 
-    // The top of the stack, for its outline and the fill below the line
+    const [pointer, setPointer] = useState<PointerState | null>(null)
+
+    // The world's line along the top of the stack, in World's colour, while
+    // the tooltip shows the world's figures (hovering the global view without
+    // a poverty line), or while World is hovered in the legend (with a line)
+    const showWorldLine =
+        isStacked &&
+        !ghostSeries &&
+        !outlineTotal &&
+        (povertyLine === null
+            ? pointer !== null && hoveredEntity === null
+            : hoveredEntity === WORLD_ENTITY_NAME)
+
+    // The top of the stack, for its outlines and the fill below the line
     const totalTop = isStacked
         ? model.series[model.series.length - 1]?.y1
         : undefined
+    const needsTotalPaths =
+        outlineTotal !== undefined || fillBelowLine || showWorldLine
     const totalPaths = useMemo(
         () =>
-            totalTop && (outlineTotal || fillBelowLine)
+            totalTop && needsTotalPaths
                 ? computeTotalPaths(totalTop, incomes, xScale, yScale)
                 : undefined,
-        [totalTop, outlineTotal, fillBelowLine, incomes, xScale, yScale]
+        [totalTop, needsTotalPaths, incomes, xScale, yScale]
     )
     const totalPeak = useMemo(() => {
         const i = totalTop ? argMax(totalTop) : undefined
@@ -263,7 +278,6 @@ function IncomeDistributionChartContent({
         ]
     )
 
-    const [pointer, setPointer] = useState<PointerState | null>(null)
     const svgRef = useRef<SVGSVGElement>(null)
     const pointerDownRef = useRef<Position | null>(null)
 
@@ -537,6 +551,18 @@ function IncomeDistributionChartContent({
                             maskIdBase={`${clipPathId}-fade-highlight`}
                         />
                     </g>
+                )}
+
+                {showWorldLine && totalPaths && (
+                    <path
+                        className="income-distribution-chart__world-line"
+                        d={totalPaths.outline}
+                        fill="none"
+                        stroke={WORLD_COLOR}
+                        strokeWidth={2}
+                        strokeLinejoin="round"
+                        pointerEvents="none"
+                    />
                 )}
 
                 {outlineTotal && totalPaths && totalPeak && (
