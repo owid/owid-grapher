@@ -12,7 +12,7 @@ export interface Landmark {
 export const LANDMARKS: Record<string, Landmark> = {
     "GPT-6 Astra": {
         description:
-            "OpenAI's flagship model of September 2026, trained on more than 100,000 GPUs.",
+            "OpenAI’s flagship model of September 2026, trained on more than 100,000 GPUs.",
     },
     AlexNet: {
         description:
@@ -21,16 +21,16 @@ export const LANDMARKS: Record<string, Landmark> = {
     "GPT-3 175B (davinci)": {
         displayName: "GPT-3",
         description:
-            "Wrote text that readers often couldn't tell apart from human writing.",
+            "Wrote text that readers often couldn’t tell apart from human writing.",
     },
     "AlphaGo Lee": {
         displayName: "AlphaGo",
         description:
-            "Beat Lee Sedol, one of the world's best Go players, in 2016.",
+            "Beat Lee Sedol, one of the world’s best Go players, in 2016.",
     },
     Theseus: {
         description:
-            "Claude Shannon's robotic mouse that learned its way through a maze.",
+            "Claude Shannon’s robotic mouse that learned its way through a maze.",
     },
     "Perceptron Mark I": {
         description:
@@ -46,7 +46,7 @@ export const LANDMARKS: Record<string, Landmark> = {
     },
     "GPT-4 (Mar 2023)": {
         displayName: "GPT-4",
-        description: "The model behind ChatGPT's upgrade in March 2023.",
+        description: "The model behind ChatGPT’s upgrade in March 2023.",
     },
     "NetTalk (transcription)": {
         displayName: "NetTalk",
@@ -54,7 +54,7 @@ export const LANDMARKS: Record<string, Landmark> = {
     },
     Neocognitron: {
         description:
-            "Read handwritten characters; a forerunner of today's image models.",
+            "Read handwritten characters; a forerunner of today’s image models.",
     },
     ADALINE: {
         description:

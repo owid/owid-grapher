@@ -34,7 +34,7 @@ const POINT_RADIUS = 2.75
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
 const AXIS_TITLES: Record<YScaleType, string> = {
-    log: "Training computation (FLOP) – logarithmic scale",
+    log: "Training computation (FLOP) — logarithmic scale",
     linear: "Training computation (FLOP)",
 }
 
