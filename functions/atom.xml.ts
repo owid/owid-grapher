@@ -1,75 +1,18 @@
 import * as Sentry from "@sentry/cloudflare"
 import {
     LATEST_TYPE_VALUES,
-    LatestType,
-    OwidGdocType,
-    SearchIndexName,
+    type PageChronologicalRecord,
 } from "@ourworldindata/types"
 import { getCanonicalUrl } from "@ourworldindata/components"
-import { formatTopicFacetFilters } from "@ourworldindata/utils"
 import { Env } from "./_common/env.js"
 import {
-    getAlgoliaConfig,
-    AlgoliaConfig,
-    createSearchClient,
-    getIndexName,
-} from "./api/search/algoliaClient.js"
+    loadLatestFeed,
+    parseLatestTypes,
+    parseTopics,
+    queryLatestFeed,
+} from "./_common/latestFeed.js"
 
 const HITS_PER_FEED = 50
-
-const FEED_ATTRIBUTES = [
-    "title",
-    "slug",
-    "type",
-    "excerpt",
-    "date",
-    "authors",
-    "thumbnailUrl",
-]
-
-interface FeedHit {
-    title: string
-    slug: string
-    type: string
-    excerpt?: string
-    date?: string
-    authors?: string[]
-    thumbnailUrl?: string
-}
-
-async function queryChronologicalPages(
-    config: AlgoliaConfig,
-    latestTypes: LatestType[] | undefined,
-    topicFacetFilters: (string | string[])[]
-): Promise<FeedHit[]> {
-    const indexName = getIndexName(
-        SearchIndexName.PagesChronological,
-        config.indexPrefix
-    )
-
-    const filters = latestTypes?.length
-        ? latestTypes.map((type) => `latestType:${type}`).join(" OR ")
-        : undefined
-    const facetFilters = topicFacetFilters.length
-        ? topicFacetFilters
-        : undefined
-
-    const client = createSearchClient(config)
-    const response = await client.searchForHits<FeedHit>({
-        requests: [
-            {
-                indexName,
-                query: "",
-                ...(filters && { filters }),
-                ...(facetFilters && { facetFilters }),
-                attributesToRetrieve: FEED_ATTRIBUTES,
-                hitsPerPage: HITS_PER_FEED,
-            },
-        ],
-    })
-
-    return response.results[0].hits
-}
 
 function escapeXml(str: string): string {
     return str
@@ -103,7 +46,10 @@ function makeEntryAuthors(authors: string[]): string {
         .join("")
 }
 
-function makeEntrySummary(postUrl: string, hit: FeedHit): string {
+function makeEntrySummary(
+    postUrl: string,
+    hit: PageChronologicalRecord
+): string {
     const thumbnailImg = hit.thumbnailUrl
         ? `<br/><br/><a href="${escapeXml(postUrl)}"><img src="${escapeXml(hit.thumbnailUrl)}"/></a>`
         : ""
@@ -111,10 +57,10 @@ function makeEntrySummary(postUrl: string, hit: FeedHit): string {
     return `<summary type="html"><![CDATA[${hit.excerpt ?? ""}${thumbnailImg}]]></summary>`
 }
 
-function makeEntry(hit: FeedHit, baseUrl: string): string {
+function makeEntry(hit: PageChronologicalRecord, baseUrl: string): string {
     const postUrl = getCanonicalUrl(baseUrl, {
         slug: hit.slug,
-        content: { type: hit.type as OwidGdocType },
+        content: { type: hit.type },
     })
     return `<entry>
     <title>${escapeXml(hit.title)}</title>
@@ -127,7 +73,7 @@ function makeEntry(hit: FeedHit, baseUrl: string): string {
 }
 
 function generateAtomFeed(
-    hits: FeedHit[],
+    hits: PageChronologicalRecord[],
     baseUrl: string,
     feedUrl: string,
     topics: string[]
@@ -148,26 +94,6 @@ ${entries}
 </feed>`
 }
 
-// "~" separator matches /search and /latest URL conventions
-// (see serializeSet/deserializeSet in site/search/searchUtils.tsx).
-function parseTopics(param: string | null): string[] {
-    if (!param) return []
-    return param
-        .split("~")
-        .map((t) => t.trim())
-        .filter(Boolean)
-}
-
-function parseLatestTypes(param: string | null): LatestType[] | undefined {
-    if (!param) return undefined
-    return param
-        .split("~")
-        .map((t) => t.trim())
-        .filter((t): t is LatestType =>
-            (LATEST_TYPE_VALUES as readonly string[]).includes(t)
-        )
-}
-
 export const onRequestGet: PagesFunction<Env> = async (context) => {
     const { request, env } = context
     const url = new URL(request.url)
@@ -182,27 +108,26 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     try {
         const topics = parseTopics(topicsParam)
-        const latestTypes = parseLatestTypes(typeParam)
+        const { latestTypes } = parseLatestTypes(typeParam)
 
-        if (typeParam && latestTypes?.length === 0) {
+        if (typeParam && latestTypes.length === 0) {
             return new Response(
                 `Invalid type parameter. Allowed types: ${LATEST_TYPE_VALUES.join(", ")}`,
                 { status: 400, headers: { "Content-Type": "text/plain" } }
             )
         }
 
-        const algoliaConfig = getAlgoliaConfig(env)
         const baseUrl = `${url.protocol}//${url.host}`
         const feedUrl = `${baseUrl}${url.pathname}${url.search}`
 
-        const topicFacetFilters =
-            topics.length > 0 ? formatTopicFacetFilters(new Set(topics)) : []
-
-        const hits = await queryChronologicalPages(
-            algoliaConfig,
+        // Unfiltered by type, the feed also lists topic pages
+        const { hits } = queryLatestFeed(await loadLatestFeed(env, url), {
+            topics,
             latestTypes,
-            topicFacetFilters
-        )
+            includeTopicPages: latestTypes.length === 0,
+            offset: 0,
+            length: HITS_PER_FEED,
+        })
 
         const feed = generateAtomFeed(hits, baseUrl, feedUrl, topics)
 

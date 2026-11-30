@@ -37,7 +37,7 @@
         "startPackageDocsServer": "yarn buildPackageDocsGen && cd packageDocs && uv sync && uv run zensical serve",
         "startBespokeDevServer": "tsx bespoke/server/devServer.ts",
         "startAdminDevServer": "tsx watch --ignore '**.mjs' --tsconfig tsconfig.tsx.json adminSiteServer/app.ts",
-        "startLocalCloudflareFunctions": "wrangler pages dev --port ${WRANGLER_PORT:-8788}",
+        "startLocalCloudflareFunctions": "wrangler pages dev --port ${WRANGLER_PORT:-8788} --binding ADMIN_BASE_URL=http://localhost:${ADMIN_SERVER_PORT:-3030}",
         "startViteServer": "vite dev",
         "startSiteFront": "./devTools/vite/startVite.sh",
         "startLocalBakeServer": "http-server ./localBake -p 3000",

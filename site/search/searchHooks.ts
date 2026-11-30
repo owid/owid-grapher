@@ -6,7 +6,6 @@ import {
     getNbPaginatedItemsRequested,
     CHARTS_INDEX,
     PAGES_INDEX,
-    PAGES_CHRONOLOGICAL_INDEX,
 } from "./searchUtils.js"
 import { DEFAULT_SEARCH_STATE } from "./searchState.js"
 import { useSearchContext } from "./SearchContext.js"
@@ -226,11 +225,7 @@ export function useInfiniteSearch<THit>({
 // reported as a search outage.
 function isSearchIndexQueryKey(queryKey: readonly unknown[]): boolean {
     const [indexName] = queryKey
-    return (
-        indexName === CHARTS_INDEX ||
-        indexName === PAGES_INDEX ||
-        indexName === PAGES_CHRONOLOGICAL_INDEX
-    )
+    return indexName === CHARTS_INDEX || indexName === PAGES_INDEX
 }
 
 const getServerSnapshotForSearchError = () => false

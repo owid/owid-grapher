@@ -45,7 +45,9 @@ import {
     ALL_GDOC_TYPES,
     searchParamsToMultiDimView,
     SlideTemplate,
+    LATEST_FEED_JSON_PATH,
 } from "@ourworldindata/utils"
+import { getLatestFeedRecords } from "../baker/latestFeed.js"
 import { checkShouldProfileRender } from "../db/model/Gdoc/dataCallouts.js"
 import {
     EXPLORERS_ROUTE_FOLDER,
@@ -543,6 +545,16 @@ getPlainRouteWithROTransaction(
     async (req, res, trx) => {
         const headerMenu = await db.generateTopicTagGraph(trx)
         res.send(headerMenu)
+    }
+)
+
+// What the bake writes for /api/latest; a local functions server reads it from
+// here (see loadLatestFeed in functions/_common/latestFeed.ts)
+getPlainRouteWithROTransaction(
+    mockSiteRouter,
+    LATEST_FEED_JSON_PATH,
+    async (req, res, trx) => {
+        res.send(await getLatestFeedRecords(trx))
     }
 )
 

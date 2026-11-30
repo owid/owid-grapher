@@ -6,27 +6,22 @@ The `/latest` page is a single-page app that renders a chronological feed of all
 
 The baker emits a shell page ([`site/LatestPage.tsx`](../LatestPage.tsx)) carrying only the topic tag graph; everything else mounts client-side.
 
-> **Sibling to `/search`.** `/latest` is built as a deliberate architectural parallel to the site search ([`site/search/README.md`](../search/README.md)): both are Algolia-backed SPAs mounted into a baked shell, both treat the URL as the source of truth for filter state, both colocate Algolia query construction in [`queries.ts`](../search/queries.ts), and a number of smaller pieces — the Algolia client, the topic-graph hook, URL helpers, a couple of UI primitives — come directly from search.
+> **Sibling to `/search`.** `/latest` is built as a deliberate architectural parallel to the site search ([`site/search/README.md`](../search/README.md)): both are SPAs mounted into a baked shell that fetch from a Cloudflare function under `/api`, both treat the URL as the source of truth for filter state, both keep their fetchers in [`queries.ts`](../search/queries.ts), and a number of smaller pieces — the topic-graph hook, URL helpers, a couple of UI primitives — come directly from search.
 
 ## Key Architectural Patterns
 
 ### 1. Records carry their own attachment context
 
-Gdoc components (images, article blocks, linked-author pills, …) normally render inside an `AttachmentsContext` populated server-side from DB joins (image metadata, linked charts, linked documents, linked authors). With cards rendered purely client-side from Algolia hits, an Algolia record has to carry enough of that context for the card to render with no further fetches.
+Gdoc components (images, article blocks, linked-author pills, …) normally render inside an `AttachmentsContext` populated server-side from DB joins (image metadata, linked charts, linked documents, linked authors). With cards rendered purely client-side, a feed record has to carry enough of that context for the card to render with no further fetches.
 
 The contract has two ends:
 
-- **Indexing side** (in [`baker/algolia/utils/pagesChronological.ts`](../../baker/algolia/utils/pagesChronological.ts)) decides, per content type, which linked content to load from the DB and which fields to write onto the record.
+- **Indexing side** (in [`baker/latestFeed.ts`](../../baker/latestFeed.ts)) decides, per content type, which linked content to load from the DB and which fields to write onto the record.
 - **Rendering side** (in [`makeAttachments`](./latestUtils.ts) here) reads those fields back out into the shape gdoc components expect, then wraps each card in an `AttachmentsContext.Provider`.
 
-### 2. Two indexing paths, one record shape
+### 2. The feed is baked
 
-Two callers reindex chronological gdocs into Algolia:
-
-- **Bulk reindex**, run by the baker on full deploys. Walks all published chronological gdocs, loads linked content from the DB, then builds records.
-- **Individual reindex**, triggered from the admin when a single gdoc is published or updated. The admin already populates the gdoc's linked content as part of its save flow, so it skips the DB-loading step and goes straight to building the record.
-
-Both paths converge on the same record-builder, so a record produced by either path has the same shape.
+Every deploy bakes the whole feed into `/latest.json`: every published chronological gdoc, newest first, with its linked content loaded from the DB ([`getLatestFeedRecords`](../../baker/latestFeed.ts)). [`/api/latest`](../../functions/api/latest.ts) answers from that file, so a card appears with the same deploy that bakes the page it links to, and never links to a page that doesn't exist yet. In development the admin server builds the file from the local database (see `/api/latest` in [`functions/README.md`](../../functions/README.md)).
 
 ### 3. URL is the source of truth for filter state
 
@@ -37,9 +32,9 @@ Active type and topic set are decoded from the URL on every render — there is 
 
 See [`latestState.ts`](./latestState.ts) and its tests.
 
-### 4. One batched search drives the whole UI
+### 4. One request drives the whole UI
 
-A single Algolia call ([`queryLatestPages`](../search/queries.ts)) issues three queries in one round-trip: the paginated card list, plus per-axis facet counts. Each facet-count query intentionally drops its own axis so the counts answer "what would happen if I picked a different value here?" rather than self-narrowing to the current selection. That's what disables zero-match options in the type dropdown and the topic pills without a second round-trip.
+A single request to `/api/latest` ([`queryLatestPages`](../search/queries.ts)) returns the page of cards plus per-axis counts. Each count drops its own axis so it answers "what would happen if I picked a different value here?" rather than self-narrowing to the current selection. That's what disables zero-match options in the type dropdown and the topic pills without a second request.
 
 ### 5. `latestType` is a derived field for the content-type filter
 
@@ -61,7 +56,7 @@ Every content type renders more than one way in the feed. What matters for the i
 ## Component layout
 
 ```
-LatestSearchWrapper            (Algolia LiteClient + QueryClientProvider)
+LatestSearchWrapper            (QueryClientProvider)
   └── LatestSearch             (URL state, queries, result list)
         ├── LatestTopicFacets  (topic pills + content-type dropdown)
         ├── LatestViewToggle   (Expanded / Compact; shown for supported type filters on desktop)

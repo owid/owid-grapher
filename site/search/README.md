@@ -113,7 +113,7 @@ sequenceDiagram
 
 ### Search API
 
-Each section fetches its results with a GET to `/api/search` (`SEARCH_API_URL`), the Cloudflare function in `functions/api/search`, which answers from turbopuffer (see `baker/turbopuffer/readme.md`) and caches each answer at the edge. In development that's the local functions server `make up.worktree` and `make up.full` start; with only `make up`, set `SEARCH_API_URL` to a staging site's.
+Each section fetches its results with a GET to `/api/search` (`SEARCH_API_URL`), the Cloudflare function in `functions/api/search`, which answers from turbopuffer (see `baker/turbopuffer/readme.md`) and caches each answer at the edge. In development that's the local functions server `make up.worktree` and `make up.full` start; with only `make up`, set `FUNCTIONS_BASE_URL` to a staging site's URL.
 
 - **Highlights**: chart hits carry the query's words in their subtitle (`highlights.subtitle`), article hits their best-matching sentence (`snippet`), both rendered by `SearchHighlightedText`.
 - **Facet Filtering**: countries, topics and dataset filters are sent as the same URL parameters the search page uses.
@@ -127,9 +127,7 @@ The "Topic page" cards in the Research & Writing section are not a text search o
 
 #### Empty-query caching proxy
 
-/latest's Algolia requests with empty queries are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
-
-Queries on the chronological index (which backs /latest and sorts by date) are only cached for 15 minutes, so newly published articles show up quickly.
+Algolia requests with empty queries (the all-charts block's unfiltered view) are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
 
 ### React Query Integration
 

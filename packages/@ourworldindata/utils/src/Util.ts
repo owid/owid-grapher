@@ -2352,11 +2352,10 @@ export function checkIsHomepage(
 }
 
 /**
- * Posts that should show up in the chronological algolia index
- * for dynamic RSS feeds & /latest page.
+ * Posts that go into /latest.json, for the dynamic atom feeds and /latest.
  *
- * See `isChronologicalGdocInstance` for a class-narrowing variant used by
- * the bulk indexer.
+ * See `isChronologicalGdocInstance` in baker/latestFeed.ts for a
+ * class-narrowing variant.
  */
 export function checkIsChronologicalGdoc(gdoc: {
     content: { type?: OwidGdocType }
@@ -2366,8 +2365,8 @@ export function checkIsChronologicalGdoc(gdoc: {
 
 /**
  * Posts that should show up on /latest. Subset of `checkIsChronologicalGdoc`
- * that excludes topic pages (which are indexed for the atom feed but
- * filtered out of /latest by `LATEST_BASE_FILTER`).
+ * that excludes topic pages (which are in the feed for the atom feed but
+ * not shown on /latest).
  */
 export function checkIsLatestFeedGdoc(gdoc: {
     content: { type?: OwidGdocType }
