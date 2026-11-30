@@ -14,3 +14,5 @@ export const TREND_COLORS: Record<TrendClass, string> = {
 }
 
 export const MAP_LITTLE_CHANGE_COLOR = GRAY_70
+
+export const MAX_MAP_ZOOM = 24

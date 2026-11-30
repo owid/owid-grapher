@@ -747,6 +747,7 @@ __metadata:
     d3-quadtree: "npm:^3.0.1"
     d3-random: "npm:^3.0.1"
     normalize.css: "npm:^8.0.1"
+    nuqs: "npm:^2.10.2"
     react: "npm:^19.3.0"
     react-dom: "npm:^19.3.0"
     sass: "npm:^1.105.1"

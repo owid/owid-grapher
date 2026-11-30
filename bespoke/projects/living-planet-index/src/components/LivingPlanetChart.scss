@@ -6,7 +6,16 @@
 
     .living-planet-index-chart__map {
         flex: none;
-        background: $gray-5;
+        background: $blue-5;
+
+        .world-map__sphere {
+            fill: $blue-20;
+        }
+
+        .world-map__country {
+            fill: $white;
+            stroke: $blue-20;
+        }
     }
 
     .living-planet-index-chart__table {

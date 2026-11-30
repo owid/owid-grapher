@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import cx from "clsx"
 import { QueryClientProvider } from "@tanstack/react-query"
+import { NuqsAdapter } from "nuqs/adapters/react"
 
 import { Frame } from "../../../../components/Frame/Frame.js"
 import { BespokeMetadataProvider } from "../../../../components/MetadataModal/BespokeMetadataContext.js"
@@ -35,16 +36,18 @@ export function LivingPlanetVariant(_props: {
     const isStacked = width > 0 && width < STACKING_BREAKPOINT_PX
 
     return (
-        <QueryClientProvider client={queryClient}>
-            <div
-                ref={ref}
-                className={cx("living-planet-index", {
-                    "living-planet-index--stacked": isStacked,
-                })}
-            >
-                <FetchingLivingPlanetVariant isStacked={isStacked} />
-            </div>
-        </QueryClientProvider>
+        <NuqsAdapter>
+            <QueryClientProvider client={queryClient}>
+                <div
+                    ref={ref}
+                    className={cx("living-planet-index", {
+                        "living-planet-index--stacked": isStacked,
+                    })}
+                >
+                    <FetchingLivingPlanetVariant isStacked={isStacked} />
+                </div>
+            </QueryClientProvider>
+        </NuqsAdapter>
     )
 }
 

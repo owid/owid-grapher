@@ -27,6 +27,7 @@ export const VARIANTS = [
             "World map of wildlife populations in the Living Planet Index",
         component: LivingPlanetVariant,
         defaultSize: "widest",
+        demoEmbedOptions: { urlSync: true },
     },
 ] satisfies BespokeComponentVariantsList<VariantName>
 

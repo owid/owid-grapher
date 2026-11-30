@@ -14,5 +14,8 @@
 @import "../../../components/ChartSkeleton/ChartSkeleton.scss";
 @import "../../../components/ChartError/ChartError.scss";
 
+@import "../../../components/WorldMap/WorldMap.scss";
+@import "../../../components/WorldMap/WorldMapZoomControls.scss";
+
 @import "./variants/LivingPlanetVariant.scss";
 @import "./components/LivingPlanetChart.scss";

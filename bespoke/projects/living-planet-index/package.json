@@ -29,6 +29,7 @@
         "d3-quadtree": "^3.0.1",
         "d3-random": "^3.0.1",
         "normalize.css": "^8.0.1",
+        "nuqs": "^2.10.2",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "vite-plugin-css-position": "^3.0.1"
