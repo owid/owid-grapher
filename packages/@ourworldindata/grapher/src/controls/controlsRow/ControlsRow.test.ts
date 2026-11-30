@@ -142,6 +142,7 @@ describe(ControlsRow.measureWidth, () => {
         settingsLabel: "label",
         showTableFilter: true,
         fieldWidth: "full",
+        showPromotedSetting: false,
     })
     const SIDES_GAP = 16
     const CONTROLS_GAP = 8
@@ -290,6 +291,7 @@ describe("choosing how many tabs to show", () => {
         settingsLabel: "icon",
         showTableFilter: false,
         fieldWidth: "compact",
+        showPromotedSetting: false,
     })
 
     const findLayout = (
@@ -299,7 +301,8 @@ describe("choosing how many tabs to show", () => {
         findControlsRowLayout(
             (layout) => ControlsRow.measureWidth(grapherState, layout),
             maxWidth,
-            grapherState.availableTabs.length
+            grapherState.availableTabs.length,
+            false
         )
 
     const SWEPT_WIDTHS_PX = Array.from({ length: 201 }, (_, i) => i * 5)
@@ -312,6 +315,7 @@ describe("choosing how many tabs to show", () => {
             settingsLabel: "label",
             showTableFilter: true,
             fieldWidth: "full",
+            showPromotedSetting: false,
         }
         const layout = findLayout(
             grapherState,

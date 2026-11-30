@@ -18,6 +18,7 @@ const FULL_LAYOUT: ControlsRowLayout = {
     settingsLabel: "label",
     showTableFilter: true,
     fieldWidth: "full",
+    showPromotedSetting: false,
 }
 
 const MOST_COMPACT_LAYOUT: ControlsRowLayout = {
@@ -26,19 +27,20 @@ const MOST_COMPACT_LAYOUT: ControlsRowLayout = {
     settingsLabel: "icon",
     showTableFilter: false,
     fieldWidth: "compact",
+    showPromotedSetting: false,
 }
 
 describe(findControlsRowLayout, () => {
     it("returns the full layout when everything fits", () => {
-        expect(findControlsRowLayout(() => 1000, Infinity, TAB_COUNT)).toEqual(
-            FULL_LAYOUT
-        )
+        expect(
+            findControlsRowLayout(() => 1000, Infinity, TAB_COUNT, false)
+        ).toEqual(FULL_LAYOUT)
     })
 
     it("returns a layout whose width equals the maximum", () => {
-        expect(findControlsRowLayout(() => 1000, 1000, TAB_COUNT)).toEqual(
-            FULL_LAYOUT
-        )
+        expect(
+            findControlsRowLayout(() => 1000, 1000, TAB_COUNT, false)
+        ).toEqual(FULL_LAYOUT)
     })
 
     it("returns the first layout that fits, not a narrower one", () => {
@@ -46,7 +48,8 @@ describe(findControlsRowLayout, () => {
             findControlsRowLayout(
                 (layout) => (layout.settingsLabel === "icon" ? 500 : 501),
                 500,
-                TAB_COUNT
+                TAB_COUNT,
+                false
             )
         ).toEqual({
             tabs: { labelMode: "label", visibleTabCount: 4 },
@@ -54,11 +57,12 @@ describe(findControlsRowLayout, () => {
             settingsLabel: "icon",
             showTableFilter: true,
             fieldWidth: "full",
+            showPromotedSetting: false,
         })
     })
 
     it("returns the most compact layout when nothing fits", () => {
-        expect(findControlsRowLayout(() => 1, 0, TAB_COUNT)).toEqual(
+        expect(findControlsRowLayout(() => 1, 0, TAB_COUNT, false)).toEqual(
             MOST_COMPACT_LAYOUT
         )
     })
@@ -78,6 +82,17 @@ describe(findControlsRowLayout, () => {
             "tabs.labelMode: icon, tabs.visibleTabCount: 4",
             "tabs.visibleTabCount: 3",
             "entityLabel: actionOnly",
+        ])
+    })
+
+    it("tries the promoted setting first, then compacts in the same order", () => {
+        expect(
+            listCompactionSteps(TAB_COUNT, true).map(
+                (step) => step.changedFields
+            )
+        ).toEqual([
+            "showPromotedSetting: false",
+            ...listCompactionSteps(TAB_COUNT).map((step) => step.changedFields),
         ])
     })
 
