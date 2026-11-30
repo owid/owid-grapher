@@ -242,9 +242,10 @@ function IncomeDistributionChartContent({
         [xScale, currency, timeInterval, isNarrow, tickFontSize]
     )
 
-    // The international line is always $3 a day, whatever the chart is
-    // measured in: it's named on its own line, with $3 a day and the amount in
-    // the chosen units below
+    // Either line is named on its own line, with its amount below. The
+    // international line is always $3 a day, whatever the chart is measured
+    // in, so its amount also gives the chosen units'; a custom line's is in
+    // the chosen units, e.g. "$300 per month"
     const povertyLineText = useMemo(
         (): PovertyLineText | null =>
             povertyLine === null
@@ -260,7 +261,8 @@ function IncomeDistributionChartContent({
                     }
                   : {
                         income: povertyLine,
-                        label: `Poverty line: ${formatIncome(povertyLine, currency, timeInterval, { short: true })}`,
+                        title: "Custom poverty line",
+                        label: `${formatIncome(povertyLine, currency, timeInterval, { short: true })} per ${timeIntervalNoun(timeInterval)}`,
                         hint: povertyLineHint,
                     },
         [
