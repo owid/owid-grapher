@@ -13,7 +13,7 @@ export const EntityHoverContext = createContext<
 
 /**
  * A walkthrough sentence with its emphasis: bold, italic, and the entities
- * it names in their series colour (when the chart draws them)
+ * it names, in bold and their series colour (when the chart draws them)
  */
 export function RichText({
     text,
@@ -30,12 +30,18 @@ export function RichText({
                 const color = segment.entity
                     ? entityColors?.get(segment.entity)
                     : undefined
-                if (!segment.bold && !segment.italic && !color)
+                if (!segment.bold && !segment.italic && !segment.entity)
                     return segment.text
-                const content = color ? (
+                // Every name is bold and highlights its entity when hovered;
+                // in its series colour when the chart draws it
+                const content = segment.entity ? (
                     <span
                         className="income-distribution-tutorial__entity"
-                        style={{ color: darkenColorForText(color) }}
+                        style={
+                            color
+                                ? { color: darkenColorForText(color) }
+                                : undefined
+                        }
                         onPointerEnter={(event) => {
                             if (event.pointerType === "mouse")
                                 onHoverEntity?.(segment.entity ?? null)

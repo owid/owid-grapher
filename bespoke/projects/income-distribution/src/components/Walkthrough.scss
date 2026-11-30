@@ -355,3 +355,15 @@
         0 0 6px $white,
         0 0 6px $white;
 }
+
+// A country, region or World named in a slide's text (RichText.tsx): bold,
+// and hovering it highlights it on the chart
+.income-distribution-tutorial__entity {
+    font-weight: 700;
+}
+
+// Annotations over the plot let the pointer through to the chart, all but
+// the names in them
+.income-distribution-chart__annotation .income-distribution-tutorial__entity {
+    pointer-events: auto;
+}
