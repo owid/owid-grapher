@@ -9,7 +9,7 @@ import {
 } from "./Util"
 import * as Sentry from "@sentry/browser"
 
-// Identity and publishing keys. These are never inherited from a parent
+// Identity keys. These are never inherited from a parent
 // layer, so a child config always carries its own — they're kept in a patch
 // even when they happen to match the parent stack. Every other field,
 // `dimensions` included, is an ordinary inherited property: it survives in the
@@ -19,7 +19,6 @@ export const KEYS_EXCLUDED_FROM_INHERITANCE = [
     "id",
     "slug",
     "version",
-    "isPublished",
 ] as const satisfies readonly (keyof GrapherInterface)[]
 
 export function mergeGrapherConfigs(

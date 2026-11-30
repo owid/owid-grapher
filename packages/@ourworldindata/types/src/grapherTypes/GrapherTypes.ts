@@ -704,7 +704,6 @@ export interface GrapherInterface extends SortConfig {
     variantName?: string
     originUrl?: string
     license?: LicenseOption
-    isPublished?: boolean
     baseColorScheme?: ColorSchemeName
     invertColorScheme?: boolean
     hideConnectedScatterLines?: boolean // Hides lines between points when timeline spans multiple years. Requested by core-econ for certain charts
@@ -854,7 +853,6 @@ export const grapherKeysToSerialize = [
     "variantName",
     "originUrl",
     "license",
-    "isPublished",
     "baseColorScheme",
     "invertColorScheme",
     "hideConnectedScatterLines",

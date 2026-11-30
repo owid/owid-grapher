@@ -27,7 +27,6 @@ fields:
           - subtitle
           - chartTypes: array of string enums with valid values: ScatterPlot, StackedArea, DiscreteBar, StackedDiscreteBar, SlopeChart, StackedBar, Marimekko. Indicates which of these chart tabs are enabled for the chart.
           - hasMapTab: Whether the map tab is enabled
-          - isPublished: whether the chart is published, if it is a standalone chart (i.e. a chart referenced from the charts table)
   createdAt:
     description: Timestamp when the revision was created
   updatedAt:

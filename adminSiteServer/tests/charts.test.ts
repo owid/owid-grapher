@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest"
 import { getAdminTestEnv } from "./testEnv.js"
 import {
     ChartConfigsTableName,
+    ChartRevisionsTableName,
     ChartsTableName,
     MultiDimDataPagesTableName,
     MultiDimXChartConfigsTableName,
@@ -95,7 +96,6 @@ describe("Charts API", { timeout: 15000 }, () => {
             ...testChartConfig,
             id: chartId,
             version: 1,
-            isPublished: false,
         })
 
         const patchConfig = await env.fetchJson(
@@ -372,7 +372,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
         const expectedMergedViewConfigUpdated = {
             ...expectedMergedViewConfig,
             subtitle: "Newly updated subtitle",
-            isPublished: false,
         }
         const fullViewConfig1Updated = await env
             .testKnex(ChartConfigsTableName)
@@ -442,7 +441,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
         expect(fullConfig).toEqual({
             $schema: latestGrapherConfigSchema,
             id: chartId,
-            isPublished: false,
             version: 1,
             slug: "test-chart",
             title: "Test chart",
@@ -462,7 +460,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: 1,
-            isPublished: false,
             slug: "test-chart",
             title: "Test chart",
             chartTypes: ["Marimekko"],
@@ -492,7 +489,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: 1,
-            isPublished: false,
             dimensions: [{ property: "y", variableId: 1 }],
             selectedEntityNames: [],
             slug: "test-chart",
@@ -508,7 +504,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: 1,
-            isPublished: false,
             slug: "test-chart",
             title: "Test chart",
             chartTypes: ["Marimekko"],
@@ -1420,7 +1415,7 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
         const fullConfig = await env.fetchJson(
             `/charts/${response.chartId}.config.json`
         )
-        expect(fullConfig.isPublished).toBe(false)
+        expect(fullConfig).not.toHaveProperty("isPublished")
         expect(fullConfig.slug).toBeUndefined()
     })
 
@@ -1444,7 +1439,7 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
         const fullConfig = await env.fetchJson(
             `/charts/${response.chartId}.config.json`
         )
-        expect(fullConfig.isPublished).toBe(false)
+        expect(fullConfig).not.toHaveProperty("isPublished")
         expect(fullConfig.slug).toBe("unique-draft-slug")
     })
 
@@ -1874,7 +1869,6 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: patchConfig.version,
-            isPublished: false,
             slug: "etl-authored-chart",
         })
 
@@ -1883,7 +1877,6 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
         expect(fullConfig).toMatchObject({
             slug: "etl-authored-chart",
             title: "Title from the ETL config",
-            isPublished: false,
         })
         expect(fullConfig.dimensions).toEqual([{ variableId, property: "y" }])
 
@@ -2102,6 +2095,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
     it("publishes a draft with a slug", async () => {
         const chartId = await createDraft("publish-me")
+        const revisionCountBefore = await env.getCount(ChartRevisionsTableName)
 
         const response = await env.request({
             method: "PATCH",
@@ -2111,12 +2105,15 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response).toEqual({ success: true })
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
-        expect(fullConfig.isPublished).toBe(true)
+        expect(fullConfig).not.toHaveProperty("isPublished")
         const patchConfig = await env.fetchJson(
             `/charts/${chartId}.patchConfig.json`
         )
-        expect(patchConfig.isPublished).toBe(true)
-        expect(fullConfig.version).toBe(2)
+        expect(patchConfig).not.toHaveProperty("isPublished")
+        expect(fullConfig.version).toBe(1)
+        expect(await env.getCount(ChartRevisionsTableName)).toBe(
+            revisionCountBefore
+        )
 
         const chartRow = await env
             .testKnex(ChartsTableName)
@@ -2143,7 +2140,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response).toEqual({ success: true })
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
-        expect(fullConfig.version).toBe(2)
+        expect(fullConfig.version).toBe(1)
     })
 
     it("unpublishes a chart and removes its slug redirects", async () => {
@@ -2166,7 +2163,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response).toEqual({ success: true })
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
-        expect(fullConfig.isPublished).toBe(false)
+        expect(fullConfig).not.toHaveProperty("isPublished")
         const chartRow = await env
             .testKnex(ChartsTableName)
             .where("id", chartId)
@@ -2222,7 +2219,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
         expect(fullConfig.version).toBe(1)
-        expect(fullConfig.isPublished).toBe(false)
+        expect(fullConfig).not.toHaveProperty("isPublished")
     })
 
     it("ignores forceDatapage in the save query string", async () => {
@@ -2258,13 +2255,16 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
     async function getStoredPublication(
         chartId: number
-    ): Promise<{ column: boolean; configKey: unknown }> {
+    ): Promise<{ column: boolean; hasConfigKey: boolean }> {
         const row = await env
             .testKnex(ChartsTableName)
             .where("id", chartId)
             .first()
         const config = await env.fetchJson(`/charts/${chartId}.config.json`)
-        return { column: Boolean(row.published), configKey: config.isPublished }
+        return {
+            column: Boolean(row.published),
+            hasConfigKey: "isPublished" in config,
+        }
     }
 
     it("keeps a draft a draft when a PUT sets isPublished", async () => {
@@ -2282,7 +2282,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response.success).toBe(true)
         expect(await getStoredPublication(chartId)).toEqual({
             column: false,
-            configKey: false,
+            hasConfigKey: false,
         })
     })
 
@@ -2303,7 +2303,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response.success).toBe(true)
         expect(await getStoredPublication(chartId)).toEqual({
             column: true,
-            configKey: true,
+            hasConfigKey: false,
         })
     })
 
@@ -2320,14 +2320,13 @@ describe("Chart publishing", { timeout: 15000 }, () => {
             path: `/charts/${chartId}`,
             body: JSON.stringify({
                 ...draftConfig("put-ignores-false"),
-                isPublished: false,
             }),
         })
 
         expect(response.success).toBe(true)
         expect(await getStoredPublication(chartId)).toEqual({
             column: true,
-            configKey: true,
+            hasConfigKey: false,
         })
     })
 
@@ -2343,7 +2342,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
         expect(await getStoredPublication(created.chartId)).toEqual({
             column: false,
-            configKey: false,
+            hasConfigKey: false,
         })
     })
 

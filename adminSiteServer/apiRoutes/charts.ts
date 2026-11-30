@@ -527,15 +527,11 @@ const saveGrapherConfig = async (
         user,
         newConfig,
         existingConfig,
-        wasPublished,
         published,
         shouldInherit,
         chartConfigId: providedChartConfigId,
     }: Omit<SaveGrapherParams, "existingChart"> & {
         existingConfig?: GrapherInterface
-        /** Whether the chart is published before this save */
-        wasPublished: boolean
-        /** Whether the chart is published after this save */
         published: boolean
     }
 ): Promise<{
@@ -544,18 +540,13 @@ const saveGrapherConfig = async (
     fullConfig: GrapherInterface
 }> => {
     newConfig = ingestGrapherConfig(newConfig)
-    newConfig.isPublished = published
 
     // Validate slug if:
     // 1. Publishing - slug is required
     // 2. Draft with non-empty slug - prevent duplicates (empty slugs are allowed for drafts)
     if (published) {
         await validateNewGrapherSlug(knex, newConfig.slug, existingConfig?.id)
-        if (
-            existingConfig &&
-            wasPublished &&
-            existingConfig.slug !== newConfig.slug
-        ) {
+        if (existingConfig && existingConfig.slug !== newConfig.slug) {
             // Changing slug of an existing chart, delete any old redirect and create new one
             await db.knexRaw(
                 knex,
@@ -654,11 +645,22 @@ async function finishPublishingChart(
     slug: string | undefined,
     user: DbPlainUser
 ): Promise<void> {
+    const chart = await db.knexRawFirst<Pick<DbPlainChart, "configId">>(
+        knex,
+        `SELECT configId FROM charts WHERE id = ?`,
+        [chartId]
+    )
+    if (!chart) throw new JsonError(`No chart found for id ${chartId}`, 404)
+
     await db.knexRaw(
         knex,
         `UPDATE charts SET publishedAt=?, publishedByUserId=?, published = TRUE WHERE id = ? `,
         [new Date(), user.id, chartId]
     )
+    await retrieveChartConfigFromDbAndSaveToR2(knex, chart.configId, {
+        directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
+        filename: `${slug}.json`,
+    })
     enqueueDeployChange(user, `Publishing chart ${slug}`)
 }
 
@@ -693,7 +695,6 @@ export const saveGrapher = async (
         ...rest,
         user,
         existingConfig: existingChart?.config,
-        wasPublished: published,
         published,
     })
 
@@ -710,17 +711,12 @@ export async function setChartPublished(
     published: boolean,
     user: DbPlainUser
 ): Promise<void> {
-    const patchConfig = await expectPatchConfigByChartId(knex, chartId)
-    await saveGrapherConfig(knex, {
-        user,
-        newConfig: patchConfig,
-        existingConfig: chart,
-        wasPublished: !published,
-        published,
-    })
-
-    if (published) await finishPublishingChart(knex, chartId, chart.slug, user)
-    else await finishUnpublishingChart(knex, chartId, chart.slug, user)
+    if (!published) {
+        await finishUnpublishingChart(knex, chartId, chart.slug, user)
+        return
+    }
+    await validateNewGrapherSlug(knex, chart.slug, chartId)
+    await finishPublishingChart(knex, chartId, chart.slug, user)
 }
 
 async function setChartForceDatapage(

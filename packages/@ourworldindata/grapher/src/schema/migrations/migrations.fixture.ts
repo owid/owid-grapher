@@ -323,6 +323,20 @@ export const MIGRATION_FIXTURES: {
             logo: "owid",
         },
     },
+    {
+        name: "drops isPublished",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.012.json",
+            isPublished: true,
+            title: "A title",
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            title: "A title",
+        },
+    },
 ]
 
 /**
@@ -543,6 +557,21 @@ export const PATCH_STACK_FIXTURES: {
                 $schema:
                     "https://files.ourworldindata.org/schemas/grapher-schema.011.json",
                 logo: "gv+owid",
+            },
+        ],
+    },
+    {
+        name: "a child overriding a parent's isPublished",
+        patches: [
+            {
+                $schema:
+                    "https://files.ourworldindata.org/schemas/grapher-schema.012.json",
+                isPublished: true,
+            },
+            {
+                $schema:
+                    "https://files.ourworldindata.org/schemas/grapher-schema.012.json",
+                isPublished: false,
             },
         ],
     },

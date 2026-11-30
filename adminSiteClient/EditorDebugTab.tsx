@@ -63,7 +63,6 @@ export class EditorDebugTab extends Component<{
         delete patchConfig.id
         delete patchConfig.dimensions
         delete patchConfig.version
-        delete patchConfig.isPublished
         const chartConfigAsYaml = YAML.stringify(patchConfig)
         void copyToClipboard(chartConfigAsYaml)
         notification["success"]({

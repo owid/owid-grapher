@@ -127,6 +127,10 @@ const migrateFrom011To012 = (config: MigratableConfig): void => {
     if (config.logo === "gv+owid") config.logo = "owid"
 }
 
+const migrateFrom012To013 = (config: MigratableConfig): void => {
+    delete config.isPublished
+}
+
 const MIGRATION_STEPS: Record<OutdatedSchemaVersion, MigrationStep> = {
     "001": migrateFrom001To002,
     "002": migrateFrom002To003,
@@ -139,6 +143,7 @@ const MIGRATION_STEPS: Record<OutdatedSchemaVersion, MigrationStep> = {
     "009": migrateFrom009To010,
     "010": migrateFrom010To011,
     "011": migrateFrom011To012,
+    "012": migrateFrom012To013,
 }
 
 /** Applies the step for `version`, restamps `$schema` and returns the new version */

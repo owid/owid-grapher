@@ -40,7 +40,6 @@ export const NARRATIVE_CHART_PROPS_TO_PERSIST: (keyof GrapherInterface)[] = [
 
 export const NARRATIVE_CHART_PROPS_TO_OMIT: (keyof GrapherInterface)[] = [
     "id",
-    "isPublished",
     "slug",
     "version",
 ]
