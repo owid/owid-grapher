@@ -2,7 +2,7 @@ import * as React from "react"
 import { action, computed, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import { ScaleType } from "@ourworldindata/types"
-import { Bounds, Tippy } from "@ourworldindata/utils"
+import { Bounds } from "@ourworldindata/utils"
 import { DualLabeledSwitch, LabeledSwitch } from "@ourworldindata/components"
 import { AxisConfig } from "../../axis/AxisConfig"
 import { SettingsMenuManager } from "../SettingsMenu"
@@ -21,6 +21,7 @@ const LABELED_SWITCH_INFO_ICON_WIDTH_PX =
 const DUAL_SWITCH_FONT_SIZE_PX = 12
 const DUAL_SWITCH_GAP_PX = 8
 const DUAL_SWITCH_TRACK_WIDTH_PX = 29
+const DUAL_SWITCH_INFO_ICON_WIDTH_PX = 13 + 2 * 0.333 * DUAL_SWITCH_FONT_SIZE_PX
 
 type PromotedSettingSpec =
     | { kind: "toggle"; toggle: ToggleSetting }
@@ -63,7 +64,8 @@ export class PromotedSetting extends React.Component<PromotedSettingProps> {
             DUAL_SWITCH_GAP_PX +
             DUAL_SWITCH_TRACK_WIDTH_PX +
             DUAL_SWITCH_GAP_PX +
-            Bounds.forText(spec.rightLabel, { fontSize }).width
+            Bounds.forText(spec.rightLabel, { fontSize }).width +
+            DUAL_SWITCH_INFO_ICON_WIDTH_PX
         )
     }
 
@@ -96,25 +98,16 @@ export class PromotedSetting extends React.Component<PromotedSettingProps> {
             )
         }
         return (
-            <Tippy
-                content={spec.scale.description}
-                theme="grapher-explanation"
-                placement="bottom"
-                arrow={false}
-                offset={[0, 4]}
-                trigger="mouseenter"
-                touch={false}
-            >
-                <div className="promoted-setting">
-                    <DualLabeledSwitch
-                        leftLabel={spec.leftLabel}
-                        rightLabel={spec.rightLabel}
-                        value={spec.scale.scaleType === ScaleType.log}
-                        onChange={this.onChangeScale}
-                        tracking={spec.scale.tracking}
-                    />
-                </div>
-            </Tippy>
+            <div className="promoted-setting">
+                <DualLabeledSwitch
+                    leftLabel={spec.leftLabel}
+                    rightLabel={spec.rightLabel}
+                    value={spec.scale.scaleType === ScaleType.log}
+                    onChange={this.onChangeScale}
+                    tooltip={spec.scale.description}
+                    tracking={spec.scale.tracking}
+                />
+            </div>
         )
     }
 }

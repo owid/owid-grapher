@@ -61,4 +61,20 @@
     input:focus-visible + .dual-labeled-switch__track {
         outline: 2px solid $controls-color;
     }
+
+    .dual-labeled-switch__tooltip-trigger {
+        display: flex;
+        // Cancels the flex gap so the icon hugs the label, like LabeledSwitch's
+        margin-left: -8px;
+        background: none;
+        border: none;
+        padding: 0;
+        cursor: default;
+        color: $gray-60;
+
+        svg {
+            height: 13px;
+            padding: 0 0.333em;
+        }
+    }
 }

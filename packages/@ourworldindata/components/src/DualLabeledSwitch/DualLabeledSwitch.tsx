@@ -1,11 +1,20 @@
 import * as React from "react"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faInfoCircle } from "@fortawesome/free-solid-svg-icons"
 import cx from "clsx"
+import {
+    Button,
+    OverlayArrow,
+    Tooltip,
+    TooltipTrigger,
+} from "react-aria-components"
 
 interface DualLabeledSwitchProps {
     leftLabel: string
     rightLabel: string
     value: boolean
     onChange: (value: boolean) => void
+    tooltip?: string
     tracking?: string
     className?: string
 }
@@ -15,6 +24,7 @@ export const DualLabeledSwitch = ({
     rightLabel,
     value,
     onChange,
+    tooltip,
     tracking,
     className,
 }: DualLabeledSwitchProps): React.ReactElement => {
@@ -54,6 +64,28 @@ export const DualLabeledSwitch = ({
             >
                 {rightLabel}
             </span>
+            {tooltip && (
+                <TooltipTrigger delay={0}>
+                    <Button
+                        className="dual-labeled-switch__tooltip-trigger"
+                        aria-label="More information about this setting"
+                    >
+                        <FontAwesomeIcon icon={faInfoCircle} />
+                    </Button>
+                    <Tooltip
+                        className="react-aria-tooltip"
+                        placement="top"
+                        offset={8}
+                    >
+                        <OverlayArrow className="react-aria-tooltip__overlay-arrow">
+                            <svg width={8} height={8} viewBox="0 0 8 8">
+                                <path d="M0 0 L4 4 L8 0" />
+                            </svg>
+                        </OverlayArrow>
+                        {tooltip}
+                    </Tooltip>
+                </TooltipTrigger>
+            )}
         </div>
     )
 }

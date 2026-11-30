@@ -116,28 +116,22 @@ describe(PromotedSetting, () => {
     )
 
     it.each([
-        ["relative", true],
-        ["zoom", true],
-        ["noDataArea", true],
-        ["facetYDomain", true],
-        ["yScale", false],
-        ["xScale", false],
-    ] as const)(
-        "%s shows an info icon: %s",
-        (settingId, shouldShowInfoIcon) => {
-            render(
-                <PromotedSetting
-                    manager={makeLineChart()}
-                    settingId={settingId}
-                />
-            )
-            expect(
-                screen.queryByRole("button", {
-                    name: "More information about this setting",
-                }) !== null
-            ).toBe(shouldShowInfoIcon)
-        }
-    )
+        "relative",
+        "zoom",
+        "noDataArea",
+        "facetYDomain",
+        "yScale",
+        "xScale",
+    ] as const)("%s shows an info icon", (settingId) => {
+        render(
+            <PromotedSetting manager={makeLineChart()} settingId={settingId} />
+        )
+        expect(
+            screen.getByRole("button", {
+                name: "More information about this setting",
+            })
+        ).toBeTruthy()
+    })
 
     it("measures a longer label as wider", () => {
         const scatter = LifeExpectancyGrapher({
