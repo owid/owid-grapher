@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import {
     GRAPHER_CHART_TYPES,
     GRAPHER_TAB_CONFIG_OPTIONS,
-    GRAPHER_TAB_NAMES,
     GrapherTabConfigOption,
     MapRegionName,
 } from "@ourworldindata/types"
@@ -305,10 +304,10 @@ describe("choosing how many tabs to show", () => {
 
     const SWEPT_WIDTHS_PX = Array.from({ length: 201 }, (_, i) => i * 5)
 
-    it("shows five tabs and +2 on a seven-tab chart, even with room for all seven", () => {
+    it("shows every tab of a seven-tab chart and no +N menu when they fit", () => {
         const grapherState = makeSevenTabGrapher()
         const fullLayout: ControlsRowLayout = {
-            tabs: { labelMode: "label", visibleTabCount: 5 },
+            tabs: { labelMode: "label", visibleTabCount: 7 },
             entityLabel: "full",
             settingsLabel: "label",
             showTableFilter: true,
@@ -316,7 +315,7 @@ describe("choosing how many tabs to show", () => {
         }
         const layout = findLayout(
             grapherState,
-            ControlsRow.measureWidth(grapherState, fullLayout) * 2
+            ControlsRow.measureWidth(grapherState, fullLayout)
         )
         expect(layout).toEqual(fullLayout)
         expect(
@@ -325,21 +324,7 @@ describe("choosing how many tabs to show", () => {
                 grapherState.activeTab,
                 layout.tabs.visibleTabCount
             ).hidden
-        ).toEqual([GRAPHER_TAB_NAMES.Marimekko, GRAPHER_TAB_NAMES.ScatterPlot])
-    })
-
-    it("shows every tab of a five-tab chart and no +N menu when they fit", () => {
-        const grapherState = makeFiveTabGrapher(
-            GRAPHER_TAB_CONFIG_OPTIONS.chart
-        )
-        const { tabs } = findLayout(grapherState, Infinity)
-        expect(
-            pickVisibleTabs(
-                grapherState.availableTabs,
-                grapherState.activeTab,
-                tabs.visibleTabCount
-            )
-        ).toEqual({ visible: grapherState.availableTabs, hidden: [] })
+        ).toEqual([])
     })
 
     it("shows as many tabs as fit, and drops labels only when three labelled tabs don't fit", () => {
@@ -355,7 +340,7 @@ describe("choosing how many tabs to show", () => {
                 maxWidth
             ).tabs
 
-            if (visibleTabCount < 5)
+            if (visibleTabCount < 7)
                 expect(
                     fits(
                         makeCompactLayout(labelMode, visibleTabCount + 1),
@@ -373,7 +358,7 @@ describe("choosing how many tabs to show", () => {
                 isIconModeShown = true
             }
         }
-        expect([...shownLabelledCounts].toSorted()).toEqual([3, 4, 5])
+        expect([...shownLabelledCounts].toSorted()).toEqual([3, 4, 5, 6, 7])
         expect(isIconModeShown).toBe(true)
     })
 
