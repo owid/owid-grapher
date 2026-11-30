@@ -189,16 +189,9 @@ function IncomeDistributionChartContent({
 
     const [pointer, setPointer] = useState<PointerState | null>(null)
 
-    // The world's line along the top of the stack, in World's colour, while
-    // the tooltip shows the world's figures (hovering the global view without
-    // a poverty line), or while World is hovered in the legend (with a line)
-    const showWorldLine =
-        isStacked &&
-        !ghostSeries &&
-        !outlineTotal &&
-        (povertyLine === null
-            ? pointer !== null && hoveredEntity === null
-            : hoveredEntity === WORLD_ENTITY_NAME)
+    // The world's line along the top of the stack, in World's colour (the
+    // legend's World entry), unless a walkthrough outlines the total its own way
+    const showWorldLine = isStacked && !outlineTotal
 
     // The top of the stack, for its outlines and the fill below the line
     const totalTop = isStacked

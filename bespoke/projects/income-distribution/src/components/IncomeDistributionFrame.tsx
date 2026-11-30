@@ -73,6 +73,11 @@ export interface IncomeDistributionFrameProps {
  * footer. Every variant draws its chart with this; they differ in what they
  * put around and into it.
  */
+const WORLD_LEGEND_ENTRY: LegendEntry = {
+    key: WORLD_ENTITY_NAME,
+    color: WORLD_COLOR,
+}
+
 export function IncomeDistributionFrame({
     metadata,
     yearData,
@@ -128,15 +133,16 @@ export function IncomeDistributionFrame({
         [yearData, view, selectedCountries]
     )
 
+    // The global view always draws the World line along the top of the
+    // stack (unless a walkthrough outlines it in its own colour), so it gets
+    // a legend entry; with a poverty line, every view lists World's share
+    const drawsWorldLine = view === "global" && !presentation?.outlineTotal
     const legendEntries = useMemo<LegendEntry[]>(
         () =>
-            povertyLine !== null
-                ? [
-                      ...model.legend,
-                      { key: WORLD_ENTITY_NAME, color: WORLD_COLOR },
-                  ]
+            povertyLine !== null || drawsWorldLine
+                ? [...model.legend, WORLD_LEGEND_ENTRY]
                 : model.legend,
-        [model.legend, povertyLine]
+        [model.legend, povertyLine, drawsWorldLine]
     )
 
     // Shares and counts are taken against the amount the reader sees, not
@@ -194,9 +200,13 @@ export function IncomeDistributionFrame({
 
     // The swatch legend leaves the line out of the legend altogether
     const legendPovertyLine = legend === "swatches" ? null : povertyLine
-    // The swatch legend lists the chart's own entries, without World
+    // The swatch legend lists what's drawn: World only for its line
     const shownLegendEntries =
-        legend === "swatches" ? model.legend : legendEntries
+        legend === "swatches"
+            ? drawsWorldLine
+                ? [...model.legend, WORLD_LEGEND_ENTRY]
+                : model.legend
+            : legendEntries
     const {
         showOverlayLegend,
         showInlineLegend,

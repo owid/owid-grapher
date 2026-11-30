@@ -257,7 +257,17 @@ export function IncomeDistributionLegend({
                                     )}
                                     {/* The swatch is the bar: it grows from a square to the value's length */}
                                     <span
-                                        className="income-distribution-legend__swatch"
+                                        className={cx(
+                                            "income-distribution-legend__swatch",
+                                            {
+                                                // World is drawn as a line
+                                                // along the stack's top
+                                                "income-distribution-legend__swatch--line":
+                                                    !showShares &&
+                                                    entry.key ===
+                                                        WORLD_ENTITY_NAME,
+                                            }
+                                        )}
                                         style={{
                                             backgroundColor: entry.color,
                                             width: showShares
@@ -318,7 +328,13 @@ export function IncomeDistributionLegend({
                         {...pointerHandlers(entry.key)}
                     >
                         <span
-                            className="income-distribution-legend__swatch"
+                            className={cx(
+                                "income-distribution-legend__swatch",
+                                {
+                                    "income-distribution-legend__swatch--line":
+                                        entry.key === WORLD_ENTITY_NAME,
+                                }
+                            )}
                             style={{ backgroundColor: entry.color }}
                         />
                         <span className="income-distribution-legend__label">

@@ -38,6 +38,13 @@
     border-radius: 2px;
 }
 
+// World's entry: a line, as it's drawn along the top of the stack. As wide as
+// the squares, so the labels stay aligned
+.income-distribution-legend__swatch--line {
+    height: 2px;
+    border-radius: 1px;
+}
+
 .income-distribution-legend__header {
     display: flex;
     flex-wrap: wrap;
