@@ -151,10 +151,7 @@ export const WALKTHROUGHS: Walkthrough[] = [
                 legend: "hidden",
                 emphasis: {
                     ghostSeries: true,
-                    outlineTotal: {
-                        label: "Global distribution of income",
-                        inWorldColor: true,
-                    },
+                    outlineTotal: { label: "Global distribution of income" },
                     axisEndLabels: { left: "Poorest", right: "Richest" },
                 },
             },

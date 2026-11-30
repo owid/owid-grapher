@@ -19,11 +19,10 @@ export interface ChartPresentation {
     ghostSeries?: boolean
     /**
      * Global view: outline the top of the stack, optionally labelled at its
-     * peak, in the emphasis colour or (`inWorldColor`) World's, as the World
-     * line is drawn outside the walkthroughs
+     * peak, in World's colour, drawing itself in
      */
-    outlineTotal?: { label?: string; inWorldColor?: boolean }
-    /** Global view, with a poverty line: fill the whole stack below the line */
+    outlineTotal?: { label?: string }
+    /** Global view, with a poverty line: fill the whole stack below the line, in World's colour */
     fillBelowLine?: boolean
     /** Label the regions in their bands, or the countries above their curves; default true */
     showSeriesLabels?: boolean

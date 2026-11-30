@@ -18,7 +18,6 @@ import type {
     TimeInterval,
 } from "../core/types.js"
 import {
-    EMPHASIS_COLOR,
     INTERNATIONAL_DOLLAR,
     WORLD_COLOR,
     WORLD_ENTITY_NAME,
@@ -194,9 +193,6 @@ function IncomeDistributionChartContent({
     // The world's line along the top of the stack, in World's colour (the
     // legend's World entry), unless a walkthrough outlines the total its own way
     const showWorldLine = isStacked && !outlineTotal
-    const outlineColor = outlineTotal?.inWorldColor
-        ? WORLD_COLOR
-        : EMPHASIS_COLOR
 
     // The top of the stack, for its outlines and the fill below the line
     const totalTop = isStacked
@@ -577,7 +573,7 @@ function IncomeDistributionChartContent({
                     <path
                         className="income-distribution-chart__fill-below-line"
                         d={totalPaths.area}
-                        fill={EMPHASIS_COLOR}
+                        fill={WORLD_COLOR}
                         clipPath={`url(#${clipPathId})`}
                         pointerEvents="none"
                     />
@@ -636,7 +632,7 @@ function IncomeDistributionChartContent({
                             d={totalPaths.outline}
                             durationMs={OUTLINE_DRAW_MS}
                             fill="none"
-                            stroke={outlineColor}
+                            stroke={WORLD_COLOR}
                             strokeWidth={2}
                             strokeLinejoin="round"
                         />
@@ -649,7 +645,7 @@ function IncomeDistributionChartContent({
                                     y={totalPeak.y}
                                     dy="0.71em"
                                     fontSize={isNarrow ? 13 : 14}
-                                    fill={outlineColor}
+                                    fill={WORLD_COLOR}
                                 >
                                     {outlineTotal.label}
                                 </text>
