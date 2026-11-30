@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
     layoutPovertyLineLabel,
+    makeCurveTopAt,
     POVERTY_LINE_LABEL,
 } from "./povertyLineLabel.js"
 
@@ -55,9 +56,16 @@ describe(layoutPovertyLineLabel, () => {
         expect(result.fitsRight).toBe(true)
     })
 
-    it("prefers the left with room on both sides, and takes the right when only that has room", () => {
-        expect(layout({ x: 300, preferLeft: true }).fitsRight).toBe(false)
-        expect(layout({ x: 20, preferLeft: true }).fitsRight).toBe(true)
+    it("with room on both sides, takes the side where it covers less of the curve", () => {
+        // A peak right of the line reaches up to the label; left of it, nothing
+        const peakOnRight = (x: number): number => (x > 300 ? 0 : Infinity)
+        const peakOnLeft = (x: number): number => (x < 300 ? 0 : Infinity)
+        expect(layout({ x: 300, curveTopAt: peakOnRight }).fitsRight).toBe(
+            false
+        )
+        expect(layout({ x: 300, curveTopAt: peakOnLeft }).fitsRight).toBe(true)
+        // Only the right has room, so it goes there whatever it covers
+        expect(layout({ x: 20, curveTopAt: peakOnRight }).fitsRight).toBe(true)
     })
 
     it("leaves room for the × after the first line", () => {
@@ -77,5 +85,20 @@ describe(layoutPovertyLineLabel, () => {
         expect(titled.box.bottom - plain.box.bottom).toBe(lineHeight)
         expect(hinted.box.bottom - plain.box.bottom).toBe(lineHeight)
         expect(plain.box.top).toBe(10 - clearSize / 2)
+    })
+})
+
+describe(makeCurveTopAt, () => {
+    const curveTopAt = makeCurveTopAt([0, 10, 20], [100, 50, 100])
+
+    it("interpolates between the points", () => {
+        expect(curveTopAt(10)).toBe(50)
+        expect(curveTopAt(5)).toBe(75)
+        expect(curveTopAt(0)).toBe(100)
+    })
+
+    it("has nothing drawn outside them", () => {
+        expect(curveTopAt(-1)).toBe(Infinity)
+        expect(curveTopAt(21)).toBe(Infinity)
     })
 })

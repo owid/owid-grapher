@@ -38,6 +38,7 @@ import {
     makeYScale,
     plotRect,
 } from "../core/chartGeometry.js"
+import { makeCurveTopAt } from "../core/povertyLineLabel.js"
 import type { ChartPresentation } from "../core/presentation.js"
 import { IncomeDistributionTooltip } from "./IncomeDistributionTooltip.js"
 import {
@@ -322,6 +323,20 @@ function IncomeDistributionChartContent({
         onDragStart: hidePointer,
     })
 
+    // The top of what's drawn, for the poverty line's label to cover as
+    // little of as it can: the stack's top, or the highest country's curve
+    const curveTopAt = useMemo(() => {
+        const tops = isStacked
+            ? (model.series[model.series.length - 1]?.y1 ?? [])
+            : incomes.map((_, i) =>
+                  Math.max(0, ...model.series.map((s) => s.y1[i]))
+              )
+        return makeCurveTopAt(
+            incomes.map((income) => xScale(income)),
+            tops.map((y) => yScale(y))
+        )
+    }, [isStacked, model.series, incomes, xScale, yScale])
+
     const { regionLabels, countryLabels, countryLabelFontSize } =
         useChartLabels({
             model,
@@ -336,6 +351,7 @@ function IncomeDistributionChartContent({
             hasClearButton: onClearPovertyLine !== undefined,
             obstacles,
             legendBox,
+            curveTopAt,
         })
 
     const seriesColors = useMemo(
@@ -709,6 +725,7 @@ function IncomeDistributionChartContent({
                         handlers={lineHandlers}
                         onClear={clearPovertyLine}
                         onClearHintChange={setClearHintAt}
+                        curveTopAt={curveTopAt}
                     />
                 )}
 

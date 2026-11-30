@@ -60,6 +60,7 @@ export function useChartLabels({
     hasClearButton,
     obstacles,
     legendBox,
+    curveTopAt,
 }: {
     model: IncomeDistributionChartModel
     xScale: ScaleLogarithmic<number, number>
@@ -76,6 +77,8 @@ export function useChartLabels({
     hasClearButton: boolean
     obstacles: LabelBox[] | undefined
     legendBox: LabelBox | undefined
+    /** What's drawn, which the poverty line's label covers as little as it can */
+    curveTopAt: (x: number) => number
 }): {
     regionLabels: RegionLabel[]
     countryLabels: CurveLabelLayout | undefined
@@ -133,7 +136,7 @@ export function useChartLabels({
             label: lineForLabels.label,
             hint: lineForLabels.hint,
             hasClear: hasClearButton,
-            preferLeft: lineForLabels.title !== undefined,
+            curveTopAt,
             obstacles,
         })
         const m = POVERTY_LINE_LABEL_MARGIN
@@ -144,6 +147,7 @@ export function useChartLabels({
             bottom: box.bottom + m,
         }
     }, [
+        curveTopAt,
         isStacked,
         lineForLabels,
         xScale,

@@ -27,11 +27,10 @@ export interface PovertyLineLabelLayout {
  * Lays out the label at the top of the poverty line: the ball at (`x`,
  * `ballY`), then the bold first line (`title`, or `label` without one), the ×
  * when there is one, `label` below a title, and a lighter `hint` below that.
- * It goes right of the ball, or left of it when it would overflow `width` or
- * run into an obstacle; with `preferLeft`, left of the ball whenever it fits
- * there (the international line sits by the global peak, which its two-line
- * label would cover on the right). Shared by the line's drawing and the curve labels
- * that keep clear of it.
+ * It goes on the side with room: not overflowing `width` nor running into an
+ * obstacle. With room on both, it takes the side where it covers less of
+ * what's drawn (`curveTopAt`), else the right. Shared by the line's drawing
+ * and the curve labels that keep clear of it.
  */
 export function layoutPovertyLineLabel({
     x,
@@ -41,7 +40,7 @@ export function layoutPovertyLineLabel({
     label,
     hint,
     hasClear,
-    preferLeft = false,
+    curveTopAt,
     obstacles = [],
 }: {
     x: number
@@ -51,7 +50,11 @@ export function layoutPovertyLineLabel({
     label: string
     hint?: string
     hasClear: boolean
-    preferLeft?: boolean
+    /**
+     * The top of what's drawn at a pixel x, as a pixel y (the stack's top, or
+     * the highest curve): the label goes where it covers less of it
+     */
+    curveTopAt?: (x: number) => number
     obstacles?: LabelBox[]
 }): PovertyLineLabelLayout {
     const { fontSize, ballRadius, gap, clearSize, lineHeight } =
@@ -90,7 +93,11 @@ export function layoutPovertyLineLabel({
         )
     const roomRight = rightEnd <= width && isClear(rightStart, rightEnd)
     const roomLeft = leftStart >= 0 && isClear(leftStart, leftEnd)
-    const fitsRight = preferLeft ? !roomLeft && roomRight : roomRight
+    const fitsRight =
+        roomRight && roomLeft && curveTopAt
+            ? areaUnder(curveTopAt, rightStart, rightEnd, top, bottom) <=
+              areaUnder(curveTopAt, leftStart, leftEnd, top, bottom)
+            : roomRight
 
     const textX = fitsRight ? rightStart : x - ballRadius - gap - clearSpace
     const clearX = fitsRight
@@ -105,5 +112,44 @@ export function layoutPovertyLineLabel({
         clearX,
         clearCenterX: clearX + clearSize / 2,
         box,
+    }
+}
+
+/** Pixel step at which the label's overlap with the curve is sampled */
+const OVERLAP_STEP = 2
+
+/**
+ * How much of the box from `start` to `end` (and `top` to `bottom`)
+ * lies under the curve, in px², sampled every few px
+ */
+function areaUnder(
+    curveTopAt: (x: number) => number,
+    start: number,
+    end: number,
+    top: number,
+    bottom: number
+): number {
+    let area = 0
+    for (let x = start; x < end; x += OVERLAP_STEP) {
+        const covered = bottom - Math.max(curveTopAt(x), top)
+        if (covered > 0) area += covered * OVERLAP_STEP
+    }
+    return area
+}
+
+/**
+ * The top of what's drawn at any pixel x, linearly interpolated between the
+ * points (`xs` ascending); below the plot (`Infinity`) outside them
+ */
+export function makeCurveTopAt(
+    xs: readonly number[],
+    ys: readonly number[]
+): (x: number) => number {
+    return (x) => {
+        const i = xs.findIndex((px) => px >= x)
+        if (i < 0) return Infinity
+        if (i === 0) return xs[0] === x ? ys[0] : Infinity
+        const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+        return ys[i - 1] + t * (ys[i] - ys[i - 1])
     }
 }

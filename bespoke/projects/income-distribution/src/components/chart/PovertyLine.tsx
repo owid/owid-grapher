@@ -214,7 +214,10 @@ export function PovertyLine({
     handlers,
     onClear,
     onClearHintChange,
+    curveTopAt,
 }: {
+    /** What's drawn, which the label covers as little as it can */
+    curveTopAt?: (x: number) => number
     x: number
     plotTop: number
     plotBottom: number
@@ -251,8 +254,7 @@ export function PovertyLine({
         label,
         hint,
         hasClear: !!onClear,
-        // The international line's two-line label goes left when it fits
-        preferLeft: title !== undefined,
+        curveTopAt,
         obstacles,
     })
     const clearHintPosition = { x: clearCenterX, y: ballY + clearSize / 2 + 4 }
