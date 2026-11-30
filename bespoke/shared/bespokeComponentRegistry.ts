@@ -38,6 +38,15 @@ export const BESPOKE_COMPONENT_REGISTRY: Record<
         scriptUrl: "/income-distribution/index.js",
         dataUrl: "poverty_inequality/latest/income_distribution",
         metadataFilename: "income-distribution.metadata.json",
+        variants: {
+            // The walkthroughs' rail takes the first two of the component's
+            // twelve columns down to 960px viewports and is gone below
+            // (TutorialVariant.tsx), so the chart spans columns 4–13, then 2–13
+            tutorial: {
+                metadataBoxColumns:
+                    "col-start-4 span-cols-10 col-md-start-2 span-md-cols-12",
+            },
+        },
     },
     migration: {
         scriptUrl: "/migration/index.js",

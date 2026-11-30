@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import type { BespokeVariantProps } from "owid-bespoke-types"
 
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
+import { useMediaQuery } from "../../../../hooks/useMediaQuery.js"
 
 import type { IncomeDistributionConfig } from "../index.js"
 import { NARROW_BREAKPOINT } from "../core/constants.js"
@@ -25,8 +26,19 @@ import {
 import { SlideFrame } from "../components/SlideFrame.js"
 import { useWalkthroughNavigation } from "../components/walkthroughInteractions.js"
 
-/** From this container width on, the walkthroughs sit in a rail left of the chart */
-const RAIL_BREAKPOINT = 900
+/**
+ * Above the site's md breakpoint ($md, 960px), the walkthroughs sit in a rail
+ * left of the chart, as the page's grid switches its layout there too (the
+ * "About this data" box below follows the chart's columns, see
+ * bespokeComponentRegistry.ts)
+ */
+const SITE_MD_OR_SMALLER = "(max-width: 960px)"
+/**
+ * ...as long as the component is that wide: it is when it spans the page's
+ * twelve columns (from ~900px, less a classic scrollbar), not when it's
+ * placed narrower (eight columns are at most 845px)
+ */
+const RAIL_MIN_WIDTH = 880
 /** The site's grid gap, also the gap after the rail (TutorialVariant.scss) */
 const RAIL_GAP = 24
 
@@ -54,7 +66,8 @@ function CaptionedTutorialVariant(
 ): React.ReactElement {
     const { config, state, metadata, yearData } = props
     const { width, node, ref } = useContainerWidth()
-    const hasRail = width >= RAIL_BREAKPOINT
+    const isSiteMdOrSmaller = useMediaQuery(SITE_MD_OR_SMALLER)
+    const hasRail = !isSiteMdOrSmaller && width >= RAIL_MIN_WIDTH
     const columnWidth = hasRail ? width - railWidth(width) - RAIL_GAP : width
     const isNarrow = width > 0 && columnWidth < NARROW_BREAKPOINT
     const { chartState: readerState, setters } = state
