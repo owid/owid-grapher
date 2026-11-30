@@ -224,6 +224,8 @@ export function DataPageContent({
             }
             managerRef.current.analyticsContext = analyticsContext
             managerRef.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${grapherConfigUuid}`
+            if (slug)
+                managerRef.current.baseUrl = `${BAKED_GRAPHER_URL}/${slug}`
 
             void Promise.all([variableMetadataPromise, grapherConfigPromise])
                 .then(async ([variableMetadata, grapherConfig]) => {
