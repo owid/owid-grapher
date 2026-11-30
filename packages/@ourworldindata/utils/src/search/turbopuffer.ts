@@ -80,6 +80,7 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         "queryParams",
         "title",
         "subtitle",
+        "source",
         "variantName",
         "containerTitle",
         "availableEntities",
