@@ -79,6 +79,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     /** Base URL that chart page links are derived from: published charts link
      *  to `<bakedGrapherURL>/<slug>`. Defaults to `"/grapher"`. */
     bakedGrapherURL?: string
+    /** Whether the chart is published */
+    isPublished?: boolean
     /** The URL of the chart's own page, which the title and the "Explore the
      *  data" button link to and the share menu shares. Overrides the URL
      *  derived from `bakedGrapherURL` and `slug`. `null` means the chart has

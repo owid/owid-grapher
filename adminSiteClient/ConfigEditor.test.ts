@@ -205,7 +205,7 @@ describe(ConfigEditor, () => {
                 runInAction(() => {
                     ed.grapherState.version = 7
                 })
-                return { ...config, isPublished: true, slug: "published" }
+                return { ...config, slug: "published" }
             },
         })
         runInAction(() => {
@@ -214,7 +214,6 @@ describe(ConfigEditor, () => {
 
         await editor.saveGrapher()
 
-        expect(editor.grapherState.isPublished).toBe(true)
         expect(editor.grapherState.slug).toBe("published")
         expect(editor.grapherState.version).toBe(7)
         expect(editor.isModified).toBe(false)
@@ -379,34 +378,25 @@ describe("ConfigEditor reloadGrapherData", () => {
 
 describe("publication state", () => {
     it.each([true, false])(
-        "is not a modification when the stored patch says isPublished: %s",
+        "gives the live grapher the host's isPublished: %s",
         (isPublished) => {
             const patchConfig: GrapherInterface = {
                 $schema: latestGrapherConfigSchema,
                 title: "Original title",
-                isPublished,
             }
             const editor = makeEditor({ patchConfig, isPublished })
             editor.markAsSaved(patchConfig)
 
             expect(editor.grapherState.isPublished).toBe(isPublished)
-            expect(editor.patchConfig.isPublished).toBe(isPublished)
+            expect(editor.patchConfig).not.toHaveProperty("isPublished")
             expect(editor.isModified).toBe(false)
         }
     )
 
-    it("overrides the config's own isPublished", () => {
+    it("leaves the live grapher's isPublished unset when the host gives none", () => {
         const editor = makeEditor({
-            patchConfig: { title: "Original title", isPublished: false },
-            isPublished: true,
+            patchConfig: { title: "Original title" },
         })
-        expect(editor.grapherState.isPublished).toBe(true)
-    })
-
-    it("keeps the config's isPublished when the host gives none", () => {
-        const editor = makeEditor({
-            patchConfig: { title: "Original title", isPublished: true },
-        })
-        expect(editor.grapherState.isPublished).toBe(true)
+        expect(editor.grapherState.isPublished).toBeUndefined()
     })
 })

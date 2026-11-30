@@ -48,7 +48,6 @@ describe(getOverriddenFields, () => {
                 id: 1,
                 slug: "life-expectancy",
                 version: 3,
-                isPublished: true,
                 subtitle: "Changed in the admin",
             })
         ).toEqual(["subtitle"])

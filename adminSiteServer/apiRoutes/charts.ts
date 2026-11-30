@@ -515,11 +515,9 @@ const updateExistingChart = async (
 interface SaveGrapherParams {
     user: DbPlainUser
     newConfig: GrapherInterface
-    existingChart?: { config: GrapherInterface; published: boolean }
-    // publication state after the save, if it differs from the stored one
-    published?: boolean
-    // if undefined, keep inheritance as is.
-    // if true or false, enable or disable inheritance
+    existingConfig?: GrapherInterface
+    published: boolean
+    /** Turns inheritance on or off; undefined keeps the chart's current setting */
     shouldInherit?: boolean
     chartConfigId?: string
 }
@@ -529,28 +527,20 @@ export const saveGrapher = async (
     {
         user,
         newConfig,
-        existingChart,
-        published: requestedPublished,
+        existingConfig,
+        published,
         shouldInherit,
         chartConfigId: providedChartConfigId,
     }: SaveGrapherParams
 ): Promise<{ chartId: number; savedPatch: GrapherInterface }> => {
-    const existingConfig = existingChart?.config
-    const wasPublished = existingChart?.published ?? false
-    const published = requestedPublished ?? wasPublished
     newConfig = ingestGrapherConfig(newConfig)
-    newConfig.isPublished = published
 
     // Validate slug if:
     // 1. Publishing - slug is required
     // 2. Draft with non-empty slug - prevent duplicates (empty slugs are allowed for drafts)
     if (published) {
         await validateNewGrapherSlug(knex, newConfig.slug, existingConfig?.id)
-        if (
-            existingConfig &&
-            wasPublished &&
-            existingConfig.slug !== newConfig.slug
-        ) {
+        if (existingConfig && existingConfig.slug !== newConfig.slug) {
             // Changing slug of an existing chart, delete any old redirect and create new one
             await db.knexRaw(
                 knex,
@@ -636,7 +626,7 @@ export const saveGrapher = async (
         chartIds: [chartId],
     })
 
-    if (published && wasPublished)
+    if (published)
         enqueueDeployChange(user, `Updating chart ${fullConfig.slug}`)
 
     return { chartId, savedPatch: patchConfig }
@@ -649,14 +639,6 @@ export async function setChartPublished(
     published: boolean,
     user: DbPlainUser
 ): Promise<void> {
-    const patchConfig = await expectPatchConfigByChartId(knex, chartId)
-    await saveGrapher(knex, {
-        user,
-        newConfig: patchConfig,
-        existingChart: { config: chart, published: !published },
-        published,
-    })
-
     if (!published) {
         await db.knexRaw(
             knex,
@@ -676,11 +658,23 @@ export async function setChartPublished(
         return
     }
 
+    await validateNewGrapherSlug(knex, chart.slug, chartId)
+    const chartRow = await db.knexRawFirst<Pick<DbPlainChart, "configId">>(
+        knex,
+        `SELECT configId FROM charts WHERE id = ?`,
+        [chartId]
+    )
+    if (!chartRow) throw new JsonError(`No chart found for id ${chartId}`, 404)
+
     await db.knexRaw(
         knex,
         `UPDATE charts SET publishedAt=?, publishedByUserId=?, published = TRUE WHERE id = ? `,
         [new Date(), user.id, chartId]
     )
+    await retrieveChartConfigFromDbAndSaveToR2(knex, chartRow.configId, {
+        directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
+        filename: `${chart.slug}.json`,
+    })
     enqueueDeployChange(user, `Publishing chart ${chart.slug}`)
 }
 
@@ -933,6 +927,7 @@ export async function createChart(
         const { chartId } = await saveGrapher(trx, {
             user: res.locals.user,
             newConfig: req.body,
+            published: false,
             shouldInherit,
             chartConfigId,
         })
@@ -977,10 +972,8 @@ export async function updateChart(
         const { chartId, savedPatch } = await saveGrapher(trx, {
             user: res.locals.user,
             newConfig: req.body,
-            existingChart: {
-                config: existingChart.config,
-                published: existingChart.published,
-            },
+            existingConfig: existingChart.config,
+            published: existingChart.published,
             shouldInherit,
         })
 
@@ -1230,6 +1223,7 @@ export async function upsertEtlConfigByChartConfigId(
                     $schema: defaultGrapherConfig.$schema,
                     slug: etlConfig.slug,
                 },
+                published: false,
                 chartConfigId,
             })
         ).chartId

@@ -143,10 +143,8 @@ export async function updateBulkChartConfigs(
         await saveGrapher(trx, {
             user: res.locals.user,
             newConfig,
-            existingChart: {
-                config: oldValuesConfigMap.get(id)!,
-                published: publishedByChartId.get(id) ?? false,
-            },
+            existingConfig: oldValuesConfigMap.get(id),
+            published: publishedByChartId.get(id) ?? false,
         })
     }
 

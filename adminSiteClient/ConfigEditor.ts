@@ -18,6 +18,7 @@ import {
 import { diffGrapherConfigs, mergeGrapherConfigs } from "@ourworldindata/utils"
 import {
     defaultGrapherConfig,
+    GrapherProgrammaticInterface,
     GrapherState,
     loadCatalogData,
 } from "@ourworldindata/grapher"
@@ -261,7 +262,9 @@ export class ConfigEditor {
         return new EditorFeatures(this)
     }
 
-    withPublicationState(config: GrapherInterface): GrapherInterface {
+    withPublicationState(
+        config: GrapherInterface
+    ): GrapherProgrammaticInterface {
         const { isPublished } = this.manager
         return isPublished === undefined ? config : { ...config, isPublished }
     }
