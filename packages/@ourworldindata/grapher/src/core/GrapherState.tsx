@@ -308,9 +308,6 @@ export class GrapherState
     /** The longer subtitle text to show beneath the title */
     subtitle: string | undefined = undefined
 
-    /** Indicates if the chart is published on Our World In Data or still in draft */
-    isPublished: boolean | undefined = undefined
-
     /** The page containing this chart where more context can be found */
     originUrl: string | undefined = undefined
 
@@ -548,6 +545,8 @@ export class GrapherState
     sizeSlug: ColumnSlug | undefined = undefined
     tableSlugs: ColumnSlugs | undefined = undefined
 
+    isPublished: boolean | undefined = undefined
+
     bakedGrapherURL: string | undefined = undefined
     canonicalUrlOverride: string | null | undefined = undefined
     adminBaseUrl: string | undefined = undefined
@@ -711,7 +710,6 @@ export class GrapherState
             showYearLabels: observable.ref,
             hasMapTab: observable.ref,
             tab: observable.ref,
-            isPublished: observable.ref,
             baseColorScheme: observable.ref,
             invertColorScheme: observable.ref,
             hideConnectedScatterLines: observable,
@@ -755,6 +753,7 @@ export class GrapherState
             windowInnerWidth: observable.ref,
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
+            isPublished: observable.ref,
             bakedGrapherURL: observable,
             canonicalUrlOverride: observable,
             externalQueryParams: observable.ref,

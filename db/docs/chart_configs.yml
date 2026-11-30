@@ -49,7 +49,6 @@ fields:
           - subtitle
           - chartTypes: array of string enums with valid values: ScatterPlot, StackedArea, DiscreteBar, StackedDiscreteBar, SlopeChart, StackedBar, Marimekko. Indicates which of these chart tabs are enabled for the chart.
           - hasMapTab: Whether the map tab is enabled
-          - isPublished: whether the chart is published, if it is a standalone chart (i.e. a chart referenced from the charts table)
   slug:
     description: URL-friendly identifier for the chart, used in URLs like /grapher/[slug]. This column is a GENERATED STORED column, no need to update it in insert/update calls. Not unique — a standalone chart's patch row carries the same slug as its rendered row, so filter by slug only after joining through an owner.
   chartType:

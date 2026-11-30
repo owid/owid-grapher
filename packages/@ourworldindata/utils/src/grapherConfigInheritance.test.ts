@@ -212,7 +212,7 @@ describe(mergeGrapherConfigs, () => {
         consoleWarnSpy.mockRestore()
     })
 
-    it("excludes id, slug, version and isPublished from inheritance", () => {
+    it("excludes id, slug and version from inheritance", () => {
         expect(
             mergeGrapherConfigs(
                 {
@@ -413,7 +413,7 @@ describe(diffGrapherConfigs, () => {
         ).toEqual({})
     })
 
-    it("doesn't diff $schema, id, version, slug or isPublished", () => {
+    it("doesn't diff $schema, id, version or slug", () => {
         expect(
             diffGrapherConfigs(
                 {
@@ -422,7 +422,6 @@ describe(diffGrapherConfigs, () => {
                     id: 20,
                     version: 1,
                     slug: "slug",
-                    isPublished: false,
                     dimensions: [
                         { property: DimensionProperty.y, variableId: 123456 },
                     ],
@@ -433,7 +432,6 @@ describe(diffGrapherConfigs, () => {
                     id: 20,
                     version: 1,
                     slug: "slug",
-                    isPublished: false,
                     dimensions: [
                         { property: DimensionProperty.y, variableId: 123456 },
                     ],
@@ -445,7 +443,6 @@ describe(diffGrapherConfigs, () => {
             id: 20,
             version: 1,
             slug: "slug",
-            isPublished: false,
         })
     })
 

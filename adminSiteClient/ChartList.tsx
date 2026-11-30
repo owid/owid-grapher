@@ -79,7 +79,7 @@ export interface ChartListItem {
     slug: GrapherInterface["slug"]
     internalNotes: GrapherInterface["internalNotes"]
     variantName: GrapherInterface["variantName"]
-    isPublished: GrapherInterface["isPublished"]
+    isPublished: boolean
     tab: GrapherInterface["tab"]
     hasMapTab: GrapherInterface["hasMapTab"]
 
