@@ -46,7 +46,7 @@
     background-color: $vermillion;
     color: #fff;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: $accent-vermillion;
     }
 }
@@ -55,7 +55,7 @@
     border-color: $vermillion;
     color: $vermillion;
 
-    &:hover {
+    &:hover:not(:disabled) {
         border-color: $accent-vermillion;
         color: $accent-vermillion;
     }
@@ -65,7 +65,7 @@
     background-color: $blue-60;
     color: #fff;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: $blue-90;
     }
 }
@@ -74,7 +74,7 @@
     background-color: $blue-95;
     color: #fff;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: #164377;
     }
 }
@@ -83,7 +83,7 @@
     background-color: $blue-20;
     color: $blue-90;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: $blue-10;
     }
 }
@@ -93,7 +93,7 @@
     border-color: $white;
     color: $white;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: $white;
         color: $blue-90;
     }
@@ -103,7 +103,7 @@
     border-color: $blue-20;
     color: $blue-90;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: $white;
         color: $blue-90;
     }
@@ -114,7 +114,7 @@
     border-color: $blue-95;
     color: $blue-95;
 
-    &:hover {
+    &:hover:not(:disabled) {
         border-color: #164377;
         color: #164377;
     }
