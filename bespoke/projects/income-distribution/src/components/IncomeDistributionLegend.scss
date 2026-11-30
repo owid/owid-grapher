@@ -227,7 +227,9 @@
     white-space: nowrap;
 }
 
-.income-distribution-legend--overlay-shares .income-distribution-legend__rows {
+.income-distribution-legend--overlay-shares .income-distribution-legend__rows,
+.income-distribution-legend--overlay-shares
+    .income-distribution-legend__footer {
     padding: 0 12px;
 }
 
