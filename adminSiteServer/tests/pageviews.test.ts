@@ -91,12 +91,16 @@ async function insertRedirect(
     trx: KnexReadWriteTransaction,
     redirect: {
         source: string
+        sourceQueryParams?: Record<string, string>
         multiDimId: number
         viewConfigId?: string | null
     }
 ): Promise<void> {
     const row: DbInsertMultiDimRedirect = {
         source: redirect.source,
+        sourceQueryParams: redirect.sourceQueryParams
+            ? JSON.stringify(redirect.sourceQueryParams)
+            : null,
         multiDimId: redirect.multiDimId,
         viewConfigId: redirect.viewConfigId ?? null,
     }
@@ -319,6 +323,41 @@ describe(getMaxChartViewsFromMultiDimPredecessors, () => {
             return { map, multiDimChartConfigId }
         })
         expect(result.map.get(result.multiDimChartConfigId)).toBe(30)
+    })
+
+    it("gives an explorer migrated view by view its views only through the bare-path redirect", async () => {
+        // The explorer's analytics row counts the whole page, so the views
+        // redirected by query params must not each inherit it
+        const defaultConfigId = uuidv7()
+        const result = await withTrx(async (trx) => {
+            const multiDimId = await insertMultiDim(
+                trx,
+                buildMultiDimConfig([
+                    { slug: "a", fullConfigId: defaultConfigId },
+                    { slug: "b", fullConfigId: uuidv7() },
+                ])
+            )
+            const otherViewConfigId = await insertTestChartConfig(trx)
+            await insertRedirect(trx, {
+                source: "/explorers/migrated",
+                multiDimId,
+                viewConfigId: null,
+            })
+            await insertRedirect(trx, {
+                source: "/explorers/migrated",
+                sourceQueryParams: { Metric: "Other" },
+                multiDimId,
+                viewConfigId: otherViewConfigId,
+            })
+            await insertChartView(trx, {
+                chart_slug: "migrated",
+                type: "explorer",
+                views_7d: 889,
+            })
+            return getMaxChartViewsFromMultiDimPredecessors(trx)
+        })
+        expect(result.get(defaultConfigId)).toBe(889)
+        expect(result.size).toBe(1)
     })
 
     it("skips a redirect whose source has no matching analytics row", async () => {
