@@ -13,6 +13,7 @@ import {
 } from "react-aria-components"
 import {
     EntityName,
+    FacetAxisDomain,
     GRAPHER_CHART_TYPES,
     FacetStrategy,
     GrapherChartType,
@@ -315,5 +316,8 @@ export function readDrawerState(manager: SettingsMenuManager): DrawerState {
         isRelativeMode: !!manager.isRelativeMode,
         yScaleType: manager.yAxis.scaleType ?? ScaleType.linear,
         xScaleType: manager.xAxis.scaleType ?? ScaleType.linear,
+        zoomToSelection: !!manager.zoomToSelection,
+        showNoDataArea: !!manager.showNoDataArea,
+        yAxisFacetDomain: manager.yAxis.facetDomain ?? FacetAxisDomain.shared,
     }
 }
