@@ -8,12 +8,14 @@ import {
     areZoomTransformsEqual,
     findWorldMapKeyAction,
     fitWorldMap,
+    worldMapViewToZoomTransform,
     isWheelNotch,
     rescaleZoomTransform,
     shouldStartWorldMapGesture,
     wheelZoomFactor,
     zoomFlightDurationMs,
     zoomTransformForGeoBounds,
+    zoomTransformToWorldMapView,
     zoomWorldMapLayout,
     type GeoBounds,
     type WorldMapGestureStart,
@@ -540,5 +542,69 @@ describe(wheelZoomFactor, () => {
         ["a trackpad pinch", { deltaMode: 0, deltaY: 10, ctrlKey: true }],
     ])("matches d3-zoom's default for %s", (_, event) => {
         expect(wheelZoomFactor(event)).toBeCloseTo(2 ** d3WheelDelta(event))
+    })
+})
+
+describe(worldMapViewToZoomTransform, () => {
+    it("keeps a view centered past the map's left edge inside the map", () => {
+        expect(
+            worldMapViewToZoomTransform(
+                fitWorldMap(766, 540),
+                { longitude: -180, latitude: 0, zoom: 2 },
+                24
+            )
+        ).toMatchObject({ scale: 2, x: 0 })
+    })
+
+    it("caps the zoom at the maximum scale", () => {
+        expect(
+            worldMapViewToZoomTransform(
+                fitWorldMap(766, 540),
+                { longitude: 0, latitude: 0, zoom: 30 },
+                24
+            ).scale
+        ).toBe(24)
+    })
+})
+
+describe(zoomTransformToWorldMapView, () => {
+    const letterboxedLayout = fitWorldMap(766, 540)
+
+    it("reads the world fit as zoom 1", () => {
+        expect(
+            zoomTransformToWorldMapView(
+                letterboxedLayout,
+                IDENTITY_ZOOM_TRANSFORM
+            ).zoom
+        ).toBe(1)
+    })
+
+    it.each([
+        { place: "Madrid", longitude: -3.7, latitude: 40.4, zoom: 6 },
+        { place: "Wellington", longitude: 174.8, latitude: -41.3, zoom: 24 },
+        { place: "Svalbard", longitude: 16, latitude: 78, zoom: 4 },
+    ])("restores a view centered on $place", (view) => {
+        const zoomTransform = worldMapViewToZoomTransform(
+            letterboxedLayout,
+            view,
+            24
+        )
+        const restored = zoomTransformToWorldMapView(
+            letterboxedLayout,
+            zoomTransform
+        )
+        expect(restored.longitude).toBeCloseTo(view.longitude, 6)
+        expect(restored.latitude).toBeCloseTo(view.latitude, 6)
+        expect(restored.zoom).toBe(view.zoom)
+    })
+
+    it("clamps a center past the world's top-left edge instead of wrapping", () => {
+        expect(
+            zoomTransformToWorldMapView(letterboxedLayout, {
+                scale: 24,
+                x: 0,
+                y: 0,
+            })
+        ).toEqual({ longitude: -180, latitude: 90, zoom: 24 })
     })
 })

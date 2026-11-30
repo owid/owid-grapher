@@ -144,12 +144,45 @@ export function zoomTransformForGeoBounds(
     ]
     const scale = clamp(Math.min(...fitScales), 1, maxScale)
 
-    const centerX = (minX + maxX) / 2
-    const centerY = (minY + maxY) / 2
+    return centerZoomTransform(
+        fittedLayout,
+        [(minX + maxX) / 2, (minY + maxY) / 2],
+        scale
+    )
+}
+
+/** Geographic center of the map container, and the zoom scale */
+export interface WorldMapView {
+    longitude: number
+    latitude: number
+    zoom: number
+}
+
+export function worldMapViewToZoomTransform(
+    fittedLayout: WorldMapLayout,
+    view: WorldMapView,
+    maxScale: number
+): WorldMapZoomTransform {
+    return centerZoomTransform(
+        fittedLayout,
+        fittedLayout.projectToContainer(view.longitude, view.latitude),
+        clamp(view.zoom, 1, maxScale)
+    )
+}
+
+export function zoomTransformToWorldMapView(
+    fittedLayout: WorldMapLayout,
+    zoomTransform: WorldMapZoomTransform
+): WorldMapView {
+    const { width, height } = fittedLayout
+    const { scale, translateX, translateY } = fittedLayout.transform
+    const fittedX = (width / 2 - zoomTransform.x) / zoomTransform.scale
+    const fittedY = (height / 2 - zoomTransform.y) / zoomTransform.scale
+    const latitude = invertLatitude((fittedY - translateY) / scale)
     return {
-        scale,
-        x: clamp(width / 2 - scale * centerX, width * (1 - scale), 0),
-        y: clamp(height / 2 - scale * centerY, height * (1 - scale), 0),
+        longitude: invertLongitude((fittedX - translateX) / scale, latitude),
+        latitude,
+        zoom: zoomTransform.scale,
     }
 }
 
@@ -255,6 +288,57 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), max)
 }
 
+function centerZoomTransform(
+    fittedLayout: WorldMapLayout,
+    [centerX, centerY]: [x: number, y: number],
+    scale: number
+): WorldMapZoomTransform {
+    const { width, height } = fittedLayout
+    return {
+        scale,
+        x: clamp(width / 2 - scale * centerX, width * (1 - scale), 0),
+        y: clamp(height / 2 - scale * centerY, height * (1 - scale), 0),
+    }
+}
+
+/**
+ * Off the world's outline, `projection.invert` wraps around the globe, so
+ * this clamps to the nearest edge instead: Robinson's y depends on latitude
+ * only, and its x is linear in longitude.
+ */
+function invertLatitude(projectedY: number): number {
+    const [, northY] = projectWorld(0, 90)
+    const [, southY] = projectWorld(0, -90)
+    const inverted = MAP_PROJECTIONS.World.invert?.([
+        0,
+        clamp(projectedY, northY, southY),
+    ])
+    if (!inverted) throw new Error(`Cannot invert projected y ${projectedY}`)
+    return inverted[1]
+}
+
+function invertLongitude(projectedX: number, latitude: number): number {
+    const [meridianX] = projectWorld(0, latitude)
+    const [edgeX] = projectWorld(180, latitude)
+    return clamp(
+        ((projectedX - meridianX) / (edgeX - meridianX)) * 180,
+        -180,
+        180
+    )
+}
+
+function projectWorld(
+    longitude: number,
+    latitude: number
+): [x: number, y: number] {
+    const projected = MAP_PROJECTIONS.World([longitude, latitude])
+    if (!projected)
+        throw new Error(
+            `Cannot project longitude ${longitude}, latitude ${latitude}`
+        )
+    return projected
+}
+
 function projectedPixelBounds(
     fittedLayout: WorldMapLayout,
     { west, south, east, north }: GeoBounds
@@ -297,11 +381,7 @@ function buildWorldMapLayout(
         longitude: number,
         latitude: number
     ): [x: number, y: number] {
-        const projected = MAP_PROJECTIONS.World([longitude, latitude])
-        if (!projected)
-            throw new Error(
-                `Cannot project longitude ${longitude}, latitude ${latitude}`
-            )
+        const projected = projectWorld(longitude, latitude)
         return [
             projected[0] * scale + translateX,
             projected[1] * scale + translateY,
