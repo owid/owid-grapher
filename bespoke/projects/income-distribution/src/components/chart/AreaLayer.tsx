@@ -146,38 +146,53 @@ export const AreaLayer = memo(function AreaLayer({
                 // little translucent, and the band's top edge drawn in its own
                 // colour at full strength as the border. Country curves overlap,
                 // so they're more see-through, each outlined in its colour.
+                // A highlighted country shows its whole curve: the outline
+                // runs out to the faded tails' ends at full strength
+                const showsFullOutline =
+                    !isStacked && isHighlighted && maskId !== undefined
                 return (
-                    <g
-                        key={s.key}
-                        mask={maskId ? `url(#${maskId})` : undefined}
-                        opacity={isDimmed ? DIMMED_OPACITY : 1}
-                    >
-                        <path
-                            data-key={s.key}
-                            d={paths[i]}
-                            fill={s.color}
-                            fillOpacity={
-                                isStacked
-                                    ? isHighlighted
-                                        ? GRAPHER_AREA_OPACITY_HIGHLIGHTED
-                                        : GRAPHER_AREA_OPACITY_DEFAULT
-                                    : 0.5
-                            }
-                            stroke={isStacked ? "none" : s.color}
-                            strokeWidth={isHighlighted ? 2.5 : 1.5}
-                            strokeLinejoin="round"
-                        />
-                        {isStacked && (
+                    <Fragment key={s.key}>
+                        <g
+                            mask={maskId ? `url(#${maskId})` : undefined}
+                            opacity={isDimmed ? DIMMED_OPACITY : 1}
+                        >
+                            <path
+                                data-key={s.key}
+                                d={paths[i]}
+                                fill={s.color}
+                                fillOpacity={
+                                    isStacked
+                                        ? isHighlighted
+                                            ? GRAPHER_AREA_OPACITY_HIGHLIGHTED
+                                            : GRAPHER_AREA_OPACITY_DEFAULT
+                                        : 0.5
+                                }
+                                stroke={isStacked ? "none" : s.color}
+                                strokeWidth={isHighlighted ? 2.5 : 1.5}
+                                strokeLinejoin="round"
+                            />
+                            {isStacked && (
+                                <path
+                                    d={topPaths[i]}
+                                    fill="none"
+                                    stroke={s.color}
+                                    strokeWidth={isHighlighted ? 1.5 : 1}
+                                    strokeLinejoin="round"
+                                    pointerEvents="none"
+                                />
+                            )}
+                        </g>
+                        {showsFullOutline && (
                             <path
                                 d={topPaths[i]}
                                 fill="none"
                                 stroke={s.color}
-                                strokeWidth={isHighlighted ? 1.5 : 1}
+                                strokeWidth={2.5}
                                 strokeLinejoin="round"
                                 pointerEvents="none"
                             />
                         )}
-                    </g>
+                    </Fragment>
                 )
             })}
         </>
