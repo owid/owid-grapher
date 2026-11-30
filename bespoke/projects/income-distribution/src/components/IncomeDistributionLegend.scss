@@ -56,8 +56,7 @@
 // stack: hollow, an outline of the whole (the colour comes inline)
 .income-distribution-legend__swatch--outline {
     box-sizing: border-box;
-    // Thick enough for its colour to read; a 4px hole keeps it hollow
-    border: 3px solid;
+    border: 2px solid;
 }
 
 .income-distribution-legend__header {
