@@ -646,7 +646,7 @@ async function finishPublishingChart(
 ): Promise<void> {
     await db.knexRaw(
         knex,
-        `UPDATE charts SET publishedAt=?, publishedByUserId=? WHERE id = ? `,
+        `UPDATE charts SET publishedAt=?, publishedByUserId=?, published = TRUE WHERE id = ? `,
         [new Date(), user.id, chartId]
     )
     enqueueDeployChange(user, `Publishing chart ${slug}`)
@@ -658,6 +658,9 @@ async function finishUnpublishingChart(
     slug: string | undefined,
     user: DbPlainUser
 ): Promise<void> {
+    await db.knexRaw(knex, `UPDATE charts SET published = FALSE WHERE id = ?`, [
+        chartId,
+    ])
     await db.knexRaw(
         knex,
         `DELETE FROM chart_slug_redirects WHERE chart_id = ?`,

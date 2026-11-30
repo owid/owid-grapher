@@ -58,3 +58,5 @@ fields:
     description: Foreign key to users table. Tracks who last made substantive edits to the chart.
   publishedByUserId:
     description: Foreign key to users table. Tracks who published the chart.
+  published:
+    description: Whether the chart is published.
