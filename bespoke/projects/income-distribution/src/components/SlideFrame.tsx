@@ -1,7 +1,11 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import * as R from "remeda"
 
-import { REGION_COLORS } from "../core/constants.js"
+import {
+    REGION_COLORS,
+    WORLD_COLOR,
+    WORLD_ENTITY_NAME,
+} from "../core/constants.js"
 import { assignCountryColors } from "../core/chartModel.js"
 import type { IncomeDistributionMetadata } from "../core/data.js"
 import type {
@@ -24,7 +28,7 @@ import {
     type IncomeDistributionControlsProps,
 } from "./IncomeDistributionControls.js"
 import { IncomeDistributionFrame } from "./IncomeDistributionFrame.js"
-import { RichText } from "./RichText.js"
+import { EntityHoverContext, RichText } from "./RichText.js"
 import {
     SlideFooter,
     SlideHeader,
@@ -65,12 +69,18 @@ export function SlideFrame({
     onNext: () => void
     onClose: () => void
 }): React.ReactElement {
+    // Shared by the chart, its legend and the names in the slide's text
+    const [hoveredEntity, setHoveredEntity] = useState<string | null>(null)
+
     // Names in the text take the colour of their curve or band
     const entityColors = useMemo(
         (): ReadonlyMap<string, string> =>
             chartState.view === "countries"
                 ? assignCountryColors(chartState.selectedCountries)
-                : new Map(Object.entries(REGION_COLORS)),
+                : new Map([
+                      ...Object.entries(REGION_COLORS),
+                      [WORLD_ENTITY_NAME, WORLD_COLOR],
+                  ]),
         [chartState.view, chartState.selectedCountries]
     )
 
@@ -143,65 +153,69 @@ export function SlideFrame({
     }
 
     return (
-        <IncomeDistributionFrame
-            className="income-distribution-tutorial-frame"
-            metadata={metadata}
-            yearData={yearData}
-            chartState={chartState}
-            onSetPovertyLine={setters.setPovertyLine}
-            onSelectedCountriesChange={setters.setSelectedCountries}
-            canClearPovertyLine={false}
-            // Narrow charts have the link over the plot instead
-            editCountries={
-                slide.control === "editCountries" && !isNarrow
-                    ? "legend"
-                    : "hidden"
-            }
-            // Narrow charts show no legend on the slides: it would sit above
-            // the plot and push it down
-            legend={isNarrow ? "hidden" : slide.legend}
-            isLoading={isLoading}
-            isNarrow={isNarrow}
-            presentation={{
-                ...slide.emphasis,
-                // Without the legend, narrow charts name the curves
-                ...(isNarrow && slide.legend === "swatches"
-                    ? { showSeriesLabels: true }
-                    : {}),
-                annotations: isNarrow ? undefined : annotations,
-                isPovertyLineFixed: walkthrough.fixedPovertyLine,
-                isInteractive: false,
-            }}
-            header={
-                <SlideHeader
-                    pages={headerPages}
-                    currentKey={`${walkthrough.id}:${slideNumber}`}
-                    entityColors={entityColors}
-                    closeLabel={`Close “${walkthrough.title}”`}
-                    onClose={onClose}
-                />
-            }
-            // Narrow charts keep the aside and the control in the header
-            plotOverlay={
-                !isNarrow && (aside || control) ? (
-                    <div className="income-distribution-tutorial-aside">
-                        {aside && (
-                            <p className="income-distribution-tutorial-aside__text">
-                                <RichText
-                                    text={aside}
-                                    entityColors={entityColors}
-                                />
-                            </p>
-                        )}
-                        {control}
-                    </div>
-                ) : undefined
-            }
-            chartAreaOverlay={
-                isNarrow ? <SlideSideNav {...navProps} /> : undefined
-            }
-            footer={<SlideFooter {...navProps} isNarrow={isNarrow} />}
-        />
+        <EntityHoverContext.Provider value={setHoveredEntity}>
+            <IncomeDistributionFrame
+                className="income-distribution-tutorial-frame"
+                hoveredEntity={hoveredEntity}
+                onHoverEntity={setHoveredEntity}
+                metadata={metadata}
+                yearData={yearData}
+                chartState={chartState}
+                onSetPovertyLine={setters.setPovertyLine}
+                onSelectedCountriesChange={setters.setSelectedCountries}
+                canClearPovertyLine={false}
+                // Narrow charts have the link over the plot instead
+                editCountries={
+                    slide.control === "editCountries" && !isNarrow
+                        ? "legend"
+                        : "hidden"
+                }
+                // Narrow charts show no legend on the slides: it would sit above
+                // the plot and push it down
+                legend={isNarrow ? "hidden" : slide.legend}
+                isLoading={isLoading}
+                isNarrow={isNarrow}
+                presentation={{
+                    ...slide.emphasis,
+                    // Without the legend, narrow charts name the curves
+                    ...(isNarrow && slide.legend === "swatches"
+                        ? { showSeriesLabels: true }
+                        : {}),
+                    annotations: isNarrow ? undefined : annotations,
+                    isPovertyLineFixed: walkthrough.fixedPovertyLine,
+                    isInteractive: false,
+                }}
+                header={
+                    <SlideHeader
+                        pages={headerPages}
+                        currentKey={`${walkthrough.id}:${slideNumber}`}
+                        entityColors={entityColors}
+                        closeLabel={`Close “${walkthrough.title}”`}
+                        onClose={onClose}
+                    />
+                }
+                // Narrow charts keep the aside and the control in the header
+                plotOverlay={
+                    !isNarrow && (aside || control) ? (
+                        <div className="income-distribution-tutorial-aside">
+                            {aside && (
+                                <p className="income-distribution-tutorial-aside__text">
+                                    <RichText
+                                        text={aside}
+                                        entityColors={entityColors}
+                                    />
+                                </p>
+                            )}
+                            {control}
+                        </div>
+                    ) : undefined
+                }
+                chartAreaOverlay={
+                    isNarrow ? <SlideSideNav {...navProps} /> : undefined
+                }
+                footer={<SlideFooter {...navProps} isNarrow={isNarrow} />}
+            />
+        </EntityHoverContext.Provider>
     )
 }
 

@@ -1,6 +1,15 @@
+import { createContext, useContext } from "react"
 import { darkenColorForText } from "@ourworldindata/grapher/src/color/ColorUtils.js"
 
 import { parseRichText } from "../core/richText.js"
+
+/**
+ * Where hovering a name in a slide's text goes: it highlights that entity on
+ * the chart, as hovering it in the legend does
+ */
+export const EntityHoverContext = createContext<
+    ((entity: string | null) => void) | undefined
+>(undefined)
 
 /**
  * A walkthrough sentence with its emphasis: bold, italic, and the entities
@@ -14,6 +23,7 @@ export function RichText({
     text: string
     entityColors?: ReadonlyMap<string, string>
 }): React.ReactElement {
+    const onHoverEntity = useContext(EntityHoverContext)
     return (
         <>
             {parseRichText(text).map((segment, i) => {
@@ -26,6 +36,14 @@ export function RichText({
                     <span
                         className="income-distribution-tutorial__entity"
                         style={{ color: darkenColorForText(color) }}
+                        onPointerEnter={(event) => {
+                            if (event.pointerType === "mouse")
+                                onHoverEntity?.(segment.entity ?? null)
+                        }}
+                        onPointerLeave={(event) => {
+                            if (event.pointerType === "mouse")
+                                onHoverEntity?.(null)
+                        }}
                     >
                         {segment.text}
                     </span>

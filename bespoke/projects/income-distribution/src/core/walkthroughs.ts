@@ -160,15 +160,15 @@ export const WALKTHROUGHS: Walkthrough[] = [
             },
             {
                 text: "The data is broken down by **world region**.",
-                aside: "The regions are stacked one above the other. Together, they add up to the world total.",
+                aside: "The regions are stacked one above the other. Together, they add up to the [[World|world total]].",
                 chart: {
                     view: "global",
                     povertyLine: null,
                     ...MONTHLY_INT_DOLLARS,
                 },
                 legend: "auto",
+                // The World line and its legend entry, as on the chart itself
                 emphasis: {
-                    outlineTotal: { label: "Global distribution of income" },
                     axisEndLabels: { left: "Poorest", right: "Richest" },
                 },
             },

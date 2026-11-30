@@ -26,6 +26,14 @@ describe(parseRichText, () => {
         ])
     })
 
+    it("names an entity in other words", () => {
+        expect(parseRichText("add up to the [[World|world total]].")).toEqual([
+            { text: "add up to the " },
+            { text: "world total", entity: "World" },
+            { text: "." },
+        ])
+    })
+
     it("keeps an unclosed entity bracket as text", () => {
         expect(parseRichText("a [[b")).toEqual([{ text: "a [[b" }])
     })

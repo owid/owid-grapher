@@ -3,13 +3,14 @@ export interface RichTextSegment {
     text: string
     bold?: boolean
     italic?: boolean
-    /** A country or region the text names, shown in its series colour */
+    /** A country, region or World the text names, shown in its series colour */
     entity?: string
 }
 
 /**
  * Splits a walkthrough sentence into runs: `**bold**`, `*italic*` and
- * `[[Entity]]`, which may nest inside the other two ("**[[Sweden]]**").
+ * `[[Entity]]`, which may nest inside the other two ("**[[Sweden]]**"), or
+ * `[[Entity|its words]]` to name it in other words ("[[World|world total]]").
  * An unclosed marker carries its emphasis to the end of the text.
  */
 export function parseRichText(source: string): RichTextSegment[] {
@@ -56,8 +57,9 @@ export function parseRichText(source: string): RichTextSegment[] {
                 continue
             }
             flush()
-            entity = source.slice(i + 2, close)
-            buffer = entity
+            const [name, words] = source.slice(i + 2, close).split("|", 2)
+            entity = name
+            buffer = words ?? name
             flush()
             entity = undefined
             i = close + 2

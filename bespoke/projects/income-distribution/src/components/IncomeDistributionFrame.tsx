@@ -65,6 +65,17 @@ export interface IncomeDistributionFrameProps {
     /** Anything else positioned absolutely over the chart area, unmeasured */
     chartAreaOverlay?: React.ReactNode
     className?: string
+    /**
+     * The entity hovered in the chart or the legend, for a caller that
+     * shares it, e.g. with names in a slide's text; kept here when left out
+     */
+    hoveredEntity?: string | null
+    onHoverEntity?: (entity: string | null) => void
+}
+
+const WORLD_LEGEND_ENTRY: LegendEntry = {
+    key: WORLD_ENTITY_NAME,
+    color: WORLD_COLOR,
 }
 
 /**
@@ -73,10 +84,6 @@ export interface IncomeDistributionFrameProps {
  * footer. Every variant draws its chart with this; they differ in what they
  * put around and into it.
  */
-const WORLD_LEGEND_ENTRY: LegendEntry = {
-    key: WORLD_ENTITY_NAME,
-    color: WORLD_COLOR,
-}
 
 export function IncomeDistributionFrame({
     metadata,
@@ -95,11 +102,20 @@ export function IncomeDistributionFrame({
     plotOverlay,
     chartAreaOverlay,
     className,
+    hoveredEntity: controlledHoveredEntity,
+    onHoverEntity,
 }: IncomeDistributionFrameProps): React.ReactElement {
     const { view, selectedCountries, povertyLine, timeInterval, currency } =
         chartState
 
-    const [hoveredEntity, setHoveredEntity] = useState<string | null>(null)
+    const [ownHoveredEntity, setOwnHoveredEntity] = useState<string | null>(
+        null
+    )
+    const hoveredEntity =
+        controlledHoveredEntity !== undefined
+            ? controlledHoveredEntity
+            : ownHoveredEntity
+    const setHoveredEntity = onHoverEntity ?? setOwnHoveredEntity
     // Kept here, as "Edit countries" moves between the legend and a button
     // over the plot when the selection empties or fills; the list stays open
     // across the move (e.g. after "Clear selection")
