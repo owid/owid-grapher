@@ -20,7 +20,7 @@
     "devDependencies": {
         "@types/d3-dsv": "^3.0.7",
         "@types/lodash-es": "^4.17.12",
-        "vitest": "^5.0.5"
+        "vitest": "^5.1.2"
     },
     "license": "SEE LICENSE IN LICENSE.md"
 }
