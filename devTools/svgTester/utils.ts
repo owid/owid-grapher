@@ -683,6 +683,7 @@ export async function renderSvg({
 
     const config: GrapherProgrammaticInterface = {
         ...configAndData.config,
+        isPublished: true,
         adminBaseUrl: "https://ourworldindata.org",
         bakedGrapherURL: "https://ourworldindata.org/grapher",
         ...SVG_RENDER_VARIANT_OPTIONS[variant],

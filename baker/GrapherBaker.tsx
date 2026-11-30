@@ -67,18 +67,20 @@ const renderDatapageIfApplicable = async (
     isPreviewing: boolean,
     knex: db.KnexReadonlyTransaction,
     {
+        isPublished,
         imageMetadataDictionary,
         archiveContextDictionary,
         teamPagePhotos,
         topicAreaAssignments,
         forceDatapage,
     }: {
+        isPublished: boolean
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
         teamPagePhotos?: TeamPagePhoto[]
         topicAreaAssignments?: db.TopicAreaAssignments
         forceDatapage?: boolean
-    } = {}
+    }
 ) => {
     const variable = await getVariableOfDatapageIfApplicable(knex, grapher, {
         forceDatapage,
@@ -100,6 +102,7 @@ const renderDatapageIfApplicable = async (
             variableId: variable.id,
             variableMetadata: variable.metadata,
             isPreviewing: isPreviewing,
+            isPublished,
             useIndicatorGrapherConfigs: false,
             pageGrapher: grapher,
             imageMetadataDictionary,
@@ -112,7 +115,7 @@ const renderDatapageIfApplicable = async (
 }
 
 /**
- * Render a datapage if available, otherwise render a grapher page.
+ * Render a published chart's datapage if available, otherwise its grapher page
  */
 export const renderDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
@@ -130,6 +133,7 @@ export const renderDataPageOrGrapherPage = async (
     } = {}
 ): Promise<string> => {
     const datapage = await renderDatapageIfApplicable(grapher, false, knex, {
+        isPublished: true,
         imageMetadataDictionary,
         archiveContextDictionary,
         teamPagePhotos,
@@ -137,6 +141,7 @@ export const renderDataPageOrGrapherPage = async (
     })
     if (datapage) return datapage
     return renderGrapherPage(grapher, knex, {
+        isPublished: true,
         archiveContext:
             grapher.id !== undefined
                 ? archiveContextDictionary?.[grapher.id]
@@ -150,6 +155,7 @@ export async function renderDataPageV2(
         variableId,
         variableMetadata,
         isPreviewing,
+        isPublished,
         useIndicatorGrapherConfigs,
         pageGrapher,
         imageMetadataDictionary = {},
@@ -160,6 +166,7 @@ export async function renderDataPageV2(
         variableId: number
         variableMetadata: OwidVariableWithSource
         isPreviewing: boolean
+        isPublished: boolean
         useIndicatorGrapherConfigs: boolean
         pageGrapher?: GrapherInterface
         imageMetadataDictionary?: Record<string, ImageMetadata>
@@ -320,6 +327,7 @@ export async function renderDataPageV2(
             canonicalUrl={canonicalUrl}
             baseUrl={BAKED_BASE_URL}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             imageMetadata={imageMetadata}
             faqEntries={faqEntries}
             archiveContext={archiveContext}
@@ -336,17 +344,19 @@ export const renderPreviewDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
     chartId: number,
     knex: db.KnexReadonlyTransaction,
-    options?: { forceDatapage?: boolean }
+    options: { isPublished: boolean; forceDatapage?: boolean }
 ) => {
     const archiveContextDictionary =
         await getLatestArchivedChartPageVersionsIfEnabled(knex)
     const datapage = await renderDatapageIfApplicable(grapher, true, knex, {
+        isPublished: options.isPublished,
         archiveContextDictionary,
-        forceDatapage: options?.forceDatapage,
+        forceDatapage: options.forceDatapage,
     })
     if (datapage) return datapage
 
     return renderGrapherPage(grapher, knex, {
+        isPublished: options.isPublished,
         archiveContext: archiveContextDictionary[chartId],
         isPreviewing: true,
     })
@@ -366,14 +376,16 @@ const renderGrapherPage = async (
     grapher: GrapherInterface,
     knex: db.KnexReadonlyTransaction,
     {
+        isPublished,
         archiveContext,
         isPreviewing,
         topicAreaAssignments,
     }: {
+        isPublished: boolean
         archiveContext?: ArchiveContext
         isPreviewing?: boolean
         topicAreaAssignments?: db.TopicAreaAssignments
-    } = {}
+    }
 ) => {
     const isOnArchivalPage = archiveContext?.type === "archive-page"
     const postSlug = Url.fromURL(grapher.originUrl ?? "").slug
@@ -403,6 +415,7 @@ const renderGrapherPage = async (
             relatedArticles={relatedArticles}
             baseUrl={BAKED_BASE_URL}
             baseGrapherUrl={BAKED_GRAPHER_URL}
+            isPublished={isPublished}
             archiveContext={archiveContext}
             isPreviewing={isPreviewing}
             topicArea={topicArea}

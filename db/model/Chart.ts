@@ -257,18 +257,19 @@ export const getChartConfigById = async (
     grapherId: number
 ): Promise<
     | (Pick<DbPlainChart, "id" | "forceDatapage"> & {
+          published: boolean
           config: DbEnrichedChartConfig["config"]
       })
     | undefined
 > => {
     const grapher = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<DbPlainChart, "id" | "forceDatapage" | "published"> & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, c.forceDatapage, cc.config as config
+            SELECT c.id, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE c.id=?
@@ -281,6 +282,7 @@ export const getChartConfigById = async (
     return {
         id: grapher.id,
         forceDatapage: Boolean(grapher.forceDatapage),
+        published: Boolean(grapher.published),
         config: parseAndMigrateChartConfig(grapher.config),
     }
 }
@@ -302,17 +304,18 @@ export async function getChartConfigBySlug(
     slug: string
 ): Promise<
     Pick<DbPlainChart, "id"> & {
+        published: boolean
         config: DbEnrichedChartConfig["config"]
     }
 > {
     const row = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<DbPlainChart, "id" | "published"> & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, cc.config as config
+            SELECT c.id, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE cc.slug = ?`,
@@ -321,7 +324,11 @@ export async function getChartConfigBySlug(
 
     if (!row) throw new JsonError(`No chart found for slug ${slug}`, 404)
 
-    return { id: row.id, config: parseAndMigrateChartConfig(row.config) }
+    return {
+        id: row.id,
+        published: Boolean(row.published),
+        config: parseAndMigrateChartConfig(row.config),
+    }
 }
 
 export async function getForceDatapageByChartId(

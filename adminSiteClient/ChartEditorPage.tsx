@@ -88,6 +88,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
     tags: DbChartTagJoin[] | undefined = undefined
     availableTags: MinimalTagWithMetadata[] | undefined = undefined
     forceDatapage = false
+    published = false
 
     variableIdsByCatalogPath: Record<string, number | null> | undefined =
         undefined
@@ -116,6 +117,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             tags: observable,
             availableTags: observable,
             forceDatapage: observable.ref,
+            published: observable.ref,
             variableIdsByCatalogPath: observable.ref,
             newChartId: observable.ref,
         })
@@ -188,6 +190,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                 this.etlConfigCatalogPath = parent?.etlConfigCatalogPath
                 this.isInheritanceEnabled = parent?.isInheritanceEnabled ?? true
                 this.forceDatapage = settings?.forceDatapage ?? false
+                this.published = settings?.published ?? false
             })
         } else if (grapherConfig) {
             const parentIndicatorId =
@@ -408,11 +411,13 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             return
         }
         runInAction(() => {
-            grapherState.isPublished = published || undefined
+            this.published = published
+            grapherState.isPublished = published
             grapherState.version += 1
-            const savedPatch: GrapherInterface = published
-                ? { ...editor.savedPatchConfig, isPublished: true }
-                : _.omit(editor.savedPatchConfig, "isPublished")
+            const savedPatch: GrapherInterface = {
+                ...editor.savedPatchConfig,
+                isPublished: published,
+            }
             editor.markAsSaved(savedPatch)
             this.savedPatchConfig = savedPatch
         })
@@ -660,6 +665,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                 key={this.props.grapherId ?? "new"}
                 config={this.patchConfig}
                 baseConfig={this.baseConfig}
+                isPublished={this.published}
                 scatterDefaults={this.scatterDefaults}
                 onSave={this.onSave}
                 onChange={this.syncIndicatorConfig}

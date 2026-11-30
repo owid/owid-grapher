@@ -2221,7 +2221,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response).toEqual({ success: true })
 
         const settings = await env.fetchJson(`/charts/${chartId}.settings.json`)
-        expect(settings).toEqual({ forceDatapage: true })
+        expect(settings).toEqual({ forceDatapage: true, published: false })
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
         expect(fullConfig.version).toBe(1)

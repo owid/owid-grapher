@@ -197,5 +197,6 @@ export interface MultiDimDataPageProps {
     relatedResearchCandidates: DataPageRelatedResearch[]
     imageMetadata: Record<string, ImageMetadata>
     isPreviewing?: boolean
+    isPublished: boolean
     archiveContext?: ArchiveContext
 }

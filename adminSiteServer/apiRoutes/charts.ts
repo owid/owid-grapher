@@ -783,8 +783,21 @@ export async function getChartSettingsJson(
     trx: db.KnexReadonlyTransaction
 ) {
     const chartId = await expectChartId(trx, req.params.chartId)
-    const forceDatapage = await getForceDatapageByChartId(trx, chartId)
-    return { forceDatapage }
+    const chartRow = await db.knexRawFirst<
+        Pick<DbPlainChart, "forceDatapage" | "published">
+    >(
+        trx,
+        `-- sql
+            SELECT forceDatapage, published
+            FROM charts
+            WHERE id = ?
+        `,
+        [chartId]
+    )
+    return {
+        forceDatapage: Boolean(chartRow?.forceDatapage),
+        published: Boolean(chartRow?.published),
+    }
 }
 
 export async function getChartPatchConfigJson(

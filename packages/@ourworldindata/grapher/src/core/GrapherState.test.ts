@@ -2839,7 +2839,6 @@ describe("urls", () => {
             "narrative-charts/create?type=multiDim&chartConfigId=abc"
         const makeGrapherState = (queryStr: string): GrapherState =>
             new GrapherState({
-                isPublished: true,
                 env: "dev", // so that admin controls are shown
                 adminBaseUrl: "https://ourworldindata.org",
                 manager: { adminCreateNarrativeChartPath, queryStr },

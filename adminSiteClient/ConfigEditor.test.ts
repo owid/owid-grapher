@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { runInAction } from "mobx"
 import { DimensionProperty, GrapherInterface } from "@ourworldindata/types"
 import { OwidTable } from "@ourworldindata/core-table"
+import { latestGrapherConfigSchema } from "@ourworldindata/grapher"
 import { ConfigEditor, ConfigEditorManager } from "./ConfigEditor.js"
 import { IndicatorStore } from "./indicatorStores.js"
 
@@ -373,5 +374,39 @@ describe("ConfigEditor reloadGrapherData", () => {
         await olderReload
 
         expect(editor.grapherState.inputTable).toBe(newerTable)
+    })
+})
+
+describe("publication state", () => {
+    it.each([true, false])(
+        "is not a modification when the stored patch says isPublished: %s",
+        (isPublished) => {
+            const patchConfig: GrapherInterface = {
+                $schema: latestGrapherConfigSchema,
+                title: "Original title",
+                isPublished,
+            }
+            const editor = makeEditor({ patchConfig, isPublished })
+            editor.markAsSaved(patchConfig)
+
+            expect(editor.grapherState.isPublished).toBe(isPublished)
+            expect(editor.patchConfig.isPublished).toBe(isPublished)
+            expect(editor.isModified).toBe(false)
+        }
+    )
+
+    it("overrides the config's own isPublished", () => {
+        const editor = makeEditor({
+            patchConfig: { title: "Original title", isPublished: false },
+            isPublished: true,
+        })
+        expect(editor.grapherState.isPublished).toBe(true)
+    })
+
+    it("keeps the config's isPublished when the host gives none", () => {
+        const editor = makeEditor({
+            patchConfig: { title: "Original title", isPublished: true },
+        })
+        expect(editor.grapherState.isPublished).toBe(true)
     })
 })

@@ -45,6 +45,7 @@ export const GrapherPage = (props: {
     relatedArticles?: PostReference[]
     baseUrl: string
     baseGrapherUrl: string
+    isPublished: boolean
     archiveContext?: ArchiveContext
     isPreviewing?: boolean
     topicArea?: string
@@ -55,6 +56,7 @@ export const GrapherPage = (props: {
         relatedArticles,
         baseGrapherUrl,
         baseUrl,
+        isPublished,
         archiveContext,
         isPreviewing,
         topicArea,
@@ -101,6 +103,7 @@ export const GrapherPage = (props: {
         ...grapher,
         adminBaseUrl: ADMIN_BASE_URL,
         bakedGrapherURL: BAKED_GRAPHER_URL,
+        isPublished,
     })}
 const archiveContext = window._OWID_ARCHIVE_CONTEXT
 const isPreviewing = ${isPreviewing}
