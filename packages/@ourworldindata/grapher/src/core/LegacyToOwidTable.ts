@@ -275,14 +275,33 @@ const buildIndicatorFrame = (
     const timeDef = TIME_COLUMN_DEF_BY_INTERVAL[interval]
     const valueColumn = buildValueColumn(metadata, dimension, data.values ?? [])
 
+    // Our API serves ids and years as numbers, so they're used without parsing
+    const entityIds = data.entities ?? []
+    const years = data.years ?? []
+    assertAllNumbers(entityIds, "entity ids", metadata.id)
+    assertAllNumbers(years, "years", metadata.id)
+
     return {
-        // Our API serves ids and years as integers, so they need no parsing
-        entityIds: data.entities ?? [],
-        times: timeValuesFromOwidVariable(metadata, data.years ?? []),
+        entityIds,
+        times: timeValuesFromOwidVariable(metadata, years),
         timeDef,
         valueColumn,
         interval,
     }
+}
+
+// A function declaration, since TS only allows assertion signatures on
+// functions with an explicit type
+function assertAllNumbers(
+    values: readonly unknown[],
+    what: string,
+    variableId: number
+): asserts values is readonly number[] {
+    for (let i = 0; i < values.length; i++)
+        if (typeof values[i] !== "number")
+            throw new Error(
+                `Indicator ${variableId} has a non-numeric value in its ${what} at row ${i}: ${JSON.stringify(values[i])}`
+            )
 }
 
 const buildValueColumn = (
