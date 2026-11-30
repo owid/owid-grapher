@@ -226,32 +226,6 @@ function contains(box: LabelBox, point: { x: number; y: number }): boolean {
     )
 }
 
-/**
- * Hides the labels a box listing the dropped curves would cover, adding them
- * to the dropped ones. The box grows with every curve it lists, so this
- * repeats until it covers no more labels; it never moves a label, so the
- * result is stable. `boxFor` gives the box for a list of keys, or undefined
- * when there'd be no box (nothing to list).
- */
-export function hideLabelsUnderBox(
-    layout: CurveLabelLayout,
-    boxFor: (dropped: string[]) => LabelBox | undefined
-): CurveLabelLayout {
-    let { labels, dropped } = layout
-    for (;;) {
-        const box = boxFor(dropped)
-        if (!box) return { labels, dropped }
-        const covered = new Set(
-            labels
-                .filter((label) => overlaps(label.box, box, 0))
-                .map((label) => label.key)
-        )
-        if (covered.size === 0) return { labels, dropped }
-        labels = labels.filter((label) => !covered.has(label.key))
-        dropped = [...dropped, ...covered]
-    }
-}
-
 /** The highest point: the smallest y */
 function peakIndex(points: { y: number }[]): number | undefined {
     return argMax(points.map((point) => -point.y))

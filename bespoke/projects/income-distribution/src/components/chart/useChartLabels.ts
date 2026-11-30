@@ -1,12 +1,11 @@
-import { useEffect, useMemo } from "react"
+import { useMemo } from "react"
 import type { ScaleLinear, ScaleLogarithmic } from "d3-scale"
 
 import { Bounds } from "@ourworldindata/utils"
 
 import type { IncomeDistributionChartModel } from "../../core/chartModel.js"
-import { MARGIN, type PlotRect } from "../../core/chartGeometry.js"
+import type { PlotRect } from "../../core/chartGeometry.js"
 import {
-    hideLabelsUnderBox,
     placeCurveLabels,
     type CurveLabelCandidate,
     type CurveLabelLayout,
@@ -43,58 +42,10 @@ const COUNTRY_LABEL_TOP_INSET = 9
 const POVERTY_LINE_LABEL_MARGIN = 4
 
 /**
- * Mirrors the overlay legend's swatch rows (IncomeDistributionLegend.scss):
- * 10px 12px padding, a 1px border, rows of 12px text at 1.25 line height with
- * 2px padding above and below, a 10px swatch and a 6px gap before the label,
- * which is capped at 260px
- */
-const LEFTOVER_LEGEND = {
-    paddingX: 12 + 1,
-    paddingY: 10 + 1,
-    rowHeight: 12 * 1.25 + 4,
-    markWidth: 10 + 6,
-    fontSize: 12,
-    maxLabelWidth: 260,
-    /** For rounding and font differences */
-    slack: 4,
-}
-
-/**
- * Where the overlay legend listing `keys` will be, right-aligned at `right`
- * from `top` down; undefined when there's nothing to list
- */
-function estimateLeftoverLegendBox(
-    keys: string[],
-    { top, right }: { top: number; right: number }
-): LabelBox | undefined {
-    if (keys.length === 0) return undefined
-    const labelWidth = Math.min(
-        Math.max(
-            ...keys.map(
-                (key) =>
-                    Bounds.forText(key, { fontSize: LEFTOVER_LEGEND.fontSize })
-                        .width
-            )
-        ),
-        LEFTOVER_LEGEND.maxLabelWidth
-    )
-    const width =
-        2 * LEFTOVER_LEGEND.paddingX +
-        LEFTOVER_LEGEND.markWidth +
-        labelWidth +
-        LEFTOVER_LEGEND.slack
-    const height =
-        2 * LEFTOVER_LEGEND.paddingY +
-        keys.length * LEFTOVER_LEGEND.rowHeight +
-        LEFTOVER_LEGEND.slack
-    return { left: right - width, right, top, bottom: top + height }
-}
-
-/**
  * The labels drawn on the data: the regions' names inside their bands
  * (global view), or the countries' names above their curves (countries
  * view), the latter keeping clear of whatever floats over the plot and of
- * the poverty line's label. Reports the countries left unlabelled.
+ * the poverty line's label.
  */
 export function useChartLabels({
     model,
@@ -109,8 +60,6 @@ export function useChartLabels({
     hasClearButton,
     obstacles,
     legendBox,
-    leftoverLegendTop,
-    onUnlabelledCountriesChange,
 }: {
     model: IncomeDistributionChartModel
     xScale: ScaleLogarithmic<number, number>
@@ -127,8 +76,6 @@ export function useChartLabels({
     hasClearButton: boolean
     obstacles: LabelBox[] | undefined
     legendBox: LabelBox | undefined
-    leftoverLegendTop: number | undefined
-    onUnlabelledCountriesChange: ((keys: string[]) => void) | undefined
 }): {
     regionLabels: RegionLabel[]
     countryLabels: CurveLabelLayout | undefined
@@ -239,20 +186,7 @@ export function useChartLabels({
                 ...(povertyLineLabelBox ? [povertyLineLabelBox] : []),
             ],
         }
-        const layout = placeCurveLabels(candidates, options)
-        if (leftoverLegendTop === undefined) return layout
-        // The box lists every country once any label had to be left out, so
-        // place the labels as if it weren't there, then hide the ones it
-        // ends up covering
-        const allKeys = model.series.map((series) => series.key)
-        return hideLabelsUnderBox(layout, (dropped) =>
-            dropped.length === 0
-                ? undefined
-                : estimateLeftoverLegendBox(allKeys, {
-                      top: leftoverLegendTop,
-                      right: width - MARGIN.right,
-                  })
-        )
+        return placeCurveLabels(candidates, options)
     }, [
         isStacked,
         model.series,
@@ -268,22 +202,8 @@ export function useChartLabels({
         obstacles,
         legendBox,
         povertyLineLabelBox,
-        leftoverLegendTop,
-        width,
         showSeriesLabels,
     ])
-
-    // Reported by value, so a new layout with the same leftovers doesn't
-    // re-render the caller
-    const unlabelledCountries = countryLabels?.dropped.join("\n")
-    useEffect(() => {
-        if (unlabelledCountries !== undefined)
-            onUnlabelledCountriesChange?.(
-                unlabelledCountries === ""
-                    ? []
-                    : unlabelledCountries.split("\n")
-            )
-    }, [unlabelledCountries, onUnlabelledCountriesChange])
 
     return { regionLabels, countryLabels, countryLabelFontSize }
 }

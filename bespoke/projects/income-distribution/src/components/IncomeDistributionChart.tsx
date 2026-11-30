@@ -86,20 +86,9 @@ export interface IncomeDistributionChartProps extends ChartPresentation {
     /**
      * A box over the plot that the country labels keep clear of, whose
      * contents don't depend on them: the overlay legend listing every
-     * country, as it does with a poverty line
+     * country
      */
     legendBox?: LabelBox
-    /**
-     * Where the box listing the countries left without a label would start
-     * (its top, in px), when there's to be one. Labels the box would cover
-     * are left out too, and listed in it (see hideLabelsUnderBox).
-     */
-    leftoverLegendTop?: number
-    /**
-     * Countries view: called with the countries left without a label, in
-     * series order
-     */
-    onUnlabelledCountriesChange?: (keys: string[]) => void
 }
 
 /** The areas while a threshold (the poverty line, or the hover line) splits them */
@@ -149,8 +138,6 @@ function IncomeDistributionChartContent({
     isNarrow,
     obstacles,
     legendBox,
-    leftoverLegendTop,
-    onUnlabelledCountriesChange,
     ghostSeries = false,
     outlineTotal,
     fillBelowLine = false,
@@ -340,8 +327,6 @@ function IncomeDistributionChartContent({
             hasClearButton: onClearPovertyLine !== undefined,
             obstacles,
             legendBox,
-            leftoverLegendTop,
-            onUnlabelledCountriesChange,
         })
 
     const seriesColors = useMemo(

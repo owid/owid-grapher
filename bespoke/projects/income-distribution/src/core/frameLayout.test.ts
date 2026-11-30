@@ -6,17 +6,14 @@ const base: FrameLayoutInput = {
     legend: "auto",
     editCountries: "auto",
     view: "global",
-    povertyLine: null,
     isNarrow: false,
     hasNoCountries: false,
-    hasUnlabelled: false,
-    editCountriesBottom: undefined,
 }
 const layout = (overrides: Partial<FrameLayoutInput>) =>
     resolveFrameLayout({ ...base, ...overrides })
 
 describe(resolveFrameLayout, () => {
-    it("floats the legend over a wide global chart, and puts it above a narrow one", () => {
+    it("floats the legend over a wide chart, and puts it above a narrow one", () => {
         expect(layout({})).toMatchObject({
             showOverlayLegend: true,
             showInlineLegend: false,
@@ -27,6 +24,10 @@ describe(resolveFrameLayout, () => {
             showOverlayLegend: false,
             showInlineLegend: true,
             showToolbar: true,
+        })
+        // The countries view always lists its countries too
+        expect(layout({ view: "countries" })).toMatchObject({
+            showOverlayLegend: true,
         })
     })
 
@@ -39,52 +40,34 @@ describe(resolveFrameLayout, () => {
             layout({ view: "countries", hasNoCountries: true })
         ).toMatchObject({
             showOverlayLegend: false,
-            listsLeftovers: true,
+            showInlineLegend: false,
         })
     })
 
-    it("in the countries view without a line, only lists the countries left unlabelled", () => {
-        const countries = { view: "countries" as const }
-        expect(layout(countries)).toMatchObject({
-            showOverlayLegend: false,
-            listsLeftovers: true,
-            leftoverLegendTop: 38,
-        })
-        expect(layout({ ...countries, hasUnlabelled: true })).toMatchObject({
-            showOverlayLegend: true,
-            listsLeftovers: true,
-        })
-        // Below the button when there is one
-        expect(
-            layout({ ...countries, editCountriesBottom: 32 }).leftoverLegendTop
-        ).toBe(40)
-        // A line turns the legend into the share bars, for every country
-        expect(layout({ ...countries, povertyLine: 3 })).toMatchObject({
-            showOverlayLegend: true,
-            listsLeftovers: false,
-            leftoverLegendTop: undefined,
-        })
-        // The swatch legend always lists everyone
-        expect(layout({ ...countries, legend: "swatches" })).toMatchObject({
-            showOverlayLegend: true,
-            listsLeftovers: false,
-        })
-    })
-
-    it("puts Edit countries over the plot, in the legend, in the toolbar, or nowhere", () => {
+    it("puts Edit countries in the legend, over the plot without one, in the toolbar, or nowhere", () => {
         const countries = { view: "countries" as const }
         expect(layout(countries)).toMatchObject({
             showEditCountries: true,
-            showOverlayEditCountries: true,
-            showLegendEditCountries: false,
+            showOverlayEditCountries: false,
+            showLegendEditCountries: true,
             showToolbar: false,
         })
-        expect(layout({ ...countries, editCountries: "legend" })).toMatchObject(
-            {
-                showOverlayEditCountries: false,
-                showLegendEditCountries: true,
-            }
-        )
+        // No countries picked, so no legend to hold it
+        expect(layout({ ...countries, hasNoCountries: true })).toMatchObject({
+            showOverlayEditCountries: true,
+            showLegendEditCountries: false,
+        })
+        // Only ever in the legend when asked for there
+        expect(
+            layout({
+                ...countries,
+                editCountries: "legend",
+                hasNoCountries: true,
+            })
+        ).toMatchObject({
+            showOverlayEditCountries: false,
+            showLegendEditCountries: false,
+        })
         expect(layout({ ...countries, isNarrow: true })).toMatchObject({
             showOverlayEditCountries: false,
             showLegendEditCountries: false,

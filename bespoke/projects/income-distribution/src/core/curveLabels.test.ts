@@ -2,7 +2,6 @@ import * as R from "remeda"
 import { describe, expect, it } from "vitest"
 
 import {
-    hideLabelsUnderBox,
     placeCurveLabels,
     type LabelBox,
     type CurveLabelCandidate,
@@ -249,49 +248,5 @@ describe(placeCurveLabels, () => {
             OPTIONS
         )
         expect(labels.map((l) => l.key)).toEqual(["Low", "High"])
-    })
-})
-
-describe(hideLabelsUnderBox, () => {
-    const layout = placeCurveLabels(
-        [
-            triangle("Left", 100, 100),
-            triangle("Middle", 300, 100),
-            triangle("Right", 500, 100),
-        ],
-        OPTIONS
-    )
-
-    it("leaves the labels alone when there's no box", () => {
-        expect(hideLabelsUnderBox(layout, () => undefined)).toEqual(layout)
-    })
-
-    it("hides the labels the box covers, growing it until it covers no more", () => {
-        // A box in the top-right corner that grows leftwards with every row
-        const boxFor = (keys: string[]): LabelBox | undefined => ({
-            left: 520 - 150 * keys.length,
-            right: 600,
-            top: 0,
-            bottom: 120,
-        })
-        const result = hideLabelsUnderBox(
-            { ...layout, dropped: ["Gone"] },
-            boxFor
-        )
-        // One row covers Right; two rows reach Middle; three reach Left
-        expect(result.labels).toEqual([])
-        expect(result.dropped).toEqual(["Gone", "Right", "Middle", "Left"])
-    })
-
-    it("keeps the labels it doesn't cover where they were", () => {
-        const result = hideLabelsUnderBox(layout, () => ({
-            left: 520,
-            right: 600,
-            top: 0,
-            bottom: 120,
-        }))
-        expect(result.labels.map((l) => l.key)).toEqual(["Left", "Middle"])
-        expect(result.labels).toEqual(layout.labels.slice(0, 2))
-        expect(result.dropped).toEqual(["Right"])
     })
 })

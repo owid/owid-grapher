@@ -45,8 +45,9 @@ export interface ChartPresentation {
 export type FrameLegendMode = "auto" | "swatches" | "hidden"
 
 /**
- * Where the countries view's "Edit countries" goes: `auto` is a button over
- * the plot's corner (in the row above the plot on narrow charts), `legend`
- * a link at the bottom of the overlay legend, `hidden` nowhere
+ * Where the countries view's "Edit countries" goes: `auto` is a link at the
+ * bottom of the overlay legend, or a button over the plot's corner when
+ * there's no legend (no countries picked) and in the row above the plot on
+ * narrow charts; `legend` only ever the link; `hidden` nowhere
  */
 export type FrameEditCountriesMode = "auto" | "legend" | "hidden"

@@ -95,10 +95,6 @@ export function IncomeDistributionFrame({
         chartState
 
     const [hoveredEntity, setHoveredEntity] = useState<string | null>(null)
-    // The countries the chart couldn't label directly, which the overlay
-    // legend then lists; none until it says otherwise, so the legend doesn't
-    // flash up on load
-    const [unlabelledCountries, setUnlabelledCountries] = useState<string[]>([])
 
     // What floats over the plot, measured so the chart's labels keep clear
     const [chartArea, setChartArea] = useState<HTMLDivElement | null>(null)
@@ -200,8 +196,6 @@ export function IncomeDistributionFrame({
     const {
         showOverlayLegend,
         showInlineLegend,
-        listsLeftovers,
-        leftoverLegendTop,
         showEditCountries,
         showOverlayEditCountries,
         showLegendEditCountries,
@@ -210,11 +204,8 @@ export function IncomeDistributionFrame({
         legend,
         editCountries,
         view,
-        povertyLine,
         isNarrow,
         hasNoCountries,
-        hasUnlabelled: unlabelledCountries.length > 0,
-        editCountriesBottom: editCountriesBox?.bottom,
     })
 
     const welfareTypeOf = welfareTypeLookup(yearData)
@@ -362,11 +353,7 @@ export function IncomeDistributionFrame({
                             onHoverEntity={setHoveredEntity}
                             isNarrow={isNarrow}
                             obstacles={chartObstacles}
-                            legendBox={
-                                listsLeftovers ? undefined : overlayLegendBox
-                            }
-                            leftoverLegendTop={leftoverLegendTop}
-                            onUnlabelledCountriesChange={setUnlabelledCountries}
+                            legendBox={overlayLegendBox}
                             {...presentation}
                         />
                     )}
