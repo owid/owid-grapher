@@ -146,8 +146,9 @@ export const AreaLayer = memo(function AreaLayer({
                 // little translucent, and the band's top edge drawn in its own
                 // colour at full strength as the border. Country curves overlap,
                 // so they're more see-through, each outlined in its colour.
-                // A highlighted country shows its whole curve: the outline
-                // runs out to the faded tails' ends at full strength
+                // A highlighted country shows its whole outline, the curve and
+                // the line along the bottom, at full strength out to the ends
+                // of its faded tails
                 const showsFullOutline =
                     !isStacked && isHighlighted && maskId !== undefined
                 return (
@@ -184,7 +185,7 @@ export const AreaLayer = memo(function AreaLayer({
                         </g>
                         {showsFullOutline && (
                             <path
-                                d={topPaths[i]}
+                                d={paths[i]}
                                 fill="none"
                                 stroke={s.color}
                                 strokeWidth={2.5}
