@@ -7,6 +7,7 @@
         "/grapher/thumbnail/*",
         "/explorers/_explorerRedirects.json",
         "/topicTagGraph.json",
+        "/latest.json",
         "/dods.json",
         "/*-logo.svg",
         "/icon*.svg",

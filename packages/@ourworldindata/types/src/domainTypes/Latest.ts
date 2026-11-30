@@ -269,3 +269,20 @@ export type PageChronologicalLinkedAttachments = Pick<
     PageChronologicalArticleRecord,
     "linkedCharts" | "linkedDocuments"
 >
+
+/** Where the bake writes every chronological record, newest first. /api/latest
+ * and the atom feed answer from it. */
+export const LATEST_FEED_JSON_PATH = "/latest.json"
+
+/** One page of the /latest feed, as /api/latest returns it */
+export interface LatestFeedPage {
+    hits: PageChronologicalRecord[]
+    /** How many records match the filters, across all pages */
+    nbHits: number
+    /** Records per topic tag under the type filter alone, so a topic pill
+     *  that would show nothing can be disabled */
+    tagFacetCounts: Record<string, number>
+    /** Records per type under the topic filter alone, so a type option that
+     *  would show nothing can be disabled */
+    latestTypeFacetCounts: Record<string, number>
+}

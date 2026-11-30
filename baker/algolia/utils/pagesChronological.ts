@@ -438,3 +438,12 @@ export async function getPagesChronologicalRecords(
 
     return records
 }
+
+/** Every published chronological record, newest first: what the bake writes
+ * to /latest.json for /api/latest and the atom feed */
+export async function getLatestFeedRecords(
+    knex: db.KnexReadonlyTransaction
+): Promise<PageChronologicalRecord[]> {
+    const records = await getPagesChronologicalRecords(knex)
+    return records.sort((a, b) => b.date.localeCompare(a.date))
+}

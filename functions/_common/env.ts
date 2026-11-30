@@ -31,6 +31,9 @@ export interface Env {
     ALGOLIA_SEARCH_KEY: string
     ALGOLIA_INDEX_PREFIX?: string
     ALGOLIA_HOST?: string
+    // Development only: the admin server, which builds files the bake
+    // would write (see loadLatestFeed)
+    ADMIN_BASE_URL?: string
     // Experimental turbopuffer backend for type=charts and type=pages (engine=tpuf)
     TURBOPUFFER_API_KEY?: string
     CATALOG_URL: string

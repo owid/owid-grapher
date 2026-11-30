@@ -1,11 +1,4 @@
-import {
-    keepPreviousData,
-    queryOptions,
-    useInfiniteQuery,
-    useQueries,
-    useQuery,
-} from "@tanstack/react-query"
-import { LiteClient } from "algoliasearch/lite"
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import * as R from "remeda"
 import {
@@ -19,137 +12,9 @@ import {
     type LatestType,
     type PageChronologicalRecord,
 } from "@ourworldindata/types"
-import { getPrefixedGdocPath, OwidGdocType } from "@ourworldindata/utils"
-import { match } from "ts-pattern"
 import { SiteAnalytics, getLatestExperimentArm } from "../SiteAnalytics.js"
 
 const DEFAULT_PAGE_SIZE = 20
-
-/*
- * Bake probes.
- *
- * Publishing updates the Algolia index synchronously, but the published
- * item's standalone page only exists once the next site bake completes — so
- * for a while, a freshly published card would link to a 404. During a grace
- * period after publish (`FRESH_WINDOW_MS`) we therefore HEAD-probe a card's
- * page and don't show the card until the probe comes back 200; past the
- * window we assume the bake has caught up.
- *
- * Two consumers share the probes through the query cache:
- *
- * - each card that links out gates its own rendering on `useIsLikelyBaked`;
- * - `LatestSearch` holds its loading skeleton until `useAreFreshProbesSettled`
- *   reports every first-page probe answered, so that the feed renders in one
- *   commit with its composition final. Without this, gated cards mount late:
- *   scrolling to a `/latest#slug` deeplink misses its anchor, and cards
- *   popping in shift the feed under the reader.
- *
- * A card gates only when it links to its own standalone page. The expanded
- * data insight and data update cards *are* that page's content, so they
- * render ungated and navigate elsewhere; their condensed counterparts are
- * teasers whose one destination is that page, so they wait for it.
- */
-
-export const FRESH_WINDOW_MS = 60 * 60 * 1000
-
-// Callers pass `now` read once via a useState initializer, keeping render pure
-const isFreshlyPublished = (publishedAt: string | Date, now: number): boolean =>
-    now - new Date(publishedAt).getTime() < FRESH_WINDOW_MS
-
-// Shared by both probe consumers — identical query keys are what make their
-// fetches dedupe.
-const isLikelyBakedQueryOptions = (href: string) =>
-    queryOptions({
-        queryKey: ["isLikelyBaked", href],
-        queryFn: async () => {
-            // Resolve 404s as a final `false` rather than throwing — React
-            // Query only retries on rejected promises, so this caches the 404
-            // for the session. Network errors still throw and get the default
-            // retry/backoff treatment.
-            const res = await fetch(href, { method: "HEAD" })
-            return res.ok
-        },
-        staleTime: Infinity,
-    })
-
-/**
- * The URL a hit's probe checks, or null for card types that render ungated.
- * Sole source of the probe URL, so both consumers necessarily fire the same
- * queries — and exhaustive over the hit types, so adding one forces a
- * decision here about whether it gates.
- *
- * Always the hit's standalone page — the one destination whose existence
- * depends on this publish's bake. A card may link elsewhere in some states
- * (a data update's expanded CTA points at a pre-existing data page), but
- * those destinations can't 404 from a pending bake, so the standalone page
- * is what we vet. Whether a card gates on the answer is the card's own call:
- * it turns on how that card is currently rendering, which this doesn't know.
- */
-function getProbeHref(hit: PageChronologicalRecord): string | null {
-    return match(hit)
-        .with(
-            { type: OwidGdocType.Article },
-            { type: OwidGdocType.DataInsight },
-            // Data updates link out to their announcement page; plain
-            // announcements render their content inline and don't gate.
-            { type: OwidGdocType.Announcement, latestType: "data-update" },
-            (hit) =>
-                getPrefixedGdocPath("", {
-                    slug: hit.slug,
-                    content: { type: hit.type },
-                })
-        )
-        .with({ type: OwidGdocType.Announcement }, () => null)
-        .with(
-            { type: OwidGdocType.TopicPage },
-            { type: OwidGdocType.LinearTopicPage },
-            () => null
-        )
-        .exhaustive()
-}
-
-/**
- * Whether it's safe to show this hit's card (see "Bake probes" above).
- * True unless the hit is gated — fresh, of a type that links to its own
- * standalone page — and its probe hasn't come back 200. Heuristic by design:
- * past the grace period this returns true without verifying anything.
- */
-export function useIsLikelyBaked(hit: PageChronologicalRecord): boolean {
-    const [now] = useState(() => Date.now())
-    const probeHref = getProbeHref(hit)
-    const needsProbe = probeHref !== null && isFreshlyPublished(hit.date, now)
-
-    const { data } = useQuery({
-        ...isLikelyBakedQueryOptions(probeHref ?? ""),
-        enabled: needsProbe,
-    })
-
-    return !needsProbe || data === true
-}
-
-/**
- * Whether every fresh hit on the given page has a settled bake probe — the
- * signal `LatestSearch` extends its skeleton on (see "Bake probes" above).
- * Runs the probes itself so they start before any card mounts; the cards'
- * own `useIsLikelyBaked` calls then read them from the cache.
- *
- * Pass the first page only. The feed is chronological, so fresh hits are
- * always among the newest — and "load more" pages must never re-trigger the
- * skeleton.
- */
-export function useAreFreshProbesSettled(
-    hits: PageChronologicalRecord[]
-): boolean {
-    const [now] = useState(() => Date.now())
-    const results = useQueries({
-        queries: hits
-            .filter((hit) => isFreshlyPublished(hit.date, now))
-            .map(getProbeHref)
-            .filter((href) => href !== null)
-            .map(isLikelyBakedQueryOptions),
-    })
-    return results.every((result) => !result.isPending)
-}
 
 /**
  * Handles analytics tracking for /latest filter state changes.
@@ -185,12 +50,10 @@ export function useLatestAnalytics(
 export function useInfiniteLatestPages({
     topics,
     latestType = null,
-    liteSearchClient,
     pageSize = DEFAULT_PAGE_SIZE,
 }: {
     topics: string[]
     latestType?: LatestType | null
-    liteSearchClient: LiteClient
     pageSize?: number
 }) {
     const query = useInfiniteQuery<LatestPagesResult, Error>({
@@ -200,30 +63,22 @@ export function useInfiniteLatestPages({
                 throw new Error("Invalid pageParam")
 
             const offset = pageParam * pageSize
-            return queryLatestPages(
-                liteSearchClient,
-                topics,
-                offset,
-                pageSize,
-                latestType
-            )
+            return queryLatestPages(topics, offset, pageSize, latestType)
         },
         getNextPageParam: (lastPage, allPages) => {
             const totalFetched = allPages.reduce(
-                (sum, page) => sum + page.response.hits.length,
+                (sum, page) => sum + page.hits.length,
                 0
             )
-            return totalFetched < (lastPage.response.nbHits ?? 0)
-                ? allPages.length
-                : undefined
+            return totalFetched < lastPage.nbHits ? allPages.length : undefined
         },
         initialPageParam: 0,
         placeholderData: keepPreviousData,
     })
 
     const hits: PageChronologicalRecord[] =
-        query.data?.pages.flatMap((page) => page.response.hits) || []
-    const totalResults = query.data?.pages[0]?.response.nbHits || 0
+        query.data?.pages.flatMap((page) => page.hits) || []
+    const totalResults = query.data?.pages[0]?.nbHits ?? 0
     const tagFacetCounts: Record<string, number> =
         query.data?.pages[0]?.tagFacetCounts || {}
     const latestTypeFacetCounts: Record<string, number> =
