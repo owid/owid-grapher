@@ -62,4 +62,3 @@ export function rankTopicsOfChartHits(
         .sort(([, a], [, b]) => b - a)
         .map(([name]) => ({ name, slug: slugByTopicName.get(name)! }))
 }
-
