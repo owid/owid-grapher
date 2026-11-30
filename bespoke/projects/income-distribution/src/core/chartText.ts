@@ -63,7 +63,7 @@ export function chartNoteSegments(
     ]
     if (hasFadedTails)
         sentences.push([
-            "Estimates at the very top and bottom of a country's distribution are less reliable, so we show them faded.",
+            "Estimates at the very top and bottom of a country's distribution are less reliable, so we fade them.",
         ])
     // Below the plot rather than in the subtitle, so picking or dragging the
     // line never reflows the chart above it

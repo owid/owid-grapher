@@ -123,7 +123,7 @@ describe(chartNoteSegments, () => {
                 true
             )
         ).toEqual([
-            "Germany reports income. Estimates at the very top and bottom of a country's distribution are less reliable, so we show them faded.",
+            "Germany reports income. Estimates at the very top and bottom of a country's distribution are less reliable, so we fade them.",
         ])
     })
 
