@@ -13,7 +13,6 @@ import {
 import { Quadtree, quadtree } from "d3-quadtree"
 import { select } from "d3-selection"
 import { zoom } from "d3-zoom"
-// @ts-expect-error no types available
 import versor from "versor"
 import {
     Bounds,
