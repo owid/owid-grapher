@@ -34,7 +34,14 @@
     opacity: 0.4;
 }
 
-.income-distribution-legend__entry--world .income-distribution-legend__label {
+// With a poverty line, World's share stands out among the bars; without one,
+// its entry reads like the others
+.income-distribution-legend--shares
+    .income-distribution-legend__entry--world
+    .income-distribution-legend__label,
+.income-distribution-legend--overlay-shares
+    .income-distribution-legend__entry--world
+    .income-distribution-legend__label {
     font-weight: 700;
 }
 
