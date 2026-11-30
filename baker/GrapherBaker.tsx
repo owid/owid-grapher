@@ -523,7 +523,7 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
             cc.slug
         FROM charts c
         JOIN chart_configs cc ON c.configId = cc.id
-        WHERE JSON_EXTRACT(cc.config, "$.isPublished")=true
+        WHERE c.published
         ORDER BY cc.slug ASC`
             )
 

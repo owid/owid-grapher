@@ -47,7 +47,7 @@ async function getPublishedGraphersById(
         SELECT c.id, cc.config as config
         FROM charts c
         JOIN chart_configs cc ON c.configId = cc.id
-        WHERE cc.config ->> "$.isPublished" = 'true'
+        WHERE c.published
     `
     )
     return new Map(

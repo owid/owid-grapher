@@ -49,7 +49,7 @@ export async function mapSlugsToIds(
                     SELECT c.id, cc.slug
                     FROM charts c
                     JOIN chart_configs cc ON cc.id = c.configId
-                    WHERE cc.config ->> "$.isPublished" = "true"
+                    WHERE c.published
                 `
             ),
         ])
@@ -91,12 +91,12 @@ export async function mapSlugsToConfigs(
                 FROM chart_slug_redirects csr
                 JOIN charts c ON csr.chart_id = c.id
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
                 UNION
                 SELECT cc.slug, cc.config AS config, c.id AS id
                 FROM charts c
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
             `
         )
         .then((results) =>
@@ -602,7 +602,7 @@ export const oldChartFieldList = `
         chart_configs.config->>"$.tab" AS tab,
         chart_configs.chartType IS NOT NULL AS hasChartTab,
         JSON_EXTRACT(chart_configs.config, "$.hasMapTab") = true AS hasMapTab,
-        JSON_EXTRACT(chart_configs.config, "$.isPublished") = true AS isPublished,
+        charts.published AS isPublished,
         charts.lastEditedAt,
         charts.lastEditedByUserId,
         lastEditedByUser.fullName AS lastEditedBy,
@@ -653,7 +653,7 @@ export const getMostViewedGrapherIdsByChartType = async (
             JOIN charts c ON c.configId = cc.id
             WHERE a.url LIKE "https://ourworldindata.org/grapher/%"
                 AND cc.chartType = ?
-                AND cc.config ->> "$.isPublished" = "true"
+                AND c.published
             ORDER BY a.views_365d DESC
             LIMIT ?
         `,
@@ -662,9 +662,9 @@ export const getMostViewedGrapherIdsByChartType = async (
     return ids.map((row) => row.id)
 }
 
-// Needs `charts` and `chart_configs` joined under those names
+// Needs `charts` joined under that name
 const LISTED_CHART_CLAUSE = `-- sql
-    chart_configs.config->>"$.isPublished" = "true"
+    charts.published
     AND NOT EXISTS (
         SELECT 1 FROM chart_tags ct
         JOIN tags t ON ct.tagId = t.id
@@ -830,7 +830,7 @@ export async function getAllPublishedChartSlugs(
             SELECT cc.slug
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config->>"$.isPublished" = "true"
+            WHERE c.published
         `
     )
     return rows.map((row) => row.slug)

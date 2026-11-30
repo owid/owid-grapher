@@ -79,7 +79,7 @@ const getChartListings = (
             JOIN chart_configs cc ON cc.id = c.configId
             JOIN chart_tags ct ON ct.chartId = c.id
             JOIN tags t ON t.id = ct.tagId
-            WHERE cc.config ->> "$.isPublished" = "true"
+            WHERE c.published
             ORDER BY c.id, ct.tagId`
     )
 
@@ -296,7 +296,7 @@ export const getChartPageInputChecksums = async (
                 cc.config ->> "$.originUrl" AS originUrl
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
-            WHERE JSON_EXTRACT(cc.config, "$.isPublished") = true`
+            WHERE c.published`
     )
     const postTags = await db.knexRaw<{ slug: string; tagId: number }>(
         knex,

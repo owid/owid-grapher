@@ -109,7 +109,7 @@ async function getAllDataInsightIndexItemsOrderedByUpdatedAt(
             SELECT cc.id, cc.slug, cc.config
             FROM chart_configs cc
             JOIN charts c ON c.configId = cc.id
-            WHERE cc.config ->> '$.isPublished' = 'true'
+            WHERE c.published
         )
 
         SELECT
