@@ -51,14 +51,17 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
         schema: CHARTS_SCHEMA,
         buildRows: async (trx, indexedAt) => {
             const records = await getScoredChartIndexRecords(trx)
-            const { records: fmRecords, failures } =
-                await createFeaturedMetricRecords(trx, records)
+            const {
+                records: fmRecords,
+                failures,
+                rankings,
+            } = await createFeaturedMetricRecords(trx, records)
             if (failures.length > 0)
                 console.warn(
                     `${failures.length} featured metrics not found: ${failures.map((f) => f.url).join(", ")}`
                 )
             return [...records, ...fmRecords].map((record) =>
-                toChartRow(record, indexedAt)
+                toChartRow(record, indexedAt, rankings.get(record.objectID))
             )
         },
     },
@@ -108,6 +111,7 @@ function describeRows(rows: IndexRow[], distinctBy: string): void {
         popularityP50: percentile(popularity, 0.5),
         popularityP75: percentile(popularity, 0.75),
         popularityP90: percentile(popularity, 0.9),
+        popularityP99: percentile(popularity, 0.99),
         popularityMax: popularity.at(-1),
         estimatedWriteMBPerRegion: (payloadBytes / 1e6).toFixed(1),
         estimatedWriteDollarsPerRegion: (

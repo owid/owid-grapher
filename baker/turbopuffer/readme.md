@@ -4,7 +4,7 @@ Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com),
 
 ## What's here
 
-- `indexToTurbopuffer.ts --index charts` builds the same records as the Algolia charts index (charts, explorer views, multi-dim views) through `getScoredChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-spike-v3` namespace (v1, the first load without stemming and with a shorter `search_text`, is kept in Frankfurt as a baseline).
+- `indexToTurbopuffer.ts --index charts` builds the same records as the Algolia charts index (charts, explorer views, multi-dim views) through `getScoredChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-spike-v5` namespace, so far in Frankfurt only (v1, the first load without stemming and with a shorter `search_text`, is kept in Frankfurt as a baseline).
 - `indexToTurbopuffer.ts --index pages` does the same for the Algolia pages index's records (`getPagesRecords` in `baker/algolia/utils/pages.ts`: articles, data insights, topic, about and profile pages, one record per 1,000-character content chunk) and the `owid-pages-spike-v1` namespace.
 - `queryTurbopuffer.ts` runs a few queries through the query shapes (T0–T4 below) and runs post-load checks.
 - `namespaces.ts` holds the schemas and the record-to-row mappings.
@@ -27,9 +27,9 @@ Each namespace exists in Frankfurt (`aws-eu-central-1`) and N. Virginia (`aws-us
 
 ## Rows
 
-One row per record, with featured-metric (FM) copies left out: typed searches already exclude them (`isFM:false`), so they matter only for empty-query topic browsing.
+One row per record, featured-metric (FM) copies included: typed searches exclude them (`isFM:false`), so they matter only for browsing without a query.
 
-`popularity` is the Algolia record score with its scaling floor removed: scores are scaled to 1,000–10,000, so on the raw score the median chart sits at 1,002 and a `Saturate` midpoint can't separate anything. Popularity has median 2, p75 126, p90 198, p99 1,173 and max 9,000 (first load, 2026-11-24).
+`popularity` is the 7-day views (`views_7d`), with median 1, p75 18, p90 101, p99 1,005 and max 15,131 on rows other than FM copies (staging database, 2026-11-30). See [Popularity and featured metrics](#popularity-and-featured-metrics).
 
 | Attribute                                            | Index                          | From                                                                                                                         |
 | ---------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -41,23 +41,58 @@ One row per record, with featured-metric (FM) copies left out: typed searches al
 | `availableEntities`                                  | filterable                     | same, for the country filter; not searched                                                                                   |
 | `source`                                             |                                | same, the sources line shown under a hit's title                                                                             |
 | `search_text`                                        | `baai/bge-m3` embedding, fuzzy | title (variant), container title, the first 300 characters of the subtitle, and tags; also the text T4's rerank model scores |
-| `popularity`                                         |                                | record score minus the 1000 floor it is scaled to, clamped to ≥ 0                                                            |
+| `popularity`                                         |                                | `views_7d`; an FM copy carries its chart's                                                                                   |
+| `isFM`, `fmRank`                                     | `isFM` filterable              | whether the row is an FM copy, and the copy's `ranking` in its topic (1 first; 0 on other rows)                              |
 
 ### Pages
 
-One row per record of the Algolia pages index (a page's content chunk), 18,302 rows for 2,014 pages on 2026-11-25, 10,169 of them profile pages instantiated per country. `path` groups a page's chunks, like Algolia's `distinct` on `path` (a data insight and an article can share a slug). `title`, `excerpt`, `content` and `tags` are full-text and stemmed, `authors` full-text. `search_text` is the title, excerpt and chunk, embedded with `baai/bge-m3` and scored by T4's rerank model. `popularity` is the record score (1,000 × importance + 7-day views), with p75 241 for articles and 42 for data insights; the index reuses the charts' midpoint, 126, between the two.
+One row per record of the Algolia pages index (a page's content chunk), 18,302 rows for 2,014 pages on 2026-11-25, 10,169 of them profile pages instantiated per country. `path` groups a page's chunks, like Algolia's `distinct` on `path` (a data insight and an article can share a slug). `title`, `excerpt`, `content` and `tags` are full-text and stemmed, `authors` full-text. `search_text` is the title, excerpt and chunk, embedded with `baai/bge-m3` and scored by T4's rerank model. `popularity` is the record score (1,000 × importance + 7-day views), with p75 241 for articles and 42 for data insights; its midpoint is 126, between the two.
 
 The two halves of T3 and T4 can return different chunks of one page, so hybrid queries fetch every candidate and keep each page's first row after the fusion or rerank, before cutting the page.
 
+## Popularity and featured metrics
+
+The charts index ranks by two signals besides the text: how many people view a chart, and the featured metrics (FMs) editors pick per topic in the admin.
+
+- **`popularity` is the 7-day views**, the count the Algolia record carries as `views_7d`. Typed queries use it only through `Saturate(popularity)`, a bounded 0–1 term (midpoints in `turbopuffer.ts` and `turbopufferSearch.ts`, set at the percentile where the old score-based ones sat).
+- **Browsing without a query** sorts by `isFM` desc, `fmRank`, `popularity`, `id`: a topic's FM copies come first in the editors' order, then its other charts by views. Without a topic, the first FM of every topic comes first, the most viewed one leading.
+
+### What Algolia's `score` did
+
+Algolia orders the results that tie on its text criteria by `score`, and for ordinary queries nearly all of them tie, so the score is most of its ranking. The score combined four hand-set pieces:
+
+| Piece                          | Value                                                                                     | Why                                                                                                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base score                     | `views_7d + 500 × related articles`, scaled linearly to 1,000–10,000 by the largest score | One formula for charts, explorer views and multi-dim views, scaled together: scaling each type separately put weak multi-dim views above popular charts (#6493) |
+| FM copies                      | `11000 − ranking`, above every other record                                               | A topic's FMs come first in the editors' order when browsing it (#4711); `isFM:false` drops them from typed queries                                             |
+| FM source bonus                | +500 on the original chart of every FM                                                    | A small lift for FM charts in typed searches (#6493)                                                                                                            |
+| `boostInSearch` (admin button) | raises the original chart to at least 9,500                                               | A strong lift for chosen FMs in typed searches, "mostly to fix the GDP chart problem" (#6493); one FM (GDP, `gdp-worldbank`) has it                             |
+
+turbopuffer keeps the FM copies' order (as `fmRank`) and drops the rest: the related-articles term, the scaling, the +500 bonus and `boostInSearch`, which is a no-op under turbopuffer. The reasoning: each was an eyeballed constant, and starting from one measured signal lets every later addition be compared against it. Re-adding one is a follow-up that has to earn its place in a comparison.
+
+Next experiments, in order:
+
+1. A longer views window (`views_365d`), steadier than a week and less driven by news.
+2. Popularity fitted from what readers click: GA4 logs searches (`owid.site_search`) and result clicks with their position (`owid.site_search_result_click`), so a position-bias-corrected click rate per chart could replace raw views.
+
+### Comparison with the old scoring
+
+Both scorings were loaded from one read of the staging database (2026-11-30) and queried through the endpoint's own functions for the 40 most frequent searches of the last 30 days, 11 browse lists and the 172 typed all-charts block searches. Running the old scoring twice gave identical results except for one list each, so the differences below come from the scoring.
+
+- **Search page, typed:** 97% of the top 10 the same, the same first result for 40 of 40 queries. The rerank orders these, so popularity only picks candidates.
+- **Browsing a topic:** the FM copies come first in the same order as Algolia's for every topic tried; the charts after them follow views instead of views plus related articles.
+- **Autocomplete:** the same first suggestion for 25 of 40 queries, all three the same for 14. The changes follow views: "hdi" now suggests the Human Development Index (1,530 → 4,783 on the old and new scale) instead of democracy charts with many related articles, "ai" suggests AI charts instead of foreign aid, and "gdp" puts GDP per capita (5,687 views) above GDP (1,331), which had led through `boostInSearch`. Some queries now fill all three slots with views of one popular explorer or multi-dim ("electricity", "population growth").
+- **All-charts block:** Algolia's first chart is in the top 5 for 152 of 172 searches, against 158 with the old scoring; the lists that moved swapped near-equal charts ("meat", "measles", "life expectancy at birth").
+
 ## Query shapes
 
-| Arm | Shape                                                                                              |
-| --- | -------------------------------------------------------------------------------------------------- |
-| T0  | Sum of BM25 over title (×3), subtitle, tags, variantName, containerTitle, last token as prefix     |
-| T1  | T0 + 2 × `Saturate(popularity)` (midpoint 126, its p75), restricted to rows matching a query token |
-| T2  | T1 + a whole-query `Fuzzy` match on `search_text` (one edit from 6 characters)                     |
-| T3  | T1 and an ANN query on `search_text`, fused with RRF                                               |
-| T4  | T3's two queries, their candidates scored by a rerank model on `search_text` instead of RRF        |
+| Arm | Shape                                                                                          |
+| --- | ---------------------------------------------------------------------------------------------- |
+| T0  | Sum of BM25 over title (×3), subtitle, tags, variantName, containerTitle, last token as prefix |
+| T1  | T0 + 2 × `Saturate(popularity)` (midpoint 37), restricted to rows matching a query token       |
+| T2  | T1 + a whole-query `Fuzzy` match on `search_text` (one edit from 6 characters)                 |
+| T3  | T1 and an ANN query on `search_text`, fused with RRF                                           |
+| T4  | T3's two queries, their candidates scored by a rerank model on `search_text` instead of RRF    |
 
 Each arm runs as one call to turbopuffer, which embeds the query, runs the sub-queries and fuses or reranks them. The tuning switches apply to every arm's text query:
 
@@ -68,7 +103,7 @@ Each arm runs as one call to turbopuffer, which embeds the query, runs the sub-q
 - `rsyn=1` gives T4's rerank model the query with its synonyms in parentheses ("pib (gdp, gross domestic product, …)").
 - `popw=<w>` adds `w` times the row's saturated popularity (the text half's `Saturate` term, 0–1) to the rerank model's score, re-sorting every reranked candidate before the page is cut. Rerank scores of relevant charts sit within a few hundredths of each other on broad queries ("energy": 0.666–0.685), so 0.05 lets popularity break those near-ties without overriding a clearer relevance gap.
 
-All arms return one row per `chart_key` (`limit.per`). With FM copies left out, every row has its own `chart_key`, so this is a no-op today; it matters once FM rows come back. The reranked arms (turbopuffer's `rerank_by` models, or our own rerank on a turbopuffer pool) are left to the search evaluator.
+All arms return one row per `chart_key` (`limit.per`), which an FM copy shares with its chart. The reranked arms (turbopuffer's `rerank_by` models, or our own rerank on a turbopuffer pool) are left to the search evaluator.
 
 ## Algolia settings not ported
 
@@ -151,7 +186,7 @@ T4 with zerank-2 on every section, against production Algolia on fresh volume-we
 
 ## Search bar autocomplete
 
-`/api/search?type=autocomplete` answers the search bar's suggestions (`autocompleteTurbopuffer` in `functions/api/search/turbopufferSearch.ts`). It fires on every keystroke after a 200 ms debounce, so it needs no rerank and leaves out vectors: T1 over titles only (no subtitle, tags or page body, whose matches read as noise next to the typed text), the last word as a prefix, and synonyms that widen the match without scoring, so "co2" finds "CO₂" titles while "gdp" keeps "GDP per capita" above "Gross domestic product (GDP)". Popularity (`Saturate`, midpoint 1,170, its 99th percentile) stays below the 1.0 a prefix match scores, so the title match decides and popularity orders equal matches. Each answer runs four queries in parallel: charts (ten fetched, shown three with each title once, since a chart and its explorer and multi-dim views often share one), pages other than profiles and featured viz (two), the featured viz pinned for the query, and one profile, with a 0.5 boost for the reader's country (`userCountry`). Whole answers are cached at the edge for an hour by URL (query and country); the three queries that don't depend on the country are also cached by query alone, so a new country for a cached query runs only the profile query.
+`/api/search?type=autocomplete` answers the search bar's suggestions (`autocompleteTurbopuffer` in `functions/api/search/turbopufferSearch.ts`). It fires on every keystroke after a 200 ms debounce, so it needs no rerank and leaves out vectors: T1 over titles only (no subtitle, tags or page body, whose matches read as noise next to the typed text), the last word as a prefix, and synonyms that widen the match without scoring, so "co2" finds "CO₂" titles while "gdp" keeps "GDP per capita" above "Gross domestic product (GDP)". Popularity (`Saturate`, midpoint 1,069 for charts and 1,170 for pages, their 99th percentiles) stays below the 1.0 a prefix match scores, so the title match decides and popularity orders equal matches. Each answer runs four queries in parallel: charts (ten fetched, shown three with each title once, since a chart and its explorer and multi-dim views often share one), pages other than profiles and featured viz (two), the featured viz pinned for the query, and one profile, with a 0.5 boost for the reader's country (`userCountry`). Whole answers are cached at the edge for an hour by URL (query and country); the three queries that don't depend on the country are also cached by query alone, so a new country for a cached query runs only the profile query.
 
 Measured 2026-11-30 from a laptop in Europe against Frankfurt, 37 partial queries (typos and a nonsense string included):
 
@@ -169,7 +204,7 @@ Against Algolia's current suggestions, prefixes ("pop", "life exp", "co2", "gdp 
 
 ## All-charts block
 
-`/api/search?type=all-charts` answers the all-charts block on topic pages (`searchAllChartsBlockTurbopuffer`), and the bake fetches each block's first page from it. It searches like the search page's charts (T4, zerank-2, synonyms, fuzzy, pool 50), filtered to charts and multi-dim views tagged with any of the gdoc's topics and available for every country typed into the block, with `rerankPopularityWeight` 0.2. Without a query it lists the topics' charts by popularity, featured-metric copies first, and counts one result per `chart_key` (a topic's FM copy can be listed without its chart, which needn't carry the tag).
+`/api/search?type=all-charts` answers the all-charts block on topic pages (`searchAllChartsBlockTurbopuffer`), and the bake fetches each block's first page from it. It searches like the search page's charts (T4, zerank-2, synonyms, fuzzy, pool 50), filtered to charts and multi-dim views tagged with any of the gdoc's topics and available for every country typed into the block, with `rerankPopularityWeight` 0.2. Without a query it lists the topics' charts in the browse order (FM copies first), and counts one result per `chart_key` (a topic's FM copy can be listed without its chart, which needn't carry the tag).
 
 The weight comes from replaying 172 typed block searches (the suggestion chips and a chip plus a country on the blocks' gdocs) against Algolia's results for the same searches (2026-11-30). Algolia's first chart was in turbopuffer's top 5 for 128 of them with T4 alone, since the rerank scores a topic's charts alike and ranks narrow ones above the topic's flagship charts ("cigarettes" on Smoking put sales above the share of adults who smoke), and for 162–163 with any weight from 0.05 to 0.3. Agreement with Algolia leans towards popularity, so it can't pick the weight within that range; 0.2 put measles vaccination coverage first for "measles". Where it still disagrees: "cropland" and "grazing" on Land Use list the popular agricultural-land charts before the literal matches at every weight, and "conflict" on War and Peace (653 charts) starts with "Deaths in wars" and "Rate of wars", without Algolia's first chart (deaths in state-based conflicts by region) in its top 40.
 
@@ -180,6 +215,5 @@ The weight comes from replaying 172 typed block searches (the suggestion chips a
 - **Cold starts:** Pages Functions compile every route into one Worker, so `/api/search` loads the grapher and thumbnail code too, and a cold isolate could add noticeable time to a search. If it does, a search-only Worker on a route under `/api/search*` keeps the origin but loses the per-branch staging copy.
 - Peak search rate against the rerank rate limit (2,500 candidates per second per model; a search page sends up to ~180 across its three sections, so about 14 searches per second).
 - Facet counts: the tag list in `functions/api/search/searchApi.ts` uses Algolia facet counts. It isn't part of the charts spike. (`/latest` counts over the baked `/latest.json` instead.)
-- FM records and empty-query topic browsing need their own design.
 - The `engine=tpuf` backend lacks Algolia's closest matches, topic validation, and `availableTabs` and dates on hits; `nbHits` counts only the rows returned (at most 100).
 - Highlights and snippets (beta in turbopuffer) are not used.

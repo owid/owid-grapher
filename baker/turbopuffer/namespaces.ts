@@ -6,7 +6,6 @@ import {
     type TurbopufferRegion,
 } from "@ourworldindata/utils"
 import { TURBOPUFFER_API_KEY } from "../../settings/serverSettings.js"
-import { MIN_SCALED_RECORD_SCORE } from "../algolia/utils/shared.js"
 
 const EMBEDDING_MODEL = "baai/bge-m3"
 const SUBTITLE_CHARS_IN_SEARCH_TEXT = 300
@@ -52,11 +51,10 @@ export type ChartRow = {
     isIncomeGroupSpecificFM: boolean
     /** Title, variant, container, the start of the subtitle and tags: embedded, fuzzy-matched, and the text a reranker would score */
     search_text: string
-    /**
-     * The record's score above the floor it is scaled to, so proportional to
-     * 7-day views + 500 × related articles, with featured-metric boosts kept
-     */
+    /** Views in the last 7 days; FM copies carry their chart's */
     popularity: number
+    /** An FM copy's rank among its topic's featured metrics (1 first); 0 on other rows */
+    fmRank: number
     /** Start time (ms) of the indexing run that wrote the row; older rows are deleted at the end of a run */
     indexed_at: number
 }
@@ -96,6 +94,7 @@ export const CHARTS_SCHEMA: Record<string, AttributeSchema> = {
         filterable: false,
     },
     popularity: "uint",
+    fmRank: "uint",
     indexed_at: "uint",
 }
 
@@ -129,7 +128,11 @@ export function makeSearchText(record: ChartRecord): string {
  * One row per record. Featured-metric (FM) copies share their chart's
  * `chart_key`, so the distinct limit keeps one of the two.
  */
-export function toChartRow(record: ChartRecord, indexedAt: number): ChartRow {
+export function toChartRow(
+    record: ChartRecord,
+    indexedAt: number,
+    fmRank = 0
+): ChartRow {
     return {
         id: rowId(record.objectID),
         chart_key: record.id,
@@ -158,8 +161,10 @@ export function toChartRow(record: ChartRecord, indexedAt: number): ChartRow {
         isFM: record.isFM,
         isIncomeGroupSpecificFM: record.isIncomeGroupSpecificFM,
         search_text: makeSearchText(record),
-        // Explorer views downranked as near-duplicates have negative scores; none do today
-        popularity: Math.max(0, record.score - MIN_SCALED_RECORD_SCORE),
+        // Raw views rather than Algolia's `score`, whose weights and offsets were
+        // set by hand (see readme.md, "Popularity and featured metrics")
+        popularity: record.views_7d,
+        fmRank,
         indexed_at: indexedAt,
     }
 }

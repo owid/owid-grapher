@@ -69,10 +69,16 @@ export interface TurbopufferIndex {
     distinctBy: string
     /** `Saturate` midpoint for `popularity` */
     popularityMidpoint: number
+    /**
+     * The order of rows without a query. It ends in `id`: turbopuffer orders
+     * ties differently from one query to the next, and every page is cut from
+     * its own query, so pages would otherwise repeat or skip rows.
+     */
+    browseRankBy: NamespaceQueryParams["rank_by"]
 }
 
 export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
-    namespace: "owid-charts-spike-v3",
+    namespace: "owid-charts-spike-v5",
     attributes: [
         "chart_key",
         "type",
@@ -101,11 +107,19 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         ["containerTitle", 1],
     ],
     distinctBy: "chart_key",
-    // Popularity's 75th percentile in the first load (2026-11-24). The median
-    // is 2 (most charts get almost no views), so a median midpoint would
-    // saturate nearly every chart; at p75 popularity separates the top quarter
-    // and contributes half its weight there.
-    popularityMidpoint: 126,
+    // Featured-metric copies first, by their rank in the topic, as Algolia's
+    // `11000 − ranking` score did
+    browseRankBy: [
+        ["isFM", "desc"],
+        ["fmRank", "asc"],
+        ["popularity", "desc"],
+        ["id", "asc"],
+    ],
+    // The 82nd percentile of 7-day views on rows other than FM copies
+    // (2026-11-30), the percentile the old score-based midpoint sat at. Most
+    // charts get almost no views (median 1), so a median midpoint would
+    // saturate nearly every chart. Results barely move between 18 and 37.
+    popularityMidpoint: 37,
 }
 
 /**
@@ -139,6 +153,10 @@ export const TURBOPUFFER_PAGES_INDEX: TurbopufferIndex = {
     ],
     // A data insight and an article can share a slug (see #6591)
     distinctBy: "path",
+    browseRankBy: [
+        ["popularity", "desc"],
+        ["id", "asc"],
+    ],
     popularityMidpoint: 126,
 }
 
@@ -467,16 +485,11 @@ function buildSingleQuery(
         limit = 30,
     } = params
     const facetFilters = params.filters ?? []
-    // Without text to match, list the most popular rows, as Algolia does.
-    // Many rows share a popularity, and turbopuffer orders ties differently
-    // from one query to the next, so `id` breaks them: every page is cut from
-    // its own query and would otherwise repeat or skip rows.
+    // Without text to match, list rows in the index's browse order (the most
+    // popular first, as Algolia does)
     if (!query.trim())
         return {
-            rank_by: [
-                ["popularity", "desc"],
-                ["id", "asc"],
-            ],
+            rank_by: index.browseRankBy,
             filters: combine(facetFilters),
             limit: distinctLimit(index, limit),
             include_attributes: [...index.attributes],

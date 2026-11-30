@@ -333,6 +333,8 @@ export interface FeaturedMetricFailure {
 export interface FeaturedMetricRecordsResult {
     records: ChartRecord[]
     failures: FeaturedMetricFailure[]
+    /** Each FM record's rank among its topic's featured metrics, by objectID */
+    rankings: Map<string, number>
 }
 
 export async function createFeaturedMetricRecords(
@@ -350,6 +352,7 @@ export async function createFeaturedMetricRecords(
 
     const featuredMetricRecords: ChartRecord[] = []
     const failures: FeaturedMetricFailure[] = []
+    const rankings = new Map<string, number>()
 
     for (const featuredMetric of expandedFeaturedMetrics) {
         const correspondingRecord = findMatchingRecordByPathnameAndQueryParams(
@@ -374,6 +377,7 @@ export async function createFeaturedMetricRecords(
         )
 
         const objectID = generateObjectID(featuredMetric, correspondingRecord)
+        rankings.set(objectID, featuredMetric.ranking)
 
         featuredMetricRecords.push({
             ...correspondingRecord,
@@ -387,7 +391,7 @@ export async function createFeaturedMetricRecords(
         })
     }
 
-    return { records: featuredMetricRecords, failures }
+    return { records: featuredMetricRecords, failures, rankings }
 }
 
 export function maybeAddChangeInPrefix(

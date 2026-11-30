@@ -162,7 +162,7 @@ describe("/api/search on turbopuffer", () => {
 
             const [{ url, body }] = sent()
             expect(url).toBe(
-                "https://aws-eu-central-1.turbopuffer.com/v2/namespaces/owid-charts-spike-v3/query"
+                "https://aws-eu-central-1.turbopuffer.com/v2/namespaces/owid-charts-spike-v5/query"
             )
             expect(body.rerank_by.model).toBe("zeroentropy/zerank-2")
             // A pool of 50 from each half
@@ -277,13 +277,15 @@ describe("/api/search on turbopuffer", () => {
             expect(gibberish.nbHits).toBe(0)
         })
 
-        it("browses without a query by popularity, in the same order every time, counting every chart except featured-metric copies", async () => {
+        it("browses without a query with featured-metric copies first in their topic's order, then by popularity, in the same order every time, counting every chart except featured-metric copies", async () => {
             count = 12_000
             const json = await searchJson("page=2&hitsPerPage=20")
 
             const [query, counting] = sent().map(({ body }) => body)
             // Each page is its own query, so ties need a stable order
             expect(query.rank_by).toEqual([
+                ["isFM", "desc"],
+                ["fmRank", "asc"],
                 ["popularity", "desc"],
                 ["id", "asc"],
             ])
@@ -525,7 +527,7 @@ describe("/api/search on turbopuffer", () => {
             )
 
             const [charts, pages] = sent()
-            expect(charts.url).toContain("owid-charts-spike-v3")
+            expect(charts.url).toContain("owid-charts-spike-v5")
             expect(pages.body.filters[1]).toContainEqual([
                 "path",
                 "In",
@@ -654,7 +656,7 @@ describe("/api/search on turbopuffer", () => {
                         [
                             "Saturate",
                             ["Attribute", "popularity"],
-                            { midpoint: 1170 },
+                            { midpoint: 1069 },
                         ],
                     ],
                 ],
