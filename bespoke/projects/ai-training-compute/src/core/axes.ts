@@ -58,17 +58,23 @@ export function getLinearYTicks(yMax: number, plotHeight: number): number[] {
     return scaleLinear().domain([0, yMax]).ticks(count)
 }
 
-/** Year ticks at a round step that leaves room for each label */
+/**
+ * Year ticks at a round step that leaves room for each label, ending with
+ * the last year in view. The domain's end is the end of that year.
+ */
 export function getYearTicks(
     [start, end]: [number, number],
     plotWidth: number
 ): number[] {
     const minSpacing = 44
+    const pxPerYear = plotWidth / (end - start)
     const step =
         [1, 2, 5, 10, 20, 50].find(
-            (candidate) => (plotWidth / (end - start)) * candidate >= minSpacing
+            (candidate) => pxPerYear * candidate >= minSpacing
         ) ?? 50
-    return R.range(Math.ceil(start / step) * step, Math.floor(end) + 1).filter(
-        (year) => year % step === 0
-    )
+    const lastYear = Math.ceil(end) - 1
+    const roundTicks = R.range(Math.ceil(start / step) * step, lastYear + 1)
+        .filter((year) => year % step === 0)
+        .filter((year) => (lastYear - year) * pxPerYear >= minSpacing)
+    return [...roundTicks, lastYear]
 }

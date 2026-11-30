@@ -56,6 +56,31 @@
     color: $dark-text;
 }
 
+// The static chart's beige, instead of the frame's white
+.frame.ai-training-compute {
+    background: $beige;
+}
+
+// Group names in the subtitle, colored as a legend
+
+.color-key-phrase {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 150ms;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.color-key-phrase--faded {
+    opacity: 0.45;
+}
+
 // Legend
 
 .compute-legend {

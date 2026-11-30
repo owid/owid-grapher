@@ -14,6 +14,10 @@ export const LANDMARKS: Record<string, Landmark> = {
         description:
             "OpenAI’s flagship model of September 2026, trained on more than 100,000 GPUs.",
     },
+    "Llama 3.1-405B": {
+        description:
+            "Meta's largest openly released model of July 2024, which anyone can download and run.",
+    },
     AlexNet: {
         description:
             "Its leap in recognizing objects in photos kicked off the deep learning era.",

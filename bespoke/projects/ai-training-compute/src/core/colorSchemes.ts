@@ -6,7 +6,15 @@ interface ColorScheme {
     /** Label in the "Color by" dropdown */
     label: string
     /** Groups in legend order, with the colors the multidim uses */
-    groups: { name: string; color: string }[]
+    groups: {
+        name: string
+        color: string
+        /**
+         * The words in the default subtitle that describe this group; a
+         * subtitle with every group's phrase colors them in place of a legend
+         */
+        phrase?: string
+    }[]
     groupOf: (model: AiModel) => string | undefined
 }
 
@@ -14,8 +22,16 @@ export const COLOR_SCHEMES: Record<ColorBy, ColorScheme> = {
     reporting: {
         label: "Reported or estimated",
         groups: [
-            { name: "Reported by the developer", color: "#4C6A9C" },
-            { name: "Estimated by Epoch AI", color: "#996D36" },
+            {
+                name: "Reported by the developer",
+                color: "#4C6A9C",
+                phrase: "directly reported by the developer",
+            },
+            {
+                name: "Estimated by Epoch AI",
+                color: "#996D36",
+                phrase: "indirectly estimated by Epoch AI",
+            },
         ],
         groupOf: (model) => model.reporting,
     },

@@ -19,6 +19,10 @@ import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 import { ColorByDropdown } from "../components/ColorByDropdown.js"
 import { ComputeChart } from "../components/ComputeChart.js"
 import { Legend } from "../components/Legend.js"
+import {
+    canSubtitleKeyColors,
+    ColorKeySubtitle,
+} from "../components/ColorKeySubtitle.js"
 import { TimeRangeSlider } from "../components/TimeRangeSlider.js"
 import { YScaleSwitch } from "../components/YScaleSwitch.js"
 import {
@@ -133,12 +137,29 @@ function CaptionedScatterVariant({
 
     const showControls = !config.hideColorBy || !config.hideYScaleToggle
 
+    // A subtitle that names each color stands in for the legend
+    const subtitle = config.subtitle ?? DEFAULT_SUBTITLES[colorBy]
+    const subtitleKeysColors = canSubtitleKeyColors(subtitle, colorBy)
+    const onFocusChange = (group: string | undefined): void =>
+        setFocus(group ? { colorBy, group } : undefined)
+
     return (
         <BespokeMetadataProvider metadata={data.metadata}>
             <Frame className="ai-training-compute">
                 <ChartHeader
                     title={config.title}
-                    subtitle={config.subtitle ?? DEFAULT_SUBTITLES[colorBy]}
+                    subtitle={
+                        subtitleKeysColors ? (
+                            <ColorKeySubtitle
+                                subtitle={subtitle}
+                                colorBy={colorBy}
+                                focusedGroup={focusedGroup}
+                                onFocusChange={onFocusChange}
+                            />
+                        ) : (
+                            subtitle
+                        )
+                    }
                 />
                 {showControls && (
                     <div className="ai-training-compute__controls">
@@ -156,14 +177,14 @@ function CaptionedScatterVariant({
                         )}
                     </div>
                 )}
-                <Legend
-                    colorBy={colorBy}
-                    counts={counts}
-                    focusedGroup={focusedGroup}
-                    onFocusChange={(group) =>
-                        setFocus(group ? { colorBy, group } : undefined)
-                    }
-                />
+                {!subtitleKeysColors && (
+                    <Legend
+                        colorBy={colorBy}
+                        counts={counts}
+                        focusedGroup={focusedGroup}
+                        onFocusChange={onFocusChange}
+                    />
+                )}
                 <div
                     ref={chartAreaRef}
                     className="ai-training-compute__chart-area"

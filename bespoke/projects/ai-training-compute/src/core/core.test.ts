@@ -66,12 +66,12 @@ describe(getYTickExponents, () => {
 })
 
 describe(getYearTicks, () => {
-    it("uses round steps that leave room for the labels", () => {
+    it("uses round steps that leave room for the labels, ending with the last year", () => {
         expect(getYearTicks([1940, 2027], 600)).toEqual([
-            1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020,
+            1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2026,
         ])
         expect(getYearTicks([2020, 2027], 600)).toEqual([
-            2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+            2020, 2021, 2022, 2023, 2024, 2025, 2026,
         ])
     })
 })

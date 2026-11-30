@@ -9,12 +9,13 @@ import {
     GRAY_70,
     GRAY_80,
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
-import { darkenColorForHighContrastText } from "@ourworldindata/grapher/src/color/ColorUtils.js"
+import { BezierArrow } from "@ourworldindata/grapher/src/arrows/BezierArrow.js"
 
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 import {
     AiModel,
     ColorBy,
+    BACKGROUND_COLOR,
     NARROW_BREAKPOINT,
     YScaleType,
 } from "../core/constants.js"
@@ -33,10 +34,7 @@ const POINT_RADIUS = 2.75
 // Semi-transparent so overlapping dots stay visible
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
-const AXIS_TITLES: Record<YScaleType, string> = {
-    log: "Training computation (FLOP) — logarithmic scale",
-    linear: "Training computation (FLOP)",
-}
+const AXIS_TITLE = "Training compute (FLOP)"
 
 export function ComputeChart({
     width,
@@ -99,8 +97,9 @@ export function ComputeChart({
             .flatMap((tick) => tick.lines)
             .map((line) => Bounds.forText(line, { fontSize: FONT_SIZE }).width)
     )
-    const plotLeft = FONT_SIZE + 8 + tickLabelWidth + 8
-    const plotTop = 10
+    const plotLeft = tickLabelWidth + 8
+    // The axis title sits on its own line above the plot
+    const plotTop = FONT_SIZE + 18
     const plot = new Bounds(
         plotLeft,
         plotTop,
@@ -153,7 +152,6 @@ export function ComputeChart({
                 xScale,
                 yScale,
                 plot,
-                isNarrow,
                 obstacles: arrows?.labels.map((label) => label.box) ?? [],
             }),
         // Everything here derives from these inputs
@@ -244,18 +242,21 @@ export function ComputeChart({
                         y1={yScale(value)}
                         y2={yScale(value)}
                         stroke={GRAY_30}
+                        strokeDasharray="3,3"
                     />
                 ))}
 
-                {/* Y axis */}
+                {/* Y axis: the title on a line of its own above the plot */}
                 <text
-                    transform={`translate(${FONT_SIZE}, ${plot.top + plot.height / 2}) rotate(-90)`}
-                    textAnchor="middle"
-                    fontSize={FONT_SIZE}
-                    fontWeight={700}
+                    x={0}
+                    y={FONT_SIZE}
+                    fontSize={FONT_SIZE + 1}
                     fill={GRAY_80}
                 >
-                    {AXIS_TITLES[yScaleType]}
+                    <tspan fontWeight={700}>{AXIS_TITLE}</tspan>
+                    {isLog && (
+                        <tspan fill={GRAY_70}> — logarithmic scale</tspan>
+                    )}
                 </text>
                 {yTicks.map(({ value, lines }) => (
                     <text
@@ -356,7 +357,7 @@ export function ComputeChart({
                             fillOpacity={
                                 isInFocus(model) ? POINT_OPACITY : 0.12
                             }
-                            stroke="white"
+                            stroke={BACKGROUND_COLOR}
                             strokeWidth={0.6}
                         />
                     ))}
@@ -366,7 +367,6 @@ export function ComputeChart({
                     <ModelLabel
                         key={`label-${label.model.model}`}
                         label={label}
-                        color={getColor(colorBy, label.model)}
                     />
                 ))}
 
@@ -395,37 +395,39 @@ export function ComputeChart({
     )
 }
 
-function ModelLabel({
-    label,
-    color,
-}: {
-    label: ModelLabelPlacement
-    color: string
-}) {
-    const { box, textX, anchor, dotX, dotY, name, detail } = label
+function ModelLabel({ label }: { label: ModelLabelPlacement }) {
+    const { box, textX, anchor, dotX, dotY, name } = label
     const textY = box.y + box.height / 2
-    const needsLeader =
-        Math.abs(textX - dotX) > 10 || Math.abs(textY - dotY) > 2
-    const leaderX = anchor === "end" ? box.x + box.width + 2 : box.x - 2
+    // The arrow leaves the label at its end nearest the dot, and bends
+    // towards the dot, stopping just short of it
+    const start = {
+        x: anchor === "end" ? box.x + box.width + 3 : box.x - 3,
+        y: textY,
+    }
+    const angle = Math.atan2(dotY - start.y, dotX - start.x)
+    const gap = POINT_RADIUS + 2
+    const end = {
+        x: dotX - gap * Math.cos(angle),
+        y: dotY - gap * Math.sin(angle),
+    }
     return (
         <g pointerEvents="none">
-            {needsLeader && (
-                <line
-                    x1={leaderX}
-                    y1={textY}
-                    x2={dotX}
-                    y2={dotY}
-                    stroke={color}
-                    strokeWidth={0.8}
-                />
-            )}
+            <BezierArrow
+                start={start}
+                end={end}
+                startHandle={{ x: end.x, y: start.y }}
+                endHandle={{ x: end.x, y: start.y }}
+                color={GRAY_60}
+                width={1}
+                headLength={4}
+            />
+            {/* Picks the labeled dot out of the crowd around it */}
             <circle
                 cx={dotX}
                 cy={dotY}
-                r={POINT_RADIUS + 1}
-                fill={color}
-                fillOpacity={POINT_OPACITY}
-                stroke="white"
+                r={POINT_RADIUS + 1.5}
+                fill="none"
+                stroke={GRAY_80}
                 strokeWidth={1}
             />
             <text
@@ -434,13 +436,12 @@ function ModelLabel({
                 textAnchor={anchor}
                 dominantBaseline="middle"
                 fontSize={FONT_SIZE}
-                fill={darkenColorForHighContrastText(color)}
-                stroke="white"
+                fill={GRAY_80}
+                stroke={BACKGROUND_COLOR}
                 strokeWidth={3}
                 paintOrder="stroke"
             >
-                <tspan fontWeight={700}>{name}</tspan>
-                {detail && <tspan>{detail}</tspan>}
+                {name}
             </text>
         </g>
     )
@@ -449,7 +450,6 @@ function ModelLabel({
 interface ModelLabelPlacement {
     model: AiModel
     name: string
-    detail?: string
     box: Box
     textX: number
     anchor: "start" | "end"
@@ -458,9 +458,9 @@ interface ModelLabelPlacement {
 }
 
 /**
- * Labels for the landmark models in view, in priority order. Each tries a
- * few spots around its dot, nearest first, then further out with a leader
- * line, and is dropped when none is free.
+ * Name labels for the landmark models in view, in priority order, each with
+ * a curved arrow to its dot. Each tries a few spots diagonally off its dot,
+ * nearest first, and is dropped when none is free.
  */
 function layoutModelLabels({
     models,
@@ -468,7 +468,6 @@ function layoutModelLabels({
     xScale,
     yScale,
     plot,
-    isNarrow,
     obstacles,
 }: {
     models: AiModel[]
@@ -476,32 +475,30 @@ function layoutModelLabels({
     xScale: (year: number) => number
     yScale: (value: number) => number
     plot: Bounds
-    isNarrow: boolean
     obstacles: Box[]
 }): ModelLabelPlacement[] {
     const candidates = labeledModels.flatMap((name) => {
         const model = models.find((m) => m.model === name)
         if (!model) return []
-        const displayName = LANDMARKS[name]?.displayName ?? name
-        const label = `${displayName}, ${model.date.getUTCFullYear()}`
-        const detail = isNarrow
-            ? undefined
-            : ` — ${formatFlopInWords(model.trainingComputeFlop)} FLOP`
-        const width =
-            Bounds.forText(label, { fontSize: FONT_SIZE, fontWeight: 700 })
-                .width +
-            (detail ? Bounds.forText(detail, { fontSize: FONT_SIZE }).width : 0)
+        const label = LANDMARKS[name]?.displayName ?? name
+        const width = Bounds.forText(label, { fontSize: FONT_SIZE }).width
         const x = xScale(model.year)
         const y = yScale(model.trainingComputeFlop)
         const height = FONT_SIZE + 2
-        // Prefer the left on the crowded right side of the chart
+        // Above-left on the crowded right side of the chart, as the frontier
+        // rises to the right; below-right elsewhere
         const sides =
             x > plot.left + plot.width * 0.5
                 ? (["left", "right"] as const)
                 : (["right", "left"] as const)
-        const positions = [8, 36, 72].flatMap((gap) =>
+        const positions = [
+            [14, 18],
+            [24, 30],
+            [40, 44],
+            [64, 60],
+        ].flatMap(([gap, rise]) =>
             sides.flatMap((side) =>
-                [0, -16, 16, -32, 32].map((dy) => {
+                (side === "left" ? [-rise, rise] : [rise, -rise]).map((dy) => {
                     const textX = side === "left" ? x - gap : x + gap
                     const anchor: "start" | "end" =
                         side === "left" ? "end" : "start"
@@ -518,7 +515,7 @@ function layoutModelLabels({
                 })
             )
         )
-        return [{ model, label, detail, x, y, positions }]
+        return [{ model, label, x, y, positions }]
     })
 
     const placed = placeLabels(
@@ -536,7 +533,6 @@ function layoutModelLabels({
         return {
             model: candidate.model,
             name: candidate.label,
-            detail: candidate.detail,
             dotX: candidate.x,
             dotY: candidate.y,
             ...position,
@@ -656,7 +652,7 @@ function ThousandfoldArrows({ layout }: { layout: ThousandfoldArrowLayout }) {
                         dominantBaseline="middle"
                         fontSize={SMALL_FONT_SIZE}
                         fill={GRAY_80}
-                        stroke="white"
+                        stroke={BACKGROUND_COLOR}
                         strokeWidth={3}
                         paintOrder="stroke"
                     >

@@ -120,7 +120,7 @@ export const CONFIG_SPEC = {
     labeledModels: {
         type: "string",
         default:
-            "GPT-6 Astra, AlexNet, GPT-3 175B (davinci), AlphaGo Lee, Theseus, Perceptron Mark I, TD-Gammon, AlphaFold 2, GPT-4 (Mar 2023), NetTalk (transcription), Neocognitron, ADALINE, GraphCast",
+            "GPT-6 Astra, Llama 3.1-405B, GPT-4 (Mar 2023), GPT-3 175B (davinci), AlexNet, Perceptron Mark I, Theseus",
         description:
             "Comma-separated model names (as in the data) to label on the chart, most important first",
     },

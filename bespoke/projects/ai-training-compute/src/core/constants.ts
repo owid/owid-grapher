@@ -37,3 +37,6 @@ export interface AiModel {
 }
 
 export const NARROW_BREAKPOINT = 600
+
+/** The chart's background: OWID's beige (`$beige` in the site styles) */
+export const BACKGROUND_COLOR = "#fbf9f3"
