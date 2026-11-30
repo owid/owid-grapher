@@ -25,6 +25,7 @@ export interface ControlsRowLayout {
     settingsLabel: "label" | "icon"
     showTableFilter: boolean
     fieldWidth: FieldWidth
+    showPromotedSetting: boolean
 }
 
 export interface TabPartition {
@@ -45,9 +46,10 @@ const MIN_VISIBLE_TABS = 3
 export function findControlsRowLayout(
     measureWidth: (layout: ControlsRowLayout) => number,
     maxWidth: number,
-    tabCount: number
+    tabCount: number,
+    canPromoteSetting: boolean
 ): ControlsRowLayout {
-    const layouts = listCandidateLayouts(tabCount)
+    const layouts = listCandidateLayouts(tabCount, canPromoteSetting)
     return (
         layouts.find((layout) => measureWidth(layout) <= maxWidth) ??
         layouts[layouts.length - 1]
@@ -103,7 +105,10 @@ export function resolveEntityLabel(
     }
 }
 
-function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
+function listCandidateLayouts(
+    maxVisibleTabCount: number,
+    canPromoteSetting: boolean
+): ControlsRowLayout[] {
     const tabStates = listTabStates(maxVisibleTabCount)
     const full: ControlsRowLayout = {
         tabs: tabStates[0],
@@ -111,6 +116,7 @@ function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
         settingsLabel: "label",
         showTableFilter: true,
         fieldWidth: "full",
+        showPromotedSetting: false,
     }
     const shortEntity: ControlsRowLayout = { ...full, entityLabel: "short" }
     const iconSettings: ControlsRowLayout = {
@@ -138,7 +144,7 @@ function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
         ],
         entityLabel: "actionOnly",
     }
-    return [
+    const layouts = [
         full,
         shortEntity,
         iconSettings,
@@ -146,6 +152,8 @@ function listCandidateLayouts(maxVisibleTabCount: number): ControlsRowLayout[] {
         ...collapsingTabsWithoutTableFilter,
         actionOnlyEntity,
     ]
+    if (!canPromoteSetting) return layouts
+    return [{ ...full, showPromotedSetting: true }, ...layouts]
 }
 
 /** Labelled tabs from the most to the fewest, then icon tabs the same way */
