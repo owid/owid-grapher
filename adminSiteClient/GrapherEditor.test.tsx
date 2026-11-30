@@ -174,9 +174,13 @@ describe("GrapherEditor callbacks", () => {
 
         const newDetails = { new: { id: "new", text: "New" } }
         await mountEditor({ details: { load: async () => newDetails } })
-        await vi.waitFor(() => expect(window.details).toEqual(newDetails))
+        await vi.waitFor(() => expect(getWindowDetails()).toEqual(newDetails))
 
         await act(async () => finishOldDetails())
-        expect(window.details).toEqual(newDetails)
+        expect(getWindowDetails()).toEqual(newDetails)
     })
 })
+
+function getWindowDetails(): unknown {
+    return (window as unknown as { details?: unknown }).details
+}

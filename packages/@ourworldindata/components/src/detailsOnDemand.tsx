@@ -4,11 +4,10 @@ import { MarkdownTextWrap } from "./MarkdownTextWrap/MarkdownTextWrap.js"
 import { MarkdownTextWrapHtml } from "./MarkdownTextWrap/MarkdownTextWrapComponents.js"
 import { reactRenderToStringClientOnly } from "./reactUtil.js"
 
-declare global {
-    interface Window {
-        details?: DetailDictionary
-    }
-}
+// `window.details` is typed locally instead of via a `declare global` Window
+// augmentation: that augmentation would end up in the published packages' type
+// declarations, polluting consumers' global types.
+export type WindowWithDetails = Window & { details?: DetailDictionary }
 
 /** Tippy props shared by all DoD tooltips. */
 export const DOD_TIPPY_PROPS: Partial<Props> = {
@@ -57,7 +56,7 @@ export function initializeDetailsOnDemand({
     cleanupPreviousInitialization?.()
 
     // Grapher reads the details from here when rendering static exports
-    window.details = details
+    ;(window as WindowWithDetails).details = details
 
     const instancesByDodSpan = new Map<Element, Instance>()
 
