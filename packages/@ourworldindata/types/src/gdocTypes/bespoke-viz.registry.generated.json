@@ -5,7 +5,7 @@
       "entryFile": "bespoke/projects/ai-training-compute/src/index.tsx",
       "sidecarFile": "bespoke/projects/ai-training-compute/docs.md",
       "prose": {
-        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with the data from OWID's \"Notable AI models\" multidim. Reach for it in articles about the growth of AI training, where a narrower time range, fixed axis ends or the uncertainty of the estimates help make a point.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n  {}\n{}\n```",
+        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with the data from OWID's \"Notable AI models\" multidim. Reach for it in articles about the growth of AI training, where a narrower time range, fixed axis ends or the uncertainty of the estimates help make a point.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n  {}\n{}\n```",
         "notes": "The y-axis ends take a number of FLOP in any common notation: `1e24`, `10^24`, `10²⁴` or `3 × 10^24`. Note that `10e24` means 10 × 10²⁴, which is 10²⁵.\n\nWithout an authored subtitle, the chart uses the multidim's subtitle for the current color, which explains what the colors show, so it changes when a reader switches the color.\n\nThe uncertainty ranges come from Epoch AI's confidence in each estimate (within 3×, 10× or 31× either way, as 90% intervals). The OWID data doesn't carry the confidence label yet, so the bundle looks it up by model name in a file generated from Epoch AI's data; a model new to the OWID data shows no range until that file is regenerated."
       },
       "examples": [
@@ -16,7 +16,7 @@
           "position": 0
         },
         {
-          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n  {}\n{}",
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}",
           "flavour": "archie",
           "section": "intro",
           "position": 1
@@ -75,6 +75,12 @@
           "type": "custom",
           "format": "A number of FLOP, such as `1e27`, `10^27` or `10²⁷`",
           "description": "Top of the y axis. Defaults to fit the models in view"
+        },
+        {
+          "name": "aspectRatio",
+          "type": "custom",
+          "format": "Width to height, such as `16:9`, `4:3` or `1.6`",
+          "description": "Shape of the chart area. It never gets shorter than 360px, so it stays usable on phones. Defaults to a fixed height (600px, 480px on phones)"
         },
         {
           "name": "yScale",

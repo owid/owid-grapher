@@ -17,7 +17,7 @@ import {
     VariantName,
     Y_SCALE_TYPES,
 } from "./core/constants.js"
-import { parseFlopBound } from "./core/config.js"
+import { parseAspectRatio, parseFlopBound } from "./core/config.js"
 import { ScatterVariant } from "./variants/ScatterVariant.js"
 
 import "./index.scss"
@@ -74,6 +74,13 @@ export const CONFIG_SPEC = {
         format: "A number of FLOP, such as `1e27`, `10^27` or `10²⁷`",
         parse: parseFlopBound,
         description: "Top of the y axis. Defaults to fit the models in view",
+    },
+    aspectRatio: {
+        type: "custom",
+        format: "Width to height, such as `16:9`, `4:3` or `1.6`",
+        parse: parseAspectRatio,
+        description:
+            "Shape of the chart area. It never gets shorter than 360px, so it stays usable on phones. Defaults to a fixed height (600px, 480px on phones)",
     },
     yScale: {
         type: "enum",

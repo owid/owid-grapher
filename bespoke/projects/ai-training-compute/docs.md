@@ -19,6 +19,7 @@ The computation used to train each notable AI model, as a scatter by publication
     yAxisMin: 1e15
     colorBy: developer
     hideColorBy: true
+    aspectRatio: 16:9
   {}
 {}
 ```

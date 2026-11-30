@@ -14,6 +14,7 @@ import { ChartError } from "../../../../components/ChartError/ChartError.js"
 import { ResponsiveContainer } from "../../../../components/ResponsiveContainer/ResponsiveContainer.js"
 import { BespokeMetadataProvider } from "../../../../components/MetadataModal/BespokeMetadataContext.js"
 import { useUrlState } from "../../../../hooks/useUrlState.js"
+import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 
 import { ColorByDropdown } from "../components/ColorByDropdown.js"
 import { ComputeChart } from "../components/ComputeChart.js"
@@ -34,6 +35,7 @@ import {
     getTimeDomain,
     getYearExtent,
 } from "../core/timeDomain.js"
+import { getChartHeight } from "../core/config.js"
 import type { AiTrainingComputeConfig } from "../index.js"
 
 export function ScatterVariant({
@@ -122,6 +124,13 @@ function CaptionedScatterVariant({
         [data.models, colorBy, xDomain]
     )
 
+    // With an aspect ratio, the chart area's height follows its width
+    const { ref: chartAreaRef, width: chartAreaWidth } = useContainerWidth()
+    const chartAreaHeight =
+        config.aspectRatio && chartAreaWidth > 0
+            ? getChartHeight(chartAreaWidth, config.aspectRatio)
+            : undefined
+
     const showControls = !config.hideColorBy || !config.hideYScaleToggle
 
     return (
@@ -155,7 +164,15 @@ function CaptionedScatterVariant({
                         setFocus(group ? { colorBy, group } : undefined)
                     }
                 />
-                <div className="ai-training-compute__chart-area">
+                <div
+                    ref={chartAreaRef}
+                    className="ai-training-compute__chart-area"
+                    style={
+                        chartAreaHeight
+                            ? { height: chartAreaHeight }
+                            : undefined
+                    }
+                >
                     <ResponsiveContainer>
                         {({ width, height }) => (
                             <ComputeChart

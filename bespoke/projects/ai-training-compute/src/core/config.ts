@@ -37,3 +37,30 @@ export function parseFlopBound(value: string): number {
         )
     return number
 }
+
+/**
+ * Parses an aspect ratio for the chart area, width to height: `16:9`,
+ * `16/9` or a single number such as `1.6`
+ */
+export function parseAspectRatio(value: string): number {
+    const parts = value.replace(/\s+/g, "").split(/[:/]/)
+    const ratio =
+        parts.length === 2
+            ? Number(parts[0]) / Number(parts[1])
+            : parts.length === 1
+              ? Number(parts[0])
+              : NaN
+    if (!Number.isFinite(ratio) || ratio <= 0)
+        throw new Error(
+            `"${value}" is not an aspect ratio, such as 16:9 or 1.6 (width to height)`
+        )
+    return ratio
+}
+
+/** The lowest the chart area gets with an aspect ratio, so phones stay usable */
+export const MIN_CHART_HEIGHT = 360
+
+/** The chart area's height for an aspect ratio and the width it gets */
+export function getChartHeight(width: number, aspectRatio: number): number {
+    return Math.max(MIN_CHART_HEIGHT, Math.round(width / aspectRatio))
+}

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import { findIndicatorIds, joinIndicators, MultidimConfig } from "./data.js"
-import { parseFlopBound } from "./config.js"
+import {
+    getChartHeight,
+    MIN_CHART_HEIGHT,
+    parseAspectRatio,
+    parseFlopBound,
+} from "./config.js"
 import {
     getInitialYearRange,
     getTimeDomain,
@@ -223,5 +228,27 @@ describe("narrow y axis labels", () => {
             isNarrow: true,
         })
         expect(linear.linesFor(2e26)).toEqual(["2 × 10²⁶"])
+    })
+})
+
+describe(parseAspectRatio, () => {
+    it.each([
+        ["16:9", 16 / 9],
+        ["4/3", 4 / 3],
+        ["1.6", 1.6],
+    ])("%s → %d", (input, expected) => {
+        expect(parseAspectRatio(input)).toBeCloseTo(expected)
+    })
+
+    it("rejects anything else", () => {
+        expect(() => parseAspectRatio("wide")).toThrow()
+        expect(() => parseAspectRatio("16:0")).toThrow()
+    })
+})
+
+describe(getChartHeight, () => {
+    it("follows the width, but never below the minimum", () => {
+        expect(getChartHeight(1600, 16 / 9)).toBe(900)
+        expect(getChartHeight(340, 16 / 9)).toBe(MIN_CHART_HEIGHT)
     })
 })
