@@ -464,8 +464,8 @@ export const CHRONOLOGICAL_INDEX_TYPES = new Set<string>(
 export const LATEST_FEED_TYPES = new Set<string>(LATEST_FEED_TYPE_VALUES)
 
 /**
- * The subset of OwidGdoc that is indexed in the `pages-chronological` Algolia
- * index, and so is eligible to appear on:
+ * The subset of OwidGdoc the bake writes to /latest.json, and so is eligible
+ * to appear on:
  *   - the `/latest` SPA feed (filterable by topic and type), and
  *   - the dynamic `/atom.xml` feed served by a Cloudflare Function when called
  *     with `?topics=` or `?type=` query params (the bare `/atom.xml` URL is
@@ -487,8 +487,8 @@ export type ChronologicalGdoc =
 
 /**
  * The subset of `ChronologicalGdoc` shown on /latest. Excludes
- * `TopicPage` / `LinearTopicPage` (indexed in `pages-chronological` for the
- * atom feed but filtered out of /latest by `LATEST_BASE_FILTER`).
+ * `TopicPage` / `LinearTopicPage` (in /latest.json for the atom feed but not
+ * shown on /latest).
  *
  * Matches the narrowing performed by `checkIsLatestFeedGdoc`.
  */

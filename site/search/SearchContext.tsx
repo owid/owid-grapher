@@ -6,13 +6,11 @@ import {
     TagGraphRoot,
     SearchActions,
 } from "@ourworldindata/types"
-import { LiteClient } from "algoliasearch/lite"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 
 interface SearchContextType {
     state: SearchState
     actions: SearchActions
-    liteSearchClient: LiteClient
     templateConfig: TemplateConfig
     topicTagGraph: TagGraphRoot
     synonymMap: SynonymMap

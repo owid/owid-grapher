@@ -122,6 +122,8 @@ export const ALGOLIA_SECRET_KEY: string =
     serverSettings.ALGOLIA_SECRET_KEY ?? ""
 export const ALGOLIA_INDEXING: boolean =
     serverSettings.ALGOLIA_INDEXING === "true"
+export const TURBOPUFFER_API_KEY: string =
+    serverSettings.TURBOPUFFER_API_KEY ?? ""
 
 export const UNCATEGORIZED_TAG_ID: number =
     parseIntOrUndefined(serverSettings.UNCATEGORIZED_TAG_ID) ?? 375
@@ -230,10 +232,6 @@ export const SLACK_CONFIG_VALIDATION_CHANNEL_ID: string =
 export const LEGACY_WORDPRESS_IMAGE_URL: string =
     serverSettings.LEGACY_WORDPRESS_IMAGE_URL ??
     "https://assets.ourworldindata.org/uploads"
-
-// search evaluation
-export const SEARCH_EVAL_URL: string =
-    "https://pub-ec761fe0df554b02bc605610f3296000.r2.dev"
 
 export const FIGMA_API_KEY: string = process.env.FIGMA_API_KEY ?? ""
 

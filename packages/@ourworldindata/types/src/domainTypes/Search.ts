@@ -3,26 +3,15 @@ import { GrapherTabName } from "../grapherTypes/GrapherTypes.js"
 import { OwidVariableWithSourceAndDimension } from "../OwidVariable.js"
 import * as z from "zod/mini"
 
-// Structural copies of algoliasearch's HighlightResultOption and
-// SnippetResultOption. This package doesn't declare algoliasearch as a
-// dependency (and downstream packages that bundle these types shouldn't have
-// to either), so the two small interfaces are inlined instead of imported.
-type AlgoliaMatchLevel = "none" | "partial" | "full"
+/** [start, end) offsets of the search's words in a text, in UTF-16 code units */
+export type SearchMatchRanges = [number, number][]
 
-type HighlightResultOption = {
-    /** Highlighted attribute value, including HTML tags. */
-    value: string
-    matchLevel: AlgoliaMatchLevel
-    /** List of matched words from the search query. */
-    matchedWords: Array<string>
-    /** Whether the entire attribute value is highlighted. */
-    fullyHighlighted?: boolean | undefined
-}
-
-type SnippetResultOption = {
-    /** Highlighted attribute value, including HTML tags. */
-    value: string
-    matchLevel: AlgoliaMatchLevel
+/** Where a search hit matches the query, as /api/search returns it */
+export interface SearchHitHighlights {
+    /** The query's words in the hit's own attributes */
+    highlights?: { subtitle?: SearchMatchRanges; title?: SearchMatchRanges }
+    /** A page's best-matching sentence, with the query's words in it */
+    snippet?: { text: string; highlights: SearchMatchRanges }
 }
 
 export const PagesIndexRecordSchema = z.object({
@@ -127,7 +116,6 @@ export interface ChartRecord {
 
 export enum SearchIndexName {
     Pages = "pages",
-    PagesChronological = "pages-chronological",
     ExplorerViewsMdimViewsAndCharts = "explorer-views-and-charts",
 }
 
@@ -137,24 +125,14 @@ interface BaseSearchChartHit {
     slug: string
     availableEntities: string[]
     originalAvailableEntities?: string[]
-    objectID: string
     variantName?: string
     titleVariant?: string
     subtitle?: string
     source?: string
     availableTabs: GrapherTabName[]
-    /**
-     * Required by react-instantsearch's `<Highlight>`/`<Snippet>` components:
-     * their `hit` prop must satisfy instantsearch.js's `Hit<BaseHit>` type,
-     * which mandates `__position` (a hit's 1-based rank within an InstantSearch
-     * result set). We query Algolia with the algoliasearch lite client instead
-     * of letting InstantSearch do the fetching, so this is never populated at
-     * runtime — it exists purely to satisfy those components' types. Kept only
-     * on the hit types we actually pass to them.
-     */
-    __position: number
-    _highlightResult?: Record<string, HighlightResultOption>
-    _snippetResult?: Record<string, SnippetResultOption>
+    /** The chart's page, which also tells hits apart */
+    url: string
+    highlights?: SearchHitHighlights["highlights"]
 }
 
 export type SearchChartViewHit = BaseSearchChartHit & {
@@ -174,6 +152,7 @@ export type SearchMultiDimViewHit = BaseSearchChartHit & {
     isDataExplorer?: boolean
 }
 
+/** A chart or multi-dim view as the all-charts block lists it; `url` tells hits apart */
 export type AllChartsBlockHit = SearchChartViewHit | SearchMultiDimViewHit
 
 export interface AllChartsBlockResultsPage {
@@ -192,8 +171,7 @@ export interface BakedAllChartsBlockResults {
 }
 
 /**
- * This is the type for the hits that we get back from algolia when we search
- * response.results[0].hits is an array of these
+ * A chart, explorer view or multi-dim view found by /api/search
  */
 export type SearchChartHit =
     | SearchChartViewHit
@@ -225,7 +203,7 @@ export type DataInsightHit = {
     date: string
     slug: string
     type: OwidGdocType.DataInsight
-    objectID: string
+    url: string
 }
 
 export type FlatArticleHit = {
@@ -237,10 +215,8 @@ export type FlatArticleHit = {
     content?: string
     excerpt?: string
     authors: string[]
-    objectID: string
-    // Required by react-instantsearch's `<Snippet>`; see the note on
-    // `BaseSearchChartHit.__position`.
-    __position: number
+    url: string
+    snippet?: SearchHitHighlights["snippet"]
 }
 
 export type StackedArticleHit = {
@@ -249,7 +225,7 @@ export type StackedArticleHit = {
     slug: string
     type: OwidGdocType.Article | OwidGdocType.AboutPage
     excerpt: string
-    objectID: string
+    url: string
 }
 
 export type TopicPageHit = {
@@ -258,7 +234,7 @@ export type TopicPageHit = {
     slug: string
     excerpt: string
     excerptLong?: string[]
-    objectID: string
+    url: string
 }
 
 export type ProfileHit = {
@@ -268,12 +244,12 @@ export type ProfileHit = {
     excerpt: string
     type: OwidGdocType.Profile
     availableEntities: string[]
-    objectID: string
+    url: string
 }
 
 /** The single featured-viz page shown at the top of the Data results. */
 export type FeaturedVizHit = {
-    objectID: string
+    url: string
     type: OwidGdocType.FeaturedViz
     title: string
     slug: string

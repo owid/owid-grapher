@@ -30,7 +30,6 @@ import {
     allChartsBlockQueryKeys,
     queryAllChartsBlock,
 } from "../../search/queries.js"
-import { getLiteSearchClient } from "../../search/searchClients.js"
 import {
     buildSearchHref,
     parseAllChartsBlockQuery,
@@ -110,12 +109,7 @@ function AllChartsBlock({
             queryKey: allChartsBlockQueryKeys.charts(topics, parsedQuery),
             queryFn: shouldFetch
                 ? ({ pageParam }) =>
-                      queryAllChartsBlock(
-                          getLiteSearchClient(),
-                          topics,
-                          parsedQuery,
-                          pageParam
-                      )
+                      queryAllChartsBlock(topics, parsedQuery, pageParam)
                 : skipToken,
             placeholderData: keepPreviousData,
             initialData: bakedResults && {

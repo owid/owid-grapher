@@ -1,0 +1,253 @@
+import { createHash } from "node:crypto"
+import { Turbopuffer, type AttributeSchema } from "@turbopuffer/turbopuffer"
+import { ChartRecord, PageRecord } from "@ourworldindata/types"
+import {
+    DEFAULT_TURBOPUFFER_REGION,
+    type TurbopufferRegion,
+} from "@ourworldindata/utils"
+import { TURBOPUFFER_API_KEY } from "../../settings/serverSettings.js"
+
+const EMBEDDING_MODEL = "baai/bge-m3"
+const SUBTITLE_CHARS_IN_SEARCH_TEXT = 300
+const MAX_ID_BYTES = 64
+
+export function getTurbopufferClient(
+    region: TurbopufferRegion = DEFAULT_TURBOPUFFER_REGION
+): Turbopuffer {
+    if (!TURBOPUFFER_API_KEY) throw new Error("Missing TURBOPUFFER_API_KEY")
+    return new Turbopuffer({ apiKey: TURBOPUFFER_API_KEY, region })
+}
+
+// A type alias, not an interface, so it satisfies the SDK's indexed `Row` type
+export type ChartRow = {
+    id: string
+    /** The record's `id` (e.g. `grapher/life-expectancy`), the key for grouping like Algolia's `distinct` */
+    chart_key: string
+    type: string
+    slug: string
+    queryParams: string
+    title: string
+    subtitle: string
+    /** The chart's sources line, shown under its title */
+    source: string
+    variantName: string
+    containerTitle: string
+    tags: string[]
+    availableEntities: string[]
+    /** Featured-metric copies only: the chart's entities before the income-group filter, else [] */
+    originalAvailableEntities: string[]
+    titleVariant: string
+    availableTabs: string[]
+    chartConfigId: string
+    explorerType: string
+    /** Multi-dim views: shown as a data explorer, which the all-charts block previews differently */
+    isDataExplorer: boolean
+    datasetNamespaces: string[]
+    datasetVersions: string[]
+    datasetProducts: string[]
+    datasetProducers: string[]
+    /** A featured-metric copy: listed first when browsing its topic, left out of typed searches */
+    isFM: boolean
+    isIncomeGroupSpecificFM: boolean
+    /** Title, variant, container, the start of the subtitle and tags: embedded, fuzzy-matched, and the text a reranker would score */
+    search_text: string
+    /** Views in the last 7 days; FM copies carry their chart's */
+    popularity: number
+    /** An FM copy's rank among its topic's featured metrics (1 first); 0 on other rows */
+    fmRank: number
+    /** Start time (ms) of the indexing run that wrote the row; older rows are deleted at the end of a run */
+    indexed_at: number
+}
+
+// Plurals and other word forms match, like Algolia's `ignorePlurals`
+const STEMMED = { stemming: true }
+
+export const CHARTS_SCHEMA: Record<string, AttributeSchema> = {
+    chart_key: "string",
+    type: "string",
+    slug: { type: "string", filterable: false },
+    queryParams: { type: "string", filterable: false },
+    title: { type: "string", full_text_search: STEMMED },
+    subtitle: { type: "string", full_text_search: STEMMED },
+    source: { type: "string", filterable: false },
+    variantName: { type: "string", full_text_search: STEMMED },
+    containerTitle: { type: "string", full_text_search: STEMMED },
+    // Full-text attributes aren't filterable by default, but tags are also a topic filter
+    tags: { type: "[]string", full_text_search: STEMMED, filterable: true },
+    availableEntities: "[]string",
+    originalAvailableEntities: { type: "[]string", filterable: false },
+    titleVariant: { type: "string", filterable: false },
+    availableTabs: { type: "[]string", filterable: false },
+    chartConfigId: { type: "string", filterable: false },
+    explorerType: { type: "string", filterable: false },
+    isDataExplorer: { type: "bool", filterable: false },
+    datasetNamespaces: "[]string",
+    datasetVersions: "[]string",
+    datasetProducts: "[]string",
+    datasetProducers: "[]string",
+    isFM: "bool",
+    isIncomeGroupSpecificFM: "bool",
+    search_text: {
+        type: "string",
+        embed: EMBEDDING_MODEL,
+        fuzzy: true,
+        filterable: false,
+    },
+    popularity: "uint",
+    fmRank: "uint",
+    indexed_at: "uint",
+}
+
+function rowId(objectID: string): string {
+    if (Buffer.byteLength(objectID, "utf8") <= MAX_ID_BYTES) return objectID
+    return `sha256-${createHash("sha256").update(objectID).digest("hex").slice(0, 48)}`
+}
+
+/**
+ * Everything that says what a chart is about, for the embedding: a bare title
+ * like "Population" embeds close to every query, so the vector half returned
+ * such charts for queries nothing matches
+ */
+export function makeSearchText(record: ChartRecord): string {
+    const { title, variantName, containerTitle, subtitle, tags } = record
+    const parts = [
+        variantName && variantName !== title
+            ? `${title} (${variantName})`
+            : title,
+        containerTitle,
+        (subtitle ?? "").slice(0, SUBTITLE_CHARS_IN_SEARCH_TEXT).trim(),
+        tags.length > 0 ? `Topics: ${tags.join(", ")}` : undefined,
+    ]
+    return parts
+        .filter((part): part is string => Boolean(part))
+        .map((part) => part.replace(/\.$/, ""))
+        .join(". ")
+}
+
+/**
+ * One row per record. Featured-metric (FM) copies share their chart's
+ * `chart_key`, so the distinct limit keeps one of the two.
+ */
+export function toChartRow(
+    record: ChartRecord,
+    indexedAt: number,
+    fmRank = 0
+): ChartRow {
+    return {
+        id: rowId(record.objectID),
+        chart_key: record.id,
+        type: record.type,
+        slug: record.slug,
+        queryParams: record.queryParams ?? "",
+        title: record.title,
+        subtitle: record.subtitle ?? "",
+        source: record.source ?? "",
+        variantName: record.variantName ?? "",
+        containerTitle: record.containerTitle ?? "",
+        tags: record.tags,
+        availableEntities: record.availableEntities,
+        originalAvailableEntities: record.originalAvailableEntities ?? [],
+        titleVariant: record.titleVariant ?? "",
+        availableTabs: record.availableTabs,
+        chartConfigId: record.chartConfigId ?? "",
+        explorerType:
+            "explorerType" in record ? String(record.explorerType) : "",
+        isDataExplorer:
+            "isDataExplorer" in record && record.isDataExplorer === true,
+        datasetNamespaces: record.datasetNamespaces,
+        datasetVersions: record.datasetVersions,
+        datasetProducts: record.datasetProducts,
+        datasetProducers: record.datasetProducers,
+        isFM: record.isFM,
+        isIncomeGroupSpecificFM: record.isIncomeGroupSpecificFM,
+        search_text: makeSearchText(record),
+        // Raw views rather than Algolia's `score`, whose weights and offsets were
+        // set by hand (see readme.md, "Popularity and featured metrics")
+        popularity: record.views_7d,
+        fmRank,
+        indexed_at: indexedAt,
+    }
+}
+
+export type PageRow = {
+    id: string
+    /** The page's path, the key for grouping its chunks like Algolia's `distinct` */
+    path: string
+    type: string
+    slug: string
+    title: string
+    excerpt: string
+    /** One chunk of the page's text, up to 1,000 characters */
+    content: string
+    tags: string[]
+    authors: string[]
+    date: string
+    modifiedDate: string
+    thumbnailUrl: string
+    /** Topic pages: the longer excerpt's paragraphs */
+    excerptLong: string[]
+    /** Profiles: the entities the profile exists for */
+    availableEntities: string[]
+    /** Featured viz: the normalized searches the page is pinned for */
+    pinnedForSearches: string[]
+    /** Title, excerpt and this chunk: embedded, fuzzy-matched, and the text the rerank model scores */
+    search_text: string
+    /** The record score: 1,000 × importance + 7-day views, clamped to ≥ 0 */
+    popularity: number
+    indexed_at: number
+}
+
+export const PAGES_SCHEMA: Record<string, AttributeSchema> = {
+    path: "string",
+    type: "string",
+    slug: { type: "string", filterable: false },
+    title: { type: "string", full_text_search: STEMMED },
+    excerpt: { type: "string", full_text_search: STEMMED },
+    content: { type: "string", full_text_search: STEMMED },
+    tags: { type: "[]string", full_text_search: STEMMED, filterable: true },
+    authors: { type: "[]string", full_text_search: true },
+    date: { type: "string", filterable: false },
+    modifiedDate: { type: "string", filterable: false },
+    thumbnailUrl: { type: "string", filterable: false },
+    excerptLong: { type: "[]string", filterable: false },
+    availableEntities: "[]string",
+    pinnedForSearches: "[]string",
+    search_text: {
+        type: "string",
+        embed: EMBEDDING_MODEL,
+        fuzzy: true,
+        filterable: false,
+    },
+    popularity: "uint",
+    indexed_at: "uint",
+}
+
+export function toPageRow(record: PageRecord, indexedAt: number): PageRow {
+    const excerpt = record.excerpt ?? ""
+    return {
+        id: rowId(record.objectID),
+        path: record.path,
+        type: record.type,
+        slug: record.slug,
+        title: record.title,
+        excerpt,
+        content: record.content,
+        tags: record.tags ?? [],
+        authors: record.authors ?? [],
+        date: record.date ?? "",
+        modifiedDate: record.modifiedDate ?? "",
+        thumbnailUrl: record.thumbnailUrl,
+        excerptLong: record.excerptLong ?? [],
+        availableEntities: record.availableEntities ?? [],
+        pinnedForSearches: record.pinnedForSearches ?? [],
+        search_text: [record.title, excerpt, record.content]
+            .filter(Boolean)
+            .map((part) => part.trim().replace(/\.$/, ""))
+            .join(". "),
+        popularity: Math.max(0, record.score),
+        indexed_at: indexedAt,
+    }
+}
+
+/** A row of either namespace, as the indexer handles it */
+export type IndexRow = ChartRow | PageRow

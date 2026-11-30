@@ -62,6 +62,10 @@ function makeChartViewsForMultiDimRedirectSources(
 // e.g. /explorers/some-slug has 100 views and points to the-uuid-of-some-multidim
 // and /grapher/some-other-slug has 50 views and also points to the-uuid-of-some-multidim,
 // then the map will be { "the-uuid-of-some-multidim" → 100 }
+// Only redirects of the bare source path count. An explorer migrated view by
+// view has one redirect per view, all from the same source path, and a source's
+// views are those of its busiest view, so counting them would give every view
+// of the multi-dim that count.
 export async function getMaxChartViewsFromMultiDimPredecessors(
     trx: db.KnexReadonlyTransaction
 ): Promise<Map<string, number>> {
@@ -70,7 +74,9 @@ export async function getMaxChartViewsFromMultiDimPredecessors(
     ).select("chart_slug", "view_config_id", "type", "views_7d")
     const redirects = await trx<DbPlainMultiDimRedirect>(
         MultiDimRedirectsTableName
-    ).select("source", "viewConfigId", "multiDimId")
+    )
+        .select("source", "viewConfigId", "multiDimId")
+        .whereNull("sourceQueryParams")
 
     const viewsBySource = makeChartViewsForMultiDimRedirectSources(
         chartViews,

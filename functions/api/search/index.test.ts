@@ -150,6 +150,44 @@ describe("Search API endpoint", () => {
                 "http://localhost"
             )
         })
+
+        it("starts at offset instead of page when given, so a first page can be shorter", async () => {
+            const mockSearchPages = vi
+                .spyOn(searchApi, "searchPages")
+                .mockResolvedValue({
+                    query: "climate",
+                    results: [],
+                    nbHits: 0,
+                    offset: 2,
+                    length: 6,
+                })
+
+            const request = new Request(
+                "http://localhost/api/search?q=climate&type=pages&offset=2&hitsPerPage=6"
+            )
+            await onRequestGet({ request, env: mockEnv } as any)
+
+            expect(mockSearchPages).toHaveBeenCalledWith(
+                expect.anything(),
+                "climate",
+                2,
+                6,
+                undefined,
+                "http://localhost"
+            )
+        })
+
+        it("rejects a negative offset", async () => {
+            const request = new Request(
+                "http://localhost/api/search?q=climate&type=pages&offset=-1"
+            )
+            const response = await onRequestGet({
+                request,
+                env: mockEnv,
+            } as any)
+
+            expect(response.status).toBe(400)
+        })
     })
 
     describe("pageTypes parameter", () => {
@@ -316,7 +354,7 @@ describe("Search API endpoint", () => {
             })
 
             const request = new Request(
-                "http://localhost/api/search?q=vaccines&type=pages&pageTypes=topic-page&topics=Health"
+                "http://localhost/api/search?q=vaccines&type=pages&pageTypes=topic-page&datasetProducts=WDI"
             )
             const response = await onRequestGet({
                 request,
@@ -328,7 +366,7 @@ describe("Search API endpoint", () => {
                 typeof body === "object" && body !== null && "warnings" in body
             )
             expect(body.warnings).toEqual([
-                'Ignored parameter "topics": it applies only to type=charts and type=topics.',
+                'Ignored parameter "datasetProducts": it applies only to type=charts and type=topics.',
             ])
         })
 

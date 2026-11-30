@@ -6,18 +6,12 @@ import { SearchDataTopic } from "./SearchDataTopic.js"
 import { SearchDataTopicsResultsSkeleton } from "./SearchDataTopicsResultsSkeleton.js"
 
 export const SearchDataTopicsResults = () => {
-    const { state, liteSearchClient, topicTagGraph } = useSearchContext()
+    const { state, topicTagGraph } = useSearchContext()
     const selectedTopic = useSelectedTopic()
 
     const query = useQuery({
         queryKey: searchQueryKeys.dataTopics(state),
-        queryFn: () =>
-            queryDataTopics(
-                liteSearchClient,
-                state,
-                topicTagGraph,
-                selectedTopic
-            ),
+        queryFn: () => queryDataTopics(state, topicTagGraph, selectedTopic),
     })
 
     if (query.isLoading) return <SearchDataTopicsResultsSkeleton />

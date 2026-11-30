@@ -22,7 +22,6 @@ import {
     Ngram,
     WordPositioned,
     ScoredFilterPositioned,
-    SearchFacetFilters,
 } from "@ourworldindata/types"
 import {
     Url,
@@ -32,16 +31,9 @@ import {
     getAllChildrenOfArea,
     timeBoundToTimeBoundString,
     queryParamsToStr,
-    type SearchFacetAttribute,
     getFilterNamesOfType,
-    setToFacetFilters,
     formatDisjunctiveFacetFilters,
-    formatConjunctiveFacetFilters,
-    formatFeaturedMetricFacetFilter,
-    formatCountryFacetFilters,
     formatTopicFacetFilters,
-    normalizePinnedSearch,
-    PINNED_SEARCHES_ATTRIBUTE,
 } from "@ourworldindata/utils"
 import {
     generateSelectedEntityNamesParam,
@@ -350,69 +342,12 @@ export const CHARTS_INDEX = getIndexName(
     SearchIndexName.ExplorerViewsMdimViewsAndCharts
 )
 export const PAGES_INDEX = getIndexName(SearchIndexName.Pages)
-export const PAGES_CHRONOLOGICAL_INDEX = getIndexName(
-    SearchIndexName.PagesChronological
-)
 
-/** Keeps profiles and featured-viz pages out of the autocomplete's
- *  text-matched pages. Each has its own autocomplete source. */
-export const AUTOCOMPLETE_PAGES_FILTER = `NOT type:${OwidGdocType.Profile} AND NOT type:${OwidGdocType.FeaturedViz}`
-
-const FEATURED_VIZ_TYPE_FILTER = `type:${OwidGdocType.FeaturedViz}`
-
-/**
- * Filters for the featured viz search queries.
- *
- * Finds featured viz pages pinned for the reader's exact search and tagged
- * with the selected topic. Either one can be empty.
- *
- * Keep the pinned search in `filters`. The cached-queries proxy looks for it
- * there to skip its cache (`isEmptyQuerySearchPayload`).
- */
-export function getFeaturedVizFilters(
-    query: string,
-    topic?: string
-): { filters: string; facetFilters: SearchFacetFilters } | null {
-    const words = normalizePinnedSearch(query)
-    if (!words && !topic) return null
-    return {
-        filters: words
-            ? // Normalization strips quotes, so the words can't break out of them
-              `${FEATURED_VIZ_TYPE_FILTER} AND ${PINNED_SEARCHES_ATTRIBUTE}:"${words}"`
-            : FEATURED_VIZ_TYPE_FILTER,
-        facetFilters: topic ? formatTopicFacetFilters(new Set([topic])) : [],
-    }
-}
-
-export const DATA_CATALOG_ATTRIBUTES = [
-    "title",
-    "containerTitle",
-    "slug",
-    "availableEntities",
-    "originalAvailableEntities",
-    "variantName",
-    "titleVariant",
-    "type",
-    "queryParams",
-    "availableTabs",
-    "subtitle",
-    "source",
-    "chartConfigId",
-    "explorerType",
-]
-
-// Re-exported for existing importers; the actual definitions live in
-// @ourworldindata/utils so functions/api/search/searchApi.ts (which can't
-// import from site/) shares them too, keeping Algolia facetFilters identical
-// between the site's search UI and the public /api/search endpoint.
-export type { SearchFacetAttribute }
+// Re-exported for existing importers; the definitions live in
+// @ourworldindata/utils
 export {
     getFilterNamesOfType,
-    setToFacetFilters,
     formatDisjunctiveFacetFilters,
-    formatConjunctiveFacetFilters,
-    formatFeaturedMetricFacetFilter,
-    formatCountryFacetFilters,
     formatTopicFacetFilters,
 }
 

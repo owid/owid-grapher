@@ -152,15 +152,19 @@ GET /api/detect-country
 }
 ```
 
+## `/api/latest`
+
+The /latest feed: published articles, data insights and announcements, newest first. `topics` (`Energy~Health`) and `type` (`data-insight`, `~`-separated for several) each keep records matching any of their values; `offset` and `length` (at most 100) page through them. Besides the page of `hits` and `nbHits`, it returns `tagFacetCounts` and `latestTypeFacetCounts`, each counted under the other filter alone, which /latest uses to disable filter options that would show nothing.
+
+It answers from `/latest.json`, which the bake writes (every chronological record, newest first), so a published page shows up with the deploy that bakes it. The dynamic `/atom.xml?topics=…&type=…` feed reads the same file. A local functions server has no bake, so in development both read the file from the admin server (`ADMIN_BASE_URL`, which `yarn startLocalCloudflareFunctions` sets from `ADMIN_SERVER_PORT`), which builds it from the local database.
+
 ## `/api/search`
 
 This route provides a search API for charts, pages (articles, about pages) and topics. `type=topics` returns topic recommendations derived from the best-ranked matching charts, the same way the site's search page does (see "Topic page recommendations" in `site/search/README.md`); it reads the baked `/topicTagGraph.json` to map chart tags to topic pages.
 
+Three more types serve the site rather than API consumers. `type=featured-viz` returns the featured viz pinned for a query or topic. `type=all-charts` answers the all-charts block on topic pages: the charts and multi-dim views of any of its `topics` (`~`-separated) with data for every one of its `countries`, as pages like `type=charts`; its rerank adds a little popularity, so a topic's flagship charts come first among equally relevant ones. `type=autocomplete` answers the search bar as the reader types: up to three charts (each title once), two pages, the featured viz pinned for the query and one country profile, with `highlights.title` on each hit. It matches titles only, with the last word as a prefix and popularity ordering equal matches, without vectors or a rerank, so an uncached answer is four ~10 ms turbopuffer queries; `userCountry` (a country name) puts that country's profile first. All three need turbopuffer and return 400 without it.
+
 For detailed API documentation, including all parameters, response schemas, and examples, see [search-api.openapi.yaml](../docs/search-api.openapi.yaml).
-
-## `/api/search/cached-queries`
-
-A caching proxy for empty-query Algolia searches. The site routes Algolia multi-query requests where every query string is empty — the "browse" requests issued by default states like the search landing page or the empty autocomplete panel — to this endpoint (see `site/search/searchClients.ts`), which forwards them to Algolia and caches the response for a day — except for payloads touching the chronological pages index (which backs /latest and sorts by date), cached for only 15 minutes so newly published articles show up quickly. Requests containing a non-empty query are rejected with a 400 and should go to Algolia directly; the client falls back to a direct Algolia request whenever this endpoint fails or rejects.
 
 ## `/deleted/:slug`
 

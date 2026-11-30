@@ -1,9 +1,11 @@
 # Shared search layer
 
-Search is served from two places: the site's search page runs Algolia queries
-from the browser, and `/api/search` answers them from a Cloudflare function.
-Neither can import the other — one needs React, the other the Workers
-runtime — so anything they must agree on lives here.
+The site's search page and `/api/search` share this layer. The search page
+asks `/api/search` too, but the two still meet here: the Cloudflare function
+builds the queries (turbopuffer, with Algolia as the fallback), and the site
+lays out the hits it gets back. Neither can import the other — one needs
+React, the other the Workers runtime — so anything they must agree on lives
+here.
 
 ## The contract
 
@@ -31,7 +33,7 @@ quietly be abandoned instead.
 
 ## What belongs here
 
-Code that decides **what to ask Algolia and how to read the answer**, with no
+Code that decides **what to ask the search index and how to read the answer**, with no
 dependency on a runtime:
 
 - query and filter construction
@@ -64,15 +66,9 @@ declared filterable, and because slugs are not unique across gdoc types.
 
 ## Consumers
 
-The two that answer queries, and so owe each other the contract above:
-
-- `site/search/queries.ts` — the search page's Algolia queries
-- `functions/api/search/searchApi.ts` — the public `/api/search` endpoint
-
-Two more depend on this layer without being query surfaces of their own:
-
-- `functions/api/search/cached-queries.ts` — proxies the site's empty-query
-  "browse" requests, and recognises them by the shared payload test
+- `functions/api/search/` — the `/api/search` endpoint, which answers both
+  the search page and API consumers
+- `site/search/queries.ts` — the search page's requests to that endpoint
 - `functions/_common/search/` — builds a chart hit card's rich data, served
   from the grapher route and laid out by the same helpers the search UI uses,
   so both ends place the grapher tabs identically
