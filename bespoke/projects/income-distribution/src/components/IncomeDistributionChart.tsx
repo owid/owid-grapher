@@ -554,15 +554,27 @@ function IncomeDistributionChartContent({
                 )}
 
                 {showWorldLine && totalPaths && (
-                    <path
+                    // Faded right of the hover or poverty line, like the
+                    // areas: a faded copy, and a full one clipped to its left
+                    <g
                         className="income-distribution-chart__world-line"
-                        d={totalPaths.outline}
                         fill="none"
                         stroke={WORLD_COLOR}
                         strokeWidth={2}
                         strokeLinejoin="round"
                         pointerEvents="none"
-                    />
+                    >
+                        <path
+                            d={totalPaths.outline}
+                            opacity={thresholdX !== null ? FADED_OPACITY : 1}
+                        />
+                        {thresholdX !== null && (
+                            <path
+                                d={totalPaths.outline}
+                                clipPath={`url(#${clipPathId})`}
+                            />
+                        )}
+                    </g>
                 )}
 
                 {outlineTotal && totalPaths && totalPeak && (
