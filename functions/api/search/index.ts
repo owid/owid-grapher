@@ -159,16 +159,17 @@ const PARAM_HINTS = new Map<string, string>([
 
 /**
  * The topic tag graph the site bakes to /topicTagGraph.json; it maps tag
- * names to topic page slugs for topic page recommendations.
+ * names to topic page slugs for topic page recommendations. A local functions
+ * server usually has no bake to serve it from, so in development production's
+ * stands in, as it does for thumbnails.
  */
 async function fetchTagGraph(env: Env, baseUrl: string): Promise<TagGraphRoot> {
-    const response = await env.ASSETS.fetch(
-        new URL("/topicTagGraph.json", baseUrl)
-    )
+    const path = "/topicTagGraph.json"
+    let response = await env.ASSETS.fetch(new URL(path, baseUrl))
+    if (response.status === 404 && env.ENV === "development")
+        response = await fetch(new URL(path, "https://ourworldindata.org"))
     if (!response.ok)
-        throw new Error(
-            `Failed to fetch /topicTagGraph.json: ${response.status}`
-        )
+        throw new Error(`Failed to fetch ${path}: ${response.status}`)
     return response.json()
 }
 
