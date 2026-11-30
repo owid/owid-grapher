@@ -111,7 +111,7 @@ export const makeSitemap = async (
             FROM charts c
             JOIN chart_configs cc ON cc.id = c.configId
             WHERE
-                cc.config->"$.isPublished" = true
+                c.published
         `
     )
 

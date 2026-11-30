@@ -204,7 +204,7 @@ async function findAllChartsThatInheritFromIndicator(
                 cc.id as chartConfigId,
                 cc_patch.config as patchConfig,
                 cc_etl.config as patchConfigETL,
-                cc.config ->> "$.isPublished" = "true" as isPublished
+                c.published AS isPublished
             FROM charts c
                 JOIN chart_configs cc ON cc.id = c.configId
                 JOIN chart_configs cc_patch ON cc_patch.id = c.patchConfigId

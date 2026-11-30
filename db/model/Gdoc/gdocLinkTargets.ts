@@ -59,7 +59,7 @@ async function getDraftChartIdsBySlug(
         FROM charts c
         JOIN chart_configs cc ON cc.id = c.configId
         WHERE cc.slug IN (?)
-            AND COALESCE(cc.config ->> '$.isPublished', 'false') != 'true'
+            AND NOT c.published
         ORDER BY c.id DESC`,
         [slugs]
     )
