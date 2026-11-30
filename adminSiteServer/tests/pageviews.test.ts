@@ -326,18 +326,18 @@ describe(getMaxChartViewsFromMultiDimPredecessors, () => {
     })
 
     it("gives an explorer migrated view by view its views only through the bare-path redirect", async () => {
-        // The explorer's analytics row counts the whole page, so the views
-        // redirected by query params must not each inherit it
+        // The source's views are its busiest explorer view's, so the views
+        // redirected by query params must not each inherit them
         const defaultConfigId = uuidv7()
-        const result = await withTrx(async (trx) => {
+        const { result, otherViewConfigId } = await withTrx(async (trx) => {
+            const otherViewConfigId = await insertTestChartConfig(trx)
             const multiDimId = await insertMultiDim(
                 trx,
                 buildMultiDimConfig([
                     { slug: "a", fullConfigId: defaultConfigId },
-                    { slug: "b", fullConfigId: uuidv7() },
+                    { slug: "b", fullConfigId: otherViewConfigId },
                 ])
             )
-            const otherViewConfigId = await insertTestChartConfig(trx)
             await insertRedirect(trx, {
                 source: "/explorers/migrated",
                 multiDimId,
@@ -351,12 +351,17 @@ describe(getMaxChartViewsFromMultiDimPredecessors, () => {
             })
             await insertChartView(trx, {
                 chart_slug: "migrated",
+                view_config_id: uuidv7(),
                 type: "explorer",
                 views_7d: 889,
             })
-            return getMaxChartViewsFromMultiDimPredecessors(trx)
+            return {
+                result: await getMaxChartViewsFromMultiDimPredecessors(trx),
+                otherViewConfigId,
+            }
         })
         expect(result.get(defaultConfigId)).toBe(889)
+        expect(result.has(otherViewConfigId)).toBe(false)
         expect(result.size).toBe(1)
     })
 
