@@ -191,6 +191,11 @@ export function findPromotedSetting(
     // shows the y-axis alignment toggle
     if (!setting || setting === "facetStrategy") return undefined
 
+    // Average annual change is never promoted on scatters. It's a niche
+    // feature that most readers find hard to understand
+    if (setting === "relative" && context.chartType === ScatterPlot)
+        return undefined
+
     const { writes } = SETTING_RULES[setting]
     if (!writes) return undefined
 
