@@ -22,6 +22,8 @@ export const MAP_TREND_COLORS: Record<TrendClass, string> = {
     increasing: TREND_COLORS.increasing,
 }
 
+export const OPEN_SPECIES_COLOR = OwidDistinctColors.Denim
+
 export const MAX_MAP_ZOOM = 24
 
 /** 15px clear of the search panel above and the zoom controls below, sizes from their SCSS */

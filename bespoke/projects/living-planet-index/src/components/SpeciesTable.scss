@@ -116,6 +116,10 @@
         vertical-align: middle;
     }
 
+    .species-table__row {
+        cursor: pointer;
+    }
+
     .species-table__row:hover > * {
         background: $gray-5;
     }
@@ -148,6 +152,13 @@
     }
 
     .species-table__name {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;

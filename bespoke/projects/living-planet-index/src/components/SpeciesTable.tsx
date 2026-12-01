@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react"
+import { flushSync } from "react-dom"
 import { useParentSize } from "@visx/responsive"
 import {
     type IconDefinition,
@@ -16,20 +17,34 @@ import {
     type Filters,
 } from "../core/filterHelpers.js"
 import { getSpeciesName } from "../core/populationHelpers.js"
-import type { Group, Species } from "../core/livingPlanetDataHelpers.js"
+import type {
+    DescriptionsByScientificName,
+    Group,
+    Species,
+} from "../core/livingPlanetDataHelpers.js"
+import type { OpenSpecies as OpenSpeciesState } from "../core/livingPlanetReducer.js"
 import {
     type SortColumn,
     type SortOrder,
     type SpeciesRow,
     type TableSort,
 } from "../core/speciesTableHelpers.js"
-import { getRowWindow } from "../core/tableWindowHelpers.js"
+import {
+    getRowOffsetPx,
+    getRowWindow,
+    getTableHeightPx,
+    isOpenBlockScrolledUnderPinnedRow,
+    type RowHeightModel,
+} from "../core/tableWindowHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
+import { OPEN_SPECIES_BLOCK_HEIGHT_PX } from "../core/openSpeciesHelpers.js"
+import { OpenSpecies } from "./OpenSpecies.js"
 import { TrendShareBar } from "./TrendShareBar.js"
 
 const ROW_HEIGHT_PX = 40
 const HEADER_HEIGHT_PX = 40
 const OVERSCAN_ROW_COUNT = 10
+const OPEN_ITEM_HEIGHT_PX = ROW_HEIGHT_PX + OPEN_SPECIES_BLOCK_HEIGHT_PX
 
 const ARIA_SORT_BY_ORDER: Record<SortOrder, "ascending" | "descending"> = {
     asc: "ascending",
@@ -47,7 +62,11 @@ export function SpeciesTable({
     species,
     sort,
     filters,
+    openSpecies,
+    descriptions,
     onSortColumnSelect,
+    onSpeciesOpen,
+    onSpeciesClose,
     scrollBoxRef,
     onReset,
 }: {
@@ -55,11 +74,19 @@ export function SpeciesTable({
     species: readonly Species[]
     sort: TableSort
     filters: Filters
+    openSpecies: OpenSpeciesState | null
+    descriptions: DescriptionsByScientificName | undefined
     onSortColumnSelect: (column: SortColumn) => void
+    onSpeciesOpen: (speciesIndex: number) => void
+    onSpeciesClose: () => void
     scrollBoxRef: React.RefObject<HTMLDivElement | null>
     onReset: () => void
 }): React.ReactElement {
-    const { parentRef: measureRef, height: viewportHeightPx } = useParentSize()
+    const {
+        parentRef: measureRef,
+        width: viewportWidthPx,
+        height: viewportHeightPx,
+    } = useParentSize()
     const setScrollBoxRef = useCallback(
         (element: HTMLDivElement | null) => {
             scrollBoxRef.current = element
@@ -69,13 +96,40 @@ export function SpeciesTable({
     )
     const [scrollTopPx, setScrollTopPx] = useState(0)
 
+    const openRowIndex = rows.findIndex(
+        (row) => row.speciesIndex === openSpecies?.speciesIndex
+    )
+    const model: RowHeightModel = {
+        rowCount: rows.length,
+        rowHeightPx: ROW_HEIGHT_PX,
+        openItem:
+            openRowIndex === -1
+                ? null
+                : { index: openRowIndex, heightPx: OPEN_ITEM_HEIGHT_PX },
+    }
     const { startIndex, endIndex } = getRowWindow({
         scrollTopPx,
         viewportHeightPx: Math.max(0, viewportHeightPx - HEADER_HEIGHT_PX),
-        rowCount: rows.length,
-        rowHeightPx: ROW_HEIGHT_PX,
+        model,
         overscanRowCount: OVERSCAN_ROW_COUNT,
     })
+    const isOpenItemStuck = isOpenBlockScrolledUnderPinnedRow({
+        scrollTopPx,
+        model,
+        blockHeightPx: OPEN_SPECIES_BLOCK_HEIGHT_PX,
+    })
+
+    const onRowOpen = (rowIndex: number, speciesIndex: number): void => {
+        const nextModel: RowHeightModel = {
+            ...model,
+            openItem: { index: rowIndex, heightPx: OPEN_ITEM_HEIGHT_PX },
+        }
+        const shiftPx =
+            getRowOffsetPx(nextModel, rowIndex) -
+            getRowOffsetPx(model, rowIndex)
+        flushSync(() => onSpeciesOpen(speciesIndex))
+        if (scrollBoxRef.current) scrollBoxRef.current.scrollTop += shiftPx
+    }
     const isSortable = rows.length >= 2
     const headerLabel = formatHeaderLabel(filters)
     const formattedRowCount = rows.length.toLocaleString("en-US")
@@ -155,20 +209,45 @@ export function SpeciesTable({
                         <EmptyRow filters={filters} onReset={onReset} />
                     )}
                     {startIndex > 0 && (
-                        <SpacerRow heightPx={startIndex * ROW_HEIGHT_PX} />
-                    )}
-                    {rows.slice(startIndex, endIndex).map((row, offset) => (
-                        <SpeciesTableRow
-                            key={row.speciesIndex}
-                            row={row}
-                            name={getSpeciesName(species[row.speciesIndex])}
-                            group={species[row.speciesIndex].group}
-                            rowIndex={startIndex + offset + 2}
+                        <SpacerRow
+                            heightPx={getRowOffsetPx(model, startIndex)}
                         />
-                    ))}
+                    )}
+                    {rows.slice(startIndex, endIndex).map((row, offset) => {
+                        const index = startIndex + offset
+                        if (index === openRowIndex) {
+                            return (
+                                <OpenSpecies
+                                    key={row.speciesIndex}
+                                    row={row}
+                                    species={species[row.speciesIndex]}
+                                    descriptions={descriptions}
+                                    isStuck={isOpenItemStuck}
+                                    rowIndex={index + 2}
+                                    widthPx={viewportWidthPx}
+                                    onClose={onSpeciesClose}
+                                />
+                            )
+                        }
+                        return (
+                            <SpeciesTableRow
+                                key={row.speciesIndex}
+                                row={row}
+                                name={getSpeciesName(species[row.speciesIndex])}
+                                group={species[row.speciesIndex].group}
+                                rowIndex={index + 2}
+                                onOpen={() =>
+                                    onRowOpen(index, row.speciesIndex)
+                                }
+                            />
+                        )
+                    })}
                     {endIndex < rows.length && (
                         <SpacerRow
-                            heightPx={(rows.length - endIndex) * ROW_HEIGHT_PX}
+                            heightPx={
+                                getTableHeightPx(model) -
+                                getRowOffsetPx(model, endIndex)
+                            }
                         />
                     )}
                 </tbody>
@@ -294,14 +373,20 @@ function SpeciesTableRow({
     name,
     group,
     rowIndex,
+    onOpen,
 }: {
     row: SpeciesRow
     name: string
     group: Group
     rowIndex: number
+    onOpen: () => void
 }): React.ReactElement {
     return (
-        <tr className="species-table__row" aria-rowindex={rowIndex}>
+        <tr
+            className="species-table__row"
+            aria-rowindex={rowIndex}
+            onClick={onOpen}
+        >
             <th scope="row" className="species-table__name-cell">
                 <div className="species-table__name-content">
                     <FontAwesomeIcon
@@ -309,7 +394,13 @@ function SpeciesTableRow({
                         className="species-table__row-icon"
                         aria-hidden
                     />
-                    <span className="species-table__name">{name}</span>
+                    <button
+                        type="button"
+                        className="species-table__name"
+                        aria-expanded="false"
+                    >
+                        {name}
+                    </button>
                     <span className="species-table__group-icon">
                         <GroupIcon group={group} />
                     </span>

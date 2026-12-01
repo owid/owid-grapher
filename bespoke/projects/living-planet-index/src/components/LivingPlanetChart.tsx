@@ -24,7 +24,10 @@ import {
 import { useLivingPlanetUrlState } from "../core/useLivingPlanetUrlState.js"
 import type { UrlState } from "../core/urlStateHelpers.js"
 import { zoomTransformForPlace } from "../core/placeZoomHelpers.js"
-import type { Population } from "../core/livingPlanetDataHelpers.js"
+import type {
+    DescriptionsByScientificName,
+    Population,
+} from "../core/livingPlanetDataHelpers.js"
 import {
     selectShownPopulationMask,
     selectAvailableGroups,
@@ -46,9 +49,11 @@ import { SpeciesTable } from "./SpeciesTable.js"
 
 export function LivingPlanetChart({
     data,
+    descriptions,
     isStacked,
 }: {
     data: LivingPlanetData
+    descriptions: DescriptionsByScientificName | undefined
     isStacked: boolean
 }): React.ReactElement {
     const { parentRef, width, height } = useParentSize({ debounceTime: 0 })
@@ -62,6 +67,7 @@ export function LivingPlanetChart({
             {width > 0 && height > 0 && (
                 <LivingPlanetChartContent
                     data={data}
+                    descriptions={descriptions}
                     isStacked={isStacked}
                     layout={layout}
                 />
@@ -72,10 +78,12 @@ export function LivingPlanetChart({
 
 function LivingPlanetChartContent({
     data,
+    descriptions,
     isStacked,
     layout,
 }: {
     data: LivingPlanetData
+    descriptions: DescriptionsByScientificName | undefined
     isStacked: boolean
     layout: ChartLayout
 }): React.ReactElement {
@@ -192,9 +200,15 @@ function LivingPlanetChartContent({
                     species={species}
                     sort={sort}
                     filters={filters}
+                    openSpecies={openSpecies}
+                    descriptions={descriptions}
                     onSortColumnSelect={(column) =>
                         dispatch({ type: "selectSortColumn", column })
                     }
+                    onSpeciesOpen={(speciesIndex) =>
+                        dispatch({ type: "openSpecies", speciesIndex })
+                    }
+                    onSpeciesClose={() => dispatch({ type: "closeSpecies" })}
                     scrollBoxRef={tableScrollBoxRef}
                     onReset={reset}
                 />

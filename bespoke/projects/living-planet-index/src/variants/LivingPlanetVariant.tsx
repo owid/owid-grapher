@@ -19,6 +19,7 @@ import type {
 import type { LivingPlanetIndexConfig } from "../index.js"
 import { LivingPlanetChart } from "../components/LivingPlanetChart.js"
 import { TREND_COLORS } from "../core/constants.js"
+import type { DescriptionsByScientificName } from "../core/livingPlanetDataHelpers.js"
 import { STACKING_BREAKPOINT_PX } from "../core/chartLayoutHelpers.js"
 import {
     queryClient,
@@ -75,15 +76,21 @@ function FetchingLivingPlanetVariant({
         return <ChartError className="living-planet-index-chart-box" />
     }
     return (
-        <CaptionedLivingPlanetVariant data={state.data} isStacked={isStacked} />
+        <CaptionedLivingPlanetVariant
+            data={state.data}
+            descriptions={state.descriptions}
+            isStacked={isStacked}
+        />
     )
 }
 
 function CaptionedLivingPlanetVariant({
     data,
+    descriptions,
     isStacked,
 }: {
     data: LivingPlanetData
+    descriptions: DescriptionsByScientificName | undefined
     isStacked: boolean
 }): React.ReactElement {
     const shares = useMemo(
@@ -98,7 +105,11 @@ function CaptionedLivingPlanetVariant({
                     title={TITLE}
                     subtitle={<Intro shares={shares} />}
                 />
-                <LivingPlanetChart data={data} isStacked={isStacked} />
+                <LivingPlanetChart
+                    data={data}
+                    descriptions={descriptions}
+                    isStacked={isStacked}
+                />
                 <ChartFooter note={<FooterNote />} />
             </Frame>
         </BespokeMetadataProvider>
