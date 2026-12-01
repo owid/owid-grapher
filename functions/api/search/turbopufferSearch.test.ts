@@ -47,7 +47,7 @@ const lifeExpectancy = {
     availableEntities: ["France"],
     availableTabs: ["chart", "map"],
     tags: ["Life Expectancy"],
-    popularity: 9000,
+    popularity: 0.9,
     subtitle_highlight: [
         {
             text: "Period life expectancy at birth",
@@ -71,7 +71,7 @@ const covidDeaths = {
     availableTabs: ["chart"],
     explorerType: "indicator",
     tags: ["COVID-19"],
-    popularity: 5000,
+    popularity: 0.8,
 }
 
 /** What turbopuffer answers a query with, by the shape of the query */
@@ -162,7 +162,7 @@ describe("/api/search on turbopuffer", () => {
 
             const [{ url, body }] = sent()
             expect(url).toBe(
-                "https://aws-eu-central-1.turbopuffer.com/v2/namespaces/owid-charts-spike-v5/query"
+                "https://aws-eu-central-1.turbopuffer.com/v2/namespaces/owid-charts-spike-v6/query"
             )
             expect(body.rerank_by.model).toBe("zeroentropy/zerank-2")
             // A pool of 50 from each half
@@ -337,7 +337,7 @@ describe("/api/search on turbopuffer", () => {
         it("blends popularity into the rerank, so a topic's flagship charts come first", async () => {
             rows = [
                 { ...covidDeaths, $dist: 0.9, popularity: 0 },
-                { ...lifeExpectancy, $dist: 0.85, popularity: 9000 },
+                { ...lifeExpectancy, $dist: 0.85, popularity: 0.9 },
             ]
             const json = await searchJson(
                 "type=all-charts&q=life&topics=Health"
@@ -397,7 +397,7 @@ describe("/api/search on turbopuffer", () => {
             authors: ["A. Author"],
             excerpt: "How vaccines work",
             excerptLong: [],
-            popularity: 40,
+            popularity: 0.4,
         }
 
         it("searches the requested page types without fuzzy matching, one hit per page, with its best sentence", async () => {
@@ -420,7 +420,7 @@ describe("/api/search on turbopuffer", () => {
             )
 
             const [{ url, body }] = sent()
-            expect(url).toContain("/v2/namespaces/owid-pages-spike-v2/query")
+            expect(url).toContain("/v2/namespaces/owid-pages-spike-v3/query")
             expect(body.queries[1].filters).toEqual(["type", "In", ["article"]])
             expect(body.queries[1].limit.per.attributes).toEqual(["path"])
             expect(body.queries[0].limit.total).toBe(20)
@@ -527,7 +527,7 @@ describe("/api/search on turbopuffer", () => {
             )
 
             const [charts, pages] = sent()
-            expect(charts.url).toContain("owid-charts-spike-v5")
+            expect(charts.url).toContain("owid-charts-spike-v6")
             expect(pages.body.filters[1]).toContainEqual([
                 "path",
                 "In",
@@ -546,7 +546,7 @@ describe("/api/search on turbopuffer", () => {
                 envWithAssets
             )
             const pages = sent()[1]
-            expect(pages.url).toContain("owid-pages-spike-v2")
+            expect(pages.url).toContain("owid-pages-spike-v3")
             expect(JSON.stringify(pages.body)).toContain(
                 '["type","In",["topic-page","linear-topic-page"]]'
             )
@@ -650,15 +650,7 @@ describe("/api/search on turbopuffer", () => {
                 "Sum",
                 [
                     ["title", "BM25", "co2 emis", { last_as_prefix: true }],
-                    [
-                        "Product",
-                        1,
-                        [
-                            "Saturate",
-                            ["Attribute", "popularity"],
-                            { midpoint: 1069 },
-                        ],
-                    ],
+                    ["Product", 1, ["Max", [0, ["Attribute", "popularity"]]]],
                 ],
             ])
             expect(charts.rerank_by).toBeUndefined()
@@ -751,15 +743,7 @@ describe("/api/search on turbopuffer", () => {
             expect(rank_by[1]).toEqual([
                 ["title", "BM25", "energy", { last_as_prefix: true }],
                 ["Product", 0.5, ["availableEntities", "Contains", "Canada"]],
-                [
-                    "Product",
-                    0.5,
-                    [
-                        "Saturate",
-                        ["Attribute", "popularity"],
-                        { midpoint: 1170 },
-                    ],
-                ],
+                ["Product", 0.5, ["Max", [0, ["Attribute", "popularity"]]]],
             ])
             expect(sentFor("profiles").limit.total).toBe(1)
 
@@ -837,7 +821,9 @@ describe("/api/search on turbopuffer", () => {
             const { body } = sent()[0]
             // T1 is a single query that adds popularity to BM25
             expect(body.queries).toBeUndefined()
-            expect(JSON.stringify(body.rank_by)).toContain("Saturate")
+            expect(JSON.stringify(body.rank_by)).toContain(
+                '["Attribute","popularity"]'
+            )
             expect(JSON.stringify(body.rank_by)).not.toContain("Fuzzy")
         })
 
@@ -879,7 +865,7 @@ describe("/api/search on turbopuffer", () => {
             )
         })
 
-        it("rejects an unknown arm, model, pool or region, a non-finite midpoint and engine=tpuf without a key", async () => {
+        it("rejects an unknown arm, model, pool or region and engine=tpuf without a key", async () => {
             const status = async (
                 params: string,
                 searchEnv: Env = env
@@ -889,7 +875,6 @@ describe("/api/search on turbopuffer", () => {
             expect(await status("q=life&arm=T9")).toBe(400)
             expect(await status("q=life&model=gpt")).toBe(400)
             expect(await status("q=life&pool=1000")).toBe(400)
-            expect(await status("q=life&midpoint=Infinity")).toBe(400)
             expect(
                 await status("q=life&engine=tpuf", {
                     ...env,

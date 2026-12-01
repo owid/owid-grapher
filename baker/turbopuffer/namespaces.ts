@@ -51,7 +51,7 @@ export type ChartRow = {
     isIncomeGroupSpecificFM: boolean
     /** Title, variant, container, the start of the subtitle and tags: embedded, fuzzy-matched, and the text a reranker would score */
     search_text: string
-    /** Views in the last 7 days; FM copies carry their chart's */
+    /** Log-scaled 7-day views, 0 to 1 (see `logScaledPopularity`); FM copies carry their chart's */
     popularity: number
     /** An FM copy's rank among its topic's featured metrics (1 first); 0 on other rows */
     fmRank: number
@@ -93,7 +93,7 @@ export const CHARTS_SCHEMA: Record<string, AttributeSchema> = {
         fuzzy: true,
         filterable: false,
     },
-    popularity: "uint",
+    popularity: "float",
     fmRank: "uint",
     indexed_at: "uint",
 }
@@ -125,13 +125,32 @@ export function makeSearchText(record: ChartRecord): string {
 }
 
 /**
+ * `ln(1 + value) / ln(1 + max)`: 0 for no views, 1 for the index's most
+ * viewed row. Views are heavy-tailed (most charts get a handful a week, a few
+ * tens of thousands), and the log spreads them over the whole range, so
+ * popularity needs no tuned midpoint and every query weighs it on one scale.
+ * It's the formula of the analytics service's `analytics_popularity`.
+ */
+export const logScaledPopularity = (value: number, max: number): number =>
+    max > 0 ? Math.log1p(Math.max(0, value)) / Math.log1p(max) : 0
+
+/**
  * One row per record. Featured-metric (FM) copies share their chart's
  * `chart_key`, so the distinct limit keeps one of the two.
  */
 export function toChartRow(
     record: ChartRecord,
-    indexedAt: number,
-    fmRank = 0
+    {
+        indexedAt,
+        maxViews,
+        fmRank = 0,
+    }: {
+        indexedAt: number
+        /** The most 7-day views of any record in the index */
+        maxViews: number
+        /** An FM copy's rank among its topic's featured metrics */
+        fmRank?: number
+    }
 ): ChartRow {
     return {
         id: rowId(record.objectID),
@@ -161,9 +180,9 @@ export function toChartRow(
         isFM: record.isFM,
         isIncomeGroupSpecificFM: record.isIncomeGroupSpecificFM,
         search_text: makeSearchText(record),
-        // Raw views rather than Algolia's `score`, whose weights and offsets were
+        // Views rather than Algolia's `score`, whose weights and offsets were
         // set by hand (see readme.md, "Popularity and featured metrics")
-        popularity: record.views_7d,
+        popularity: logScaledPopularity(record.views_7d, maxViews),
         fmRank,
         indexed_at: indexedAt,
     }
@@ -192,7 +211,7 @@ export type PageRow = {
     pinnedForSearches: string[]
     /** Title, excerpt and this chunk: embedded, fuzzy-matched, and the text the rerank model scores */
     search_text: string
-    /** The record score: 1,000 × importance + 7-day views, clamped to ≥ 0 */
+    /** The record score (1,000 × importance + 7-day views), log-scaled to 0–1 like charts' views */
     popularity: number
     indexed_at: number
 }
@@ -218,11 +237,21 @@ export const PAGES_SCHEMA: Record<string, AttributeSchema> = {
         fuzzy: true,
         filterable: false,
     },
-    popularity: "uint",
+    popularity: "float",
     indexed_at: "uint",
 }
 
-export function toPageRow(record: PageRecord, indexedAt: number): PageRow {
+export function toPageRow(
+    record: PageRecord,
+    {
+        indexedAt,
+        maxScore,
+    }: {
+        indexedAt: number
+        /** The highest record score in the index */
+        maxScore: number
+    }
+): PageRow {
     const excerpt = record.excerpt ?? ""
     return {
         id: rowId(record.objectID),
@@ -244,7 +273,7 @@ export function toPageRow(record: PageRecord, indexedAt: number): PageRow {
             .filter(Boolean)
             .map((part) => part.trim().replace(/\.$/, ""))
             .join(". "),
-        popularity: Math.max(0, record.score),
+        popularity: logScaledPopularity(record.score, maxScore),
         indexed_at: indexedAt,
     }
 }

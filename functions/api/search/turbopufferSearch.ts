@@ -632,7 +632,7 @@ const AUTOCOMPLETE_TUNING = {
     // "Gross domestic product (GDP)" above "GDP per capita" for "gdp"
     expandSynonyms: true,
     synonymsMatchOnly: true,
-    // Saturate(popularity) stays below 1, the score of one prefix match, so
+    // Popularity is at most 1, the score of one prefix match, so
     // the title match decides and popularity orders equal matches
     popularityWeight: 1,
     highlight: { title: "none" },
@@ -646,29 +646,26 @@ const AUTOCOMPLETE_TUNING = {
  */
 const autocompleteIndex = (
     index: TurbopufferIndex,
-    attributes: string[],
-    popularityMidpoint: number
+    attributes: string[]
 ): TurbopufferIndex => ({
     ...index,
     textFields: [["title", 1]],
     attributes,
-    popularityMidpoint,
 })
 
-// Popularity's 99th percentile as the midpoint, so popularity still separates
-// the charts and pages people open most instead of scoring every popular one
-// near 1. For charts that's 7-day views (2026-11-30, rows other than FM
-// copies); 300 or 3,000 change the suggestions for two to four of the top 40 queries.
-const AUTOCOMPLETE_CHARTS_INDEX = autocompleteIndex(
-    TURBOPUFFER_CHARTS_INDEX,
-    ["chart_key", "type", "slug", "queryParams", "title"],
-    1069
-)
-const AUTOCOMPLETE_PAGES_INDEX = autocompleteIndex(
-    TURBOPUFFER_PAGES_INDEX,
-    ["path", "type", "slug", "title"],
-    1170
-)
+const AUTOCOMPLETE_CHARTS_INDEX = autocompleteIndex(TURBOPUFFER_CHARTS_INDEX, [
+    "chart_key",
+    "type",
+    "slug",
+    "queryParams",
+    "title",
+])
+const AUTOCOMPLETE_PAGES_INDEX = autocompleteIndex(TURBOPUFFER_PAGES_INDEX, [
+    "path",
+    "type",
+    "slug",
+    "title",
+])
 
 const AUTOCOMPLETE_CHARTS = 3
 const AUTOCOMPLETE_PAGES = 2

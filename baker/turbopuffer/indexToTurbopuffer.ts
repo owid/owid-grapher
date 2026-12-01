@@ -60,8 +60,13 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
                 console.warn(
                     `${failures.length} featured metrics not found: ${failures.map((f) => f.url).join(", ")}`
                 )
+            const maxViews = _.max(records.map((r) => r.views_7d)) ?? 0
             return [...records, ...fmRecords].map((record) =>
-                toChartRow(record, indexedAt, rankings.get(record.objectID))
+                toChartRow(record, {
+                    indexedAt,
+                    maxViews,
+                    fmRank: rankings.get(record.objectID),
+                })
             )
         },
     },
@@ -69,10 +74,13 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
     pages: {
         index: TURBOPUFFER_INDEXES.pages,
         schema: PAGES_SCHEMA,
-        buildRows: async (trx, indexedAt) =>
-            (await getPagesRecords(trx)).map((record) =>
-                toPageRow(record, indexedAt)
-            ),
+        buildRows: async (trx, indexedAt) => {
+            const records = await getPagesRecords(trx)
+            const maxScore = _.max(records.map((r) => r.score)) ?? 0
+            return records.map((record) =>
+                toPageRow(record, { indexedAt, maxScore })
+            )
+        },
     },
 }
 

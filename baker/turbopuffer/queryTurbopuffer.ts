@@ -34,7 +34,6 @@ Options:
                      T4 T3's candidates reranked by a model
   --index <name>     charts (default) or pages
   --region <region>  ${TURBOPUFFER_REGIONS.join(" or ")} (default ${DEFAULT_TURBOPUFFER_REGION})
-  --midpoint <n>     Saturate midpoint for popularity (default: the index's)
   --top <n>          Hits to print per arm (default 5)
   --check            Run the post-load checks instead of queries
   --namespace <name> Query another namespace
@@ -80,7 +79,6 @@ const main = async (): Promise<void> => {
         allowPositionals: true,
         options: {
             arms: { type: "string", default: TURBOPUFFER_ARMS.join(",") },
-            midpoint: { type: "string" },
             top: { type: "string", default: "5" },
             check: { type: "boolean", default: false },
             index: { type: "string", default: "charts" },
@@ -114,9 +112,6 @@ const main = async (): Promise<void> => {
         throw new Error(
             `Unknown arm in "${values.arms}"; valid arms: ${TURBOPUFFER_ARMS.join(", ")}`
         )
-    const popularityMidpoint = values.midpoint
-        ? Number(values.midpoint)
-        : undefined
     const queries = positionals.length ? positionals : DEFAULT_QUERIES
     const top = Number(values.top)
     let bytesQueried = 0
@@ -129,7 +124,7 @@ const main = async (): Promise<void> => {
             const result = await queryTurbopuffer(
                 TURBOPUFFER_API_KEY,
                 index,
-                { query, arm, popularityMidpoint },
+                { query, arm },
                 region
             )
             const clientMs = performance.now() - started

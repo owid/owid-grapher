@@ -67,8 +67,6 @@ export interface TurbopufferIndex {
     textFields: readonly (readonly [string, number])[]
     /** Rows sharing this attribute are one result, like Algolia's `distinct` */
     distinctBy: string
-    /** `Saturate` midpoint for `popularity` */
-    popularityMidpoint: number
     /**
      * The order of rows without a query. It ends in `id`: turbopuffer orders
      * ties differently from one query to the next, and every page is cut from
@@ -78,7 +76,7 @@ export interface TurbopufferIndex {
 }
 
 export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
-    namespace: "owid-charts-spike-v5",
+    namespace: "owid-charts-spike-v6",
     attributes: [
         "chart_key",
         "type",
@@ -115,11 +113,6 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         ["popularity", "desc"],
         ["id", "asc"],
     ],
-    // The 82nd percentile of 7-day views on rows other than FM copies
-    // (2026-11-30), the percentile the old score-based midpoint sat at. Most
-    // charts get almost no views (median 1), so a median midpoint would
-    // saturate nearly every chart. Results barely move between 18 and 37.
-    popularityMidpoint: 37,
 }
 
 /**
@@ -127,7 +120,7 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
  * chunk, as in Algolia's pages index
  */
 export const TURBOPUFFER_PAGES_INDEX: TurbopufferIndex = {
-    namespace: "owid-pages-spike-v2",
+    namespace: "owid-pages-spike-v3",
     attributes: [
         "path",
         "type",
@@ -157,7 +150,6 @@ export const TURBOPUFFER_PAGES_INDEX: TurbopufferIndex = {
         ["popularity", "desc"],
         ["id", "asc"],
     ],
-    popularityMidpoint: 126,
 }
 
 /** The indexes by the name the CLIs and indexer take */
@@ -191,8 +183,7 @@ export interface TurbopufferQuery {
     arm: TurbopufferArm
     /** Filters every row must pass, e.g. from `chartFilters` */
     filters?: Filter[]
-    /** Overrides the index's popularity midpoint */
-    popularityMidpoint?: number
+    /** What a row's popularity (0 to 1) adds to its text match score */
     popularityWeight?: number
     limit?: number
     /** Also match the query's synonyms from `synonyms.ts`, as Algolia does */
@@ -213,7 +204,7 @@ export interface TurbopufferQuery {
     /** T4 asks the rerank model about the query with its synonyms in parentheses */
     rerankSynonyms?: boolean
     /**
-     * T4 adds this weight times the row's saturated popularity to the rerank
+     * T4 adds this weight times the row's popularity to the rerank
      * model's score, so popularity breaks near-ties between relevant results
      */
     rerankPopularityWeight?: number
@@ -240,7 +231,6 @@ export interface TurbopufferHighlight {
 export type TurbopufferTuning = Pick<
     TurbopufferQuery,
     | "arm"
-    | "popularityMidpoint"
     | "expandSynonyms"
     | "fuzzy"
     | "poolSize"
@@ -264,9 +254,12 @@ function rerankQuery(params: TurbopufferQuery): string {
         : params.query
 }
 
-/** Saturating 0–1 popularity, as the text half's `Saturate` term computes it */
-const saturatedPopularity = (popularity: number, midpoint: number): number =>
-    popularity / (popularity + midpoint)
+// turbopuffer treats a float attribute as signed and takes it in rank_by only
+// clamped at 0, which the SDK's types can't express
+const POPULARITY = [
+    "Max",
+    [0, ["Attribute", "popularity"]],
+] as unknown as RankByText
 
 /** One row per result, like Algolia's `distinct` */
 const distinctLimit = (index: TurbopufferIndex, total: number): Limit => ({
@@ -477,13 +470,7 @@ function buildSingleQuery(
     index: TurbopufferIndex,
     params: TurbopufferQuery
 ): NamespaceQueryParams {
-    const {
-        arm,
-        query,
-        popularityMidpoint = index.popularityMidpoint,
-        popularityWeight = 2,
-        limit = 30,
-    } = params
+    const { arm, query, popularityWeight = 2, limit = 30 } = params
     const facetFilters = params.filters ?? []
     // Without text to match, list rows in the index's browse order (the most
     // popular first, as Algolia does)
@@ -506,16 +493,7 @@ function buildSingleQuery(
     }
     if (params.boost)
         terms.push(["Product", params.boost.weight, params.boost.filter])
-    if (arm !== "T0")
-        terms.push([
-            "Product",
-            popularityWeight,
-            [
-                "Saturate",
-                ["Attribute", "popularity"],
-                { midpoint: popularityMidpoint },
-            ],
-        ])
+    if (arm !== "T0") terms.push(["Product", popularityWeight, POPULARITY])
     if (arm === "T2" || params.fuzzy) {
         terms.push(fuzzyMatch(query))
         matchFilters.push(fuzzyMatch(query))
@@ -582,16 +560,10 @@ const blendsPopularity = (params: TurbopufferQuery): boolean =>
     params.arm === "T4" && (params.rerankPopularityWeight ?? 0) > 0
 
 /** T4's rows re-sorted by model score plus weighted popularity */
-function blendPopularity(
-    rows: Row[],
-    index: TurbopufferIndex,
-    params: TurbopufferQuery
-): Row[] {
+function blendPopularity(rows: Row[], params: TurbopufferQuery): Row[] {
     const weight = params.rerankPopularityWeight ?? 0
-    const midpoint = params.popularityMidpoint ?? index.popularityMidpoint
     const score = (row: Row): number =>
-        Number(row.$dist ?? 0) +
-        weight * saturatedPopularity(Number(row.popularity ?? 0), midpoint)
+        Number(row.$dist ?? 0) + weight * Number(row.popularity ?? 0)
     return rows
         .map((row) => ({ row, score: score(row) }))
         .sort((a, b) => b.score - a.score)
@@ -664,7 +636,7 @@ export async function queryTurbopuffer(
         rows: hybrid
             ? distinctRows(
                   blendsPopularity(params)
-                      ? blendPopularity(rows, index, params)
+                      ? blendPopularity(rows, params)
                       : rows,
                   index
               ).slice(0, params.limit ?? 30)

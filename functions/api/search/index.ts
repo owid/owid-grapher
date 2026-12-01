@@ -53,15 +53,13 @@ import {
 // `engine=algolia` asks Algolia instead, `region` names the turbopuffer region
 // to query instead of the one nearer the reader, and the others override the
 // site's tuning (SEARCH_TUNING in turbopufferSearch.ts): `arm` the query shape,
-// `midpoint` the popularity midpoint, `synonyms`, `fuzzy` (each 0 or 1) and
-// `pool` the query tuning, `model` T4's rerank model, and `rsyn=1` (synonyms
-// in the rerank query) and `popw` (popularity blended into the rerank score)
-// T4's rerank. In production they are unknown parameters, so a stray one
-// can't change what readers get.
+// `synonyms`, `fuzzy` (each 0 or 1) and `pool` the query tuning, `model` T4's
+// rerank model, and `rsyn=1` (synonyms in the rerank query) and `popw`
+// (popularity blended into the rerank score) T4's rerank. In production they
+// are unknown parameters, so a stray one can't change what readers get.
 const EXPERIMENT_PARAMS = [
     "engine",
     "arm",
-    "midpoint",
     "synonyms",
     "fuzzy",
     "pool",
@@ -212,9 +210,6 @@ function parseTuningOverrides(
         throw new SearchValidationError(
             `Invalid arm "${arm}". Valid arms: ${TURBOPUFFER_ARMS.join(", ")}`
         )
-    const midpoint = optionalNumber(params, "midpoint")
-    if (midpoint !== undefined && !(Number.isFinite(midpoint) && midpoint > 0))
-        throw new SearchValidationError("midpoint must be a positive number")
     const poolSize = optionalNumber(params, "pool")
     if (
         poolSize !== undefined &&
@@ -240,7 +235,6 @@ function parseTuningOverrides(
         throw new SearchValidationError("popw must be a number from 0 to 1")
     const overrides: Partial<TurbopufferTuning> = {
         arm,
-        popularityMidpoint: midpoint,
         expandSynonyms: optionalSwitch(params, "synonyms"),
         fuzzy: optionalSwitch(params, "fuzzy"),
         poolSize,
