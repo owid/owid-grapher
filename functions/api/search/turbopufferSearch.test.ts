@@ -157,7 +157,7 @@ describe("/api/search on turbopuffer", () => {
     })
 
     describe("charts", () => {
-        it("searches with the site's tuning: T4 reranked by zerank-2 over synonyms and fuzzy matches", async () => {
+        it("searches with the site's tuning: text and vector candidates reranked by zerank-2, with synonyms and fuzzy matches", async () => {
             await searchJson("q=life")
 
             const [{ url, body }] = sent()
@@ -241,7 +241,6 @@ describe("/api/search on turbopuffer", () => {
             ])
             expect(json.engine).toEqual({
                 name: "turbopuffer",
-                arm: "T4",
                 region: "aws-eu-central-1",
                 serverMs: 21,
                 embeddingMs: 8,
@@ -767,19 +766,6 @@ describe("/api/search on turbopuffer", () => {
             expect(fetchMock).not.toHaveBeenCalled()
         })
 
-        it("keeps its tuning when a request tries to override it, with a warning", async () => {
-            const json = await searchJson<Autocomplete>(
-                "type=autocomplete&q=co2&arm=T4&fuzzy=1"
-            )
-            expect(sentFor("charts").rerank_by).toBeUndefined()
-            expect(JSON.stringify(sentFor("charts"))).not.toContain("Fuzzy")
-            expect(json.warnings).toEqual(
-                expect.arrayContaining([
-                    expect.stringContaining('Ignored parameter "arm"'),
-                ])
-            )
-        })
-
         it("warns that userCountry applies only to autocomplete", async () => {
             const json = await searchJson("q=life&userCountry=France")
             expect(json.warnings).toEqual([
@@ -798,35 +784,18 @@ describe("/api/search on turbopuffer", () => {
     })
 
     describe("regions", () => {
-        it("queries Frankfurt, the only copy loaded so far, unless the request names a region", async () => {
-            const host = async (
-                continent: string,
-                params = "q=life"
-            ): Promise<string> => {
+        it("queries Frankfurt, the only copy loaded so far, from every continent", async () => {
+            const host = async (continent: string): Promise<string> => {
                 fetchMock.mockClear()
-                await search(params, env, continent)
+                await search("q=life", env, continent)
                 return new URL(fetchMock.mock.calls[0][0]).host
             }
             expect(await host("NA")).toBe("aws-eu-central-1.turbopuffer.com")
             expect(await host("EU")).toBe("aws-eu-central-1.turbopuffer.com")
-            expect(await host("EU", "q=life&region=aws-us-east-1")).toBe(
-                "aws-us-east-1.turbopuffer.com"
-            )
         })
     })
 
-    describe("experiments", () => {
-        it("lets a request outside production override the tuning", async () => {
-            await searchJson("q=life&arm=T1&synonyms=0&fuzzy=0")
-            const { body } = sent()[0]
-            // T1 is a single query that adds popularity to BM25
-            expect(body.queries).toBeUndefined()
-            expect(JSON.stringify(body.rank_by)).toContain(
-                '["Attribute","popularity"]'
-            )
-            expect(JSON.stringify(body.rank_by)).not.toContain("Fuzzy")
-        })
-
+    describe("engine", () => {
         it("asks Algolia for engine=algolia", async () => {
             const algoliaFetch = vi.fn(
                 async (_input: RequestInfo | URL) =>
@@ -849,38 +818,23 @@ describe("/api/search on turbopuffer", () => {
             expect(String(algoliaFetch.mock.calls[0]?.[0])).toContain("algolia")
         })
 
-        it("ignores the experiment parameters in production, with a warning", async () => {
-            const json = await searchJson(
-                "q=life&arm=T1&region=aws-us-east-1",
-                {
-                    ...env,
-                    ENV: "production",
-                }
-            )
-            const [{ url, body }] = sent()
-            expect(url).toContain("aws-eu-central-1")
-            expect(body.rerank_by.model).toBe("zeroentropy/zerank-2")
+        it("ignores engine=algolia in production, with a warning", async () => {
+            const json = await searchJson("q=life&engine=algolia", {
+                ...env,
+                ENV: "production",
+            })
+            expect(sent()[0].url).toContain("turbopuffer.com")
             expect(json.warnings?.[0]).toContain(
-                'Ignored unknown parameter(s): "arm", "region".'
+                'Ignored unknown parameter(s): "engine".'
             )
         })
 
-        it("rejects an unknown arm, model, pool or region and engine=tpuf without a key", async () => {
-            const status = async (
-                params: string,
-                searchEnv: Env = env
-            ): Promise<number> => (await search(params, searchEnv)).status
-            expect(await status("q=life&popw=2")).toBe(400)
-            expect(await status("q=life&region=mars")).toBe(400)
-            expect(await status("q=life&arm=T9")).toBe(400)
-            expect(await status("q=life&model=gpt")).toBe(400)
-            expect(await status("q=life&pool=1000")).toBe(400)
-            expect(
-                await status("q=life&engine=tpuf", {
-                    ...env,
-                    TURBOPUFFER_API_KEY: undefined,
-                })
-            ).toBe(400)
+        it("rejects engine=tpuf on a deployment without the key", async () => {
+            const response = await search("q=life&engine=tpuf", {
+                ...env,
+                TURBOPUFFER_API_KEY: undefined,
+            })
+            expect(response.status).toBe(400)
             expect(fetchMock).not.toHaveBeenCalled()
         })
     })

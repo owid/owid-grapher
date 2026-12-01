@@ -6,9 +6,9 @@ Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com),
 
 - `indexToTurbopuffer.ts --index charts` builds the same records as the Algolia charts index (charts, explorer views, multi-dim views) through `getScoredChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-spike-v6` namespace, so far in Frankfurt only (v1, the first load without stemming and with a shorter `search_text`, is kept in Frankfurt as a baseline).
 - `indexToTurbopuffer.ts --index pages` does the same for the Algolia pages index's records (`getPagesRecords` in `baker/algolia/utils/pages.ts`: articles, data insights, topic, about and profile pages, one record per 1,000-character content chunk) and the `owid-pages-spike-v3` namespace, so far in Frankfurt only.
-- `queryTurbopuffer.ts` runs a few queries through the query shapes (T0–T4 below) and runs post-load checks.
+- `queryTurbopuffer.ts` runs a few queries as a text match and as a reranked search (see query shapes below) and runs post-load checks.
 - `namespaces.ts` holds the schemas and the record-to-row mappings.
-- The query shapes live in `packages/@ourworldindata/utils/src/search/turbopuffer.ts`, shared with `/api/search`: `?type=charts&engine=tpuf&arm=T2` and `?type=pages&engine=tpuf&arm=T4` answer from these namespaces and add an `engine` object with the region and turbopuffer's server time. `arm` defaults to T1; `synonyms=1`, `fuzzy=1` and `pool=<n>` switch on the query tuning below; `model` picks T4's rerank model, and `rsyn=1` and `popw=<w>` tune its rerank; `region` overrides the region. It needs `TURBOPUFFER_API_KEY` in the functions' `.dev.vars`.
+- The query shapes live in `packages/@ourworldindata/utils/src/search/turbopuffer.ts`, shared with `/api/search`, which answers from these namespaces when it has a `TURBOPUFFER_API_KEY` (in the functions' `.dev.vars` locally) and adds an `engine` object with the region and turbopuffer's server time.
 
 ```bash
 # needs TURBOPUFFER_API_KEY in .env; STAGING=<branch> reads that staging server's database
@@ -16,7 +16,7 @@ STAGING=master yarn indexToTurbopuffer --index pages --dry-run   # rows + stats 
 yarn indexToTurbopuffer --index pages --from-file tmp/owid-pages-spike-v1.json --batches 1 --regions aws-eu-central-1
 yarn indexToTurbopuffer --index pages --from-file tmp/owid-pages-spike-v1.json   # every region
 yarn queryTurbopuffer --index pages --check
-yarn queryTurbopuffer --index charts --region aws-us-east-1 "co2" "poulation" --arms T1,T2
+yarn queryTurbopuffer --index charts --region aws-us-east-1 "co2" "poulation"
 ```
 
 A full run upserts every row (re-embedding it) and then deletes rows an earlier run wrote, like Algolia's `replaceAllObjects`, in each region in turn.
@@ -86,24 +86,16 @@ Both scorings were loaded from one read of the staging database (2026-11-30) and
 
 ## Query shapes
 
-| Arm | Shape                                                                                          |
-| --- | ---------------------------------------------------------------------------------------------- |
-| T0  | Sum of BM25 over title (×3), subtitle, tags, variantName, containerTitle, last token as prefix |
-| T1  | T0 + 2 × `popularity` (0–1), restricted to rows matching a query token                         |
-| T2  | T1 + a whole-query `Fuzzy` match on `search_text` (one edit from 6 characters)                 |
-| T3  | T1 and an ANN query on `search_text`, fused with RRF                                           |
-| T4  | T3's two queries, their candidates scored by a rerank model on `search_text` instead of RRF    |
+Every search is one call to turbopuffer. With a query it's one of two shapes:
 
-Each arm runs as one call to turbopuffer, which embeds the query, runs the sub-queries and fuses or reranks them. The tuning switches apply to every arm's text query:
+- **Text match** (autocomplete, and the text half below): the sum of BM25 over the index's text fields (charts: title ×3, subtitle, tags, variantName, containerTitle) with the last word as a prefix, plus a weighted `popularity` (0–1), over rows that contain a query word. The query's synonyms from `synonyms.ts` (in `@ourworldindata/utils`, the list Algolia's index also gets) are matched and scored like its own words, without the prefix match; autocomplete only matches them. Charts add a whole-query `Fuzzy` match on `search_text` (one edit from 6 characters). Pages run without it: matching the whole query against 1,000-character chunks added 150–350 ms of server time, and typo queries ("poverity", "vacines", "life expectency", "renewable enrgy") returned the same top results without it, since the vector half finds them.
+- **Reranked** (the search page's charts and pages, the all-charts block): the text match and an ANN query on `search_text` each give a pool of candidates (50 for charts, 20 for pages), and zerank-2 scores them all on `search_text`. The pool must be deeper than a page; the endpoint ranks at most 100 results and cuts every page from them.
 
-- `synonyms=1` expands the query with the synonyms from `synonyms.ts` (in `@ourworldindata/utils`, the list Algolia's index also gets): their words are matched and scored like the query's, without the prefix match.
-- `fuzzy=1` adds T2's whole-query fuzzy match. Pages run without it: matching the whole query against 1,000-character chunks added 150–350 ms of server time, and typo queries ("poverity", "vacines", "life expectency", "renewable enrgy") returned the same top results without it, since the vector half finds them.
-- `pool=<n>` is how many rows each T3/T4 sub-query contributes (default: the page size plus one). The rerank needs a pool deeper than the page.
-- `model` is T4's rerank model: `zeroentropy/zerank-2` (default), `voyage/rerank-3` or `voyage/rerank-3-lite`, the ones turbopuffer serves in both our regions.
-- `rsyn=1` gives T4's rerank model the query with its synonyms in parentheses ("pib (gdp, gross domestic product, …)").
-- `popw=<w>` adds `w` times the row's popularity (0–1) to the rerank model's score, re-sorting every reranked candidate before the page is cut. Rerank scores of relevant charts sit within a few hundredths of each other on broad queries ("energy": 0.666–0.685), so 0.05 lets popularity break those near-ties without overriding a clearer relevance gap.
+Without a query, rows come in the index's browse order. Every shape returns one row per `chart_key` (`limit.per`), which an FM copy shares with its chart; the reranked shape fetches every candidate and keeps each result's first row after the rerank, since the two halves can return different chunks of one page.
 
-All arms return one row per `chart_key` (`limit.per`), which an FM copy shares with its chart. The reranked arms (turbopuffer's `rerank_by` models, or our own rerank on a turbopuffer pool) are left to the search evaluator.
+The text half's popularity term only decides which candidates reach the rerank, but it matters: without it (2026-12-01, the 40 most frequent searches), 9 of 40 search-page lists changed against none between two runs with it, and the pool filled with whatever matches the words best: "energy" listed nine IPCC scenario views in its top 10, and the page search lost the Energy topic page from its top 5. Agreement with Algolia's first result didn't change (23 of 40 in the top 10 either way).
+
+The evaluation below compared five variants, through request parameters removed once the tuning settled (last in `4f1d4f490f`): T0 the BM25 sum alone, T1 the text match, T2 T1 with the fuzzy match, T3 T1 and the ANN query fused with RRF, and T4 the reranked shape. It also tried other rerank models (`voyage/rerank-3`, `-lite`), the query's synonyms in the rerank query (`rsyn`) and a popularity blend (`popw`). The site runs T4 with zerank-2.
 
 ## Algolia settings not ported
 
@@ -210,10 +202,9 @@ The weight comes from replaying 172 typed block searches (the suggestion chips a
 
 ## Open items
 
-- **Cost gate before production:** `pool`, `model` and `arm` come from the request, so with the key in production anyone could make each search cost more (`pool=200`, voyage on pages). Fix them server-side, or keep `engine=tpuf` off production.
+- **Popularity on the search page:** the rerank scores most candidates of a broad query about 1 ("co2 emissions": 72 of 72 at 0.99 or more), so their order comes down to the sixth decimal and popularity plays no part. With the all-charts block's 0.2 blend, Algolia's first result was in the top 3 for 23 of the 40 most frequent searches instead of 17, and in the top 10 for 31 instead of 23 (2026-12-01); "population" then lists popular COVID vaccination views third to fifth. Every list changes, so it waits for a decision.
 - `--namespace` on the indexer deletes rows the run didn't write, so pointing it at another index's namespace would empty that namespace.
 - **Cold starts:** Pages Functions compile every route into one Worker, so `/api/search` loads the grapher and thumbnail code too, and a cold isolate could add noticeable time to a search. If it does, a search-only Worker on a route under `/api/search*` keeps the origin but loses the per-branch staging copy.
 - Peak search rate against the rerank rate limit (2,500 candidates per second per model; a search page sends up to ~180 across its three sections, so about 14 searches per second).
 - Facet counts: the tag list in `functions/api/search/searchApi.ts` uses Algolia facet counts. It isn't part of the charts spike. (`/latest` counts over the baked `/latest.json` instead.)
-- The `engine=tpuf` backend lacks Algolia's closest matches, topic validation, and `availableTabs` and dates on hits; `nbHits` counts only the rows returned (at most 100).
-- Highlights and snippets (beta in turbopuffer) are not used.
+- The turbopuffer backend lacks Algolia's closest matches, topic validation, and `availableTabs` and dates on hits; `nbHits` counts only the rows returned (at most 100).

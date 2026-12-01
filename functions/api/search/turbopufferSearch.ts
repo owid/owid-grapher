@@ -44,17 +44,14 @@ import {
 } from "./searchCache.js"
 
 const CHARTS_TUNING = {
-    arm: "T4",
-    expandSynonyms: true,
+    rerank: true,
     fuzzy: true,
     poolSize: 50,
-    rerankModel: "zeroentropy/zerank-2",
 } as const satisfies TurbopufferTuning
 
 /**
- * How the site searches each index: T4 with zerank-2 (the arm and tuning
- * evaluated in baker/turbopuffer/readme.md). Outside production, a request can
- * override them (see parseTurbopufferRequest in index.ts) for the evaluator.
+ * How the site searches each index with a query: a text match and a vector
+ * search, reranked by zerank-2 (evaluated in baker/turbopuffer/readme.md)
  */
 export const SEARCH_TUNING = {
     charts: CHARTS_TUNING,
@@ -66,12 +63,7 @@ export const SEARCH_TUNING = {
     allChartsBlock: { ...CHARTS_TUNING, rerankPopularityWeight: 0.2 },
     // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
     // and the vector half already finds typos
-    pages: {
-        arm: "T4",
-        expandSynonyms: true,
-        poolSize: 20,
-        rerankModel: "zeroentropy/zerank-2",
-    },
+    pages: { rerank: true, poolSize: 20 },
 } as const satisfies Record<string, TurbopufferTuning>
 
 /**
@@ -86,7 +78,6 @@ const MAX_BROWSED_RESULTS = 1000
 interface TurbopufferEngine {
     engine: {
         name: "turbopuffer"
-        arm: TurbopufferTuning["arm"]
         region: TurbopufferRegion
         /** turbopuffer's own server time, including any query embedding and rerank */
         serverMs: number
@@ -99,12 +90,10 @@ export type TurbopufferSearchApiResponse = SearchApiResponse & TurbopufferEngine
 export type TurbopufferPagesApiResponse = SearchPagesApiResponse &
     TurbopufferEngine
 
-/** Where and how to query: the request's region, tuning overrides and cache */
+/** Where to query: the request's region, and the cache */
 export interface TurbopufferRequest {
     apiKey: string
     region: TurbopufferRegion
-    /** Overrides of SEARCH_TUNING; always empty in production */
-    overrides: Partial<TurbopufferTuning>
     /** Where the rows of reranked searches are cached (see searchCache.ts) */
     cache: {
         origin: string
@@ -190,11 +179,9 @@ function highlightsOf(
 
 const engineInfo = (
     request: TurbopufferRequest,
-    tuning: TurbopufferTuning,
     { performance }: TurbopufferResult
 ): TurbopufferEngine["engine"] => ({
     name: "turbopuffer",
-    arm: tuning.arm,
     region: request.region,
     serverMs: performance.server_total_ms,
     embeddingMs: performance.embedding_ms,
@@ -214,7 +201,7 @@ const MIN_TOP_RERANK_SCORE = 0.01
 const MIN_RERANK_SCORE_OF_TOP = 0.1
 
 function relevantRows(rows: Row[]): Row[] {
-    // The best score, not the first row's, since `popw` re-sorts the rows
+    // The best score, not the first row's, since a popularity blend re-sorts the rows
     const top = Math.max(0, ...rows.map((row) => Number(row.$dist ?? 0)))
     if (top < MIN_TOP_RERANK_SCORE) return []
     return rows.filter(
@@ -243,17 +230,16 @@ async function rankedRows(
         () => queryTurbopuffer(request.apiKey, index, params, request.region),
         request.cache.waitUntil
     )
-    // Only T4 scores rows by relevance; the other arms' scores aren't comparable
-    return params.arm === "T4"
+    // Only the rerank scores rows by relevance
+    return params.rerank
         ? { ...result, rows: relevantRows(result.rows) }
         : result
 }
 
 type ChartFilterOptions = Parameters<typeof chartFilters>[0]
 
-/** A charts index query: the request's overrides on `tuning`, and `filters` for `query` */
+/** A charts index query: `tuning`, and `filters` for `query` */
 function chartsIndexQuery(
-    request: TurbopufferRequest,
     tuning: TurbopufferTuning,
     query: string,
     filters: Omit<ChartFilterOptions, "query">
@@ -261,7 +247,6 @@ function chartsIndexQuery(
     const trimmed = query.trim() ? query : ""
     return {
         ...tuning,
-        ...request.overrides,
         query: trimmed,
         filters: chartFilters({ ...filters, query: trimmed }),
         limit: MAX_RANKED_RESULTS,
@@ -270,14 +255,11 @@ function chartsIndexQuery(
 }
 
 /** The charts index query for a search state, shared by charts and topic recommendations */
-function chartsQuery(
-    request: TurbopufferRequest,
-    state: SearchState
-): TurbopufferQuery {
+function chartsQuery(state: SearchState): TurbopufferQuery {
     const names = (type: FilterType): string[] => [
         ...getFilterNamesOfType(state.filters, type),
     ]
-    return chartsIndexQuery(request, SEARCH_TUNING.charts, state.query, {
+    return chartsIndexQuery(SEARCH_TUNING.charts, state.query, {
         countries: names(FilterType.COUNTRY),
         requireAllCountries: state.requireAllCountries,
         topics: names(FilterType.TOPIC),
@@ -344,7 +326,7 @@ const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
     })
 
 /**
- * One page of a charts index search: ranked by T4 with a query, by
+ * One page of a charts index search: reranked with a query, by
  * popularity without one, when featured-metric copies of the topic's charts
  * come first
  */
@@ -384,7 +366,7 @@ async function searchChartRows(
         // Browsing pages no further than the 1000th result
         nbPages: Math.ceil(Math.min(nbHits, MAX_BROWSED_RESULTS) / hitsPerPage),
         hitsPerPage,
-        engine: engineInfo(request, params, result),
+        engine: engineInfo(request, result),
     }
 }
 
@@ -398,7 +380,7 @@ export async function searchChartsTurbopuffer(
 ): Promise<TurbopufferSearchApiResponse> {
     return searchChartRows(
         request,
-        chartsQuery(request, state),
+        chartsQuery(state),
         getFilterNamesOfType(state.filters, FilterType.TOPIC).size > 0,
         state.query,
         page,
@@ -428,7 +410,7 @@ export async function searchAllChartsBlockTurbopuffer(
 ): Promise<TurbopufferSearchApiResponse> {
     return searchChartRows(
         request,
-        chartsIndexQuery(request, SEARCH_TUNING.allChartsBlock, query, {
+        chartsIndexQuery(SEARCH_TUNING.allChartsBlock, query, {
             countries,
             requireAllCountries: true,
             topics,
@@ -491,7 +473,6 @@ export async function searchPagesTurbopuffer(
     })
     const params: TurbopufferQuery = {
         ...SEARCH_TUNING.pages,
-        ...request.overrides,
         query,
         filters,
         limit: MAX_RANKED_RESULTS,
@@ -512,7 +493,7 @@ export async function searchPagesTurbopuffer(
         nbHits,
         offset,
         length,
-        engine: engineInfo(request, params, result),
+        engine: engineInfo(request, result),
     }
 }
 
@@ -541,7 +522,7 @@ export async function recommendTopicPagesTurbopuffer(
         )
     if (!state.query.trim()) return searchTopicPages()
 
-    const params = chartsQuery(request, state)
+    const params = chartsQuery(state)
     const charts = await rankedRows(request, TURBOPUFFER_CHARTS_INDEX, params)
     if (charts.rows.length === 0) return searchTopicPages()
     const rankedTopics = rankTopicsOfChartHits(
@@ -563,7 +544,6 @@ export async function recommendTopicPagesTurbopuffer(
         request.apiKey,
         TURBOPUFFER_PAGES_INDEX,
         {
-            arm: "T1",
             query: "",
             filters: [
                 ...pageFilters({ pageTypes: [...TOPIC_PAGE_TYPES] }),
@@ -586,7 +566,7 @@ export async function recommendTopicPagesTurbopuffer(
         nbHits: orderedRows.length,
         offset,
         length,
-        engine: engineInfo(request, params, charts),
+        engine: engineInfo(request, charts),
     }
 }
 
@@ -607,7 +587,6 @@ export async function searchFeaturedVizTurbopuffer(
         request.apiKey,
         TURBOPUFFER_PAGES_INDEX,
         {
-            arm: "T1",
             query: "",
             filters: pageFilters({
                 pageTypes: [OwidGdocType.FeaturedViz],
@@ -627,10 +606,8 @@ export async function searchFeaturedVizTurbopuffer(
  * keystroke costs a few ~10 ms queries (see baker/turbopuffer/readme.md)
  */
 const AUTOCOMPLETE_TUNING = {
-    arm: "T1",
     // Synonyms let "co2" find titles that write "CO₂"; scoring them too put
     // "Gross domestic product (GDP)" above "GDP per capita" for "gdp"
-    expandSynonyms: true,
     synonymsMatchOnly: true,
     // Popularity is at most 1, the score of one prefix match, so
     // the title match decides and popularity orders equal matches

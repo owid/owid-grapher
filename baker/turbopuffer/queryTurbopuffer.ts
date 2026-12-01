@@ -1,11 +1,9 @@
 import { parseArgs } from "node:util"
 import type { Row } from "@turbopuffer/turbopuffer"
 import {
-    isTurbopufferArm,
     isTurbopufferRegion,
     queryTurbopuffer,
     DEFAULT_TURBOPUFFER_REGION,
-    TURBOPUFFER_ARMS,
     TURBOPUFFER_INDEXES,
     TURBOPUFFER_REGIONS,
     type TurbopufferIndex,
@@ -24,17 +22,15 @@ const DEFAULT_QUERIES = [
 
 const USAGE = `Usage: yarn queryTurbopuffer [options] [query ...]
 
-Runs each query through the arms against an index's namespace
-and prints the top hits with turbopuffer's timings and billing.
+Runs each query against an index's namespace as a text match and as a
+reranked search, and prints the top hits with turbopuffer's timings and
+billing.
 Default queries: ${DEFAULT_QUERIES.join(", ")}
 
 Options:
-  --arms <list>      Comma-separated arms (default ${TURBOPUFFER_ARMS.join(",")})
-                     T0 BM25; T1 + popularity; T2 + fuzzy; T3 T1 + vector, RRF;
-                     T4 T3's candidates reranked by a model
   --index <name>     charts (default) or pages
   --region <region>  ${TURBOPUFFER_REGIONS.join(" or ")} (default ${DEFAULT_TURBOPUFFER_REGION})
-  --top <n>          Hits to print per arm (default 5)
+  --top <n>          Hits to print per search (default 5)
   --check            Run the post-load checks instead of queries
   --namespace <name> Query another namespace
 `
@@ -78,7 +74,6 @@ const main = async (): Promise<void> => {
     const { values, positionals } = parseArgs({
         allowPositionals: true,
         options: {
-            arms: { type: "string", default: TURBOPUFFER_ARMS.join(",") },
             top: { type: "string", default: "5" },
             check: { type: "boolean", default: false },
             index: { type: "string", default: "charts" },
@@ -107,11 +102,6 @@ const main = async (): Promise<void> => {
         return
     }
 
-    const arms = values.arms.split(",")
-    if (!arms.every(isTurbopufferArm))
-        throw new Error(
-            `Unknown arm in "${values.arms}"; valid arms: ${TURBOPUFFER_ARMS.join(", ")}`
-        )
     const queries = positionals.length ? positionals : DEFAULT_QUERIES
     const top = Number(values.top)
     let bytesQueried = 0
@@ -119,12 +109,12 @@ const main = async (): Promise<void> => {
 
     for (const query of queries) {
         console.log(`=== ${query}`)
-        for (const arm of arms) {
+        for (const rerank of [false, true]) {
             const started = performance.now()
             const result = await queryTurbopuffer(
                 TURBOPUFFER_API_KEY,
                 index,
-                { query, arm },
+                { query, rerank },
                 region
             )
             const clientMs = performance.now() - started
@@ -132,7 +122,7 @@ const main = async (): Promise<void> => {
             bytesQueried += result.billing.billable_logical_bytes_queried
             queriesRun++
             console.log(
-                `  ${arm}: ${result.rows.length} hits, server ${perf.server_total_ms} ms` +
+                `  ${rerank ? "reranked" : "text match"}: ${result.rows.length} hits, server ${perf.server_total_ms} ms` +
                     (perf.embedding_ms
                         ? `, embedding ${perf.embedding_ms} ms`
                         : "") +

@@ -20,16 +20,7 @@ import {
     ALL_GDOC_TYPES,
     TagGraphRoot,
 } from "@ourworldindata/types"
-import {
-    isTurbopufferArm,
-    isTurbopufferRegion,
-    isTurbopufferRerankModel,
-    TURBOPUFFER_ARMS,
-    TURBOPUFFER_REGIONS,
-    TURBOPUFFER_RERANK_MODELS,
-    turbopufferRegionForContinent,
-    type TurbopufferTuning,
-} from "@ourworldindata/utils"
+import { turbopufferRegionForContinent } from "@ourworldindata/utils"
 import {
     autocompleteTurbopuffer,
     recommendTopicPagesTurbopuffer,
@@ -49,28 +40,10 @@ import {
 } from "./searchCache.js"
 
 // Searches go to turbopuffer when the deployment has its key, and to Algolia
-// otherwise. Outside production, these parameters experiment with it:
-// `engine=algolia` asks Algolia instead, `region` names the turbopuffer region
-// to query instead of the one nearer the reader, and the others override the
-// site's tuning (SEARCH_TUNING in turbopufferSearch.ts): `arm` the query shape,
-// `synonyms`, `fuzzy` (each 0 or 1) and `pool` the query tuning, `model` T4's
-// rerank model, and `rsyn=1` (synonyms in the rerank query) and `popw`
-// (popularity blended into the rerank score) T4's rerank. In production they
-// are unknown parameters, so a stray one can't change what readers get.
-const EXPERIMENT_PARAMS = [
-    "engine",
-    "arm",
-    "synonyms",
-    "fuzzy",
-    "pool",
-    "model",
-    "rsyn",
-    "popw",
-    "region",
-]
-
-/** The most rows a T3/T4 sub-query may contribute to the fusion or rerank */
-const MAX_TURBOPUFFER_POOL = 200
+// otherwise. Outside production, `engine=algolia` asks Algolia instead; in
+// production it's an unknown parameter, so a stray one can't change what
+// readers get.
+const EXPERIMENT_PARAMS = ["engine"]
 
 const DEFAULT_HITS_PER_PAGE = 20
 const MAX_HITS_PER_PAGE = 100
@@ -191,72 +164,14 @@ async function fetchTagGraph(env: Env, baseUrl: string): Promise<TagGraphRoot> {
     return response.json()
 }
 
-const optionalNumber = (params: URLSearchParams, name: string) => {
-    const value = params.get(name)
-    return value ? Number(value) : undefined
-}
-
-const optionalSwitch = (params: URLSearchParams, name: string) => {
-    const value = params.get(name)
-    return value ? value === "1" : undefined
-}
-
-/** Overrides of the site's tuning, from the experiment parameters */
-function parseTuningOverrides(
-    params: URLSearchParams
-): Partial<TurbopufferTuning> {
-    const arm = params.get("arm") || undefined
-    if (arm !== undefined && !isTurbopufferArm(arm))
-        throw new SearchValidationError(
-            `Invalid arm "${arm}". Valid arms: ${TURBOPUFFER_ARMS.join(", ")}`
-        )
-    const poolSize = optionalNumber(params, "pool")
-    if (
-        poolSize !== undefined &&
-        !(
-            Number.isInteger(poolSize) &&
-            poolSize > 0 &&
-            poolSize <= MAX_TURBOPUFFER_POOL
-        )
-    )
-        throw new SearchValidationError(
-            `pool must be an integer from 1 to ${MAX_TURBOPUFFER_POOL}`
-        )
-    const rerankModel = params.get("model") || undefined
-    if (rerankModel !== undefined && !isTurbopufferRerankModel(rerankModel))
-        throw new SearchValidationError(
-            `Invalid model "${rerankModel}". Valid models: ${TURBOPUFFER_RERANK_MODELS.join(", ")}`
-        )
-    const rerankPopularityWeight = optionalNumber(params, "popw")
-    if (
-        rerankPopularityWeight !== undefined &&
-        !(rerankPopularityWeight >= 0 && rerankPopularityWeight <= 1)
-    )
-        throw new SearchValidationError("popw must be a number from 0 to 1")
-    const overrides: Partial<TurbopufferTuning> = {
-        arm,
-        expandSynonyms: optionalSwitch(params, "synonyms"),
-        fuzzy: optionalSwitch(params, "fuzzy"),
-        poolSize,
-        rerankModel,
-        rerankSynonyms: optionalSwitch(params, "rsyn"),
-        rerankPopularityWeight,
-    }
-    // Only what the request sets, so the rest keeps the site's tuning
-    return Object.fromEntries(
-        Object.entries(overrides).filter(([, value]) => value !== undefined)
-    )
-}
-
-/** Where and how to query turbopuffer, or undefined to ask Algolia */
+/** Where to query turbopuffer, or undefined to ask Algolia */
 function parseTurbopufferRequest(
     env: Env,
     params: URLSearchParams,
     continent: string | undefined,
     cache: TurbopufferRequest["cache"]
 ): TurbopufferRequest | undefined {
-    const experimenting = env.ENV !== "production"
-    const engine = experimenting ? params.get("engine") : null
+    const engine = env.ENV !== "production" ? params.get("engine") : null
     if (engine === "algolia") return undefined
     if (!env.TURBOPUFFER_API_KEY) {
         // A client error, so requests to a deployment without the key don't reach Sentry
@@ -264,17 +179,9 @@ function parseTurbopufferRequest(
             throw new SearchValidationError("engine=tpuf isn't available here")
         return undefined
     }
-    const region =
-        (experimenting && params.get("region")) ||
-        turbopufferRegionForContinent(continent)
-    if (!isTurbopufferRegion(region))
-        throw new SearchValidationError(
-            `Invalid region "${region}". Valid regions: ${TURBOPUFFER_REGIONS.join(", ")}`
-        )
     return {
         apiKey: env.TURBOPUFFER_API_KEY,
-        region,
-        overrides: experimenting ? parseTuningOverrides(params) : {},
+        region: turbopufferRegionForContinent(continent),
         cache,
     }
 }

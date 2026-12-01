@@ -15,8 +15,7 @@ import { buildSynonymMap, findQuerySynonyms } from "./synonyms.js"
 
 /**
  * Query shapes for the experimental turbopuffer search indexes (see
- * baker/turbopuffer/readme.md), shared by the CLIs and the `engine=tpuf`
- * backend of /api/search.
+ * baker/turbopuffer/readme.md), shared by the CLIs and /api/search.
  */
 
 /**
@@ -159,53 +158,40 @@ export const TURBOPUFFER_INDEXES = {
 } as const
 export type TurbopufferIndexName = keyof typeof TURBOPUFFER_INDEXES
 
-export const TURBOPUFFER_ARMS = ["T0", "T1", "T2", "T3", "T4"] as const
-export type TurbopufferArm = (typeof TURBOPUFFER_ARMS)[number]
+/** The model that scores a reranked search's candidates */
+const RERANK_MODEL = "zeroentropy/zerank-2"
 
-export const isTurbopufferArm = (value: string): value is TurbopufferArm =>
-    (TURBOPUFFER_ARMS as readonly string[]).includes(value)
-
-/** turbopuffer's rerank models that serve both our regions */
-export const TURBOPUFFER_RERANK_MODELS = [
-    "zeroentropy/zerank-2",
-    "voyage/rerank-3",
-    "voyage/rerank-3-lite",
-] as const
-export type TurbopufferRerankModel = (typeof TURBOPUFFER_RERANK_MODELS)[number]
-
-export const isTurbopufferRerankModel = (
-    value: string
-): value is TurbopufferRerankModel =>
-    (TURBOPUFFER_RERANK_MODELS as readonly string[]).includes(value)
-
+/**
+ * A search of one index. With a query it's a text match: BM25 on the index's
+ * text fields plus weighted popularity, over rows that contain a query word
+ * or a synonym. `rerank` adds a vector search on `search_text` and has the
+ * rerank model score both searches' candidates. Without a query, rows come in
+ * the index's browse order.
+ */
 export interface TurbopufferQuery {
     query: string
-    arm: TurbopufferArm
     /** Filters every row must pass, e.g. from `chartFilters` */
     filters?: Filter[]
     /** What a row's popularity (0 to 1) adds to its text match score */
     popularityWeight?: number
     limit?: number
-    /** Also match the query's synonyms from `synonyms.ts`, as Algolia does */
-    expandSynonyms?: boolean
     /**
-     * Synonyms only widen which rows match, without adding to their score, so
-     * a row matching the query's own words ranks above one matching a synonym
+     * The query's synonyms from `synonyms.ts` only widen which rows match,
+     * without adding to their score, so a row matching the query's own words
+     * ranks above one matching a synonym
      */
     synonymsMatchOnly?: boolean
     /** Rows passing `filter` score `weight` more, e.g. the reader's country's profiles */
     boost?: { filter: Filter; weight: number }
-    /** Add T2's whole-query fuzzy match to T1 and to T3's text half */
+    /** Also match the whole query within one typo */
     fuzzy?: boolean
-    /** Rows each T3/T4 sub-query contributes to the fusion or rerank (default: `limit`) */
+    /** Score the text match's and a vector search's candidates with the rerank model */
+    rerank?: boolean
+    /** Rows the text match and the vector search each give the rerank (default: `limit`) */
     poolSize?: number
-    /** T4's rerank model */
-    rerankModel?: TurbopufferRerankModel
-    /** T4 asks the rerank model about the query with its synonyms in parentheses */
-    rerankSynonyms?: boolean
     /**
-     * T4 adds this weight times the row's popularity to the rerank
-     * model's score, so popularity breaks near-ties between relevant results
+     * Adds this weight times the row's popularity to the rerank model's
+     * score, so popularity breaks near-ties between relevant results
      */
     rerankPopularityWeight?: number
     /**
@@ -227,31 +213,16 @@ export interface TurbopufferHighlight {
     match_ranges: [number, number][]
 }
 
-/** The query shape and tuning switches, without the query and its filters */
+/** How a surface searches an index, without the query and its filters */
 export type TurbopufferTuning = Pick<
     TurbopufferQuery,
-    | "arm"
-    | "expandSynonyms"
-    | "fuzzy"
-    | "poolSize"
-    | "rerankModel"
-    | "rerankSynonyms"
-    | "rerankPopularityWeight"
+    "rerank" | "fuzzy" | "poolSize" | "rerankPopularityWeight"
 >
 
 let synonymMap: SynonymMap | undefined
-const findSynonyms = (query: string): string[] => {
+const querySynonyms = (query: string): string => {
     synonymMap ??= buildSynonymMap()
-    return findQuerySynonyms(query, synonymMap)
-}
-const querySynonyms = (query: string): string => findSynonyms(query).join(" ")
-
-/** The query as T4's rerank model reads it */
-function rerankQuery(params: TurbopufferQuery): string {
-    const synonyms = params.rerankSynonyms ? findSynonyms(params.query) : []
-    return synonyms.length > 0
-        ? `${params.query} (${synonyms.join(", ")})`
-        : params.query
+    return findQuerySynonyms(query, synonymMap).join(" ")
 }
 
 // turbopuffer treats a float attribute as signed and takes it in rank_by only
@@ -462,15 +433,12 @@ const combine = (filters: Filter[]): Filter | undefined =>
           ? filters[0]
           : ["And", filters]
 
-/**
- * T0 BM25 only; T1 adds popularity; T2 adds a whole-query Fuzzy match on
- * `search_text`. Also builds T3's text half, like T1.
- */
-function buildSingleQuery(
+/** The text match, or without a query the browse order; also a reranked search's text half */
+function buildTextQuery(
     index: TurbopufferIndex,
     params: TurbopufferQuery
 ): NamespaceQueryParams {
-    const { arm, query, popularityWeight = 2, limit = 30 } = params
+    const { query, popularityWeight = 2, limit = 30 } = params
     const facetFilters = params.filters ?? []
     // Without text to match, list rows in the index's browse order (the most
     // popular first, as Algolia does)
@@ -485,7 +453,7 @@ function buildSingleQuery(
     const terms = bm25Terms(index, query)
     const matchFilters = tokenFilters(index, query)
     // Synonyms match like the query's own words, without the prefix match
-    const synonyms = params.expandSynonyms ? querySynonyms(query) : ""
+    const synonyms = querySynonyms(query)
     if (synonyms) {
         if (!params.synonymsMatchOnly)
             terms.push(...bm25Terms(index, synonyms, false))
@@ -493,21 +461,17 @@ function buildSingleQuery(
     }
     if (params.boost)
         terms.push(["Product", params.boost.weight, params.boost.filter])
-    if (arm !== "T0") terms.push(["Product", popularityWeight, POPULARITY])
-    if (arm === "T2" || params.fuzzy) {
+    terms.push(["Product", popularityWeight, POPULARITY])
+    if (params.fuzzy) {
         terms.push(fuzzyMatch(query))
         matchFilters.push(fuzzyMatch(query))
     }
 
-    // BM25 alone scores non-matching rows zero, which drops them. A summed
-    // popularity term gives every row a score, so the other arms keep out
-    // rows that match neither a query token nor the fuzzy query.
-    const filters = [...facetFilters]
-    if (arm !== "T0") filters.push(["Or", matchFilters])
-
     return {
         rank_by: ["Sum", terms],
-        filters: combine(filters),
+        // The popularity term gives every row a score, so rows that match
+        // neither a query word nor the fuzzy query are filtered out
+        filters: combine([...facetFilters, ["Or", matchFilters]]),
         limit: distinctLimit(index, limit),
         include_attributes: [...index.attributes],
         compute_attributes: highlightAttributes(params),
@@ -515,26 +479,22 @@ function buildSingleQuery(
 }
 
 /**
- * T3: T1 and a vector query on `search_text`, fused with reciprocal rank
- * fusion. T4: the same two queries, with their candidates scored by a rerank
- * model on `search_text` instead. Every candidate comes back, since the two
- * halves can return different rows of one result (two chunks of one article),
- * which only collapse into one after the fusion or rerank.
+ * The text match and a vector search on `search_text`, with their candidates
+ * scored by the rerank model on `search_text`. Every candidate comes back,
+ * since the two can return different rows of one result (two chunks of one
+ * article), which only collapse into one after the rerank.
  */
-function buildHybridQuery(
+function buildRerankedQuery(
     index: TurbopufferIndex,
     params: TurbopufferQuery
 ): NamespaceMultiQueryParams {
     const poolSize = params.poolSize ?? params.limit ?? 30
-    const reranked = params.arm === "T4"
     // The rerank model reads `search_text`, which must come back from every query
-    const include_attributes = reranked
-        ? [...index.attributes, "search_text"]
-        : [...index.attributes]
+    const include_attributes = [...index.attributes, "search_text"]
     return {
         queries: [
             {
-                ...buildSingleQuery(index, { ...params, limit: poolSize }),
+                ...buildTextQuery(index, { ...params, limit: poolSize }),
                 include_attributes,
             },
             {
@@ -545,23 +505,18 @@ function buildHybridQuery(
                 compute_attributes: highlightAttributes(params),
             },
         ],
-        rerank_by: reranked
-            ? {
-                  model: params.rerankModel ?? TURBOPUFFER_RERANK_MODELS[0],
-                  attribute: "search_text",
-                  query: rerankQuery(params),
-              }
-            : ["RRF"],
+        rerank_by: {
+            model: RERANK_MODEL,
+            attribute: "search_text",
+            query: params.query,
+        },
         limit: 2 * poolSize,
     }
 }
 
-const blendsPopularity = (params: TurbopufferQuery): boolean =>
-    params.arm === "T4" && (params.rerankPopularityWeight ?? 0) > 0
-
-/** T4's rows re-sorted by model score plus weighted popularity */
-function blendPopularity(rows: Row[], params: TurbopufferQuery): Row[] {
-    const weight = params.rerankPopularityWeight ?? 0
+/** Reranked rows re-sorted by model score plus weighted popularity */
+function blendPopularity(rows: Row[], weight: number): Row[] {
+    if (weight <= 0) return rows
     const score = (row: Row): number =>
         Number(row.$dist ?? 0) + weight * Number(row.popularity ?? 0)
     return rows
@@ -613,8 +568,8 @@ async function postQuery<TResponse>(
 }
 
 /**
- * Runs one arm over plain `fetch`, so it works in Cloudflare Functions as well
- * as in Node (the SDK depends on undici).
+ * Runs one search over plain `fetch`, so it works in Cloudflare Functions as
+ * well as in Node (the SDK depends on undici).
  */
 export async function queryTurbopuffer(
     apiKey: string,
@@ -622,22 +577,18 @@ export async function queryTurbopuffer(
     params: TurbopufferQuery,
     region: TurbopufferRegion
 ): Promise<TurbopufferResult> {
-    const hybrid =
-        (params.arm === "T3" || params.arm === "T4") &&
-        params.query.trim() !== ""
-    const body = hybrid
-        ? buildHybridQuery(index, params)
-        : buildSingleQuery(index, params)
+    const reranked = !!params.rerank && params.query.trim() !== ""
+    const body = reranked
+        ? buildRerankedQuery(index, params)
+        : buildTextQuery(index, params)
     const json = await postQuery<
         NamespaceQueryResponse | NamespaceMultiQueryResponse
     >(apiKey, index.namespace, body, region)
     const rows = ("results" in json ? json.results[0]?.rows : json.rows) ?? []
     return {
-        rows: hybrid
+        rows: reranked
             ? distinctRows(
-                  blendsPopularity(params)
-                      ? blendPopularity(rows, params)
-                      : rows,
+                  blendPopularity(rows, params.rerankPopularityWeight ?? 0),
                   index
               ).slice(0, params.limit ?? 30)
             : rows,
