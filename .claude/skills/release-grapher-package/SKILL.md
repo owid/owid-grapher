@@ -12,7 +12,7 @@ A release is a PR that bumps `version` in `packages/@ourworldindata/grapher/pack
 Two things are fixed by CI and override the usual repo conventions:
 
 - **The commit subject and the PR title must be exactly `chore: release grapher@<version>`** — no gitmoji, no 🤖. The Buildkite publish and `.github/workflows/tag-package-releases.yml` both match on that subject.
-- **The PR holds that one commit only**, and is squash- or rebase-merged. Don't add other changes to it.
+- **The PR holds the release commit and, optionally, one docs commit before it** (step 4), nothing else. It is squash-merged (one commit with the PR title) or rebase-merged (the release commit must then be the last one).
 
 ## 1. Preconditions
 
@@ -70,7 +70,7 @@ For each kept change — the breaking and API, schema or behaviour changes above
 - **stale sections**: file, heading, and what is now wrong (an example using a removed option, a described default or input format that changed, a version number);
 - **gaps**: a new option or capability a consumer would look for in a section that enumerates such things, and doesn't find.
 
-Don't fix them in the release PR — it holds the version bump only. Report them, and offer a separate docs PR, which is best merged before the release.
+Report them in step 5. Once the user agrees, fix them in the release PR as a separate commit that comes before the release commit (step 6).
 
 ## 5. Recommend a version and get it confirmed
 
@@ -87,10 +87,10 @@ Show the user:
 
 - the draft changelog,
 - the breaking changes, each with what a consumer has to do,
-- the stale doc sections and gaps,
+- the stale doc sections and gaps, and how you'd fix them,
 - the recommended version and why, plus what the other bump levels would make it.
 
-**Wait for the user to confirm or override the version** before going on.
+**Wait for the user to confirm or override the version, and to agree on the docs fixes,** before going on.
 
 ## 6. Bump the version and open the draft PR
 
@@ -99,7 +99,9 @@ VERSION=0.2.4   # the version the user confirmed
 git switch -c "release/grapher-$VERSION" --no-track origin/master
 ```
 
-Change `"version"` in `packages/@ourworldindata/grapher/package.json` to the new version — that one line, nothing else (`yarn.lock` doesn't record workspace versions). Then:
+If docs fixes were agreed in step 5, make them first and commit them on their own, following `docs/agent-guidelines/commit-messages.md` (e.g. `📜🤖 Update grapher package docs for <version>`). Don't touch `package.json` in that commit.
+
+Then change `"version"` in `packages/@ourworldindata/grapher/package.json` to the new version — that one line, nothing else (`yarn.lock` doesn't record workspace versions) — and commit it last:
 
 ```bash
 git diff --stat    # packages/@ourworldindata/grapher/package.json | 2 +-
@@ -115,7 +117,7 @@ git push -u origin HEAD
 gh pr create --draft --base master --title "chore: release grapher@$VERSION" --body-file <body file>
 ```
 
-No staging label applies (`docs/agent-guidelines/staging-pr-labels.md`): the PR changes a version number only.
+No staging label applies (`docs/agent-guidelines/staging-pr-labels.md`): the PR changes a version number and docs only.
 
 Body template:
 
@@ -126,7 +128,7 @@ Releases `@ourworldindata/grapher` 0.2.4 (0.2.3 → 0.2.4).
 
 ### Breaking changes
 
-- **Removed the `foo` config option.** Use `bar` instead. (#1234)
+- **Removed the `foo` config option** — use `bar` instead (#1234)
 
 ### New
 
@@ -151,15 +153,15 @@ Changes considered (`list-changes.sh`, grapher@0.2.3..origin/master):
 - kept: #1234, #1240, …
 - left out as site-only or tooling: #1236, …
 
-Docs to update (not part of this PR):
+Docs updated in this PR (separate commit):
 
-- `packageDocs/docs/loading-data.md`, "The CSV column contract": still lists the `foo` column, which #1234 removed.
+- `packageDocs/docs/loading-data.md`, "The CSV column contract": dropped the `foo` column, which #1234 removed
 
 </details>
 ```
 
 - The attribution line names the model you are and the handle of the user directing the work (root `CLAUDE.md`, "Team").
-- Write for someone who uses the package: what changed for them, not how. One line per change, related PRs merged into one entry, each with its PR number(s) as `(#1234)`. Lead with breaking changes and say what to do about them; leave out empty sections.
+- Write for someone who uses the package: what changed for them, not how. One line per change, related PRs merged into one entry, each with its PR number(s) as `(#1234)`. Changelog lines don't end with a period. Lead with breaking changes and say what to do about them; leave out empty sections.
 - Keep it short: for a long list, group by area (a chart type, thumbnails, tooltips, …) rather than listing every PR.
 - The repo is public: no names of people outside the team, no references to internal discussions.
 
@@ -167,6 +169,6 @@ Docs to update (not part of this PR):
 
 Tell the user, with the PR link:
 
-- Merge with **squash or rebase**, keeping the title, so that the commit on master reads `chore: release grapher@<version>`. A merge commit, or a release commit that isn't the tip of the push, is neither published nor tagged.
+- Merge with **squash or rebase**, keeping the title, so that the last commit on master reads `chore: release grapher@<version>`. A merge commit, or a release commit that isn't the tip of the push, is neither published nor tagged.
 - Buildkite then publishes the package to OWID's private registry (`https://packages.owid.io`), and "Tag package releases" tags the commit `grapher@<version>` — the starting point of the next changelog.
-- The stale doc sections from step 4, if they are still open.
+- Any stale doc sections from step 4 that were not fixed in the PR.
