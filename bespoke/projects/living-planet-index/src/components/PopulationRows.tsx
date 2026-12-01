@@ -1,0 +1,145 @@
+import { TREND_COLORS } from "../core/constants.js"
+import type { Population } from "../core/livingPlanetDataHelpers.js"
+import {
+    formatRate,
+    getLocation,
+    getTrendClass,
+} from "../core/populationHelpers.js"
+import {
+    getDecadeLabels,
+    type YearAxis,
+} from "../core/populationRowsHelpers.js"
+
+const SPARKLINE_WIDTH_PX = 200
+
+export function PopulationRows({
+    populations,
+    shownPopulationIndexes,
+    rowCount,
+    axis,
+    onShowMore,
+}: {
+    populations: readonly Population[]
+    shownPopulationIndexes: readonly number[]
+    rowCount: number
+    axis: YearAxis
+    onShowMore: () => void
+}): React.ReactElement {
+    const decadeLabels = getDecadeLabels(axis, SPARKLINE_WIDTH_PX)
+    const leftCount = rowCount - shownPopulationIndexes.length
+    return (
+        <table className="population-rows">
+            <colgroup>
+                <col />
+                <col className="population-rows__col-rate" />
+                <col className="population-rows__col-sparkline" />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th
+                        scope="col"
+                        className="population-rows__header-cell population-rows__header-cell--location"
+                    >
+                        Location
+                    </th>
+                    <th
+                        scope="col"
+                        className="population-rows__header-cell population-rows__header-cell--rate"
+                    >
+                        Change/yr
+                    </th>
+                    <th
+                        scope="col"
+                        className="population-rows__header-cell population-rows__header-cell--sparkline"
+                    >
+                        <span className="sr-only">Trend over time</span>
+                        <span
+                            className="population-rows__decades"
+                            aria-hidden="true"
+                        >
+                            {decadeLabels.map((label) => (
+                                <span
+                                    key={label.text}
+                                    className="population-rows__decade"
+                                    style={{ left: label.centerXPx }}
+                                >
+                                    {label.text}
+                                </span>
+                            ))}
+                        </span>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {shownPopulationIndexes.map((populationIndex) => (
+                    <PopulationRow
+                        key={populations[populationIndex].id}
+                        population={populations[populationIndex]}
+                    />
+                ))}
+                {leftCount > 0 && (
+                    <tr>
+                        <td
+                            colSpan={3}
+                            className="population-rows__show-more-cell"
+                        >
+                            <button
+                                type="button"
+                                className="population-rows__show-more"
+                                onClick={(event) => {
+                                    event.stopPropagation()
+                                    onShowMore()
+                                }}
+                            >
+                                Show more
+                                <span className="population-rows__show-more-count">
+                                    {" "}
+                                    ({leftCount.toLocaleString("en-US")} left)
+                                </span>
+                            </button>
+                        </td>
+                    </tr>
+                )}
+            </tbody>
+        </table>
+    )
+}
+
+function PopulationRow({
+    population,
+}: {
+    population: Population
+}): React.ReactElement {
+    return (
+        <tr className="population-rows__row">
+            <th scope="row" className="population-rows__cell">
+                <PopulationLocation population={population} />
+            </th>
+            <td
+                className="population-rows__cell population-rows__cell--rate"
+                style={{
+                    color: TREND_COLORS[getTrendClass(population.annual)],
+                }}
+            >
+                {formatRate(population.annual)}
+            </td>
+            <td className="population-rows__cell population-rows__cell--sparkline" />
+        </tr>
+    )
+}
+
+function PopulationLocation({
+    population,
+}: {
+    population: Population
+}): React.ReactElement {
+    const { placeLabel, country } = getLocation(population)
+    return (
+        <span className="population-rows__location">
+            {placeLabel}
+            {country && (
+                <span className="population-rows__country">, {country}</span>
+            )}
+        </span>
+    )
+}

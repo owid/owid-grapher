@@ -122,7 +122,7 @@ export function formatRate(annual: number | null): string {
         numDecimalPlaces: 1,
         trailingZeroes: true,
         showPlus: annual !== 0,
-    })
+    }).replace("-", "−")
 }
 
 function containsWords(text: string, phrase: string): boolean {

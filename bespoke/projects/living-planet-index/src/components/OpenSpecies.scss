@@ -42,6 +42,20 @@
         background: $gray-5;
     }
 
+    &.open-species--stuck .population-rows__header-cell {
+        background-color: $gray-5;
+        background-size: 100% 1px;
+    }
+
+    &.open-species--stuck .population-rows__header-cell--location {
+        background-position: 3px bottom;
+        background-size: calc(100% - 3px) 1px;
+    }
+
+    .open-species__populations-cell {
+        padding: 0;
+    }
+
     .open-species__name-content {
         display: flex;
         align-items: center;
@@ -81,8 +95,7 @@
 
     .open-species__block-cell {
         box-sizing: border-box;
-        padding: 8px 8px 16px 25px;
-        border-bottom: 1px solid $gray-10;
+        padding: 8px 8px 4px 25px;
         background: $white;
     }
 

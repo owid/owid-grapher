@@ -15,6 +15,10 @@ import {
     type SortColumn,
     type TableSort,
 } from "./speciesTableHelpers.js"
+import {
+    showMorePopulationRows,
+    type PopulationPaging,
+} from "./populationRowsHelpers.js"
 
 export interface OpenSpecies {
     speciesIndex: number
@@ -27,6 +31,7 @@ export interface LivingPlanetState {
     sort: TableSort
     searchInput: string
     openSpecies: OpenSpecies | null
+    populationPaging: ReadonlyMap<number, PopulationPaging>
 }
 
 export const INITIAL_LIVING_PLANET_STATE: LivingPlanetState = {
@@ -34,6 +39,7 @@ export const INITIAL_LIVING_PLANET_STATE: LivingPlanetState = {
     sort: DEFAULT_TABLE_SORT,
     searchInput: "",
     openSpecies: null,
+    populationPaging: new Map(),
 }
 
 export type LivingPlanetAction =
@@ -48,6 +54,12 @@ export type LivingPlanetAction =
     | { type: "closeSpecies" }
     | { type: "openPopulation"; populationIndex: number }
     | { type: "closePopulation" }
+    | {
+          type: "showMorePopulations"
+          speciesIndex: number
+          shownCount: number
+          rowCount: number
+      }
     | { type: "chooseSpeciesSuggestion"; speciesIndex: number }
     | { type: "reset" }
 
@@ -131,6 +143,20 @@ export function createLivingPlanetReducer(
                     openSpecies: { ...openSpecies, populationIndex: null },
                 }
             }
+            case "showMorePopulations":
+                return {
+                    ...state,
+                    populationPaging: new Map(state.populationPaging).set(
+                        action.speciesIndex,
+                        showMorePopulationRows({
+                            paging: state.populationPaging.get(
+                                action.speciesIndex
+                            ),
+                            shownCount: action.shownCount,
+                            rowCount: action.rowCount,
+                        })
+                    ),
+                }
             case "chooseSpeciesSuggestion":
                 return chooseSpeciesSuggestion(
                     state,

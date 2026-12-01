@@ -120,10 +120,48 @@ describe(createLivingPlanetReducer, () => {
                 searchInput: "eag",
                 filters: { text: "eagle", place: null, group: "Birds" },
                 sort: { column: "name", order: "asc" },
+                populationPaging: new Map([
+                    [0, { loadedCount: 72, showMoreClickCount: 1 }],
+                ]),
             },
             { type: "reset" }
         )
         expect(state).toEqual(INITIAL_LIVING_PLANET_STATE)
+    })
+})
+
+describe("showing more populations", () => {
+    it("remembers each species' count through closing and reopening", () => {
+        const states = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            {
+                type: "showMorePopulations",
+                speciesIndex: GOLDEN_EAGLE,
+                shownCount: 24,
+                rowCount: 200,
+            },
+            { type: "closeSpecies" },
+            { type: "openSpecies", speciesIndex: BALD_EAGLE },
+            {
+                type: "showMorePopulations",
+                speciesIndex: BALD_EAGLE,
+                shownCount: 24,
+                rowCount: 200,
+            },
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            {
+                type: "showMorePopulations",
+                speciesIndex: GOLDEN_EAGLE,
+                shownCount: 72,
+                rowCount: 200,
+            },
+        ])
+        expect(states.at(-1)?.populationPaging).toEqual(
+            new Map([
+                [GOLDEN_EAGLE, { loadedCount: 168, showMoreClickCount: 2 }],
+                [BALD_EAGLE, { loadedCount: 72, showMoreClickCount: 1 }],
+            ])
+        )
     })
 })
 

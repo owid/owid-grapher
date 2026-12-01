@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 import type {
     DescriptionsByScientificName,
+    Population,
     Species,
 } from "../core/livingPlanetDataHelpers.js"
 import {
@@ -22,7 +23,12 @@ import {
 import { OPEN_SPECIES_COLOR } from "../core/constants.js"
 import { getSpeciesName } from "../core/populationHelpers.js"
 import type { SpeciesRow } from "../core/speciesTableHelpers.js"
+import type {
+    PopulationRowSelection,
+    YearAxis,
+} from "../core/populationRowsHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
+import { PopulationRows } from "./PopulationRows.js"
 import { TrendShareBar } from "./TrendShareBar.js"
 
 export function OpenSpecies({
@@ -32,7 +38,11 @@ export function OpenSpecies({
     isStuck,
     rowIndex,
     widthPx,
+    populations,
+    populationRows,
+    yearAxis,
     onClose,
+    onShowMorePopulations,
 }: {
     row: SpeciesRow
     species: Species
@@ -40,7 +50,11 @@ export function OpenSpecies({
     isStuck: boolean
     rowIndex: number
     widthPx: number
+    populations: readonly Population[]
+    populationRows: PopulationRowSelection
+    yearAxis: YearAxis
     onClose: () => void
+    onShowMorePopulations: () => void
 }): React.ReactElement {
     return (
         <tr
@@ -111,6 +125,26 @@ export function OpenSpecies({
                                     species={species}
                                     descriptions={descriptions}
                                     widthPx={widthPx}
+                                />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td
+                                colSpan={4}
+                                className="open-species__populations-cell"
+                            >
+                                <PopulationRows
+                                    populations={populations}
+                                    shownPopulationIndexes={populationRows.rowPopulationIndexes.slice(
+                                        0,
+                                        populationRows.shownCount
+                                    )}
+                                    rowCount={
+                                        populationRows.rowPopulationIndexes
+                                            .length
+                                    }
+                                    axis={yearAxis}
+                                    onShowMore={onShowMorePopulations}
                                 />
                             </td>
                         </tr>

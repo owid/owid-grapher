@@ -96,7 +96,7 @@ describe(getLocation, () => {
 describe(formatRate, () => {
     it.each([
         { annual: 1.7, expected: "+1.7%" },
-        { annual: -9.2, expected: "-9.2%" },
+        { annual: -9.2, expected: "−9.2%" },
         { annual: 18900, expected: "+18,900.0%" },
         { annual: 0, expected: "0.0%" },
         { annual: null, expected: "No trend" },

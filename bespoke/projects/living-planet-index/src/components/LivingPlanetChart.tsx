@@ -41,6 +41,7 @@ import {
     aggregateSpecies,
     sortSpeciesRows,
 } from "../core/speciesTableHelpers.js"
+import { groupSortedPopulationIndexesBySpecies } from "../core/populationRowsHelpers.js"
 import { buildSuggestionIndex } from "../core/suggestionHelpers.js"
 import { getShownDotScale } from "./dotLayerHelpers.js"
 import { LivingPlanetMap } from "./LivingPlanetMap.js"
@@ -115,6 +116,12 @@ function LivingPlanetChartContent({
     const sortedRows = useMemo(
         () => sortSpeciesRows(aggregatedRows, sort, species),
         [aggregatedRows, sort, species]
+    )
+
+    const sortedPopulationIndexesBySpecies = useMemo(
+        () =>
+            groupSortedPopulationIndexesBySpecies(populations, species.length),
+        [populations, species]
     )
 
     const availableGroups = useMemo(
@@ -202,6 +209,12 @@ function LivingPlanetChartContent({
                     filters={filters}
                     openSpecies={openSpecies}
                     descriptions={descriptions}
+                    populations={populations}
+                    isShownByPopulationIndex={isShownByPopulationIndex}
+                    sortedPopulationIndexesBySpecies={
+                        sortedPopulationIndexesBySpecies
+                    }
+                    populationPaging={state.populationPaging}
                     onSortColumnSelect={(column) =>
                         dispatch({ type: "selectSortColumn", column })
                     }
@@ -209,6 +222,18 @@ function LivingPlanetChartContent({
                         dispatch({ type: "openSpecies", speciesIndex })
                     }
                     onSpeciesClose={() => dispatch({ type: "closeSpecies" })}
+                    onShowMorePopulations={(
+                        speciesIndex,
+                        shownCount,
+                        rowCount
+                    ) =>
+                        dispatch({
+                            type: "showMorePopulations",
+                            speciesIndex,
+                            shownCount,
+                            rowCount,
+                        })
+                    }
                     scrollBoxRef={tableScrollBoxRef}
                     onReset={reset}
                 />

@@ -20,6 +20,7 @@ import { getSpeciesName } from "../core/populationHelpers.js"
 import type {
     DescriptionsByScientificName,
     Group,
+    Population,
     Species,
 } from "../core/livingPlanetDataHelpers.js"
 import type { OpenSpecies as OpenSpeciesState } from "../core/livingPlanetReducer.js"
@@ -36,6 +37,13 @@ import {
     isOpenBlockScrolledUnderPinnedRow,
     type RowHeightModel,
 } from "../core/tableWindowHelpers.js"
+import {
+    getOpenSpeciesPopulationsHeightPx,
+    getSpeciesYearAxis,
+    selectPopulationRows,
+    type PopulationPaging,
+    type PopulationRowSelection,
+} from "../core/populationRowsHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
 import { OPEN_SPECIES_BLOCK_HEIGHT_PX } from "../core/openSpeciesHelpers.js"
 import { OpenSpecies } from "./OpenSpecies.js"
@@ -44,7 +52,6 @@ import { TrendShareBar } from "./TrendShareBar.js"
 const ROW_HEIGHT_PX = 40
 const HEADER_HEIGHT_PX = 40
 const OVERSCAN_ROW_COUNT = 10
-const OPEN_ITEM_HEIGHT_PX = ROW_HEIGHT_PX + OPEN_SPECIES_BLOCK_HEIGHT_PX
 
 const ARIA_SORT_BY_ORDER: Record<SortOrder, "ascending" | "descending"> = {
     asc: "ascending",
@@ -64,9 +71,14 @@ export function SpeciesTable({
     filters,
     openSpecies,
     descriptions,
+    populations,
+    isShownByPopulationIndex,
+    sortedPopulationIndexesBySpecies,
+    populationPaging,
     onSortColumnSelect,
     onSpeciesOpen,
     onSpeciesClose,
+    onShowMorePopulations,
     scrollBoxRef,
     onReset,
 }: {
@@ -76,9 +88,18 @@ export function SpeciesTable({
     filters: Filters
     openSpecies: OpenSpeciesState | null
     descriptions: DescriptionsByScientificName | undefined
+    populations: readonly Population[]
+    isShownByPopulationIndex: readonly boolean[]
+    sortedPopulationIndexesBySpecies: readonly (readonly number[])[]
+    populationPaging: ReadonlyMap<number, PopulationPaging>
     onSortColumnSelect: (column: SortColumn) => void
     onSpeciesOpen: (speciesIndex: number) => void
     onSpeciesClose: () => void
+    onShowMorePopulations: (
+        speciesIndex: number,
+        shownCount: number,
+        rowCount: number
+    ) => void
     scrollBoxRef: React.RefObject<HTMLDivElement | null>
     onReset: () => void
 }): React.ReactElement {
@@ -99,13 +120,33 @@ export function SpeciesTable({
     const openRowIndex = rows.findIndex(
         (row) => row.speciesIndex === openSpecies?.speciesIndex
     )
+    const selectRowsOfSpecies = (
+        speciesIndex: number,
+        openPopulationIndex: number | null
+    ): PopulationRowSelection =>
+        selectPopulationRows({
+            sortedPopulationIndexes:
+                sortedPopulationIndexesBySpecies[speciesIndex],
+            isShownByPopulationIndex,
+            paging: populationPaging.get(speciesIndex),
+            openPopulationIndex,
+        })
+    const openPopulationRows = openSpecies
+        ? selectRowsOfSpecies(
+              openSpecies.speciesIndex,
+              openSpecies.populationIndex
+          )
+        : null
     const model: RowHeightModel = {
         rowCount: rows.length,
         rowHeightPx: ROW_HEIGHT_PX,
         openItem:
-            openRowIndex === -1
+            openRowIndex === -1 || !openPopulationRows
                 ? null
-                : { index: openRowIndex, heightPx: OPEN_ITEM_HEIGHT_PX },
+                : {
+                      index: openRowIndex,
+                      heightPx: getOpenItemHeightPx(openPopulationRows),
+                  },
     }
     const { startIndex, endIndex } = getRowWindow({
         scrollTopPx,
@@ -122,7 +163,12 @@ export function SpeciesTable({
     const onRowOpen = (rowIndex: number, speciesIndex: number): void => {
         const nextModel: RowHeightModel = {
             ...model,
-            openItem: { index: rowIndex, heightPx: OPEN_ITEM_HEIGHT_PX },
+            openItem: {
+                index: rowIndex,
+                heightPx: getOpenItemHeightPx(
+                    selectRowsOfSpecies(speciesIndex, null)
+                ),
+            },
         }
         const shiftPx =
             getRowOffsetPx(nextModel, rowIndex) -
@@ -215,7 +261,7 @@ export function SpeciesTable({
                     )}
                     {rows.slice(startIndex, endIndex).map((row, offset) => {
                         const index = startIndex + offset
-                        if (index === openRowIndex) {
+                        if (index === openRowIndex && openPopulationRows) {
                             return (
                                 <OpenSpecies
                                     key={row.speciesIndex}
@@ -225,7 +271,22 @@ export function SpeciesTable({
                                     isStuck={isOpenItemStuck}
                                     rowIndex={index + 2}
                                     widthPx={viewportWidthPx}
+                                    populations={populations}
+                                    populationRows={openPopulationRows}
+                                    yearAxis={getSpeciesYearAxis(
+                                        sortedPopulationIndexesBySpecies[
+                                            row.speciesIndex
+                                        ].map((index) => populations[index])
+                                    )}
                                     onClose={onSpeciesClose}
+                                    onShowMorePopulations={() =>
+                                        onShowMorePopulations(
+                                            row.speciesIndex,
+                                            openPopulationRows.shownCount,
+                                            openPopulationRows
+                                                .rowPopulationIndexes.length
+                                        )
+                                    }
                                 />
                             )
                         }
@@ -253,6 +314,18 @@ export function SpeciesTable({
                 </tbody>
             </table>
         </div>
+    )
+}
+
+function getOpenItemHeightPx(populationRows: PopulationRowSelection): number {
+    const { rowPopulationIndexes, shownCount } = populationRows
+    return (
+        ROW_HEIGHT_PX +
+        OPEN_SPECIES_BLOCK_HEIGHT_PX +
+        getOpenSpeciesPopulationsHeightPx({
+            shownRowCount: shownCount,
+            hasMoreRows: shownCount < rowPopulationIndexes.length,
+        })
     )
 }
 
