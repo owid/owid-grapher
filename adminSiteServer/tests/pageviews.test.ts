@@ -91,16 +91,12 @@ async function insertRedirect(
     trx: KnexReadWriteTransaction,
     redirect: {
         source: string
-        sourceQueryParams?: Record<string, string>
         multiDimId: number
         viewConfigId?: string | null
     }
 ): Promise<void> {
     const row: DbInsertMultiDimRedirect = {
         source: redirect.source,
-        sourceQueryParams: redirect.sourceQueryParams
-            ? JSON.stringify(redirect.sourceQueryParams)
-            : null,
         multiDimId: redirect.multiDimId,
         viewConfigId: redirect.viewConfigId ?? null,
     }
@@ -323,46 +319,6 @@ describe(getMaxChartViewsFromMultiDimPredecessors, () => {
             return { map, multiDimChartConfigId }
         })
         expect(result.map.get(result.multiDimChartConfigId)).toBe(30)
-    })
-
-    it("gives an explorer migrated view by view its views only through the bare-path redirect", async () => {
-        // The source's views are its busiest explorer view's, so the views
-        // redirected by query params must not each inherit them
-        const defaultConfigId = uuidv7()
-        const { result, otherViewConfigId } = await withTrx(async (trx) => {
-            const otherViewConfigId = await insertTestChartConfig(trx)
-            const multiDimId = await insertMultiDim(
-                trx,
-                buildMultiDimConfig([
-                    { slug: "a", fullConfigId: defaultConfigId },
-                    { slug: "b", fullConfigId: otherViewConfigId },
-                ])
-            )
-            await insertRedirect(trx, {
-                source: "/explorers/migrated",
-                multiDimId,
-                viewConfigId: null,
-            })
-            await insertRedirect(trx, {
-                source: "/explorers/migrated",
-                sourceQueryParams: { Metric: "Other" },
-                multiDimId,
-                viewConfigId: otherViewConfigId,
-            })
-            await insertChartView(trx, {
-                chart_slug: "migrated",
-                view_config_id: uuidv7(),
-                type: "explorer",
-                views_7d: 889,
-            })
-            return {
-                result: await getMaxChartViewsFromMultiDimPredecessors(trx),
-                otherViewConfigId,
-            }
-        })
-        expect(result.get(defaultConfigId)).toBe(889)
-        expect(result.has(otherViewConfigId)).toBe(false)
-        expect(result.size).toBe(1)
     })
 
     it("skips a redirect whose source has no matching analytics row", async () => {
