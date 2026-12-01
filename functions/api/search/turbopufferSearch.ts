@@ -54,12 +54,18 @@ const CHARTS_TUNING = {
  * search, reranked by zerank-2 (evaluated in baker/turbopuffer/readme.md)
  */
 export const SEARCH_TUNING = {
-    charts: CHARTS_TUNING,
+    // The rerank scores most candidates of a broad query within 0.00001 of 1
+    // ("co2 emissions": 72 of 72), so its order there is noise. Popularity
+    // breaks those near-ties without overriding a real score gap: it brings
+    // the order close to Algolia's (its first result in the top 3 for 25 of
+    // the 40 most frequent searches instead of 17), and from 0.01 up it lifts
+    // popular COVID vaccination views into "population".
+    charts: { ...CHARTS_TUNING, rerankPopularityWeight: 0.005 },
     // The all-charts block searches one topic's charts, where the rerank
     // scores many of them alike and readers expect the topic's flagship
-    // charts first. A little popularity puts them there: Algolia's first
-    // chart was in the top 5 for 128 of 172 typed searches of the blocks
-    // without it and 162–163 with any weight from 0.05 to 0.3.
+    // charts first, so popularity counts for more: Algolia's first chart was
+    // in the top 5 for 127 of 172 typed searches of the blocks without it,
+    // 147 at 0.005 and 155 at 0.2.
     allChartsBlock: { ...CHARTS_TUNING, rerankPopularityWeight: 0.2 },
     // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
     // and the vector half already finds typos
@@ -193,7 +199,8 @@ const engineInfo = (
  * whole pool, however unrelated, so without a cutoff no search would come
  * back empty. The rerank model scores most rows near 1 (relevant) or near 0,
  * but a query whose words the results can't fully answer scores everything
- * low ("gdp france": 0.01–0.03, since charts cover every country), so rows
+ * low (an API call with q="gdp france": 0.01–0.03, since charts cover every
+ * country; the site sends "gdp" and a France filter instead), so rows
  * are cut relative to the best one, and a search matches nothing only when
  * even its best row scores near zero ("asdfghjk": 0.000).
  */
