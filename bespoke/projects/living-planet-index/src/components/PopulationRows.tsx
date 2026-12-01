@@ -1,5 +1,8 @@
 import cx from "clsx"
 import { Fragment } from "react"
+import { Tippy } from "@ourworldindata/utils"
+
+import { useTippyContainer } from "../../../../hooks/useTippyContainer.js"
 
 import { DETAIL_TREND_COLORS, TREND_COLORS } from "../core/constants.js"
 import type {
@@ -23,6 +26,9 @@ import { SPARKLINE_WIDTH_PX } from "../core/sparklineHelpers.js"
 import { layOutDetailText } from "../core/populationDetailHelpers.js"
 import { PopulationDetail } from "./PopulationDetail.js"
 import { Sparkline } from "./Sparkline.js"
+
+const CHANGE_PER_YEAR_DESCRIPTION =
+    "Average change per year, calculated the same way as in the Living Planet Report: from the first to the last count for short series, and along a smoothed trend for longer ones."
 
 export function PopulationRows({
     populations,
@@ -49,12 +55,14 @@ export function PopulationRows({
     onShowMore: () => void
     onPopulationClick: (populationIndex: number) => void
 }): React.ReactElement {
+    const { ref: tableRef, getTippyContainer } =
+        useTippyContainer<HTMLTableElement>()
     const decadeSpans = getDecadeSpans(axis, SPARKLINE_WIDTH_PX)
     const decadeLabels = getDecadeLabels(decadeSpans)
     const shadedDecadeSpans = getShadedDecadeSpans(decadeSpans)
     const leftCount = rowCount - shownPopulationIndexes.length
     return (
-        <table className="population-rows">
+        <table className="population-rows" ref={tableRef}>
             <colgroup>
                 <col />
                 <col className="population-rows__col-rate" />
@@ -72,7 +80,18 @@ export function PopulationRows({
                         scope="col"
                         className="population-rows__header-cell population-rows__header-cell--rate"
                     >
-                        Change/yr
+                        <Tippy
+                            content={CHANGE_PER_YEAR_DESCRIPTION}
+                            placement="top"
+                            appendTo={getTippyContainer}
+                        >
+                            <span
+                                className="population-rows__rate-label"
+                                tabIndex={0}
+                            >
+                                Change/yr
+                            </span>
+                        </Tippy>
                     </th>
                     <th
                         scope="col"

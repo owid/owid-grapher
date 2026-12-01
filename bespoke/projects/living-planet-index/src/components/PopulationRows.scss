@@ -42,6 +42,12 @@
         text-align: right;
     }
 
+    .population-rows__rate-label {
+        text-decoration: underline dotted;
+        text-underline-offset: 2px;
+        cursor: help;
+    }
+
     .population-rows__header-cell--sparkline {
         padding-right: 9px;
         background-size: calc(100% - 11px) 1px;
