@@ -1,6 +1,6 @@
 # turbopuffer (spike)
 
-Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com), next to the Algolia ones in `baker/algolia/`. They test whether turbopuffer's BM25, vector search and managed rerank in one service can replace Algolia. `/api/search` answers from them when it has a `TURBOPUFFER_API_KEY`, and the search page and the search bar's suggestions fetch from `/api/search`.
+Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com), next to the Algolia ones in `baker/algolia/`. They test whether turbopuffer's BM25, vector search and managed rerank in one service can replace Algolia. `/api/search` answers from them, and the search page and the search bar's suggestions fetch from `/api/search`.
 
 ## What's here
 
@@ -8,7 +8,7 @@ Experimental charts and pages indexes in [turbopuffer](https://turbopuffer.com),
 - `indexToTurbopuffer.ts --index pages` does the same for the Algolia pages index's records (`getPagesRecords` in `baker/algolia/utils/pages.ts`: articles, data insights, topic, about and profile pages, one record per 1,000-character content chunk) and the `owid-pages-spike-v3` namespace, so far in Frankfurt only.
 - `queryTurbopuffer.ts` runs a few queries as a text match and as a reranked search (see query shapes below) and runs post-load checks.
 - `namespaces.ts` holds the schemas and the record-to-row mappings.
-- The query shapes live in `packages/@ourworldindata/utils/src/search/turbopuffer.ts`, shared with `/api/search`, which answers from these namespaces when it has a `TURBOPUFFER_API_KEY` (in the functions' `.dev.vars` locally) and adds an `engine` object with the region and turbopuffer's server time.
+- The query shapes live in `packages/@ourworldindata/utils/src/search/turbopuffer.ts`, shared with `/api/search`, which answers from these namespaces with the `TURBOPUFFER_API_KEY` it requires (in the functions' `.dev.vars` locally; without it every search fails) and adds an `engine` object with the region and turbopuffer's server time.
 
 ```bash
 # needs TURBOPUFFER_API_KEY in .env; STAGING=<branch> reads that staging server's database
@@ -206,5 +206,4 @@ The weight comes from replaying 172 typed block searches (the suggestion chips a
 - `--namespace` on the indexer deletes rows the run didn't write, so pointing it at another index's namespace would empty that namespace.
 - **Cold starts:** Pages Functions compile every route into one Worker, so `/api/search` loads the grapher and thumbnail code too, and a cold isolate could add noticeable time to a search. If it does, a search-only Worker on a route under `/api/search*` keeps the origin but loses the per-branch staging copy.
 - Peak search rate against the rerank rate limit (2,500 candidates per second per model; a search page sends up to ~180 across its three sections, so about 14 searches per second).
-- Facet counts: the tag list in `functions/api/search/searchApi.ts` uses Algolia facet counts. It isn't part of the charts spike. (`/latest` counts over the baked `/latest.json` instead.)
-- The turbopuffer backend lacks Algolia's closest matches, topic validation, and `availableTabs` and dates on hits; `nbHits` counts only the rows returned (at most 100).
+- `/api/search` no longer has the Algolia backend's closest matches, topic validation, and `availableTabs` and dates on hits; `nbHits` counts only the rows returned (at most 100).

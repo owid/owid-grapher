@@ -2,7 +2,7 @@
 
 The site's search page and `/api/search` share this layer. The search page
 asks `/api/search` too, but the two still meet here: the Cloudflare function
-builds the queries (turbopuffer, with Algolia as the fallback), and the site
+builds the turbopuffer queries, and the site
 lays out the hits it gets back. Neither can import the other — one needs
 React, the other the Workers runtime — so anything they must agree on lives
 here.

@@ -128,7 +128,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/client-common@npm:5.65.0, @algolia/client-common@npm:^5.65.0":
+"@algolia/client-common@npm:5.65.0":
   version: 5.65.0
   resolution: "@algolia/client-common@npm:5.65.0"
   checksum: 10/ece6f55ccdd9fe0365b099427278f40cb54a16c2d32cdf165e3ab822b667fb82e7f463ed2022db6653a7e212c95bc129aab5a98db158e169278a68a7d916295a
@@ -235,7 +235,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@algolia/requester-fetch@npm:5.65.0, @algolia/requester-fetch@npm:^5.65.0":
+"@algolia/requester-fetch@npm:5.65.0":
   version: 5.65.0
   resolution: "@algolia/requester-fetch@npm:5.65.0"
   dependencies:
@@ -2318,7 +2318,6 @@ __metadata:
     "@types/lodash-es": "npm:^4.17.12"
     "@types/react": "npm:^19.3.0"
     "@types/url-parse": "npm:^1.4.11"
-    algoliasearch: "npm:^5.65.0"
     core-js: "npm:^3.49.0"
     d3-array: "npm:^3.2.4"
     d3-format: "npm:^3.1.2"
@@ -10583,8 +10582,6 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "owid-functions@workspace:functions"
   dependencies:
-    "@algolia/client-common": "npm:^5.65.0"
-    "@algolia/requester-fetch": "npm:^5.65.0"
     "@cloudflare/workers-types": "npm:^5.20261026.1"
     "@ourworldindata/components": "workspace:^"
     "@ourworldindata/core-table": "workspace:^"
@@ -10596,7 +10593,6 @@ __metadata:
     "@types/lodash-es": "npm:^4.17.12"
     "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.3.0"
-    algoliasearch: "npm:^5.65.0"
     cheerio: "npm:^1.2.0"
     cookie: "npm:^2.0.2"
     entities: "npm:^9.0.0"

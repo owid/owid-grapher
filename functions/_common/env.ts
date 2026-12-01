@@ -27,15 +27,11 @@ export interface Env {
     STRIPE_WEBHOOK_SECRET: string
     STRIPE_API_KEY: string
     TURNSTILE_SECRET_KEY: string
-    ALGOLIA_ID: string
-    ALGOLIA_SEARCH_KEY: string
-    ALGOLIA_INDEX_PREFIX?: string
-    ALGOLIA_HOST?: string
     // Development only: the admin server, which builds files the bake
     // would write (see loadLatestFeed)
     ADMIN_BASE_URL?: string
-    // Experimental turbopuffer backend for type=charts and type=pages (engine=tpuf)
-    TURBOPUFFER_API_KEY?: string
+    // /api/search
+    TURBOPUFFER_API_KEY: string
     CATALOG_URL: string
     USER_SURVEYS_R2?: R2Bucket
 }

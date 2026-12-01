@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-    getAlgoliaBaseUrl,
-    getAlgoliaHostClientOptions,
-} from "./algoliaHost.js"
+import { getAlgoliaHostClientOptions } from "./algoliaHost.js"
 
 describe(getAlgoliaHostClientOptions, () => {
     it("leaves the SDK's default hosts alone when the setting is unset", () => {
@@ -35,19 +32,5 @@ describe(getAlgoliaHostClientOptions, () => {
                 },
             ],
         })
-    })
-})
-
-describe(getAlgoliaBaseUrl, () => {
-    it("falls back to Algolia's own host for the app", () => {
-        expect(getAlgoliaBaseUrl("APPID", "")).toBe(
-            "https://APPID-dsn.algolia.net"
-        )
-    })
-
-    it("uses the configured host", () => {
-        expect(getAlgoliaBaseUrl("APPID", "http://127.0.0.1:8799/")).toBe(
-            "http://127.0.0.1:8799"
-        )
     })
 })

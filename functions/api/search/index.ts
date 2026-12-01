@@ -1,16 +1,9 @@
 import * as Sentry from "@sentry/cloudflare"
 import { Env } from "../../_common/env.js"
-import { getAlgoliaConfig } from "./algoliaClient.js"
 import {
     DEFAULT_PAGE_TYPES,
     EnrichedSearchPageHit,
-    searchCharts,
-    searchPages,
-    searchTopicPages,
-    SearchApiResponse,
-    SearchPagesApiResponse,
     SearchState,
-    SearchTopicsApiResponse,
     SearchValidationError,
 } from "./searchApi.js"
 import {
@@ -38,12 +31,6 @@ import {
     normalizedSearchUrl,
     RESPONSE_CACHE_SECONDS,
 } from "./searchCache.js"
-
-// Searches go to turbopuffer when the deployment has its key, and to Algolia
-// otherwise. Outside production, `engine=algolia` asks Algolia instead; in
-// production it's an unknown parameter, so a stray one can't change what
-// readers get.
-const EXPERIMENT_PARAMS = ["engine"]
 
 const DEFAULT_HITS_PER_PAGE = 20
 const MAX_HITS_PER_PAGE = 100
@@ -96,11 +83,7 @@ const PUBLIC_PARAMS = [
     "userCountry",
 ]
 
-const knownParams = (env: Env): Set<string> =>
-    new Set([
-        ...PUBLIC_PARAMS,
-        ...(env.ENV === "production" ? [] : EXPERIMENT_PARAMS),
-    ])
+const KNOWN_PARAMS = new Set(PUBLIC_PARAMS)
 
 // The parameters only some search types read. A request that sends one to a
 // type that doesn't read it gets a warning instead of a silently different
@@ -121,13 +104,6 @@ const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
     ["offset", ["pages", "topics"]],
     ["hitsPerPage", ["charts", "pages", "topics", "all-charts"]],
     ["userCountry", ["autocomplete"]],
-    ...EXPERIMENT_PARAMS.map(
-        (param) =>
-            [param, ["charts", "pages", "topics", "all-charts"]] as [
-                string,
-                readonly SearchType[],
-            ]
-    ),
 ])
 
 // type=topics filters by country only when charts match a query, so never
@@ -164,32 +140,6 @@ async function fetchTagGraph(env: Env, baseUrl: string): Promise<TagGraphRoot> {
     return response.json()
 }
 
-/** Where to query turbopuffer, or undefined to ask Algolia */
-function parseTurbopufferRequest(
-    env: Env,
-    params: URLSearchParams,
-    continent: string | undefined,
-    cache: TurbopufferRequest["cache"]
-): TurbopufferRequest | undefined {
-    const engine = env.ENV !== "production" ? params.get("engine") : null
-    if (engine === "algolia") return undefined
-    if (!env.TURBOPUFFER_API_KEY) {
-        // A client error, so requests to a deployment without the key don't reach Sentry
-        if (engine === "tpuf")
-            throw new SearchValidationError("engine=tpuf isn't available here")
-        return undefined
-    }
-    return {
-        apiKey: env.TURBOPUFFER_API_KEY,
-        region: turbopufferRegionForContinent(continent),
-        cache,
-    }
-}
-
-const hasAlgoliaEnvVars = (env: Env): boolean => {
-    return !!env.ALGOLIA_ID && !!env.ALGOLIA_SEARCH_KEY
-}
-
 const splitList = (value: string | null, separator: string): string[] =>
     (value ?? "")
         .split(separator)
@@ -220,7 +170,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const searchType = typeParam
 
         // utm_* tags are expected noise, not mistakes worth a warning
-        const KNOWN_PARAMS = knownParams(env)
         const sentParams = [...new Set(url.searchParams.keys())]
         const unknownParams = sentParams.filter(
             (param) => !KNOWN_PARAMS.has(param) && !param.startsWith("utm_")
@@ -279,8 +228,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             "true"
 
         // Which gdoc content types to include (type=pages only, e.g.
-        // "data-insight" or "article,about-page"). Omitted -> searchPages()'s
-        // own default (article + about-page). Validated upfront against the
+        // "data-insight" or "article,about-page"). Omitted -> DEFAULT_PAGE_TYPES
+        // (article + about-page). Validated upfront against the
         // full gdoc type enum (a static, compile-time list — unlike topics,
         // which are dynamic data and so are validated lazily against a live
         // lookup).
@@ -379,19 +328,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         // Extract base URL from request (for staging/preview deployments)
         const baseUrl = `${url.protocol}//${url.host}`
 
-        const tpuf = parseTurbopufferRequest(
-            env,
-            url.searchParams,
-            request.cf?.continent,
-            {
+        if (!env.TURBOPUFFER_API_KEY)
+            throw new Error("TURBOPUFFER_API_KEY is not set")
+        const tpuf: TurbopufferRequest = {
+            apiKey: env.TURBOPUFFER_API_KEY,
+            region: turbopufferRegionForContinent(request.cf?.continent),
+            cache: {
                 origin: url.origin,
                 waitUntil: (promise) => context.waitUntil(promise),
-            }
-        )
-        if (!tpuf && !hasAlgoliaEnvVars(env)) {
-            throw new Error(
-                "Missing environment variables. Please check that TURBOPUFFER_API_KEY, or both ALGOLIA_ID and ALGOLIA_SEARCH_KEY, are set."
-            )
+            },
         }
 
         const searchTurbopuffer = (
@@ -465,57 +410,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             }
         }
 
-        const searchAlgolia = (): Promise<
-            SearchApiResponse | SearchPagesApiResponse | SearchTopicsApiResponse
-        > => {
-            const algoliaConfig = getAlgoliaConfig(env)
-            switch (searchType) {
-                case "charts":
-                    return searchCharts(
-                        algoliaConfig,
-                        searchState,
-                        page,
-                        hitsPerPage,
-                        baseUrl
-                    )
-                case "pages":
-                    return searchPages(
-                        algoliaConfig,
-                        query,
-                        offset,
-                        hitsPerPage,
-                        pageTypes, // undefined -> searchPages()'s own default
-                        baseUrl
-                    )
-                case "topics":
-                    return searchTopicPages(
-                        algoliaConfig,
-                        searchState,
-                        () => fetchTagGraph(env, baseUrl),
-                        offset,
-                        hitsPerPage,
-                        baseUrl
-                    )
-                case "featured-viz":
-                case "autocomplete":
-                case "all-charts":
-                    throw new SearchValidationError(
-                        `type=${searchType} needs turbopuffer`
-                    )
-            }
-        }
-
         // The same few searches come in all day, so each answer is kept at
         // the edge for a while (see searchCache.ts)
-        const results = tpuf
-            ? await cachedJson(
-                  url.origin,
-                  normalizedSearchUrl(url),
-                  RESPONSE_CACHE_SECONDS,
-                  () => searchTurbopuffer(tpuf),
-                  tpuf.cache.waitUntil
-              )
-            : await searchAlgolia()
+        const results = await cachedJson(
+            url.origin,
+            normalizedSearchUrl(url),
+            RESPONSE_CACHE_SECONDS,
+            () => searchTurbopuffer(tpuf),
+            tpuf.cache.waitUntil
+        )
 
         return new Response(JSON.stringify({ ...results, warnings }, null, 2), {
             status: 200,

@@ -33,12 +33,3 @@ export function getAlgoliaHostClientOptions(algoliaHost: string | undefined): {
         ],
     }
 }
-
-/** Base URL for raw fetches to the Algolia REST API. */
-export function getAlgoliaBaseUrl(
-    appId: string,
-    algoliaHost: string | undefined
-): string {
-    if (!algoliaHost) return `https://${appId}-dsn.algolia.net`
-    return algoliaHost.replace(/\/+$/, "")
-}

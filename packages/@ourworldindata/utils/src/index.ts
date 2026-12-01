@@ -441,25 +441,10 @@ export {
 export {
     type SearchFacetAttribute,
     getFilterNamesOfType,
-    setToFacetFilters,
     formatDisjunctiveFacetFilters,
-    formatConjunctiveFacetFilters,
-    formatFeaturedMetricFacetFilter,
-    formatCountryFacetFilters,
     formatTopicFacetFilters,
-    buildChartsFacetFilters,
-    MAX_FACET_VALUES,
 } from "./search/searchFacetFilters.js"
 
-export {
-    searchSingleForHits,
-    searchSingleForHitsWithClosestMatches,
-} from "./search/searchClosestMatches.js"
-
-export {
-    TOPIC_PAGE_TYPE_FILTER,
-    recommendTopicPages,
-} from "./search/searchTopicPages.js"
 export {
     TOPIC_PAGE_TYPES,
     TOPIC_VOTING_CHART_HITS,
@@ -496,7 +481,6 @@ export {
 } from "./search/turbopuffer.js"
 export {
     type AlgoliaHostOption,
-    getAlgoliaBaseUrl,
     getAlgoliaHostClientOptions,
 } from "./search/algoliaHost.js"
 

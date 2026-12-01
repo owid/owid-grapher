@@ -17,8 +17,6 @@ import type {
 
 const env = {
     ENV: "development",
-    ALGOLIA_ID: "test-app-id",
-    ALGOLIA_SEARCH_KEY: "test-api-key",
     TURBOPUFFER_API_KEY: "tpuf_test",
 } as Env
 
@@ -772,15 +770,6 @@ describe("/api/search on turbopuffer", () => {
                 expect.stringContaining('Ignored parameter "userCountry"'),
             ])
         })
-
-        it("rejects autocomplete on a deployment without turbopuffer", async () => {
-            const response = await search("type=autocomplete&q=co2", {
-                ...env,
-                TURBOPUFFER_API_KEY: undefined,
-            })
-            expect(response.status).toBe(400)
-            expect(fetchMock).not.toHaveBeenCalled()
-        })
     })
 
     describe("regions", () => {
@@ -792,50 +781,6 @@ describe("/api/search on turbopuffer", () => {
             }
             expect(await host("NA")).toBe("aws-eu-central-1.turbopuffer.com")
             expect(await host("EU")).toBe("aws-eu-central-1.turbopuffer.com")
-        })
-    })
-
-    describe("engine", () => {
-        it("asks Algolia for engine=algolia", async () => {
-            const algoliaFetch = vi.fn(
-                async (_input: RequestInfo | URL) =>
-                    new Response(
-                        JSON.stringify({
-                            results: [
-                                {
-                                    hits: [],
-                                    nbHits: 0,
-                                    page: 0,
-                                    nbPages: 0,
-                                    hitsPerPage: 20,
-                                },
-                            ],
-                        })
-                    )
-            )
-            vi.stubGlobal("fetch", algoliaFetch)
-            await search("q=life&engine=algolia")
-            expect(String(algoliaFetch.mock.calls[0]?.[0])).toContain("algolia")
-        })
-
-        it("ignores engine=algolia in production, with a warning", async () => {
-            const json = await searchJson("q=life&engine=algolia", {
-                ...env,
-                ENV: "production",
-            })
-            expect(sent()[0].url).toContain("turbopuffer.com")
-            expect(json.warnings?.[0]).toContain(
-                'Ignored unknown parameter(s): "engine".'
-            )
-        })
-
-        it("rejects engine=tpuf on a deployment without the key", async () => {
-            const response = await search("q=life&engine=tpuf", {
-                ...env,
-                TURBOPUFFER_API_KEY: undefined,
-            })
-            expect(response.status).toBe(400)
-            expect(fetchMock).not.toHaveBeenCalled()
         })
     })
 })

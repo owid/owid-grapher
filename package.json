@@ -49,7 +49,6 @@
         "test": "vitest",
         "test:functions:e2e-multi-dim": "vitest functions/test/multi-dim-meta-tags.e2e.test.ts",
         "test:functions:e2e-r2": "vitest functions/test/grapher-config-r2.e2e.test.ts",
-        "test:functions:e2e-search": "vitest functions/test/search.e2e.test.ts",
         "testPlaywrightDevSite": "playwright test",
         "testPlaywrightStandalone": "playwright test -c playwright.standalone.config.ts",
         "checkRaycastSnippets": "tsx --tsconfig tsconfig.tsx.json devTools/gdocs/raycastSnippets/generateRaycastSnippets.ts --check",
