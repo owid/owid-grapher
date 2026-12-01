@@ -1,3 +1,6 @@
+import { getRegionByName } from "@ourworldindata/utils"
+
+import { FLAG_IMAGES_URL } from "./constants.js"
 import type { ChipKind, Filters, Place } from "./filterHelpers.js"
 
 export type Chip =
@@ -25,4 +28,10 @@ export function addChipKind(
     kind: ChipKind
 ): ChipKind[] {
     return [...chipOrder.filter((other) => other !== kind), kind]
+}
+
+export function getFlagUrl(place: Place): string | undefined {
+    if (place.kind !== "country") return undefined
+    const code = getRegionByName(place.name)?.code
+    return code ? `${FLAG_IMAGES_URL}/${code}.svg` : undefined
 }

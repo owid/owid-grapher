@@ -1,0 +1,279 @@
+import { FuzzySearch } from "@ourworldindata/utils"
+
+import { foldForSearch, type Filters, type Place } from "./filterHelpers.js"
+import type {
+    Group,
+    LivingPlanetMetadata,
+    Population,
+} from "./livingPlanetDataHelpers.js"
+
+export type Suggestion = (
+    | { kind: "species"; speciesIndex: number }
+    | { kind: "place"; place: Place }
+) & {
+    label: string
+    matchedIndexes: readonly number[]
+}
+
+type MatchTier = "exact" | "startsWith" | "wordStartsWith" | "anywhere"
+
+interface Match {
+    tier: MatchTier
+    matchedIndexes: readonly number[]
+}
+
+interface IndexedSpecies {
+    speciesIndex: number
+    label: string
+    foldedLabel: string
+}
+
+interface IndexedPlace {
+    place: Place
+    foldedLabel: string
+    populationCount: number
+    populationCountByGroup: Partial<Record<Group, number>>
+}
+
+export interface SuggestionIndex {
+    populations: readonly Population[]
+    speciesCount: number
+    species: readonly IndexedSpecies[]
+    speciesFuzzySearch: FuzzySearch<IndexedSpecies>
+    places: readonly IndexedPlace[]
+}
+
+const MAX_SPECIES_SUGGESTIONS = 4
+const MAX_PLACE_SUGGESTIONS = 2
+const MIN_INPUT_LENGTH = 2
+
+const TIER_RANKS: Record<MatchTier, number> = {
+    exact: 0,
+    startsWith: 1,
+    wordStartsWith: 2,
+    anywhere: 3,
+}
+
+export function buildSuggestionIndex(
+    metadata: LivingPlanetMetadata
+): SuggestionIndex {
+    const species = metadata.species
+        .map((entry, speciesIndex) => ({
+            speciesIndex,
+            label: entry.commonName,
+            foldedLabel: foldQuery(entry.commonName),
+        }))
+        .filter((entry) => entry.foldedLabel !== "")
+
+    const regionNames = new Set(
+        metadata.populations.map((population) => population.region)
+    )
+    const placesByKey = new Map<string, IndexedPlace>()
+    for (const population of metadata.populations) {
+        for (const kind of ["country", "region"] as const) {
+            const name = population[kind]
+            if (kind === "country" && regionNames.has(name)) continue
+            const key = getPlaceKey({ kind, name })
+            let entry = placesByKey.get(key)
+            if (!entry) {
+                entry = {
+                    place: { kind, name },
+                    foldedLabel: foldQuery(name),
+                    populationCount: 0,
+                    populationCountByGroup: {},
+                }
+                placesByKey.set(key, entry)
+            }
+            entry.populationCount++
+            entry.populationCountByGroup[population.group] =
+                (entry.populationCountByGroup[population.group] ?? 0) + 1
+        }
+    }
+
+    return {
+        populations: metadata.populations,
+        speciesCount: metadata.species.length,
+        species,
+        speciesFuzzySearch: FuzzySearch.withKey(
+            species,
+            (entry) => entry.foldedLabel
+        ),
+        places: [...placesByKey.values()],
+    }
+}
+
+export function buildSuggestions(
+    index: SuggestionIndex,
+    input: string,
+    filters: Filters
+): Suggestion[] {
+    if (input.trim().length < MIN_INPUT_LENGTH) return []
+    const query = foldQuery(input)
+    const speciesPopulationCounts = countSpeciesPopulations(index, filters)
+    const suggestions = [
+        ...buildLiteralSpeciesSuggestions(
+            index,
+            query,
+            speciesPopulationCounts
+        ),
+        ...buildPlaceSuggestions(index, query, filters),
+    ]
+    if (suggestions.length > 0) return suggestions
+    return buildFuzzySpeciesSuggestions(index, query, speciesPopulationCounts)
+}
+
+export function findExactPlace(
+    index: SuggestionIndex,
+    input: string
+): Place | null {
+    const query = foldQuery(input)
+    if (query === "") return null
+    return (
+        index.places.find((entry) => entry.foldedLabel === query)?.place ?? null
+    )
+}
+
+function countSpeciesPopulations(
+    index: SuggestionIndex,
+    filters: Filters
+): Int32Array {
+    const counts = new Int32Array(index.speciesCount)
+    for (const population of index.populations) {
+        if (isInPlace(population, filters.place))
+            counts[population.speciesIndex]++
+    }
+    return counts
+}
+
+function buildLiteralSpeciesSuggestions(
+    index: SuggestionIndex,
+    query: string,
+    populationCounts: Int32Array
+): Suggestion[] {
+    const ranked: { entry: IndexedSpecies; match: Match }[] = []
+    for (const entry of index.species) {
+        if (populationCounts[entry.speciesIndex] === 0) continue
+        const match = rankFoldedMatch(entry.foldedLabel, query)
+        if (match) ranked.push({ entry, match })
+    }
+    return ranked
+        .sort(
+            (a, b) =>
+                TIER_RANKS[a.match.tier] - TIER_RANKS[b.match.tier] ||
+                populationCounts[b.entry.speciesIndex] -
+                    populationCounts[a.entry.speciesIndex] ||
+                a.entry.label.localeCompare(b.entry.label)
+        )
+        .slice(0, MAX_SPECIES_SUGGESTIONS)
+        .map(({ entry, match }) =>
+            toSpeciesSuggestion(entry, match.matchedIndexes)
+        )
+}
+
+function buildFuzzySpeciesSuggestions(
+    index: SuggestionIndex,
+    query: string,
+    populationCounts: Int32Array
+): Suggestion[] {
+    const suggestions: Suggestion[] = []
+    for (const result of index.speciesFuzzySearch.searchResults(query)) {
+        const entries = index.speciesFuzzySearch.datamap[result.target] ?? []
+        for (const entry of entries) {
+            if (populationCounts[entry.speciesIndex] === 0) continue
+            suggestions.push(toSpeciesSuggestion(entry, result.indexes))
+            if (suggestions.length === MAX_SPECIES_SUGGESTIONS)
+                return suggestions
+        }
+    }
+    return suggestions
+}
+
+function buildPlaceSuggestions(
+    index: SuggestionIndex,
+    query: string,
+    filters: Filters
+): Suggestion[] {
+    const getCount = (entry: IndexedPlace): number =>
+        filters.group
+            ? (entry.populationCountByGroup[filters.group] ?? 0)
+            : entry.populationCount
+    const matched: { entry: IndexedPlace; match: Match }[] = []
+    for (const entry of index.places) {
+        if (entry.place.name === filters.place?.name) continue
+        if (getCount(entry) === 0) continue
+        const match = rankFoldedMatch(entry.foldedLabel, query)
+        if (match && match.tier !== "anywhere") matched.push({ entry, match })
+    }
+    return matched
+        .sort(
+            (a, b) =>
+                TIER_RANKS[a.match.tier] - TIER_RANKS[b.match.tier] ||
+                getCount(b.entry) - getCount(a.entry) ||
+                a.entry.place.name.localeCompare(b.entry.place.name)
+        )
+        .slice(0, MAX_PLACE_SUGGESTIONS)
+        .map(({ entry, match }) => ({
+            kind: "place",
+            place: entry.place,
+            label: entry.place.name,
+            matchedIndexes: match.matchedIndexes,
+        }))
+}
+
+function toSpeciesSuggestion(
+    entry: IndexedSpecies,
+    matchedIndexes: readonly number[]
+): Suggestion {
+    return {
+        kind: "species",
+        speciesIndex: entry.speciesIndex,
+        label: entry.label,
+        matchedIndexes,
+    }
+}
+
+function getPlaceKey(place: Place): string {
+    return `${place.kind}:${place.name}`
+}
+
+function isInPlace(population: Population, place: Place | null): boolean {
+    return place === null || population[place.kind] === place.name
+}
+
+function foldQuery(text: string): string {
+    return foldForSearch(text).replace(/\s+/g, " ").trim()
+}
+
+function rankFoldedMatch(
+    foldedLabel: string,
+    foldedQuery: string
+): Match | null {
+    if (foldedQuery === "") return null
+    if (foldedLabel === foldedQuery)
+        return { tier: "exact", matchedIndexes: range(0, foldedQuery.length) }
+    if (foldedLabel.startsWith(foldedQuery))
+        return {
+            tier: "startsWith",
+            matchedIndexes: range(0, foldedQuery.length),
+        }
+
+    let firstIndex = foldedLabel.indexOf(foldedQuery)
+    if (firstIndex === -1) return null
+    const anywhereIndex = firstIndex
+    while (firstIndex !== -1) {
+        if (/[^\p{L}\p{N}]/u.test(foldedLabel[firstIndex - 1]))
+            return {
+                tier: "wordStartsWith",
+                matchedIndexes: range(firstIndex, foldedQuery.length),
+            }
+        firstIndex = foldedLabel.indexOf(foldedQuery, firstIndex + 1)
+    }
+    return {
+        tier: "anywhere",
+        matchedIndexes: range(anywhereIndex, foldedQuery.length),
+    }
+}
+
+function range(start: number, length: number): number[] {
+    return Array.from({ length }, (_, offset) => start + offset)
+}

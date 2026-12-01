@@ -7,6 +7,8 @@ export type VariantName = "map"
 export const SPECIES_PHOTOS_URL =
     "https://owid-public.owid.io/bespoke/living-planet-database/images"
 
+export const FLAG_IMAGES_URL = "https://ourworldindata.org/images/flags"
+
 export const TREND_COLORS: Record<TrendClass, string> = {
     declining: OwidDistinctColors.RustyOrange,
     littleChange: "#8c8d95",

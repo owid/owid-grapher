@@ -21,6 +21,10 @@
         border-bottom: 1px solid $gray-10;
     }
 
+    &.living-planet-index-search--open .living-planet-index-search__field {
+        border-bottom-color: #bed2e7;
+    }
+
     .living-planet-index-search__search-icon {
         position: absolute;
         left: 14px;
@@ -55,6 +59,19 @@
             outline: 2px solid $blue-50;
             outline-offset: 1px;
         }
+    }
+
+    .living-planet-index-search__chip-name {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .living-planet-index-search__chip-flag {
+        flex: none;
+        width: 14px;
+        height: 10.5px;
     }
 
     .living-planet-index-search__chip-label {
@@ -110,5 +127,49 @@
             outline: 2px solid $blue-50;
             outline-offset: 1px;
         }
+    }
+
+    .living-planet-index-search__suggestions {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        padding: 4px 0;
+        list-style: none;
+    }
+
+    .living-planet-index-search__suggestion {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 32px;
+        padding: 0 16px;
+        cursor: pointer;
+
+        &[aria-selected="true"] {
+            background: $gray-5;
+        }
+    }
+
+    .living-planet-index-search__suggestion-label {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0.13px;
+        color: $gray-80;
+
+        strong {
+            font-weight: 700;
+        }
+    }
+
+    .living-planet-index-search__suggestion-kind {
+        flex: none;
+        margin-left: 12px;
+        font-size: 11px;
+        letter-spacing: 0.22px;
+        color: $gray-60;
     }
 }

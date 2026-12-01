@@ -1,7 +1,4 @@
-import { useState } from "react"
-
 import { GROUPS, type Group } from "../core/livingPlanetDataHelpers.js"
-import type { Place } from "../core/filterHelpers.js"
 import type { LivingPlanetAction } from "../core/livingPlanetReducer.js"
 
 export function DevFilterControls({
@@ -9,16 +6,6 @@ export function DevFilterControls({
 }: {
     dispatch: React.Dispatch<LivingPlanetAction>
 }): React.ReactElement {
-    const [placeKind, setPlaceKind] = useState<Place["kind"]>("country")
-    const [placeName, setPlaceName] = useState("")
-
-    function dispatchPlace(kind: Place["kind"], name: string): void {
-        dispatch({
-            type: "setPlaceFilter",
-            place: name ? { kind, name } : null,
-        })
-    }
-
     return (
         <div
             style={{
@@ -32,26 +19,6 @@ export function DevFilterControls({
                 background: "#fff",
             }}
         >
-            <select
-                value={placeKind}
-                onChange={(event) => {
-                    const kind = event.target.value as Place["kind"]
-                    setPlaceKind(kind)
-                    dispatchPlace(kind, placeName)
-                }}
-            >
-                <option value="country">country</option>
-                <option value="region">region</option>
-            </select>
-            <input
-                type="text"
-                placeholder="Place name"
-                value={placeName}
-                onChange={(event) => {
-                    setPlaceName(event.target.value)
-                    dispatchPlace(placeKind, event.target.value)
-                }}
-            />
             <select
                 defaultValue=""
                 onChange={(event) =>

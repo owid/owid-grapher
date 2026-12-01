@@ -13,6 +13,7 @@ import {
     aggregateSpecies,
     sortSpeciesRows,
 } from "../core/speciesTableHelpers.js"
+import { buildSuggestionIndex } from "../core/suggestionHelpers.js"
 import { getShownDotScale } from "./dotLayerHelpers.js"
 import { DevFilterControls } from "./DevFilterControls.js"
 import { LivingPlanetMap } from "./LivingPlanetMap.js"
@@ -55,6 +56,11 @@ export function LivingPlanetChart({
         [aggregatedRows, sort, species]
     )
 
+    const suggestionIndex = useMemo(
+        () => buildSuggestionIndex(data.metadata),
+        [data.metadata]
+    )
+
     const { initialUrlState, writeUrlState } = useLivingPlanetUrlState()
 
     return (
@@ -81,7 +87,11 @@ export function LivingPlanetChart({
                             initialView={initialUrlState.view}
                             onViewChange={(view) => writeUrlState({ view })}
                         />
-                        <SearchPanel filters={filters} dispatch={dispatch} />
+                        <SearchPanel
+                            filters={filters}
+                            suggestionIndex={suggestionIndex}
+                            dispatch={dispatch}
+                        />
                     </div>
                     <div
                         className="living-planet-index-chart__table"

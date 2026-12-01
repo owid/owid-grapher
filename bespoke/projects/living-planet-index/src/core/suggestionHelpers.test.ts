@@ -1,0 +1,307 @@
+import { describe, expect, it } from "vitest"
+
+import { NO_FILTERS, type Filters, type Place } from "./filterHelpers.js"
+import type {
+    Group,
+    Population,
+    PopulationId,
+    Species,
+} from "./livingPlanetDataHelpers.js"
+import {
+    buildSuggestionIndex,
+    buildSuggestions,
+    findExactPlace,
+    type Suggestion,
+    type SuggestionIndex,
+} from "./suggestionHelpers.js"
+
+interface SpeciesFixture {
+    commonName: string
+    populations: PopulationFixture[]
+}
+
+interface PopulationFixture {
+    country: string
+    region: string
+    group?: Group
+}
+
+const ITALY = { country: "Italy", region: "Europe" }
+const FRANCE = { country: "France", region: "Europe" }
+
+describe(buildSuggestions, () => {
+    it("ranks species exact, then starts with, then a word starts with, then anywhere", () => {
+        const index = makeIndex([
+            { commonName: "Bowling fish", populations: repeat(ITALY, 9) },
+            { commonName: "Barn owl", populations: repeat(ITALY, 5) },
+            { commonName: "Owlet nightjar", populations: repeat(ITALY, 3) },
+            { commonName: "Owl", populations: repeat(ITALY, 1) },
+        ])
+        expect(labelsOf(buildSuggestions(index, "owl", NO_FILTERS))).toEqual([
+            "Owl",
+            "Owlet nightjar",
+            "Barn owl",
+            "Bowling fish",
+        ])
+    })
+
+    it("breaks ties within a tier by more populations, and caps species at 4", () => {
+        const index = makeIndex([
+            { commonName: "Owl parrot", populations: repeat(ITALY, 1) },
+            { commonName: "Owlet moth", populations: repeat(ITALY, 4) },
+            { commonName: "Owlfly", populations: repeat(ITALY, 2) },
+            { commonName: "Owl monkey", populations: repeat(ITALY, 3) },
+            { commonName: "Owl limpet", populations: repeat(ITALY, 5) },
+        ])
+        expect(labelsOf(buildSuggestions(index, "owl", NO_FILTERS))).toEqual([
+            "Owl limpet",
+            "Owlet moth",
+            "Owl monkey",
+            "Owlfly",
+        ])
+    })
+
+    it("marks the matched characters of the label", () => {
+        const index = makeIndex([
+            { commonName: "Barn owl", populations: [ITALY] },
+        ])
+        expect(
+            buildSuggestions(index, "OWL", NO_FILTERS)[0].matchedIndexes
+        ).toEqual([5, 6, 7])
+    })
+
+    it("suggests nothing under 2 typed characters", () => {
+        const index = makeIndex([{ commonName: "Owl", populations: [ITALY] }])
+        expect(buildSuggestions(index, "o", NO_FILTERS)).toEqual([])
+        expect(buildSuggestions(index, "  o ", NO_FILTERS)).toEqual([])
+    })
+
+    it("offers species only from within the place chip, counting ties there", () => {
+        const index = makeIndex([
+            {
+                commonName: "Alpine newt",
+                populations: [ITALY, ...repeat(FRANCE, 5)],
+            },
+            { commonName: "Alpine ibex", populations: repeat(ITALY, 2) },
+            { commonName: "Alpine marmot", populations: [FRANCE] },
+        ])
+        const inItaly = withPlace({ kind: "country", name: "Italy" })
+        expect(labelsOf(buildSuggestions(index, "alpine", inItaly))).toEqual([
+            "Alpine ibex",
+            "Alpine newt",
+        ])
+    })
+
+    it("offers species outside the group and text filters", () => {
+        const index = makeIndex([
+            {
+                commonName: "Alpine newt",
+                populations: [{ ...ITALY, group: "Amphibians" }],
+            },
+        ])
+        const filters: Filters = { text: "ibex", place: null, group: "Mammals" }
+        expect(labelsOf(buildSuggestions(index, "alpine", filters))).toEqual([
+            "Alpine newt",
+        ])
+    })
+
+    it("lists species before places, and caps places at 2", () => {
+        const index = makeIndex([
+            {
+                commonName: "Nigerian toad",
+                populations: [{ country: "Niger", region: "Africa" }],
+            },
+            {
+                commonName: "Grey heron",
+                populations: [
+                    { country: "Nigeria", region: "Africa" },
+                    { country: "Nigeria", region: "Africa" },
+                    { country: "Nigeria", region: "Africa" },
+                    { country: "Niger", region: "Africa" },
+                    { country: "Niue", region: "Oceania" },
+                ],
+            },
+        ])
+        expect(describeAll(buildSuggestions(index, "ni", NO_FILTERS))).toEqual([
+            "species Nigerian toad",
+            "country Nigeria",
+            "country Niger",
+        ])
+    })
+
+    it("matches places only at the start of a word", () => {
+        const index = makeIndex([
+            {
+                commonName: "Kea",
+                populations: [
+                    { country: "New Zealand", region: "Oceania" },
+                    { country: "Iceland", region: "Europe" },
+                ],
+            },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "zeal", NO_FILTERS))
+        ).toEqual(["country New Zealand"])
+        expect(buildSuggestions(index, "land", NO_FILTERS)).toEqual([])
+    })
+
+    it("never offers the chosen place", () => {
+        const index = makeIndex([{ commonName: "Kea", populations: [ITALY] }])
+        const inItaly = withPlace({ kind: "country", name: "Italy" })
+        expect(buildSuggestions(index, "ital", inItaly)).toEqual([])
+    })
+
+    it("offers places only with populations in the chosen group, ties by those", () => {
+        const index = makeIndex([
+            {
+                commonName: "Kea",
+                populations: [
+                    { country: "Mali", region: "Africa", group: "Birds" },
+                    { country: "Malawi", region: "Africa", group: "Birds" },
+                    { country: "Malawi", region: "Africa", group: "Birds" },
+                    { country: "Malta", region: "Europe", group: "Fishes" },
+                    { country: "Malta", region: "Europe", group: "Fishes" },
+                    { country: "Malta", region: "Europe", group: "Fishes" },
+                ],
+            },
+        ])
+        const birds: Filters = { ...NO_FILTERS, group: "Birds" }
+        expect(describeAll(buildSuggestions(index, "mal", birds))).toEqual([
+            "country Malawi",
+            "country Mali",
+        ])
+        expect(buildSuggestions(index, "malt", birds)).toEqual([])
+    })
+
+    it("offers a name that is both a country and a region once, as the region", () => {
+        const waters = {
+            country: "International Waters",
+            region: "International Waters",
+        }
+        const index = makeIndex([{ commonName: "Kea", populations: [waters] }])
+        expect(
+            describeAll(buildSuggestions(index, "intern", NO_FILTERS))
+        ).toEqual(["region International Waters"])
+    })
+
+    it("falls back to fuzzy species matches only when nothing matches literally", () => {
+        const index = makeIndex([
+            { commonName: "Bald eagle", populations: [ITALY] },
+            { commonName: "Brown kiwi", populations: [ITALY] },
+            { commonName: "Dybowski's twinspot", populations: [ITALY] },
+        ])
+        expect(
+            labelsOf(buildSuggestions(index, "bld egl", NO_FILTERS))
+        ).toEqual(["Bald eagle"])
+        expect(labelsOf(buildSuggestions(index, "kiwi", NO_FILTERS))).toEqual([
+            "Brown kiwi",
+        ])
+    })
+
+    it("skips the fuzzy fallback when only a place matches literally", () => {
+        const index = makeIndex([
+            { commonName: "White trevally", populations: [ITALY] },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "italy", NO_FILTERS))
+        ).toEqual(["country Italy"])
+    })
+
+    it("keeps fuzzy species within the place chip", () => {
+        const index = makeIndex([
+            { commonName: "Bald eagle", populations: [FRANCE] },
+        ])
+        const inItaly = withPlace({ kind: "country", name: "Italy" })
+        expect(buildSuggestions(index, "bld egl", inItaly)).toEqual([])
+    })
+})
+
+describe(findExactPlace, () => {
+    const index = makeIndex([
+        {
+            commonName: "Kea",
+            populations: [ITALY, { country: "Réunion", region: "Africa" }],
+        },
+    ])
+
+    it("finds the place whose name is the typed text, ignoring case, accents and spaces", () => {
+        expect(findExactPlace(index, " ITALY ")).toEqual({
+            kind: "country",
+            name: "Italy",
+        })
+        expect(findExactPlace(index, "reunion")).toEqual({
+            kind: "country",
+            name: "Réunion",
+        })
+        expect(findExactPlace(index, "europe")).toEqual({
+            kind: "region",
+            name: "Europe",
+        })
+    })
+
+    it("finds nothing for a partial name", () => {
+        expect(findExactPlace(index, "ital")).toBeNull()
+        expect(findExactPlace(index, "")).toBeNull()
+    })
+})
+
+function makeIndex(fixtures: SpeciesFixture[]): SuggestionIndex {
+    const species: Species[] = fixtures.map(({ commonName }) => ({
+        commonName,
+        scientificName: commonName,
+        photo: null,
+        group: "Mammals",
+    }))
+    const populations = fixtures.flatMap((fixture, speciesIndex) =>
+        fixture.populations.map((population) =>
+            makePopulation(speciesIndex, population)
+        )
+    )
+    return buildSuggestionIndex({ species, populations })
+}
+
+function makePopulation(
+    speciesIndex: number,
+    { country, region, group = "Birds" }: PopulationFixture
+): Population {
+    return {
+        id: 0 as PopulationId,
+        speciesIndex,
+        group,
+        country,
+        region,
+        place: "",
+        detail: "",
+        lat: 0,
+        lon: 0,
+        annual: null,
+        n: 2,
+        firstYear: 2000,
+        lastYear: 2010,
+        units: "",
+        unitNote: "",
+    }
+}
+
+function repeat(
+    population: PopulationFixture,
+    count: number
+): PopulationFixture[] {
+    return Array.from({ length: count }, () => population)
+}
+
+function withPlace(place: Place): Filters {
+    return { ...NO_FILTERS, place }
+}
+
+function labelsOf(suggestions: Suggestion[]): string[] {
+    return suggestions.map((suggestion) => suggestion.label)
+}
+
+function describeAll(suggestions: Suggestion[]): string[] {
+    return suggestions.map((suggestion) =>
+        suggestion.kind === "species"
+            ? `species ${suggestion.label}`
+            : `${suggestion.place.kind} ${suggestion.label}`
+    )
+}

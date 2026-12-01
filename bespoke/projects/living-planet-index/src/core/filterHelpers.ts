@@ -56,7 +56,7 @@ function matchesText(
 }
 
 /** Lowercased, without accents */
-function foldForSearch(text: string): string {
+export function foldForSearch(text: string): string {
     return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 }
 
