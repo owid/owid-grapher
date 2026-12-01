@@ -13,7 +13,10 @@ import {
     type WorldMapView,
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
-import { WorldMapZoomControls } from "../../../../components/WorldMap/WorldMapZoomControls.js"
+import {
+    WorldMapResetButton,
+    WorldMapZoomButtons,
+} from "../../../../components/WorldMap/WorldMapZoomControls.js"
 import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 
@@ -163,7 +166,8 @@ export function LivingPlanetMap({
                 drawnDots={drawnDots}
                 zoomTransform={zoomTransform}
             />
-            <WorldMapZoomControls zoom={zoom} />
+            <WorldMapZoomButtons zoom={zoom} />
+            {!zoom.isAtMinZoom && <WorldMapResetButton onClick={zoom.reset} />}
             {shownPopulationIndex !== undefined && (
                 <PopulationTooltip
                     population={populations[shownPopulationIndex]}
