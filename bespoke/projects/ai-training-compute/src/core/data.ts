@@ -1,7 +1,10 @@
 import { QueryClient, useQuery, UseQueryResult } from "@tanstack/react-query"
 
 import { fetchJson } from "@ourworldindata/utils"
-import type { BespokeMetadata } from "@ourworldindata/types"
+import {
+    normalizeDescriptionKey,
+    type BespokeMetadata,
+} from "@ourworldindata/types"
 
 import { parseBespokeMetadata } from "../../../../components/MetadataModal/bespokeMetadata.js"
 import modelConfidence from "../data/modelConfidence.json"
@@ -139,6 +142,50 @@ export interface ChartData {
     metadata?: BespokeMetadata
 }
 
+const INDICATOR_METADATA_KEYS = [
+    "title",
+    "titleVariant",
+    "descriptionShort",
+    "attribution",
+    "attributionShort",
+    "origins",
+    "descriptionFromProducer",
+    "descriptionProcessing",
+    "processingLevel",
+    "unit",
+    "shortUnit",
+    "timespan",
+    "updatePeriodDays",
+] as const
+
+/**
+ * Picks the fields BespokeMetadataSchema expects out of an OWID indicator's
+ * metadata, dropping indicator-only shapes (such as `license` objects or
+ * legacy `descriptionKey` arrays) that would otherwise fail validation.
+ */
+export function extractBespokeMetadata(
+    raw: unknown
+): BespokeMetadata | undefined {
+    if (!raw || typeof raw !== "object") return undefined
+    const record = raw as Record<string, unknown>
+    const cleaned: Record<string, unknown> = {}
+    for (const key of INDICATOR_METADATA_KEYS) {
+        if (record[key] !== undefined && record[key] !== null)
+            cleaned[key] = record[key]
+    }
+    const rawDescriptionKey = record.descriptionKey
+    if (
+        typeof rawDescriptionKey === "string" ||
+        Array.isArray(rawDescriptionKey)
+    ) {
+        const descriptionKey = normalizeDescriptionKey(
+            rawDescriptionKey as string | string[]
+        )
+        if (descriptionKey) cleaned.descriptionKey = descriptionKey
+    }
+    return parseBespokeMetadata(cleaned)
+}
+
 /** Fetches the multidim's config, then its indicators, and joins them */
 export async function fetchChartData(apiUrl: string): Promise<ChartData> {
     const ids = findIndicatorIds(
@@ -160,7 +207,7 @@ export async function fetchChartData(apiUrl: string): Promise<ChartData> {
             developer,
             confidenceByModel: CONFIDENCE_BY_MODEL,
         }),
-        metadata: parseBespokeMetadata(computeMetadata),
+        metadata: extractBespokeMetadata(computeMetadata),
     }
 }
 
@@ -168,5 +215,6 @@ export function useChartData(apiUrl: string): UseQueryResult<ChartData> {
     return useQuery({
         queryKey: ["ai-training-compute", apiUrl],
         queryFn: () => fetchChartData(apiUrl),
+        staleTime: Infinity,
     })
 }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { findIndicatorIds, joinIndicators, MultidimConfig } from "./data.js"
+import {
+    extractBespokeMetadata,
+    findIndicatorIds,
+    joinIndicators,
+    MultidimConfig,
+} from "./data.js"
 import {
     getChartHeight,
     MIN_CHART_HEIGHT,
@@ -108,6 +113,26 @@ describe(joinIndicators, () => {
             confidenceByModel: new Map(),
         })
         expect(models).toEqual([])
+    })
+})
+
+describe(extractBespokeMetadata, () => {
+    it("extracts bespoke metadata even when indicator-only fields are present", () => {
+        const metadata = extractBespokeMetadata({
+            title: "Training compute",
+            attributionShort: "Epoch AI",
+            descriptionKey: ["Point one", "Point two"],
+            descriptionProcessing: null,
+            license: { name: "CC BY 4.0", url: "https://example.com" },
+            faqs: [{ fragmentId: "foo", gdocId: "bar" }],
+            origins: [{ producer: "Epoch AI" }],
+        })
+        expect(metadata).toEqual({
+            title: "Training compute",
+            attributionShort: "Epoch AI",
+            descriptionKey: "- Point one\n- Point two",
+            origins: [{ producer: "Epoch AI" }],
+        })
     })
 })
 
