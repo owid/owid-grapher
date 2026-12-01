@@ -95,8 +95,7 @@ Germany,DEU,2,2020,46468
 Japan,JPN,3,2000,38532
 Japan,JPN,3,2005,36441
 Japan,JPN,3,2010,44508
-Japan,JPN,3,2015,34524
-Japan,JPN,3,2020,39918`,
+Japan,JPN,3,2015,34524`,
                 [
                     {
                         slug: "gdpPerCapita",
@@ -104,7 +103,10 @@ Japan,JPN,3,2020,39918`,
                         name: "GDP per capita",
                         unit: "US dollars",
                         shortUnit: "$",
-                        display: { numDecimalPlaces: 0 },
+                        // Japan has no 2020 value, so with a tolerance of 5
+                        // years the table tab shows its 2015 value with a
+                        // "closest available data point" tooltip.
+                        display: { numDecimalPlaces: 0, tolerance: 5 },
                     },
                 ]
             )
