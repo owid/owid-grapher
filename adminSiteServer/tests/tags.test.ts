@@ -283,8 +283,8 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                         "CO2 & Greenhouse Gas Emissions",
                     ])
                 ).toEqual([
-                    "Energy and Environment",
                     "CO2 & Greenhouse Gas Emissions",
+                    "Energy and Environment",
                 ])
             },
             TransactionCloseMode.KeepOpen,
