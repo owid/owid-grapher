@@ -17,6 +17,8 @@ export interface PopulationLocation {
     country: string | null
 }
 
+const MAX_FORMATTED_RATE = 100
+
 // TODO: Double-check the short country names
 const SHORT_COUNTRY_NAMES: Record<string, string> = {
     "United States": "US",
@@ -117,6 +119,7 @@ export function formatPlaceInSentence(
 
 export function formatRate(annual: number | null): string {
     if (annual === null) return "—"
+    if (annual > MAX_FORMATTED_RATE) return `>+${MAX_FORMATTED_RATE}%`
     return formatValue(annual, {
         unit: "%",
         numDecimalPlaces: 1,
