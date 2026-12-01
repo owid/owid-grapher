@@ -77,13 +77,13 @@ Chart embedded on
                         loading="lazy"
                         style={{ ...style, marginLeft: "40px" }}
                     ></iframe>
-                    <h1>An explorer about co2</h1>
+                    <h1>An explorer about water and sanitation</h1>
                     <figure
                         data-test="within-bounds"
                         style={styleExplorer}
                         {...{
                             [EXPLORER_EMBEDDED_FIGURE_SELECTOR]:
-                                "http://localhost:3030/explorers/co2",
+                                "http://localhost:3030/explorers/water-and-sanitation",
                         }}
                     />
                     <h1 data-test="heading-before-spacer">
@@ -101,7 +101,7 @@ Chart embedded on
                         style={styleExplorer}
                         {...{
                             [EXPLORER_EMBEDDED_FIGURE_SELECTOR]:
-                                "http://localhost:3030/explorers/co2",
+                                "http://localhost:3030/explorers/water-and-sanitation",
                         }}
                     />
                 </main>

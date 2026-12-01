@@ -27,9 +27,11 @@ describe(getSafeComparisonUrl, () => {
                 "https://example.com/grapher/chart-slug?foo=bar#section"
             )
         ).toBe("https://example.com/grapher/chart-slug")
-        expect(getSafeComparisonUrl("http://example.com/explorers/co2")).toBe(
-            "http://example.com/explorers/co2"
-        )
+        expect(
+            getSafeComparisonUrl(
+                "http://example.com/explorers/water-and-sanitation"
+            )
+        ).toBe("http://example.com/explorers/water-and-sanitation")
     })
 
     it("returns an empty string when Express provides repeated comparisonUrl params", () => {
