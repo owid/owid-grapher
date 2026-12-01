@@ -1,4 +1,4 @@
-import React, { useMemo } from "react"
+import React, { memo, useMemo } from "react"
 import cx from "clsx"
 import type { WorldMapLayout } from "./WorldMapHelpers.js"
 
@@ -7,7 +7,7 @@ export interface WorldMapProps {
     className?: string
 }
 
-export function WorldMap({
+export const WorldMap = memo(function WorldMap({
     layout,
     className,
 }: WorldMapProps): React.ReactElement {
@@ -37,4 +37,4 @@ export function WorldMap({
             </g>
         </svg>
     )
-}
+})
