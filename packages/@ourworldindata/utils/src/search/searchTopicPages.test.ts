@@ -6,10 +6,10 @@ import {
     TagGraphRootName,
 } from "@ourworldindata/types"
 import {
-    rankTopicsOfChartHits,
     recommendTopicPages,
     searchTopicPagesOfMatchingCharts,
 } from "./searchTopicPages.js"
+import { rankTopicsOfChartHits } from "./topicRecommendations.js"
 
 let nextId = 1
 const node = (
