@@ -5,7 +5,14 @@ import {
     type TrendClass,
 } from "./populationHelpers.js"
 
-export type SortColumn = "name" | "studies" | "declining" | "increasing"
+export const SORT_COLUMNS = [
+    "name",
+    "studies",
+    "declining",
+    "increasing",
+] as const
+
+export type SortColumn = (typeof SORT_COLUMNS)[number]
 export type SortOrder = "asc" | "desc"
 
 export interface TableSort {
@@ -84,12 +91,16 @@ export function sortSpeciesRows(
     })
 }
 
+export function getDefaultSortOrder(column: SortColumn): SortOrder {
+    return FIRST_ORDER_BY_COLUMN[column]
+}
+
 export function selectSortColumn(
     sort: TableSort,
     column: SortColumn
 ): TableSort {
     if (sort.column !== column) {
-        return { column, order: FIRST_ORDER_BY_COLUMN[column] }
+        return { column, order: getDefaultSortOrder(column) }
     }
     if (sort.order === "asc") return { column, order: "desc" }
     return { column, order: "asc" }

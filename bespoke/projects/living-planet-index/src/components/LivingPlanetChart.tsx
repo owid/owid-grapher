@@ -1,4 +1,4 @@
-import { useMemo, useReducer, useRef, useState } from "react"
+import { useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { useParentSize } from "@visx/responsive"
 
 import {
@@ -6,6 +6,7 @@ import {
     fitWorldMap,
     worldMapViewToZoomTransform,
     zoomTransformToWorldMapView,
+    type WorldMapLayout,
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
@@ -21,6 +22,9 @@ import {
     STACKED_GLOBE_INSETS,
 } from "../core/constants.js"
 import { useLivingPlanetUrlState } from "../core/useLivingPlanetUrlState.js"
+import type { UrlState } from "../core/urlStateHelpers.js"
+import { zoomTransformForPlace } from "../core/placeZoomHelpers.js"
+import type { Population } from "../core/livingPlanetDataHelpers.js"
 import {
     selectShownPopulationMask,
     selectAvailableGroups,
@@ -47,7 +51,7 @@ export function LivingPlanetChart({
     data: LivingPlanetData
     isStacked: boolean
 }): React.ReactElement {
-    const { parentRef, width, height } = useParentSize()
+    const { parentRef, width, height } = useParentSize({ debounceTime: 0 })
     const layout = computeChartLayout({
         areaWidth: width,
         areaHeight: height,
@@ -75,12 +79,19 @@ function LivingPlanetChartContent({
     isStacked: boolean
     layout: ChartLayout
 }): React.ReactElement {
+    const { populations, species } = data.metadata
+    const { initialUrlState, writeUrlState } =
+        useLivingPlanetUrlState(populations)
     const [state, dispatch] = useReducer(
         livingPlanetReducer,
-        INITIAL_LIVING_PLANET_STATE
+        undefined,
+        () => ({
+            ...INITIAL_LIVING_PLANET_STATE,
+            filters: initialUrlState.filters,
+            sort: initialUrlState.sort,
+        })
     )
     const { filters, sort, searchInput } = state
-    const { populations, species } = data.metadata
     const isShownByPopulationIndex = useMemo(
         () => selectShownPopulationMask(populations, species, filters),
         [populations, species, filters]
@@ -109,8 +120,6 @@ function LivingPlanetChartContent({
         [data.metadata]
     )
 
-    const { initialUrlState, writeUrlState } = useLivingPlanetUrlState()
-
     const globeInsets = isStacked
         ? STACKED_GLOBE_INSETS
         : SIDE_BY_SIDE_GLOBE_INSETS
@@ -120,24 +129,20 @@ function LivingPlanetChartContent({
     )
     const [zoomTransform, setZoomTransform] = useState<WorldMapZoomTransform>(
         () =>
-            initialUrlState.view
-                ? worldMapViewToZoomTransform(
-                      fittedLayout,
-                      initialUrlState.view,
-                      MAX_MAP_ZOOM
-                  )
-                : IDENTITY_ZOOM_TRANSFORM
+            findInitialZoomTransform(fittedLayout, initialUrlState, populations)
     )
     const zoom = useWorldMapZoom(fittedLayout, {
         maxScale: MAX_MAP_ZOOM,
         zoomTransform,
-        onZoomTransformChange: (next) => {
-            setZoomTransform(next)
-            writeUrlState({
-                view: zoomTransformToWorldMapView(fittedLayout, next),
-            })
-        },
+        onZoomTransformChange: setZoomTransform,
     })
+    useEffect(() => {
+        writeUrlState({
+            view: zoomTransformToWorldMapView(fittedLayout, zoomTransform),
+            filters,
+            sort,
+        })
+    }, [writeUrlState, fittedLayout, zoomTransform, filters, sort])
     const tableScrollBoxRef = useRef<HTMLDivElement | null>(null)
 
     function reset(): void {
@@ -196,4 +201,25 @@ function LivingPlanetChartContent({
             </div>
         </>
     )
+}
+
+function findInitialZoomTransform(
+    fittedLayout: WorldMapLayout,
+    urlState: UrlState,
+    populations: readonly Population[]
+): WorldMapZoomTransform {
+    if (urlState.view)
+        return worldMapViewToZoomTransform(
+            fittedLayout,
+            urlState.view,
+            MAX_MAP_ZOOM
+        )
+    if (urlState.filters.place)
+        return zoomTransformForPlace(
+            fittedLayout,
+            urlState.filters.place,
+            populations,
+            MAX_MAP_ZOOM
+        )
+    return IDENTITY_ZOOM_TRANSFORM
 }

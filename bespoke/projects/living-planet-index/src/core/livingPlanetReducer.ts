@@ -1,5 +1,6 @@
 import {
     NO_FILTERS,
+    normalizeSearchText,
     type ChipKind,
     type Filters,
     type Place,
@@ -45,7 +46,10 @@ export function livingPlanetReducer(
             return {
                 ...state,
                 searchInput: "",
-                filters: { ...state.filters, text: normalizeText(action.text) },
+                filters: {
+                    ...state.filters,
+                    text: normalizeSearchText(action.text),
+                },
             }
         case "setPlaceFilter":
             return {
@@ -94,10 +98,6 @@ export function isInitialState(state: LivingPlanetState): boolean {
         sort.column === DEFAULT_TABLE_SORT.column &&
         sort.order === DEFAULT_TABLE_SORT.order
     )
-}
-
-function normalizeText(text: string): string {
-    return text.trim().toLowerCase().replace(/\s+/g, " ")
 }
 
 function assertNever(action: never): never {

@@ -1,11 +1,35 @@
 import { quantileSorted } from "d3-array"
 
-import type { GeoBounds } from "../../../../components/WorldMap/WorldMapHelpers.js"
+import {
+    findCountryFeature,
+    zoomTransformForCountry,
+    zoomTransformForGeoBounds,
+    type GeoBounds,
+    type WorldMapLayout,
+    type WorldMapZoomTransform,
+} from "../../../../components/WorldMap/WorldMapHelpers.js"
 import type { Place } from "./filterHelpers.js"
 import type { Population } from "./livingPlanetDataHelpers.js"
 
 const REGION_LOWER_QUANTILE = 0.02
 const REGION_UPPER_QUANTILE = 0.98
+
+export function zoomTransformForPlace(
+    fittedLayout: WorldMapLayout,
+    place: Place,
+    populations: readonly Population[],
+    maxScale: number
+): WorldMapZoomTransform {
+    const countryFeature =
+        place.kind === "country" ? findCountryFeature(place.name) : undefined
+    if (countryFeature)
+        return zoomTransformForCountry(fittedLayout, countryFeature, maxScale)
+    return zoomTransformForGeoBounds(
+        fittedLayout,
+        findPlaceGeoBounds(place, populations),
+        maxScale
+    )
+}
 
 export function findPlaceGeoBounds(
     place: Place,

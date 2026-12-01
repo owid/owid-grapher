@@ -108,6 +108,10 @@ export function describeEmptyResult(filters: Filters): string {
     return `${description}.`
 }
 
+export function normalizeSearchText(text: string): string {
+    return text.trim().toLowerCase().replace(/\s+/g, " ")
+}
+
 function matchesText(
     species: Pick<Species, "commonName">,
     text: string
