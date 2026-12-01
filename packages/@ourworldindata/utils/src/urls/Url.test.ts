@@ -90,9 +90,8 @@ describe(Url, () => {
             Url.fromURL("https://ourworldindata.org/explorers/").isExplorer
         ).toBe(false)
         expect(
-            Url.fromURL(
-                "https://ourworldindata.org/explorers/water-and-sanitation"
-            ).isExplorer
+            Url.fromURL("https://ourworldindata.org/explorers/poverty-explorer")
+                .isExplorer
         ).toBe(true)
         expect(
             Url.fromURL("https://ourworldindata.org/explorers/12-co2")
