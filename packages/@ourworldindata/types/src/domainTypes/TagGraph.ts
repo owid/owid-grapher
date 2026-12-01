@@ -1,3 +1,16 @@
+export const TagGraphTableName = "tag_graph"
+
+export const TagGraphRootName = "tag-graph-root" as const
+
+export type DbInsertTagGraphNode = {
+    parentId: number
+    childId: number
+    weight?: number
+    updatedAt?: string
+}
+
+export type DbPlainTagGraphNode = Required<DbInsertTagGraphNode>
+
 export interface TagGraphTag {
     id: number
     name: string
