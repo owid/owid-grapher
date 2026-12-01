@@ -8,46 +8,51 @@ import {
 
 import type { WorldMapZoom } from "./useWorldMapZoom.js"
 
-export function WorldMapZoomControls({
+export function WorldMapZoomButtons({
     zoom,
 }: {
     zoom: WorldMapZoom
 }): React.ReactElement {
     return (
-        <>
-            <div className="world-map-zoom-controls__zoom">
-                <button
-                    type="button"
-                    aria-label="Zoom in"
-                    className="world-map-zoom-controls__button"
-                    disabled={zoom.isAtMaxZoom}
-                    onClick={zoom.zoomIn}
-                >
-                    <FontAwesomeIcon icon={faPlus} />
-                </button>
-                <span className="world-map-zoom-controls__divider" />
-                <button
-                    type="button"
-                    aria-label="Zoom out"
-                    className="world-map-zoom-controls__button"
-                    disabled={zoom.isAtMinZoom}
-                    onClick={zoom.zoomOut}
-                >
-                    <FontAwesomeIcon icon={faMinus} />
-                </button>
-            </div>
-            {!zoom.isAtMinZoom && (
-                <button
-                    type="button"
-                    className="world-map-zoom-controls__reset"
-                    onClick={zoom.reset}
-                >
-                    <span className="world-map-zoom-controls__reset-icon">
-                        <FontAwesomeIcon icon={faRotateLeft} />
-                    </span>
-                    Reset
-                </button>
-            )}
-        </>
+        <div className="world-map-zoom-controls__zoom">
+            <button
+                type="button"
+                aria-label="Zoom in"
+                className="world-map-zoom-controls__button"
+                disabled={zoom.isAtMaxZoom}
+                onClick={zoom.zoomIn}
+            >
+                <FontAwesomeIcon icon={faPlus} />
+            </button>
+            <span className="world-map-zoom-controls__divider" />
+            <button
+                type="button"
+                aria-label="Zoom out"
+                className="world-map-zoom-controls__button"
+                disabled={zoom.isAtMinZoom}
+                onClick={zoom.zoomOut}
+            >
+                <FontAwesomeIcon icon={faMinus} />
+            </button>
+        </div>
+    )
+}
+
+export function WorldMapResetButton({
+    onClick,
+}: {
+    onClick: () => void
+}): React.ReactElement {
+    return (
+        <button
+            type="button"
+            className="world-map-zoom-controls__reset"
+            onClick={onClick}
+        >
+            <span className="world-map-zoom-controls__reset-icon">
+                <FontAwesomeIcon icon={faRotateLeft} />
+            </span>
+            Reset
+        </button>
     )
 }

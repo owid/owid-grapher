@@ -13,7 +13,10 @@ import {
     type GeoBounds,
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
-import { WorldMapZoomControls } from "../../../../components/WorldMap/WorldMapZoomControls.js"
+import {
+    WorldMapResetButton,
+    WorldMapZoomButtons,
+} from "../../../../components/WorldMap/WorldMapZoomControls.js"
 import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
 
 import { WORLD_MAP_DEMO_CITIES } from "../core/constants.js"
@@ -115,7 +118,10 @@ function InteractiveWorldMapWithCities({ width }: { width: number }) {
                         )
                     })}
                 </svg>
-                <WorldMapZoomControls zoom={zoom} />
+                <WorldMapZoomButtons zoom={zoom} />
+                {!zoom.isAtMinZoom && (
+                    <WorldMapResetButton onClick={zoom.reset} />
+                )}
             </div>
         </>
     )
