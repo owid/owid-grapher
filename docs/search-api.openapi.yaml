@@ -212,9 +212,9 @@ paths:
                         publishedAt: "2016-05-03T21:44:14.000Z"
                         updatedAt: "2025-12-20T15:23:24.000Z"
                         url: "https://ourworldindata.org/grapher/gdp-per-capita-worldbank"
-                    nbHits: 360
+                    nbHits: 84
                     page: 0
-                    nbPages: 18
+                    nbPages: 5
                     hitsPerPage: 20
 
                 pageSearch:
@@ -237,7 +237,7 @@ paths:
                         authors:
                           - "Hannah Ritchie"
                         url: "https://ourworldindata.org/climate-change-support"
-                    nbHits: 104
+                    nbHits: 29
                     offset: 0
                     length: 20
                 topicSearch:
@@ -260,7 +260,7 @@ paths:
                           - "Max Roser"
                           - "Bertha Rohenkohl"
                         url: "https://ourworldindata.org/economic-growth"
-                    nbHits: 40
+                    nbHits: 15
                     offset: 0
                     length: 20
 
@@ -348,7 +348,7 @@ components:
             each warning names them, and says which parameters or types they
             belong to. `utm_*` tracking tags never produce a warning.
           example:
-            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
+            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage, engine. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
 
     ChartResult:
       type: object
@@ -473,10 +473,11 @@ components:
         nbHits:
           type: integer
           description: |
-            With a query, the number of relevant results, at most 100: results
-            scoring far below the best one are dropped, so this is not a count
-            of every record that mentions the query. Without a query, the
-            number of results. With `engine=algolia`, Algolia's count of
+            With a query, the number of relevant results (at most 40 for
+            `type=pages`): results scoring far below the best one are dropped,
+            so this is not a count of every record that mentions the query.
+            Without a query, the number of results; `offset` goes no further
+            than the 1,000th. With `engine=algolia`, Algolia's count of
             matching records (see also `closestMatches`).
           example: 42
         offset:
@@ -507,7 +508,7 @@ components:
             each warning names them, and says which parameters or types they
             belong to. `utm_*` tracking tags never produce a warning.
           example:
-            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
+            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage, engine. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
 
     PageResult:
       type: object
