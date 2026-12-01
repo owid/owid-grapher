@@ -145,9 +145,12 @@ function Intro({ shares }: { shares: TrendShares }): React.ReactElement {
 function FooterNote(): React.ReactElement {
     return (
         <>
-            (TODO) A population counts as declining or increasing if it changed
-            by more than 1% a year on average, and as little change otherwise.
-            Species descriptions are adapted from Wikipedia (
+            (TODO) Change/yr is the average change per year, calculated the same
+            way as in the Living Planet Report: from the first to the last count
+            for short series, and along a smoothed trend for longer ones. A
+            population counts as declining or increasing if it changed by more
+            than 1% a year, and as little change otherwise. Species descriptions
+            are adapted from Wikipedia (
             <a
                 href="https://creativecommons.org/licenses/by-sa/4.0/"
                 target="_blank"
