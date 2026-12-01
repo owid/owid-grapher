@@ -240,7 +240,11 @@ export function useWorldMapZoom(
         const previousFittedLayout = previousFittedLayoutRef.current
         previousFittedLayoutRef.current = fittedLayout
         if (!container || !previousFittedLayout) return
-        if (previousFittedLayout.width === width) return
+        if (
+            previousFittedLayout.width === width &&
+            previousFittedLayout.height === height
+        )
+            return
         const current = zoomTransform(container)
         const rescaled = rescaleZoomTransform(
             { scale: current.k, x: current.x, y: current.y },
