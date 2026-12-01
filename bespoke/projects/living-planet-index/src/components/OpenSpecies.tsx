@@ -47,6 +47,7 @@ export function OpenSpecies({
     onClose,
     onShowMorePopulations,
     openPopulationIndex,
+    mapHoveredPopulationIndex,
     onPopulationClick,
 }: {
     row: SpeciesRow
@@ -63,6 +64,7 @@ export function OpenSpecies({
     onClose: () => void
     onShowMorePopulations: () => void
     openPopulationIndex: number | null
+    mapHoveredPopulationIndex: number | null
     onPopulationClick: (populationIndex: number) => void
 }): React.ReactElement {
     return (
@@ -71,6 +73,7 @@ export function OpenSpecies({
                 "open-species--stuck": isStuck,
             })}
             aria-rowindex={rowIndex}
+            data-species-index={row.speciesIndex}
         >
             <td
                 colSpan={4}
@@ -157,6 +160,9 @@ export function OpenSpecies({
                                     citations={citations}
                                     tableWidthPx={widthPx}
                                     openPopulationIndex={openPopulationIndex}
+                                    mapHoveredPopulationIndex={
+                                        mapHoveredPopulationIndex
+                                    }
                                     onShowMore={onShowMorePopulations}
                                     onPopulationClick={onPopulationClick}
                                 />

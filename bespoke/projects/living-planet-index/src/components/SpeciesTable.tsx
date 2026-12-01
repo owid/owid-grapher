@@ -1,4 +1,10 @@
-import { useCallback, useState } from "react"
+import {
+    useCallback,
+    useEffectEvent,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from "react"
 import { flushSync } from "react-dom"
 import { useParentSize } from "@visx/responsive"
 import {
@@ -31,7 +37,9 @@ import {
     type SpeciesRow,
     type TableSort,
 } from "../core/speciesTableHelpers.js"
+import type { HoveredRow } from "../core/hoveredRowHelpers.js"
 import {
+    getOpenSpeciesScrollTopPx,
     getRowOffsetPx,
     getRowWindow,
     getTableHeightPx,
@@ -46,6 +54,8 @@ import {
     getDetailChartWidthPx,
     getOpenSpeciesPopulationsHeightPx,
     getSpeciesYearAxis,
+    POPULATION_HEADER_HEIGHT_PX,
+    POPULATION_ROW_HEIGHT_PX,
     selectPopulationRows,
     type PopulationPaging,
     type PopulationRowSelection,
@@ -83,6 +93,9 @@ export function SpeciesTable({
     isShownByPopulationIndex,
     sortedPopulationIndexesBySpecies,
     populationPaging,
+    openSpeciesScrollRequestCount,
+    mapHoveredPopulationIndex,
+    onRowHover,
     onSortColumnSelect,
     onSpeciesOpen,
     onSpeciesClose,
@@ -104,6 +117,9 @@ export function SpeciesTable({
     isShownByPopulationIndex: readonly boolean[]
     sortedPopulationIndexesBySpecies: readonly (readonly number[])[]
     populationPaging: ReadonlyMap<number, PopulationPaging>
+    openSpeciesScrollRequestCount: number
+    mapHoveredPopulationIndex: number | null
+    onRowHover: (hoveredRow: HoveredRow | null) => void
     onSortColumnSelect: (column: SortColumn) => void
     onSpeciesOpen: (speciesIndex: number) => void
     onSpeciesClose: () => void
@@ -179,6 +195,32 @@ export function SpeciesTable({
         model,
         overscanRowCount: OVERSCAN_ROW_COUNT,
     })
+    const handledScrollRequestRef = useRef(0)
+    const scrollToOpenSpecies = useEffectEvent((request: number): void => {
+        const scrollBox = scrollBoxRef.current
+        if (request === handledScrollRequestRef.current) return
+        if (!scrollBox) return
+        handledScrollRequestRef.current = request
+        const { openItem } = model
+        if (!openItem || !openPopulationRows) return
+        const openPopulationPosition = openPopulationRows.rowPopulationIndexes
+            .slice(0, openPopulationRows.shownCount)
+            .indexOf(openSpecies?.populationIndex ?? -1)
+        const nextScrollTopPx = getOpenSpeciesScrollTopPx({
+            openItemTopPx: getRowOffsetPx(model, openItem.index),
+            openPopulationSpanPx: getOpenPopulationSpanPx(
+                openPopulationPosition,
+                openDetailHeightPx
+            ),
+            viewportHeightPx: viewportHeightPx - HEADER_HEIGHT_PX,
+            pinnedHeightPx: ROW_HEIGHT_PX + POPULATION_HEADER_HEIGHT_PX,
+        })
+        scrollBox.scrollTop = nextScrollTopPx
+    })
+    useLayoutEffect(() => {
+        if (viewportHeightPx <= 0) return
+        scrollToOpenSpecies(openSpeciesScrollRequestCount)
+    }, [openSpeciesScrollRequestCount, viewportHeightPx])
     const isOpenItemStuck = isOpenBlockScrolledUnderPinnedRow({
         scrollTopPx,
         model,
@@ -215,7 +257,13 @@ export function SpeciesTable({
         <div
             ref={setScrollBoxRef}
             className="species-table"
-            onScroll={(event) => setScrollTopPx(event.currentTarget.scrollTop)}
+            onScroll={(event) => {
+                const { scrollTop } = event.currentTarget
+                // Renders the new row window before the browser paints the scroll
+                flushSync(() => setScrollTopPx(scrollTop))
+            }}
+            onPointerOver={(event) => onRowHover(findHoveredRow(event.target))}
+            onPointerLeave={() => onRowHover(null)}
         >
             <table
                 className="species-table__table"
@@ -309,6 +357,9 @@ export function SpeciesTable({
                                     openPopulationIndex={
                                         openSpecies?.populationIndex ?? null
                                     }
+                                    mapHoveredPopulationIndex={
+                                        mapHoveredPopulationIndex
+                                    }
                                     onClose={onSpeciesClose}
                                     onPopulationClick={(populationIndex) =>
                                         populationIndex ===
@@ -379,6 +430,24 @@ function getOpenDetailHeightPx({
             widthPx: getDetailChartWidthPx(tableWidthPx),
         })
     )
+}
+
+function getOpenPopulationSpanPx(
+    openPopulationPosition: number,
+    detailHeightPx: number
+): { topPx: number; bottomPx: number } | null {
+    if (openPopulationPosition === -1) return null
+    const topPx =
+        ROW_HEIGHT_PX +
+        OPEN_SPECIES_BLOCK_HEIGHT_PX +
+        getOpenSpeciesPopulationsHeightPx({
+            shownRowCount: openPopulationPosition,
+            hasMoreRows: false,
+        })
+    return {
+        topPx,
+        bottomPx: topPx + POPULATION_ROW_HEIGHT_PX + detailHeightPx,
+    }
 }
 
 function getOpenItemHeightPx(
@@ -526,6 +595,7 @@ function SpeciesTableRow({
         <tr
             className="species-table__row"
             aria-rowindex={rowIndex}
+            data-species-index={row.speciesIndex}
             onClick={onOpen}
         >
             <th scope="row" className="species-table__name-cell">
@@ -555,4 +625,17 @@ function SpeciesTableRow({
             </td>
         </tr>
     )
+}
+
+function findHoveredRow(target: EventTarget): HoveredRow | null {
+    if (!(target instanceof Element)) return null
+    const speciesRow = target.closest<HTMLElement>("[data-species-index]")
+    if (!speciesRow) return null
+    const speciesIndex = Number(speciesRow.dataset.speciesIndex)
+    const populationRow = target.closest<HTMLElement>("[data-population-index]")
+    if (!populationRow) return { speciesIndex, populationIndex: null }
+    return {
+        speciesIndex,
+        populationIndex: Number(populationRow.dataset.populationIndex),
+    }
 }

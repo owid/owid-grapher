@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
+    getOpenSpeciesScrollTopPx,
     getRowOffsetPx,
     getRowWindow,
     getTableHeightPx,
@@ -153,5 +154,43 @@ describe(isOpenBlockScrolledUnderPinnedRow, () => {
         expect(isStuckAt(669)).toBe(false)
         expect(isStuckAt(670)).toBe(true)
         expect(isStuckAt(900)).toBe(true)
+    })
+})
+
+describe(getOpenSpeciesScrollTopPx, () => {
+    const base = {
+        openItemTopPx: 500,
+        viewportHeightPx: 300,
+        pinnedHeightPx: 80,
+    }
+
+    it("scrolls to the species when its open population fits in the viewport", () => {
+        expect(
+            getOpenSpeciesScrollTopPx({
+                ...base,
+                openPopulationSpanPx: { topPx: 200, bottomPx: 300 },
+            })
+        ).toBe(500)
+        expect(
+            getOpenSpeciesScrollTopPx({
+                ...base,
+                openPopulationSpanPx: { topPx: 200, bottomPx: 301 },
+            })
+        ).toBe(620)
+    })
+
+    it("scrolls the open population under the pinned rows when its bottom is past the viewport", () => {
+        expect(
+            getOpenSpeciesScrollTopPx({
+                ...base,
+                openPopulationSpanPx: { topPx: 250, bottomPx: 420 },
+            })
+        ).toBe(670)
+    })
+
+    it("scrolls to the species without an open population", () => {
+        expect(
+            getOpenSpeciesScrollTopPx({ ...base, openPopulationSpanPx: null })
+        ).toBe(500)
     })
 })

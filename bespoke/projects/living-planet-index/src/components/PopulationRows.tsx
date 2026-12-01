@@ -33,6 +33,7 @@ export function PopulationRows({
     citations,
     tableWidthPx,
     openPopulationIndex,
+    mapHoveredPopulationIndex,
     onShowMore,
     onPopulationClick,
 }: {
@@ -44,6 +45,7 @@ export function PopulationRows({
     citations: string[] | undefined
     tableWidthPx: number
     openPopulationIndex: number | null
+    mapHoveredPopulationIndex: number | null
     onShowMore: () => void
     onPopulationClick: (populationIndex: number) => void
 }): React.ReactElement {
@@ -102,10 +104,15 @@ export function PopulationRows({
                         <Fragment key={population.id}>
                             <PopulationRow
                                 population={population}
+                                populationIndex={populationIndex}
                                 values={values?.[populationIndex]}
                                 axis={axis}
                                 shadedDecadeSpans={shadedDecadeSpans}
                                 isOpen={isOpen}
+                                isMapHovered={
+                                    populationIndex ===
+                                    mapHoveredPopulationIndex
+                                }
                                 onClick={() =>
                                     onPopulationClick(populationIndex)
                                 }
@@ -153,24 +160,30 @@ export function PopulationRows({
 
 function PopulationRow({
     population,
+    populationIndex,
     values,
     axis,
     shadedDecadeSpans,
     isOpen,
+    isMapHovered,
     onClick,
 }: {
     population: Population
+    populationIndex: number
     values: ValuesByYearOffset | undefined
     axis: YearAxis
     shadedDecadeSpans: readonly DecadeSpan[]
     isOpen: boolean
+    isMapHovered: boolean
     onClick: () => void
 }): React.ReactElement {
     return (
         <tr
             className={cx("population-rows__row", {
                 "population-rows__row--open": isOpen,
+                "population-rows__row--map-hovered": isMapHovered,
             })}
+            data-population-index={populationIndex}
             onClick={onClick}
         >
             <th scope="row" className="population-rows__cell">

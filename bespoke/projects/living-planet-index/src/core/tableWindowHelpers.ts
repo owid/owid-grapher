@@ -55,6 +55,25 @@ export function isOpenBlockScrolledUnderPinnedRow({
     return scrollTopPx >= itemTopPx + blockHeightPx
 }
 
+export function getOpenSpeciesScrollTopPx({
+    openItemTopPx,
+    openPopulationSpanPx,
+    viewportHeightPx,
+    pinnedHeightPx,
+}: {
+    openItemTopPx: number
+    openPopulationSpanPx: { topPx: number; bottomPx: number } | null
+    viewportHeightPx: number
+    pinnedHeightPx: number
+}): number {
+    if (
+        !openPopulationSpanPx ||
+        openPopulationSpanPx.bottomPx <= viewportHeightPx
+    )
+        return openItemTopPx
+    return openItemTopPx + openPopulationSpanPx.topPx - pinnedHeightPx
+}
+
 function getRowIndexAtOffset(model: RowHeightModel, offsetPx: number): number {
     const { rowHeightPx, openItem } = model
     if (!openItem) return Math.floor(offsetPx / rowHeightPx)

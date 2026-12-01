@@ -32,6 +32,7 @@ export interface LivingPlanetState {
     searchInput: string
     openSpecies: OpenSpecies | null
     populationPaging: ReadonlyMap<number, PopulationPaging>
+    openSpeciesScrollRequestCount: number
 }
 
 export const INITIAL_LIVING_PLANET_STATE: LivingPlanetState = {
@@ -40,6 +41,7 @@ export const INITIAL_LIVING_PLANET_STATE: LivingPlanetState = {
     searchInput: "",
     openSpecies: null,
     populationPaging: new Map(),
+    openSpeciesScrollRequestCount: 0,
 }
 
 export type LivingPlanetAction =
@@ -54,6 +56,8 @@ export type LivingPlanetAction =
     | { type: "closeSpecies" }
     | { type: "openPopulation"; populationIndex: number }
     | { type: "closePopulation" }
+    | { type: "clickDot"; populationIndex: number | null }
+    | { type: "closeInnermost" }
     | {
           type: "showMorePopulations"
           speciesIndex: number
@@ -71,14 +75,17 @@ export function createLivingPlanetReducer(
         filters: Filters
     ): LivingPlanetState {
         if (areFiltersEqual(state.filters, filters)) return state
+        const openSpecies = reconcileOpenSpecies(
+            state.openSpecies,
+            filters,
+            metadata
+        )
         return {
             ...state,
             filters,
-            openSpecies: reconcileOpenSpecies(
-                state.openSpecies,
-                filters,
-                metadata
-            ),
+            openSpecies,
+            openSpeciesScrollRequestCount:
+                state.openSpeciesScrollRequestCount + (openSpecies ? 1 : 0),
         }
     }
 
@@ -131,18 +138,15 @@ export function createLivingPlanetReducer(
                     },
                 }
             case "closeSpecies":
-                return { ...state, openSpecies: null }
+                return closeSpecies(state)
             case "openPopulation":
                 return openPopulation(state, action.populationIndex, metadata)
-            case "closePopulation": {
-                const { openSpecies } = state
-                if (!openSpecies || openSpecies.populationIndex === null)
-                    return state
-                return {
-                    ...state,
-                    openSpecies: { ...openSpecies, populationIndex: null },
-                }
-            }
+            case "closePopulation":
+                return closePopulation(state)
+            case "clickDot":
+                return clickDot(state, action.populationIndex, metadata)
+            case "closeInnermost":
+                return closeInnermost(state)
             case "showMorePopulations":
                 return {
                     ...state,
@@ -176,11 +180,17 @@ export function createInitialLivingPlanetState(
     metadata: LivingPlanetMetadata
 ): LivingPlanetState {
     const { filters, sort, openSpecies } = initialState
+    const reconciledOpenSpecies = reconcileOpenSpecies(
+        openSpecies,
+        filters,
+        metadata
+    )
     return {
         ...INITIAL_LIVING_PLANET_STATE,
         filters,
         sort,
-        openSpecies: reconcileOpenSpecies(openSpecies, filters, metadata),
+        openSpecies: reconciledOpenSpecies,
+        openSpeciesScrollRequestCount: reconciledOpenSpecies ? 1 : 0,
     }
 }
 
@@ -205,10 +215,8 @@ function openPopulation(
     const { openSpecies, filters } = state
     const population = metadata.populations[populationIndex]
     const { speciesIndex } = population
-    if (isPopulationMuted(populationIndex, openSpecies, filters, metadata)) {
-        if (openSpecies === null) return state
-        return { ...state, openSpecies: null }
-    }
+    if (isPopulationMuted(populationIndex, openSpecies, filters, metadata))
+        return closeSpecies(state)
     return {
         ...state,
         openSpecies: {
@@ -217,6 +225,38 @@ function openPopulation(
             openedBy: "reader",
         },
     }
+}
+
+function clickDot(
+    state: LivingPlanetState,
+    populationIndex: number | null,
+    metadata: LivingPlanetMetadata
+): LivingPlanetState {
+    if (populationIndex === null) return closeSpecies(state)
+    if (state.openSpecies?.populationIndex === populationIndex)
+        return closePopulation(state)
+    const next = openPopulation(state, populationIndex, metadata)
+    if (next.openSpecies?.populationIndex !== populationIndex) return next
+    return {
+        ...next,
+        openSpeciesScrollRequestCount: next.openSpeciesScrollRequestCount + 1,
+    }
+}
+
+function closeInnermost(state: LivingPlanetState): LivingPlanetState {
+    if (state.openSpecies?.populationIndex === null) return closeSpecies(state)
+    return closePopulation(state)
+}
+
+function closeSpecies(state: LivingPlanetState): LivingPlanetState {
+    if (state.openSpecies === null) return state
+    return { ...state, openSpecies: null }
+}
+
+function closePopulation(state: LivingPlanetState): LivingPlanetState {
+    const { openSpecies } = state
+    if (!openSpecies || openSpecies.populationIndex === null) return state
+    return { ...state, openSpecies: { ...openSpecies, populationIndex: null } }
 }
 
 function isPopulationMuted(
@@ -244,6 +284,7 @@ function chooseSpeciesSuggestion(
     return {
         ...state,
         searchInput: "",
+        openSpeciesScrollRequestCount: state.openSpeciesScrollRequestCount + 1,
         filters: {
             ...filters,
             text: matchesSpeciesText(chosenSpecies, filters.text)

@@ -1,13 +1,5 @@
 import classNames from "clsx"
-import {
-    useCallback,
-    useEffect,
-    useEffectEvent,
-    useMemo,
-    useRef,
-    useState,
-} from "react"
-import type { Quadtree } from "d3-quadtree"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react"
 
 import { getRelativeMouse, type Point } from "@ourworldindata/utils"
 
@@ -32,20 +24,17 @@ import {
     buildDotQuadtree,
     dropCoveredDots,
     findDotAtPointer,
-    orderDotsByShown,
+    orderDotsByHighlight,
     placeDots,
-    type DotRank,
-    type DrawnDot,
+    type PlacedDot,
 } from "./dotLayerHelpers.js"
-import { PopulationTooltip } from "./PopulationTooltip.js"
+import {
+    HoveredDotTooltip,
+    type HoveredDotTooltipHandle,
+} from "./HoveredDotTooltip.js"
 
 const ZOOM_CONTROLS_SELECTOR =
     ".world-map-zoom-controls__zoom, .world-map-zoom-controls__reset"
-
-type DotTooltipState =
-    | { kind: "none" }
-    | { kind: "hovering"; position: Point }
-    | { kind: "pinned"; populationIndex: number }
 
 export function LivingPlanetMap({
     width,
@@ -56,9 +45,14 @@ export function LivingPlanetMap({
     populations,
     species,
     place,
-    isShownByPopulationIndex,
-    shownDotScale,
+    isHighlightedByPopulationIndex,
+    highlightedDotScale,
+    areHighlightedDotsOpaque,
+    hoveredPopulationIndex,
+    ringedPopulationIndex,
     isInitialState,
+    onDotHover,
+    onDotClick,
     onReset,
 }: {
     width: number
@@ -69,9 +63,14 @@ export function LivingPlanetMap({
     populations: readonly Population[]
     species: readonly Species[]
     place: Place | null
-    isShownByPopulationIndex: readonly boolean[]
-    shownDotScale: number
+    isHighlightedByPopulationIndex: readonly boolean[]
+    highlightedDotScale: number
+    areHighlightedDotsOpaque: boolean
+    hoveredPopulationIndex: number | null
+    ringedPopulationIndex: number | null
     isInitialState: boolean
+    onDotHover: (populationIndex: number | null) => void
+    onDotClick: (populationIndex: number | null) => void
     onReset: () => void
 }): React.ReactElement {
     const dotsInDrawOrder = useMemo(
@@ -81,11 +80,22 @@ export function LivingPlanetMap({
     const drawnDots = useMemo(
         () =>
             dropCoveredDots(
-                orderDotsByShown(dotsInDrawOrder, isShownByPopulationIndex)
+                orderDotsByHighlight(
+                    dotsInDrawOrder,
+                    isHighlightedByPopulationIndex
+                )
             ),
-        [dotsInDrawOrder, isShownByPopulationIndex]
+        [dotsInDrawOrder, isHighlightedByPopulationIndex]
     )
     const dotQuadtree = useMemo(() => buildDotQuadtree(drawnDots), [drawnDots])
+    const hoveredDot = useMemo(() => {
+        const dot = findDotOfPopulation(drawnDots, hoveredPopulationIndex)
+        return dot?.isHighlighted ? dot : null
+    }, [drawnDots, hoveredPopulationIndex])
+    const ringedDot = useMemo(
+        () => findDotOfPopulation(dotsInDrawOrder, ringedPopulationIndex),
+        [dotsInDrawOrder, ringedPopulationIndex]
+    )
 
     const placeKey = place ? `${place.kind}:${place.name}` : null
     const previousPlaceKeyRef = useRef(placeKey)
@@ -102,64 +112,64 @@ export function LivingPlanetMap({
         zoomToPlace()
     }, [placeKey])
 
-    const [tooltipState, setTooltipState] = useState<DotTooltipState>({
-        kind: "none",
-    })
-    const dismissTooltip = useCallback(
-        () => setTooltipState({ kind: "none" }),
-        []
-    )
-    const { ref: pinnedRef, isPinned } = usePinnedTooltip<HTMLDivElement>(
-        tooltipState.kind === "pinned",
-        dismissTooltip
+    const pointerRef = useRef<Point | null>(null)
+    const tooltipRef = useRef<HoveredDotTooltipHandle>(null)
+    const clearHover = useCallback((): void => {
+        pointerRef.current = null
+        onDotHover(null)
+    }, [onDotHover])
+    const { ref: containerRef, isPinned } = usePinnedTooltip<HTMLDivElement>(
+        hoveredPopulationIndex !== null,
+        clearHover
     )
     const setZoomContainer = zoom.containerProps.ref
     const setContainer = useCallback(
         (element: HTMLDivElement | null): void => {
             setZoomContainer(element)
-            pinnedRef.current = element
+            containerRef.current = element
         },
-        [setZoomContainer, pinnedRef]
+        [setZoomContainer, containerRef]
     )
 
-    const shownPopulationIndex = getShownPopulationIndex(
-        tooltipState,
-        dotQuadtree,
-        drawnDots,
-        zoomTransform,
-        shownDotScale
+    const findPopulationIndexAt = useCallback(
+        (pointer: Point): number | null =>
+            findDotAtPointer(
+                dotQuadtree,
+                drawnDots,
+                pointer,
+                zoomTransform,
+                highlightedDotScale
+            )?.populationIndex ?? null,
+        [dotQuadtree, drawnDots, zoomTransform, highlightedDotScale]
     )
-    const isDotHovered =
-        tooltipState.kind === "hovering" && shownPopulationIndex !== undefined
+    useEffect(() => {
+        const pointer = pointerRef.current
+        if (isPinned || !pointer) return
+        onDotHover(findPopulationIndexAt(pointer))
+    }, [isPinned, findPopulationIndexAt, onDotHover])
 
     function onPointerMove(event: React.PointerEvent<HTMLDivElement>): void {
         if (isPinned || event.pointerType === "touch") return
-        if (isInZoomControls(event)) return dismissTooltip()
-        setTooltipState({
-            kind: "hovering",
-            position: getContainerPosition(event),
-        })
+        if (isInZoomControls(event)) return clearHover()
+        const pointer = getContainerPosition(event)
+        pointerRef.current = pointer
+        tooltipRef.current?.followPointer(pointer)
+        onDotHover(findPopulationIndexAt(pointer))
     }
 
     function onPointerLeave(): void {
         if (isPinned) return
-        dismissTooltip()
+        clearHover()
     }
 
-    function onTap(event: React.MouseEvent<HTMLDivElement>): void {
-        if (!isPinned || isInZoomControls(event)) return
-        const dot = findDotAtPointer(
-            dotQuadtree,
-            drawnDots,
-            getContainerPosition(event),
-            zoomTransform,
-            shownDotScale
-        )
-        setTooltipState(
-            dot
-                ? { kind: "pinned", populationIndex: dot.populationIndex }
-                : { kind: "none" }
-        )
+    function onClick(event: React.MouseEvent<HTMLDivElement>): void {
+        if (isInZoomControls(event)) return
+        const pointer = getContainerPosition(event)
+        const populationIndex = findPopulationIndexAt(pointer)
+        if (populationIndex !== null)
+            tooltipRef.current?.hideUntilPointerMoves(pointer)
+        if (isPinned) onDotHover(populationIndex)
+        onDotClick(populationIndex)
     }
 
     return (
@@ -168,12 +178,13 @@ export function LivingPlanetMap({
             ref={setContainer}
             className={classNames(
                 "world-map-zoom living-planet-index-map",
-                isDotHovered && "living-planet-index-map--dot-hovered"
+                hoveredPopulationIndex !== null &&
+                    "living-planet-index-map--dot-hovered"
             )}
             style={{ ...zoom.containerProps.style, width, height }}
             onPointerMove={onPointerMove}
             onPointerLeave={onPointerLeave}
-            onClick={onTap}
+            onClick={onClick}
         >
             <WorldMap
                 layout={zoom.layout}
@@ -183,50 +194,34 @@ export function LivingPlanetMap({
                 width={width}
                 height={height}
                 drawnDots={drawnDots}
-                shownDotScale={shownDotScale}
+                highlightedDotScale={highlightedDotScale}
+                areHighlightedDotsOpaque={areHighlightedDotsOpaque}
+                hoveredDot={hoveredDot}
+                ringedDot={ringedDot}
                 zoomTransform={zoomTransform}
             />
             <WorldMapZoomButtons zoom={zoom} />
             {(!isInitialState || !zoom.isAtMinZoom) && (
                 <WorldMapResetButton onClick={onReset} />
             )}
-            {shownPopulationIndex !== undefined && (
-                <PopulationTooltip
-                    population={populations[shownPopulationIndex]}
-                    species={
-                        species[populations[shownPopulationIndex].speciesIndex]
-                    }
-                    placement={
-                        tooltipState.kind === "hovering"
-                            ? {
-                                  kind: "hovering",
-                                  position: tooltipState.position,
-                              }
-                            : { kind: "pinned" }
-                    }
-                    containerBounds={{ width, height }}
-                />
-            )}
+            <HoveredDotTooltip
+                ref={tooltipRef}
+                populationIndex={hoveredPopulationIndex}
+                populations={populations}
+                species={species}
+                isPinned={isPinned}
+                containerBounds={{ width, height }}
+            />
         </div>
     )
 }
 
-function getShownPopulationIndex(
-    tooltipState: DotTooltipState,
-    dotQuadtree: Quadtree<DotRank>,
-    drawnDots: readonly DrawnDot[],
-    zoomTransform: WorldMapZoomTransform,
-    shownDotScale: number
-): number | undefined {
-    if (tooltipState.kind === "pinned") return tooltipState.populationIndex
-    if (tooltipState.kind !== "hovering") return undefined
-    return findDotAtPointer(
-        dotQuadtree,
-        drawnDots,
-        tooltipState.position,
-        zoomTransform,
-        shownDotScale
-    )?.populationIndex
+function findDotOfPopulation<Dot extends PlacedDot>(
+    dots: readonly Dot[],
+    populationIndex: number | null
+): Dot | null {
+    if (populationIndex === null) return null
+    return dots.find((dot) => dot.populationIndex === populationIndex) ?? null
 }
 
 function isInZoomControls(event: React.SyntheticEvent): boolean {

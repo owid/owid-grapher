@@ -7,8 +7,9 @@ import type {
     WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import { MAP_TREND_COLORS } from "../core/constants.js"
-import type { Filters } from "../core/filterHelpers.js"
+import type { HoveredRow } from "../core/hoveredRowHelpers.js"
 import type { Population } from "../core/livingPlanetDataHelpers.js"
+import type { OpenSpecies } from "../core/livingPlanetReducer.js"
 import { getTrendClass, type TrendClass } from "../core/populationHelpers.js"
 
 const DOT_RADIUS_PX = 1.5
@@ -19,9 +20,7 @@ const NEAREST_DOT_MAX_DISTANCE_PX = 8
 const DOT_OUTLINE_WIDTH_PX = 0.29
 const FADED_DOT_COLOR_SHARE = 0.3
 export const FADED_DOT_SCALE = 0.7
-const PICKED_DOT_SCALE = 1.6
-const PICKED_DOT_FULL_UP_TO = 100
-const PICKED_DOT_NONE_FROM = 500
+const HIGHLIGHTED_DOT_SCALE = 1.6
 
 /** Index into the drawn dots, which are in draw order */
 export type DotRank = number
@@ -34,7 +33,7 @@ export interface PlacedDot {
 }
 
 export interface DrawnDot extends PlacedDot {
-    isShown: boolean
+    isHighlighted: boolean
 }
 
 export const DOT_FILL_COLORS: Record<TrendClass, string> = {
@@ -70,14 +69,37 @@ export function getDotOutlineRadiusPx(
     return getDotCoreRadiusPx(zoomScale, dotScale) + DOT_OUTLINE_WIDTH_PX
 }
 
-export function getShownDotScale(filters: Filters, shownCount: number): number {
-    if (!filters.text && !filters.place) return 1
-    if (shownCount <= PICKED_DOT_FULL_UP_TO) return PICKED_DOT_SCALE
-    if (shownCount >= PICKED_DOT_NONE_FROM) return 1
-    const rampShare =
-        (shownCount - PICKED_DOT_FULL_UP_TO) /
-        (PICKED_DOT_NONE_FROM - PICKED_DOT_FULL_UP_TO)
-    return PICKED_DOT_SCALE - rampShare * (PICKED_DOT_SCALE - 1)
+export function getHighlightedDotScale(isSubsetHighlighted: boolean): number {
+    if (isSubsetHighlighted) return HIGHLIGHTED_DOT_SCALE
+    return 1
+}
+
+export function selectHighlightedPopulationMask({
+    populations,
+    isShownByPopulationIndex,
+    highlightedSpeciesIndex,
+}: {
+    populations: readonly Pick<Population, "speciesIndex">[]
+    isShownByPopulationIndex: readonly boolean[]
+    highlightedSpeciesIndex: number | null
+}): readonly boolean[] {
+    if (highlightedSpeciesIndex === null) return isShownByPopulationIndex
+    return populations.map(
+        (population, index) =>
+            isShownByPopulationIndex[index] &&
+            population.speciesIndex === highlightedSpeciesIndex
+    )
+}
+
+export function selectRingedPopulationIndex(
+    hoveredRow: HoveredRow | null,
+    openSpecies: OpenSpecies | null
+): number | null {
+    if (hoveredRow && hoveredRow.populationIndex !== null)
+        return hoveredRow.populationIndex
+    if (hoveredRow && hoveredRow.speciesIndex !== openSpecies?.speciesIndex)
+        return null
+    return openSpecies?.populationIndex ?? null
 }
 
 export function orderPopulationsForDrawing(
@@ -104,42 +126,48 @@ export function placeDots(
     })
 }
 
-export function orderDotsByShown(
+export function orderDotsByHighlight(
     dotsInDrawOrder: readonly PlacedDot[],
-    isShownByPopulationIndex: readonly boolean[]
+    isHighlightedByPopulationIndex: readonly boolean[]
 ): DrawnDot[] {
     const fadedDots: DrawnDot[] = []
-    const shownDots: DrawnDot[] = []
+    const highlightedDots: DrawnDot[] = []
     for (const dot of dotsInDrawOrder) {
-        const isShown = isShownByPopulationIndex[dot.populationIndex]
-        if (isShown) shownDots.push({ ...dot, isShown })
-        else fadedDots.push({ ...dot, isShown })
+        const isHighlighted =
+            isHighlightedByPopulationIndex[dot.populationIndex]
+        if (isHighlighted) highlightedDots.push({ ...dot, isHighlighted })
+        else fadedDots.push({ ...dot, isHighlighted })
     }
-    return [...fadedDots, ...shownDots]
+    return [...fadedDots, ...highlightedDots]
 }
 
 export function dropCoveredDots<T extends PlacedDot>(dots: readonly T[]): T[] {
-    const lastRankByPosition = new Map<string, number>()
+    const lastRankByYByX = new Map<number, Map<number, number>>()
     dots.forEach((dot, rank) => {
-        lastRankByPosition.set(`${dot.fittedX},${dot.fittedY}`, rank)
+        let lastRankByY = lastRankByYByX.get(dot.fittedX)
+        if (!lastRankByY) {
+            lastRankByY = new Map()
+            lastRankByYByX.set(dot.fittedX, lastRankByY)
+        }
+        lastRankByY.set(dot.fittedY, rank)
     })
     return dots.filter(
         (dot, rank) =>
-            lastRankByPosition.get(`${dot.fittedX},${dot.fittedY}`) === rank
+            lastRankByYByX.get(dot.fittedX)?.get(dot.fittedY) === rank
     )
 }
 
 export function buildDotQuadtree(
     drawnDots: readonly DrawnDot[]
 ): Quadtree<DotRank> {
-    const shownRanks: DotRank[] = []
+    const highlightedRanks: DotRank[] = []
     drawnDots.forEach((dot, rank) => {
-        if (dot.isShown) shownRanks.push(rank)
+        if (dot.isHighlighted) highlightedRanks.push(rank)
     })
     return quadtree<DotRank>()
         .x((rank) => drawnDots[rank].fittedX)
         .y((rank) => drawnDots[rank].fittedY)
-        .addAll(shownRanks)
+        .addAll(highlightedRanks)
 }
 
 export function findDotAtPointer(
@@ -147,12 +175,12 @@ export function findDotAtPointer(
     drawnDots: readonly DrawnDot[],
     pointer: { x: number; y: number },
     zoomTransform: WorldMapZoomTransform,
-    shownDotScale: number
+    highlightedDotScale: number
 ): DrawnDot | undefined {
     const { scale, x, y } = zoomTransform
     const fittedX = (pointer.x - x) / scale
     const fittedY = (pointer.y - y) / scale
-    const hitRadius = getDotOutlineRadiusPx(scale, shownDotScale) / scale
+    const hitRadius = getDotOutlineRadiusPx(scale, highlightedDotScale) / scale
 
     let topRank = -1
     dotQuadtree.visit((node, x0, y0, x1, y1) => {

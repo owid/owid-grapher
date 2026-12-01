@@ -97,6 +97,13 @@
         background-size: calc(100% - 11px) 1px;
     }
 
+    .population-rows__row:not(.population-rows__row--open):hover
+        .population-rows__cell,
+    .population-rows__row--map-hovered:not(.population-rows__row--open)
+        .population-rows__cell {
+        background-color: $gray-5;
+    }
+
     .population-rows__row:has(+ .population-rows__row--open)
         .population-rows__cell {
         background-image: none;

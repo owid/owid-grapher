@@ -273,6 +273,7 @@ describe("the open species", () => {
             )
         ).toEqual({
             ...state,
+            openSpeciesScrollRequestCount: 1,
             filters: { text: "", place: UNITED_STATES, group: null },
             openSpecies: {
                 speciesIndex: BALD_EAGLE,
@@ -391,6 +392,113 @@ describe("the open species", () => {
             populationIndex: null,
             openedBy: "reader",
         })
+    })
+})
+
+describe("clicking a dot", () => {
+    it("opens the population and its species and requests a scroll", () => {
+        const state = reduce(INITIAL_LIVING_PLANET_STATE, {
+            type: "clickDot",
+            populationIndex: GOLDEN_EAGLE_IN_US,
+        })
+        expect(state.openSpecies).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: GOLDEN_EAGLE_IN_US,
+            openedBy: "reader",
+        })
+        expect(state.openSpeciesScrollRequestCount).toBe(1)
+    })
+
+    it("closes only the population when it is the open one", () => {
+        const [opened, closed] = runActions([
+            { type: "clickDot", populationIndex: GOLDEN_EAGLE_IN_US },
+            { type: "clickDot", populationIndex: GOLDEN_EAGLE_IN_US },
+        ])
+        expect(closed.openSpecies).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: null,
+            openedBy: "reader",
+        })
+        expect(closed.openSpeciesScrollRequestCount).toBe(
+            opened.openSpeciesScrollRequestCount
+        )
+    })
+
+    it("closes the species on empty map", () => {
+        const [, closed] = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            { type: "clickDot", populationIndex: null },
+        ])
+        expect(closed.openSpecies).toBeNull()
+    })
+
+    it("closes the species on a faded population", () => {
+        const [, closed] = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            { type: "clickDot", populationIndex: RED_FOX_IN_ITALY },
+        ])
+        expect(closed.openSpecies).toBeNull()
+        expect(closed.openSpeciesScrollRequestCount).toBe(0)
+    })
+})
+
+describe("closing the innermost", () => {
+    it("closes the population first, then the species, then does nothing", () => {
+        const [, population, species, none] = runActions([
+            { type: "clickDot", populationIndex: GOLDEN_EAGLE_IN_US },
+            { type: "closeInnermost" },
+            { type: "closeInnermost" },
+            { type: "closeInnermost" },
+        ])
+        expect(population.openSpecies).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: null,
+            openedBy: "reader",
+        })
+        expect(species.openSpecies).toBeNull()
+        expect(none).toBe(species)
+    })
+})
+
+describe("the open species scroll request", () => {
+    it("grows when a filter change keeps the species open", () => {
+        const [opened, filtered] = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            { type: "setPlaceFilter", place: ITALY },
+        ])
+        expect(opened.openSpeciesScrollRequestCount).toBe(0)
+        expect(filtered.openSpeciesScrollRequestCount).toBe(1)
+    })
+
+    it("does not grow when a filter change closes the species", () => {
+        const [, filtered] = runActions([
+            { type: "openSpecies", speciesIndex: BALD_EAGLE },
+            { type: "setPlaceFilter", place: ITALY },
+        ])
+        expect(filtered.openSpecies).toBeNull()
+        expect(filtered.openSpeciesScrollRequestCount).toBe(0)
+    })
+
+    it("does not grow when a species row is clicked", () => {
+        expect(
+            reduce(INITIAL_LIVING_PLANET_STATE, {
+                type: "openSpecies",
+                speciesIndex: GOLDEN_EAGLE,
+            }).openSpeciesScrollRequestCount
+        ).toBe(0)
+    })
+
+    it("starts at 1 when the URL opens a species", () => {
+        expect(
+            createInitialLivingPlanetState(
+                {
+                    filters: { text: "fox", place: null, group: null },
+                    sort: DEFAULT_TABLE_SORT,
+                    openSpecies: null,
+                },
+                METADATA
+            ).openSpeciesScrollRequestCount
+        ).toBe(1)
     })
 })
 
