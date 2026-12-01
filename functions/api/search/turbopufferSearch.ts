@@ -1,0 +1,388 @@
+import { FilterType, OwidGdocType, TagGraphRoot } from "@ourworldindata/types"
+import {
+    chartFilters,
+    countTurbopuffer,
+    getFilterNamesOfType,
+    getPrefixedGdocPath,
+    pageFilters,
+    queryTurbopuffer,
+    rankTopicsOfChartHits,
+    TOPIC_PAGE_TYPES,
+    TOPIC_VOTING_CHART_HITS,
+    TURBOPUFFER_CHARTS_INDEX,
+    TURBOPUFFER_PAGES_INDEX,
+    type TurbopufferIndex,
+    type TurbopufferQuery,
+    type TurbopufferRegion,
+    type TurbopufferResult,
+} from "@ourworldindata/utils"
+import type { Filter, Row } from "@turbopuffer/turbopuffer"
+import {
+    chartHitUrl,
+    EnrichedSearchChartHit,
+    EnrichedSearchPageHit,
+    PAGE_ATTRIBUTES,
+    pageHitUrl,
+    SearchApiResponse,
+    SearchPagesApiResponse,
+    SearchState,
+} from "./searchApi.js"
+import { cachedJson, ROWS_CACHE_SECONDS } from "./searchCache.js"
+
+/**
+ * How a search with a query runs on each index: a text match and a vector
+ * search, reranked by zerank-2 (evaluated in baker/turbopuffer/readme.md)
+ */
+const SEARCH_TUNING = {
+    // The rerank scores most candidates of a broad query within 0.00001 of 1
+    // ("co2 emissions": 72 of 72), so its order there is noise. Popularity
+    // breaks those near-ties without overriding a real score gap: it brings
+    // the order close to Algolia's (its first result in the top 3 for 25 of
+    // the 40 most frequent searches instead of 17), and from 0.01 up it lifts
+    // popular COVID vaccination views into "population".
+    charts: {
+        rerank: true,
+        fuzzy: true,
+        poolSize: 50,
+        rerankPopularityWeight: 0.005,
+    },
+    // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
+    // and the vector half already finds typos
+    pages: { rerank: true, poolSize: 20 },
+} as const satisfies Record<string, Partial<TurbopufferQuery>>
+
+/**
+ * How many results a search with a query ranks at most; the rerank's pool (a
+ * text match and a vector search of `poolSize` each) can make it fewer. The
+ * rerank scores a fixed pool whatever the page, so every page is cut from the
+ * same ranked rows.
+ */
+const MAX_RANKED_RESULTS = 100
+
+/** How deep browsing without a query can page */
+const MAX_BROWSED_RESULTS = 1000
+
+/** Where to query: the request's region, and the cache */
+export interface TurbopufferRequest {
+    apiKey: string
+    region: TurbopufferRegion
+    /** Where the rows of reranked searches are cached (see searchCache.ts) */
+    cache: {
+        origin: string
+        waitUntil: (promise: Promise<unknown>) => void
+    }
+}
+
+const CHART_ATTRIBUTES = [
+    "title",
+    "containerTitle",
+    "slug",
+    "subtitle",
+    "source",
+    "variantName",
+    "type",
+    "queryParams",
+    "availableEntities",
+    "originalAvailableEntities",
+    "availableTabs",
+    "publishedAt",
+    "updatedAt",
+] as const
+
+/** The row's public attributes; the namespaces store missing values as "" or [] */
+function pickAttributes(
+    row: Row,
+    attributes: readonly string[]
+): Record<string, unknown> {
+    const hit: Record<string, unknown> = {}
+    for (const attr of attributes) {
+        const value = row[attr]
+        const isEmpty =
+            value === "" ||
+            value === undefined ||
+            (Array.isArray(value) && value.length === 0)
+        if (!isEmpty) hit[attr] = value
+    }
+    return hit
+}
+
+/**
+ * When a reranked row counts as a match. The vector half always returns its
+ * whole pool, however unrelated, so without a cutoff no search would come
+ * back empty. The rerank model scores most rows near 1 (relevant) or near 0,
+ * but a query whose words the results can't fully answer scores everything
+ * low (an API call with q="gdp france": 0.01–0.03, since charts cover every
+ * country; the site sends "gdp" and a France filter instead), so rows
+ * are cut relative to the best one, and a search matches nothing only when
+ * even its best row scores near zero ("asdfghjk": 0.000).
+ */
+const MIN_TOP_RERANK_SCORE = 0.01
+const MIN_RERANK_SCORE_OF_TOP = 0.1
+
+function relevantRows(rows: Row[]): Row[] {
+    // The best score, not the first row's, since a popularity blend re-sorts the rows
+    const top = Math.max(0, ...rows.map((row) => Number(row.$dist ?? 0)))
+    if (top < MIN_TOP_RERANK_SCORE) return []
+    return rows.filter(
+        (row) => Number(row.$dist ?? 0) >= top * MIN_RERANK_SCORE_OF_TOP
+    )
+}
+
+/**
+ * The ranked rows of a search with a query, cached for a while: its later
+ * pages, and the topic recommendations voted by the same chart search, reuse
+ * them instead of paying for the rerank again
+ */
+async function rankedRows(
+    request: TurbopufferRequest,
+    index: TurbopufferIndex,
+    params: TurbopufferQuery
+): Promise<TurbopufferResult> {
+    const result = await cachedJson(
+        request.cache.origin,
+        JSON.stringify({
+            namespace: index.namespace,
+            region: request.region,
+            params,
+        }),
+        ROWS_CACHE_SECONDS,
+        () => queryTurbopuffer(request.apiKey, index, params, request.region),
+        request.cache.waitUntil
+    )
+    return { ...result, rows: relevantRows(result.rows) }
+}
+
+/** The charts index query for a search state, shared by charts and topic recommendations */
+function chartsQuery(state: SearchState): TurbopufferQuery {
+    const query = state.query.trim() ? state.query : ""
+    return {
+        ...SEARCH_TUNING.charts,
+        query,
+        filters: chartFilters({
+            query,
+            countries: [
+                ...getFilterNamesOfType(state.filters, FilterType.COUNTRY),
+            ],
+            requireAllCountries: state.requireAllCountries,
+            topics: [...getFilterNamesOfType(state.filters, FilterType.TOPIC)],
+        }),
+        limit: MAX_RANKED_RESULTS,
+    }
+}
+
+/** One page of results from rows ranked by a query, or browsed without one */
+async function searchIndex(
+    request: TurbopufferRequest,
+    index: TurbopufferIndex,
+    params: TurbopufferQuery,
+    offset: number,
+    length: number,
+    /** How to count the results when browsing: which rows, and whether by `distinctBy` */
+    count: { filters: Filter[]; distinct: boolean }
+): Promise<{ rows: Row[]; nbHits: number }> {
+    if (params.query) {
+        const result = await rankedRows(request, index, params)
+        return {
+            rows: result.rows.slice(offset, offset + length),
+            // A search with a query has no total beyond the rows it ranks
+            nbHits: result.rows.length,
+        }
+    }
+    const limit = Math.min(offset + length, MAX_BROWSED_RESULTS)
+    const [result, total] = await Promise.all([
+        queryTurbopuffer(
+            request.apiKey,
+            index,
+            { ...params, limit },
+            request.region
+        ),
+        countTurbopuffer(request.apiKey, index, count.filters, request.region, {
+            distinct: count.distinct,
+        }),
+    ])
+    return {
+        rows: result.rows.slice(offset, offset + length),
+        nbHits: total,
+    }
+}
+
+const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
+    rows.map((row): EnrichedSearchChartHit => {
+        const hit = pickAttributes(row, CHART_ATTRIBUTES) as Omit<
+            EnrichedSearchChartHit,
+            "url"
+        >
+        return {
+            ...hit,
+            url: chartHitUrl(hit, baseUrl),
+        }
+    })
+
+/**
+ * Answers a type=charts search: reranked with a query, by popularity without
+ * one, when featured-metric copies of the topic's charts come first
+ */
+export async function searchChartsTurbopuffer(
+    request: TurbopufferRequest,
+    state: SearchState,
+    page: number,
+    hitsPerPage: number,
+    baseUrl: string
+): Promise<SearchApiResponse> {
+    const params = chartsQuery(state)
+    const filters = params.filters ?? []
+    const hasTopics =
+        getFilterNamesOfType(state.filters, FilterType.TOPIC).size > 0
+    const { rows, nbHits } = await searchIndex(
+        request,
+        TURBOPUFFER_CHARTS_INDEX,
+        params,
+        page * hitsPerPage,
+        hitsPerPage,
+        // Browsing counts what it lists, one row per chart. An FM copy shares
+        // its chart's `chart_key`, so the two are one result; but under a topic
+        // the copy can be listed without its chart (FMs are picked per topic,
+        // and the chart needn't carry the tag), so only counting charts would
+        // miss it. Without a topic every chart is listed and a distinct count
+        // would pass turbopuffer's 10,000 groups, so FM copies are left out.
+        hasTopics
+            ? { filters, distinct: true }
+            : { filters: [...filters, ["isFM", "Eq", false]], distinct: false }
+    )
+    return {
+        query: state.query,
+        results: toChartHits(rows, baseUrl),
+        nbHits,
+        page,
+        // Browsing pages no further than the 1000th result
+        nbPages: Math.ceil(Math.min(nbHits, MAX_BROWSED_RESULTS) / hitsPerPage),
+        hitsPerPage,
+    }
+}
+
+interface PageSearchParams {
+    query: string
+    pageTypes: readonly string[]
+    topic?: string
+}
+
+const toPageHits = (rows: Row[], baseUrl: string): EnrichedSearchPageHit[] =>
+    rows.map((row): EnrichedSearchPageHit => {
+        const hit = pickAttributes(row, PAGE_ATTRIBUTES) as Omit<
+            EnrichedSearchPageHit,
+            "url"
+        >
+        return {
+            ...hit,
+            url: pageHitUrl(hit, baseUrl),
+        }
+    })
+
+/** Answers a type=pages search: one hit per page, its best-matching chunk as `content` */
+export async function searchPagesTurbopuffer(
+    request: TurbopufferRequest,
+    search: PageSearchParams,
+    offset: number,
+    length: number,
+    baseUrl: string
+): Promise<SearchPagesApiResponse> {
+    const query = search.query.trim() ? search.query : ""
+    const filters = pageFilters({
+        pageTypes: search.pageTypes,
+        topic: search.topic,
+    })
+    const params: TurbopufferQuery = {
+        ...SEARCH_TUNING.pages,
+        query,
+        filters,
+        limit: MAX_RANKED_RESULTS,
+    }
+    const { rows, nbHits } = await searchIndex(
+        request,
+        TURBOPUFFER_PAGES_INDEX,
+        params,
+        offset,
+        length,
+        // A page is one result however many chunks it has
+        { filters, distinct: true }
+    )
+    return {
+        query: search.query,
+        results: toPageHits(rows, baseUrl),
+        nbHits,
+        offset,
+        length,
+    }
+}
+
+/**
+ * The topic pages to recommend for a search. With a query, the best-ranked
+ * charts vote for their topics (see rankTopicsOfChartHits), reusing the chart
+ * search's own ranked rows. Without a query, or when no chart has a topic
+ * with a page, topic pages are searched by their own text.
+ */
+export async function recommendTopicPagesTurbopuffer(
+    request: TurbopufferRequest,
+    state: SearchState,
+    loadTagGraph: () => Promise<TagGraphRoot>,
+    offset: number,
+    length: number,
+    baseUrl: string
+): Promise<SearchPagesApiResponse> {
+    const [topic] = getFilterNamesOfType(state.filters, FilterType.TOPIC)
+    const searchTopicPages = (): Promise<SearchPagesApiResponse> =>
+        searchPagesTurbopuffer(
+            request,
+            { query: state.query, pageTypes: TOPIC_PAGE_TYPES, topic },
+            offset,
+            length,
+            baseUrl
+        )
+    if (!state.query.trim()) return searchTopicPages()
+
+    const params = chartsQuery(state)
+    const charts = await rankedRows(request, TURBOPUFFER_CHARTS_INDEX, params)
+    if (charts.rows.length === 0) return searchTopicPages()
+    const rankedTopics = rankTopicsOfChartHits(
+        charts.rows
+            .slice(0, TOPIC_VOTING_CHART_HITS)
+            .map((row) => ({ tags: row.tags as string[] | undefined })),
+        await loadTagGraph()
+    )
+    if (rankedTopics.length === 0) return searchTopicPages()
+
+    // Both layouts of topic page bake to the same path
+    const paths = rankedTopics.map((topic) =>
+        getPrefixedGdocPath("", {
+            slug: topic.slug,
+            content: { type: OwidGdocType.TopicPage },
+        })
+    )
+    const pages = await queryTurbopuffer(
+        request.apiKey,
+        TURBOPUFFER_PAGES_INDEX,
+        {
+            query: "",
+            filters: [
+                ...pageFilters({ pageTypes: TOPIC_PAGE_TYPES }),
+                ["path", "In", paths],
+            ],
+            limit: rankedTopics.length,
+        },
+        request.region
+    )
+    const rowBySlug = new Map(pages.rows.map((row) => [row.slug, row]))
+    const orderedRows = rankedTopics.flatMap(
+        (topic) => rowBySlug.get(topic.slug) ?? []
+    )
+    return {
+        query: state.query,
+        results: toPageHits(
+            orderedRows.slice(offset, offset + length),
+            baseUrl
+        ),
+        nbHits: orderedRows.length,
+        offset,
+        length,
+    }
+}
