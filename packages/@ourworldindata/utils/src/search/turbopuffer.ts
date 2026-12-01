@@ -166,7 +166,26 @@ export interface TurbopufferQuery {
     query: string
     /** Filters every row must pass, e.g. from `chartFilters` */
     filters?: Filter[]
+    /** What a row's popularity (0 to 1) adds to its text match score */
+    popularityWeight?: number
     limit?: number
+    /**
+     * The query's synonyms from `synonyms.ts` only widen which rows match,
+     * without adding to their score, so a row matching the query's own words
+     * ranks above one matching a synonym
+     */
+    synonymsMatchOnly?: boolean
+    /** Rows passing `filter` score `weight` more, e.g. the reader's country's profiles */
+    boost?: { filter: Filter; weight: number }
+    /**
+     * How the text match scores a row: BM25 (the default), or 1 when the row
+     * contains every query word (the last as a prefix) and 0 otherwise. Rows
+     * with identical titles can get different BM25 scores, since turbopuffer
+     * keeps BM25 statistics per segment of a namespace, so where the titles
+     * are all alike ("Energy in <country>") only the all-words score lets a
+     * small boost decide between them.
+     */
+    textScore?: "bm25" | "allWords"
     /** Also match the whole query within one typo */
     fuzzy?: boolean
     /** Score the text match's and a vector search's candidates with the rerank model */
@@ -178,10 +197,22 @@ export interface TurbopufferQuery {
      * score, so popularity breaks near-ties between relevant results
      */
     rerankPopularityWeight?: number
+    /**
+     * Text attributes to locate the query's words in, matched as the text
+     * match matches them (the last word as a prefix). Each row gets an
+     * `<attribute>_highlight` with the attribute's text and the matched ranges.
+     */
+    highlight?: readonly string[]
 }
 
-/** What a row's popularity (0 to 1) adds to its text match score */
-const POPULARITY_WEIGHT = 2
+/** One highlighted text attribute, as turbopuffer returns it */
+export interface TurbopufferHighlight {
+    text: string
+    /** Where `text` sits in the attribute, in UTF-16 code units */
+    fragment_range: [number, number]
+    /** The matched words, in UTF-16 code units of the attribute */
+    match_ranges: [number, number][]
+}
 
 const querySynonyms = (query: string): string =>
     findQuerySynonyms(query, getSynonymMap()).join(" ")
@@ -228,6 +259,23 @@ const bm25Terms = (
             ? clauses
             : clauses.map((clause): RankByText => ["Product", weight, clause])
     })
+}
+
+/** Rows whose text fields contain every query word, the last as a prefix */
+const allWordsFilter = (index: TurbopufferIndex, query: string): Filter => {
+    const { before, last } = splitLastWord(query)
+    return [
+        "Or",
+        index.textFields.map(([field]): Filter => [
+            "And",
+            [
+                ...(before
+                    ? [[field, "ContainsAllTokens", before] as Filter]
+                    : []),
+                [field, "ContainsAnyToken", last, { last_as_prefix: true }],
+            ],
+        ]),
+    ]
 }
 
 const tokenFilters = (index: TurbopufferIndex, query: string): Filter[] => {
@@ -293,18 +341,61 @@ export function chartFilters({
     return filters
 }
 
-/** The pages index's filters: any of the gdoc types, and a topic tag */
+/**
+ * The pages index's filters: any of the gdoc types, a topic tag, and for
+ * featured viz, the search a page is pinned for
+ */
 export function pageFilters({
     pageTypes = [],
     topic,
+    pinnedFor,
 }: {
     pageTypes?: readonly string[]
     topic?: string
+    /** A search normalized by `normalizePinnedSearch` */
+    pinnedFor?: string
 }): Filter[] {
     const filters: Filter[] = []
     if (pageTypes.length > 0) filters.push(["type", "In", [...pageTypes]])
     if (topic) filters.push(["tags", "Contains", topic])
+    if (pinnedFor) filters.push(["pinnedForSearches", "Contains", pinnedFor])
     return filters
+}
+
+/** The `<attribute>_highlight` attributes a query asks for, each the whole attribute */
+function highlightAttributes(
+    params: TurbopufferQuery
+): NamespaceQueryParams["compute_attributes"] {
+    if (!params.highlight?.length || !params.query.trim()) return undefined
+    return Object.fromEntries(
+        params.highlight.map((attribute) => [
+            `${attribute}_highlight`,
+            [
+                "Highlight",
+                attribute,
+                {
+                    fragment_by: "none",
+                    fragment_limit: 1,
+                    include_offsets: "utf-16",
+                    // The prefix match leaves a whole last word unstemmed, so
+                    // "energy" wouldn't find "energy" (stored as "energi");
+                    // the plain match finds it
+                    rank_fragments_by: [
+                        "Sum",
+                        [
+                            [
+                                "$fragment",
+                                "BM25",
+                                params.query,
+                                { last_as_prefix: true },
+                            ],
+                            ["$fragment", "BM25", params.query],
+                        ],
+                    ],
+                },
+            ],
+        ])
+    )
 }
 
 const combine = (filters: Filter[]): Filter | undefined =>
@@ -319,7 +410,7 @@ function buildTextQuery(
     index: TurbopufferIndex,
     params: TurbopufferQuery
 ): NamespaceQueryParams {
-    const { query, limit = 30 } = params
+    const { query, popularityWeight = 2, limit = 30 } = params
     const facetFilters = params.filters ?? []
     // Without text to match, list rows in the index's browse order (the most
     // popular first, as Algolia does)
@@ -331,15 +422,21 @@ function buildTextQuery(
             include_attributes: [...index.attributes],
         }
 
-    const terms = bm25Terms(index, query)
+    const terms: RankByText[] =
+        params.textScore === "allWords"
+            ? [["Product", 1, allWordsFilter(index, query)]]
+            : bm25Terms(index, query)
     const matchFilters = tokenFilters(index, query)
     // Synonyms match like the query's own words, without the prefix match
     const synonyms = querySynonyms(query)
     if (synonyms) {
-        terms.push(...bm25Terms(index, synonyms, false))
+        if (!params.synonymsMatchOnly && params.textScore !== "allWords")
+            terms.push(...bm25Terms(index, synonyms, false))
         matchFilters.push(...tokenFilters(index, synonyms))
     }
-    terms.push(["Product", POPULARITY_WEIGHT, POPULARITY])
+    if (params.boost)
+        terms.push(["Product", params.boost.weight, params.boost.filter])
+    terms.push(["Product", popularityWeight, POPULARITY])
     if (params.fuzzy) {
         terms.push(fuzzyMatch(query))
         matchFilters.push(fuzzyMatch(query))
@@ -352,6 +449,7 @@ function buildTextQuery(
         filters: combine([...facetFilters, ["Or", matchFilters]]),
         limit: distinctLimit(index, limit),
         include_attributes: [...index.attributes],
+        compute_attributes: highlightAttributes(params),
     }
 }
 

@@ -1,9 +1,15 @@
-import { FilterType, OwidGdocType, TagGraphRoot } from "@ourworldindata/types"
+import {
+    FilterType,
+    OwidGdocType,
+    SearchTitleHighlights,
+    TagGraphRoot,
+} from "@ourworldindata/types"
 import {
     chartFilters,
     countTurbopuffer,
     getFilterNamesOfType,
     getPrefixedGdocPath,
+    normalizePinnedSearch,
     pageFilters,
     queryTurbopuffer,
     rankTopicsOfChartHits,
@@ -11,6 +17,7 @@ import {
     TOPIC_VOTING_CHART_HITS,
     TURBOPUFFER_CHARTS_INDEX,
     TURBOPUFFER_PAGES_INDEX,
+    type TurbopufferHighlight,
     type TurbopufferIndex,
     type TurbopufferQuery,
     type TurbopufferRegion,
@@ -27,7 +34,11 @@ import {
     SearchPagesApiResponse,
     SearchState,
 } from "./searchApi.js"
-import { cachedJson, ROWS_CACHE_SECONDS } from "./searchCache.js"
+import {
+    cachedJson,
+    RESPONSE_CACHE_SECONDS,
+    ROWS_CACHE_SECONDS,
+} from "./searchCache.js"
 
 /**
  * How a search with a query runs on each index: a text match and a vector
@@ -384,5 +395,227 @@ export async function recommendTopicPagesTurbopuffer(
         nbHits: orderedRows.length,
         offset,
         length,
+    }
+}
+
+/**
+ * How the search bar suggests results as the reader types: a text match on
+ * titles with the last word as a prefix, without vectors or a rerank, so each
+ * keystroke costs a few ~10 ms queries (see baker/turbopuffer/readme.md)
+ */
+const AUTOCOMPLETE_TUNING = {
+    // Synonyms let "co2" find titles that write "CO₂"; scoring them too put
+    // "Gross domestic product (GDP)" above "GDP per capita" for "gdp"
+    synonymsMatchOnly: true,
+    // Popularity is at most 1, the score of one prefix match, so
+    // the title match decides and popularity orders equal matches
+    popularityWeight: 1,
+    highlight: ["title"],
+} as const satisfies Omit<TurbopufferQuery, "query">
+
+/**
+ * An index as the suggestions query it: by title only, since a match in a
+ * subtitle or a page's body reads as noise next to the typed text, and
+ * returning only what a suggestion shows and links to
+ */
+const autocompleteIndex = (
+    index: TurbopufferIndex,
+    attributes: string[]
+): TurbopufferIndex => ({
+    ...index,
+    textFields: [["title", 1]],
+    attributes,
+})
+
+const AUTOCOMPLETE_CHARTS_INDEX = autocompleteIndex(TURBOPUFFER_CHARTS_INDEX, [
+    "chart_key",
+    "type",
+    "slug",
+    "queryParams",
+    "title",
+])
+const AUTOCOMPLETE_PAGES_INDEX = autocompleteIndex(TURBOPUFFER_PAGES_INDEX, [
+    "path",
+    "type",
+    "slug",
+    "title",
+])
+
+const AUTOCOMPLETE_CHARTS = 3
+const AUTOCOMPLETE_PAGES = 2
+// Charts are fetched deeper than shown, since a chart, its explorer view and
+// its multi-dim view often share a title, and the suggestions show each title
+// once
+const AUTOCOMPLETE_CHARTS_FETCHED = 10
+
+// Profiles and featured viz each have their own suggestion
+const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
+    OwidGdocType.Profile,
+    OwidGdocType.FeaturedViz,
+]
+
+type AutocompleteChartHit = EnrichedSearchChartHit & SearchTitleHighlights
+type AutocompletePageHit = EnrichedSearchPageHit & SearchTitleHighlights
+
+export interface SearchAutocompleteApiResponse {
+    query: string
+    /** The best-matching country profile, the reader's own country first */
+    profiles: AutocompletePageHit[]
+    /** Pages other than profiles and featured viz */
+    pages: AutocompletePageHit[]
+    /** The featured viz pinned for the query, if any */
+    featuredViz: AutocompletePageHit | null
+    charts: AutocompleteChartHit[]
+}
+
+/** The query's words in the row's title, relative to the title */
+function titleHighlights(row: Row): SearchTitleHighlights {
+    const [highlight] =
+        (row.title_highlight as TurbopufferHighlight[] | undefined) ?? []
+    if (!highlight || highlight.match_ranges.length === 0) return {}
+    const [start] = highlight.fragment_range
+    return {
+        highlights: {
+            title: highlight.match_ranges.map(
+                ([from, to]): [number, number] => [from - start, to - start]
+            ),
+        },
+    }
+}
+
+const withTitleHighlights = <T>(
+    rows: Row[],
+    hits: T[]
+): (T & SearchTitleHighlights)[] =>
+    hits.map((hit, i) => ({ ...hit, ...titleHighlights(rows[i]) }))
+
+/** The first hit of each title, in order */
+function distinctTitles<T extends { title: string }>(hits: T[]): T[] {
+    const seen = new Set<string>()
+    return hits.filter((hit) => {
+        if (seen.has(hit.title)) return false
+        seen.add(hit.title)
+        return true
+    })
+}
+
+/** The suggestions that don't depend on the reader */
+async function autocompleteSuggestions(
+    request: TurbopufferRequest,
+    query: string,
+    baseUrl: string
+): Promise<Omit<SearchAutocompleteApiResponse, "query" | "profiles">> {
+    const pinnedFor = normalizePinnedSearch(query)
+    const [charts, pages, featuredViz] = await Promise.all([
+        queryTurbopuffer(
+            request.apiKey,
+            AUTOCOMPLETE_CHARTS_INDEX,
+            {
+                ...AUTOCOMPLETE_TUNING,
+                query,
+                filters: chartFilters({ query }),
+                limit: AUTOCOMPLETE_CHARTS_FETCHED,
+            },
+            request.region
+        ),
+        queryTurbopuffer(
+            request.apiKey,
+            AUTOCOMPLETE_PAGES_INDEX,
+            {
+                ...AUTOCOMPLETE_TUNING,
+                query,
+                filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
+                limit: AUTOCOMPLETE_PAGES,
+            },
+            request.region
+        ),
+        // The featured viz pinned for this search; the most popular one when
+        // several are
+        pinnedFor
+            ? queryTurbopuffer(
+                  request.apiKey,
+                  AUTOCOMPLETE_PAGES_INDEX,
+                  {
+                      query: "",
+                      filters: pageFilters({
+                          pageTypes: [OwidGdocType.FeaturedViz],
+                          pinnedFor,
+                      }),
+                      limit: 1,
+                  },
+                  request.region
+              )
+            : undefined,
+    ])
+    return {
+        pages: withTitleHighlights(pages.rows, toPageHits(pages.rows, baseUrl)),
+        featuredViz: featuredViz
+            ? (toPageHits(featuredViz.rows, baseUrl)[0] ?? null)
+            : null,
+        charts: distinctTitles(
+            withTitleHighlights(charts.rows, toChartHits(charts.rows, baseUrl))
+        ).slice(0, AUTOCOMPLETE_CHARTS),
+    }
+}
+
+/**
+ * Answers a type=autocomplete search: a few hits per kind of suggestion the
+ * search bar shows, for a query that may end mid-word. What doesn't depend on
+ * the reader is cached by query alone, so readers in every country share it.
+ */
+export async function autocompleteTurbopuffer(
+    request: TurbopufferRequest,
+    query: string,
+    userCountry: string | undefined,
+    baseUrl: string
+): Promise<SearchAutocompleteApiResponse> {
+    // Matching ignores case and surrounding spaces, so the cache can too
+    const normalizedQuery = query.trim().toLowerCase()
+    if (!normalizedQuery)
+        return { query, profiles: [], pages: [], featuredViz: null, charts: [] }
+    const [suggestions, profiles] = await Promise.all([
+        cachedJson(
+            request.cache.origin,
+            JSON.stringify({
+                autocomplete: normalizedQuery,
+                region: request.region,
+                baseUrl,
+            }),
+            RESPONSE_CACHE_SECONDS,
+            () => autocompleteSuggestions(request, normalizedQuery, baseUrl),
+            request.cache.waitUntil
+        ),
+        queryTurbopuffer(
+            request.apiKey,
+            AUTOCOMPLETE_PAGES_INDEX,
+            {
+                ...AUTOCOMPLETE_TUNING,
+                query: normalizedQuery,
+                filters: pageFilters({ pageTypes: [OwidGdocType.Profile] }),
+                // Profile titles are all alike ("Energy in <country>"), so a
+                // title with every typed word scores 1 and the reader's
+                // country decides among the rest: "energy" and "energy use"
+                // suggest the reader's energy profile, "energy fr" France's.
+                // Both weights stay below 1, and the boost above popularity.
+                textScore: "allWords",
+                popularityWeight: 0.5,
+                ...(userCountry && {
+                    boost: {
+                        filter: ["availableEntities", "Contains", userCountry],
+                        weight: 0.5,
+                    },
+                }),
+                limit: 1,
+            },
+            request.region
+        ),
+    ])
+    return {
+        query,
+        profiles: withTitleHighlights(
+            profiles.rows,
+            toPageHits(profiles.rows, baseUrl)
+        ),
+        ...suggestions,
     }
 }

@@ -483,6 +483,7 @@ export {
     type TurbopufferIndexName,
     type TurbopufferQuery,
     type TurbopufferResult,
+    type TurbopufferHighlight,
     chartFilters,
     pageFilters,
     queryTurbopuffer,
