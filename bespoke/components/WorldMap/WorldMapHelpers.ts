@@ -70,9 +70,26 @@ const WHOLE_SPHERE_VIEWPORT: MapViewport = {
 
 const GLOBE_PADDING_PX = 10
 
-export function fitWorldMap(width: number, height: number): WorldMapLayout {
+export interface WorldMapInsets {
+    topInsetPx?: number
+    bottomInsetPx?: number
+}
+
+/** The globe centred between the box's sides and between the top and bottom insets */
+export function fitWorldMap(
+    width: number,
+    height: number,
+    { topInsetPx = 0, bottomInsetPx = 0 }: WorldMapInsets = {}
+): WorldMapLayout {
+    const top = Math.max(GLOBE_PADDING_PX, topInsetPx)
+    const bottom = Math.max(GLOBE_PADDING_PX, bottomInsetPx)
     const transform = fitMapViewportToBounds({
-        bounds: new Bounds(0, 0, width, height).pad(GLOBE_PADDING_PX),
+        bounds: new Bounds(
+            GLOBE_PADDING_PX,
+            top,
+            width - 2 * GLOBE_PADDING_PX,
+            height - top - bottom
+        ),
         mapBounds: WORLD_SPHERE_BOUNDS,
         viewport: WHOLE_SPHERE_VIEWPORT,
     })

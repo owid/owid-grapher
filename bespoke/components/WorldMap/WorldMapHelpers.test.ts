@@ -93,6 +93,38 @@ describe(fitWorldMap, () => {
         ).toBeLessThanOrEqual(CENTRING_OFFSET_PX)
     })
 
+    it("fits a globe that fills the height between the top and bottom insets", () => {
+        const width = 1000
+        const height = 400
+
+        const box = projectedSphereBox(
+            fitWorldMap(width, height, { topInsetPx: 112, bottomInsetPx: 92 })
+        )
+
+        expect(Math.abs(box.top - 112)).toBeLessThanOrEqual(CENTRING_OFFSET_PX)
+        expect(Math.abs(height - box.bottom - 92)).toBeLessThanOrEqual(
+            CENTRING_OFFSET_PX
+        )
+        expect(
+            Math.abs((box.left + box.right) / 2 - width / 2)
+        ).toBeLessThanOrEqual(CENTRING_OFFSET_PX)
+    })
+
+    it("centres a globe that fills the width between the insets", () => {
+        const width = 734
+        const height = 600
+        const globeHeight = (width - 2 * PADDING_PX) / WORLD_MAP_ASPECT_RATIO
+
+        const box = projectedSphereBox(
+            fitWorldMap(width, height, { topInsetPx: 112, bottomInsetPx: 92 })
+        )
+
+        expect(box.bottom - box.top).toBeCloseTo(globeHeight, 6)
+        expect(
+            Math.abs((box.top + box.bottom) / 2 - (112 + height - 92) / 2)
+        ).toBeLessThanOrEqual(CENTRING_OFFSET_PX)
+    })
+
     it("draws Antarctica", () => {
         expect(
             fitWorldMap(800, 400).features.map((feature) => feature.id)
