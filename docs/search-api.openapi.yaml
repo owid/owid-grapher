@@ -3,7 +3,7 @@ info:
   title: Search API
   version: 0.1.0
   description: |
-    Search API for accessing Our World in Data charts and content pages powered by Algolia.
+    Search API for accessing Our World in Data charts and content pages.
 
     This API allows you to search through:
 
@@ -53,6 +53,7 @@ paths:
           schema:
             type: string
             default: ""
+            maxLength: 512
           example: "population"
 
         - name: type
@@ -68,7 +69,7 @@ paths:
             text, filtered by `topics`; `countries` and
             `requireAllCountries` don't apply there. Topic pages come in two layouts (a
             result's `type` is `topic-page` or `linear-topic-page`), and both
-            are returned. `closestMatches` is never set on a `topics` response.
+            are returned.
           required: false
           schema:
             type: string
@@ -155,6 +156,21 @@ paths:
             type: string
             default: "article,about-page"
           example: "data-insight"
+
+        - name: engine
+          in: query
+          description: |
+            The search engine that answers. `turbopuffer` serves the site's
+            search; `algolia`, the engine it replaced, stays available to
+            compare the two on the same request. Only `algolia` responses can
+            carry `closestMatches`.
+          required: false
+          schema:
+            type: string
+            enum:
+              - turbopuffer
+              - algolia
+            default: turbopuffer
 
       responses:
         "200":
@@ -293,10 +309,12 @@ components:
         nbHits:
           type: integer
           description: |
-            Total number of results found. Exception: when `closestMatches` is
-            true this is the number of closest matches actually returned, not
-            the number that exist — relaxed results come back as one
-            non-paginated page (see `closestMatches`).
+            With a query, the number of relevant results, at most 100: results
+            scoring far below the best one are dropped, so this is not a count
+            of every record that mentions the query. Without a query, the
+            number of results; `page` goes no further than the 1,000th. With
+            `engine=algolia`, Algolia's count of matching records (see also
+            `closestMatches`).
           example: 125
         page:
           type: integer
@@ -313,17 +331,12 @@ components:
         closestMatches:
           type: boolean
           description: |
-            Present and true when the query itself had no exact match and
-            these results were relaxed (Algolia's removeWordsIfNoResults),
-            keeping only the tier of hits that matched the most query words.
-            Absent for a normal exact-match response.
-
-            A relaxed response is deliberately a single page: `nbPages` is 1
-            and `nbHits` counts only the hits returned, so requesting a small
-            `hitsPerPage`/`length` yields a correspondingly small `nbHits`
-            even when more equally-ranked matches exist. Ask for a larger page
-            if you want more of them; do not treat `nbHits` as a total or page
-            past the first page.
+            `engine=algolia` only. Present and true when the query itself had
+            no exact match and these results were relaxed (Algolia's
+            removeWordsIfNoResults), keeping only the tier of hits that matched
+            the most query words. Such a response is a single page: `nbHits`
+            counts only the hits returned. Never set on a `type=topics`
+            response.
           example: true
         warnings:
           type: array
@@ -441,7 +454,6 @@ components:
       description: |
         Response object for page searches (`type=pages`) and topic recommendations
         (`type=topics`), containing search results and pagination metadata.
-        `closestMatches` is never set on a `type=topics` response.
       required:
         - query
         - results
@@ -461,10 +473,11 @@ components:
         nbHits:
           type: integer
           description: |
-            Total number of results found. Exception: when `closestMatches` is
-            true this is the number of closest matches actually returned, not
-            the number that exist — relaxed results come back as one
-            non-paginated page (see `closestMatches`).
+            With a query, the number of relevant results, at most 100: results
+            scoring far below the best one are dropped, so this is not a count
+            of every record that mentions the query. Without a query, the
+            number of results. With `engine=algolia`, Algolia's count of
+            matching records (see also `closestMatches`).
           example: 42
         offset:
           type: integer
@@ -477,17 +490,12 @@ components:
         closestMatches:
           type: boolean
           description: |
-            Present and true when the query itself had no exact match and
-            these results were relaxed (Algolia's removeWordsIfNoResults),
-            keeping only the tier of hits that matched the most query words.
-            Absent for a normal exact-match response.
-
-            A relaxed response is deliberately a single page: `nbPages` is 1
-            and `nbHits` counts only the hits returned, so requesting a small
-            `hitsPerPage`/`length` yields a correspondingly small `nbHits`
-            even when more equally-ranked matches exist. Ask for a larger page
-            if you want more of them; do not treat `nbHits` as a total or page
-            past the first page.
+            `engine=algolia` only. Present and true when the query itself had
+            no exact match and these results were relaxed (Algolia's
+            removeWordsIfNoResults), keeping only the tier of hits that matched
+            the most query words. Such a response is a single page: `nbHits`
+            counts only the hits returned. Never set on a `type=topics`
+            response.
           example: true
         warnings:
           type: array

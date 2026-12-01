@@ -1,9 +1,20 @@
 import { describe, it, expect, vi, beforeEach, assert } from "vitest"
 import { onRequestGet } from "./index.js"
+import * as turbopufferSearch from "./turbopufferSearch.js"
 import * as searchApi from "./searchApi.js"
 import type { Env } from "../../_common/env.js"
 
-// Mock the searchApi module
+// The searches themselves are stubbed; turbopufferSearch.test.ts and
+// searchApi.integration.test.ts test them
+vi.mock(import("./turbopufferSearch.js"), async (importOriginal) => {
+    const actual = await importOriginal()
+    return {
+        ...actual,
+        searchChartsTurbopuffer: vi.fn(),
+        searchPagesTurbopuffer: vi.fn(),
+        recommendTopicPagesTurbopuffer: vi.fn(),
+    }
+})
 vi.mock(import("./searchApi.js"), async (importOriginal) => {
     const actual = await importOriginal()
     return {
@@ -16,8 +27,7 @@ vi.mock(import("./searchApi.js"), async (importOriginal) => {
 
 describe("Search API endpoint", () => {
     const mockEnv: Env = {
-        ALGOLIA_ID: "test-app-id",
-        ALGOLIA_SEARCH_KEY: "test-api-key",
+        TURBOPUFFER_API_KEY: "tpuf_test",
     } as Env
 
     beforeEach(() => {
@@ -27,7 +37,7 @@ describe("Search API endpoint", () => {
     describe("type parameter validation", () => {
         it("defaults to charts when type is not specified", async () => {
             const mockSearchCharts = vi
-                .spyOn(searchApi, "searchCharts")
+                .spyOn(turbopufferSearch, "searchChartsTurbopuffer")
                 .mockResolvedValue({
                     query: "test",
                     results: [],
@@ -45,7 +55,7 @@ describe("Search API endpoint", () => {
 
         it("accepts type=charts", async () => {
             const mockSearchCharts = vi
-                .spyOn(searchApi, "searchCharts")
+                .spyOn(turbopufferSearch, "searchChartsTurbopuffer")
                 .mockResolvedValue({
                     query: "test",
                     results: [],
@@ -65,7 +75,7 @@ describe("Search API endpoint", () => {
 
         it("accepts type=pages", async () => {
             const mockSearchPages = vi
-                .spyOn(searchApi, "searchPages")
+                .spyOn(turbopufferSearch, "searchPagesTurbopuffer")
                 .mockResolvedValue({
                     query: "test",
                     results: [],
@@ -101,7 +111,7 @@ describe("Search API endpoint", () => {
     describe("pages search", () => {
         it("converts page/hitsPerPage to offset/length for pages", async () => {
             const mockSearchPages = vi
-                .spyOn(searchApi, "searchPages")
+                .spyOn(turbopufferSearch, "searchPagesTurbopuffer")
                 .mockResolvedValue({
                     query: "test",
                     results: [],
@@ -117,17 +127,19 @@ describe("Search API endpoint", () => {
 
             expect(mockSearchPages).toHaveBeenCalledWith(
                 expect.anything(),
-                "test",
+                expect.objectContaining({
+                    query: "test",
+                    pageTypes: ["article", "about-page"],
+                }),
                 20, // page 2 * hitsPerPage 10 = offset 20
                 10,
-                undefined,
                 "http://localhost"
             )
         })
 
         it("uses default pagination for pages", async () => {
             const mockSearchPages = vi
-                .spyOn(searchApi, "searchPages")
+                .spyOn(turbopufferSearch, "searchPagesTurbopuffer")
                 .mockResolvedValue({
                     query: "climate",
                     results: [],
@@ -143,19 +155,21 @@ describe("Search API endpoint", () => {
 
             expect(mockSearchPages).toHaveBeenCalledWith(
                 expect.anything(),
-                "climate",
+                expect.objectContaining({
+                    query: "climate",
+                    pageTypes: ["article", "about-page"],
+                }),
                 0, // default page 0
                 20, // default hitsPerPage 20
-                undefined,
                 "http://localhost"
             )
         })
     })
 
     describe("pageTypes parameter", () => {
-        it("passes a single pageTypes value through to searchPages", async () => {
+        it("passes a single pageTypes value through to the pages search", async () => {
             const mockSearchPages = vi
-                .spyOn(searchApi, "searchPages")
+                .spyOn(turbopufferSearch, "searchPagesTurbopuffer")
                 .mockResolvedValue({
                     query: "malaria",
                     results: [],
@@ -171,17 +185,19 @@ describe("Search API endpoint", () => {
 
             expect(mockSearchPages).toHaveBeenCalledWith(
                 expect.anything(),
-                "malaria",
+                expect.objectContaining({
+                    query: "malaria",
+                    pageTypes: ["data-insight"],
+                }),
                 0,
                 20,
-                ["data-insight"],
                 "http://localhost"
             )
         })
 
         it("parses and trims a comma-separated pageTypes list", async () => {
             const mockSearchPages = vi
-                .spyOn(searchApi, "searchPages")
+                .spyOn(turbopufferSearch, "searchPagesTurbopuffer")
                 .mockResolvedValue({
                     query: "malaria",
                     results: [],
@@ -197,16 +213,21 @@ describe("Search API endpoint", () => {
 
             expect(mockSearchPages).toHaveBeenCalledWith(
                 expect.anything(),
-                "malaria",
+                expect.objectContaining({
+                    query: "malaria",
+                    pageTypes: ["article", "about-page"],
+                }),
                 0,
                 20,
-                ["article", "about-page"],
                 "http://localhost"
             )
         })
 
-        it("rejects an unknown pageTypes value without calling searchPages", async () => {
-            const mockSearchPages = vi.spyOn(searchApi, "searchPages")
+        it("rejects an unknown pageTypes value without searching", async () => {
+            const mockSearchPages = vi.spyOn(
+                turbopufferSearch,
+                "searchPagesTurbopuffer"
+            )
 
             const request = new Request(
                 "http://localhost/api/search?q=malaria&type=pages&pageTypes=bogus-type"
@@ -236,7 +257,7 @@ describe("Search API endpoint", () => {
 
         it("ignores the search page's resultType, with a warning and a hint", async () => {
             const mockSearchCharts = vi
-                .spyOn(searchApi, "searchCharts")
+                .spyOn(turbopufferSearch, "searchChartsTurbopuffer")
                 .mockResolvedValue(chartsResponse)
 
             const request = new Request(
@@ -259,9 +280,10 @@ describe("Search API endpoint", () => {
         })
 
         it("names a misspelled parameter in a warning", async () => {
-            vi.spyOn(searchApi, "searchCharts").mockResolvedValue(
-                chartsResponse
-            )
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockResolvedValue(chartsResponse)
 
             const request = new Request(
                 "http://localhost/api/search?q=deaths&topic=Health"
@@ -280,7 +302,10 @@ describe("Search API endpoint", () => {
         })
 
         it("warns about a parameter the chosen type doesn't use, without validating it", async () => {
-            vi.spyOn(searchApi, "searchTopicPages").mockResolvedValue({
+            vi.spyOn(
+                turbopufferSearch,
+                "recommendTopicPagesTurbopuffer"
+            ).mockResolvedValue({
                 query: "gdp",
                 results: [],
                 nbHits: 0,
@@ -307,7 +332,10 @@ describe("Search API endpoint", () => {
         })
 
         it("warns when type=pages is sent a filter only charts and topics read", async () => {
-            vi.spyOn(searchApi, "searchPages").mockResolvedValue({
+            vi.spyOn(
+                turbopufferSearch,
+                "searchPagesTurbopuffer"
+            ).mockResolvedValue({
                 query: "vaccines",
                 results: [],
                 nbHits: 0,
@@ -333,9 +361,10 @@ describe("Search API endpoint", () => {
         })
 
         it("treats a parameter named after an Object property as unknown", async () => {
-            vi.spyOn(searchApi, "searchCharts").mockResolvedValue(
-                chartsResponse
-            )
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockResolvedValue(chartsResponse)
 
             const request = new Request(
                 "http://localhost/api/search?q=deaths&toString=1&constructor=x"
@@ -361,13 +390,14 @@ describe("Search API endpoint", () => {
             const topicsResponse = {
                 query: "",
                 results: [],
-                nbHits: 0,
+                nbHits: 1,
                 offset: 0,
                 length: 20,
             }
-            vi.spyOn(searchApi, "searchTopicPages").mockResolvedValue(
-                topicsResponse
-            )
+            vi.spyOn(
+                turbopufferSearch,
+                "recommendTopicPagesTurbopuffer"
+            ).mockResolvedValue(topicsResponse)
             const warningsFor = async (qs: string): Promise<unknown> => {
                 const response = await onRequestGet({
                     request: new Request(`http://localhost/api/search?${qs}`),
@@ -392,7 +422,10 @@ describe("Search API endpoint", () => {
         })
 
         it("doesn't warn about a parameter sent without a value", async () => {
-            vi.spyOn(searchApi, "searchPages").mockResolvedValue({
+            vi.spyOn(
+                turbopufferSearch,
+                "searchPagesTurbopuffer"
+            ).mockResolvedValue({
                 query: "gdp",
                 results: [],
                 nbHits: 0,
@@ -413,9 +446,10 @@ describe("Search API endpoint", () => {
         })
 
         it("accepts utm_* tags without a warning", async () => {
-            vi.spyOn(searchApi, "searchCharts").mockResolvedValue(
-                chartsResponse
-            )
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockResolvedValue(chartsResponse)
 
             const request = new Request(
                 "http://localhost/api/search?q=deaths&utm_source=owid-skills"
@@ -452,9 +486,12 @@ describe("Search API endpoint", () => {
 
         it("answers type=topics from the matching charts, with the filters", async () => {
             const mockSearchTopicPages = vi
-                .spyOn(searchApi, "searchTopicPages")
+                .spyOn(turbopufferSearch, "recommendTopicPagesTurbopuffer")
                 .mockResolvedValue(emptyPagesResponse)
-            const mockSearchPages = vi.spyOn(searchApi, "searchPages")
+            const mockSearchPages = vi.spyOn(
+                turbopufferSearch,
+                "searchPagesTurbopuffer"
+            )
 
             const request = new Request(
                 "http://localhost/api/search?q=gdp&type=topics&countries=France"
@@ -483,9 +520,12 @@ describe("Search API endpoint", () => {
         })
 
         it("leaves type=pages a text search over exactly the requested page types", async () => {
-            const mockSearchTopicPages = vi.spyOn(searchApi, "searchTopicPages")
+            const mockSearchTopicPages = vi.spyOn(
+                turbopufferSearch,
+                "recommendTopicPagesTurbopuffer"
+            )
             const mockSearchPages = vi
-                .spyOn(searchApi, "searchPages")
+                .spyOn(turbopufferSearch, "searchPagesTurbopuffer")
                 .mockResolvedValue(emptyPagesResponse)
 
             const request = new Request(
@@ -495,17 +535,160 @@ describe("Search API endpoint", () => {
 
             expect(mockSearchPages).toHaveBeenCalledWith(
                 expect.anything(),
-                "gdp",
+                expect.objectContaining({
+                    query: "gdp",
+                    pageTypes: ["topic-page"],
+                }),
                 0,
                 20,
-                ["topic-page"],
                 "http://localhost"
             )
             expect(mockSearchTopicPages).not.toHaveBeenCalled()
         })
     })
 
+    describe("engine parameter", () => {
+        const algoliaEnv = {
+            ALGOLIA_ID: "app",
+            ALGOLIA_SEARCH_KEY: "key",
+        } as Env
+        const emptyCharts = {
+            query: "test",
+            results: [],
+            nbHits: 0,
+            page: 0,
+            nbPages: 0,
+            hitsPerPage: 20,
+        }
+
+        it("answers from Algolia with engine=algolia, without a turbopuffer key", async () => {
+            const algoliaCharts = vi
+                .spyOn(searchApi, "searchCharts")
+                .mockResolvedValue({ ...emptyCharts, closestMatches: true })
+            const request = new Request(
+                "http://localhost/api/search?q=test&engine=algolia"
+            )
+            const response = await onRequestGet({
+                request,
+                env: algoliaEnv,
+            } as any)
+
+            expect(response.status).toBe(200)
+            expect(algoliaCharts).toHaveBeenCalledWith(
+                expect.objectContaining({ appId: "app", apiKey: "key" }),
+                { query: "test", filters: [], requireAllCountries: false },
+                0,
+                20,
+                "http://localhost"
+            )
+            expect(
+                turbopufferSearch.searchChartsTurbopuffer
+            ).not.toHaveBeenCalled()
+            const body = await response.json()
+            assert(typeof body === "object" && body !== null)
+            expect(body).toMatchObject({ closestMatches: true })
+        })
+
+        it("routes each type to its Algolia search", async () => {
+            const algoliaPages = vi
+                .spyOn(searchApi, "searchPages")
+                .mockResolvedValue({
+                    query: "test",
+                    results: [],
+                    nbHits: 0,
+                    offset: 0,
+                    length: 20,
+                })
+            const algoliaTopics = vi
+                .spyOn(searchApi, "searchTopicPages")
+                .mockResolvedValue({
+                    query: "test",
+                    results: [],
+                    nbHits: 0,
+                    offset: 0,
+                    length: 20,
+                })
+            for (const type of ["pages", "topics"])
+                await onRequestGet({
+                    request: new Request(
+                        `http://localhost/api/search?q=test&engine=algolia&type=${type}`
+                    ),
+                    env: algoliaEnv,
+                } as any)
+
+            expect(algoliaPages).toHaveBeenCalledOnce()
+            expect(algoliaTopics).toHaveBeenCalledOnce()
+            expect(
+                turbopufferSearch.searchPagesTurbopuffer
+            ).not.toHaveBeenCalled()
+            expect(
+                turbopufferSearch.recommendTopicPagesTurbopuffer
+            ).not.toHaveBeenCalled()
+        })
+
+        it("answers from turbopuffer by default", async () => {
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockResolvedValue({ ...emptyCharts, nbHits: 1 })
+            await onRequestGet({
+                request: new Request("http://localhost/api/search?q=test"),
+                env: mockEnv,
+            } as any)
+
+            expect(
+                turbopufferSearch.searchChartsTurbopuffer
+            ).toHaveBeenCalledOnce()
+            expect(searchApi.searchCharts).not.toHaveBeenCalled()
+        })
+
+        it("rejects an unknown engine", async () => {
+            const response = await onRequestGet({
+                request: new Request(
+                    "http://localhost/api/search?q=test&engine=google"
+                ),
+                env: mockEnv,
+            } as any)
+
+            expect(response.status).toBe(400)
+            const body = await response.json()
+            assert(typeof body === "object" && body !== null && "error" in body)
+            expect(body.error).toContain("turbopuffer, algolia")
+        })
+    })
+
+    describe("query validation", () => {
+        it("rejects a query over 512 characters", async () => {
+            const response = await onRequestGet({
+                request: new Request(
+                    `http://localhost/api/search?q=${"a ".repeat(257)}`
+                ),
+                env: mockEnv,
+            } as any)
+
+            expect(response.status).toBe(400)
+            expect(
+                turbopufferSearch.searchChartsTurbopuffer
+            ).not.toHaveBeenCalled()
+        })
+    })
+
     describe("pagination validation", () => {
+        it("rejects a page that isn't a number", async () => {
+            const request = new Request(
+                "http://localhost/api/search?q=test&page=abc"
+            )
+            const response = await onRequestGet({
+                request,
+                env: mockEnv,
+            } as any)
+
+            expect(response.status).toBe(400)
+            const body = await response.json()
+            assert(typeof body === "object" && body !== null && "error" in body)
+            expect(body.error).toBe("Invalid page parameter")
+        })
+
         it("rejects negative page", async () => {
             const request = new Request(
                 "http://localhost/api/search?q=test&page=-1"
@@ -568,15 +751,11 @@ describe("Search API endpoint", () => {
     })
 
     describe("environment variables", () => {
-        it("returns error when ALGOLIA_ID is missing", async () => {
-            const envWithoutId = {
-                ...mockEnv,
-                ALGOLIA_ID: undefined,
-            } as unknown as Env
+        it("returns an error when TURBOPUFFER_API_KEY is missing", async () => {
             const request = new Request("http://localhost/api/search?q=test")
             const response = await onRequestGet({
                 request,
-                env: envWithoutId,
+                env: { ...mockEnv, TURBOPUFFER_API_KEY: undefined },
             } as any)
 
             expect(response.status).toBe(500)
@@ -586,25 +765,14 @@ describe("Search API endpoint", () => {
                 "An error occurred while processing the search request"
             )
         })
-
-        it("returns error when ALGOLIA_SEARCH_KEY is missing", async () => {
-            const envWithoutKey = {
-                ...mockEnv,
-                ALGOLIA_SEARCH_KEY: undefined,
-            } as unknown as Env
-            const request = new Request("http://localhost/api/search?q=test")
-            const response = await onRequestGet({
-                request,
-                env: envWithoutKey,
-            } as any)
-
-            expect(response.status).toBe(500)
-        })
     })
 
     describe("response format", () => {
         it("returns successful response with correct headers", async () => {
-            vi.spyOn(searchApi, "searchCharts").mockResolvedValue({
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockResolvedValue({
                 query: "test",
                 results: [],
                 nbHits: 0,
