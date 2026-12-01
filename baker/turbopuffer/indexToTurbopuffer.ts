@@ -9,7 +9,11 @@ import { runSentryScript } from "../../serverUtils/sentryTracing.js"
 import * as db from "../../db/db.js"
 import { getScoredChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
-import { createFeaturedMetricRecords } from "../algolia/utils/shared.js"
+import {
+    createFeaturedMetricRecords,
+    getBoostedFeaturedMetricUrls,
+    makeIsBoostedRecord,
+} from "../algolia/utils/shared.js"
 import {
     isTurbopufferRegion,
     TURBOPUFFER_INDEXES,
@@ -61,11 +65,15 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
                     `${failures.length} featured metrics not found: ${failures.map((f) => f.url).join(", ")}`
                 )
             const maxViews = _.max(records.map((r) => r.views_7d)) ?? 0
+            const isBoosted = makeIsBoostedRecord(
+                await getBoostedFeaturedMetricUrls(trx)
+            )
             return [...records, ...fmRecords].map((record) =>
                 toChartRow(record, {
                     indexedAt,
                     maxViews,
                     fmRank: rankings.get(record.objectID),
+                    boosted: isBoosted(record),
                 })
             )
         },

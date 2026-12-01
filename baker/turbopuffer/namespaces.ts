@@ -144,12 +144,15 @@ export function toChartRow(
         indexedAt,
         maxViews,
         fmRank = 0,
+        boosted = false,
     }: {
         indexedAt: number
         /** The most 7-day views of any record in the index */
         maxViews: number
         /** An FM copy's rank among its topic's featured metrics */
         fmRank?: number
+        /** The original chart of a featured metric with "boost in search" set */
+        boosted?: boolean
     }
 ): ChartRow {
     return {
@@ -181,8 +184,13 @@ export function toChartRow(
         isIncomeGroupSpecificFM: record.isIncomeGroupSpecificFM,
         search_text: makeSearchText(record),
         // Views rather than Algolia's `score`, whose weights and offsets were
-        // set by hand (see readme.md, "Popularity and featured metrics")
-        popularity: logScaledPopularity(record.views_7d, maxViews),
+        // set by hand (see readme.md, "Popularity and featured metrics").
+        // A hack, kept from Algolia: the admin's "boost in search" ranks a
+        // chart like the index's most viewed one, whatever its views. It
+        // exists so "gdp" suggests the GDP chart first (#6493).
+        popularity: boosted
+            ? 1
+            : logScaledPopularity(record.views_7d, maxViews),
         fmRank,
         indexed_at: indexedAt,
     }
