@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest"
 import { searchCharts, searchPages, searchTopicPages } from "./searchApi.js"
-import { FilterType, OwidGdocType, TagGraphRoot } from "@ourworldindata/types"
+import {
+    FilterType,
+    OwidGdocType,
+    PublicTagGraphArea,
+} from "@ourworldindata/types"
 import type { AlgoliaConfig } from "./algoliaClient.js"
 
 describe("searchCharts with real Algolia", () => {
@@ -415,7 +419,7 @@ describe("searchTopicPages with real Algolia", () => {
         apiKey: "bafe9c4659e5657bf750a38fbee5c269",
         indexPrefix: undefined,
     }
-    const fetchTagGraph = (): Promise<TagGraphRoot> =>
+    const fetchTagGraph = (): Promise<PublicTagGraphArea[]> =>
         fetch("https://ourworldindata.org/topicTagGraph.json").then((r) =>
             r.json()
         )

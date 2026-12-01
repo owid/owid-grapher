@@ -1443,9 +1443,9 @@ export class SiteBaker {
 
             await fs.writeFile(
                 `${this.bakedSiteDir}/topicTagGraph.json`,
-                await db
-                    .generateTopicTagGraph(trx)
-                    .then((nav) => JSON.stringify(nav))
+                await loadTagGraph(trx).then((tagGraph) =>
+                    JSON.stringify(tagGraph.toPublicAreas())
+                )
             )
 
             // The `assets-admin` folder is optional; don't fail if it doesn't exist
