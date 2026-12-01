@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { geoPath } from "d3-geo"
 import { zoom } from "d3-zoom"
+import { Bounds } from "@ourworldindata/utils"
 import { MAP_PROJECTIONS } from "@ourworldindata/grapher/src/mapCharts/MapProjections.js"
 import {
+    RenderFeatureType,
+    type MapRenderFeature,
+} from "@ourworldindata/grapher/src/mapCharts/MapChartConstants.js"
+import {
     IDENTITY_ZOOM_TRANSFORM,
+    findCountryFeature,
     WORLD_MAP_ASPECT_RATIO,
     areZoomTransformsEqual,
     findWorldMapKeyAction,
@@ -14,6 +20,7 @@ import {
     shouldStartWorldMapGesture,
     wheelZoomFactor,
     zoomFlightDurationMs,
+    zoomTransformForCountry,
     zoomTransformForGeoBounds,
     zoomTransformToWorldMapView,
     zoomWorldMapLayout,
@@ -321,6 +328,160 @@ describe(zoomTransformForGeoBounds, () => {
 
         expect(transform.scale).toBeGreaterThan(1)
         expect(transform.y).toBeCloseTo(height * (1 - transform.scale))
+    })
+})
+
+describe("zoom targets", () => {
+    const PADDING_PX = 24
+
+    it("fits and centers a geo box between the top and bottom insets", () => {
+        const fittedLayout = fitWorldMap(800, 491, {
+            topInsetPx: 112,
+            bottomInsetPx: 92,
+        })
+
+        const transform = zoomTransformForGeoBounds(
+            fittedLayout,
+            { west: -5, south: -30, east: 5, north: 30 },
+            100
+        )
+
+        const zoomed = zoomWorldMapLayout(fittedLayout, transform)
+        const [centerX, top] = zoomed.projectToContainer(0, 30)
+        const [, bottom] = zoomed.projectToContainer(0, -30)
+        expect(top).toBeCloseTo(112 + PADDING_PX, 0)
+        expect(bottom).toBeCloseTo(491 - 92 - PADDING_PX, 0)
+        expect(centerX).toBeCloseTo(400, 0)
+    })
+
+    it("zooms a tiny geo box no further than a 30 x 20 px target allows", () => {
+        const fittedLayout = fitWorldMap(800, 400)
+
+        const transform = zoomTransformForGeoBounds(
+            fittedLayout,
+            {
+                west: NAIROBI.longitude - 0.05,
+                south: NAIROBI.latitude - 0.05,
+                east: NAIROBI.longitude + 0.05,
+                north: NAIROBI.latitude + 0.05,
+            },
+            100
+        )
+
+        const expectedScale = Math.min(
+            (800 - 2 * PADDING_PX) / 30,
+            (400 - 2 * PADDING_PX) / 20
+        )
+        expect(transform.scale).toBeCloseTo(expectedScale)
+    })
+
+    describe("country targets", () => {
+        const INSETS = { topInsetPx: 112, bottomInsetPx: 92 }
+        const MAX_SCALE = 24
+
+        function zoomToCountry(country: string): WorldMapLayout {
+            const fittedLayout = fitWorldMap(800, 491, INSETS)
+            const feature = findCountryFeature(country)
+            if (!feature) throw new Error(`${country} has no map feature`)
+            const transform = zoomTransformForCountry(
+                fittedLayout,
+                feature,
+                MAX_SCALE
+            )
+            return zoomWorldMapLayout(fittedLayout, transform)
+        }
+
+        function expectInsideBand(
+            zoomed: WorldMapLayout,
+            [longitude, latitude]: [number, number]
+        ): void {
+            const [x, y] = zoomed.projectToContainer(longitude, latitude)
+            expect(x).toBeGreaterThan(0)
+            expect(x).toBeLessThan(800)
+            expect(y).toBeGreaterThan(112)
+            expect(y).toBeLessThan(491 - 92)
+        }
+
+        it("keeps Alaska and the contiguous United States in view together", () => {
+            const zoomed = zoomToCountry("United States")
+            expectInsideBand(zoomed, [-149.9, 61.2])
+            expectInsideBand(zoomed, [-74.0, 40.7])
+        })
+
+        it("keeps Sicily and Sardinia in view for Italy", () => {
+            const zoomed = zoomToCountry("Italy")
+            expectInsideBand(zoomed, [13.36, 38.12])
+            expectInsideBand(zoomed, [9.11, 39.22])
+            expectInsideBand(zoomed, [9.19, 45.46])
+        })
+
+        it("keeps both main islands in view for New Zealand", () => {
+            const zoomed = zoomToCountry("New Zealand")
+            expectInsideBand(zoomed, [174.76, -36.85])
+            expectInsideBand(zoomed, [168.35, -46.41])
+        })
+
+        it("frames the largest island with the big ones near it, leaving out specks and far-off islands", () => {
+            const fittedLayout = fitWorldMap(800, 491, INSETS)
+            const largestIsland: Island = [0, 0, 40, 20]
+            const nearEighthSizeIsland: Island = [42, 0, 52, 10]
+            const nearSpeck: Island = [-4, 0, -3, 1]
+            const farHalfSizeIsland: Island = [120, 0, 140, 20]
+            const feature = makeIslandFeature([
+                largestIsland,
+                nearEighthSizeIsland,
+                nearSpeck,
+                farHalfSizeIsland,
+            ])
+
+            const transform = zoomTransformForCountry(
+                fittedLayout,
+                feature,
+                MAX_SCALE
+            )
+
+            const expected = zoomTransformForCountry(
+                fittedLayout,
+                makeIslandFeature([largestIsland, nearEighthSizeIsland]),
+                MAX_SCALE
+            )
+            expect(transform.scale).toBeCloseTo(expected.scale, 2)
+            expect(transform.x).toBeCloseTo(expected.x, 0)
+            expect(transform.y).toBeCloseTo(expected.y, 0)
+        })
+    })
+})
+
+type Island = [west: number, south: number, east: number, north: number]
+
+function makeIslandFeature(islands: Island[]): MapRenderFeature {
+    const geometry: GeoJSON.MultiPolygon = {
+        type: "MultiPolygon",
+        coordinates: islands.map(([west, south, east, north]) => [
+            [
+                [west, south],
+                [west, north],
+                [east, north],
+                [east, south],
+                [west, south],
+            ],
+        ]),
+    }
+    return {
+        type: RenderFeatureType.Map,
+        id: "Islandia",
+        geo: { type: "Feature", id: "Islandia", properties: {}, geometry },
+        geoCentroid: [0, 0],
+        geoBounds: new Bounds(0, 0, 0, 0),
+        path: "",
+        projBounds: new Bounds(0, 0, 0, 0),
+    }
+}
+
+describe(findCountryFeature, () => {
+    it("finds a country the map has a shape for, and nothing for one it does not", () => {
+        expect(findCountryFeature("France")?.id).toBe("France")
+        expect(findCountryFeature("Falkland Islands")).toBeUndefined()
     })
 })
 

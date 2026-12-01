@@ -14,6 +14,7 @@ import type { Transition } from "d3-transition"
 import { zoom, zoomIdentity, zoomTransform } from "d3-zoom"
 import type { ZoomBehavior, ZoomTransform } from "d3-zoom"
 import { match } from "ts-pattern"
+import type { MapRenderFeature } from "@ourworldindata/grapher/src/mapCharts/MapChartConstants.js"
 import {
     getPrefersReducedMotion,
     usePrefersReducedMotion,
@@ -31,6 +32,7 @@ import {
     shouldStartWorldMapGesture,
     wheelZoomFactor,
     zoomFlightDurationMs,
+    zoomTransformForCountry,
     zoomTransformForGeoBounds,
     zoomWorldMapLayout,
 } from "./WorldMapHelpers.js"
@@ -66,6 +68,7 @@ export interface WorldMapZoom {
     zoomOut: () => void
     reset: () => void
     zoomToBounds: (geoBounds: GeoBounds) => void
+    zoomToCountry: (feature: MapRenderFeature) => void
 }
 
 interface ZoomTiming {
@@ -311,13 +314,8 @@ export function useWorldMapZoom(
                         behavior.transform(transition, zoomIdentity)
                     )
                 )
-                .with({ kind: "bounds" }, ({ geoBounds }) => {
+                .with({ kind: "flight" }, ({ target }) => {
                     if (!container) return
-                    const target = zoomTransformForGeoBounds(
-                        fittedLayout,
-                        geoBounds,
-                        maxScale
-                    )
                     const timing: ZoomTiming = {
                         durationMs: zoomFlightDurationMs(
                             fromD3Transform(zoomTransform(container)),
@@ -332,7 +330,7 @@ export function useWorldMapZoom(
                     )
                 })
                 .exhaustive(),
-        [animateZoom, container, stepFactor, fittedLayout, maxScale]
+        [animateZoom, container, stepFactor, fittedLayout]
     )
 
     const zoomIn = useCallback(
@@ -347,9 +345,20 @@ export function useWorldMapZoom(
         () => runZoomAction({ kind: "reset" }),
         [runZoomAction]
     )
-    const zoomToBounds = useCallback(
-        (geoBounds: GeoBounds) => runZoomAction({ kind: "bounds", geoBounds }),
+    const flyTo = useCallback(
+        (target: WorldMapZoomTransform) =>
+            runZoomAction({ kind: "flight", target }),
         [runZoomAction]
+    )
+    const zoomToBounds = useCallback(
+        (geoBounds: GeoBounds) =>
+            flyTo(zoomTransformForGeoBounds(fittedLayout, geoBounds, maxScale)),
+        [flyTo, fittedLayout, maxScale]
+    )
+    const zoomToCountry = useCallback(
+        (feature: MapRenderFeature) =>
+            flyTo(zoomTransformForCountry(fittedLayout, feature, maxScale)),
+        [flyTo, fittedLayout, maxScale]
     )
     const onKeyDown = useCallback(
         (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -380,6 +389,7 @@ export function useWorldMapZoom(
         zoomOut,
         reset,
         zoomToBounds,
+        zoomToCountry,
     }
 }
 

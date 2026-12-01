@@ -7,7 +7,8 @@ import {
     MapViewportTransform,
 } from "@ourworldindata/grapher/src/mapCharts/MapChartConstants.js"
 import { fitMapViewportToBounds } from "@ourworldindata/grapher/src/mapCharts/MapHelpers.js"
-import { geoPath } from "d3-geo"
+import { geoArea, geoPath } from "d3-geo"
+import type { GeoPermissibleObjects } from "d3-geo"
 import { interpolateZoom } from "d3-interpolate"
 
 export interface WorldMapLayout {
@@ -16,6 +17,7 @@ export interface WorldMapLayout {
     features: MapRenderFeature[]
     spherePath: string
     transform: MapViewportTransform
+    insets: Required<WorldMapInsets>
     projectToContainer: (
         longitude: number,
         latitude: number
@@ -34,7 +36,10 @@ export const IDENTITY_ZOOM_TRANSFORM: WorldMapZoomTransform = {
     y: 0,
 }
 
-const GEO_BOUNDS_PADDING_PX = 24
+const ZOOM_TARGET_PADDING_PX = 24
+const MIN_ZOOM_TARGET_WIDTH_PX = 30
+const MIN_ZOOM_TARGET_HEIGHT_PX = 20
+const MIN_CLUSTER_AREA_SHARE = 0.05
 const GEO_BOUNDS_SAMPLES_PER_EDGE = 16
 const ZOOM_TRANSFORM_EPSILON = 1e-6
 const MIN_FLIGHT_DURATION_MS = 300
@@ -93,7 +98,10 @@ export function fitWorldMap(
         mapBounds: WORLD_SPHERE_BOUNDS,
         viewport: WHOLE_SPHERE_VIEWPORT,
     })
-    return buildWorldMapLayout(width, height, transform)
+    return buildWorldMapLayout(width, height, transform, {
+        topInsetPx,
+        bottomInsetPx,
+    })
 }
 
 export function zoomWorldMapLayout(
@@ -101,11 +109,16 @@ export function zoomWorldMapLayout(
     zoomTransform: WorldMapZoomTransform
 ): WorldMapLayout {
     const { scale, translateX, translateY } = fittedLayout.transform
-    return buildWorldMapLayout(fittedLayout.width, fittedLayout.height, {
-        scale: zoomTransform.scale * scale,
-        translateX: zoomTransform.scale * translateX + zoomTransform.x,
-        translateY: zoomTransform.scale * translateY + zoomTransform.y,
-    })
+    return buildWorldMapLayout(
+        fittedLayout.width,
+        fittedLayout.height,
+        {
+            scale: zoomTransform.scale * scale,
+            translateX: zoomTransform.scale * translateX + zoomTransform.x,
+            translateY: zoomTransform.scale * translateY + zoomTransform.y,
+        },
+        fittedLayout.insets
+    )
 }
 
 export function rescaleZoomTransform(
@@ -143,28 +156,59 @@ export function zoomTransformForGeoBounds(
     geoBounds: GeoBounds,
     maxScale: number
 ): WorldMapZoomTransform {
-    const { width, height } = fittedLayout
-    const { minX, minY, maxX, maxY } = projectedPixelBounds(
+    return zoomTransformForPixelBounds(
         fittedLayout,
-        geoBounds
+        projectedPixelBounds(fittedLayout, geoBounds),
+        maxScale
     )
-    const boxWidth = maxX - minX
-    const boxHeight = maxY - minY
+}
+
+export function findCountryFeature(
+    country: string
+): MapRenderFeature | undefined {
+    return WORLD_FEATURES.find((feature) => feature.id === country)
+}
+
+export function zoomTransformForCountry(
+    fittedLayout: WorldMapLayout,
+    feature: MapRenderFeature,
+    maxScale: number
+): WorldMapZoomTransform {
+    const { scale, translateX, translateY } = fittedLayout.transform
+    const { left, top, right, bottom } = projectMainClusterBounds(feature)
+    const bounds = new Bounds(
+        left * scale + translateX,
+        top * scale + translateY,
+        (right - left) * scale,
+        (bottom - top) * scale
+    )
+    return zoomTransformForPixelBounds(fittedLayout, bounds, maxScale)
+}
+
+function zoomTransformForPixelBounds(
+    fittedLayout: WorldMapLayout,
+    targetBounds: Bounds,
+    maxScale: number
+): WorldMapZoomTransform {
+    const { width, height, insets } = fittedLayout
+    const bounds = growToMinimumSize(targetBounds)
+    const areaHeight = height - insets.topInsetPx - insets.bottomInsetPx
 
     const fitScales = [
-        boxWidth > 0
-            ? (width - 2 * GEO_BOUNDS_PADDING_PX) / boxWidth
+        bounds.width > 0
+            ? (width - 2 * ZOOM_TARGET_PADDING_PX) / bounds.width
             : Infinity,
-        boxHeight > 0
-            ? (height - 2 * GEO_BOUNDS_PADDING_PX) / boxHeight
+        bounds.height > 0
+            ? (areaHeight - 2 * ZOOM_TARGET_PADDING_PX) / bounds.height
             : Infinity,
     ]
     const scale = clamp(Math.min(...fitScales), 1, maxScale)
 
     return centerZoomTransform(
         fittedLayout,
-        [(minX + maxX) / 2, (minY + maxY) / 2],
-        scale
+        [bounds.centerX, bounds.centerY],
+        scale,
+        [width / 2, insets.topInsetPx + areaHeight / 2]
     )
 }
 
@@ -218,7 +262,7 @@ export type WorldMapZoomAction =
     | { kind: "zoom"; direction: "in" | "out" }
     | { kind: "pan"; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
     | { kind: "reset" }
-    | { kind: "bounds"; geoBounds: GeoBounds }
+    | { kind: "flight"; target: WorldMapZoomTransform }
 
 const WORLD_MAP_KEY_ACTIONS: Record<string, WorldMapZoomAction> = {
     "+": { kind: "zoom", direction: "in" },
@@ -308,13 +352,17 @@ function clamp(value: number, min: number, max: number): number {
 function centerZoomTransform(
     fittedLayout: WorldMapLayout,
     [centerX, centerY]: [x: number, y: number],
-    scale: number
+    scale: number,
+    [screenX, screenY]: [x: number, y: number] = [
+        fittedLayout.width / 2,
+        fittedLayout.height / 2,
+    ]
 ): WorldMapZoomTransform {
     const { width, height } = fittedLayout
     return {
         scale,
-        x: clamp(width / 2 - scale * centerX, width * (1 - scale), 0),
-        y: clamp(height / 2 - scale * centerY, height * (1 - scale), 0),
+        x: clamp(screenX - scale * centerX, width * (1 - scale), 0),
+        y: clamp(screenY - scale * centerY, height * (1 - scale), 0),
     }
 }
 
@@ -359,7 +407,7 @@ function projectWorld(
 function projectedPixelBounds(
     fittedLayout: WorldMapLayout,
     { west, south, east, north }: GeoBounds
-): { minX: number; minY: number; maxX: number; maxY: number } {
+): Bounds {
     const steps = GEO_BOUNDS_SAMPLES_PER_EDGE
     const fractions = Array.from({ length: steps + 1 }, (_, i) => i / steps)
     const samples: [longitude: number, latitude: number][] = fractions.flatMap(
@@ -379,18 +427,21 @@ function projectedPixelBounds(
     )
     const xs = points.map(([x]) => x)
     const ys = points.map(([, y]) => y)
-    return {
-        minX: Math.min(...xs),
-        minY: Math.min(...ys),
-        maxX: Math.max(...xs),
-        maxY: Math.max(...ys),
-    }
+    const minX = Math.min(...xs)
+    const minY = Math.min(...ys)
+    return new Bounds(
+        minX,
+        minY,
+        Math.max(...xs) - minX,
+        Math.max(...ys) - minY
+    )
 }
 
 function buildWorldMapLayout(
     width: number,
     height: number,
-    transform: MapViewportTransform
+    transform: MapViewportTransform,
+    insets: Required<WorldMapInsets>
 ): WorldMapLayout {
     const { scale, translateX, translateY } = transform
 
@@ -411,6 +462,72 @@ function buildWorldMapLayout(
         features: WORLD_FEATURES,
         spherePath: WORLD_SPHERE_PATH,
         transform,
+        insets,
         projectToContainer,
     }
+}
+
+interface ProjectedBox {
+    left: number
+    top: number
+    right: number
+    bottom: number
+}
+
+interface ProjectedPolygon extends ProjectedBox {
+    area: number
+}
+
+function projectMainClusterBounds(feature: MapRenderFeature): ProjectedBox {
+    const polygons = findPolygons(feature).map(projectPolygon)
+    const largest = polygons.reduce((a, b) => (b.area > a.area ? b : a))
+    const largestSize = Math.max(
+        largest.right - largest.left,
+        largest.bottom - largest.top
+    )
+    const cluster = polygons.filter(
+        (polygon) =>
+            polygon.area >= MIN_CLUSTER_AREA_SHARE * largest.area &&
+            projectedGap(polygon, largest) <= largestSize
+    )
+    return {
+        left: Math.min(...cluster.map((polygon) => polygon.left)),
+        top: Math.min(...cluster.map((polygon) => polygon.top)),
+        right: Math.max(...cluster.map((polygon) => polygon.right)),
+        bottom: Math.max(...cluster.map((polygon) => polygon.bottom)),
+    }
+}
+
+function findPolygons(feature: MapRenderFeature): GeoPermissibleObjects[] {
+    const { geometry } = feature.geo
+    if (geometry.type !== "MultiPolygon") return [geometry]
+    return geometry.coordinates.map((coordinates): GeoPermissibleObjects => ({
+        type: "Polygon",
+        coordinates,
+    }))
+}
+
+function projectPolygon(polygon: GeoPermissibleObjects): ProjectedPolygon {
+    const [[left, top], [right, bottom]] = geoPath(
+        MAP_PROJECTIONS.World
+    ).bounds(polygon)
+    return { area: geoArea(polygon), left, top, right, bottom }
+}
+
+function projectedGap(a: ProjectedBox, b: ProjectedBox): number {
+    return Math.hypot(
+        Math.max(0, a.left - b.right, b.left - a.right),
+        Math.max(0, a.top - b.bottom, b.top - a.bottom)
+    )
+}
+
+function growToMinimumSize(bounds: Bounds): Bounds {
+    const width = Math.max(bounds.width, MIN_ZOOM_TARGET_WIDTH_PX)
+    const height = Math.max(bounds.height, MIN_ZOOM_TARGET_HEIGHT_PX)
+    return new Bounds(
+        bounds.centerX - width / 2,
+        bounds.centerY - height / 2,
+        width,
+        height
+    )
 }
