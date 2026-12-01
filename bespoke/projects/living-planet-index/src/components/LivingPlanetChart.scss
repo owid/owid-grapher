@@ -20,6 +20,7 @@
 
     .living-planet-index-chart__table {
         flex: 0 0 498px;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
         overflow: hidden;
