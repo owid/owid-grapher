@@ -17,6 +17,7 @@ import {
     checkDatasetVariablesInUse,
 } from "../../db/model/Dataset.js"
 import { attachVariableUsages } from "../../db/model/Variable.js"
+import { getMinimalTagsWithMetadata } from "../../db/model/TagGraph.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import { enqueueDeployChange } from "../../baker/DeployUtils.js"
 import * as db from "../../db/db.js"
@@ -230,7 +231,7 @@ export async function getDataset(
     )
     dataset.tags = tags
 
-    const availableTags = await db.getMinimalTagsWithMetadata(trx)
+    const availableTags = await getMinimalTagsWithMetadata(trx)
     dataset.availableTags = availableTags
 
     // Fetch explorers that use variables or charts from this dataset

@@ -15,12 +15,13 @@ import {
 import {
     knexReadonlyTransaction,
     knexReadWriteTransaction,
-    getTagHierarchiesByChildName,
-    getTopicHierarchiesByChildName,
-    getBestBreadcrumbs,
     TransactionCloseMode,
 } from "../../db/db.js"
-import { loadTagGraph, saveTagGraphEdges } from "../../db/model/TagGraph.js"
+import {
+    loadTagGraph,
+    saveTagGraphEdges,
+    getBestBreadcrumbs,
+} from "../../db/model/TagGraph.js"
 import { UNCATEGORIZED_TAG_ID } from "../../settings/serverSettings.js"
 
 const env = getAdminTestEnv()
@@ -326,6 +327,37 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
         )
     })
 
+    it("should compute root-to-tag paths with sub-areas and searchable ancestor expansions without sub-areas", async () => {
+        await knexReadonlyTransaction(
+            async (trx) => {
+                const tagGraph = await loadTagGraph(trx)
+
+                expect(
+                    tagGraph
+                        .getPathsToTag(5)
+                        .map((path) => path.map((t) => t.name))
+                ).toEqual([
+                    [
+                        "Energy and Environment",
+                        "Climate & Air",
+                        "CO2 & Greenhouse Gas Emissions",
+                    ],
+                ])
+
+                expect(
+                    tagGraph.expandToSearchableTagNames([
+                        "CO2 & Greenhouse Gas Emissions",
+                    ])
+                ).toEqual([
+                    "Energy and Environment",
+                    "CO2 & Greenhouse Gas Emissions",
+                ])
+            },
+            TransactionCloseMode.KeepOpen,
+            env.testKnex
+        )
+    })
+
     it("should replace the saved tag graph edges and reject cycles", async () => {
         await knexReadWriteTransaction(
             async (trx) => {
@@ -368,69 +400,6 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                 env.testKnex
             )
         ).rejects.toThrow("cycle")
-    })
-
-    it("should be able to generate parent tag arrays with sub-areas", async () => {
-        await knexReadonlyTransaction(
-            async (trx) => {
-                const tagHierarchiesByChildName =
-                    await getTagHierarchiesByChildName(trx)
-
-                expect(
-                    tagHierarchiesByChildName["CO2 & Greenhouse Gas Emissions"]
-                ).toEqual([
-                    [
-                        {
-                            id: 2,
-                            name: "Energy and Environment",
-                            slug: null,
-                        },
-                        {
-                            id: 6,
-                            name: "Climate & Air",
-                            slug: null,
-                        },
-                        {
-                            id: 5,
-                            name: "CO2 & Greenhouse Gas Emissions",
-                            slug: "co2-and-greenhouse-gas-emissions",
-                        },
-                    ],
-                ])
-            },
-            TransactionCloseMode.KeepOpen,
-            env.testKnex
-        )
-    })
-
-    it("should be able to generate parent tag arrays without sub-areas", async () => {
-        await knexReadonlyTransaction(
-            async (trx) => {
-                const topicHierarchiesByChildName =
-                    await getTopicHierarchiesByChildName(trx)
-
-                expect(
-                    topicHierarchiesByChildName[
-                        "CO2 & Greenhouse Gas Emissions"
-                    ]
-                ).toEqual([
-                    [
-                        {
-                            id: 2,
-                            name: "Energy and Environment",
-                            slug: null,
-                        },
-                        {
-                            id: 5,
-                            name: "CO2 & Greenhouse Gas Emissions",
-                            slug: "co2-and-greenhouse-gas-emissions",
-                        },
-                    ],
-                ])
-            },
-            TransactionCloseMode.KeepOpen,
-            env.testKnex
-        )
     })
 
     it("should be able to generate a tag graph", async () => {
@@ -507,8 +476,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
     it("should be able to generate a set of breadcrumbs for a tag", async () => {
         await knexReadonlyTransaction(
             async (trx) => {
-                const tagHierarchiesByChildName =
-                    await getTagHierarchiesByChildName(trx)
+                const tagGraph = await loadTagGraph(trx)
                 const breadcrumbs = getBestBreadcrumbs(
                     [
                         {
@@ -517,7 +485,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                             slug: "nuclear-energy",
                         },
                     ],
-                    tagHierarchiesByChildName
+                    tagGraph
                 )
                 // breadcrumb hrefs are env-dependent, so we just assert on the labels
                 const labelsOnly = breadcrumbs.map((b) => b.label)
@@ -531,8 +499,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
     it("should generate an optimal set of breadcrumbs when given multiple tags", async () => {
         await knexReadonlyTransaction(
             async (trx) => {
-                const tagHierarchiesByChildName =
-                    await getTagHierarchiesByChildName(trx)
+                const tagGraph = await loadTagGraph(trx)
                 const breadcrumbs = getBestBreadcrumbs(
                     [
                         {
@@ -546,7 +513,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                             slug: "co2-and-greenhouse-gas-emissions",
                         },
                     ],
-                    tagHierarchiesByChildName
+                    tagGraph
                 )
                 // breadcrumb hrefs are env-dependent, so we just assert on the labels
                 const labelsOnly = breadcrumbs.map((b) => b.label)
@@ -560,8 +527,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
     it("should return an empty array when there are no topic tags in any of the tags' ancestors", async () => {
         await knexReadonlyTransaction(
             async (trx) => {
-                const tagHierarchiesByChildName =
-                    await getTagHierarchiesByChildName(trx)
+                const tagGraph = await loadTagGraph(trx)
                 const breadcrumbs = getBestBreadcrumbs(
                     [
                         {
@@ -570,7 +536,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                             slug: "",
                         },
                     ],
-                    tagHierarchiesByChildName
+                    tagGraph
                 )
                 // breadcrumb hrefs are env-dependent, so we just assert on the labels
                 const labelsOnly = breadcrumbs.map((b) => b.label)
@@ -613,8 +579,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                     { gdocId: "womens-employment", tagId: 9 },
                 ])
 
-                const tagHierarchiesByChildName =
-                    await getTagHierarchiesByChildName(trx)
+                const tagGraph = await loadTagGraph(trx)
                 const breadcrumbs = getBestBreadcrumbs(
                     [
                         {
@@ -623,7 +588,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                             slug: "womens-employment",
                         },
                     ],
-                    tagHierarchiesByChildName
+                    tagGraph
                 )
                 // breadcrumb hrefs are env-dependent, so we just assert on the labels
                 const labelsOnly = breadcrumbs.map((b) => b.label)

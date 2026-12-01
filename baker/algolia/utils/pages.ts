@@ -11,7 +11,7 @@ import {
     DbEnrichedImage,
     OwidGdocDataInsightInterface,
     OwidGdocAboutInterface,
-    getUniqueNamesFromTagHierarchies,
+    TagGraph,
     spansToUnformattedPlainText,
     EnrichedBlockText,
     Span,
@@ -30,6 +30,7 @@ import {
     OwidGdoc,
 } from "@ourworldindata/types"
 import { getAnalyticsPageviewsByUrlObj } from "../../../db/model/Pageview.js"
+import { loadTagGraph } from "../../../db/model/TagGraph.js"
 import { PAGES_INDEX } from "../../../site/search/searchUtils.js"
 import type { Hit, SearchClient } from "@algolia/client-search"
 import { match, P } from "ts-pattern"
@@ -288,11 +289,8 @@ async function generateGdocRecords(
     gdocs: IndexableInPagesGdoc[],
     pageviews: Record<string, RawPageview>,
     cloudflareImagesByFilename: Record<string, DbEnrichedImage>,
-    knex: db.KnexReadonlyTransaction
+    tagGraph: TagGraph
 ): Promise<PageRecord[]> {
-    const topicHierarchiesByChildName =
-        await db.getTopicHierarchiesByChildName(knex)
-
     const records: PageRecord[] = []
     for (const gdoc of gdocs) {
         if (!gdoc.content.body || !gdoc.content.type) {
@@ -323,10 +321,7 @@ async function generateGdocRecords(
         // so we don't log an error if no tags are found.
         // We want to get the parent topic tags as well as the original tags to
         // simplify client-side search queries when searching through areas.
-        const topicTags = getUniqueNamesFromTagHierarchies(
-            originalTagNames,
-            topicHierarchiesByChildName
-        )
+        const topicTags = tagGraph.expandToSearchableTagNames(originalTagNames)
 
         for (const chunk of chunks) {
             const record = {
@@ -368,7 +363,8 @@ async function generateProfileRecords(
     profileTemplate: GdocProfile,
     pageviews: Record<string, RawPageview>,
     cloudflareImagesByFilename: Record<string, DbEnrichedImage>,
-    knex: db.KnexReadonlyTransaction
+    knex: db.KnexReadonlyTransaction,
+    tagGraph: TagGraph
 ): Promise<PageRecord[]> {
     const entities = getEntitiesForProfile(
         profileTemplate.content.scope,
@@ -376,13 +372,8 @@ async function generateProfileRecords(
     )
     const records: PageRecord[] = []
 
-    const topicHierarchiesByChildName =
-        await db.getTopicHierarchiesByChildName(knex)
     const originalTagNames = profileTemplate.tags?.map((t) => t.name) ?? []
-    const topicTags = getUniqueNamesFromTagHierarchies(
-        originalTagNames,
-        topicHierarchiesByChildName
-    )
+    const topicTags = tagGraph.expandToSearchableTagNames(originalTagNames)
 
     const preparedTables = await prepareCalloutTablesForProfile(
         knex,
@@ -466,12 +457,13 @@ export const getPagesRecords = async (knex: db.KnexReadonlyTransaction) => {
 
     const cloudflareImagesByFilename =
         await db.getCloudflareImagesByFilename(knex)
+    const tagGraph = await loadTagGraph(knex)
 
     const gdocsRecords = await generateGdocRecords(
         gdocs,
         pageviews,
         cloudflareImagesByFilename,
-        knex
+        tagGraph
     )
 
     // Fetch and generate records for profile templates
@@ -485,7 +477,8 @@ export const getPagesRecords = async (knex: db.KnexReadonlyTransaction) => {
             profileTemplate,
             pageviews,
             cloudflareImagesByFilename,
-            knex
+            knex,
+            tagGraph
         )
         profileRecords.push(...records)
     }
@@ -657,11 +650,12 @@ export async function getIndividualGdocRecords(
         },
     }
 
+    const tagGraph = await loadTagGraph(knex)
     return generateGdocRecords(
         [gdoc],
         pageviewsForGdoc,
         cloudflareImagesByFilename,
-        knex
+        tagGraph
     )
 }
 
@@ -788,12 +782,14 @@ export async function indexIndividualProfile(
         const pageviews = await getAnalyticsPageviewsByUrlObj(knex)
         const cloudflareImagesByFilename =
             await db.getCloudflareImagesByFilename(knex)
+        const tagGraph = await loadTagGraph(knex)
 
         const records = await generateProfileRecords(
             profileTemplate,
             pageviews,
             cloudflareImagesByFilename,
-            knex
+            knex,
+            tagGraph
         )
 
         console.log(
