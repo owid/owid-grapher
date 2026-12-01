@@ -122,6 +122,12 @@ export const ALGOLIA_SECRET_KEY: string =
     serverSettings.ALGOLIA_SECRET_KEY ?? ""
 export const ALGOLIA_INDEXING: boolean =
     serverSettings.ALGOLIA_INDEXING === "true"
+export const TURBOPUFFER_API_KEY: string =
+    serverSettings.TURBOPUFFER_API_KEY ?? ""
+// Lets indexToTurbopuffer write the namespaces /api/search reads, which only
+// the scheduled indexer should
+export const TURBOPUFFER_INDEXING: boolean =
+    serverSettings.TURBOPUFFER_INDEXING === "true"
 
 export const UNCATEGORIZED_TAG_ID: number =
     parseIntOrUndefined(serverSettings.UNCATEGORIZED_TAG_ID) ?? 375
