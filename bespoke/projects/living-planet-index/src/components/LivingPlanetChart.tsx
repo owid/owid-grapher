@@ -16,6 +16,7 @@ import {
 import { getShownDotScale } from "./dotLayerHelpers.js"
 import { DevFilterControls } from "./DevFilterControls.js"
 import { LivingPlanetMap } from "./LivingPlanetMap.js"
+import { SearchPanel } from "./SearchPanel.js"
 import { SpeciesTable } from "./SpeciesTable.js"
 
 export function LivingPlanetChart({
@@ -80,6 +81,7 @@ export function LivingPlanetChart({
                             initialView={initialUrlState.view}
                             onViewChange={(view) => writeUrlState({ view })}
                         />
+                        <SearchPanel filters={filters} dispatch={dispatch} />
                     </div>
                     <div
                         className="living-planet-index-chart__table"

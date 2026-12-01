@@ -32,16 +32,6 @@ export function DevFilterControls({
                 background: "#fff",
             }}
         >
-            <input
-                type="search"
-                placeholder="Text"
-                onChange={(event) =>
-                    dispatch({
-                        type: "setTextFilter",
-                        text: event.target.value,
-                    })
-                }
-            />
             <select
                 value={placeKind}
                 onChange={(event) => {

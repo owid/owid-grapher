@@ -1,4 +1,9 @@
-import { NO_FILTERS, type Filters, type Place } from "./filterHelpers.js"
+import {
+    NO_FILTERS,
+    type ChipKind,
+    type Filters,
+    type Place,
+} from "./filterHelpers.js"
 import type { Group } from "./livingPlanetDataHelpers.js"
 import {
     DEFAULT_TABLE_SORT,
@@ -22,6 +27,9 @@ export type LivingPlanetAction =
     | { type: "setPlaceFilter"; place: Place | null }
     | { type: "setGroupFilter"; group: Group | null }
     | { type: "selectSortColumn"; column: SortColumn }
+    | { type: "removeChip"; kind: ChipKind }
+    | { type: "clearSearchField" }
+    | { type: "reset" }
 
 export function livingPlanetReducer(
     state: LivingPlanetState,
@@ -48,6 +56,21 @@ export function livingPlanetReducer(
                 ...state,
                 sort: selectSortColumn(state.sort, action.column),
             }
+        case "removeChip":
+            return {
+                ...state,
+                filters:
+                    action.kind === "text"
+                        ? { ...state.filters, text: "" }
+                        : { ...state.filters, place: null },
+            }
+        case "clearSearchField":
+            return {
+                ...state,
+                filters: { ...state.filters, text: "", place: null },
+            }
+        case "reset":
+            return INITIAL_LIVING_PLANET_STATE
         default:
             return assertNever(action)
     }

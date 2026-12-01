@@ -11,6 +11,8 @@ export interface Filters {
     group: Group | null
 }
 
+export type ChipKind = "text" | "place"
+
 export const NO_FILTERS: Filters = { text: "", place: null, group: null }
 
 export function matchesFilters(
