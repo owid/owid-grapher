@@ -6,7 +6,7 @@ import {
     LatestState,
     LatestType,
     PageChronologicalRecord,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import { LiteClient } from "algoliasearch/lite"
 import { useTagGraphTopics } from "../search/searchHooks.js"
@@ -69,7 +69,7 @@ export const LatestSearch = ({
     topicTagGraph,
     liteSearchClient,
 }: {
-    topicTagGraph: TagGraphRoot
+    topicTagGraph: PublicTagGraphArea[]
     liteSearchClient: LiteClient
 }) => {
     const [searchParams, setSearchParams] = useSearchParams()

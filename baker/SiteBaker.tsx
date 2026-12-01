@@ -1458,9 +1458,9 @@ export class SiteBaker {
 
             await fs.writeFile(
                 `${this.bakedSiteDir}/topicTagGraph.json`,
-                await db
-                    .generateTopicTagGraph(trx)
-                    .then((nav) => JSON.stringify(nav))
+                await loadTagGraph(trx).then((tagGraph) =>
+                    JSON.stringify(tagGraph.toPublicAreas())
+                )
             )
 
             // The subscribe form offers, and the API accepts, a hardcoded list
