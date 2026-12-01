@@ -110,7 +110,7 @@ import {
     extractTextFromImage,
 } from "./apiRoutes/suggest.js"
 import {
-    handleGetFlatTagGraph,
+    handleGetTagGraph,
     handleGetTopicTagGraph,
     handlePostTagGraph,
 } from "./apiRoutes/tagGraph.js"
@@ -618,11 +618,7 @@ getRouteWithROTransaction(
 )
 
 // Tag graph routes
-getRouteWithROTransaction(
-    apiRouter,
-    "/flatTagGraph.json",
-    handleGetFlatTagGraph
-)
+getRouteWithROTransaction(apiRouter, "/tagGraph.json", handleGetTagGraph)
 getRouteWithROTransaction(
     apiRouter,
     "/topicTagGraph.json",

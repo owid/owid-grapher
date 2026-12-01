@@ -336,74 +336,119 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
         ).rejects.toThrow("cycle")
     })
 
-    it("should be able to generate a tag graph", async () => {
-        const json = await env.fetchJson("/flatTagGraph.json")
-        expect(json).toEqual({
-            "1": [
+    it("should serve the normalized tag graph and public topic tag graph over HTTP", async () => {
+        const normalized = await env.fetchJson("/tagGraph.json")
+        expect(normalized).toEqual({
+            rootId: 1,
+            tags: [
                 {
-                    childId: 2,
-                    isTopic: 0,
-                    name: "Energy and Environment",
-                    slug: null,
-                    parentId: 1,
-                    weight: 100,
-                    isSearchable: 0,
-                },
-            ],
-            "2": [
-                {
-                    childId: 3,
-                    isTopic: 1,
-                    name: "Energy",
-                    slug: "energy",
-                    parentId: 2,
-                    weight: 110,
-                    isSearchable: 1,
-                },
-                {
-                    childId: 6,
-                    isTopic: 0,
+                    id: 6,
                     name: "Climate & Air",
                     slug: null,
-                    parentId: 2,
-                    weight: 100,
-                    isSearchable: 0,
+                    isTopic: false,
+                    isSearchable: false,
                 },
-            ],
-            "3": [
                 {
-                    childId: 4,
-                    isTopic: 1,
-                    name: "Nuclear Energy",
-                    slug: "nuclear-energy",
-                    parentId: 3,
-                    weight: 100,
-                    isSearchable: 1,
-                },
-            ],
-            "5": [
-                {
-                    childId: 4,
-                    isTopic: 1,
-                    name: "Nuclear Energy",
-                    slug: "nuclear-energy",
-                    parentId: 5,
-                    weight: 100,
-                    isSearchable: 1,
-                },
-            ],
-            "6": [
-                {
-                    childId: 5,
-                    isTopic: 1,
+                    id: 5,
                     name: "CO2 & Greenhouse Gas Emissions",
-                    parentId: 6,
                     slug: "co2-and-greenhouse-gas-emissions",
-                    weight: 100,
-                    isSearchable: 1,
+                    isTopic: true,
+                    isSearchable: true,
+                },
+                {
+                    id: 3,
+                    name: "Energy",
+                    slug: "energy",
+                    isTopic: true,
+                    isSearchable: true,
+                },
+                {
+                    id: 2,
+                    name: "Energy and Environment",
+                    slug: null,
+                    isTopic: false,
+                    isSearchable: false,
+                },
+                {
+                    id: 4,
+                    name: "Nuclear Energy",
+                    slug: "nuclear-energy",
+                    isTopic: true,
+                    isSearchable: true,
                 },
             ],
-            __rootId: 1,
+            edges: [
+                { parentId: 1, childId: 2, weight: 100 },
+                { parentId: 2, childId: 3, weight: 110 },
+                { parentId: 2, childId: 6, weight: 100 },
+                { parentId: 3, childId: 4, weight: 100 },
+                { parentId: 5, childId: 4, weight: 100 },
+                { parentId: 6, childId: 5, weight: 100 },
+            ],
+        })
+
+        // Public projection flattens sub-areas in DFS cluster order and deduplicates
+        // Nuclear Energy (which appears under both Energy and CO2 in the same area).
+        const publicAreas = await env.fetchJson("/topicTagGraph.json")
+        expect(publicAreas).toEqual([
+            {
+                id: 2,
+                name: "Energy and Environment",
+                topics: [
+                    { id: 3, name: "Energy", slug: "energy" },
+                    { id: 4, name: "Nuclear Energy", slug: "nuclear-energy" },
+                    {
+                        id: 5,
+                        name: "CO2 & Greenhouse Gas Emissions",
+                        slug: "co2-and-greenhouse-gas-emissions",
+                    },
+                ],
+            },
+        ])
+    })
+
+    it("should persist valid edges and reject malformed or cyclic payloads on POST /tagGraph", async () => {
+        const res = await env.request({
+            method: "POST",
+            path: "/tagGraph",
+            body: JSON.stringify({
+                edges: [
+                    { parentId: 1, childId: 2, weight: 100 },
+                    { parentId: 2, childId: 3, weight: 125 },
+                    { parentId: 3, childId: 4, weight: 100 },
+                ],
+            }),
+            expectStatus: 200,
+        })
+        expect(res).toEqual({ success: true })
+
+        const updated = await env.fetchJson("/tagGraph.json")
+        expect(updated.edges).toEqual([
+            { parentId: 1, childId: 2, weight: 100 },
+            { parentId: 2, childId: 3, weight: 125 },
+            { parentId: 3, childId: 4, weight: 100 },
+        ])
+
+        // Reject cyclic edges over HTTP with 400
+        await env.request({
+            method: "POST",
+            path: "/tagGraph",
+            body: JSON.stringify({
+                edges: [
+                    { parentId: 1, childId: 2, weight: 100 },
+                    { parentId: 2, childId: 3, weight: 100 },
+                    { parentId: 3, childId: 2, weight: 100 },
+                ],
+            }),
+            expectStatus: 400,
+        })
+
+        // Reject non-array edges over HTTP with 400
+        await env.request({
+            method: "POST",
+            path: "/tagGraph",
+            body: JSON.stringify({ edges: "not-an-array" }),
+            expectStatus: 400,
         })
     })
 
