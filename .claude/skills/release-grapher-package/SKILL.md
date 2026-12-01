@@ -58,6 +58,8 @@ Read those diffs. `grapher.public.ts` is the package's entry point, but it mostl
 
 Breaking for a consumer: a removed or renamed export, prop, config field or column def field, a changed default, input that is read differently, a new schema version, a raised peer dependency or `engines` requirement. `git diff "$LAST"..origin/master -- <file> | grep '^-'` shows what a file lost.
 
+Members marked `/** @internal */` (in `GrapherProgrammaticInterface` and elsewhere) aren't public API: changing or removing one isn't breaking, adding one isn't "New", and the docs don't need to cover them. Check the old version's comment (`git show "$LAST":<file>`) before calling a removal breaking.
+
 ## 4. Check the docs against the changelog
 
 The package's docs are hand-written and go stale when a PR changes behaviour without touching them:
