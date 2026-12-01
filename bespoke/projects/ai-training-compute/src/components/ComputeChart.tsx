@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import * as R from "remeda"
 import { scaleLinear, scaleLog } from "d3-scale"
 
@@ -25,7 +25,7 @@ import { getYearTicks } from "../core/axes.js"
 import { getYAxis } from "../core/yAxis.js"
 import { Box, placeLabels } from "../core/labelPlacement.js"
 import { LANDMARKS } from "../core/landmarks.js"
-import { getComputeRange } from "../core/uncertainty.js"
+import { CONFIDENCE_FACTORS, getComputeRange } from "../core/uncertainty.js"
 import { ComputeTooltip } from "./ComputeTooltip.js"
 
 const FONT_SIZE = 12
@@ -38,8 +38,19 @@ const AXIS_TITLE = "Training compute (FLOP)"
 const RANGE_WIDTH = 1.25
 
 /** A gradient id that is valid for any color string */
-function rangeGradientId(color: string): string {
-    return `compute-chart-range-${color.replace(/[^a-zA-Z0-9]/g, "")}`
+function rangeGradientId(color: string, peakPercent: number): string {
+    return `compute-chart-range-${color.replace(/[^a-zA-Z0-9]/g, "")}-${Math.round(peakPercent)}`
+}
+
+/**
+ * Where the dot sits along its vertical uncertainty bar (from top, in %).
+ * On a log scale [v/f, v*f] is symmetric around v (50%); on a linear scale
+ * (v*f - v) / (v*f - v/f) simplifies to f / (f + 1), independent of v.
+ */
+function rangePeakPercent(isLog: boolean, confidence?: string): number {
+    if (isLog) return 50
+    const factor = confidence ? CONFIDENCE_FACTORS[confidence] : undefined
+    return factor ? (factor / (factor + 1)) * 100 : 50
 }
 
 export function ComputeChart({
@@ -73,7 +84,7 @@ export function ComputeChart({
     const [hover, setHover] = useState<
         { model: AiModel; position: { x: number; y: number } } | undefined
     >()
-    const clearHover = (): void => setHover(undefined)
+    const clearHover = useCallback((): void => setHover(undefined), [])
     const { ref: containerRef, isPinned } = usePinnedTooltip<HTMLDivElement>(
         hover !== undefined,
         clearHover
@@ -109,8 +120,8 @@ export function ComputeChart({
     const plot = new Bounds(
         plotLeft,
         plotTop,
-        width - plotLeft - 10,
-        height - plotTop - 28
+        Math.max(0, width - plotLeft - 10),
+        Math.max(0, height - plotTop - 28)
     )
 
     const xScale = scaleLinear().domain(xDomain).range([plot.left, plot.right])
@@ -125,7 +136,7 @@ export function ComputeChart({
     const yearTicks = getYearTicks(xDomain, plot.width)
     const arrows = isLog
         ? layoutThousandfoldArrows({
-              tickExponents: yTicks.map((t) => Math.log10(t.value)),
+              tickExponents: yTicks.map((t) => Math.round(Math.log10(t.value))),
               yScale,
               labelLeft: (value) =>
                   plot.left -
@@ -144,6 +155,11 @@ export function ComputeChart({
           })
         : undefined
 
+    const isInPlot = (model: AiModel): boolean => {
+        const y = yScale(model.trainingComputeFlop)
+        return y >= plot.top - 1 && y <= plot.bottom + 1
+    }
+
     const labels = useMemo(
         () =>
             layoutModelLabels({
@@ -152,6 +168,7 @@ export function ComputeChart({
                 models: visibleModels.filter(
                     (m) =>
                         isInFocus(m) &&
+                        isInPlot(m) &&
                         (isLog || m.trainingComputeFlop >= 0.03 * yMax)
                 ),
                 labeledModels,
@@ -180,11 +197,6 @@ export function ComputeChart({
         ]
     )
 
-    const isInPlot = (model: AiModel): boolean => {
-        const y = yScale(model.trainingComputeFlop)
-        return y >= plot.top - 1 && y <= plot.bottom + 1
-    }
-
     const findNearest = (x: number, y: number): AiModel | undefined => {
         let best: AiModel | undefined
         let bestDistance = HOVER_RADIUS
@@ -210,12 +222,45 @@ export function ComputeChart({
         else if (!isTouchDevice()) setHover(undefined)
     }
 
+    const onClick = (event: React.MouseEvent<SVGSVGElement>): void => {
+        if (!isTouchDevice() || !svgRef.current) return
+        const position = getRelativeMouse(svgRef.current, event.nativeEvent)
+        if (!findNearest(position.x, position.y)) setHover(undefined)
+    }
+
+    const activeHover =
+        hover &&
+        visibleModels.includes(hover.model) &&
+        isInFocus(hover.model) &&
+        isInPlot(hover.model)
+            ? hover
+            : undefined
+
     // Focused group on top, and within that, bigger runs on top
     const sortedModels = R.sortBy(
         visibleModels,
         (m) => (focusedGroup && isInFocus(m) ? 1 : 0),
         (m) => m.trainingComputeFlop
     )
+
+    const rangeGradients = showUncertainty
+        ? R.uniqueBy(
+              visibleModels
+                  .filter((m) =>
+                      getComputeRange(m.trainingComputeFlop, m.confidence)
+                  )
+                  .map((m) => {
+                      const color = getColor(colorBy, m)
+                      const peakPercent = rangePeakPercent(isLog, m.confidence)
+                      return {
+                          id: rangeGradientId(color, peakPercent),
+                          color,
+                          peakPercent,
+                      }
+                  }),
+              (g) => g.id
+          )
+        : []
 
     return (
         <div ref={containerRef} className="compute-chart">
@@ -225,6 +270,7 @@ export function ComputeChart({
                 height={height}
                 viewBox={`0 0 ${width} ${height}`}
                 onMouseMove={onMouseMove}
+                onClick={onClick}
                 onMouseLeave={() => {
                     if (!isTouchDevice()) setHover(undefined)
                 }}
@@ -242,35 +288,32 @@ export function ComputeChart({
                     </clipPath>
                     {/* Uncertainty ranges fade from their estimate out to
                         their ends */}
-                    {showUncertainty &&
-                        R.unique(
-                            visibleModels.map((m) => getColor(colorBy, m))
-                        ).map((color) => (
-                            <linearGradient
-                                key={color}
-                                id={rangeGradientId(color)}
-                                x1={0}
-                                y1={0}
-                                x2={0}
-                                y2={1}
-                            >
-                                <stop
-                                    offset="0%"
-                                    stopColor={color}
-                                    stopOpacity={0.2}
-                                />
-                                <stop
-                                    offset="50%"
-                                    stopColor={color}
-                                    stopOpacity={0.4}
-                                />
-                                <stop
-                                    offset="100%"
-                                    stopColor={color}
-                                    stopOpacity={0.2}
-                                />
-                            </linearGradient>
-                        ))}
+                    {rangeGradients.map(({ id, color, peakPercent }) => (
+                        <linearGradient
+                            key={id}
+                            id={id}
+                            x1={0}
+                            y1={0}
+                            x2={0}
+                            y2={1}
+                        >
+                            <stop
+                                offset="0%"
+                                stopColor={color}
+                                stopOpacity={0.2}
+                            />
+                            <stop
+                                offset={`${peakPercent}%`}
+                                stopColor={color}
+                                stopOpacity={0.4}
+                            />
+                            <stop
+                                offset="100%"
+                                stopColor={color}
+                                stopOpacity={0.2}
+                            />
+                        </linearGradient>
+                    ))}
                 </defs>
 
                 {/* Gridlines */}
@@ -382,7 +425,11 @@ export function ComputeChart({
                                         yScale(range[0]) - yScale(range[1])
                                     )}
                                     fill={`url(#${rangeGradientId(
-                                        getColor(colorBy, model)
+                                        getColor(colorBy, model),
+                                        rangePeakPercent(
+                                            isLog,
+                                            model.confidence
+                                        )
                                     )})`}
                                     fillOpacity={isInFocus(model) ? 1 : 0.15}
                                 />
@@ -411,10 +458,10 @@ export function ComputeChart({
                     />
                 ))}
 
-                {hover && (
+                {activeHover && (
                     <circle
-                        cx={xScale(hover.model.year)}
-                        cy={yScale(hover.model.trainingComputeFlop)}
+                        cx={xScale(activeHover.model.year)}
+                        cy={yScale(activeHover.model.trainingComputeFlop)}
                         r={POINT_RADIUS + 2}
                         fill="none"
                         stroke={GRAY_80}
@@ -423,10 +470,10 @@ export function ComputeChart({
                     />
                 )}
             </svg>
-            {hover && (
+            {activeHover && (
                 <ComputeTooltip
-                    model={hover.model}
-                    position={hover.position}
+                    model={activeHover.model}
+                    position={activeHover.position}
                     containerBounds={isPinned ? undefined : { width, height }}
                     isPinned={isPinned}
                     colorBy={colorBy}

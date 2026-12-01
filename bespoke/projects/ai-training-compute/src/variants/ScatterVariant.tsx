@@ -97,10 +97,12 @@ function CaptionedScatterVariant({
             yScaleType === "linear"
                 ? `${config.labeledModels},${config.linearLabeledModels}`
                 : config.labeledModels
-        return names
-            .split(",")
-            .map((name) => name.trim())
-            .filter(Boolean)
+        return R.unique(
+            names
+                .split(",")
+                .map((name) => name.trim())
+                .filter(Boolean)
+        )
     }, [config.labeledModels, config.linearLabeledModels, yScaleType])
     // The timeline runs over the data's years; the configured start and
     // end years only set where it starts

@@ -49,7 +49,7 @@ export function TimeRangeSlider({
                     onClick={() => onChange([min, range[1]])}
                     aria-label={`Start the time range at ${min}`}
                 >
-                    {range[0]}
+                    {min}
                 </button>
                 <Slider
                     className="time-slider__control"
@@ -100,7 +100,7 @@ export function TimeRangeSlider({
                     onClick={() => onChange([range[0], max])}
                     aria-label={`End the time range at ${max}`}
                 >
-                    {range[1]}
+                    {max}
                 </button>
             </div>
         </div>
