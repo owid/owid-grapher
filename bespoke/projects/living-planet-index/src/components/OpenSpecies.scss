@@ -136,7 +136,7 @@
     }
 
     .open-species__description {
-        margin: 0 0 16px;
+        margin: 0 0 15px;
         font-size: 13px;
         font-weight: 500;
         line-height: 16px;
@@ -156,8 +156,34 @@
         text-underline-offset: 2px;
     }
 
+    .open-species__attribution {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: auto;
+    }
+
+    .open-species__red-list {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0;
+        font-size: 12px;
+        line-height: 16px;
+        color: $gray-80;
+        white-space: nowrap;
+    }
+
+    .open-species__red-list-label {
+        font-weight: 700;
+    }
+
+    .open-species__red-list-year {
+        font-weight: 500;
+    }
+
     .open-species__credit {
-        margin: auto 0 0;
+        margin: 0;
         font-size: 12px;
         font-weight: 500;
         line-height: 16px;

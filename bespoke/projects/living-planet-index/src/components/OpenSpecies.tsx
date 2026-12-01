@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import type {
     DescriptionsByScientificName,
     Population,
+    RedListStatus,
     Species,
     ValuesByYearOffset,
 } from "../core/livingPlanetDataHelpers.js"
@@ -12,6 +13,9 @@ import {
     countCreditLines,
     countDescriptionLines,
     fitDescription,
+    fitRedListLine,
+    RED_LIST_PREFIX,
+    formatAssessmentYear,
     getDescriptionState,
     getPhotoCredit,
     getSpeciesPhotoUrl,
@@ -30,6 +34,7 @@ import type {
 } from "../core/populationRowsHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
 import { PopulationRows } from "./PopulationRows.js"
+import { RedListBadge } from "./RedListBadge.js"
 import { TrendShareBar } from "./TrendShareBar.js"
 
 export function OpenSpecies({
@@ -211,12 +216,24 @@ function SpeciesBlock({
                         species.scientificName
                     )}
                     maxWidthPx={textColumnWidthPx}
-                    maxLineCount={countDescriptionLines(creditLineCount)}
+                    maxLineCount={countDescriptionLines(
+                        creditLineCount + (species.redListStatus ? 1 : 0)
+                    )}
                 />
-                {credit && (
-                    <p className="open-species__credit">
-                        <PhotoCreditLine credit={credit} />
-                    </p>
+                {(species.redListStatus || credit) && (
+                    <div className="open-species__attribution">
+                        {species.redListStatus && (
+                            <RedListLine
+                                status={species.redListStatus}
+                                maxWidthPx={textColumnWidthPx}
+                            />
+                        )}
+                        {credit && (
+                            <p className="open-species__credit">
+                                <PhotoCreditLine credit={credit} />
+                            </p>
+                        )}
+                    </div>
                 )}
             </div>
         </div>
@@ -296,5 +313,30 @@ function CreditAnchor({ link }: { link: CreditLink }): React.ReactElement {
         <a href={link.url} target="_blank" rel="noopener noreferrer">
             {link.text}
         </a>
+    )
+}
+
+function RedListLine({
+    status,
+    maxWidthPx,
+}: {
+    status: RedListStatus
+    maxWidthPx: number
+}): React.ReactElement {
+    const { showPrefix, showYear } = fitRedListLine(status, maxWidthPx)
+    return (
+        <p className="open-species__red-list">
+            {showPrefix && (
+                <span className="open-species__red-list-label">
+                    {RED_LIST_PREFIX}
+                </span>
+            )}
+            <RedListBadge category={status.category} />
+            {showYear && status.assessmentYear !== null && (
+                <span className="open-species__red-list-year">
+                    {formatAssessmentYear(status.assessmentYear)}
+                </span>
+            )}
+        </p>
     )
 }

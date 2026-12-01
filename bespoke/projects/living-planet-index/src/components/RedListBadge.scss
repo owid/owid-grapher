@@ -1,0 +1,45 @@
+$red-list-badge-colors:
+    "EX" #000000 #cc3333,
+    "EW" #000000 #ffffff,
+    "CR" #cc3333 #ffcccc,
+    "EN" #cc6633 #ffcc99,
+    "VU" #cc9900 #ffffcc,
+    "NT" #006666 #99cc99,
+    "LC" #006666 #ffffff,
+    "DD" $gray-70 #ffffff;
+
+.red-list-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 16px;
+    white-space: nowrap;
+
+    .red-list-badge__code {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 0.5px #666;
+        font-size: 7.5px;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .red-list-badge__label {
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 16px;
+    }
+
+    @each $category, $background, $code in $red-list-badge-colors {
+        &[data-category="#{$category}"] .red-list-badge__code {
+            background: $background;
+            color: $code;
+        }
+    }
+}

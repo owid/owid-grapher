@@ -63,6 +63,11 @@ function buildFile(
     }
 }
 
+function buildFileWithSpecies(species: unknown[][]): LivingPlanetMetadataFile {
+    const file = buildFile()
+    return { ...file, dicts: { ...file.dicts, species } }
+}
+
 describe(decodeMetadata, () => {
     it("resolves dict indices to names", () => {
         const { populations } = decodeMetadata(buildFile())
@@ -110,6 +115,41 @@ describe(decodeMetadata, () => {
             fileName: "Frog.jpg",
         })
         expect(species[2].photo).toBeNull()
+    })
+
+    it("decodes Red List statuses, with and without a year, null or missing", () => {
+        const file = buildFileWithSpecies([
+            ["Abramis brama", "Freshwater bream", null, ["VU", 2020]],
+            ["Agalychnis annae", "Blue-sided treefrog", null, ["LC", null]],
+            ["Barbus ablabes", "", null, null],
+        ])
+        const { species } = decodeMetadata(file)
+        expect(species.map((entry) => entry.redListStatus)).toEqual([
+            { category: "VU", assessmentYear: 2020 },
+            { category: "LC", assessmentYear: null },
+            null,
+        ])
+    })
+
+    it("decodes a species entry from before Red List statuses as having none", () => {
+        const { species } = decodeMetadata(buildFile())
+        expect(species.map((entry) => entry.redListStatus)).toEqual([
+            null,
+            null,
+            null,
+        ])
+    })
+
+    it.each([
+        ["an unknown category", ["XX", 2020], /unknown category "XX"/],
+        ["a non-numeric year", ["VU", "2020"], /assessment year/],
+    ])("throws for a Red List status with %s", (_case, status, message) => {
+        const file = buildFileWithSpecies([
+            ["Abramis brama", "Freshwater bream", null, status],
+            ["Agalychnis annae", "Blue-sided treefrog", null, null],
+            ["Barbus ablabes", "", null, null],
+        ])
+        expect(() => decodeMetadata(file)).toThrow(message)
     })
 
     it("gives each species the group of its populations", () => {

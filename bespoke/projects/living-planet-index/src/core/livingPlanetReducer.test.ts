@@ -553,7 +553,13 @@ function runActions(actions: LivingPlanetAction[]): LivingPlanetState[] {
 }
 
 function makeSpecies(commonName: string, group: Group): Species {
-    return { commonName, scientificName: commonName, photo: null, group }
+    return {
+        commonName,
+        scientificName: commonName,
+        photo: null,
+        redListStatus: null,
+        group,
+    }
 }
 
 function makePopulation(

@@ -4,8 +4,10 @@ import { SPECIES_PHOTOS_URL } from "./constants.js"
 import type {
     DescriptionsByScientificName,
     Photo,
+    RedListStatus,
     SpeciesDescription,
 } from "./livingPlanetDataHelpers.js"
+import { RED_LIST_CATEGORY_LABELS } from "./populationHelpers.js"
 
 export const WIKIPEDIA_LINK_TEXT = "Wikipedia"
 
@@ -14,8 +16,9 @@ const MAX_DESCRIPTION_LINES = 6
 const DESCRIPTION_FONT_SIZE = 13
 const CREDIT_FONT_SIZE = 12
 const TEXT_FONT_WEIGHT = 500
+const BOLD_FONT_WEIGHT = 700
 const LINE_HEIGHT_PX = 16
-const DESCRIPTION_MARGIN_PX = 16
+const DESCRIPTION_MARGIN_PX = 15
 
 const PHOTO_WIDTH_PX = 127
 const PHOTO_HEIGHT_PX = 128
@@ -29,6 +32,10 @@ export const OPEN_SPECIES_BLOCK_HEIGHT_PX =
     BLOCK_PADDING_TOP_PX + PHOTO_HEIGHT_PX + BLOCK_PADDING_BOTTOM_PX
 
 const CREDIT_WIDTH_MARGIN_PX = 4
+
+export const RED_LIST_PREFIX = "Conservation status:"
+const RED_LIST_BADGE_CIRCLE_PX = 16
+const RED_LIST_ITEM_GAP_PX = 4
 
 const FULL_WIDTH_CHARACTER_PATTERN =
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
@@ -45,6 +52,11 @@ export type DescriptionState =
 export interface FittedDescription {
     fullLines: readonly string[]
     lastLineTextBeforeLink: string
+}
+
+export interface RedListLineParts {
+    showPrefix: boolean
+    showYear: boolean
 }
 
 export interface CreditLink {
@@ -108,11 +120,11 @@ export function getPhotoCredit(photo: Photo): PhotoCredit {
     }
 }
 
-export function countDescriptionLines(creditLineCount: number): number {
+export function countDescriptionLines(attributionLineCount: number): number {
     const fittingLines = Math.floor(
         (PHOTO_HEIGHT_PX -
             DESCRIPTION_MARGIN_PX -
-            creditLineCount * LINE_HEIGHT_PX) /
+            attributionLineCount * LINE_HEIGHT_PX) /
             LINE_HEIGHT_PX
     )
     return Math.max(1, Math.min(MAX_DESCRIPTION_LINES, fittingLines))
@@ -136,6 +148,51 @@ export function countCreditLines(
         fontSize: CREDIT_FONT_SIZE,
         fontWeight: TEXT_FONT_WEIGHT,
     }).lineCount
+}
+
+export function formatAssessmentYear(year: number): string {
+    return `(assessed ${year})`
+}
+
+export function fitRedListLine(
+    status: RedListStatus,
+    maxWidthPx: number
+): RedListLineParts {
+    const measureWidthPx = (text: string, fontWeight: number): number =>
+        new TextWrap({
+            text,
+            maxWidth: Infinity,
+            fontSize: CREDIT_FONT_SIZE,
+            fontWeight,
+        }).width
+
+    const badgeWidthPx =
+        RED_LIST_BADGE_CIRCLE_PX +
+        RED_LIST_ITEM_GAP_PX +
+        measureWidthPx(
+            RED_LIST_CATEGORY_LABELS[status.category],
+            TEXT_FONT_WEIGHT
+        )
+    const prefixWidthPx =
+        measureWidthPx(RED_LIST_PREFIX, BOLD_FONT_WEIGHT) + RED_LIST_ITEM_GAP_PX
+    const yearWidthPx =
+        status.assessmentYear === null
+            ? 0
+            : RED_LIST_ITEM_GAP_PX +
+              measureWidthPx(
+                  formatAssessmentYear(status.assessmentYear),
+                  TEXT_FONT_WEIGHT
+              )
+
+    const availableWidthPx = maxWidthPx - CREDIT_WIDTH_MARGIN_PX
+    if (
+        status.assessmentYear !== null &&
+        prefixWidthPx + badgeWidthPx + yearWidthPx <= availableWidthPx
+    )
+        return { showPrefix: true, showYear: true }
+    if (prefixWidthPx + badgeWidthPx <= availableWidthPx)
+        return { showPrefix: true, showYear: false }
+    return { showPrefix: false, showYear: false }
 }
 
 export function fitDescription({

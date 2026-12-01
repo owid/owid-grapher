@@ -5,6 +5,7 @@ import {
     countCreditLines,
     countDescriptionLines,
     fitDescription,
+    fitRedListLine,
     getDescriptionState,
     getPhotoCredit,
     type FittedDescription,
@@ -234,5 +235,36 @@ describe(countCreditLines, () => {
             photographer: "張智偉(Chang, Jack, Chih-Wei)",
         })
         expect(countCreditLines(credit, 320)).toBe(2)
+    })
+})
+
+describe(fitRedListLine, () => {
+    const status = { category: "CR", assessmentYear: 2010 } as const
+
+    it("shows the prefix and the year when the line fits", () => {
+        expect(fitRedListLine(status, 400)).toEqual({
+            showPrefix: true,
+            showYear: true,
+        })
+    })
+
+    it("drops the year first", () => {
+        expect(fitRedListLine(status, 290)).toEqual({
+            showPrefix: true,
+            showYear: false,
+        })
+    })
+
+    it("drops the prefix when even prefix and badge do not fit", () => {
+        expect(fitRedListLine(status, 200)).toEqual({
+            showPrefix: false,
+            showYear: false,
+        })
+    })
+
+    it("never shows a year that is missing", () => {
+        expect(
+            fitRedListLine({ ...status, assessmentYear: null }, 400)
+        ).toEqual({ showPrefix: true, showYear: false })
     })
 })

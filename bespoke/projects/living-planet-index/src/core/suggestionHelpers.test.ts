@@ -250,6 +250,7 @@ function makeIndex(fixtures: SpeciesFixture[]): SuggestionIndex {
         commonName,
         scientificName: commonName,
         photo: null,
+        redListStatus: null,
         group: "Mammals",
     }))
     const populations = fixtures.flatMap((fixture, speciesIndex) =>

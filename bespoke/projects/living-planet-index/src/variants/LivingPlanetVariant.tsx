@@ -158,8 +158,10 @@ function FooterNote(): React.ReactElement {
             >
                 CC BY-SA 4.0
             </a>
-            ). Species photos are excluded from the chart&apos;s CC BY licence
-            and carry their own, shown with each photo. They have been cropped.
+            ). Conservation status is from the IUCN Red List, via Wikipedia and
+            Wikidata. Species photos are excluded from the chart&apos;s CC BY
+            licence and carry their own, shown with each photo. They have been
+            cropped.
         </>
     )
 }

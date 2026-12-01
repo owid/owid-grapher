@@ -77,6 +77,12 @@
         color: $gray-100;
     }
 
+    .living-planet-index-population-tooltip__red-list {
+        display: flex;
+        margin-top: 4px;
+        color: $gray-100;
+    }
+
     .living-planet-index-population-tooltip__change {
         display: flex;
         flex-direction: column;
