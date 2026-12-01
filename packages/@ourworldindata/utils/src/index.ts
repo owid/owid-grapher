@@ -464,6 +464,7 @@ export {
 } from "./search/searchTopicPages.js"
 
 export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
+export { synonyms, buildSynonymMap, getSynonymMap } from "./search/synonyms.js"
 export {
     TURBOPUFFER_REGIONS,
     type TurbopufferRegion,

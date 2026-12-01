@@ -1,5 +1,5 @@
 import { expect, it, describe, beforeEach } from "vitest"
-import { buildSynonymMap } from "./synonymUtils.js"
+import { buildSynonymMap } from "./synonyms.js"
 import { SynonymMap } from "@ourworldindata/types"
 
 describe(buildSynonymMap, () => {

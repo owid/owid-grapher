@@ -1,4 +1,5 @@
-import { countries, excludeUndefined, lazy } from "@ourworldindata/utils"
+import { countries } from "../regions/index.js"
+import { excludeUndefined, lazy } from "../Util.js"
 import * as R from "remeda"
 import { SynonymMap } from "@ourworldindata/types"
 
