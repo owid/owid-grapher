@@ -39,6 +39,7 @@ export const DualLabeledSwitch = ({
                     "dual-labeled-switch__label--active": !value,
                 })}
                 onClick={() => onChange(false)}
+                data-track-note={tracking}
             >
                 {leftLabel}
             </span>
@@ -61,6 +62,7 @@ export const DualLabeledSwitch = ({
                     "dual-labeled-switch__label--active": value,
                 })}
                 onClick={() => onChange(true)}
+                data-track-note={tracking}
             >
                 {rightLabel}
             </span>
