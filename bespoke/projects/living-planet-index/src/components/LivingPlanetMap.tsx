@@ -1,5 +1,12 @@
 import classNames from "clsx"
-import { useCallback, useMemo, useState } from "react"
+import {
+    useCallback,
+    useEffect,
+    useEffectEvent,
+    useMemo,
+    useRef,
+    useState,
+} from "react"
 import type { Quadtree } from "d3-quadtree"
 
 import { getRelativeMouse, type Point } from "@ourworldindata/utils"
@@ -7,6 +14,7 @@ import { getRelativeMouse, type Point } from "@ourworldindata/utils"
 import { WorldMap } from "../../../../components/WorldMap/WorldMap.js"
 import {
     IDENTITY_ZOOM_TRANSFORM,
+    findCountryFeature,
     fitWorldMap,
     worldMapViewToZoomTransform,
     zoomTransformToWorldMapView,
@@ -22,7 +30,9 @@ import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 
 import { MAX_MAP_ZOOM } from "../core/constants.js"
+import type { Place } from "../core/filterHelpers.js"
 import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
+import { findPlaceGeoBounds } from "../core/placeZoomHelpers.js"
 import { DotLayer } from "./DotLayer.js"
 import {
     buildDotQuadtree,
@@ -49,6 +59,7 @@ export function LivingPlanetMap({
     globeInsets,
     populations,
     species,
+    place,
     isShownByPopulationIndex,
     shownDotScale,
     initialView,
@@ -59,6 +70,7 @@ export function LivingPlanetMap({
     globeInsets: WorldMapInsets
     populations: readonly Population[]
     species: readonly Species[]
+    place: Place | null
     isShownByPopulationIndex: readonly boolean[]
     shownDotScale: number
     initialView: WorldMapView | undefined
@@ -98,6 +110,21 @@ export function LivingPlanetMap({
             onViewChange(zoomTransformToWorldMapView(fittedLayout, next))
         },
     })
+
+    const placeKey = place ? `${place.kind}:${place.name}` : null
+    const previousPlaceKeyRef = useRef(placeKey)
+    const placeCountryFeature =
+        place?.kind === "country" ? findCountryFeature(place.name) : undefined
+    const zoomToPlace = useEffectEvent((): void => {
+        if (!place) return zoom.reset()
+        if (placeCountryFeature) return zoom.zoomToCountry(placeCountryFeature)
+        zoom.zoomToBounds(findPlaceGeoBounds(place, populations))
+    })
+    useEffect(() => {
+        if (previousPlaceKeyRef.current === placeKey) return
+        previousPlaceKeyRef.current = placeKey
+        zoomToPlace()
+    }, [placeKey])
 
     const [tooltipState, setTooltipState] = useState<DotTooltipState>({
         kind: "none",
@@ -172,7 +199,10 @@ export function LivingPlanetMap({
             onPointerLeave={onPointerLeave}
             onClick={onTap}
         >
-            <WorldMap layout={zoom.layout} />
+            <WorldMap
+                layout={zoom.layout}
+                outlinedCountry={placeCountryFeature}
+            />
             <DotLayer
                 width={width}
                 height={height}

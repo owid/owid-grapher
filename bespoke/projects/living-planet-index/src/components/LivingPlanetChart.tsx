@@ -95,6 +95,7 @@ export function LivingPlanetChart({
                             }
                             populations={populations}
                             species={species}
+                            place={filters.place}
                             isShownByPopulationIndex={isShownByPopulationIndex}
                             shownDotScale={shownDotScale}
                             initialView={initialUrlState.view}
