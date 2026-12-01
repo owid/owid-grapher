@@ -99,10 +99,8 @@ The public docs site at [docs.owid.io/projects/grapher](https://docs.owid.io/pro
 
 ### Publishing a release
 
-Releases go to OWID's private registry at `https://packages.owid.io` (set as `publishConfig.registry`). From this directory, with the build verified (`yarn build` + `yarn testPackage`):
+Releases go to OWID's private registry at `https://packages.owid.io` (set as `publishConfig.registry`). A release is a PR that bumps the package version; the `/release-grapher-package` agent skill ([`.claude/skills/release-grapher-package`](../../../.claude/skills/release-grapher-package/SKILL.md)) prepares it: it collects the changes to Grapher and the packages bundled into it since the last release, flags breaking changes and outdated docs, bumps the version, and opens a draft PR with the changelog.
 
-```bash
-yarn release
-```
+To do it by hand: on a `release/grapher-<version>` branch off an up-to-date `master`, change `version` in this package's `package.json`, commit only that file as `chore: release grapher@<version>`, push the branch and open a PR with that same title.
 
-`yarn release` runs `bumpp --pr`, which opens a PR with the version bump (`chore: release grapher@<version>`). Merge it as a squash or rebase, so the commit on `master` starts with `chore: release grapher@` (the PR title does by default): the Buildkite pipeline publishes the package when it sees that commit message. `.github/workflows/tag-package-releases.yml` also tags the merge commit `grapher@<version>`.
+Merge the PR as a squash or rebase, so the commit on `master` reads `chore: release grapher@<version>` (the PR title): the Buildkite pipeline publishes the package when it sees that commit message. `.github/workflows/tag-package-releases.yml` also tags the merge commit `grapher@<version>`.
