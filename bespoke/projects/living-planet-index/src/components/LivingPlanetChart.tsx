@@ -38,6 +38,7 @@ export function LivingPlanetChart({
                             width={layout.mapWidth}
                             height={layout.mapHeight}
                             populations={data.metadata.populations}
+                            species={data.metadata.species}
                             initialView={initialUrlState.view}
                             onViewChange={(view) => writeUrlState({ view })}
                         />

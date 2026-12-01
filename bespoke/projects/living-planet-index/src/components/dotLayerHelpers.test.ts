@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest"
 import {
     DOT_FILL_COLORS,
+    buildDotQuadtree,
     dropCoveredDots,
+    findDotAtPointer,
     getDotCoreRadiusPx,
     getVisibleFittedBounds,
     orderPopulationsForDrawing,
@@ -93,5 +95,55 @@ describe(dropCoveredDots, () => {
         expect(dropCoveredDots(dots).map((dot) => dot.populationIndex)).toEqual(
             [1, 2, 3]
         )
+    })
+})
+
+describe(findDotAtPointer, () => {
+    const IDENTITY = { scale: 1, x: 0, y: 0 }
+
+    function findPopulationAt(
+        drawnDots: PlacedDot[],
+        pointer: { x: number; y: number },
+        zoomTransform = IDENTITY
+    ): number | undefined {
+        return findDotAtPointer(
+            buildDotQuadtree(drawnDots),
+            drawnDots,
+            pointer,
+            zoomTransform
+        )?.populationIndex
+    }
+
+    function dotAt(populationIndex: number, x: number, y: number): PlacedDot {
+        return { populationIndex, fittedX: x, fittedY: y, trend: "declining" }
+    }
+
+    it("picks the dot drawn last among those under the pointer, not the nearest", () => {
+        const drawnDots = [dotAt(0, 100.5, 100), dotAt(1, 101.7, 100)]
+        expect(findPopulationAt(drawnDots, { x: 100, y: 100 })).toBe(1)
+    })
+
+    it("ignores a later dot whose paint stops short of the pointer", () => {
+        const drawnDots = [dotAt(0, 100.3, 100), dotAt(1, 102.2, 100)]
+        expect(findPopulationAt(drawnDots, { x: 100, y: 100 })).toBe(0)
+    })
+
+    it("falls back to the nearest dot within 8px when none is under the pointer", () => {
+        const drawnDots = [dotAt(0, 104, 100), dotAt(1, 107, 100)]
+        expect(findPopulationAt(drawnDots, { x: 100, y: 100 })).toBe(0)
+    })
+
+    it("picks nothing beyond 8px", () => {
+        const drawnDots = [dotAt(0, 108.5, 100)]
+        expect(findPopulationAt(drawnDots, { x: 100, y: 100 })).toBeUndefined()
+    })
+
+    it("measures the distances in screen pixels when zoomed", () => {
+        const drawnDots = [dotAt(0, 105, 100)]
+        const zoomed = { scale: 2, x: -100, y: -50 }
+        expect(
+            findPopulationAt(drawnDots, { x: 100, y: 150 }, zoomed)
+        ).toBeUndefined()
+        expect(findPopulationAt(drawnDots, { x: 110, y: 150 }, zoomed)).toBe(0)
     })
 })

@@ -1,10 +1,9 @@
-import { useLayoutEffect, useMemo, useRef } from "react"
+import { memo, useLayoutEffect, useRef } from "react"
 
 import type { WorldMapZoomTransform } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import {
     DOT_FILL_COLORS,
-    DOT_OUTLINE_WIDTH_PX,
-    dropCoveredDots,
+    getDotOutlineRadiusPx,
     getDotCoreRadiusPx,
     getVisibleFittedBounds,
     type PlacedDot,
@@ -12,22 +11,18 @@ import {
 
 const OUTLINE_COLOR = "#fff"
 
-export function DotLayer({
+export const DotLayer = memo(function DotLayer({
     width,
     height,
-    dotsInDrawOrder,
+    drawnDots,
     zoomTransform,
 }: {
     width: number
     height: number
-    dotsInDrawOrder: readonly PlacedDot[]
+    drawnDots: readonly PlacedDot[]
     zoomTransform: WorldMapZoomTransform
 }): React.ReactElement {
     const canvasRef = useRef<HTMLCanvasElement>(null)
-    const drawnDots = useMemo(
-        () => dropCoveredDots(dotsInDrawOrder),
-        [dotsInDrawOrder]
-    )
 
     useLayoutEffect(() => {
         const canvas = canvasRef.current
@@ -43,7 +38,7 @@ export function DotLayer({
             aria-hidden
         />
     )
-}
+})
 
 function drawDots(
     canvas: HTMLCanvasElement,
@@ -76,7 +71,7 @@ function drawDots(
     )
 
     const coreRadiusPx = getDotCoreRadiusPx(scale)
-    const outlineRadiusPx = coreRadiusPx + DOT_OUTLINE_WIDTH_PX
+    const outlineRadiusPx = getDotOutlineRadiusPx(scale)
     const coreRadius = coreRadiusPx / scale
     const outlineRadius = outlineRadiusPx / scale
     const bounds = getVisibleFittedBounds(zoomTransform, size, outlineRadiusPx)
