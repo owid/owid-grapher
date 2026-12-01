@@ -57,6 +57,7 @@ import {
 import { gdocFromJSON } from "./model/Gdoc/GdocFactory.js"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import { rawGdocToMinimalPost } from "./model/Gdoc/GdocBase.js"
+import { getAreaAndSearchableTagNames } from "./model/TagGraph.js"
 
 /**
  * TEMPORARY: Transaction-scoped caching helper for baking performance
@@ -1412,7 +1413,7 @@ const getAllAreaAndTopicTagNames = async (
 export const getFeaturedMetricsByParentTagName = async (
     trx: KnexReadonlyTransaction
 ): Promise<FeaturedMetricByParentTagNameDictionary> => {
-    const areaAndTopicTags = await getAllAreaAndTopicTagNames(trx)
+    const areaAndTopicTags = await getAreaAndSearchableTagNames(trx)
 
     // Prepopulate a dictionary with every topic tag and area
     const blankFeaturedMetricsByParentTagName = Object.fromEntries(

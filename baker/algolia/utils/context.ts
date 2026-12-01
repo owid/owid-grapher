@@ -1,5 +1,6 @@
 import * as _ from "lodash-es"
 import * as db from "../../../db/db.js"
+import { loadTagGraph } from "../../../db/model/TagGraph.js"
 import {
     ChartsIndexingContext,
     DbPlainMultiDimXChartConfig,
@@ -20,13 +21,14 @@ import {
 export async function createBaseIndexingContext(
     knex: db.KnexReadonlyTransaction
 ): Promise<IndexingContext> {
-    const [topicHierarchies, chartViewsMap] = await Promise.all([
-        db.getTopicHierarchiesByChildName(knex),
+    const [tagGraph, chartViewsMap] = await Promise.all([
+        loadTagGraph(knex),
         getChartViewsMap(knex),
     ])
 
     return {
-        topicHierarchies,
+        expandToSearchableTagNames: (tagNames: string[]) =>
+            tagGraph.expandToSearchableTagNames(tagNames),
         chartViewsMap,
         loadIndicatorMetadata: _.memoize((indicatorId: number) =>
             getVariableMetadata(indicatorId)

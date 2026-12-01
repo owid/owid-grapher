@@ -49,9 +49,8 @@ import {
     KnexReadWriteTransaction,
     getImageMetadataByFilenames,
     getPublishedGdocsWithTags,
-    getTagHierarchiesByChildName,
-    getBestBreadcrumbs,
 } from "../../db.js"
+import { getBestBreadcrumbs, loadTagGraph } from "../TagGraph.js"
 import { GdocAbout } from "./GdocAbout.js"
 import { GdocAuthor } from "./GdocAuthor.js"
 import {
@@ -237,12 +236,8 @@ export async function getGdocBaseObjectById(
         gdoc.tags = tags
 
         if (tags.length) {
-            const tagHierarchiesByChildName =
-                await getTagHierarchiesByChildName(knex)
-            gdoc.breadcrumbs = getBestBreadcrumbs(
-                gdoc.tags,
-                tagHierarchiesByChildName
-            )
+            const tagGraph = await loadTagGraph(knex)
+            gdoc.breadcrumbs = getBestBreadcrumbs(gdoc.tags, tagGraph)
         }
     }
 
@@ -348,12 +343,8 @@ export async function getPublishedGdocBaseObjectBySlug(
         )
         gdoc.tags = tags
         if (tags.length) {
-            const tagHierarchiesByChildName =
-                await getTagHierarchiesByChildName(knex)
-            gdoc.breadcrumbs = getBestBreadcrumbs(
-                gdoc.tags,
-                tagHierarchiesByChildName
-            )
+            const tagGraph = await loadTagGraph(knex)
+            gdoc.breadcrumbs = getBestBreadcrumbs(gdoc.tags, tagGraph)
         }
     }
     return gdoc
