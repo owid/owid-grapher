@@ -93,7 +93,7 @@ export class PromotedSetting extends React.Component<PromotedSettingProps> {
                         value={spec.toggle.isOn}
                         tooltip={spec.toggle.description}
                         onToggle={this.onToggle}
-                        tracking={spec.toggle.tracking}
+                        tracking={toControlsRowTracking(spec.toggle.tracking)}
                     />
                 </div>
             )
@@ -106,7 +106,7 @@ export class PromotedSetting extends React.Component<PromotedSettingProps> {
                     value={spec.scale.scaleType === ScaleType.log}
                     onChange={this.onChangeScale}
                     tooltip={spec.scale.description}
-                    tracking={spec.scale.tracking}
+                    tracking={toControlsRowTracking(spec.scale.tracking)}
                 />
             </div>
         )
@@ -153,4 +153,8 @@ function makeScaleSpec(
         leftLabel: `${axisLetter}: linear`,
         rightLabel: `${axisLetter}: logarithmic`,
     }
+}
+
+function toControlsRowTracking(tracking: string): string {
+    return `${tracking}_controls_row`
 }
