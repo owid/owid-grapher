@@ -172,4 +172,70 @@
         letter-spacing: 0.22px;
         color: $gray-60;
     }
+
+    .living-planet-index-search__groups {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 8px 4px;
+    }
+
+    .living-planet-index-search__group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        padding: 4px 6px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 16px;
+        letter-spacing: 0.13px;
+        color: $gray-70;
+        cursor: pointer;
+
+        &:hover {
+            background: $gray-10;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $blue-50;
+            outline-offset: 1px;
+        }
+
+        &:disabled {
+            color: $gray-50;
+            background: none;
+            cursor: default;
+        }
+    }
+
+    .living-planet-index-search__group--chosen,
+    .living-planet-index-search__group--chosen:hover {
+        padding-right: 8px;
+        background: $blue-20;
+        color: $blue-90;
+    }
+
+    .living-planet-index-search__group-icon {
+        display: inline-flex;
+        justify-content: center;
+        min-width: 12px;
+        font-size: 11px;
+        color: inherit;
+
+        .svg-inline--fa {
+            width: 12px;
+        }
+    }
+
+    .living-planet-index-search__group-clear {
+        width: 8px;
+        margin-left: 2px;
+        font-size: 9px;
+        color: $blue-50;
+    }
 }

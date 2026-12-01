@@ -1,11 +1,11 @@
 export type PopulationId = number & { readonly __brand: "PopulationId" }
 
 export const GROUPS = [
-    "Amphibians",
-    "Birds",
-    "Fishes",
     "Mammals",
+    "Birds",
     "Reptiles",
+    "Amphibians",
+    "Fishes",
 ] as const
 export type Group = (typeof GROUPS)[number]
 

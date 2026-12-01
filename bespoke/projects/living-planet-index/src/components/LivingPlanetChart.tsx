@@ -3,8 +3,15 @@ import { useParentSize } from "@visx/responsive"
 
 import type { LivingPlanetData } from "../core/data.js"
 import { computeChartLayout } from "../core/chartLayoutHelpers.js"
+import {
+    SIDE_BY_SIDE_GLOBE_INSETS,
+    STACKED_GLOBE_INSETS,
+} from "../core/constants.js"
 import { useLivingPlanetUrlState } from "../core/useLivingPlanetUrlState.js"
-import { selectShownPopulationMask } from "../core/filterHelpers.js"
+import {
+    selectShownPopulationMask,
+    selectAvailableGroups,
+} from "../core/filterHelpers.js"
 import {
     INITIAL_LIVING_PLANET_STATE,
     livingPlanetReducer,
@@ -15,7 +22,6 @@ import {
 } from "../core/speciesTableHelpers.js"
 import { buildSuggestionIndex } from "../core/suggestionHelpers.js"
 import { getShownDotScale } from "./dotLayerHelpers.js"
-import { DevFilterControls } from "./DevFilterControls.js"
 import { LivingPlanetMap } from "./LivingPlanetMap.js"
 import { SearchPanel } from "./SearchPanel.js"
 import { SpeciesTable } from "./SpeciesTable.js"
@@ -56,6 +62,11 @@ export function LivingPlanetChart({
         [aggregatedRows, sort, species]
     )
 
+    const availableGroups = useMemo(
+        () => selectAvailableGroups(populations, species, filters),
+        [populations, species, filters]
+    )
+
     const suggestionIndex = useMemo(
         () => buildSuggestionIndex(data.metadata),
         [data.metadata]
@@ -67,9 +78,6 @@ export function LivingPlanetChart({
         <div ref={parentRef} className="living-planet-index-chart">
             {width > 0 && height > 0 && (
                 <>
-                    {import.meta.env.DEV && (
-                        <DevFilterControls dispatch={dispatch} />
-                    )}
                     <div
                         className="living-planet-index-chart__map"
                         style={{
@@ -80,6 +88,11 @@ export function LivingPlanetChart({
                         <LivingPlanetMap
                             width={layout.mapWidth}
                             height={layout.mapHeight}
+                            globeInsets={
+                                isStacked
+                                    ? STACKED_GLOBE_INSETS
+                                    : SIDE_BY_SIDE_GLOBE_INSETS
+                            }
                             populations={populations}
                             species={species}
                             isShownByPopulationIndex={isShownByPopulationIndex}
@@ -89,6 +102,7 @@ export function LivingPlanetChart({
                         />
                         <SearchPanel
                             filters={filters}
+                            availableGroups={availableGroups}
                             suggestionIndex={suggestionIndex}
                             dispatch={dispatch}
                         />

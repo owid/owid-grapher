@@ -10,6 +10,7 @@ import {
     fitWorldMap,
     worldMapViewToZoomTransform,
     zoomTransformToWorldMapView,
+    type WorldMapInsets,
     type WorldMapView,
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
@@ -45,6 +46,7 @@ type DotTooltipState =
 export function LivingPlanetMap({
     width,
     height,
+    globeInsets,
     populations,
     species,
     isShownByPopulationIndex,
@@ -54,6 +56,7 @@ export function LivingPlanetMap({
 }: {
     width: number
     height: number
+    globeInsets: WorldMapInsets
     populations: readonly Population[]
     species: readonly Species[]
     isShownByPopulationIndex: readonly boolean[]
@@ -62,8 +65,8 @@ export function LivingPlanetMap({
     onViewChange: (view: WorldMapView) => void
 }): React.ReactElement {
     const fittedLayout = useMemo(
-        () => fitWorldMap(width, height),
-        [width, height]
+        () => fitWorldMap(width, height, globeInsets),
+        [width, height, globeInsets]
     )
     const dotsInDrawOrder = useMemo(
         () => placeDots(populations, fittedLayout),

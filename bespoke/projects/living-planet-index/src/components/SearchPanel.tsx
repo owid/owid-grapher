@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react"
 import cx from "clsx"
 
 import type { ChipKind, Filters, Place } from "../core/filterHelpers.js"
+import type { Group } from "../core/livingPlanetDataHelpers.js"
 import type { LivingPlanetAction } from "../core/livingPlanetReducer.js"
 import { addChipKind, selectChips } from "../core/searchFieldHelpers.js"
 import {
@@ -10,15 +11,18 @@ import {
     type Suggestion,
     type SuggestionIndex,
 } from "../core/suggestionHelpers.js"
+import { GroupButtons } from "./GroupButtons.js"
 import { SearchField } from "./SearchField.js"
 import { getSuggestionOptionId, SuggestionList } from "./SuggestionList.js"
 
 export function SearchPanel({
     filters,
+    availableGroups,
     suggestionIndex,
     dispatch,
 }: {
     filters: Filters
+    availableGroups: ReadonlySet<Group>
     suggestionIndex: SuggestionIndex
     dispatch: React.Dispatch<LivingPlanetAction>
 }): React.ReactElement {
@@ -139,13 +143,21 @@ export function SearchPanel({
                         : undefined
                 }
             />
-            {isSuggestionListOpen && (
+            {isSuggestionListOpen ? (
                 <SuggestionList
                     id={suggestionListId}
                     suggestions={suggestions}
                     highlightedIndex={highlightedIndex}
                     onHighlight={setHighlightedIndex}
                     onChoose={chooseSuggestion}
+                />
+            ) : (
+                <GroupButtons
+                    filters={filters}
+                    availableGroups={availableGroups}
+                    onGroupSelect={(group) =>
+                        dispatch({ type: "setGroupFilter", group })
+                    }
                 />
             )}
         </div>

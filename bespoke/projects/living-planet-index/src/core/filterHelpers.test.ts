@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest"
 
 import {
+    describeUnavailableGroup,
     NO_FILTERS,
     selectShownPopulationMask,
+    selectAvailableGroups,
     type Filters,
 } from "./filterHelpers.js"
-import type {
-    Group,
-    Population,
-    PopulationId,
-    Species,
+import {
+    GROUPS,
+    type Group,
+    type Population,
+    type PopulationId,
+    type Species,
 } from "./livingPlanetDataHelpers.js"
 
 const species: Species[] = [
@@ -117,6 +120,67 @@ describe(selectShownPopulationMask, () => {
         expect(getShownIndices({ ...filters, group: "Mammals" })).toEqual([])
     })
 })
+
+describe(selectAvailableGroups, () => {
+    it("offers only the groups in the data without filters", () => {
+        expect(getAvailableGroups(NO_FILTERS)).toEqual(["Mammals", "Birds"])
+    })
+
+    it("leaves out a group with nothing under the text and place", () => {
+        expect(
+            getAvailableGroups({
+                ...NO_FILTERS,
+                text: "eagle",
+                place: { kind: "country", name: "Germany" },
+            })
+        ).toEqual(["Birds"])
+    })
+
+    it("always offers the chosen group, and judges the others without it", () => {
+        expect(
+            getAvailableGroups({
+                ...NO_FILTERS,
+                text: "otter",
+                group: "Birds",
+            })
+        ).toEqual(["Mammals", "Birds"])
+    })
+})
+
+describe(describeUnavailableGroup, () => {
+    it.each([
+        {
+            text: "eagle",
+            place: { kind: "country", name: "Italy" },
+            expected: "No fishes match “eagle” in Italy",
+        },
+        {
+            text: "eagle",
+            place: null,
+            expected: "No fishes match “eagle”",
+        },
+        {
+            text: "",
+            place: { kind: "region", name: "Europe" },
+            expected: "No fishes in Europe",
+        },
+        {
+            text: "",
+            place: { kind: "country", name: "United Kingdom" },
+            expected: "No fishes in UK",
+        },
+    ] satisfies (Pick<Filters, "text" | "place"> & { expected: string })[])(
+        "reads $expected",
+        ({ expected, ...filters }) => {
+            expect(describeUnavailableGroup("Fishes", filters)).toBe(expected)
+        }
+    )
+})
+
+function getAvailableGroups(filters: Filters): Group[] {
+    const availableGroups = selectAvailableGroups(populations, species, filters)
+    return GROUPS.filter((group) => availableGroups.has(group))
+}
 
 function getShownIndices(filters: Filters): number[] {
     return selectShownPopulationMask(populations, species, filters)

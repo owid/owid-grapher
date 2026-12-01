@@ -1,5 +1,6 @@
 import { GRAY_70 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 import { OwidDistinctColors } from "@ourworldindata/grapher/src/color/CustomSchemes.js"
+import type { WorldMapInsets } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import type { TrendClass } from "./populationHelpers.js"
 
 export type VariantName = "map"
@@ -22,3 +23,11 @@ export const MAP_TREND_COLORS: Record<TrendClass, string> = {
 }
 
 export const MAX_MAP_ZOOM = 24
+
+/** 15px clear of the search panel above and the zoom controls below, sizes from their SCSS */
+export const SIDE_BY_SIDE_GLOBE_INSETS: WorldMapInsets = {
+    topInsetPx: 112,
+    bottomInsetPx: 92,
+}
+
+export const STACKED_GLOBE_INSETS: WorldMapInsets = {}

@@ -1,4 +1,10 @@
-import type { Group, Population, Species } from "./livingPlanetDataHelpers.js"
+import {
+    GROUPS,
+    type Group,
+    type Population,
+    type Species,
+} from "./livingPlanetDataHelpers.js"
+import { getShortCountryName } from "./populationHelpers.js"
 
 export interface Place {
     kind: "country" | "region"
@@ -35,6 +41,40 @@ export function selectShownPopulationMask(
     return populations.map((population) =>
         matchesFilters(population, species[population.speciesIndex], filters)
     )
+}
+
+export function selectAvailableGroups(
+    populations: readonly Population[],
+    species: readonly Species[],
+    filters: Filters
+): ReadonlySet<Group> {
+    const ungroupedFilters = { ...filters, group: null }
+    const availableGroups = new Set<Group>(filters.group ? [filters.group] : [])
+    for (const population of populations) {
+        if (availableGroups.has(population.group)) continue
+        if (
+            matchesFilters(
+                population,
+                species[population.speciesIndex],
+                ungroupedFilters
+            )
+        ) {
+            availableGroups.add(population.group)
+            if (availableGroups.size === GROUPS.length) break
+        }
+    }
+    return availableGroups
+}
+
+export function describeUnavailableGroup(
+    group: Group,
+    filters: Pick<Filters, "text" | "place">
+): string {
+    let description = `No ${group.toLowerCase()}`
+    if (filters.text !== "") description += ` match “${filters.text}”`
+    if (filters.place)
+        description += ` in ${getShortCountryName(filters.place.name)}`
+    return description
 }
 
 function matchesText(
