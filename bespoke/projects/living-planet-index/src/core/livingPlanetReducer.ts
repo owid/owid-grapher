@@ -1,11 +1,14 @@
 import {
+    matchesFilters,
+    matchesSpeciesText,
     NO_FILTERS,
     normalizeSearchText,
+    selectShownSpeciesIndexes,
     type ChipKind,
     type Filters,
     type Place,
 } from "./filterHelpers.js"
-import type { Group } from "./livingPlanetDataHelpers.js"
+import type { Group, LivingPlanetMetadata } from "./livingPlanetDataHelpers.js"
 import {
     DEFAULT_TABLE_SORT,
     selectSortColumn,
@@ -13,16 +16,24 @@ import {
     type TableSort,
 } from "./speciesTableHelpers.js"
 
+export interface OpenSpecies {
+    speciesIndex: number
+    populationIndex: number | null
+    openedBy: "reader" | "onlySpecies"
+}
+
 export interface LivingPlanetState {
     filters: Filters
     sort: TableSort
     searchInput: string
+    openSpecies: OpenSpecies | null
 }
 
 export const INITIAL_LIVING_PLANET_STATE: LivingPlanetState = {
     filters: NO_FILTERS,
     sort: DEFAULT_TABLE_SORT,
     searchInput: "",
+    openSpecies: null,
 }
 
 export type LivingPlanetAction =
@@ -33,58 +44,117 @@ export type LivingPlanetAction =
     | { type: "selectSortColumn"; column: SortColumn }
     | { type: "removeChip"; kind: ChipKind }
     | { type: "clearSearchField" }
+    | { type: "openSpecies"; speciesIndex: number }
+    | { type: "closeSpecies" }
+    | { type: "openPopulation"; populationIndex: number }
+    | { type: "closePopulation" }
+    | { type: "chooseSpeciesSuggestion"; speciesIndex: number }
     | { type: "reset" }
 
-export function livingPlanetReducer(
-    state: LivingPlanetState,
-    action: LivingPlanetAction
-): LivingPlanetState {
-    switch (action.type) {
-        case "setSearchInput":
-            return { ...state, searchInput: action.searchInput }
-        case "setTextFilter":
-            return {
-                ...state,
-                searchInput: "",
-                filters: {
+export function createLivingPlanetReducer(
+    metadata: LivingPlanetMetadata
+): (state: LivingPlanetState, action: LivingPlanetAction) => LivingPlanetState {
+    function withFilters(
+        state: LivingPlanetState,
+        filters: Filters
+    ): LivingPlanetState {
+        if (areFiltersEqual(state.filters, filters)) return state
+        return {
+            ...state,
+            filters,
+            openSpecies: reconcileOpenSpecies(
+                state.openSpecies,
+                filters,
+                metadata
+            ),
+        }
+    }
+
+    return (state, action) => {
+        switch (action.type) {
+            case "setSearchInput":
+                return { ...state, searchInput: action.searchInput }
+            case "setTextFilter":
+                return withFilters(
+                    { ...state, searchInput: "" },
+                    {
+                        ...state.filters,
+                        text: normalizeSearchText(action.text),
+                    }
+                )
+            case "setPlaceFilter":
+                return withFilters(
+                    { ...state, searchInput: "" },
+                    { ...state.filters, place: action.place }
+                )
+            case "setGroupFilter":
+                return withFilters(state, {
                     ...state.filters,
-                    text: normalizeSearchText(action.text),
-                },
-            }
-        case "setPlaceFilter":
-            return {
-                ...state,
-                searchInput: "",
-                filters: { ...state.filters, place: action.place },
-            }
-        case "setGroupFilter":
-            return {
-                ...state,
-                filters: { ...state.filters, group: action.group },
-            }
-        case "selectSortColumn":
-            return {
-                ...state,
-                sort: selectSortColumn(state.sort, action.column),
-            }
-        case "removeChip":
-            return {
-                ...state,
-                filters:
+                    group: action.group,
+                })
+            case "selectSortColumn":
+                return {
+                    ...state,
+                    sort: selectSortColumn(state.sort, action.column),
+                }
+            case "removeChip":
+                return withFilters(
+                    state,
                     action.kind === "text"
                         ? { ...state.filters, text: "" }
-                        : { ...state.filters, place: null },
+                        : { ...state.filters, place: null }
+                )
+            case "clearSearchField":
+                return withFilters(
+                    { ...state, searchInput: "" },
+                    { ...state.filters, text: "", place: null }
+                )
+            case "openSpecies":
+                return {
+                    ...state,
+                    openSpecies: {
+                        speciesIndex: action.speciesIndex,
+                        populationIndex: null,
+                        openedBy: "reader",
+                    },
+                }
+            case "closeSpecies":
+                return { ...state, openSpecies: null }
+            case "openPopulation":
+                return openPopulation(state, action.populationIndex, metadata)
+            case "closePopulation": {
+                const { openSpecies } = state
+                if (!openSpecies || openSpecies.populationIndex === null)
+                    return state
+                return {
+                    ...state,
+                    openSpecies: { ...openSpecies, populationIndex: null },
+                }
             }
-        case "clearSearchField":
-            return {
-                ...state,
-                searchInput: "",
-                filters: { ...state.filters, text: "", place: null },
-            }
-        case "reset":
-            return INITIAL_LIVING_PLANET_STATE
-        default:
-            return assertNever(action)
+            case "chooseSpeciesSuggestion":
+                return chooseSpeciesSuggestion(
+                    state,
+                    action.speciesIndex,
+                    metadata
+                )
+            case "reset":
+                return INITIAL_LIVING_PLANET_STATE
+            default:
+                return assertNever(action)
+        }
+    }
+}
+
+export function createInitialLivingPlanetState(
+    initialState: Pick<LivingPlanetState, "filters" | "sort" | "openSpecies">,
+    metadata: LivingPlanetMetadata
+): LivingPlanetState {
+    const { filters, sort, openSpecies } = initialState
+    return {
+        ...INITIAL_LIVING_PLANET_STATE,
+        filters,
+        sort,
+        openSpecies: reconcileOpenSpecies(openSpecies, filters, metadata),
     }
 }
 
@@ -92,11 +162,108 @@ export function isInitialState(state: LivingPlanetState): boolean {
     const { filters, sort } = state
     return (
         state.searchInput === "" &&
+        state.openSpecies === null &&
         filters.text === NO_FILTERS.text &&
         filters.place === NO_FILTERS.place &&
         filters.group === NO_FILTERS.group &&
         sort.column === DEFAULT_TABLE_SORT.column &&
         sort.order === DEFAULT_TABLE_SORT.order
+    )
+}
+
+function openPopulation(
+    state: LivingPlanetState,
+    populationIndex: number,
+    metadata: LivingPlanetMetadata
+): LivingPlanetState {
+    const { openSpecies, filters } = state
+    const population = metadata.populations[populationIndex]
+    const { speciesIndex } = population
+    if (isPopulationMuted(populationIndex, openSpecies, filters, metadata)) {
+        if (openSpecies === null) return state
+        return { ...state, openSpecies: null }
+    }
+    return {
+        ...state,
+        openSpecies: {
+            speciesIndex,
+            populationIndex,
+            openedBy: "reader",
+        },
+    }
+}
+
+function isPopulationMuted(
+    populationIndex: number,
+    openSpecies: OpenSpecies | null,
+    filters: Filters,
+    metadata: LivingPlanetMetadata
+): boolean {
+    const population = metadata.populations[populationIndex]
+    if (openSpecies) return openSpecies.speciesIndex !== population.speciesIndex
+    return !matchesFilters(
+        population,
+        metadata.species[population.speciesIndex],
+        filters
+    )
+}
+
+function chooseSpeciesSuggestion(
+    state: LivingPlanetState,
+    speciesIndex: number,
+    metadata: LivingPlanetMetadata
+): LivingPlanetState {
+    const { filters } = state
+    const chosenSpecies = metadata.species[speciesIndex]
+    return {
+        ...state,
+        searchInput: "",
+        filters: {
+            ...filters,
+            text: matchesSpeciesText(chosenSpecies, filters.text)
+                ? filters.text
+                : "",
+            group: filters.group === chosenSpecies.group ? filters.group : null,
+        },
+        openSpecies: {
+            speciesIndex,
+            populationIndex: null,
+            openedBy: "reader",
+        },
+    }
+}
+
+function reconcileOpenSpecies(
+    openSpecies: OpenSpecies | null,
+    filters: Filters,
+    metadata: LivingPlanetMetadata
+): OpenSpecies | null {
+    const shownSpeciesIndexes = selectShownSpeciesIndexes(
+        metadata.populations,
+        metadata.species,
+        filters
+    )
+    if (openSpecies && shownSpeciesIndexes.has(openSpecies.speciesIndex)) {
+        const isStaleOnlySpecies =
+            openSpecies.openedBy === "onlySpecies" &&
+            shownSpeciesIndexes.size > 1
+        if (!isStaleOnlySpecies) return openSpecies
+    }
+    if (shownSpeciesIndexes.size !== 1) return null
+    const [onlySpeciesIndex] = shownSpeciesIndexes
+    return {
+        speciesIndex: onlySpeciesIndex,
+        populationIndex: null,
+        openedBy: "onlySpecies",
+    }
+}
+
+function areFiltersEqual(a: Filters, b: Filters): boolean {
+    return (
+        a.text === b.text &&
+        a.group === b.group &&
+        a.place?.kind === b.place?.kind &&
+        a.place?.name === b.place?.name
     )
 }
 

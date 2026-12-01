@@ -30,9 +30,9 @@ import {
     selectAvailableGroups,
 } from "../core/filterHelpers.js"
 import {
-    INITIAL_LIVING_PLANET_STATE,
+    createInitialLivingPlanetState,
+    createLivingPlanetReducer,
     isInitialState,
-    livingPlanetReducer,
 } from "../core/livingPlanetReducer.js"
 import {
     aggregateSpecies,
@@ -80,18 +80,17 @@ function LivingPlanetChartContent({
     layout: ChartLayout
 }): React.ReactElement {
     const { populations, species } = data.metadata
-    const { initialUrlState, writeUrlState } =
-        useLivingPlanetUrlState(populations)
-    const [state, dispatch] = useReducer(
-        livingPlanetReducer,
-        undefined,
-        () => ({
-            ...INITIAL_LIVING_PLANET_STATE,
-            filters: initialUrlState.filters,
-            sort: initialUrlState.sort,
-        })
+    const { initialUrlState, writeUrlState } = useLivingPlanetUrlState(
+        data.metadata
     )
-    const { filters, sort, searchInput } = state
+    const reducer = useMemo(
+        () => createLivingPlanetReducer(data.metadata),
+        [data.metadata]
+    )
+    const [state, dispatch] = useReducer(reducer, undefined, () =>
+        createInitialLivingPlanetState(initialUrlState, data.metadata)
+    )
+    const { filters, sort, searchInput, openSpecies } = state
     const isShownByPopulationIndex = useMemo(
         () => selectShownPopulationMask(populations, species, filters),
         [populations, species, filters]
@@ -141,8 +140,9 @@ function LivingPlanetChartContent({
             view: zoomTransformToWorldMapView(fittedLayout, zoomTransform),
             filters,
             sort,
+            openSpecies,
         })
-    }, [writeUrlState, fittedLayout, zoomTransform, filters, sort])
+    }, [writeUrlState, fittedLayout, zoomTransform, filters, sort, openSpecies])
     const tableScrollBoxRef = useRef<HTMLDivElement | null>(null)
 
     function reset(): void {
