@@ -170,15 +170,17 @@ function shouldSample(env: Env, pathname: string): boolean {
 // The search API logs every request, not a sample: its callers are scripts,
 // agents and other sites, which GA4's browser-side site_search events never
 // see, and a per-query view of what they search for needs all of them. Pages
-// Functions only; the cloudflare-workers mirror has no such route.
+// Functions only; the cloudflare-workers mirror has no such route. A configured
+// rate of 0 (preview deployments) still turns analytics off everywhere.
 const FULLY_SAMPLED_PATHS = new Set(["/api/search"])
 
 function getSamplingRate(
     env: Pick<Env, "CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE">,
     pathname: string
 ): number {
-    if (FULLY_SAMPLED_PATHS.has(pathname)) return 1
-    return parseFloat(env.CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE)
+    const rate = parseFloat(env.CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE)
+    if (rate > 0 && FULLY_SAMPLED_PATHS.has(pathname)) return 1
+    return rate
 }
 
 // e.g. GA1.1.156980023.1749503476 -> 156980023.1749503476

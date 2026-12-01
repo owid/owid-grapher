@@ -54,11 +54,10 @@ describe(getCommonEventParams, () => {
 })
 
 describe("sampling rate", () => {
-    const env = { CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE: "0.01" }
-    const samplingFor = (url: string): string | number =>
+    const samplingFor = (url: string, rate = "0.01"): string | number =>
         getCommonEventParams(
             new Request<unknown, IncomingRequestCfProperties>(url),
-            env
+            { CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE: rate }
         ).sampling
 
     it("is the configured rate for most paths", () => {
@@ -76,5 +75,11 @@ describe("sampling rate", () => {
         expect(samplingFor("https://ourworldindata.org/api/search?q=gdp")).toBe(
             1
         )
+    })
+
+    it("stays off when the configured rate is 0, as on previews", () => {
+        expect(
+            samplingFor("https://example.owid.pages.dev/api/search?q=gdp", "0")
+        ).toBe(0)
     })
 })
