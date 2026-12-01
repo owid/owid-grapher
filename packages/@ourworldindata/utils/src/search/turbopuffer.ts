@@ -199,28 +199,44 @@ const distinctLimit = (index: TurbopufferIndex, total: number): Limit => ({
     per: { attributes: [index.distinctBy], limit: 1 },
 })
 
+/**
+ * The query's last word, which may still be being typed, and the words
+ * before it. The last word gets a clause of its own: with `last_as_prefix`
+ * on a multi-word query, turbopuffer leaves out many rows that match the
+ * other words (in the pages namespace, "energy use" scores 20 of the 229
+ * "Energy in <country>" pages), while the two clauses together match them all.
+ */
+function splitLastWord(query: string): { before: string; last: string } {
+    const words = query.trim().split(/\s+/)
+    return { before: words.slice(0, -1).join(" "), last: words.at(-1) ?? "" }
+}
+
 const bm25Terms = (
     index: TurbopufferIndex,
     query: string,
     lastAsPrefix = true
-): RankByText[] =>
-    index.textFields.map(([field, weight]): RankByText => {
-        const clause: RankByText = [
-            field,
-            "BM25",
-            query,
-            { last_as_prefix: lastAsPrefix },
-        ]
-        return weight === 1 ? clause : ["Product", weight, clause]
+): RankByText[] => {
+    const { before, last } = splitLastWord(query)
+    return index.textFields.flatMap(([field, weight]): RankByText[] => {
+        const clauses: RankByText[] = lastAsPrefix
+            ? [
+                  ...(before ? [[field, "BM25", before] as RankByText] : []),
+                  [field, "BM25", last, { last_as_prefix: true }],
+              ]
+            : [[field, "BM25", query]]
+        return weight === 1
+            ? clauses
+            : clauses.map((clause): RankByText => ["Product", weight, clause])
     })
+}
 
-const tokenFilters = (index: TurbopufferIndex, query: string): Filter[] =>
-    index.textFields.map(([field]): Filter => [
-        field,
-        "ContainsAnyToken",
-        query,
-        { last_as_prefix: true },
+const tokenFilters = (index: TurbopufferIndex, query: string): Filter[] => {
+    const { before, last } = splitLastWord(query)
+    return index.textFields.flatMap(([field]): Filter[] => [
+        ...(before ? [[field, "ContainsAnyToken", before] as Filter] : []),
+        [field, "ContainsAnyToken", last, { last_as_prefix: true }],
     ])
+}
 
 /** Matches `search_text` within one edit for queries of 6+ characters; the whole query is one string */
 const fuzzyMatch = (query: string): Filter => [
