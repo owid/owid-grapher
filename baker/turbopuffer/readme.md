@@ -40,7 +40,7 @@ One row per record, featured-metric (FM) copies included: typed searches exclude
 | `source`                                             |                                | same, the sources line shown under a hit's title                                                |
 | `availableTabs`, `publishedAt`, `updatedAt`, …       |                                | same, returned by `/api/search` but not searched                                                |
 | `search_text`                                        | `baai/bge-m3` embedding, fuzzy | title (variant), container title, the first 300 characters of the subtitle, and tags            |
-| `popularity`                                         |                                | log-scaled `views_7d`, 0–1; an FM copy carries its chart's                                      |
+| `popularity`                                         |                                | log-scaled `views_7d`, 0–1; an FM copy carries its chart's, without the boost                   |
 | `isFM`, `fmRank`                                     | `isFM` filterable              | whether the row is an FM copy, and the copy's `ranking` in its topic (1 first; 0 on other rows) |
 | `indexed_at`                                         |                                | the start time of the run that wrote the row, for deleting stale rows                           |
 
