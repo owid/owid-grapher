@@ -299,9 +299,8 @@ export class Explorer
         }
 
         // Handle explorer-specific migrations.
-        // This is how we migrate the old CO2 explorer to the new CO2 explorer.
-        // Because they are on the same path, we can't handle it like we handle
-        // the COVID explorer redirects above.
+        // These migrate an explorer's old query params when its new version is on
+        // the same path, so we can't handle it like the COVID explorer redirects above.
         url = migrateExplorerUrl(url)
 
         // Update the window URL
