@@ -51,7 +51,7 @@ export function Sparkline({
                     <path
                         d={getLinePath(points)}
                         stroke={color}
-                        strokeWidth={0.5}
+                        strokeWidth={1}
                         fill="none"
                     />
                     {points.map((point) => (
@@ -59,7 +59,7 @@ export function Sparkline({
                             key={point.xPx}
                             cx={point.xPx}
                             cy={point.yPx}
-                            r={1}
+                            r={1.5}
                             fill={color}
                         />
                     ))}
