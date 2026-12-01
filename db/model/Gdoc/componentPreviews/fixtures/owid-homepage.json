@@ -2387,7 +2387,7 @@
                                             "content": "Greenhouse Gas Emissions Data Explorer",
                                             "textStyle": {
                                                 "link": {
-                                                    "url": "https://ourworldindata.org/explorers/co2?facet=none&country=CHN~USA~IND~FRA&Gas+or+Warming=CO%E2%82%82&Accounting=Consumption-based&Fuel+or+Land+Use+Change=All+fossil+emissions&Count=Per+capita"
+                                                    "url": "https://ourworldindata.org/grapher/co2?accounting=consumption_based&count=per_capita&country=CHN~USA~IND~FRA&facet=none&fuel=na&gas=co2&relative_to_world=total"
                                                 }
                                             }
                                         }
