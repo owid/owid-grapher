@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest"
 import type { Population, PopulationId } from "./livingPlanetDataHelpers.js"
 import {
     getDecadeLabels,
+    getDecadeSpans,
+    getShadedDecadeSpans,
     getSpeciesYearAxis,
     groupSortedPopulationIndexesBySpecies,
     selectPopulationRows,
@@ -121,15 +123,42 @@ describe(getSpeciesYearAxis, () => {
 
 describe(getDecadeLabels, () => {
     it("labels each decade in the middle of its span", () => {
-        const labels = getDecadeLabels({ startYear: 1978, endYear: 2010 }, 200)
+        const labels = getDecadeLabels(
+            getDecadeSpans({ startYear: 1978, endYear: 2010 }, 200)
+        )
         expect(labels.map((label) => label.text)).toEqual(["80s", "90s", "00s"])
         expect(labels[0].centerXPx).toBeCloseTo(2.5 + (7 / 32) * 195)
     })
 
     it("drops a decade whose span is too narrow to hold its label", () => {
         // 1977–1980 spans about 21px of the 200px axis
-        const labels = getDecadeLabels({ startYear: 1977, endYear: 2005 }, 200)
+        const labels = getDecadeLabels(
+            getDecadeSpans({ startYear: 1977, endYear: 2005 }, 200)
+        )
         expect(labels.map((label) => label.text)).toEqual(["80s", "90s", "00s"])
+    })
+})
+
+describe(getShadedDecadeSpans, () => {
+    const onePxPerYearWidthPx = 47 + 2 * 2.5
+
+    it("shades the 1970s, 1990s and 2010s, cut at the axis' end", () => {
+        const spans = getDecadeSpans(
+            { startYear: 1965, endYear: 2012 },
+            onePxPerYearWidthPx
+        )
+        expect(getShadedDecadeSpans(spans)).toEqual([
+            { decade: 1970, startXPx: 7.5, endXPx: 17.5 },
+            { decade: 1990, startXPx: 27.5, endXPx: 37.5 },
+            { decade: 2010, startXPx: 47.5, endXPx: 49.5 },
+        ])
+    })
+
+    it("starts an odd decade's band at the axis' start", () => {
+        const spans = getDecadeSpans({ startYear: 1975, endYear: 1988 }, 18)
+        expect(getShadedDecadeSpans(spans)).toEqual([
+            { decade: 1970, startXPx: 2.5, endXPx: 7.5 },
+        ])
     })
 })
 

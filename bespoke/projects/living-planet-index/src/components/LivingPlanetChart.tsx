@@ -26,6 +26,7 @@ import type { UrlState } from "../core/urlStateHelpers.js"
 import { zoomTransformForPlace } from "../core/placeZoomHelpers.js"
 import type {
     DescriptionsByScientificName,
+    ValuesByYearOffset,
     Population,
 } from "../core/livingPlanetDataHelpers.js"
 import {
@@ -51,10 +52,12 @@ import { SpeciesTable } from "./SpeciesTable.js"
 export function LivingPlanetChart({
     data,
     descriptions,
+    values,
     isStacked,
 }: {
     data: LivingPlanetData
     descriptions: DescriptionsByScientificName | undefined
+    values: ValuesByYearOffset[] | undefined
     isStacked: boolean
 }): React.ReactElement {
     const { parentRef, width, height } = useParentSize({ debounceTime: 0 })
@@ -69,6 +72,7 @@ export function LivingPlanetChart({
                 <LivingPlanetChartContent
                     data={data}
                     descriptions={descriptions}
+                    values={values}
                     isStacked={isStacked}
                     layout={layout}
                 />
@@ -80,11 +84,13 @@ export function LivingPlanetChart({
 function LivingPlanetChartContent({
     data,
     descriptions,
+    values,
     isStacked,
     layout,
 }: {
     data: LivingPlanetData
     descriptions: DescriptionsByScientificName | undefined
+    values: ValuesByYearOffset[] | undefined
     isStacked: boolean
     layout: ChartLayout
 }): React.ReactElement {
@@ -209,6 +215,7 @@ function LivingPlanetChartContent({
                     filters={filters}
                     openSpecies={openSpecies}
                     descriptions={descriptions}
+                    values={values}
                     populations={populations}
                     isShownByPopulationIndex={isShownByPopulationIndex}
                     sortedPopulationIndexesBySpecies={

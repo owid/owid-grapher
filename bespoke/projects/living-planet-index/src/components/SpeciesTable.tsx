@@ -22,6 +22,7 @@ import type {
     Group,
     Population,
     Species,
+    ValuesByYearOffset,
 } from "../core/livingPlanetDataHelpers.js"
 import type { OpenSpecies as OpenSpeciesState } from "../core/livingPlanetReducer.js"
 import {
@@ -71,6 +72,7 @@ export function SpeciesTable({
     filters,
     openSpecies,
     descriptions,
+    values,
     populations,
     isShownByPopulationIndex,
     sortedPopulationIndexesBySpecies,
@@ -88,6 +90,7 @@ export function SpeciesTable({
     filters: Filters
     openSpecies: OpenSpeciesState | null
     descriptions: DescriptionsByScientificName | undefined
+    values: ValuesByYearOffset[] | undefined
     populations: readonly Population[]
     isShownByPopulationIndex: readonly boolean[]
     sortedPopulationIndexesBySpecies: readonly (readonly number[])[]
@@ -268,6 +271,7 @@ export function SpeciesTable({
                                     row={row}
                                     species={species[row.speciesIndex]}
                                     descriptions={descriptions}
+                                    values={values}
                                     isStuck={isOpenItemStuck}
                                     rowIndex={index + 2}
                                     widthPx={viewportWidthPx}

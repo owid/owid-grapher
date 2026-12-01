@@ -6,6 +6,7 @@ import type {
     DescriptionsByScientificName,
     Population,
     Species,
+    ValuesByYearOffset,
 } from "../core/livingPlanetDataHelpers.js"
 import {
     countCreditLines,
@@ -35,6 +36,7 @@ export function OpenSpecies({
     row,
     species,
     descriptions,
+    values,
     isStuck,
     rowIndex,
     widthPx,
@@ -47,6 +49,7 @@ export function OpenSpecies({
     row: SpeciesRow
     species: Species
     descriptions: DescriptionsByScientificName | undefined
+    values: ValuesByYearOffset[] | undefined
     isStuck: boolean
     rowIndex: number
     widthPx: number
@@ -144,6 +147,7 @@ export function OpenSpecies({
                                             .length
                                     }
                                     axis={yearAxis}
+                                    values={values}
                                     onShowMore={onShowMorePopulations}
                                 />
                             </td>

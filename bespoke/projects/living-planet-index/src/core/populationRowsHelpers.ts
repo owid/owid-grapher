@@ -12,6 +12,12 @@ export interface YearAxis {
     endYear: number
 }
 
+export interface DecadeSpan {
+    decade: number
+    startXPx: number
+    endXPx: number
+}
+
 export interface DecadeLabel {
     text: string
     centerXPx: number
@@ -159,32 +165,41 @@ export function getYearXPx(
     return AXIS_INSET_PX + fraction * (widthPx - 2 * AXIS_INSET_PX)
 }
 
-export function getDecadeLabels(
-    axis: YearAxis,
-    widthPx: number
-): DecadeLabel[] {
+export function getDecadeSpans(axis: YearAxis, widthPx: number): DecadeSpan[] {
     const { startYear, endYear } = axis
-    const labels: DecadeLabel[] = []
+    const spans: DecadeSpan[] = []
     for (
         let decade = Math.floor(startYear / DECADE_LENGTH) * DECADE_LENGTH;
         decade <= endYear;
         decade += DECADE_LENGTH
     ) {
-        const spanStartPx = getYearXPx(
-            axis,
-            widthPx,
-            Math.max(decade, startYear)
-        )
-        const spanEndPx = getYearXPx(
-            axis,
-            widthPx,
-            Math.min(decade + DECADE_LENGTH, endYear)
-        )
-        if (spanEndPx - spanStartPx < MIN_DECADE_LABEL_SPAN_PX) continue
-        labels.push({
-            text: `${String(decade).slice(2)}s`,
-            centerXPx: (spanStartPx + spanEndPx) / 2,
+        spans.push({
+            decade,
+            startXPx: getYearXPx(axis, widthPx, Math.max(decade, startYear)),
+            endXPx: getYearXPx(
+                axis,
+                widthPx,
+                Math.min(decade + DECADE_LENGTH, endYear)
+            ),
         })
     }
-    return labels
+    return spans
+}
+
+export function getDecadeLabels(spans: readonly DecadeSpan[]): DecadeLabel[] {
+    return spans
+        .filter(
+            (span) => span.endXPx - span.startXPx >= MIN_DECADE_LABEL_SPAN_PX
+        )
+        .map((span) => ({
+            text: `${String(span.decade).slice(2)}s`,
+            centerXPx: (span.startXPx + span.endXPx) / 2,
+        }))
+}
+
+/** The 1970s, 1990s, 2010s and so on */
+export function getShadedDecadeSpans(
+    spans: readonly DecadeSpan[]
+): DecadeSpan[] {
+    return spans.filter((span) => (span.decade / DECADE_LENGTH) % 2 === 1)
 }

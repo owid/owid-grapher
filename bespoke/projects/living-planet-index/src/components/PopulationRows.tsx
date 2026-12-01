@@ -1,5 +1,8 @@
 import { TREND_COLORS } from "../core/constants.js"
-import type { Population } from "../core/livingPlanetDataHelpers.js"
+import type {
+    Population,
+    ValuesByYearOffset,
+} from "../core/livingPlanetDataHelpers.js"
 import {
     formatRate,
     getLocation,
@@ -7,25 +10,32 @@ import {
 } from "../core/populationHelpers.js"
 import {
     getDecadeLabels,
+    getDecadeSpans,
+    getShadedDecadeSpans,
+    type DecadeSpan,
     type YearAxis,
 } from "../core/populationRowsHelpers.js"
-
-const SPARKLINE_WIDTH_PX = 200
+import { SPARKLINE_WIDTH_PX } from "../core/sparklineHelpers.js"
+import { Sparkline } from "./Sparkline.js"
 
 export function PopulationRows({
     populations,
     shownPopulationIndexes,
     rowCount,
     axis,
+    values,
     onShowMore,
 }: {
     populations: readonly Population[]
     shownPopulationIndexes: readonly number[]
     rowCount: number
     axis: YearAxis
+    values: ValuesByYearOffset[] | undefined
     onShowMore: () => void
 }): React.ReactElement {
-    const decadeLabels = getDecadeLabels(axis, SPARKLINE_WIDTH_PX)
+    const decadeSpans = getDecadeSpans(axis, SPARKLINE_WIDTH_PX)
+    const decadeLabels = getDecadeLabels(decadeSpans)
+    const shadedDecadeSpans = getShadedDecadeSpans(decadeSpans)
     const leftCount = rowCount - shownPopulationIndexes.length
     return (
         <table className="population-rows">
@@ -75,6 +85,9 @@ export function PopulationRows({
                     <PopulationRow
                         key={populations[populationIndex].id}
                         population={populations[populationIndex]}
+                        values={values?.[populationIndex]}
+                        axis={axis}
+                        shadedDecadeSpans={shadedDecadeSpans}
                     />
                 ))}
                 {leftCount > 0 && (
@@ -107,8 +120,14 @@ export function PopulationRows({
 
 function PopulationRow({
     population,
+    values,
+    axis,
+    shadedDecadeSpans,
 }: {
     population: Population
+    values: ValuesByYearOffset | undefined
+    axis: YearAxis
+    shadedDecadeSpans: readonly DecadeSpan[]
 }): React.ReactElement {
     return (
         <tr className="population-rows__row">
@@ -123,7 +142,15 @@ function PopulationRow({
             >
                 {formatRate(population.annual)}
             </td>
-            <td className="population-rows__cell population-rows__cell--sparkline" />
+            <td className="population-rows__cell population-rows__cell--sparkline">
+                <Sparkline
+                    values={values}
+                    firstYear={population.firstYear}
+                    axis={axis}
+                    shadedDecadeSpans={shadedDecadeSpans}
+                    trendClass={getTrendClass(population.annual)}
+                />
+            </td>
         </tr>
     )
 }
