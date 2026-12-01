@@ -22,6 +22,7 @@ export interface Species {
     scientificName: string
     commonName: string
     photo: Photo | null
+    group: Group
 }
 
 export interface Population {
@@ -96,11 +97,11 @@ export function decodeMetadata(
     file: LivingPlanetMetadataFile
 ): LivingPlanetMetadata {
     const columns = locateColumns(file.fields)
-    const species = readList(file.dicts, "species").map(decodeSpecies)
+    const speciesEntries = readList(file.dicts, "species").map(decodeSpecies)
 
     const populations = file.rows.map((row): Population => {
         const speciesIndex = readNumber(row, columns, "species")
-        if (!Number.isInteger(speciesIndex) || !species[speciesIndex]) {
+        if (!Number.isInteger(speciesIndex) || !speciesEntries[speciesIndex]) {
             throw new Error(
                 `Column "species": index ${speciesIndex} out of range`
             )
@@ -122,6 +123,22 @@ export function decodeMetadata(
             units: readDictString(file.dicts, row, columns, "units"),
             unitNote: readDictString(file.dicts, row, columns, "unote"),
         }
+    })
+
+    const groupBySpeciesIndex = new Map<number, Group>()
+    for (const population of populations) {
+        if (groupBySpeciesIndex.has(population.speciesIndex)) continue
+        groupBySpeciesIndex.set(population.speciesIndex, population.group)
+    }
+
+    const species = speciesEntries.map((entry, index): Species => {
+        const group = groupBySpeciesIndex.get(index)
+        if (!group) {
+            throw new Error(
+                `Species "${entry.scientificName}" has no populations`
+            )
+        }
+        return { ...entry, group }
     })
 
     return { populations, species }
@@ -262,7 +279,7 @@ function toPopulationId(id: number): PopulationId {
     return id as PopulationId
 }
 
-function decodeSpecies(entry: unknown): Species {
+function decodeSpecies(entry: unknown): Omit<Species, "group"> {
     if (!Array.isArray(entry)) throw new Error("Species entry is not an array")
     const [scientificName, commonName, photo] = entry
     if (typeof scientificName !== "string" || typeof commonName !== "string") {

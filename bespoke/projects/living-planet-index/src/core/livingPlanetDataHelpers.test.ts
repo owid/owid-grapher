@@ -112,6 +112,22 @@ describe(decodeMetadata, () => {
         expect(species[2].photo).toBeNull()
     })
 
+    it("gives each species the group of its populations", () => {
+        const { species } = decodeMetadata(buildFile())
+        expect(species.map((entry) => entry.group)).toEqual([
+            "Fishes",
+            "Amphibians",
+            "Mammals",
+        ])
+    })
+
+    it("throws naming a species without populations", () => {
+        const rows = ROWS_IN_FIELDS_ORDER.slice(0, 2)
+        expect(() => decodeMetadata(buildFile(FIELDS, rows))).toThrow(
+            /Barbus ablabes.*no populations/
+        )
+    })
+
     it("keeps a null trend null", () => {
         const { populations } = decodeMetadata(buildFile())
         expect(populations[1].annual).toBeNull()

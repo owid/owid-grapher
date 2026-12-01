@@ -187,7 +187,7 @@ function makeSpecies(
     commonName: string,
     scientificName = "Genus species"
 ): Species {
-    return { commonName, scientificName, photo: null }
+    return { commonName, scientificName, photo: null, group: "Mammals" }
 }
 
 function makeRow(

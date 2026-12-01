@@ -134,6 +134,13 @@
         color: $gray-50;
     }
 
+    .species-table__group-icon {
+        display: flex;
+        flex: none;
+        font-size: 11px;
+        color: $gray-70;
+    }
+
     .species-table__name {
         min-width: 0;
         overflow: hidden;

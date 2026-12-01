@@ -11,7 +11,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 import { TREND_COLORS } from "../core/constants.js"
 import { getSpeciesName } from "../core/populationHelpers.js"
-import type { Species } from "../core/livingPlanetDataHelpers.js"
+import type { Group, Species } from "../core/livingPlanetDataHelpers.js"
 import {
     selectSortColumn,
     type SortColumn,
@@ -20,6 +20,7 @@ import {
     type TableSort,
 } from "../core/speciesTableHelpers.js"
 import { getRowWindow } from "../core/tableWindowHelpers.js"
+import { GroupIcon } from "./GroupIcon.js"
 import { TrendShareBar } from "./TrendShareBar.js"
 
 const ROW_HEIGHT_PX = 40
@@ -145,6 +146,7 @@ export function SpeciesTable({
                             key={row.speciesIndex}
                             row={row}
                             name={getSpeciesName(species[row.speciesIndex])}
+                            group={species[row.speciesIndex].group}
                             rowIndex={startIndex + offset + 2}
                         />
                     ))}
@@ -244,10 +246,12 @@ function SpacerRow({ heightPx }: { heightPx: number }): React.ReactElement {
 function SpeciesTableRow({
     row,
     name,
+    group,
     rowIndex,
 }: {
     row: SpeciesRow
     name: string
+    group: Group
     rowIndex: number
 }): React.ReactElement {
     return (
@@ -260,6 +264,9 @@ function SpeciesTableRow({
                         aria-hidden
                     />
                     <span className="species-table__name">{name}</span>
+                    <span className="species-table__group-icon">
+                        <GroupIcon group={group} />
+                    </span>
                 </div>
             </th>
             <td className="species-table__count-cell">
