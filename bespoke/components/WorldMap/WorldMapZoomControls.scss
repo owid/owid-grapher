@@ -1,7 +1,7 @@
 .world-map-zoom-controls__zoom {
     position: absolute;
-    left: 12px;
-    bottom: 12px;
+    left: 16px;
+    bottom: 16px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -69,8 +69,8 @@
 
 .world-map-zoom-controls__reset {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    top: 16px;
+    right: 16px;
     display: flex;
     align-items: center;
     gap: 4px;
