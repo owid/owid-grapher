@@ -274,14 +274,14 @@ export async function fetchMarkdownForGrapher(
     console.log("Initializing grapher")
     const { grapher } = await initGrapher(
         identifier,
-        TWITTER_OPTIONS,
+        DEFAULT_IMAGE_REQUEST,
         params,
         env
     )
     const { grapherState } = grapher
 
     const inputTable = await fetchInputTableForConfig({
-        dimensions: grapherState.dimensions,
+        dimensions: grapherState.dimensionConfigs,
         selectedEntityColors: grapherState.selectedEntityColors,
         dataApiUrl: getDataApiUrl(env),
     })
