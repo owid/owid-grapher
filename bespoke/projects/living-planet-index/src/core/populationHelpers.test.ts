@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
     computeTrendShares,
     formatIntroShare,
+    formatPlaceInSentence,
     formatRate,
     getLocation,
     getShortCountryName,
@@ -114,6 +115,31 @@ describe(getShortCountryName, () => {
         expect(getShortCountryName("Bosnia and Herzegovina")).toBe(
             "Bosnia and Herz."
         )
+    })
+})
+
+describe(formatPlaceInSentence, () => {
+    it.each([
+        { place: "United States", form: "short", expected: "the US" },
+        { place: "United States", form: "full", expected: "the United States" },
+        { place: "Italy", form: "short", expected: "Italy" },
+        { place: "Antarctic", form: "full", expected: "the Antarctic" },
+        {
+            place: "Democratic Republic of Congo",
+            form: "short",
+            expected: "DR Congo",
+        },
+        {
+            place: "Democratic Republic of Congo",
+            form: "full",
+            expected: "the Democratic Republic of Congo",
+        },
+    ] satisfies {
+        place: string
+        form: "short" | "full"
+        expected: string
+    }[])("reads $expected for $place", ({ place, form, expected }) => {
+        expect(formatPlaceInSentence(place, form)).toBe(expected)
     })
 })
 

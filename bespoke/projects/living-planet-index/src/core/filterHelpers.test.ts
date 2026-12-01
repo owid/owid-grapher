@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import {
+    describeEmptyResult,
     describeUnavailableGroup,
+    formatHeaderLabel,
     NO_FILTERS,
     selectShownPopulationMask,
     selectAvailableGroups,
@@ -167,12 +169,96 @@ describe(describeUnavailableGroup, () => {
         {
             text: "",
             place: { kind: "country", name: "United Kingdom" },
-            expected: "No fishes in UK",
+            expected: "No fishes in the UK",
         },
     ] satisfies (Pick<Filters, "text" | "place"> & { expected: string })[])(
         "reads $expected",
         ({ expected, ...filters }) => {
             expect(describeUnavailableGroup("Fishes", filters)).toBe(expected)
+        }
+    )
+})
+
+describe(formatHeaderLabel, () => {
+    it.each([
+        { filters: NO_FILTERS, expected: "Species" },
+        { filters: { ...NO_FILTERS, group: "Birds" }, expected: "Birds" },
+        {
+            filters: { ...NO_FILTERS, text: "eagle" },
+            expected: "Species matching “eagle”",
+        },
+        {
+            filters: {
+                text: "eagle",
+                place: { kind: "country", name: "Germany" },
+                group: "Birds",
+            },
+            expected: "Birds matching “eagle” in Germany",
+        },
+        {
+            filters: {
+                ...NO_FILTERS,
+                place: { kind: "country", name: "United Kingdom" },
+            },
+            expected: "Species in the UK",
+        },
+        {
+            filters: {
+                ...NO_FILTERS,
+                place: { kind: "region", name: "Europe" },
+            },
+            expected: "Species in Europe",
+        },
+    ] satisfies { filters: Filters; expected: string }[])(
+        "reads $expected",
+        ({ filters, expected }) => {
+            expect(formatHeaderLabel(filters)).toBe(expected)
+        }
+    )
+})
+
+describe(describeEmptyResult, () => {
+    it.each([
+        {
+            filters: {
+                text: "eagle",
+                place: { kind: "country", name: "Italy" },
+                group: "Fishes",
+            },
+            expected:
+                "No species names contain ‘eagle’ among fish species in Italy.",
+        },
+        {
+            filters: { ...NO_FILTERS, text: "eagle" },
+            expected: "No species names contain ‘eagle’.",
+        },
+        {
+            filters: {
+                ...NO_FILTERS,
+                text: "eagle",
+                place: { kind: "country", name: "United Kingdom" },
+            },
+            expected: "No species names contain ‘eagle’ in the United Kingdom.",
+        },
+        {
+            filters: {
+                text: "",
+                place: { kind: "region", name: "Oceania" },
+                group: "Birds",
+            },
+            expected: "No bird populations in Oceania.",
+        },
+        {
+            filters: {
+                ...NO_FILTERS,
+                place: { kind: "country", name: "United Kingdom" },
+            },
+            expected: "No populations in the United Kingdom.",
+        },
+    ] satisfies { filters: Filters; expected: string }[])(
+        "reads $expected",
+        ({ filters, expected }) => {
+            expect(describeEmptyResult(filters)).toBe(expected)
         }
     )
 })

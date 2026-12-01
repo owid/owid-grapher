@@ -78,9 +78,15 @@
     }
 
     .species-table__header-cell--name .species-table__sort-text {
-        min-width: 0;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
         overflow: hidden;
-        text-overflow: ellipsis;
+        min-width: 0;
+        white-space: normal;
+        text-wrap: balance;
+        line-height: 16px;
     }
 
     .species-table__sort-icon {
@@ -164,5 +170,32 @@
     .species-table__share-cell {
         padding-left: 15px;
         padding-right: 9px;
+    }
+
+    .species-table__empty {
+        padding: 40px;
+        text-align: center;
+        font-size: 13px;
+        color: $gray-70;
+    }
+
+    .species-table__empty-message {
+        margin: 0;
+    }
+
+    .species-table__empty-reset {
+        margin: 10px 0 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        color: $blue-60;
+        text-underline-offset: 3px;
+        cursor: pointer;
+
+        &:hover {
+            color: $blue-90;
+            text-decoration: underline;
+        }
     }
 }

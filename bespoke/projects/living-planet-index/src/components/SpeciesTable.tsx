@@ -10,6 +10,11 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 import { TREND_COLORS } from "../core/constants.js"
+import {
+    describeEmptyResult,
+    formatHeaderLabel,
+    type Filters,
+} from "../core/filterHelpers.js"
 import { getSpeciesName } from "../core/populationHelpers.js"
 import type { Group, Species } from "../core/livingPlanetDataHelpers.js"
 import {
@@ -41,12 +46,16 @@ export function SpeciesTable({
     rows,
     species,
     sort,
+    filters,
     onSortColumnSelect,
+    onReset,
 }: {
     rows: readonly SpeciesRow[]
     species: readonly Species[]
     sort: TableSort
+    filters: Filters
     onSortColumnSelect: (column: SortColumn) => void
+    onReset: () => void
 }): React.ReactElement {
     const scrollBoxRef = useRef<HTMLDivElement | null>(null)
     const { parentRef: measureRef, height: viewportHeightPx } = useParentSize()
@@ -67,6 +76,8 @@ export function SpeciesTable({
         overscanRowCount: OVERSCAN_ROW_COUNT,
     })
     const isSortable = rows.length >= 2
+    const headerLabel = formatHeaderLabel(filters)
+    const formattedRowCount = rows.length.toLocaleString("en-US")
 
     const onSortLabelClick = (column: SortColumn): void => {
         if (scrollBoxRef.current) scrollBoxRef.current.scrollTop = 0
@@ -97,10 +108,12 @@ export function SpeciesTable({
                             isSortable={isSortable}
                             onSortLabelClick={onSortLabelClick}
                             className="species-table__header-cell species-table__header-cell--name"
+                            title={`${headerLabel} (${formattedRowCount})`}
                         >
-                            <strong>Species</strong>{" "}
+                            <strong>{headerLabel}</strong>
+                            &nbsp;
                             <span className="species-table__header-count">
-                                ({rows.length.toLocaleString("en-US")})
+                                ({formattedRowCount})
                             </span>
                         </SortHeader>
                         <SortHeader
@@ -137,6 +150,9 @@ export function SpeciesTable({
                     </tr>
                 </thead>
                 <tbody>
+                    {rows.length === 0 && (
+                        <EmptyRow filters={filters} onReset={onReset} />
+                    )}
                     {startIndex > 0 && (
                         <SpacerRow heightPx={startIndex * ROW_HEIGHT_PX} />
                     )}
@@ -174,6 +190,7 @@ function SortHeader({
     isSortable,
     onSortLabelClick,
     className,
+    title,
     children,
 }: {
     column: SortColumn
@@ -181,12 +198,15 @@ function SortHeader({
     isSortable: boolean
     onSortLabelClick: (column: SortColumn) => void
     className: string
+    title?: string
     children: React.ReactNode
 }): React.ReactElement {
     if (!isSortable) {
         return (
-            <th scope="col" className={className}>
-                <span className="species-table__sort-label">{children}</span>
+            <th scope="col" className={className} title={title}>
+                <span className="species-table__sort-label">
+                    <span className="species-table__sort-text">{children}</span>
+                </span>
             </th>
         )
     }
@@ -194,6 +214,7 @@ function SortHeader({
         <th
             scope="col"
             className={className}
+            title={title}
             aria-sort={getAriaSort(column, sort)}
         >
             <button
@@ -238,6 +259,31 @@ function SpacerRow({ heightPx }: { heightPx: number }): React.ReactElement {
     return (
         <tr aria-hidden="true" className="species-table__spacer">
             <td colSpan={4} style={{ height: heightPx }} />
+        </tr>
+    )
+}
+
+function EmptyRow({
+    filters,
+    onReset,
+}: {
+    filters: Filters
+    onReset: () => void
+}): React.ReactElement {
+    return (
+        <tr>
+            <td colSpan={4} className="species-table__empty">
+                <p className="species-table__empty-message">
+                    {describeEmptyResult(filters)}
+                </p>
+                <button
+                    type="button"
+                    className="species-table__empty-reset"
+                    onClick={onReset}
+                >
+                    Reset
+                </button>
+            </td>
         </tr>
     )
 }

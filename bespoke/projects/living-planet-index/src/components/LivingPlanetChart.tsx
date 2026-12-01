@@ -115,9 +115,11 @@ export function LivingPlanetChart({
                             rows={sortedRows}
                             species={species}
                             sort={sort}
+                            filters={filters}
                             onSortColumnSelect={(column) =>
                                 dispatch({ type: "selectSortColumn", column })
                             }
+                            onReset={() => dispatch({ type: "reset" })}
                         />
                     </div>
                 </>

@@ -4,7 +4,15 @@ import {
     type Population,
     type Species,
 } from "./livingPlanetDataHelpers.js"
-import { getShortCountryName } from "./populationHelpers.js"
+import { formatPlaceInSentence } from "./populationHelpers.js"
+
+const GROUP_ADJECTIVES: Record<Group, string> = {
+    Mammals: "mammal",
+    Birds: "bird",
+    Reptiles: "reptile",
+    Amphibians: "amphibian",
+    Fishes: "fish",
+}
 
 export interface Place {
     kind: "country" | "region"
@@ -73,8 +81,31 @@ export function describeUnavailableGroup(
     let description = `No ${group.toLowerCase()}`
     if (filters.text !== "") description += ` match “${filters.text}”`
     if (filters.place)
-        description += ` in ${getShortCountryName(filters.place.name)}`
+        description += ` in ${formatPlaceInSentence(filters.place.name, "short")}`
     return description
+}
+
+export function formatHeaderLabel(filters: Filters): string {
+    let label = filters.group ?? "Species"
+    if (filters.text !== "") label += ` matching “${filters.text}”`
+    if (filters.place)
+        label += ` in ${formatPlaceInSentence(filters.place.name, "short")}`
+    return label
+}
+
+export function describeEmptyResult(filters: Filters): string {
+    const { text, place, group } = filters
+    const adjective = group ? GROUP_ADJECTIVES[group] : null
+    if (text !== "") {
+        let description = `No species names contain ‘${text}’`
+        if (adjective) description += ` among ${adjective} species`
+        if (place)
+            description += ` in ${formatPlaceInSentence(place.name, "full")}`
+        return `${description}.`
+    }
+    let description = `No ${adjective ? `${adjective} ` : ""}populations`
+    if (place) description += ` in ${formatPlaceInSentence(place.name, "full")}`
+    return `${description}.`
 }
 
 function matchesText(
