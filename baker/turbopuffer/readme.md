@@ -204,6 +204,7 @@ The weight comes from replaying 172 typed block searches (the suggestion chips a
 
 ## Open items
 
+- **Autocomplete crowding:** the search bar dedupes suggestions by title, but views of one explorer or multi-dim have different titles, so a popular one can fill all three chart slots. 9 of the 40 most frequent searches get two or three suggestions from one explorer or multi-dim ("electricity": three `electricity-mix` views; "population growth": two `population-and-demography` views). Production Algolia crowds as often (8 of 40, "population density" shows the same multi-dim view three times), so this spike keeps it. Candidate fix: at most one suggestion per explorer or multi-dim (its most viewed view), at the cost of fewer ways into that one explorer.
 - `--namespace` on the indexer deletes rows the run didn't write, so pointing it at another index's namespace would empty that namespace.
 - **Cold starts:** Pages Functions compile every route into one Worker, so `/api/search` loads the grapher and thumbnail code too, and a cold isolate could add noticeable time to a search. If it does, a search-only Worker on a route under `/api/search*` keeps the origin but loses the per-branch staging copy.
 - Peak search rate against the rerank rate limit (2,500 candidates per second per model; a search page sends up to ~180 across its three sections, so about 14 searches per second).
