@@ -14,11 +14,13 @@ import {
 } from "@ourworldindata/types"
 import {
     knexReadonlyTransaction,
+    knexReadWriteTransaction,
     getTagHierarchiesByChildName,
     getTopicHierarchiesByChildName,
     getBestBreadcrumbs,
     TransactionCloseMode,
 } from "../../db/db.js"
+import { loadTagGraph, saveTagGraphEdges } from "../../db/model/TagGraph.js"
 import { UNCATEGORIZED_TAG_ID } from "../../settings/serverSettings.js"
 
 const env = getAdminTestEnv()
@@ -186,6 +188,128 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
                 tags: [],
             })
         )
+    })
+
+    it("should load the normalized tag graph with real booleans and canonical isTopic", async () => {
+        await env.testKnex(TagsTableName).insert([
+            { id: 9, name: "Draft Topic", slug: "draft-topic" },
+            { id: 10, name: "Article Tag", slug: "some-article" },
+            {
+                id: 11,
+                name: "Crime",
+                searchableInAlgolia: true,
+            },
+        ])
+        await env.testKnex(PostsGdocsTableName).insert([
+            {
+                slug: "draft-topic",
+                content: JSON.stringify({
+                    type: OwidGdocType.TopicPage,
+                    authors: [] as string[],
+                }),
+                id: "draft-topic",
+                published: 0,
+                publishedAt: null,
+                markdown: "",
+            },
+            {
+                slug: "some-article",
+                content: JSON.stringify({
+                    type: OwidGdocType.Article,
+                    authors: [] as string[],
+                }),
+                id: "some-article",
+                published: 1,
+                publishedAt: new Date(),
+                markdown: "",
+            },
+        ])
+
+        await knexReadonlyTransaction(
+            async (trx) => {
+                const tagGraph = await loadTagGraph(trx)
+
+                expect(tagGraph.getTagById(3)).toEqual({
+                    id: 3,
+                    name: "Energy",
+                    slug: "energy",
+                    isTopic: true,
+                    isSearchable: true,
+                })
+                expect(tagGraph.getTagById(6)).toEqual({
+                    id: 6,
+                    name: "Climate & Air",
+                    slug: null,
+                    isTopic: false,
+                    isSearchable: false,
+                })
+                // Unpublished topic pages and published articles do not count as topics
+                expect(tagGraph.getTagById(9)?.isTopic).toBe(false)
+                expect(tagGraph.getTagById(10)?.isTopic).toBe(false)
+                // searchableInAlgolia marks a non-topic tag as searchable
+                expect(tagGraph.getTagById(11)).toEqual({
+                    id: 11,
+                    name: "Crime",
+                    slug: null,
+                    isTopic: false,
+                    isSearchable: true,
+                })
+            },
+            TransactionCloseMode.KeepOpen,
+            env.testKnex
+        )
+    })
+
+    it("should save tag graph edges safely without Cartesian-product deletions, update weights, and reject cycles", async () => {
+        // Add an extra unrelated edge (parentId: 3, childId: 5, weight: 100) that shares
+        // parentId/childId/weight values with edges we will delete below.
+        await env
+            .testKnex(TagGraphTableName)
+            .insert({ parentId: 3, childId: 5, weight: 100 })
+
+        await knexReadWriteTransaction(
+            async (trx) => {
+                // Delete (3 -> 4, weight 100) and (5 -> 4, weight 100) while keeping (3 -> 5, weight 100)
+                // and updating (2 -> 3) weight from 110 to 150.
+                await saveTagGraphEdges(trx, [
+                    { parentId: 1, childId: 2, weight: 100 },
+                    { parentId: 2, childId: 6, weight: 100 },
+                    { parentId: 2, childId: 3, weight: 150 },
+                    { parentId: 6, childId: 5, weight: 100 },
+                    { parentId: 3, childId: 5, weight: 100 },
+                ])
+            },
+            TransactionCloseMode.KeepOpen,
+            env.testKnex
+        )
+
+        const persistedEdges = await env
+            .testKnex(TagGraphTableName)
+            .select("parentId", "childId", "weight")
+            .orderBy(["parentId", "childId"])
+
+        expect(persistedEdges).toEqual([
+            { parentId: 1, childId: 2, weight: 100 },
+            { parentId: 2, childId: 3, weight: 150 },
+            { parentId: 2, childId: 6, weight: 100 },
+            { parentId: 3, childId: 5, weight: 100 },
+            { parentId: 6, childId: 5, weight: 100 },
+        ])
+
+        // Cyclic edge set must be rejected
+        await expect(
+            knexReadWriteTransaction(
+                async (trx) => {
+                    await saveTagGraphEdges(trx, [
+                        { parentId: 1, childId: 2, weight: 100 },
+                        { parentId: 2, childId: 3, weight: 100 },
+                        { parentId: 3, childId: 2, weight: 100 },
+                    ])
+                },
+                TransactionCloseMode.KeepOpen,
+                env.testKnex
+            )
+        ).rejects.toThrow("cycle")
     })
 
     it("should be able to generate parent tag arrays with sub-areas", async () => {
