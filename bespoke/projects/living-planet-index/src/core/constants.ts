@@ -4,8 +4,8 @@ import type { TrendClass } from "./populationHelpers.js"
 
 export type VariantName = "map"
 
-export const DATA_URL =
-    "https://owid-public.owid.io/bespoke/living-planet-database/"
+export const SPECIES_PHOTOS_URL =
+    "https://owid-public.owid.io/bespoke/living-planet-database/images"
 
 export const TREND_COLORS: Record<TrendClass, string> = {
     declining: OwidDistinctColors.RustyOrange,

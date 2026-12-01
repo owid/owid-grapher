@@ -45,6 +45,14 @@ export const mount: BespokeComponentMountFn = (
         return
     }
 
+    if (!opts.dataUrl || !opts.metadataUrl) {
+        container.textContent =
+            "Missing data URLs: add an entry for this bundle to the bespoke component registry"
+        return
+    }
+
+    const urls = { dataUrl: opts.dataUrl, metadataUrl: opts.metadataUrl }
+
     const config = parseConfigFromSpec(CONFIG_SPEC, opts.config ?? {})
 
     const root = createRoot(container)
@@ -52,7 +60,7 @@ export const mount: BespokeComponentMountFn = (
         <>
             <StylesTarget />
             <EmbedOptionsProvider options={opts.embedOptions}>
-                <variant.component config={config} />
+                <variant.component config={config} urls={urls} />
             </EmbedOptionsProvider>
         </>
     )

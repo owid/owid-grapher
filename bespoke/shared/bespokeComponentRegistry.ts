@@ -34,6 +34,11 @@ export const BESPOKE_COMPONENT_REGISTRY: Record<
         dataUrl: "faostat/latest/food_trade",
         metadataFilename: "food-trade.metadata.json",
     },
+    "living-planet-index": {
+        scriptUrl: "/living-planet-index/index.js",
+        dataUrl: "biodiversity/latest/living_planet_database",
+        metadataFilename: "living-planet-database.metadata.json",
+    },
     migration: {
         scriptUrl: "/migration/index.js",
         dataUrl: "un_migration/latest/migration_stock_flows_json",

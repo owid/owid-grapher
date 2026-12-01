@@ -11,6 +11,11 @@ import { ChartSkeleton } from "../../../../components/ChartSkeleton/ChartSkeleto
 import { ChartError } from "../../../../components/ChartError/ChartError.js"
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 
+import type {
+    BespokeComponentDataUrls,
+    BespokeVariantProps,
+} from "owid-bespoke-types"
+
 import type { LivingPlanetIndexConfig } from "../index.js"
 import { LivingPlanetChart } from "../components/LivingPlanetChart.js"
 import { TREND_COLORS } from "../core/constants.js"
@@ -29,9 +34,9 @@ import {
 const TITLE =
     "Scientists have tracked more than 30,000 wildlife populations around the world. How have they changed?"
 
-export function LivingPlanetVariant(_props: {
-    config: LivingPlanetIndexConfig
-}): React.ReactElement {
+export function LivingPlanetVariant({
+    urls,
+}: BespokeVariantProps<LivingPlanetIndexConfig>): React.ReactElement {
     const { width, ref } = useContainerWidth()
     const isStacked = width > 0 && width < STACKING_BREAKPOINT_PX
 
@@ -44,7 +49,10 @@ export function LivingPlanetVariant(_props: {
                         "living-planet-index--stacked": isStacked,
                     })}
                 >
-                    <FetchingLivingPlanetVariant isStacked={isStacked} />
+                    <FetchingLivingPlanetVariant
+                        urls={urls}
+                        isStacked={isStacked}
+                    />
                 </div>
             </QueryClientProvider>
         </NuqsAdapter>
@@ -52,11 +60,13 @@ export function LivingPlanetVariant(_props: {
 }
 
 function FetchingLivingPlanetVariant({
+    urls,
     isStacked,
 }: {
+    urls: BespokeComponentDataUrls
     isStacked: boolean
 }): React.ReactElement {
-    const state = useLivingPlanetData()
+    const state = useLivingPlanetData(urls)
 
     if (state.status === "pending") {
         return <ChartSkeleton className="living-planet-index-chart-box" />

@@ -2,7 +2,7 @@ import type { Point } from "@ourworldindata/utils"
 import { GrapherTooltipAnchor } from "@ourworldindata/utils"
 import { TooltipCard } from "@ourworldindata/grapher/src/tooltip/TooltipCard.js"
 
-import { DATA_URL, TREND_COLORS } from "../core/constants.js"
+import { SPECIES_PHOTOS_URL, TREND_COLORS } from "../core/constants.js"
 import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
 import {
     formatRate,
@@ -122,7 +122,7 @@ function PopulationPhoto({
     return (
         <img
             className="living-planet-index-population-tooltip__photo"
-            src={`${DATA_URL}images/${species.photo.id}.webp`}
+            src={`${SPECIES_PHOTOS_URL}/${species.photo.id}.webp`}
             alt=""
         />
     )
