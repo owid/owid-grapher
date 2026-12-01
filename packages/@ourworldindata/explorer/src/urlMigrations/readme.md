@@ -10,7 +10,7 @@ The goals of this module are to:
 There's a mix of cases where we need to migrate URLs:
 
 - User visits old path with old URL params (e.g. legacy COVID explorer)
-- User visits new path with old URL params (e.g. old CO2 & Energy explorers)
+- User visits new path with old URL params (e.g. the old Energy explorer)
 - Authors embed Grapher that is redirected to an Explorer view (we do this for old COVID charts)
 - Authors embed Explorer that has old URL params (since URLs are in the Wordpress database, we cannot easily replace all. Even if we do, it isn't robust – authors occasionally use the revert option.)
 
@@ -30,7 +30,7 @@ In order:
 
 2. **Apply Explorer migrations** `(Url) → Url` ([`ExplorerUrlMigrations.ts`](./ExplorerUrlMigrations.ts))
 
-    This is how we handle Explorer query param changes on **client-side** (e.g. in the old CO2 and Energy explorers).
+    This is how we handle Explorer query param changes on **client-side** (e.g. in the old Energy explorer).
 
     Because the old & new Explorers are on the same path, we can't bake a redirect spec – the URL migration logic has to be fully in the client-side bundle.
 
