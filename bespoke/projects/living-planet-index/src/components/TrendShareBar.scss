@@ -1,0 +1,33 @@
+.trend-share-bar {
+    display: flex;
+    gap: 1px;
+    height: 24px;
+
+    .trend-share-bar__segment {
+        position: relative;
+        flex: none;
+    }
+
+    .trend-share-bar__segment--declining,
+    .trend-share-bar__segment--increasing {
+        opacity: 0.9;
+    }
+
+    .trend-share-bar__label {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1;
+        color: $white;
+    }
+
+    .trend-share-bar__label--start {
+        left: 6px;
+    }
+
+    .trend-share-bar__label--end {
+        right: 6px;
+    }
+}
