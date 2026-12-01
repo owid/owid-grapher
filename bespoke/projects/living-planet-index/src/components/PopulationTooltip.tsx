@@ -7,6 +7,7 @@ import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
 import {
     formatRate,
     getLocation,
+    getSpeciesName,
     getTrendClass,
 } from "../core/populationHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
@@ -66,7 +67,7 @@ function PopulationTooltipContent({
             <div className="living-planet-index-population-tooltip__text">
                 <div>
                     <div className="living-planet-index-population-tooltip__name">
-                        {species.commonName || species.scientificName}
+                        {getSpeciesName(species)}
                         <span className="living-planet-index-population-tooltip__group-icon">
                             <GroupIcon group={population.group} />
                         </span>

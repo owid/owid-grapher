@@ -1,5 +1,5 @@
 import { formatValue, getRegionByName } from "@ourworldindata/utils"
-import type { Population } from "./livingPlanetDataHelpers.js"
+import type { Population, Species } from "./livingPlanetDataHelpers.js"
 
 export type TrendClass = "declining" | "littleChange" | "increasing"
 
@@ -54,6 +54,10 @@ export function computeTrendShares(
 
 export function formatIntroShare(percent: number): string {
     return percent === 50 ? "half" : `${percent}%`
+}
+
+export function getSpeciesName(species: Species): string {
+    return species.commonName || species.scientificName
 }
 
 export function formatPlaceLabel(
