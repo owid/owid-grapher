@@ -47,9 +47,14 @@ export function formatPowerOfTen(exponent: number): string {
 }
 
 /** "9.4 × 10²⁶" */
-export function formatScientific(value: number): string {
+export function formatScientific(
+    value: number,
+    { significantDigits = 2 }: { significantDigits?: number } = {}
+): string {
     const exponent = Math.floor(Math.log10(value))
-    const mantissa = Number((value / 10 ** exponent).toPrecision(2))
+    const mantissa = Number(
+        (value / 10 ** exponent).toPrecision(significantDigits)
+    )
     if (mantissa === 10) return formatPowerOfTen(exponent + 1)
     return mantissa === 1
         ? formatPowerOfTen(exponent)

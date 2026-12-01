@@ -158,6 +158,13 @@ describe(getInitialYearRange, () => {
             getInitialYearRange(extent, { startYear: 1900, endYear: 2100 })
         ).toEqual([1950, 2026])
     })
+
+    it("returns finite years when there are no models", () => {
+        const [start, end] = getYearExtent([])
+        expect(Number.isFinite(start)).toBe(true)
+        expect(Number.isFinite(end)).toBe(true)
+        expect(start).toBeLessThanOrEqual(end)
+    })
 })
 
 describe(getTimeDomain, () => {
@@ -202,6 +209,52 @@ describe(getYAxis, () => {
         expect(axis.domain[0]).toBe(0)
         expect(axis.domain[1]).toBeGreaterThanOrEqual(9.4e26)
         expect(axis.ticksFor(500)[0].lines).toEqual(["0"])
+    })
+
+    it("keeps the domain ordered when yBounds exceed the data or invert", () => {
+        const logHighMin = getYAxis({
+            values: [40, 1e12],
+            yScaleType: "log",
+            yBounds: { min: 1e24 },
+            isNarrow: false,
+        })
+        expect(logHighMin.domain).toEqual([1e24, 1e27])
+
+        const logLowMax = getYAxis({
+            values: [1e24, 1e26],
+            yScaleType: "log",
+            yBounds: { max: 1e18 },
+            isNarrow: false,
+        })
+        expect(logLowMax.domain).toEqual([1e15, 1e18])
+
+        const linearEmpty = getYAxis({
+            values: [],
+            yScaleType: "linear",
+            yBounds: {},
+            isNarrow: false,
+        })
+        expect(linearEmpty.domain).toEqual([0, 1])
+
+        const linearInverted = getYAxis({
+            values: [1e24],
+            yScaleType: "linear",
+            yBounds: { min: 1e25, max: 1e24 },
+            isNarrow: false,
+        })
+        expect(linearInverted.domain[1]).toBeGreaterThan(
+            linearInverted.domain[0]
+        )
+    })
+
+    it("keeps linear word and scientific labels at matching precision", () => {
+        const axis = getYAxis({
+            values: [1e26, 1.5e26],
+            yScaleType: "linear",
+            yBounds: { min: 1e26, max: 1.5e26 },
+            isNarrow: false,
+        })
+        expect(axis.linesFor(1.25e26)).toEqual(["125 septillion (1.25 × 10²⁶)"])
     })
 })
 

@@ -2,6 +2,10 @@ import { AiModel } from "./constants.js"
 
 /** The years of the earliest and latest model */
 export function getYearExtent(models: AiModel[]): [number, number] {
+    if (models.length === 0) {
+        const currentYear = new Date().getUTCFullYear()
+        return [currentYear, currentYear]
+    }
     const years = models.map((m) => m.year)
     return [Math.floor(Math.min(...years)), Math.floor(Math.max(...years))]
 }

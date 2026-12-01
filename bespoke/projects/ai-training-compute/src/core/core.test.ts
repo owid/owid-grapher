@@ -43,6 +43,9 @@ describe(formatScientific, () => {
         expect(formatScientific(9.4e26)).toBe("9.4 × 10²⁶")
         expect(formatScientific(1e25)).toBe("10²⁵")
         expect(formatScientific(9.97e25)).toBe("10²⁶")
+        expect(formatScientific(1.25e26, { significantDigits: 3 })).toBe(
+            "1.25 × 10²⁶"
+        )
     })
 })
 

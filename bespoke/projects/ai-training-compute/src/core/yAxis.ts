@@ -9,6 +9,7 @@ import {
     formatScientific,
 } from "./formatFlop.js"
 import {
+    getLinearYMax,
     getLinearYTicks,
     getYExponentDomain,
     getYTickExponents,
@@ -43,8 +44,12 @@ export function getYAxis({
 } {
     if (yScaleType === "log") {
         const [autoMin, autoMax] = getYExponentDomain(values)
-        const minExp = yBounds.min ? Math.log10(yBounds.min) : autoMin
-        const maxExp = yBounds.max ? Math.log10(yBounds.max) : autoMax
+        let minExp = yBounds.min ? Math.log10(yBounds.min) : autoMin
+        let maxExp = yBounds.max ? Math.log10(yBounds.max) : autoMax
+        if (maxExp <= minExp) {
+            if (yBounds.max && !yBounds.min) minExp = maxExp - 3
+            else maxExp = minExp + 3
+        }
         const domain: [number, number] = [10 ** minExp, 10 ** maxExp]
         const linesFor = (value: number): string[] => {
             const exp = Math.round(Math.log10(value))
@@ -69,18 +74,22 @@ export function getYAxis({
     }
 
     const min = yBounds.min ?? 0
-    const max =
-        yBounds.max ??
-        scaleLinear()
-            .domain([min, Math.max(min, ...values) * 1.05])
-            .nice()
-            .domain()[1]
+    const autoMax =
+        min === 0
+            ? getLinearYMax(values)
+            : scaleLinear()
+                  .domain([min, Math.max(min * 1.1, ...values) * 1.05])
+                  .nice()
+                  .domain()[1]
+    const max = yBounds.max && yBounds.max > min ? yBounds.max : autoMax
     const domain: [number, number] = [min, max]
     const linesFor = (value: number): string[] => {
         if (value === 0) return ["0"]
-        if (isNarrow) return [formatScientific(value)]
+        if (isNarrow) return [formatScientific(value, { significantDigits: 3 })]
         const words = formatFlopInWords(value, { significantDigits: 3 })
-        return [`${words} (${formatScientific(value)})`]
+        return [
+            `${words} (${formatScientific(value, { significantDigits: 3 })})`,
+        ]
     }
     const ticksFor = (plotHeight: number): YTick[] =>
         (min === 0
