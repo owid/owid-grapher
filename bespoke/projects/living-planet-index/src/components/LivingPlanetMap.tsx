@@ -27,9 +27,10 @@ import {
     buildDotQuadtree,
     dropCoveredDots,
     findDotAtPointer,
+    orderDotsByShown,
     placeDots,
     type DotRank,
-    type PlacedDot,
+    type DrawnDot,
 } from "./dotLayerHelpers.js"
 import { PopulationTooltip } from "./PopulationTooltip.js"
 
@@ -46,6 +47,8 @@ export function LivingPlanetMap({
     height,
     populations,
     species,
+    isShownByPopulationIndex,
+    shownDotScale,
     initialView,
     onViewChange,
 }: {
@@ -53,6 +56,8 @@ export function LivingPlanetMap({
     height: number
     populations: readonly Population[]
     species: readonly Species[]
+    isShownByPopulationIndex: readonly boolean[]
+    shownDotScale: number
     initialView: WorldMapView | undefined
     onViewChange: (view: WorldMapView) => void
 }): React.ReactElement {
@@ -65,8 +70,11 @@ export function LivingPlanetMap({
         [populations, fittedLayout]
     )
     const drawnDots = useMemo(
-        () => dropCoveredDots(dotsInDrawOrder),
-        [dotsInDrawOrder]
+        () =>
+            dropCoveredDots(
+                orderDotsByShown(dotsInDrawOrder, isShownByPopulationIndex)
+            ),
+        [dotsInDrawOrder, isShownByPopulationIndex]
     )
     const dotQuadtree = useMemo(() => buildDotQuadtree(drawnDots), [drawnDots])
     const [zoomTransform, setZoomTransform] = useState<WorldMapZoomTransform>(
@@ -112,7 +120,8 @@ export function LivingPlanetMap({
         tooltipState,
         dotQuadtree,
         drawnDots,
-        zoomTransform
+        zoomTransform,
+        shownDotScale
     )
     const isDotHovered =
         tooltipState.kind === "hovering" && shownPopulationIndex !== undefined
@@ -137,7 +146,8 @@ export function LivingPlanetMap({
             dotQuadtree,
             drawnDots,
             getContainerPosition(event),
-            zoomTransform
+            zoomTransform,
+            shownDotScale
         )
         setTooltipState(
             dot
@@ -164,6 +174,7 @@ export function LivingPlanetMap({
                 width={width}
                 height={height}
                 drawnDots={drawnDots}
+                shownDotScale={shownDotScale}
                 zoomTransform={zoomTransform}
             />
             <WorldMapZoomButtons zoom={zoom} />
@@ -192,8 +203,9 @@ export function LivingPlanetMap({
 function getShownPopulationIndex(
     tooltipState: DotTooltipState,
     dotQuadtree: Quadtree<DotRank>,
-    drawnDots: readonly PlacedDot[],
-    zoomTransform: WorldMapZoomTransform
+    drawnDots: readonly DrawnDot[],
+    zoomTransform: WorldMapZoomTransform,
+    shownDotScale: number
 ): number | undefined {
     if (tooltipState.kind === "pinned") return tooltipState.populationIndex
     if (tooltipState.kind !== "hovering") return undefined
@@ -201,7 +213,8 @@ function getShownPopulationIndex(
         dotQuadtree,
         drawnDots,
         tooltipState.position,
-        zoomTransform
+        zoomTransform,
+        shownDotScale
     )?.populationIndex
 }
 

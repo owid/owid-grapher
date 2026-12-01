@@ -13,7 +13,6 @@ import { TREND_COLORS } from "../core/constants.js"
 import { getSpeciesName } from "../core/populationHelpers.js"
 import type { Group, Species } from "../core/livingPlanetDataHelpers.js"
 import {
-    selectSortColumn,
     type SortColumn,
     type SortOrder,
     type SpeciesRow,
@@ -42,12 +41,12 @@ export function SpeciesTable({
     rows,
     species,
     sort,
-    onSortChange,
+    onSortColumnSelect,
 }: {
     rows: readonly SpeciesRow[]
     species: readonly Species[]
     sort: TableSort
-    onSortChange: (sort: TableSort) => void
+    onSortColumnSelect: (column: SortColumn) => void
 }): React.ReactElement {
     const scrollBoxRef = useRef<HTMLDivElement | null>(null)
     const { parentRef: measureRef, height: viewportHeightPx } = useParentSize()
@@ -71,7 +70,7 @@ export function SpeciesTable({
 
     const onSortLabelClick = (column: SortColumn): void => {
         if (scrollBoxRef.current) scrollBoxRef.current.scrollTop = 0
-        onSortChange(selectSortColumn(sort, column))
+        onSortColumnSelect(column)
     }
 
     return (

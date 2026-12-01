@@ -1,14 +1,20 @@
-import { useMemo, useState } from "react"
+import { useMemo, useReducer } from "react"
 import { useParentSize } from "@visx/responsive"
 
 import type { LivingPlanetData } from "../core/data.js"
 import { computeChartLayout } from "../core/chartLayoutHelpers.js"
 import { useLivingPlanetUrlState } from "../core/useLivingPlanetUrlState.js"
+import { selectShownPopulationMask } from "../core/filterHelpers.js"
+import {
+    INITIAL_LIVING_PLANET_STATE,
+    livingPlanetReducer,
+} from "../core/livingPlanetReducer.js"
 import {
     aggregateSpecies,
-    DEFAULT_TABLE_SORT,
     sortSpeciesRows,
 } from "../core/speciesTableHelpers.js"
+import { getShownDotScale } from "./dotLayerHelpers.js"
+import { DevFilterControls } from "./DevFilterControls.js"
 import { LivingPlanetMap } from "./LivingPlanetMap.js"
 import { SpeciesTable } from "./SpeciesTable.js"
 
@@ -25,14 +31,27 @@ export function LivingPlanetChart({
         areaHeight: height,
         isStacked,
     })
-    const [sort, setSort] = useState(DEFAULT_TABLE_SORT)
+    const [{ filters, sort }, dispatch] = useReducer(
+        livingPlanetReducer,
+        INITIAL_LIVING_PLANET_STATE
+    )
+    const { populations, species } = data.metadata
+    const isShownByPopulationIndex = useMemo(
+        () => selectShownPopulationMask(populations, species, filters),
+        [populations, species, filters]
+    )
+    const shownPopulations = useMemo(
+        () => populations.filter((_, index) => isShownByPopulationIndex[index]),
+        [populations, isShownByPopulationIndex]
+    )
+    const shownDotScale = getShownDotScale(filters, shownPopulations.length)
     const aggregatedRows = useMemo(
-        () => aggregateSpecies(data.metadata.populations),
-        [data.metadata.populations]
+        () => aggregateSpecies(shownPopulations),
+        [shownPopulations]
     )
     const sortedRows = useMemo(
-        () => sortSpeciesRows(aggregatedRows, sort, data.metadata.species),
-        [aggregatedRows, sort, data.metadata.species]
+        () => sortSpeciesRows(aggregatedRows, sort, species),
+        [aggregatedRows, sort, species]
     )
 
     const { initialUrlState, writeUrlState } = useLivingPlanetUrlState()
@@ -41,6 +60,9 @@ export function LivingPlanetChart({
         <div ref={parentRef} className="living-planet-index-chart">
             {width > 0 && height > 0 && (
                 <>
+                    {import.meta.env.DEV && (
+                        <DevFilterControls dispatch={dispatch} />
+                    )}
                     <div
                         className="living-planet-index-chart__map"
                         style={{
@@ -51,8 +73,10 @@ export function LivingPlanetChart({
                         <LivingPlanetMap
                             width={layout.mapWidth}
                             height={layout.mapHeight}
-                            populations={data.metadata.populations}
-                            species={data.metadata.species}
+                            populations={populations}
+                            species={species}
+                            isShownByPopulationIndex={isShownByPopulationIndex}
+                            shownDotScale={shownDotScale}
                             initialView={initialUrlState.view}
                             onViewChange={(view) => writeUrlState({ view })}
                         />
@@ -63,9 +87,11 @@ export function LivingPlanetChart({
                     >
                         <SpeciesTable
                             rows={sortedRows}
-                            species={data.metadata.species}
+                            species={species}
                             sort={sort}
-                            onSortChange={setSort}
+                            onSortColumnSelect={(column) =>
+                                dispatch({ type: "selectSortColumn", column })
+                            }
                         />
                     </div>
                 </>
