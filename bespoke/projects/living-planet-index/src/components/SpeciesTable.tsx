@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useState } from "react"
 import { useParentSize } from "@visx/responsive"
 import {
     type IconDefinition,
@@ -48,6 +48,7 @@ export function SpeciesTable({
     sort,
     filters,
     onSortColumnSelect,
+    scrollBoxRef,
     onReset,
 }: {
     rows: readonly SpeciesRow[]
@@ -55,16 +56,16 @@ export function SpeciesTable({
     sort: TableSort
     filters: Filters
     onSortColumnSelect: (column: SortColumn) => void
+    scrollBoxRef: React.RefObject<HTMLDivElement | null>
     onReset: () => void
 }): React.ReactElement {
-    const scrollBoxRef = useRef<HTMLDivElement | null>(null)
     const { parentRef: measureRef, height: viewportHeightPx } = useParentSize()
     const setScrollBoxRef = useCallback(
         (element: HTMLDivElement | null) => {
             scrollBoxRef.current = element
             measureRef(element)
         },
-        [measureRef]
+        [scrollBoxRef, measureRef]
     )
     const [scrollTopPx, setScrollTopPx] = useState(0)
 

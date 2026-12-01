@@ -13,23 +13,17 @@ import { getRelativeMouse, type Point } from "@ourworldindata/utils"
 
 import { WorldMap } from "../../../../components/WorldMap/WorldMap.js"
 import {
-    IDENTITY_ZOOM_TRANSFORM,
     findCountryFeature,
-    fitWorldMap,
-    worldMapViewToZoomTransform,
-    zoomTransformToWorldMapView,
-    type WorldMapInsets,
-    type WorldMapView,
+    type WorldMapLayout,
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import {
     WorldMapResetButton,
     WorldMapZoomButtons,
 } from "../../../../components/WorldMap/WorldMapZoomControls.js"
-import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
+import type { WorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 
-import { MAX_MAP_ZOOM } from "../core/constants.js"
 import type { Place } from "../core/filterHelpers.js"
 import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
 import { findPlaceGeoBounds } from "../core/placeZoomHelpers.js"
@@ -56,30 +50,30 @@ type DotTooltipState =
 export function LivingPlanetMap({
     width,
     height,
-    globeInsets,
+    fittedLayout,
+    zoom,
+    zoomTransform,
     populations,
     species,
     place,
     isShownByPopulationIndex,
     shownDotScale,
-    initialView,
-    onViewChange,
+    isInitialState,
+    onReset,
 }: {
     width: number
     height: number
-    globeInsets: WorldMapInsets
+    fittedLayout: WorldMapLayout
+    zoom: WorldMapZoom
+    zoomTransform: WorldMapZoomTransform
     populations: readonly Population[]
     species: readonly Species[]
     place: Place | null
     isShownByPopulationIndex: readonly boolean[]
     shownDotScale: number
-    initialView: WorldMapView | undefined
-    onViewChange: (view: WorldMapView) => void
+    isInitialState: boolean
+    onReset: () => void
 }): React.ReactElement {
-    const fittedLayout = useMemo(
-        () => fitWorldMap(width, height, globeInsets),
-        [width, height, globeInsets]
-    )
     const dotsInDrawOrder = useMemo(
         () => placeDots(populations, fittedLayout),
         [populations, fittedLayout]
@@ -92,24 +86,6 @@ export function LivingPlanetMap({
         [dotsInDrawOrder, isShownByPopulationIndex]
     )
     const dotQuadtree = useMemo(() => buildDotQuadtree(drawnDots), [drawnDots])
-    const [zoomTransform, setZoomTransform] = useState<WorldMapZoomTransform>(
-        () =>
-            initialView
-                ? worldMapViewToZoomTransform(
-                      fittedLayout,
-                      initialView,
-                      MAX_MAP_ZOOM
-                  )
-                : IDENTITY_ZOOM_TRANSFORM
-    )
-    const zoom = useWorldMapZoom(fittedLayout, {
-        maxScale: MAX_MAP_ZOOM,
-        zoomTransform,
-        onZoomTransformChange: (next) => {
-            setZoomTransform(next)
-            onViewChange(zoomTransformToWorldMapView(fittedLayout, next))
-        },
-    })
 
     const placeKey = place ? `${place.kind}:${place.name}` : null
     const previousPlaceKeyRef = useRef(placeKey)
@@ -211,7 +187,9 @@ export function LivingPlanetMap({
                 zoomTransform={zoomTransform}
             />
             <WorldMapZoomButtons zoom={zoom} />
-            {!zoom.isAtMinZoom && <WorldMapResetButton onClick={zoom.reset} />}
+            {(!isInitialState || !zoom.isAtMinZoom) && (
+                <WorldMapResetButton onClick={onReset} />
+            )}
             {shownPopulationIndex !== undefined && (
                 <PopulationTooltip
                     population={populations[shownPopulationIndex]}

@@ -1,9 +1,22 @@
-import { useMemo, useReducer } from "react"
+import { useMemo, useReducer, useRef, useState } from "react"
 import { useParentSize } from "@visx/responsive"
 
-import type { LivingPlanetData } from "../core/data.js"
-import { computeChartLayout } from "../core/chartLayoutHelpers.js"
 import {
+    IDENTITY_ZOOM_TRANSFORM,
+    fitWorldMap,
+    worldMapViewToZoomTransform,
+    zoomTransformToWorldMapView,
+    type WorldMapZoomTransform,
+} from "../../../../components/WorldMap/WorldMapHelpers.js"
+import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
+
+import type { LivingPlanetData } from "../core/data.js"
+import {
+    computeChartLayout,
+    type ChartLayout,
+} from "../core/chartLayoutHelpers.js"
+import {
+    MAX_MAP_ZOOM,
     SIDE_BY_SIDE_GLOBE_INSETS,
     STACKED_GLOBE_INSETS,
 } from "../core/constants.js"
@@ -14,6 +27,7 @@ import {
 } from "../core/filterHelpers.js"
 import {
     INITIAL_LIVING_PLANET_STATE,
+    isInitialState,
     livingPlanetReducer,
 } from "../core/livingPlanetReducer.js"
 import {
@@ -39,10 +53,33 @@ export function LivingPlanetChart({
         areaHeight: height,
         isStacked,
     })
-    const [{ filters, sort }, dispatch] = useReducer(
+    return (
+        <div ref={parentRef} className="living-planet-index-chart">
+            {width > 0 && height > 0 && (
+                <LivingPlanetChartContent
+                    data={data}
+                    isStacked={isStacked}
+                    layout={layout}
+                />
+            )}
+        </div>
+    )
+}
+
+function LivingPlanetChartContent({
+    data,
+    isStacked,
+    layout,
+}: {
+    data: LivingPlanetData
+    isStacked: boolean
+    layout: ChartLayout
+}): React.ReactElement {
+    const [state, dispatch] = useReducer(
         livingPlanetReducer,
         INITIAL_LIVING_PLANET_STATE
     )
+    const { filters, sort, searchInput } = state
     const { populations, species } = data.metadata
     const isShownByPopulationIndex = useMemo(
         () => selectShownPopulationMask(populations, species, filters),
@@ -74,57 +111,89 @@ export function LivingPlanetChart({
 
     const { initialUrlState, writeUrlState } = useLivingPlanetUrlState()
 
+    const globeInsets = isStacked
+        ? STACKED_GLOBE_INSETS
+        : SIDE_BY_SIDE_GLOBE_INSETS
+    const fittedLayout = useMemo(
+        () => fitWorldMap(layout.mapWidth, layout.mapHeight, globeInsets),
+        [layout.mapWidth, layout.mapHeight, globeInsets]
+    )
+    const [zoomTransform, setZoomTransform] = useState<WorldMapZoomTransform>(
+        () =>
+            initialUrlState.view
+                ? worldMapViewToZoomTransform(
+                      fittedLayout,
+                      initialUrlState.view,
+                      MAX_MAP_ZOOM
+                  )
+                : IDENTITY_ZOOM_TRANSFORM
+    )
+    const zoom = useWorldMapZoom(fittedLayout, {
+        maxScale: MAX_MAP_ZOOM,
+        zoomTransform,
+        onZoomTransformChange: (next) => {
+            setZoomTransform(next)
+            writeUrlState({
+                view: zoomTransformToWorldMapView(fittedLayout, next),
+            })
+        },
+    })
+    const tableScrollBoxRef = useRef<HTMLDivElement | null>(null)
+
+    function reset(): void {
+        dispatch({ type: "reset" })
+        zoom.reset()
+        tableScrollBoxRef.current?.scrollTo({ top: 0 })
+    }
+
     return (
-        <div ref={parentRef} className="living-planet-index-chart">
-            {width > 0 && height > 0 && (
-                <>
-                    <div
-                        className="living-planet-index-chart__map"
-                        style={{
-                            width: layout.mapWidth,
-                            height: layout.mapHeight,
-                        }}
-                    >
-                        <LivingPlanetMap
-                            width={layout.mapWidth}
-                            height={layout.mapHeight}
-                            globeInsets={
-                                isStacked
-                                    ? STACKED_GLOBE_INSETS
-                                    : SIDE_BY_SIDE_GLOBE_INSETS
-                            }
-                            populations={populations}
-                            species={species}
-                            place={filters.place}
-                            isShownByPopulationIndex={isShownByPopulationIndex}
-                            shownDotScale={shownDotScale}
-                            initialView={initialUrlState.view}
-                            onViewChange={(view) => writeUrlState({ view })}
-                        />
-                        <SearchPanel
-                            filters={filters}
-                            availableGroups={availableGroups}
-                            suggestionIndex={suggestionIndex}
-                            dispatch={dispatch}
-                        />
-                    </div>
-                    <div
-                        className="living-planet-index-chart__table"
-                        style={{ height: layout.tableHeight }}
-                    >
-                        <SpeciesTable
-                            rows={sortedRows}
-                            species={species}
-                            sort={sort}
-                            filters={filters}
-                            onSortColumnSelect={(column) =>
-                                dispatch({ type: "selectSortColumn", column })
-                            }
-                            onReset={() => dispatch({ type: "reset" })}
-                        />
-                    </div>
-                </>
-            )}
-        </div>
+        <>
+            <div
+                className="living-planet-index-chart__map"
+                style={{
+                    width: layout.mapWidth,
+                    height: layout.mapHeight,
+                }}
+            >
+                <LivingPlanetMap
+                    width={layout.mapWidth}
+                    height={layout.mapHeight}
+                    fittedLayout={fittedLayout}
+                    zoom={zoom}
+                    zoomTransform={zoomTransform}
+                    populations={populations}
+                    species={species}
+                    place={filters.place}
+                    isShownByPopulationIndex={isShownByPopulationIndex}
+                    shownDotScale={shownDotScale}
+                    isInitialState={isInitialState(state)}
+                    onReset={reset}
+                />
+                <SearchPanel
+                    filters={filters}
+                    input={searchInput}
+                    availableGroups={availableGroups}
+                    suggestionIndex={suggestionIndex}
+                    dispatch={dispatch}
+                    onReset={reset}
+                />
+            </div>
+            <div
+                className="living-planet-index-chart__table"
+                style={{ height: layout.tableHeight }}
+            >
+                <SpeciesTable
+                    rows={sortedRows}
+                    species={species}
+                    sort={sort}
+                    filters={filters}
+                    onSortColumnSelect={(column) =>
+                        dispatch({ type: "selectSortColumn", column })
+                    }
+                    scrollBoxRef={tableScrollBoxRef}
+                    onReset={reset}
+                />
+            </div>
+        </>
     )
 }

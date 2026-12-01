@@ -17,17 +17,20 @@ import { getSuggestionOptionId, SuggestionList } from "./SuggestionList.js"
 
 export function SearchPanel({
     filters,
+    input,
     availableGroups,
     suggestionIndex,
     dispatch,
+    onReset,
 }: {
     filters: Filters
+    input: string
     availableGroups: ReadonlySet<Group>
     suggestionIndex: SuggestionIndex
     dispatch: React.Dispatch<LivingPlanetAction>
+    onReset: () => void
 }): React.ReactElement {
     const [chipOrder, setChipOrder] = useState<ChipKind[]>([])
-    const [input, setInput] = useState("")
     const [highlightedIndex, setHighlightedIndex] = useState<number | null>(
         null
     )
@@ -42,7 +45,7 @@ export function SearchPanel({
     const isSuggestionListOpen = isListOpen && suggestions.length > 0
 
     function changeInput(nextInput: string): void {
-        setInput(nextInput)
+        dispatch({ type: "setSearchInput", searchInput: nextInput })
         setHighlightedIndex(null)
         setIsListOpen(true)
     }
@@ -51,18 +54,16 @@ export function SearchPanel({
         if (input.trim() === "") return
         dispatch({ type: "setTextFilter", text: input })
         setChipOrder(addChipKind(chipKinds, "text"))
-        setInput("")
     }
 
     function choosePlace(place: Place): void {
         dispatch({ type: "setPlaceFilter", place })
         setChipOrder(addChipKind(chipKinds, "place"))
-        setInput("")
     }
 
     function chooseSuggestion(suggestion: Suggestion): void {
         if (suggestion.kind === "place") choosePlace(suggestion.place)
-        else setInput("")
+        else dispatch({ type: "setSearchInput", searchInput: "" })
         setHighlightedIndex(null)
         setIsListOpen(false)
     }
@@ -100,15 +101,7 @@ export function SearchPanel({
 
     function clearSearchField(): void {
         dispatch({ type: "clearSearchField" })
-        setChipOrder([])
-        setInput("")
         setIsListOpen(false)
-    }
-
-    function reset(): void {
-        dispatch({ type: "reset" })
-        setChipOrder([])
-        setInput("")
     }
 
     return (
@@ -131,7 +124,7 @@ export function SearchPanel({
                 onFocus={() => setIsListOpen(true)}
                 onChipRemove={removeChip}
                 onEscape={clearSearchField}
-                onReset={reset}
+                onReset={onReset}
                 suggestionListId={suggestionListId}
                 isSuggestionListOpen={isSuggestionListOpen}
                 activeSuggestionId={
