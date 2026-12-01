@@ -22,6 +22,12 @@ export const SPARKLINE_TREND_COLORS: Record<TrendClass, string> = {
     increasing: TREND_COLORS.increasing,
 }
 
+export const DETAIL_TREND_COLORS: Record<TrendClass, string> = {
+    declining: TREND_COLORS.declining,
+    littleChange: "#5b5b5b",
+    increasing: TREND_COLORS.increasing,
+}
+
 export const MAP_TREND_COLORS: Record<TrendClass, string> = {
     declining: "#a33d1e",
     littleChange: GRAY_70,

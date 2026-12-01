@@ -116,7 +116,7 @@ export function formatPlaceInSentence(
 }
 
 export function formatRate(annual: number | null): string {
-    if (annual === null) return "No trend"
+    if (annual === null) return "—"
     return formatValue(annual, {
         unit: "%",
         numDecimalPlaces: 1,

@@ -95,7 +95,7 @@ function PopulationTooltipContent({
                                 color: TREND_COLORS[getTrendClass(annual)],
                             }}
                         >
-                            {formatRate(annual)}
+                            {annual === null ? "No trend" : formatRate(annual)}
                         </span>
                         <span className="living-planet-index-population-tooltip__years">
                             ({years})

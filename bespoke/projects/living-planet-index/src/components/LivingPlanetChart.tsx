@@ -53,11 +53,13 @@ export function LivingPlanetChart({
     data,
     descriptions,
     values,
+    citations,
     isStacked,
 }: {
     data: LivingPlanetData
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
     isStacked: boolean
 }): React.ReactElement {
     const { parentRef, width, height } = useParentSize({ debounceTime: 0 })
@@ -73,6 +75,7 @@ export function LivingPlanetChart({
                     data={data}
                     descriptions={descriptions}
                     values={values}
+                    citations={citations}
                     isStacked={isStacked}
                     layout={layout}
                 />
@@ -85,12 +88,14 @@ function LivingPlanetChartContent({
     data,
     descriptions,
     values,
+    citations,
     isStacked,
     layout,
 }: {
     data: LivingPlanetData
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
     isStacked: boolean
     layout: ChartLayout
 }): React.ReactElement {
@@ -216,6 +221,7 @@ function LivingPlanetChartContent({
                     openSpecies={openSpecies}
                     descriptions={descriptions}
                     values={values}
+                    citations={citations}
                     populations={populations}
                     isShownByPopulationIndex={isShownByPopulationIndex}
                     sortedPopulationIndexesBySpecies={
@@ -240,6 +246,12 @@ function LivingPlanetChartContent({
                             shownCount,
                             rowCount,
                         })
+                    }
+                    onPopulationOpen={(populationIndex) =>
+                        dispatch({ type: "openPopulation", populationIndex })
+                    }
+                    onPopulationClose={() =>
+                        dispatch({ type: "closePopulation" })
                     }
                     scrollBoxRef={tableScrollBoxRef}
                     onReset={reset}

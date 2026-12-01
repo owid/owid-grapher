@@ -39,6 +39,11 @@ import {
     type RowHeightModel,
 } from "../core/tableWindowHelpers.js"
 import {
+    getDetailHeightPx,
+    layOutDetailText,
+} from "../core/populationDetailHelpers.js"
+import {
+    getDetailChartWidthPx,
     getOpenSpeciesPopulationsHeightPx,
     getSpeciesYearAxis,
     selectPopulationRows,
@@ -73,6 +78,7 @@ export function SpeciesTable({
     openSpecies,
     descriptions,
     values,
+    citations,
     populations,
     isShownByPopulationIndex,
     sortedPopulationIndexesBySpecies,
@@ -81,6 +87,8 @@ export function SpeciesTable({
     onSpeciesOpen,
     onSpeciesClose,
     onShowMorePopulations,
+    onPopulationOpen,
+    onPopulationClose,
     scrollBoxRef,
     onReset,
 }: {
@@ -91,6 +99,7 @@ export function SpeciesTable({
     openSpecies: OpenSpeciesState | null
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
     populations: readonly Population[]
     isShownByPopulationIndex: readonly boolean[]
     sortedPopulationIndexesBySpecies: readonly (readonly number[])[]
@@ -103,6 +112,8 @@ export function SpeciesTable({
         shownCount: number,
         rowCount: number
     ) => void
+    onPopulationOpen: (populationIndex: number) => void
+    onPopulationClose: () => void
     scrollBoxRef: React.RefObject<HTMLDivElement | null>
     onReset: () => void
 }): React.ReactElement {
@@ -140,6 +151,14 @@ export function SpeciesTable({
               openSpecies.populationIndex
           )
         : null
+    const openDetailHeightPx = getOpenDetailHeightPx({
+        populationIndex: openSpecies?.populationIndex ?? null,
+        populationRows: openPopulationRows,
+        populations,
+        values,
+        citations,
+        tableWidthPx: viewportWidthPx,
+    })
     const model: RowHeightModel = {
         rowCount: rows.length,
         rowHeightPx: ROW_HEIGHT_PX,
@@ -148,7 +167,10 @@ export function SpeciesTable({
                 ? null
                 : {
                       index: openRowIndex,
-                      heightPx: getOpenItemHeightPx(openPopulationRows),
+                      heightPx: getOpenItemHeightPx(
+                          openPopulationRows,
+                          openDetailHeightPx
+                      ),
                   },
     }
     const { startIndex, endIndex } = getRowWindow({
@@ -169,7 +191,8 @@ export function SpeciesTable({
             openItem: {
                 index: rowIndex,
                 heightPx: getOpenItemHeightPx(
-                    selectRowsOfSpecies(speciesIndex, null)
+                    selectRowsOfSpecies(speciesIndex, null),
+                    0
                 ),
             },
         }
@@ -272,6 +295,7 @@ export function SpeciesTable({
                                     species={species[row.speciesIndex]}
                                     descriptions={descriptions}
                                     values={values}
+                                    citations={citations}
                                     isStuck={isOpenItemStuck}
                                     rowIndex={index + 2}
                                     widthPx={viewportWidthPx}
@@ -282,7 +306,16 @@ export function SpeciesTable({
                                             row.speciesIndex
                                         ].map((index) => populations[index])
                                     )}
+                                    openPopulationIndex={
+                                        openSpecies?.populationIndex ?? null
+                                    }
                                     onClose={onSpeciesClose}
+                                    onPopulationClick={(populationIndex) =>
+                                        populationIndex ===
+                                        openSpecies?.populationIndex
+                                            ? onPopulationClose()
+                                            : onPopulationOpen(populationIndex)
+                                    }
                                     onShowMorePopulations={() =>
                                         onShowMorePopulations(
                                             row.speciesIndex,
@@ -321,10 +354,41 @@ export function SpeciesTable({
     )
 }
 
-function getOpenItemHeightPx(populationRows: PopulationRowSelection): number {
+function getOpenDetailHeightPx({
+    populationIndex,
+    populationRows,
+    populations,
+    values,
+    citations,
+    tableWidthPx,
+}: {
+    populationIndex: number | null
+    populationRows: PopulationRowSelection | null
+    populations: readonly Population[]
+    values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
+    tableWidthPx: number
+}): number {
+    if (populationIndex === null || !populationRows) return 0
+    if (!populationRows.rowPopulationIndexes.includes(populationIndex)) return 0
+    return getDetailHeightPx(
+        layOutDetailText({
+            population: populations[populationIndex],
+            values: values?.[populationIndex],
+            citation: citations?.[populationIndex],
+            widthPx: getDetailChartWidthPx(tableWidthPx),
+        })
+    )
+}
+
+function getOpenItemHeightPx(
+    populationRows: PopulationRowSelection,
+    detailHeightPx: number
+): number {
     const { rowPopulationIndexes, shownCount } = populationRows
     return (
         ROW_HEIGHT_PX +
+        detailHeightPx +
         OPEN_SPECIES_BLOCK_HEIGHT_PX +
         getOpenSpeciesPopulationsHeightPx({
             shownRowCount: shownCount,

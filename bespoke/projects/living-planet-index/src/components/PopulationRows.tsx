@@ -1,4 +1,7 @@
-import { TREND_COLORS } from "../core/constants.js"
+import cx from "clsx"
+import { Fragment } from "react"
+
+import { DETAIL_TREND_COLORS, TREND_COLORS } from "../core/constants.js"
 import type {
     Population,
     ValuesByYearOffset,
@@ -11,11 +14,14 @@ import {
 import {
     getDecadeLabels,
     getDecadeSpans,
+    getDetailChartWidthPx,
     getShadedDecadeSpans,
     type DecadeSpan,
     type YearAxis,
 } from "../core/populationRowsHelpers.js"
 import { SPARKLINE_WIDTH_PX } from "../core/sparklineHelpers.js"
+import { layOutDetailText } from "../core/populationDetailHelpers.js"
+import { PopulationDetail } from "./PopulationDetail.js"
 import { Sparkline } from "./Sparkline.js"
 
 export function PopulationRows({
@@ -24,14 +30,22 @@ export function PopulationRows({
     rowCount,
     axis,
     values,
+    citations,
+    tableWidthPx,
+    openPopulationIndex,
     onShowMore,
+    onPopulationClick,
 }: {
     populations: readonly Population[]
     shownPopulationIndexes: readonly number[]
     rowCount: number
     axis: YearAxis
     values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
+    tableWidthPx: number
+    openPopulationIndex: number | null
     onShowMore: () => void
+    onPopulationClick: (populationIndex: number) => void
 }): React.ReactElement {
     const decadeSpans = getDecadeSpans(axis, SPARKLINE_WIDTH_PX)
     const decadeLabels = getDecadeLabels(decadeSpans)
@@ -81,15 +95,34 @@ export function PopulationRows({
                 </tr>
             </thead>
             <tbody>
-                {shownPopulationIndexes.map((populationIndex) => (
-                    <PopulationRow
-                        key={populations[populationIndex].id}
-                        population={populations[populationIndex]}
-                        values={values?.[populationIndex]}
-                        axis={axis}
-                        shadedDecadeSpans={shadedDecadeSpans}
-                    />
-                ))}
+                {shownPopulationIndexes.map((populationIndex) => {
+                    const population = populations[populationIndex]
+                    const isOpen = populationIndex === openPopulationIndex
+                    return (
+                        <Fragment key={population.id}>
+                            <PopulationRow
+                                population={population}
+                                values={values?.[populationIndex]}
+                                axis={axis}
+                                shadedDecadeSpans={shadedDecadeSpans}
+                                isOpen={isOpen}
+                                onClick={() =>
+                                    onPopulationClick(populationIndex)
+                                }
+                            />
+                            {isOpen && (
+                                <PopulationDetailRow
+                                    population={population}
+                                    values={values?.[populationIndex]}
+                                    citation={citations?.[populationIndex]}
+                                    chartWidthPx={getDetailChartWidthPx(
+                                        tableWidthPx
+                                    )}
+                                />
+                            )}
+                        </Fragment>
+                    )
+                })}
                 {leftCount > 0 && (
                     <tr>
                         <td
@@ -123,16 +156,25 @@ function PopulationRow({
     values,
     axis,
     shadedDecadeSpans,
+    isOpen,
+    onClick,
 }: {
     population: Population
     values: ValuesByYearOffset | undefined
     axis: YearAxis
     shadedDecadeSpans: readonly DecadeSpan[]
+    isOpen: boolean
+    onClick: () => void
 }): React.ReactElement {
     return (
-        <tr className="population-rows__row">
+        <tr
+            className={cx("population-rows__row", {
+                "population-rows__row--open": isOpen,
+            })}
+            onClick={onClick}
+        >
             <th scope="row" className="population-rows__cell">
-                <PopulationLocation population={population} />
+                <PopulationLocation population={population} isOpen={isOpen} />
             </th>
             <td
                 className="population-rows__cell population-rows__cell--rate"
@@ -143,12 +185,47 @@ function PopulationRow({
                 {formatRate(population.annual)}
             </td>
             <td className="population-rows__cell population-rows__cell--sparkline">
-                <Sparkline
+                {!isOpen && (
+                    <Sparkline
+                        values={values}
+                        firstYear={population.firstYear}
+                        axis={axis}
+                        shadedDecadeSpans={shadedDecadeSpans}
+                        trendClass={getTrendClass(population.annual)}
+                    />
+                )}
+            </td>
+        </tr>
+    )
+}
+
+function PopulationDetailRow({
+    population,
+    values,
+    citation,
+    chartWidthPx,
+}: {
+    population: Population
+    values: ValuesByYearOffset | undefined
+    citation: string | undefined
+    chartWidthPx: number
+}): React.ReactElement {
+    return (
+        <tr className="population-rows__detail-row">
+            <td colSpan={3} className="population-rows__detail-cell">
+                <PopulationDetail
+                    population={population}
                     values={values}
-                    firstYear={population.firstYear}
-                    axis={axis}
-                    shadedDecadeSpans={shadedDecadeSpans}
-                    trendClass={getTrendClass(population.annual)}
+                    text={layOutDetailText({
+                        population,
+                        values,
+                        citation,
+                        widthPx: chartWidthPx,
+                    })}
+                    chartWidthPx={chartWidthPx}
+                    color={
+                        DETAIL_TREND_COLORS[getTrendClass(population.annual)]
+                    }
                 />
             </td>
         </tr>
@@ -157,16 +234,22 @@ function PopulationRow({
 
 function PopulationLocation({
     population,
+    isOpen,
 }: {
     population: Population
+    isOpen: boolean
 }): React.ReactElement {
     const { placeLabel, country } = getLocation(population)
     return (
-        <span className="population-rows__location">
+        <button
+            type="button"
+            className="population-rows__location"
+            aria-expanded={isOpen}
+        >
             {placeLabel}
             {country && (
                 <span className="population-rows__country">, {country}</span>
             )}
-        </span>
+        </button>
     )
 }

@@ -99,7 +99,7 @@ describe(formatRate, () => {
         { annual: -9.2, expected: "−9.2%" },
         { annual: 18900, expected: "+18,900.0%" },
         { annual: 0, expected: "0.0%" },
-        { annual: null, expected: "No trend" },
+        { annual: null, expected: "—" },
     ])("formats $annual as $expected", ({ annual, expected }) => {
         expect(formatRate(annual)).toBe(expected)
     })

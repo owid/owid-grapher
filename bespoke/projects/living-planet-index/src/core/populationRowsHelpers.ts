@@ -31,6 +31,9 @@ export const POPULATION_HEADER_HEIGHT_PX = 40
 export const POPULATION_ROW_HEIGHT_PX = 40
 export const SHOW_MORE_HEIGHT_PX = 55
 
+const CONTENT_INSET_LEFT_PX = 25
+const CONTENT_INSET_RIGHT_PX = 17
+
 const AXIS_INSET_PX = 2.5
 const MIN_DECADE_LABEL_SPAN_PX = 24
 const DECADE_LENGTH = 10
@@ -143,6 +146,10 @@ export function getOpenSpeciesPopulationsHeightPx({
         shownRowCount * POPULATION_ROW_HEIGHT_PX +
         (hasMoreRows ? SHOW_MORE_HEIGHT_PX : 0)
     )
+}
+
+export function getDetailChartWidthPx(tableWidthPx: number): number {
+    return tableWidthPx - CONTENT_INSET_LEFT_PX - CONTENT_INSET_RIGHT_PX
 }
 
 export function getSpeciesYearAxis(

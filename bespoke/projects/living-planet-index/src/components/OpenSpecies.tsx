@@ -37,6 +37,7 @@ export function OpenSpecies({
     species,
     descriptions,
     values,
+    citations,
     isStuck,
     rowIndex,
     widthPx,
@@ -45,11 +46,14 @@ export function OpenSpecies({
     yearAxis,
     onClose,
     onShowMorePopulations,
+    openPopulationIndex,
+    onPopulationClick,
 }: {
     row: SpeciesRow
     species: Species
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
     isStuck: boolean
     rowIndex: number
     widthPx: number
@@ -58,6 +62,8 @@ export function OpenSpecies({
     yearAxis: YearAxis
     onClose: () => void
     onShowMorePopulations: () => void
+    openPopulationIndex: number | null
+    onPopulationClick: (populationIndex: number) => void
 }): React.ReactElement {
     return (
         <tr
@@ -148,7 +154,11 @@ export function OpenSpecies({
                                     }
                                     axis={yearAxis}
                                     values={values}
+                                    citations={citations}
+                                    tableWidthPx={widthPx}
+                                    openPopulationIndex={openPopulationIndex}
                                     onShowMore={onShowMorePopulations}
+                                    onPopulationClick={onPopulationClick}
                                 />
                             </td>
                         </tr>

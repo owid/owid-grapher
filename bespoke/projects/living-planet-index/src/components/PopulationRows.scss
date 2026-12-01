@@ -63,6 +63,7 @@
 
     .population-rows__row {
         height: 40px;
+        cursor: pointer;
     }
 
     .population-rows__cell {
@@ -96,8 +97,45 @@
         background-size: calc(100% - 11px) 1px;
     }
 
+    .population-rows__row:has(+ .population-rows__row--open)
+        .population-rows__cell {
+        background-image: none;
+    }
+
+    .population-rows__row--open .population-rows__cell {
+        background-image: linear-gradient($blue-5, $blue-5);
+        background-position: 0 0;
+        background-size: 100% 100%;
+    }
+
+    .population-rows__row--open th.population-rows__cell {
+        background-position: 17px 0;
+        background-size: calc(100% - 17px) 100%;
+    }
+
+    .population-rows__row--open .population-rows__cell--sparkline {
+        background-size: calc(100% - 9px) 100%;
+    }
+
+    .population-rows__detail-cell {
+        box-sizing: border-box;
+        padding: 0 17px 9px 25px;
+        background: linear-gradient($blue-5, $blue-5) 17px 0 / calc(100% - 26px)
+            100% no-repeat;
+        text-align: left;
+    }
+
     .population-rows__location {
         display: block;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

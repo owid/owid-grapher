@@ -1,4 +1,5 @@
 import type { ValuesByYearOffset } from "./livingPlanetDataHelpers.js"
+import { getObservations } from "./populationDetailHelpers.js"
 import { getYearXPx, type YearAxis } from "./populationRowsHelpers.js"
 
 export const SPARKLINE_WIDTH_PX = 200
@@ -20,11 +21,7 @@ export function getSparklinePoints({
     firstYear: number
     axis: YearAxis
 }): SparklinePoint[] {
-    const observations: { year: number; value: number }[] = []
-    for (const [offset, value] of values.entries()) {
-        if (value === null) continue
-        observations.push({ year: firstYear + offset, value })
-    }
+    const observations = getObservations(values, firstYear)
 
     const observedValues = observations.map(({ value }) => value)
     const minValue = Math.min(...observedValues)
