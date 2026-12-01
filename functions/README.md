@@ -72,7 +72,7 @@ The analytics system operates through a middleware that runs for every request:
 
 1. **Middleware execution**: The `analyticsMiddleware` function runs before all route handlers via `_middleware.ts`
 2. **Download detection**: For download requests (based on file extensions), the middleware:
-    - Applies sampling based on `CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE`
+    - Applies sampling based on `CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE`, except for `/api/search`, where every request is tracked
     - Processes the request to capture the response status code
     - Sends analytics data to Google Analytics 4 using `context.waitUntil()` for non-blocking execution
 
@@ -95,7 +95,7 @@ The analytics system requires these environment variables:
 ## Performance considerations
 
 - **Non-blocking**: Analytics requests use `context.waitUntil()` so they don't delay user responses
-- **Sampling**: Only a percentage of requests are tracked (configurable via environment variable)
+- **Sampling**: Only a percentage of requests are tracked (configurable via environment variable), except for `/api/search`. Each event records the rate it was sampled at (`sampling`), so `SUM(1 / sampling)` counts requests across both
 - **Error handling**: Analytics failures are logged but don't affect user experience
 
 # Our dynamic routes

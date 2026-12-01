@@ -112,7 +112,7 @@ export function getCommonEventParams(
         // Stamp the sampling rate that was active when this event fired, so periods
         // with different rates can be combined correctly downstream
         // (events / sampling ≈ unbiased request count).
-        sampling: getSamplingRate(env),
+        sampling: getSamplingRate(env, url.pathname),
     }
 
     // If user-agent is longer than 100 chars, capture the next 100 chars
@@ -142,7 +142,7 @@ export const analyticsMiddleware: PagesFunction<Env> = async (context) => {
     if (!validateAnalyticsEnvVariables(env)) {
         return context.next()
     }
-    if (shouldSample(env)) {
+    if (shouldSample(env, new URL(request.url).pathname)) {
         // Get the response first to capture status code
         const response = await context.next()
 
@@ -163,13 +163,21 @@ export const analyticsMiddleware: PagesFunction<Env> = async (context) => {
     return context.next()
 }
 
-function shouldSample(env: Env): boolean {
-    return Math.random() < getSamplingRate(env)
+function shouldSample(env: Env, pathname: string): boolean {
+    return Math.random() < getSamplingRate(env, pathname)
 }
 
+// The search API logs every request, not a sample: its callers are scripts,
+// agents and other sites, which GA4's browser-side site_search events never
+// see, and a per-query view of what they search for needs all of them. Pages
+// Functions only; the cloudflare-workers mirror has no such route.
+const FULLY_SAMPLED_PATHS = new Set(["/api/search"])
+
 function getSamplingRate(
-    env: Pick<Env, "CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE">
+    env: Pick<Env, "CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE">,
+    pathname: string
 ): number {
+    if (FULLY_SAMPLED_PATHS.has(pathname)) return 1
     return parseFloat(env.CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE)
 }
 

@@ -52,3 +52,29 @@ describe(getCommonEventParams, () => {
         expect(params.status_code).toBeUndefined()
     })
 })
+
+describe("sampling rate", () => {
+    const env = { CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE: "0.01" }
+    const samplingFor = (url: string): string | number =>
+        getCommonEventParams(
+            new Request<unknown, IncomingRequestCfProperties>(url),
+            env
+        ).sampling
+
+    it("is the configured rate for most paths", () => {
+        expect(samplingFor("https://ourworldindata.org/grapher/foo.csv")).toBe(
+            0.01
+        )
+        expect(
+            samplingFor(
+                "https://ourworldindata.org/api/search/cached-queries?q=gdp"
+            )
+        ).toBe(0.01)
+    })
+
+    it("logs every request to the search API", () => {
+        expect(samplingFor("https://ourworldindata.org/api/search?q=gdp")).toBe(
+            1
+        )
+    })
+})
