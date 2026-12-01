@@ -3,6 +3,14 @@ import { GrapherTabName } from "../grapherTypes/GrapherTypes.js"
 import { OwidVariableWithSourceAndDimension } from "../OwidVariable.js"
 import * as z from "zod/mini"
 
+/** [start, end) offsets of the search's words in a text, in UTF-16 code units */
+export type SearchMatchRanges = [number, number][]
+
+/** The search's words in a hit's title, as /api/search?type=autocomplete returns them */
+export interface SearchTitleHighlights {
+    highlights?: { title?: SearchMatchRanges }
+}
+
 // Structural copies of algoliasearch's HighlightResultOption and
 // SnippetResultOption. This package doesn't declare algoliasearch as a
 // dependency (and downstream packages that bundle these types shouldn't have
