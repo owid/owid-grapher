@@ -14,6 +14,15 @@ export type TagGraphValidationResult =
     | { valid: true; edges: TagGraphEdge[] }
     | { valid: false; error: string }
 
+function pushToMap<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+    const list = map.get(key)
+    if (list) {
+        list.push(value)
+    } else {
+        map.set(key, [value])
+    }
+}
+
 /**
  * Validate a proposed set of tag_graph edges before persisting or applying them.
  * Rejects malformed entries, non-finite weights, self-loops, edges pointing into
@@ -99,25 +108,17 @@ export function validateTagGraphEdges(
         edges.push({ parentId, childId, weight })
         allNodes.add(parentId)
         allNodes.add(childId)
-        const children = adjacency.get(parentId)
-        if (children) {
-            children.push(childId)
-        } else {
-            adjacency.set(parentId, [childId])
-        }
+        pushToMap(adjacency, parentId, childId)
     }
 
     // 3-color DFS cycle detection (0 = unvisited, 1 = visiting, 2 = visited)
     const state = new Map<number, 0 | 1 | 2>()
     const hasCycleFrom = (nodeId: number): boolean => {
         state.set(nodeId, 1)
-        const children = adjacency.get(nodeId)
-        if (children) {
-            for (const childId of children) {
-                const childState = state.get(childId) ?? 0
-                if (childState === 1) return true
-                if (childState === 0 && hasCycleFrom(childId)) return true
-            }
+        for (const childId of adjacency.get(nodeId) ?? []) {
+            const childState = state.get(childId) ?? 0
+            if (childState === 1) return true
+            if (childState === 0 && hasCycleFrom(childId)) return true
         }
         state.set(nodeId, 2)
         return false
@@ -157,7 +158,6 @@ export class TagGraph {
     private readonly reachableFromRoot: ReadonlySet<number>
 
     private cachedPathsByTagId: Map<number, TagGraphTag[][]> | null = null
-    private cachedSearchableNamesByTagName: Map<string, string[]> | null = null
 
     constructor(data: NormalizedTagGraph) {
         this.rootId = data.rootId
@@ -177,22 +177,9 @@ export class TagGraph {
         const parentsByChildId = new Map<number, number[]>()
 
         for (const edge of data.edges) {
-            // Only index edges whose child tag exists in the catalog
             if (!tagsById.has(edge.childId)) continue
-
-            const children = childrenByParentId.get(edge.parentId)
-            if (children) {
-                children.push(edge)
-            } else {
-                childrenByParentId.set(edge.parentId, [edge])
-            }
-
-            const parents = parentsByChildId.get(edge.childId)
-            if (parents) {
-                parents.push(edge.parentId)
-            } else {
-                parentsByChildId.set(edge.childId, [edge.parentId])
-            }
+            pushToMap(childrenByParentId, edge.parentId, edge)
+            pushToMap(parentsByChildId, edge.childId, edge.parentId)
         }
 
         // Sort each parent's outgoing edges by descending weight, tie-breaking by tag name
@@ -208,29 +195,18 @@ export class TagGraph {
         this.childrenByParentId = childrenByParentId
         this.parentsByChildId = parentsByChildId
 
-        const areaIds = new Set<number>()
-        for (const edge of childrenByParentId.get(this.rootId) ?? []) {
-            areaIds.add(edge.childId)
-        }
-        this.areaIds = areaIds
-
-        this.reachableFromRoot = this.computeReachableFromRoot(
-            childrenByParentId,
-            this.rootId
+        this.areaIds = new Set(
+            (childrenByParentId.get(this.rootId) ?? []).map((e) => e.childId)
         )
+        this.reachableFromRoot = this.computeReachableFromRoot()
     }
 
-    private computeReachableFromRoot(
-        childrenByParentId: ReadonlyMap<number, readonly TagGraphEdge[]>,
-        rootId: number
-    ): Set<number> {
-        const visited = new Set<number>([rootId])
-        const stack: number[] = [rootId]
+    private computeReachableFromRoot(): Set<number> {
+        const visited = new Set<number>([this.rootId])
+        const stack: number[] = [this.rootId]
         while (stack.length > 0) {
             const currentId = stack.pop()!
-            const children = childrenByParentId.get(currentId)
-            if (!children) continue
-            for (const edge of children) {
+            for (const edge of this.childrenByParentId.get(currentId) ?? []) {
                 if (!visited.has(edge.childId)) {
                     visited.add(edge.childId)
                     stack.push(edge.childId)
@@ -244,10 +220,6 @@ export class TagGraph {
         return this.tags
     }
 
-    getAllEdges(): readonly TagGraphEdge[] {
-        return this.edges
-    }
-
     toNormalized(): NormalizedTagGraph {
         return {
             rootId: this.rootId,
@@ -258,10 +230,6 @@ export class TagGraph {
 
     getTagById(id: number): TagGraphTag | undefined {
         return this.tagsById.get(id)
-    }
-
-    getTagByName(name: string): TagGraphTag | undefined {
-        return this.tagsByName.get(name)
     }
 
     getAreas(): TagGraphTag[] {
@@ -283,11 +251,7 @@ export class TagGraph {
 
     getAllTagsWithRole(): MinimalTagWithMetadata[] {
         return this.tags.map((tag) => ({
-            id: tag.id,
-            name: tag.name,
-            slug: tag.slug,
-            isTopic: tag.isTopic,
-            isSearchable: tag.isSearchable,
+            ...tag,
             tagGraphRole: this.getRole(tag.id),
         }))
     }
@@ -303,13 +267,9 @@ export class TagGraph {
     }
 
     getParents(tagId: number): TagGraphTag[] {
-        const parentIds = this.parentsByChildId.get(tagId) ?? []
-        const parents: TagGraphTag[] = []
-        for (const parentId of parentIds) {
-            const tag = this.tagsById.get(parentId)
-            if (tag) parents.push(tag)
-        }
-        return parents
+        return (this.parentsByChildId.get(tagId) ?? [])
+            .map((id) => this.tagsById.get(id))
+            .filter((tag): tag is TagGraphTag => tag !== undefined)
     }
 
     /**
@@ -322,11 +282,8 @@ export class TagGraph {
             const currentId = stack.pop()!
             if (currentId === tagId || ancestors.has(currentId)) continue
             ancestors.add(currentId)
-            const parents = this.parentsByChildId.get(currentId)
-            if (parents) {
-                for (const parentId of parents) {
-                    if (!ancestors.has(parentId)) stack.push(parentId)
-                }
+            for (const parentId of this.parentsByChildId.get(currentId) ?? []) {
+                if (!ancestors.has(parentId)) stack.push(parentId)
             }
         }
         return ancestors
@@ -352,24 +309,13 @@ export class TagGraph {
         const remainingEdges = this.edges.filter(
             (edge) => !(edge.parentId === parentId && edge.childId === childId)
         )
-
-        const remainingChildrenByParent = new Map<number, TagGraphEdge[]>()
-        for (const edge of remainingEdges) {
-            const list = remainingChildrenByParent.get(edge.parentId)
-            if (list) {
-                list.push(edge)
-            } else {
-                remainingChildrenByParent.set(edge.parentId, [edge])
-            }
-        }
-
-        const stillReachable = this.computeReachableFromRoot(
-            remainingChildrenByParent,
-            this.rootId
-        )
-
+        const next = new TagGraph({
+            rootId: this.rootId,
+            tags: [...this.tags],
+            edges: remainingEdges,
+        })
         return remainingEdges.filter((edge) =>
-            stillReachable.has(edge.parentId)
+            next.reachableFromRoot.has(edge.parentId)
         )
     }
 
@@ -380,21 +326,13 @@ export class TagGraph {
         const onStack = new Set<number>([this.rootId])
 
         const dfs = (parentId: number, currentPath: TagGraphTag[]): void => {
-            const children = this.childrenByParentId.get(parentId)
-            if (!children) return
-
-            for (const edge of children) {
+            for (const edge of this.childrenByParentId.get(parentId) ?? []) {
                 if (onStack.has(edge.childId)) continue
                 const tag = this.tagsById.get(edge.childId)
                 if (!tag) continue
 
                 const nextPath = [...currentPath, tag]
-                const existingPaths = pathsByTagId.get(tag.id)
-                if (existingPaths) {
-                    existingPaths.push(nextPath)
-                } else {
-                    pathsByTagId.set(tag.id, [nextPath])
-                }
+                pushToMap(pathsByTagId, tag.id, nextPath)
 
                 onStack.add(tag.id)
                 dfs(tag.id, nextPath)
@@ -417,18 +355,16 @@ export class TagGraph {
 
     /**
      * Evaluates every root-to-tag path for all provided tag IDs, filters each
-     * path to published topic tags (`isTopic && slug !== null`), and selects
-     * the longest topic path. Length ties break deterministically in input
-     * order, then graph priority order (`weight DESC, name ASC`).
+     * path to published topic tags (`isTopic`), and selects the longest topic
+     * path. Length ties break deterministically in input order, then graph
+     * priority order (`weight DESC, name ASC`).
      */
     getBestBreadcrumbTags(tagIds: readonly number[]): TagGraphTag[] {
         let bestPath: TagGraphTag[] = []
 
         for (const tagId of tagIds) {
             for (const path of this.getPathsToTag(tagId)) {
-                const topicPath = path.filter(
-                    (tag) => tag.isTopic && tag.slug !== null
-                )
+                const topicPath = path.filter((tag) => tag.isTopic)
                 if (topicPath.length > bestPath.length) {
                     bestPath = topicPath
                 }
@@ -438,93 +374,71 @@ export class TagGraph {
         return bestPath
     }
 
-    private getSearchableNamesByTagName(): Map<string, string[]> {
-        if (this.cachedSearchableNamesByTagName) {
-            return this.cachedSearchableNamesByTagName
-        }
-
-        const result = new Map<string, string[]>()
-        for (const [tagId, paths] of this.getPathsByTagId()) {
-            const tag = this.tagsById.get(tagId)
-            if (!tag) continue
-
-            const seen = new Set<string>()
-            for (const path of paths) {
-                for (const node of path) {
-                    if (node.isSearchable || this.areaIds.has(node.id)) {
-                        seen.add(node.name)
-                    }
-                }
-            }
-            if (seen.size > 0) {
-                result.set(tag.name, [...seen])
-            }
-        }
-
-        this.cachedSearchableNamesByTagName = result
-        return result
-    }
-
     /**
-     * Expands direct tag names into all unique area and searchable tag names
-     * along their paths from the root in the tag graph (used for Algolia
-     * faceting). Unknown or orphan tags are ignored.
+     * Returns all Algolia-facetable tags (areas, published topics, and
+     * `searchableInAlgolia` tags) inherited by the given tags, including the
+     * tags themselves when searchable. Sub-areas and orphan tags are omitted.
+     *
+     * @example
+     * // Given:
+     * //   Energy and Environment (area) -> Energy (topic) -> Nuclear Energy (topic)
+     * //   Energy and Environment (area) -> Climate & Air (sub-area) -> CO2 (topic) -> Nuclear Energy
+     * // expandToSearchableTagNames(["Nuclear Energy"])
+     * // => ["CO2", "Energy", "Energy and Environment", "Nuclear Energy"]
      */
     expandToSearchableTagNames(tagNames: readonly string[]): string[] {
-        const lookup = this.getSearchableNamesByTagName()
-        const seen = new Set<string>()
+        const result = new Set<string>()
         for (const tagName of tagNames) {
-            const expanded = lookup.get(tagName)
-            if (!expanded) continue
-            for (const name of expanded) {
-                seen.add(name)
+            const tag = this.tagsByName.get(tagName)
+            if (!tag || !this.reachableFromRoot.has(tag.id)) continue
+
+            for (const id of [tag.id, ...this.getAncestors(tag.id)]) {
+                if (!this.reachableFromRoot.has(id)) continue
+                const node = this.tagsById.get(id)
+                if (node && (node.isSearchable || this.areaIds.has(node.id))) {
+                    result.add(node.name)
+                }
             }
         }
-        return [...seen]
+        return [...result].sort()
     }
 
     /**
-     * Projects the DAG into the slim 2-level public representation:
-     * areas in `(weight DESC, name ASC)` order, each containing unique
-     * searchable descendants in sub-area DFS cluster order.
+     * Flattens each area into a list of unique searchable topics in sub-area
+     * cluster order for the public site nav, homepage, and search.
      *
-     * `slug` is populated only when `isTopic` is true, so non-topic searchable
-     * tags can never render broken topic-page links.
+     * @example
+     * // Given:
+     * //   Population (area) -> Population Change (sub-area) -> Population Growth (topic)
+     * //   Population (area) -> Births & Deaths (sub-area)   -> Life Expectancy (topic)
+     * // => [{ id: 2, name: "Population", topics: [Population Growth, Life Expectancy] }]
      */
     toPublicAreas(): PublicTagGraphArea[] {
         return this.getAreas().map((area) => {
             const topics: PublicTagGraphTopic[] = []
-            const seenInArea = new Set<number>([this.rootId, area.id])
+            const visited = new Set<number>([this.rootId, area.id])
 
-            const visitChildren = (
-                parentId: number,
-                onStack: Set<number>
-            ): void => {
-                const children = this.childrenByParentId.get(parentId)
-                if (!children) return
+            const visitChildren = (parentId: number): void => {
+                for (const edge of this.childrenByParentId.get(parentId) ??
+                    []) {
+                    if (visited.has(edge.childId)) continue
+                    visited.add(edge.childId)
 
-                for (const edge of children) {
-                    const childId = edge.childId
-                    if (onStack.has(childId)) continue
-                    const tag = this.tagsById.get(childId)
+                    const tag = this.tagsById.get(edge.childId)
                     if (!tag) continue
 
-                    if (tag.isSearchable && !seenInArea.has(childId)) {
-                        seenInArea.add(childId)
+                    if (tag.isSearchable) {
                         topics.push({
                             id: tag.id,
                             name: tag.name,
                             slug: tag.isTopic ? tag.slug : null,
                         })
                     }
-
-                    onStack.add(childId)
-                    visitChildren(childId, onStack)
-                    onStack.delete(childId)
+                    visitChildren(tag.id)
                 }
             }
 
-            visitChildren(area.id, new Set<number>([this.rootId, area.id]))
+            visitChildren(area.id)
             return {
                 id: area.id,
                 name: area.name,
@@ -535,7 +449,7 @@ export class TagGraph {
 
     /**
      * Unrolls the DAG into a tree with explicit `path` arrays for the admin
-     * drag-and-drop editor. Guards against cycles if malformed data exists.
+     * drag-and-drop editor.
      */
     toAdminTree(): AdminTagGraphNode {
         const buildChildren = (
@@ -543,11 +457,8 @@ export class TagGraph {
             path: number[],
             onStack: Set<number>
         ): AdminTagGraphNode[] => {
-            const children = this.childrenByParentId.get(parentId)
-            if (!children) return []
-
             const nodes: AdminTagGraphNode[] = []
-            for (const edge of children) {
+            for (const edge of this.childrenByParentId.get(parentId) ?? []) {
                 const childId = edge.childId
                 if (onStack.has(childId)) continue
                 const tag = this.tagsById.get(childId)

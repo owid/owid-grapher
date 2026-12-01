@@ -372,17 +372,17 @@ describe(TagGraph, () => {
             expect(
                 graph.expandToSearchableTagNames(["Child Mortality"])
             ).toEqual([
-                "Health",
-                "Life Expectancy",
                 "Child Mortality",
+                "Health",
                 "Infant Mortality",
+                "Life Expectancy",
             ])
         })
 
         it("includes searchableInAlgolia tags and expands non-searchable leaves to searchable ancestors", () => {
             expect(graph.expandToSearchableTagNames(["Crime"])).toEqual([
-                "Health",
                 "Crime",
+                "Health",
             ])
             expect(
                 graph.expandToSearchableTagNames(["Internal Subtag"])
@@ -396,7 +396,7 @@ describe(TagGraph, () => {
                     "Life Expectancy",
                     "Unknown",
                 ])
-            ).toEqual(["Health", "Crime", "Life Expectancy"])
+            ).toEqual(["Crime", "Health", "Life Expectancy"])
         })
     })
 
