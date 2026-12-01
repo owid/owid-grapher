@@ -15,9 +15,8 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        column-gap: 6px;
-        min-height: 40px;
-        padding: 0 32px 0 34px;
+        gap: 6px;
+        padding: 8px 32px 8px 34px;
         border-bottom: 1px solid $gray-10;
     }
 
@@ -37,7 +36,6 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        margin: 7px 0;
         padding: 4px 8px 4px 6px;
         border: 0;
         border-radius: 4px;
@@ -87,9 +85,11 @@
     }
 
     .living-planet-index-search__input {
-        flex: 1 1 120px;
+        flex: 1 1 64px;
         min-width: 0;
-        padding: 11px 0;
+        height: 36px;
+        margin: -6px 0;
+        padding: 0;
         border: 0;
         outline: none;
         background: transparent;
