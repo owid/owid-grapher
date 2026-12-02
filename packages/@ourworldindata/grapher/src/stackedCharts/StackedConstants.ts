@@ -112,10 +112,10 @@ export interface PlacedStackedBarSeries<
 export interface PlacedStackedAreaSeries<
     PositionType extends StackedPointPositionType,
 > extends StackedSeries<PositionType> {
-    /** Top edge border of the area */
-    placedPoints: Point[]
-    /** Points defining the filled area polygon */
-    areaPoints: Point[]
+    /** Top edge border of each piece of the area */
+    placedPoints: Point[][]
+    /** Points defining the filled polygon of each piece of the area */
+    areaPoints: Point[][]
 }
 
 export interface RenderStackedBarSeries<

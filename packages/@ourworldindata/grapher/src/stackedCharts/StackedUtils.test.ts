@@ -7,7 +7,6 @@ import { DualAxis } from "../axis/Axis"
 import { AxisConfig } from "../axis/AxisConfig"
 import { StackedSeries } from "./StackedConstants"
 import {
-    findLoneNegativeSeriesAtBottom,
     stackSeries,
     stackSeriesInBothDirections,
     toPlacedStackedAreaSeries,
@@ -169,49 +168,6 @@ const makeFossil = (): StackedSeries<Time> =>
         [2000, 120],
     ])
 
-describe(findLoneNegativeSeriesAtBottom, () => {
-    it("returns the bottom series when only it goes negative", () => {
-        const landUse = makeLandUseCrossingZero()
-        expect(findLoneNegativeSeriesAtBottom([landUse, makeFossil()])).toBe(
-            landUse
-        )
-    })
-
-    it("skips series that are all zeroes when looking for the bottom", () => {
-        const landUse = makeLandUseCrossingZero()
-        expect(
-            findLoneNegativeSeriesAtBottom([
-                makeAllZeros(),
-                landUse,
-                makeFossil(),
-            ])
-        ).toBe(landUse)
-    })
-
-    it("returns nothing when the bottom series is never negative", () => {
-        const landUse = makeSeries("landUse", [
-            [1990, 20],
-            [2000, 10],
-        ])
-        expect(
-            findLoneNegativeSeriesAtBottom([landUse, makeFossil()])
-        ).toBeUndefined()
-    })
-
-    it("returns nothing when a series above the bottom one is also negative", () => {
-        const alsoNegative = makeSeries("fossil", [
-            [1990, 100],
-            [2000, -120],
-        ])
-        expect(
-            findLoneNegativeSeriesAtBottom([
-                makeLandUseCrossingZero(),
-                alsoNegative,
-            ])
-        ).toBeUndefined()
-    })
-})
-
 describe(withPointsAtZeroLineCrossings, () => {
     const pointRowsOf = (series: StackedSeries<Time>): number[][] =>
         series.points.map((point) => [
@@ -311,19 +267,30 @@ describe(withPointsAtZeroLineCrossings, () => {
         ])
     })
 
-    it("does nothing when a series above the bottom one is also negative", () => {
-        const input = [
+    it("adds the crossings of every series to every series", () => {
+        const series = withPointsAtZeroLineCrossings([
             makeLandUseCrossingZero(),
             makeSeries("fossil", [
                 [1990, 100],
-                [2000, -120],
+                [2000, -100],
             ]),
-        ]
-        expect(withPointsAtZeroLineCrossings(input)).toBe(input)
+        ])
+        expect(pointRowsOf(series[0])).toEqual([
+            [1990, 30, 0],
+            [1995, 10, 0],
+            [1997.5, 0, 0],
+            [2000, -10, 0],
+        ])
+        expect(pointRowsOf(series[1])).toEqual([
+            [1990, 100, 30],
+            [1995, 0, 10],
+            [1997.5, -50, 0],
+            [2000, -100, -10],
+        ])
     })
 
-    it("does nothing when the negative series is the only one", () => {
-        const input = [makeLandUseCrossingZero()]
+    it("does nothing when no series changes sign", () => {
+        const input = [makeFossil()]
         expect(withPointsAtZeroLineCrossings(input)).toBe(input)
     })
 })
@@ -350,24 +317,43 @@ describe(toPlacedStackedAreaSeries, () => {
         dualAxis
     )
 
-    it("closes the bottom band against the zero line", () => {
+    it("splits the bottom band into a piece above and a piece below zero", () => {
         expect(landUse.areaPoints).toEqual([
-            at(1990, 30),
-            at(1997.5, 0),
-            at(2000, -10),
-            at(2000, 0),
-            at(1990, 0),
+            [at(1990, 30), at(1997.5, 0), at(1997.5, 0), at(1990, 0)],
+            [at(1997.5, 0), at(2000, -10), at(2000, 0), at(1997.5, 0)],
         ])
     })
 
     it("rests the band above on the zero line from the crossing on", () => {
         expect(fossil.areaPoints).toEqual([
-            at(1990, 130),
-            at(1997.5, 115),
-            at(2000, 120),
-            at(2000, 0),
-            at(1997.5, 0),
-            at(1990, 30),
+            [
+                at(1990, 130),
+                at(1997.5, 115),
+                at(2000, 120),
+                at(2000, 0),
+                at(1997.5, 0),
+                at(1990, 30),
+            ],
+        ])
+    })
+
+    it("breaks a band above the bottom where it changes sign", () => {
+        const [, swinging] = toPlacedStackedAreaSeries(
+            stackSeriesInBothDirections([
+                makeSeries("base", [
+                    [1990, 20],
+                    [2000, 20],
+                ]),
+                makeSeries("swinging", [
+                    [1990, 10],
+                    [2000, -10],
+                ]),
+            ]),
+            dualAxis
+        )
+        expect(swinging.areaPoints).toEqual([
+            [at(1990, 30), at(1995, 20), at(1995, 20), at(1990, 20)],
+            [at(1995, 0), at(2000, -10), at(2000, 0), at(1995, 0)],
         ])
     })
 })
