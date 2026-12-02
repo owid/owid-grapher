@@ -39,12 +39,32 @@ fi
 : "${GRAPHER_DB_PORT:?Need to set GRAPHER_DB_PORT non-empty}"
 : "${DATA_FOLDER:?Need to set DATA_FOLDER non-empty}"
 
+# The table swap, and every DROP DATABASE here, waits for each open transaction
+# that has read the tables involved, and while it waits, every new query on those
+# tables queues behind it. MySQL's default wait is a year, so a single process
+# left mid-transaction would hang the refresh and, with it, everything that reads
+# the database. Give up after two minutes instead: nothing that should run
+# alongside a refresh holds a transaction that long.
+LOCK_WAIT_TIMEOUT=120
+
 _mysql() {
+    local init="--init-command=SET SESSION lock_wait_timeout=$LOCK_WAIT_TIMEOUT"
     if [ -z "$GRAPHER_DB_PASS" ]; then
-        mysql --default-character-set=utf8mb4 -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -P "${GRAPHER_DB_PORT}" "$@"
+        mysql --default-character-set=utf8mb4 "$init" -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -P "${GRAPHER_DB_PORT}" "$@"
     else
-        mysql --default-character-set=utf8mb4 -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -p"$GRAPHER_DB_PASS" -P "${GRAPHER_DB_PORT}" "$@"
+        mysql --default-character-set=utf8mb4 "$init" -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -p"$GRAPHER_DB_PASS" -P "${GRAPHER_DB_PORT}" "$@"
     fi
+}
+
+# Runs a statement that takes metadata locks on the live or temporary databases.
+# When it gives up waiting, names the open transactions, one of which held it up.
+_mysql_ddl() {
+    if _mysql --database="" -e "$1"; then
+        return 0
+    fi
+    echo "==> Open transactions, oldest first (one of them may be what the statement above waited for):" >&2
+    _mysql -t -e "SELECT p.ID, p.USER, p.HOST, p.DB, t.trx_started, p.TIME AS seconds_in_state, LEFT(p.INFO, 120) AS current_query FROM information_schema.INNODB_TRX t JOIN information_schema.PROCESSLIST p ON p.ID = t.trx_mysql_thread_id ORDER BY t.trx_started" >&2 || true
+    return 1
 }
 
 # This loads hundreds of thousands of rows in one go, which can outpace InnoDB's
@@ -96,7 +116,7 @@ swapGrapherDb() {
     fi
 
     echo "==> Creating temporary database for new data"
-    _mysql --database="" -e "DROP DATABASE IF EXISTS $NEW_DB; CREATE DATABASE $NEW_DB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
+    _mysql_ddl "DROP DATABASE IF EXISTS $NEW_DB; CREATE DATABASE $NEW_DB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
 
     echo "==> Importing data into temporary database"
     if [ -f "${DATA_FOLDER}/owid_metadata.sql.gz" ]; then
@@ -113,7 +133,7 @@ swapGrapherDb() {
 
     echo "==> Preparing atomic table swap"
     # Drop old backup database if exists, create fresh one
-    _mysql --database="" -e "DROP DATABASE IF EXISTS $OLD_DB; CREATE DATABASE $OLD_DB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
+    _mysql_ddl "DROP DATABASE IF EXISTS $OLD_DB; CREATE DATABASE $OLD_DB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
 
     # Get view definitions from new DB BEFORE the swap (while tables still exist there)
     echo "==> Extracting view definitions"
@@ -166,7 +186,7 @@ swapGrapherDb() {
     done
 
     echo "==> Executing atomic table swap"
-    _mysql --database="" -e "$RENAME_CMD"
+    _mysql_ddl "$RENAME_CMD"
 
     # Handle views: drop existing views and recreate from extracted definitions
     # Views can't be renamed across databases, so we recreate them
@@ -205,7 +225,7 @@ swapGrapherDb() {
     done
 
     echo "==> Cleaning up"
-    _mysql --database="" -e "DROP DATABASE IF EXISTS $NEW_DB; DROP DATABASE IF EXISTS $OLD_DB;"
+    _mysql_ddl "DROP DATABASE IF EXISTS $NEW_DB; DROP DATABASE IF EXISTS $OLD_DB;"
 
     echo "==> Grapher DB refresh complete (atomic swap)"
 }
