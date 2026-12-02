@@ -264,7 +264,7 @@ function Description({
     if (state.status === "missing") {
         return (
             <p className="open-species__description">
-                No description found for this species.
+                No description available for this species.
             </p>
         )
     }
