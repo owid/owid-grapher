@@ -15,8 +15,8 @@ import {
     FilterType,
     type LatestState,
     type LatestPageChronologicalRecord,
-    type UserSurveyExperimentArm,
     type UserSurveyRoleAnswer,
+    type SiteUserSurveyParams,
     type TrackNote,
 } from "@ourworldindata/types"
 import { getFilterNamesOfType } from "./search/searchUtils.js"
@@ -294,94 +294,21 @@ export class SiteAnalytics extends GrapherAnalytics {
         })
     }
 
-    logUserSurveyRoleShow({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "user_role_show",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    logUserSurveyThankYouShow({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "thank_you_show",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    logUserSurveyFeedbackSubmit({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "feedback_submit",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    logUserSurveyRoleDismiss({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "user_role_dismiss",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    logUserSurveyThankYouDismiss({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "thank_you_dismiss",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
+    /** Survey events that only pass their fields through. */
+    logUserSurvey(
+        params: Extract<
+            SiteUserSurveyParams,
+            {
+                eventAction:
+                    | "user_role_show"
+                    | "thank_you_show"
+                    | "feedback_submit"
+                    | "user_role_dismiss"
+                    | "thank_you_dismiss"
+            }
+        >
+    ): void {
+        this.logToGA({ event: EventCategory.SiteUserSurvey, ...params })
     }
 
     /** Returns a function that removes the listener. */
