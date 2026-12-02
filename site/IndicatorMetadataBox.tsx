@@ -34,7 +34,7 @@ import {
 } from "@ourworldindata/types"
 import cx from "clsx"
 import * as _ from "lodash-es"
-import { createRef, useEffect, useRef, useState } from "react"
+import { createRef, Fragment, useEffect, useRef, useState } from "react"
 import {
     formatAttributions,
     prepareSourcesForDisplay,
@@ -225,12 +225,23 @@ function StitchedIndicatorList({
                                 indicator.titleVariant
                             )}
                         </span>
-                        {indicator.descriptionShort && (
+                        {(indicator.descriptionShort ||
+                            indicator.descriptionKey) && (
+                            // The note runs on from the description, in the
+                            // same paragraph
                             <span className="indicator-metadata-box__indicator-list-text">
-                                <SimpleMarkdownText
-                                    text={indicator.descriptionShort}
-                                    useParagraphs={false}
-                                />
+                                {_.compact([
+                                    indicator.descriptionShort,
+                                    indicator.descriptionKey,
+                                ]).map((text, j) => (
+                                    <Fragment key={j}>
+                                        {j > 0 && " "}
+                                        <SimpleMarkdownText
+                                            text={text}
+                                            useParagraphs={false}
+                                        />
+                                    </Fragment>
+                                ))}
                             </span>
                         )}
                         {(indicator.unit || indicator.dateRange) && (
@@ -255,14 +266,6 @@ function StitchedIndicatorList({
                                         })}
                                     </span>
                                 )}
-                            </span>
-                        )}
-                        {indicator.descriptionKey && (
-                            <span className="indicator-metadata-box__indicator-list-text">
-                                <SimpleMarkdownText
-                                    text={indicator.descriptionKey}
-                                    useParagraphs={false}
-                                />
                             </span>
                         )}
                     </li>

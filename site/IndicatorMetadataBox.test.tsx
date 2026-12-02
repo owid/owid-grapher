@@ -199,6 +199,34 @@ describe("a chart with several indicators", () => {
         )
     })
 
+    it("runs an indicator's note on from its short description", () => {
+        const view = render(
+            <IndicatorMetadataBox
+                datapageData={datapageData}
+                faqEntries={undefined}
+                multiIndicator={{
+                    type: "stitched",
+                    indicators: [
+                        {
+                            title: "Conflict and terrorism",
+                            descriptionShort: "Deaths from conflict.",
+                            descriptionKey: "Spread evenly across years.",
+                        },
+                        { title: "Malaria", descriptionShort: "Deaths." },
+                    ],
+                    showIndicatorList: true,
+                    sourcesWithIndicatorLinks: [],
+                }}
+                canonicalUrl="https://ourworldindata.org/grapher/example"
+                archiveContext={undefined}
+            />
+        )
+        expect(
+            view.getByText("Deaths from conflict. Spread evenly across years.")
+                .className
+        ).toBe("indicator-metadata-box__indicator-list-text")
+    })
+
     it("leaves a stitched pane's list out when it would repeat the chart's legend", () => {
         const view = render(
             <IndicatorMetadataBox
