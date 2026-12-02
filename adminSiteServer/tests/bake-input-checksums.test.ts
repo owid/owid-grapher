@@ -8,6 +8,8 @@ import {
     DatasetsTableName,
     DimensionProperty,
     GrapherInterface,
+    MultiDimDataPagesTableName,
+    MultiDimRedirectsTableName,
     PostsGdocsLinksTableName,
     PostsGdocsTableName,
     TagsTableName,
@@ -213,7 +215,7 @@ afterAll(async () => {
 
 describe("bake input checksums", () => {
     it("are stable when nothing changed", async () => {
-        expect(await pagesChangedBy(async () => {})).toEqual({
+        expect(await pagesChangedBy(() => Promise.resolve())).toEqual({
             charts: [],
             gdocs: [],
         })
@@ -274,7 +276,10 @@ describe("bake input checksums", () => {
                         }),
                     })
             )
-        ).toEqual({ charts: [String(chartIds.chart1)], gdocs: [linkingArticle] })
+        ).toEqual({
+            charts: [String(chartIds.chart1)],
+            gdocs: [linkingArticle],
+        })
     })
 
     it("unpublishing a chart removes its key and changes the pages listing or embedding it", async () => {
@@ -299,5 +304,45 @@ describe("bake input checksums", () => {
         })
         const { charts } = await takeChecksums()
         expect(Object.keys(charts)).not.toContain(String(chartIds.chart1))
+    })
+
+    it("editing a multi-dim re-renders the gdocs linking it through a redirect from an unpublished chart's slug", async () => {
+        // A chart migrated to a multi-dim keeps its slug when unpublished, and
+        // links to that slug resolve to the multi-dim through the redirect
+        await insertTestChart(testKnex, {
+            config: { slug: "migrated-chart", isPublished: false },
+            lastEditedByUserId: userId,
+        })
+        const [multiDimId] = await testKnex(MultiDimDataPagesTableName).insert({
+            slug: "multi-dim",
+            catalogPath: "test/catalog#multi_dim",
+            config: JSON.stringify({ title: { title: "Multi-dim" } }),
+            published: true,
+        })
+        await testKnex(MultiDimRedirectsTableName).insert({
+            source: "/grapher/migrated-chart",
+            multiDimId,
+        })
+        await testKnex(PostsGdocsLinksTableName).insert({
+            sourceId: otherArticle,
+            target: "migrated-chart",
+            linkType: ContentGraphLinkType.Grapher,
+            componentType: "chart",
+            text: "",
+            queryString: "",
+            hash: "",
+        })
+
+        expect(
+            await pagesChangedBy(() =>
+                testKnex(MultiDimDataPagesTableName)
+                    .where({ id: multiDimId })
+                    .update({
+                        config: JSON.stringify({
+                            title: { title: "A new title" },
+                        }),
+                    })
+            )
+        ).toEqual({ charts: [], gdocs: [otherArticle] })
     })
 })

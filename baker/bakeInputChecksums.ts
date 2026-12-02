@@ -640,17 +640,29 @@ const getGdocInputChecksums = async (
 const getGdocLinkTargetVersions = async (
     knex: db.KnexReadonlyTransaction
 ): Promise<Record<string, Map<string, Version>>> => {
-    // Each query selects a `target` (as links name it) and its `version`; when
-    // a target appears in several rows, the last one wins
-    const queryVersions = async (sql: string): Promise<Map<string, Version>> =>
-        new Map(
-            (
-                await db.knexRaw<{ target: string; version: unknown }>(
-                    knex,
-                    sql
-                )
-            ).map((row) => [row.target, JSON.stringify(row.version)])
+    // Each query selects a `target` (as links name it) and its `version`. A
+    // target that appears in several rows gets all of their versions, so a
+    // change to any row it might resolve to re-renders the linking page; the
+    // query orders the rows so that the result is stable.
+    const queryVersions = async (
+        sql: string
+    ): Promise<Map<string, Version>> => {
+        const versions = new Map<string, unknown[]>()
+        for (const row of await db.knexRaw<{
+            target: string
+            version: unknown
+        }>(knex, sql)) {
+            const targetVersions = versions.get(row.target) ?? []
+            targetVersions.push(row.version)
+            versions.set(row.target, targetVersions)
+        }
+        return new Map(
+            [...versions].map(([target, targetVersions]) => [
+                target,
+                JSON.stringify(targetVersions),
+            ])
         )
+    }
 
     return {
         // A linked gdoc whose scheduled publication time passes changes too
@@ -659,36 +671,38 @@ const getGdocLinkTargetVersions = async (
                 id AS target,
                 JSON_ARRAY(published, publishedAt <= NOW(), slug, updatedAt, contentMd5) AS version
             FROM posts_gdocs`),
-        // A grapher link can point at a standalone chart or a multi-dim, by
-        // its current slug or by one that redirects to it. Current slugs come
-        // last, so they win over a redirect from a reused slug.
+        // A grapher link can point at a standalone chart or a multi-dim (or one
+        // of its views), by its current slug or by one that redirects to it.
+        // resolveGdocLinkTargets picks one of these by precedence; any of them
+        // changing counts as a change of the link.
         grapher: await queryVersions(`-- sql
             SELECT target, version FROM (
-                SELECT 0 AS priority, csr.slug AS target, cc.configMd5 AS version
+                SELECT csr.slug AS target, cc.configMd5 AS version
                 FROM chart_slug_redirects csr
                 JOIN charts c ON c.id = csr.chart_id
                 JOIN chart_configs cc ON cc.id = c.configId
                 UNION ALL
                 SELECT
-                    0 AS priority,
                     REPLACE(mdr.source, '/grapher/', '') AS target,
-                    JSON_ARRAY(mddp.published, mddp.updatedAt, MD5(mddp.config)) AS version
+                    JSON_ARRAY(
+                        mdr.id, mdr.sourceQueryParams, mdr.viewConfigId,
+                        mddp.published, mddp.updatedAt, MD5(mddp.config)
+                    ) AS version
                 FROM multi_dim_redirects mdr
                 JOIN multi_dim_data_pages mddp ON mddp.id = mdr.multiDimId
                 WHERE mdr.source LIKE '/grapher/%'
                 UNION ALL
-                SELECT 1 AS priority, cc.slug AS target, cc.configMd5 AS version
+                SELECT cc.slug AS target, cc.configMd5 AS version
                 FROM charts c
                 JOIN chart_configs cc ON cc.id = c.configId
                 UNION ALL
                 SELECT
-                    2 AS priority,
                     slug AS target,
                     JSON_ARRAY(published, updatedAt, MD5(config)) AS version
                 FROM multi_dim_data_pages
                 WHERE slug IS NOT NULL
             ) targets
-            ORDER BY priority`),
+            ORDER BY target, CAST(version AS CHAR)`),
         explorer: await queryVersions(`-- sql
             SELECT
                 slug AS target,
