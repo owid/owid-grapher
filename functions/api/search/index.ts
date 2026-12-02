@@ -20,7 +20,11 @@ import {
     SearchAutocompleteResponse,
     TagGraphRoot,
 } from "@ourworldindata/types"
-import { lazy, turbopufferRegionForContinent } from "@ourworldindata/utils"
+import {
+    getRegionByNameOrVariantName,
+    lazy,
+    turbopufferRegionForContinent,
+} from "@ourworldindata/utils"
 import {
     autocompleteTurbopuffer,
     recommendTopicPagesTurbopuffer,
@@ -41,6 +45,10 @@ const MAX_HITS_PER_PAGE = 100
 const MAX_PAGE = 1000
 // Algolia's limit, which the API has always had
 const MAX_QUERY_LENGTH = 512
+// Every country is a clause of the turbopuffer filter, so an uncapped list
+// would let one URL send an arbitrarily large query
+const MAX_FILTERS = 50
+const MAX_FILTER_NAME_LENGTH = 200
 
 // topics recommends topic pages for a query, like the site's topic cards;
 // autocomplete suggests a few results of each kind for a query typed so far,
@@ -297,11 +305,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const filters: Filter[] = []
 
         if (countriesParam) {
-            // Countries are separated by tilde (~) to match Grapher URL format
+            // Countries are separated by tilde (~) to match Grapher URL format.
+            // turbopuffer matches entity names exactly, while Algolia's facet
+            // filters ignore case, so a region's name in any case (or one of
+            // its variant names) becomes its canonical name; other entity
+            // names pass through as sent.
             const countries = countriesParam
                 .split("~")
                 .map((c) => c.trim())
                 .filter(Boolean)
+                .map((c) => getRegionByNameOrVariantName(c)?.name ?? c)
             countries.forEach((country) => {
                 filters.push({
                     type: FilterType.COUNTRY,
@@ -320,6 +333,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 })
             }
         }
+
+        if (
+            filters.length > MAX_FILTERS ||
+            filters.some(
+                (filter) => filter.name.length > MAX_FILTER_NAME_LENGTH
+            )
+        )
+            throw new SearchValidationError(
+                `Too many or too long filters: at most ${MAX_FILTERS} countries and topics of up to ${MAX_FILTER_NAME_LENGTH} characters each.`
+            )
 
         // Build search state
         const searchState: SearchState = {

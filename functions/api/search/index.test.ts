@@ -671,6 +671,52 @@ describe("Search API endpoint", () => {
                 turbopufferSearch.searchChartsTurbopuffer
             ).not.toHaveBeenCalled()
         })
+
+        it("rejects more than 50 countries or a country name over 200 characters, and accepts 50", async () => {
+            const status = async (countries: string[]): Promise<number> =>
+                (
+                    await onRequestGet({
+                        request: new Request(
+                            `http://localhost/api/search?q=gdp&countries=${encodeURIComponent(countries.join("~"))}`
+                        ),
+                        env: mockEnv,
+                    } as any)
+                ).status
+            const names = (n: number): string[] =>
+                Array.from({ length: n }, (_, i) => `Country ${i}`)
+
+            expect(await status(names(51))).toBe(400)
+            expect(await status(["x".repeat(201)])).toBe(400)
+            expect(
+                turbopufferSearch.searchChartsTurbopuffer
+            ).not.toHaveBeenCalled()
+            expect(await status(names(50))).toBe(200)
+        })
+
+        it("filters by a region named in any case, and passes other entity names through", async () => {
+            await onRequestGet({
+                request: new Request(
+                    "http://localhost/api/search?q=gdp&countries=france~CZECH%20REPUBLIC~Africa%20(FAO)"
+                ),
+                env: mockEnv,
+            } as any)
+
+            expect(
+                turbopufferSearch.searchChartsTurbopuffer
+            ).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({
+                    filters: [
+                        { type: "country", name: "France" },
+                        { type: "country", name: "Czechia" },
+                        { type: "country", name: "Africa (FAO)" },
+                    ],
+                }),
+                0,
+                20,
+                "http://localhost"
+            )
+        })
     })
 
     describe("pagination validation", () => {
