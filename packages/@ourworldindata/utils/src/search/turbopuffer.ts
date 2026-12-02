@@ -49,3 +49,15 @@ export const TURBOPUFFER_INDEXES = {
     pages: TURBOPUFFER_PAGES_INDEX,
 } as const
 export type TurbopufferIndexName = keyof typeof TURBOPUFFER_INDEXES
+
+/**
+ * The index under a namespace prefix (TURBOPUFFER_NAMESPACE_PREFIX): a
+ * staging server with the `staging-turbopuffer` label writes and searches its
+ * own copy of each namespace instead of production's. No prefix is
+ * production's namespace.
+ */
+export const prefixedIndex = (
+    index: TurbopufferIndex,
+    prefix: string
+): TurbopufferIndex =>
+    prefix ? { ...index, namespace: `${prefix}-${index.namespace}` } : index

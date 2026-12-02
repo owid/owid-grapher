@@ -474,6 +474,7 @@ export {
     TURBOPUFFER_PAGES_INDEX,
     TURBOPUFFER_INDEXES,
     type TurbopufferIndexName,
+    prefixedIndex,
 } from "./search/turbopuffer.js"
 export {
     type AlgoliaHostOption,
