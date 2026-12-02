@@ -700,6 +700,13 @@ properties:
         text:
           type: string
       additionalProperties: false
+  disableMetadataStitching:
+    type: boolean
+    default: false
+    description: |
+      Whether the chart's data page gives each indicator's metadata its own pane, even where the
+      indicators' metadata would let them be combined into one. Only charts with two or more
+      indicators are affected.
 additionalProperties: false
 
 $defs:

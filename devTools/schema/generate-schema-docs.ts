@@ -52,6 +52,7 @@ const SECTIONS: readonly SectionSpec[] = [
             "facettingLabelByYVariables",
             "hideAnnotationFieldsInTitle",
             "relatedQuestions",
+            "disableMetadataStitching",
         ],
     },
     {

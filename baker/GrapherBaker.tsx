@@ -5,7 +5,10 @@ import { DataPageV2 } from "../site/DataPageV2.js"
 import { renderToHtmlPage } from "../baker/siteRenderers.js"
 import {
     excludeUndefined,
+    hasMultipleIndicators,
     mergeGrapherConfigs,
+    PlannedIndicatorPane,
+    planIndicatorPanes,
     Url,
 } from "@ourworldindata/utils"
 import fs from "fs-extra"
@@ -67,11 +70,6 @@ import pMap from "p-map"
 import { stringify } from "safe-stable-stringify"
 import { GrapherArchivalManifest } from "../serverUtils/archivalUtils.js"
 import { stitchIndicatorPanes } from "./stitchIndicatorPanes.js"
-import {
-    PlannedIndicatorPane,
-    hasMultipleIndicators,
-    planIndicatorPanes,
-} from "./indicatorPanePlan.js"
 import { shouldShowIndicatorList } from "./stitchedIndicatorList.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 
@@ -79,15 +77,18 @@ import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/Archive
 export interface DatapageRenderOptions {
     /** Render a data page even if the chart isn't one by the usual rules */
     forceDatapage?: boolean
-    /** Give each indicator its own pane even where they could be stitched */
-    forceSwitcher?: boolean
+    /**
+     * Give each indicator its own pane even where they could be stitched, as
+     * the chart config's `disableMetadataStitching` does
+     */
+    disableMetadataStitching?: boolean
 }
 
 export const parseDatapageRenderOptions = (
     query: Record<string, unknown>
 ): DatapageRenderOptions => ({
     forceDatapage: query.forceDatapage === "true",
-    forceSwitcher: query.forceSwitcher === "true",
+    disableMetadataStitching: query.disableMetadataStitching === "true",
 })
 
 const renderDatapageIfApplicable = async (
@@ -99,7 +100,7 @@ const renderDatapageIfApplicable = async (
         archiveContextDictionary,
         teamPagePhotos,
         forceDatapage,
-        forceSwitcher,
+        disableMetadataStitching,
     }: {
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
@@ -132,7 +133,7 @@ const renderDatapageIfApplicable = async (
             pageGrapher: grapher,
             imageMetadataDictionary,
             archiveContextDictionary,
-            forceSwitcher,
+            disableMetadataStitching,
             teamPagePhotos,
         },
         knex
@@ -238,7 +239,9 @@ async function loadIndicatorPane(
 async function arrangeIndicatorPanes(
     knex: db.KnexReadonlyTransaction,
     panes: LoadedIndicatorPane[],
-    { forceSwitcher }: Pick<DatapageRenderOptions, "forceSwitcher">
+    {
+        disableMetadataStitching,
+    }: Pick<DatapageRenderOptions, "disableMetadataStitching">
 ): Promise<{
     datapageData: DataPageDataV2
     multiIndicator?: MultiIndicatorMetadata
@@ -247,7 +250,9 @@ async function arrangeIndicatorPanes(
     if (additionalPanes.length === 0)
         return { datapageData: primaryPane.datapageData }
 
-    const stitchedPane = forceSwitcher ? undefined : stitchIndicatorPanes(panes)
+    const stitchedPane = disableMetadataStitching
+        ? undefined
+        : stitchIndicatorPanes(panes)
     if (!stitchedPane)
         return {
             datapageData: primaryPane.datapageData,
@@ -291,7 +296,7 @@ export async function renderDataPageV2(
         pageGrapher,
         imageMetadataDictionary = {},
         archiveContextDictionary,
-        forceSwitcher,
+        disableMetadataStitching,
         teamPagePhotos,
     }: {
         variableId: number
@@ -302,7 +307,7 @@ export async function renderDataPageV2(
         imageMetadataDictionary?: Record<string, ImageMetadata>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
         teamPagePhotos?: TeamPagePhoto[]
-    } & Pick<DatapageRenderOptions, "forceSwitcher">,
+    } & Pick<DatapageRenderOptions, "disableMetadataStitching">,
     knex: db.KnexReadonlyTransaction
 ) {
     // Only merge the grapher config on the indicator if the caller tells us to do so -
@@ -373,7 +378,10 @@ export async function renderDataPageV2(
     const { datapageData, multiIndicator } = await arrangeIndicatorPanes(
         knex,
         panes,
-        { forceSwitcher }
+        {
+            disableMetadataStitching:
+                disableMetadataStitching || grapher.disableMetadataStitching,
+        }
     )
 
     let imageMetadata: Record<string, ImageMetadata> = {}

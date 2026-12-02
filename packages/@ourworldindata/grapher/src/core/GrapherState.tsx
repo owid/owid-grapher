@@ -497,6 +497,9 @@ export class GrapherState
     /** Links to related questions */
     relatedQuestions: RelatedQuestionsConfig[] | undefined = undefined
 
+    /** Read by the baker, which renders the chart's data page */
+    disableMetadataStitching: boolean | undefined = undefined
+
     //
     // Internal state not persisted in the config
     //
@@ -732,6 +735,7 @@ export class GrapherState
             inapplicableEntityNames: observable,
             comparisonLines: observable,
             relatedQuestions: observable,
+            disableMetadataStitching: observable.ref,
             dataTableConfig: observable,
             dataTableSort: observable,
             highlightedTimesInLineChart: observable.ref,
