@@ -27,7 +27,7 @@ import {
     type TurbopufferIndexName,
     type TurbopufferRegion,
 } from "@ourworldindata/utils"
-import type { AttributeSchema } from "@turbopuffer/turbopuffer"
+import { NotFoundError, type AttributeSchema } from "@turbopuffer/turbopuffer"
 import {
     CHARTS_SCHEMA,
     getTurbopufferClient,
@@ -107,6 +107,8 @@ Options:
   --regions <list>   Comma-separated regions to write (default: all)
   --namespace <name> Write to another namespace (the index's own takes
                      TURBOPUFFER_INDEXING=true)
+  --delete           Delete the namespace in each region instead of writing it
+                     (a missing one is skipped)
 
 With TURBOPUFFER_NAMESPACE_PREFIX set, the index's own namespace is the
 prefixed one, a staging server's copy, which needs no TURBOPUFFER_INDEXING.
@@ -140,6 +142,20 @@ function describeRows(rows: IndexRow[], distinctBy: string): void {
         ).toFixed(3),
     }
     console.log(JSON.stringify(lines, null, 2))
+}
+
+/** Deletes a namespace, as a staging server's copy goes with the server */
+async function deleteNamespace(
+    namespace: string,
+    region: TurbopufferRegion
+): Promise<void> {
+    try {
+        await getTurbopufferClient(region).namespace(namespace).deleteAll()
+        console.log(`${region}: deleted ${namespace}`)
+    } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error
+        console.log(`${region}: ${namespace} doesn't exist`)
+    }
 }
 
 async function uploadRows(
@@ -199,6 +215,7 @@ const indexToTurbopuffer = async (): Promise<void> => {
             batches: { type: "string" },
             regions: { type: "string", default: TURBOPUFFER_REGIONS.join(",") },
             namespace: { type: "string" },
+            delete: { type: "boolean", default: false },
             help: { type: "boolean", default: false },
         },
     })
@@ -224,13 +241,18 @@ const indexToTurbopuffer = async (): Promise<void> => {
         (index) => index.namespace
     )
     if (
-        !values["dry-run"] &&
+        (values.delete || !values["dry-run"]) &&
         productionNamespaces.includes(namespace) &&
         !TURBOPUFFER_INDEXING
     )
         throw new Error(
             `${namespace} is the production namespace: writing it takes TURBOPUFFER_INDEXING=true. Use --namespace to write another one, or --dry-run.`
         )
+
+    if (values.delete) {
+        for (const region of regions) await deleteNamespace(namespace, region)
+        return
+    }
 
     let rows: IndexRow[]
     const indexedAt = Date.now()
