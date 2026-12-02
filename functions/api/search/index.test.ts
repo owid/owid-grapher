@@ -692,6 +692,31 @@ describe("Search API endpoint", () => {
             ).not.toHaveBeenCalled()
             expect(await status(names(50))).toBe(200)
         })
+
+        it("filters by a region named in any case, and passes other entity names through", async () => {
+            await onRequestGet({
+                request: new Request(
+                    "http://localhost/api/search?q=gdp&countries=france~CZECH%20REPUBLIC~Africa%20(FAO)"
+                ),
+                env: mockEnv,
+            } as any)
+
+            expect(
+                turbopufferSearch.searchChartsTurbopuffer
+            ).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({
+                    filters: [
+                        { type: "country", name: "France" },
+                        { type: "country", name: "Czechia" },
+                        { type: "country", name: "Africa (FAO)" },
+                    ],
+                }),
+                0,
+                20,
+                "http://localhost"
+            )
+        })
     })
 
     describe("pagination validation", () => {

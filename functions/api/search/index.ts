@@ -19,7 +19,11 @@ import {
     ALL_GDOC_TYPES,
     TagGraphRoot,
 } from "@ourworldindata/types"
-import { lazy, turbopufferRegionForContinent } from "@ourworldindata/utils"
+import {
+    getRegionByNameOrVariantName,
+    lazy,
+    turbopufferRegionForContinent,
+} from "@ourworldindata/utils"
 import {
     recommendTopicPagesTurbopuffer,
     searchChartsTurbopuffer,
@@ -281,11 +285,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const filters: Filter[] = []
 
         if (countriesParam) {
-            // Countries are separated by tilde (~) to match Grapher URL format
+            // Countries are separated by tilde (~) to match Grapher URL format.
+            // turbopuffer matches entity names exactly, while Algolia's facet
+            // filters ignore case, so a region's name in any case (or one of
+            // its variant names) becomes its canonical name; other entity
+            // names pass through as sent.
             const countries = countriesParam
                 .split("~")
                 .map((c) => c.trim())
                 .filter(Boolean)
+                .map((c) => getRegionByNameOrVariantName(c)?.name ?? c)
             countries.forEach((country) => {
                 filters.push({
                     type: FilterType.COUNTRY,
