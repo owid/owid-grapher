@@ -39,7 +39,7 @@ paths:
         Parameters not listed below are ignored, and named in the response's
         `warnings` field (except `utm_*` tracking tags). So are parameters the
         chosen `type` doesn't read, such as `pageTypes` with `type=topics` or
-        `topics` with `type=pages`. In particular, the
+        `datasetProducts` with `type=pages`. In particular, the
         search page's `resultType` parameter isn't read here: use `type=pages`
         to search writing.
       operationId: search
@@ -102,14 +102,35 @@ paths:
             default: 20
           example: 20
 
-        # Chart-specific parameters
+        - name: offset
+          in: query
+          description: |
+            Index of the first result to return, instead of `page`. Only
+            applicable when `type=pages` or `type=topics`. Defaults to
+            `page × hitsPerPage`. Lets consecutive requests use different page
+            sizes without skipping results.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+          example: 0
+
+        # Filters
         - name: countries
           in: query
           description: |
-            Country names separated by `~` (tilde). Only applicable when `type=charts`
-            or `type=topics`. A country's name matches in any case, as do its
-            variant names (`Czech Republic` for Czechia).
-            At most 50 countries, each at most 200 characters; more is a 400.
+            Country names separated by `~` (tilde). Charts must have data for
+            any of them (all of them with `requireAllCountries`). With
+            `type=pages`, profiles must cover any of them (all with
+            `requireAllCountries`), and other pages must name every one of
+            them in their title or topics, so pages that only mention a
+            country in passing are left out. With `type=topics`, they filter
+            the chart search behind the recommendations. A country's name
+            matches in any case, as do its variant names (`Czech Republic` for
+            Czechia). At most 50 filter values in total across `countries`,
+            `topics` and the dataset parameters, each at most 200 characters;
+            more is a 400.
           required: false
           schema:
             type: string
@@ -118,8 +139,8 @@ paths:
         - name: topics
           in: query
           description: |
-            Topic name for filtering charts. Only applicable when `type=charts`
-            or `type=topics`.
+            Topic name; results must be tagged with it. Applicable when
+            `type=charts`, `type=pages` or `type=topics`.
 
             Takes topic tag names, e.g. `CO2 & Greenhouse Gas Emissions`. A
             request naming a topic that doesn't exist returns an error listing
@@ -132,14 +153,52 @@ paths:
         - name: requireAllCountries
           in: query
           description: |
-            If `true`, only return charts that include ALL specified countries.
-            Only applicable when `type=charts` or `type=topics` and `countries`
-            parameter is provided.
+            If `true`, only return charts that include ALL specified countries
+            (with `type=pages`, profiles that cover them all). Only applicable
+            when `type=charts`, `type=pages` or `type=topics` and the
+            `countries` parameter is provided.
           required: false
           schema:
             type: boolean
             default: false
           example: false
+
+        - name: datasetProducts
+          in: query
+          description: |
+            Dataset product names separated by `~` (tilde); charts must come
+            from any of them. Only applicable when `type=charts` or
+            `type=topics`. `datasetNamespaces`, `datasetVersions` and
+            `datasetProducers` filter the same way; charts must match each
+            dataset parameter sent.
+          required: false
+          schema:
+            type: string
+          example: "World Development Indicators"
+
+        - name: datasetNamespaces
+          in: query
+          description: Dataset namespaces separated by `~` (tilde). Only applicable when `type=charts` or `type=topics`.
+          required: false
+          schema:
+            type: string
+          example: "worldbank_wdi"
+
+        - name: datasetVersions
+          in: query
+          description: Dataset versions separated by `~` (tilde). Only applicable when `type=charts` or `type=topics`.
+          required: false
+          schema:
+            type: string
+          example: "2025-09-08"
+
+        - name: datasetProducers
+          in: query
+          description: Dataset producers separated by `~` (tilde). Only applicable when `type=charts` or `type=topics`.
+          required: false
+          schema:
+            type: string
+          example: "World Bank"
 
         # Pages-specific parameters
         - name: pageTypes
@@ -165,7 +224,10 @@ paths:
             The search engine that answers. `turbopuffer` serves the site's
             search; `algolia`, the engine it replaced, stays available to
             compare the two on the same request. Only `algolia` responses can
-            carry `closestMatches`.
+            carry `closestMatches`. `algolia` doesn't read the dataset
+            parameters, nor `countries`, `topics` and `requireAllCountries`
+            with `type=pages`; they're ignored with a warning. Nor does it
+            return `highlights` or `snippet`.
           required: false
           schema:
             type: string
@@ -350,7 +412,7 @@ components:
             each warning names them, and says which parameters or types they
             belong to. `utm_*` tracking tags never produce a warning.
           example:
-            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage, engine. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
+            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, datasetProducts, datasetNamespaces, datasetVersions, datasetProducers, pageTypes, page, offset, hitsPerPage, engine, userCountry. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
 
     ChartResult:
       type: object
@@ -379,6 +441,17 @@ components:
           type: string
           description: Name of the chart variant (if applicable)
           example: "Default"
+        titleVariant:
+          type: string
+          description: Variant shown next to the title (if applicable)
+          example: "Historical data"
+        chartConfigId:
+          type: string
+          description: ID of the view's chart config, for `type=multiDimView` results
+        explorerType:
+          type: string
+          description: Kind of explorer, for `type=explorerView` results
+          example: "indicator"
         source:
           type: string
           description: The chart's data sources as its footer shows them, in plain text. Not set for explorer views.
@@ -445,6 +518,14 @@ components:
           format: date-time
           description: Last update date of the chart (ISO 8601 format)
           example: "2025-12-20T15:23:24.000Z"
+        highlights:
+          type: object
+          description: |
+            With a query, where its words appear in the result (`engine=algolia`
+            never sets it). Left out when none do.
+          properties:
+            subtitle:
+              $ref: "#/components/schemas/MatchRanges"
         url:
           type: string
           format: uri
@@ -510,7 +591,7 @@ components:
             each warning names them, and says which parameters or types they
             belong to. `utm_*` tracking tags never produce a warning.
           example:
-            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage, engine. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
+            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, datasetProducts, datasetNamespaces, datasetVersions, datasetProducers, pageTypes, page, offset, hitsPerPage, engine, userCountry. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
 
     PageResult:
       type: object
@@ -563,6 +644,36 @@ components:
           type: string
           description: Excerpt or snippet of page content
           example: "Carbon dioxide emissions are the primary driver of global climate change..."
+        snippet:
+          type: object
+          description: |
+            With a query, the sentence of `content` that matches it best,
+            with the query's words in it (`engine=algolia` never sets it).
+            Left out when no word of the query appears in `content`, as when
+            only the semantic half of the search found the page.
+          required:
+            - text
+            - highlights
+          properties:
+            text:
+              type: string
+              example: "Global CO2 emissions from fossil fuels have risen since 1950."
+            highlights:
+              $ref: "#/components/schemas/MatchRanges"
+        excerpt:
+          type: string
+          description: The page's short summary
+          example: "How much CO₂ does the world emit? Which countries emit the most?"
+        excerptLong:
+          type: array
+          items:
+            type: string
+          description: A topic page's longer summary, as paragraphs
+        availableEntities:
+          type: array
+          items:
+            type: string
+          description: The countries a profile covers
         authors:
           type: array
           description: List of page authors
@@ -576,6 +687,20 @@ components:
           format: uri
           description: Full URL to access the page
           example: "https://ourworldindata.org/co2-emissions"
+
+    MatchRanges:
+      type: array
+      description: |
+        Where the query's words appear in a text, as `[start, end)` offsets
+        in UTF-16 code units (JavaScript string indices)
+      items:
+        type: array
+        items:
+          type: integer
+        minItems: 2
+        maxItems: 2
+      example:
+        - [11, 14]
 
     Error:
       type: object
