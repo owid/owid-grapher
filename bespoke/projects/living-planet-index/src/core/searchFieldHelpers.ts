@@ -1,13 +1,12 @@
 import { getRegionByName } from "@ourworldindata/utils"
 
 import { FLAG_IMAGES_URL } from "./constants.js"
-import type { ChipKind, Filters, Place } from "./filterHelpers.js"
-import type { RedListCategory } from "./livingPlanetDataHelpers.js"
+import type { ChipKind, Filters, Place, StatusFilter } from "./filterHelpers.js"
 
 export type Chip =
     | { kind: "text"; text: string }
     | { kind: "place"; place: Place }
-    | { kind: "status"; status: RedListCategory }
+    | { kind: "status"; status: StatusFilter }
     | { kind: "species"; name: string }
 
 export function selectChips(

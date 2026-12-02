@@ -1,10 +1,14 @@
 import { FuzzySearch } from "@ourworldindata/utils"
 
-import { foldForSearch, type Filters, type Place } from "./filterHelpers.js"
 import {
-    getSpeciesName,
-    RED_LIST_CATEGORY_LABELS,
-} from "./populationHelpers.js"
+    foldForSearch,
+    formatStatusLabel,
+    getStatusCategories,
+    type Filters,
+    type Place,
+    type StatusFilter,
+} from "./filterHelpers.js"
+import { getSpeciesName } from "./populationHelpers.js"
 import {
     RED_LIST_CATEGORIES,
     type LivingPlanetMetadata,
@@ -19,7 +23,7 @@ export type Suggestion = (
           scientificName: string | null
       }
     | { kind: "place"; place: Place }
-    | { kind: "status"; status: RedListCategory }
+    | { kind: "status"; status: StatusFilter }
 ) & {
     label: string
     matchedIndexes: readonly number[]
@@ -46,7 +50,7 @@ interface IndexedPlace {
 }
 
 interface IndexedStatus {
-    status: RedListCategory
+    status: StatusFilter
     foldedLabel: string
 }
 
@@ -63,6 +67,11 @@ export interface SuggestionIndex {
 const MAX_SPECIES_SUGGESTIONS = 4
 const MAX_PLACE_SUGGESTIONS = 2
 const MAX_STATUS_SUGGESTIONS = 2
+
+const STATUS_FILTERS: readonly StatusFilter[] = [
+    "threatened",
+    ...RED_LIST_CATEGORIES,
+]
 const MIN_INPUT_LENGTH = 2
 
 const TIER_RANKS: Record<MatchTier, number> = {
@@ -124,9 +133,9 @@ export function buildSuggestionIndex(
             (entry) => entry.foldedLabel
         ),
         places: [...placesByKey.values()],
-        statuses: RED_LIST_CATEGORIES.map((status) => ({
+        statuses: STATUS_FILTERS.map((status) => ({
             status,
-            foldedLabel: foldQuery(RED_LIST_CATEGORY_LABELS[status]),
+            foldedLabel: foldQuery(formatStatusLabel(status)),
         })),
         speciesStatuses: metadata.species.map(
             (entry) => entry.redListStatus?.category ?? null
@@ -260,29 +269,33 @@ function buildStatusSuggestions(
         if (match && match.tier !== "anywhere") matched.push({ entry, match })
     }
     if (matched.length === 0) return []
-    const statusesInPlace = findStatusesInPlace(index, filters.place)
+    const categoriesInPlace = findCategoriesInPlace(index, filters.place)
     return matched
-        .filter(({ entry }) => statusesInPlace.has(entry.status))
+        .filter(({ entry }) =>
+            getStatusCategories(entry.status).some((category) =>
+                categoriesInPlace.has(category)
+            )
+        )
         .sort((a, b) => TIER_RANKS[a.match.tier] - TIER_RANKS[b.match.tier])
         .slice(0, MAX_STATUS_SUGGESTIONS)
         .map(({ entry, match }) => ({
             kind: "status",
             status: entry.status,
-            label: RED_LIST_CATEGORY_LABELS[entry.status],
+            label: formatStatusLabel(entry.status),
             matchedIndexes: match.matchedIndexes,
         }))
 }
 
-function findStatusesInPlace(
+function findCategoriesInPlace(
     index: SuggestionIndex,
     place: Place | null
 ): Set<RedListCategory> {
-    const statuses = new Set<RedListCategory>()
+    const categories = new Set<RedListCategory>()
     for (const population of index.populations) {
-        const status = index.speciesStatuses[population.speciesIndex]
-        if (status && isInPlace(population, place)) statuses.add(status)
+        const category = index.speciesStatuses[population.speciesIndex]
+        if (category && isInPlace(population, place)) categories.add(category)
     }
-    return statuses
+    return categories
 }
 
 function toSpeciesSuggestion(

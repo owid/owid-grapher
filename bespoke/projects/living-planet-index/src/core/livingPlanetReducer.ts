@@ -1,18 +1,16 @@
 import {
     matchesFilters,
     matchesSpeciesText,
+    matchesStatus,
     NO_FILTERS,
     normalizeSearchText,
     selectShownSpeciesIndexes,
     type ChipKind,
     type Filters,
     type Place,
+    type StatusFilter,
 } from "./filterHelpers.js"
-import type {
-    Group,
-    LivingPlanetMetadata,
-    RedListCategory,
-} from "./livingPlanetDataHelpers.js"
+import type { Group, LivingPlanetMetadata } from "./livingPlanetDataHelpers.js"
 import {
     DEFAULT_TABLE_SORT,
     selectSortColumn,
@@ -53,7 +51,7 @@ export type LivingPlanetAction =
     | { type: "setTextFilter"; text: string }
     | { type: "setPlaceFilter"; place: Place | null }
     | { type: "setGroupFilter"; group: Group | null }
-    | { type: "setStatusFilter"; status: RedListCategory | null }
+    | { type: "setStatusFilter"; status: StatusFilter | null }
     | { type: "selectSortColumn"; column: SortColumn }
     | { type: "removeChip"; kind: ChipKind }
     | { type: "clearSearchField" }
@@ -333,10 +331,9 @@ function chooseSpeciesSuggestion(
                 ? filters.text
                 : "",
             group: filters.group === chosenSpecies.group ? filters.group : null,
-            status:
-                filters.status === chosenSpecies.redListStatus?.category
-                    ? filters.status
-                    : null,
+            status: matchesStatus(chosenSpecies, filters.status)
+                ? filters.status
+                : null,
         },
         openSpecies: {
             speciesIndex,

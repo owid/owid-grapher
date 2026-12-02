@@ -281,7 +281,7 @@ const RED_FOX_IN_ITALY = 4
 const METADATA: LivingPlanetMetadata = {
     species: [
         makeSpecies("Bald eagle", "Birds", "LC"),
-        makeSpecies("Golden eagle", "Birds", "LC"),
+        makeSpecies("Golden eagle", "Birds", "VU"),
         makeSpecies("Red fox", "Mammals"),
     ],
     populations: [
@@ -376,7 +376,7 @@ describe("the open species", () => {
             text: "eagle",
             place: null,
             group: "Birds",
-            status: "LC",
+            status: "threatened",
         }
         expect(
             reduce(withFilters(filters), {

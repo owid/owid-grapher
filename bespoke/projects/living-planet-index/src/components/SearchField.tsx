@@ -6,9 +6,13 @@ import {
 } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
-import type { ChipKind, Place } from "../core/filterHelpers.js"
-import type { RedListCategory } from "../core/livingPlanetDataHelpers.js"
-import { RED_LIST_CATEGORY_LABELS } from "../core/populationHelpers.js"
+import {
+    formatStatusLabel,
+    getStatusCategories,
+    type ChipKind,
+    type Place,
+    type StatusFilter,
+} from "../core/filterHelpers.js"
 import { getFlagUrl, type Chip } from "../core/searchFieldHelpers.js"
 
 export function SearchField({
@@ -85,7 +89,7 @@ export function SearchField({
                                 <ChipFlag place={chip.place} />
                             )}
                             {chip.kind === "status" && (
-                                <ChipStatusCode status={chip.status} />
+                                <ChipStatusCodes status={chip.status} />
                             )}
                             <span className="living-planet-index-search__chip-label">
                                 {label}
@@ -150,14 +154,22 @@ function ChipFlag({ place }: { place: Place }): React.ReactElement | null {
     )
 }
 
-function ChipStatusCode({
+function ChipStatusCodes({
     status,
 }: {
-    status: RedListCategory
+    status: StatusFilter
 }): React.ReactElement {
     return (
-        <span className="red-list-badge" data-category={status} aria-hidden>
-            <span className="red-list-badge__code">{status}</span>
+        <span className="living-planet-index-search__chip-codes" aria-hidden>
+            {getStatusCategories(status).map((category) => (
+                <span
+                    key={category}
+                    className="red-list-badge"
+                    data-category={category}
+                >
+                    <span className="red-list-badge__code">{category}</span>
+                </span>
+            ))}
         </span>
     )
 }
@@ -169,7 +181,7 @@ function getChipLabel(chip: Chip): string {
         case "place":
             return chip.place.name
         case "status":
-            return RED_LIST_CATEGORY_LABELS[chip.status]
+            return formatStatusLabel(chip.status)
         case "species":
             return chip.name
     }

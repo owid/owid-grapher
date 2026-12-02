@@ -22,8 +22,8 @@ const species: Species[] = [
     makeSpecies("Bald eagle", "Haliaeetus leucocephalus", "LC"),
     makeSpecies("White-tailed eagle", "Haliaeetus albicilla", "LC"),
     makeSpecies("Eurasian otter", "Lutra lutra", "NT"),
-    makeSpecies("", "Aquila heliaca"),
-    makeSpecies("Coquerel's giant mouse lémur", "Mirza coquereli"),
+    makeSpecies("", "Aquila heliaca", "VU"),
+    makeSpecies("Coquerel's giant mouse lémur", "Mirza coquereli", "EN"),
 ]
 
 const populations: Population[] = [
@@ -121,6 +121,12 @@ describe(selectShownPopulationMask, () => {
             0, 1, 2,
         ])
         expect(getShownIndices({ ...NO_FILTERS, status: "CR" })).toEqual([])
+    })
+
+    it("narrows 'threatened' to Critically Endangered, Endangered and Vulnerable species", () => {
+        expect(
+            getShownIndices({ ...NO_FILTERS, status: "threatened" })
+        ).toEqual([5, 6])
     })
 
     it("combines text, place and group", () => {
@@ -239,6 +245,10 @@ describe(formatHeaderLabel, () => {
             expected: "Endangered species",
         },
         {
+            filters: { ...NO_FILTERS, group: "Birds", status: "threatened" },
+            expected: "Threatened birds",
+        },
+        {
             filters: {
                 text: "eagle",
                 place: { kind: "region", name: "Europe" },
@@ -291,6 +301,10 @@ describe(describeEmptyResult, () => {
         {
             filters: { ...NO_FILTERS, group: "Birds", status: "CR" },
             expected: "No Critically Endangered bird populations.",
+        },
+        {
+            filters: { ...NO_FILTERS, status: "threatened" },
+            expected: "No threatened populations.",
         },
         {
             filters: { ...NO_FILTERS, text: "eagle", status: "EN" },

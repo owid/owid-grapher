@@ -72,6 +72,28 @@
         height: 10.5px;
     }
 
+    .living-planet-index-search__chip-codes {
+        display: flex;
+        flex: none;
+
+        .red-list-badge {
+            position: relative;
+        }
+
+        .red-list-badge + .red-list-badge {
+            margin-left: -6px;
+        }
+
+        // The most severe category sits on top
+        .red-list-badge:nth-child(1) {
+            z-index: 3;
+        }
+
+        .red-list-badge:nth-child(2) {
+            z-index: 2;
+        }
+    }
+
     .living-planet-index-search__chip-label {
         overflow: hidden;
         white-space: nowrap;

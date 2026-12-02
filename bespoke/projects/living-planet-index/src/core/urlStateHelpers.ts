@@ -4,6 +4,7 @@ import {
     normalizeSearchText,
     type Filters,
     type Place,
+    type StatusFilter,
 } from "./filterHelpers.js"
 import {
     GROUPS,
@@ -11,7 +12,6 @@ import {
     type Group,
     type LivingPlanetMetadata,
     type Population,
-    type RedListCategory,
 } from "./livingPlanetDataHelpers.js"
 import type { OpenSpecies } from "./livingPlanetReducer.js"
 import {
@@ -146,8 +146,9 @@ function parseGroup(value: string | null): Group | null {
     return GROUPS.find((group) => group.toLowerCase() === lowercased) ?? null
 }
 
-function parseStatus(value: string | null): RedListCategory | null {
+function parseStatus(value: string | null): StatusFilter | null {
     if (!value) return null
+    if (value.toLowerCase() === "threatened") return "threatened"
     const code = value.toUpperCase()
     return RED_LIST_CATEGORIES.find((category) => category === code) ?? null
 }

@@ -24,11 +24,20 @@ export interface Place {
     name: string
 }
 
+/** A Red List category, or the IUCN's "threatened" group of CR, EN and VU */
+export type StatusFilter = RedListCategory | "threatened"
+
+export const THREATENED_CATEGORIES: readonly RedListCategory[] = [
+    "CR",
+    "EN",
+    "VU",
+]
+
 export interface Filters {
     text: string
     place: Place | null
     group: Group | null
-    status: RedListCategory | null
+    status: StatusFilter | null
 }
 
 export type ChipKind = "text" | "place" | "status" | "species"
@@ -51,6 +60,28 @@ export function matchesFilters(
         matchesPlace(population, filters.place) &&
         matchesGroup(population, filters.group)
     )
+}
+
+export function matchesStatus(
+    species: Pick<Species, "redListStatus">,
+    status: StatusFilter | null
+): boolean {
+    if (!status) return true
+    const category = species.redListStatus?.category
+    if (!category) return false
+    return getStatusCategories(status).includes(category)
+}
+
+export function getStatusCategories(
+    status: StatusFilter
+): readonly RedListCategory[] {
+    return status === "threatened" ? THREATENED_CATEGORIES : [status]
+}
+
+export function formatStatusLabel(status: StatusFilter): string {
+    return status === "threatened"
+        ? "Threatened"
+        : RED_LIST_CATEGORY_LABELS[status]
 }
 
 export function selectShownPopulationMask(
@@ -110,9 +141,11 @@ export function describeUnavailableGroup(
 
 export function formatHeaderLabel(filters: Filters): string {
     let label = filters.status
-        ? formatGroupWithStatus(
-              filters.group?.toLowerCase() ?? "species",
-              filters.status
+        ? capitalizeFirst(
+              formatGroupWithStatus(
+                  filters.group?.toLowerCase() ?? "species",
+                  filters.status
+              )
           )
         : (filters.group ?? "Species")
     if (filters.text !== "") label += ` matching “${filters.text}”`
@@ -226,20 +259,20 @@ function createPopulationMatcher(
     }
 }
 
-function matchesStatus(
-    species: Pick<Species, "redListStatus">,
-    status: RedListCategory | null
-): boolean {
-    if (!status) return true
-    return species.redListStatus?.category === status
-}
-
 function formatGroupWithStatus(
     group: string,
-    status: RedListCategory | null
+    status: StatusFilter | null
 ): string {
     if (!status) return group
-    return `${RED_LIST_CATEGORY_LABELS[status]} ${group}`
+    const statusInSentence =
+        status === "threatened"
+            ? "threatened"
+            : RED_LIST_CATEGORY_LABELS[status]
+    return `${statusInSentence} ${group}`
+}
+
+function capitalizeFirst(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function matchesPlace(

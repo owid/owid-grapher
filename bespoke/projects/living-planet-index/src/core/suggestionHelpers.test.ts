@@ -184,6 +184,20 @@ describe(buildSuggestions, () => {
         )
     })
 
+    it("offers 'Threatened' only where a Critically Endangered, Endangered or Vulnerable species lives", () => {
+        const index = makeIndex([
+            { commonName: "Koala", status: "VU", populations: [ITALY] },
+            { commonName: "Robin", status: "LC", populations: [FRANCE] },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "threat", NO_FILTERS))
+        ).toEqual(["status Threatened"])
+        const inFrance = withPlace({ kind: "country", name: "France" })
+        expect(labelsOf(buildSuggestions(index, "threat", inFrance))).toEqual(
+            []
+        )
+    })
+
     it("offers only statuses in the chosen place, and never the chosen status", () => {
         const index = makeIndex([
             { commonName: "Saola", status: "CR", populations: [FRANCE] },

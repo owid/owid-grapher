@@ -104,24 +104,25 @@ describe("place and species typed in any case", () => {
 })
 
 describe("conservation status", () => {
-    it("reads a Red List code in any case and drops an unknown one", () => {
+    it("reads a Red List code or 'threatened' in any case and drops anything else", () => {
         const parseStatus = (status: string): UrlState["filters"]["status"] =>
             parseUrlState({ ...EMPTY_QUERY, status }, METADATA).filters.status
         expect(parseStatus("cr")).toBe("CR")
         expect(parseStatus("En")).toBe("EN")
-        expect(parseStatus("threatened")).toBeNull()
+        expect(parseStatus("Threatened")).toBe("threatened")
+        expect(parseStatus("endangered")).toBeNull()
     })
 
-    it("writes the code in lowercase", () => {
-        expect(
+    it("writes the status in lowercase", () => {
+        const serializeStatus = (
+            status: UrlState["filters"]["status"]
+        ): string | null =>
             serializeUrlState(
-                {
-                    ...DEFAULT_URL_STATE,
-                    filters: { ...NO_FILTERS, status: "VU" },
-                },
+                { ...DEFAULT_URL_STATE, filters: { ...NO_FILTERS, status } },
                 METADATA
             ).status
-        ).toBe("vu")
+        expect(serializeStatus("VU")).toBe("vu")
+        expect(serializeStatus("threatened")).toBe("threatened")
     })
 })
 
