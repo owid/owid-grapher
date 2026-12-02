@@ -18,6 +18,7 @@ const bakeDomainToFolder = async (
     bakeSteps?: BakeStepConfig,
     incremental = false
 ) => {
+    throw new Error("Deliberate bake failure: testing that a failed staging bake fails the PR check")
     dir = normalize(dir)
     await fs.mkdirp(dir)
     const baker = new SiteBaker(dir, baseUrl, bakeSteps, { incremental })
