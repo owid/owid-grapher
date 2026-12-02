@@ -5,7 +5,10 @@
 # this is horrible magic, we use it to open a nice welcome message for
 # the user in tmux in the shell that they normally use (e.g. bash, zsh)
 # https://unix.stackexchange.com/questions/352316/finding-out-the-default-shell-of-a-user-within-a-shell-script
-LOGIN_SHELL = $(shell finger $(USER) | grep 'Shell:*' | cut -f3 -d ":")
+# finger prints "Shell: /bin/zsh", so the cut keeps a leading space, which
+# `SCRIPT_SHELL=$(SCRIPT_SHELL) cmd` would turn into an empty assignment
+# followed by running cmd with the login shell
+LOGIN_SHELL = $(strip $(shell finger $(USER) | grep 'Shell:*' | cut -f3 -d ":"))
 
 # Check for the environment variable OWID_SCRIPT_SHELL and fall back to LOGIN_SHELL if not set
 SCRIPT_SHELL ?= $(or $(shell echo $$OWID_SCRIPT_SHELL),$(LOGIN_SHELL))
@@ -147,7 +150,7 @@ require.headless:
 # freshly created worktree. up-worktree.sh sources it once it is there.
 up.worktree: require.worktree setup.worktree wait.yarn-install node_modules
 	@make validate.env
-	@SCRIPT_SHELL=$(SCRIPT_SHELL) ./devTools/docker/up-worktree.sh
+	@SCRIPT_SHELL="$(SCRIPT_SHELL)" ./devTools/docker/up-worktree.sh
 
 setup.worktree:
 	@./devTools/docker/setup-worktree-env.sh
