@@ -230,7 +230,7 @@ describe(describeUnavailableGroup, () => {
                 place: { kind: "region", name: "Europe" },
                 status: "CR",
             })
-        ).toBe("No Critically Endangered fishes in Europe")
+        ).toBe("No critically endangered fishes in Europe")
     })
 })
 
@@ -273,6 +273,18 @@ describe(formatHeaderLabel, () => {
         {
             filters: { ...NO_FILTERS, group: "Birds", status: "threatened" },
             expected: "Threatened birds",
+        },
+        {
+            filters: { ...NO_FILTERS, status: "NT" },
+            expected: "Near threatened species",
+        },
+        {
+            filters: { ...NO_FILTERS, group: "Birds", status: "LC" },
+            expected: "Birds of least concern",
+        },
+        {
+            filters: { ...NO_FILTERS, text: "eagle", status: "LC" },
+            expected: "Species of least concern matching “eagle”",
         },
         {
             filters: {
@@ -345,16 +357,20 @@ describe(describeEmptyResult, () => {
         },
         {
             filters: { ...NO_FILTERS, group: "Birds", status: "CR" },
-            expected: "No Critically Endangered bird populations.",
+            expected: "No critically endangered bird populations.",
         },
         {
             filters: { ...NO_FILTERS, status: "threatened" },
             expected: "No threatened populations.",
         },
         {
+            filters: { ...NO_FILTERS, group: "Birds", status: "LC" },
+            expected: "No bird populations of least concern.",
+        },
+        {
             filters: { ...NO_FILTERS, text: "eagle", status: "EN" },
             expected:
-                "No species names contain ‘eagle’ among Endangered species.",
+                "No species names contain ‘eagle’ among endangered species.",
         },
         {
             filters: {

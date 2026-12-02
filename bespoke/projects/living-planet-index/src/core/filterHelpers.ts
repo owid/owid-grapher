@@ -282,10 +282,11 @@ function formatGroupWithStatus(
     status: StatusFilter | null
 ): string {
     if (!status) return group
+    if (status === "LC") return `${group} of least concern`
     const statusInSentence =
         status === "threatened"
             ? "threatened"
-            : RED_LIST_CATEGORY_LABELS[status]
+            : RED_LIST_CATEGORY_LABELS[status].toLowerCase()
     return `${statusInSentence} ${group}`
 }
 

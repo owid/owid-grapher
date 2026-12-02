@@ -185,6 +185,13 @@ describe(buildSuggestions, () => {
         )
     })
 
+    it("never offers Data Deficient", () => {
+        const index = makeIndex([
+            { commonName: "Olm", status: "DD", populations: [ITALY] },
+        ])
+        expect(buildSuggestions(index, "data", NO_FILTERS)).toEqual([])
+    })
+
     it("offers 'Threatened' only where a Critically Endangered, Endangered or Vulnerable species lives", () => {
         const index = makeIndex([
             { commonName: "Koala", status: "VU", populations: [ITALY] },

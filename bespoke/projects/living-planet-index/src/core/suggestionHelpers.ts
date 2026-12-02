@@ -73,7 +73,7 @@ const MAX_STATUS_SUGGESTIONS = 2
 
 const STATUS_FILTERS: readonly StatusFilter[] = [
     "threatened",
-    ...RED_LIST_CATEGORIES,
+    ...RED_LIST_CATEGORIES.filter((category) => category !== "DD"),
 ]
 const MIN_INPUT_LENGTH = 2
 
