@@ -117,7 +117,7 @@ Each section fetches its results with a GET to `/api/search` (`SEARCH_API_URL`),
 
 - **Filters**: countries, topics and dataset filters are sent as the same URL parameters the search page uses. Pages (articles, data insights, profiles) take countries too: profiles by the countries they cover, other pages only when their title or topics name the country.
 - **Highlights**: chart hits carry the query's words in their subtitle (`highlights.subtitle`), article hits their best-matching sentence (`snippet`), both rendered by `SearchHighlightedText`.
-- **Search Analytics**: Algolia Insights for click tracking (not ported over from the legacy search system)
+- **Search Analytics**: searches and result clicks (with the result's position) are logged through `SiteAnalytics`
 
 The search bar's suggestions (`Autocomplete.tsx`) come from `/api/search?type=autocomplete`: one request per query, after a 200 ms debounce, split into its profile, page, featured-viz and chart suggestions; the topic and country suggestions are computed in the browser. The featured viz above the Data results comes from `type=featured-viz`.
 

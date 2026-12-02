@@ -19,7 +19,7 @@ import {
 } from "@ourworldindata/utils"
 
 // All of a topic's data insights: the most /api/search returns at once, and
-// more than any topic has (46 at most)
+// more than any topic has
 const MAX_DATA_INSIGHTS_RESULTS = 100
 
 export type FeaturedDataInsightsProps = {

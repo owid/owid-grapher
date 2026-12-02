@@ -67,8 +67,8 @@ const SEARCH_TYPES = [
 ] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
 
-// The types only turbopuffer answers, since they serve the site, which no
-// longer queries Algolia for them
+// The types only turbopuffer answers: they serve the site, which has no
+// Algolia counterpart to compare them with
 const TURBOPUFFER_ONLY_TYPES: readonly SearchType[] = [
     "autocomplete",
     "featured-viz",
