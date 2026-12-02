@@ -13,8 +13,9 @@ import {
     ChartRecordType,
     Filter,
     FilterType,
-    SearchChartHit,
-    SearchTitleHighlights,
+    SearchAutocompleteChartHit,
+    SearchAutocompletePageHit,
+    SearchAutocompleteResponse,
     SynonymMap,
     SearchResultType,
     SearchUrlParam,
@@ -25,11 +26,7 @@ import {
     BAKED_GRAPHER_URL,
 } from "../../settings/clientSettings.mjs"
 import { DEFAULT_SEARCH_PLACEHOLDER } from "./searchClient.js"
-import {
-    AutocompleteResults,
-    AutocompletePageHit,
-    queryAutocomplete,
-} from "./queries.js"
+import { queryAutocomplete } from "./queries.js"
 import { SearchHighlightedText } from "./SearchHighlightedText.js"
 import {
     suggestFiltersFromQuerySuffix,
@@ -101,8 +98,8 @@ const getItemUrl: AutocompleteSource<BaseItem>["getItemUrl"] = ({ item }) =>
 
 /** A search result the search bar suggests: a chart or a page */
 type SuggestionItem =
-    | (SearchChartHit & SearchTitleHighlights & { kind: "chart" })
-    | (AutocompletePageHit & { kind: "page" })
+    | (SearchAutocompleteChartHit & { kind: "chart" })
+    | (SearchAutocompletePageHit & { kind: "page" })
 
 // autocomplete-js types items as string-keyed records, which the hit
 // interfaces aren't, so suggestions pass through it as BaseItem
@@ -122,7 +119,7 @@ const suggestionUrl = (item: SuggestionItem): string => {
             slug: item.slug,
             content: { type: item.type },
         })
-    const withQueryParams = (base: string, queryParams: string): string => {
+    const withQueryParams = (base: string, queryParams = ""): string => {
         const url = new URL(base)
         for (const [key, value] of new URLSearchParams(queryParams))
             url.searchParams.set(key, value)
@@ -229,13 +226,6 @@ const makeSuggestionOnSelect =
         navigator.navigate({ itemUrl, item, state })
     }
 
-const EMPTY_SUGGESTIONS: AutocompleteResults = {
-    profiles: [],
-    pages: [],
-    featuredViz: null,
-    charts: [],
-}
-
 /**
  * The suggestions for one query, fetched once on first use and shared by
  * every source, so a keystroke sends one request after the debounce. A
@@ -245,19 +235,23 @@ const EMPTY_SUGGESTIONS: AutocompleteResults = {
 const loadSuggestions = (
     query: string,
     userCountry: string | undefined
-): (() => Promise<AutocompleteResults>) => {
-    let suggestions: Promise<AutocompleteResults> | undefined
+): (() => Promise<SearchAutocompleteResponse>) => {
+    let suggestions: Promise<SearchAutocompleteResponse> | undefined
     return () =>
-        (suggestions ??= queryAutocomplete(query, userCountry).catch(
-            () => EMPTY_SUGGESTIONS
-        ))
+        (suggestions ??= queryAutocomplete(query, userCountry).catch(() => ({
+            query,
+            profiles: [],
+            pages: [],
+            featuredViz: null,
+            charts: [],
+        })))
 }
 
 /** A source of suggested results, picked from the shared suggestions */
 const createSuggestionsSource = (
     sourceId: string,
-    getSuggestions: () => Promise<AutocompleteResults>,
-    pick: (suggestions: AutocompleteResults) => SuggestionItem[],
+    getSuggestions: () => Promise<SearchAutocompleteResponse>,
+    pick: (suggestions: SearchAutocompleteResponse) => SuggestionItem[],
     searchSource?: string
 ): AutocompleteSource<BaseItem> => ({
     sourceId,
@@ -269,7 +263,7 @@ const createSuggestionsSource = (
     templates: suggestionItemTemplate,
 })
 
-const pageItems = (hits: AutocompletePageHit[]): SuggestionItem[] =>
+const pageItems = (hits: SearchAutocompletePageHit[]): SuggestionItem[] =>
     hits.map((hit) => ({ ...hit, kind: "page" }))
 
 const createFiltersSource = (

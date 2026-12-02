@@ -1,9 +1,13 @@
 import {
     FilterType,
     OwidGdocType,
+    SearchAutocompleteChartHit,
+    SearchAutocompletePageHit,
+    SearchAutocompleteResponse,
     SearchTitleHighlights,
     TagGraphRoot,
 } from "@ourworldindata/types"
+import * as R from "remeda"
 import {
     chartFilters,
     countTurbopuffer,
@@ -454,20 +458,6 @@ const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
     OwidGdocType.FeaturedViz,
 ]
 
-type AutocompleteChartHit = EnrichedSearchChartHit & SearchTitleHighlights
-type AutocompletePageHit = EnrichedSearchPageHit & SearchTitleHighlights
-
-export interface SearchAutocompleteApiResponse {
-    query: string
-    /** The best-matching country profile, the reader's own country first */
-    profiles: AutocompletePageHit[]
-    /** Pages other than profiles and featured viz */
-    pages: AutocompletePageHit[]
-    /** The featured viz pinned for the query, if any */
-    featuredViz: AutocompletePageHit | null
-    charts: AutocompleteChartHit[]
-}
-
 /** The query's words in the row's title, relative to the title */
 function titleHighlights(row: Row): SearchTitleHighlights {
     const [highlight] =
@@ -483,28 +473,32 @@ function titleHighlights(row: Row): SearchTitleHighlights {
     }
 }
 
-const withTitleHighlights = <T>(
+const toAutocompleteChartHits = (
     rows: Row[],
-    hits: T[]
-): (T & SearchTitleHighlights)[] =>
-    hits.map((hit, i) => ({ ...hit, ...titleHighlights(rows[i]) }))
+    baseUrl: string
+): SearchAutocompleteChartHit[] =>
+    toChartHits(rows, baseUrl).map((hit, i) => ({
+        ...hit,
+        ...titleHighlights(rows[i]),
+    }))
 
-/** The first hit of each title, in order */
-function distinctTitles<T extends { title: string }>(hits: T[]): T[] {
-    const seen = new Set<string>()
-    return hits.filter((hit) => {
-        if (seen.has(hit.title)) return false
-        seen.add(hit.title)
-        return true
-    })
-}
+const toAutocompletePageHits = (
+    rows: Row[],
+    baseUrl: string
+): SearchAutocompletePageHit[] =>
+    toPageHits(rows, baseUrl).map((hit, i) => ({
+        ...hit,
+        // The pages index holds gdocs only
+        type: hit.type as OwidGdocType,
+        ...titleHighlights(rows[i]),
+    }))
 
 /** The suggestions that don't depend on the reader */
 async function autocompleteSuggestions(
     request: TurbopufferRequest,
     query: string,
     baseUrl: string
-): Promise<Omit<SearchAutocompleteApiResponse, "query" | "profiles">> {
+): Promise<Omit<SearchAutocompleteResponse, "query" | "profiles">> {
     const pinnedFor = normalizePinnedSearch(query)
     const [charts, pages, featuredViz] = await Promise.all([
         queryTurbopuffer(
@@ -548,12 +542,14 @@ async function autocompleteSuggestions(
             : undefined,
     ])
     return {
-        pages: withTitleHighlights(pages.rows, toPageHits(pages.rows, baseUrl)),
+        pages: toAutocompletePageHits(pages.rows, baseUrl),
         featuredViz: featuredViz
-            ? (toPageHits(featuredViz.rows, baseUrl)[0] ?? null)
+            ? (toAutocompletePageHits(featuredViz.rows, baseUrl)[0] ?? null)
             : null,
-        charts: distinctTitles(
-            withTitleHighlights(charts.rows, toChartHits(charts.rows, baseUrl))
+        // The first hit of each title
+        charts: R.uniqueBy(
+            toAutocompleteChartHits(charts.rows, baseUrl),
+            (hit) => hit.title
         ).slice(0, AUTOCOMPLETE_CHARTS),
     }
 }
@@ -568,7 +564,7 @@ export async function autocompleteTurbopuffer(
     query: string,
     userCountry: string | undefined,
     baseUrl: string
-): Promise<SearchAutocompleteApiResponse> {
+): Promise<SearchAutocompleteResponse> {
     // Matching ignores case and surrounding spaces, so the cache can too
     const normalizedQuery = query.trim().toLowerCase()
     if (!normalizedQuery)
@@ -612,10 +608,7 @@ export async function autocompleteTurbopuffer(
     ])
     return {
         query,
-        profiles: withTitleHighlights(
-            profiles.rows,
-            toPageHits(profiles.rows, baseUrl)
-        ),
+        profiles: toAutocompletePageHits(profiles.rows, baseUrl),
         ...suggestions,
     }
 }
