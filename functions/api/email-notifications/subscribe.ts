@@ -19,6 +19,7 @@ import {
     MailchimpCleanedContactError,
     enableOwidBriefSubscription,
     isMailchimpSubscriber,
+    turnOffCoveredMailchimpRssNewsletters,
 } from "../../_common/mailchimp.js"
 import {
     POSTMARK_REACTIVATION_USER_MESSAGE,
@@ -122,6 +123,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
                 )
             }
             preferences = await resubscribeUser(db, user, data.notifications)
+            await turnOffCoveredMailchimpRssNewsletters(env, email, preferences)
         }
 
         const subscribeEmail = chooseSubscribeEmail({

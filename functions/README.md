@@ -272,6 +272,11 @@ commands; `mailchimp_migration_members` in D1 holds the plan and progress.
 - Addresses without an open in the last year are held back.
 - Run `migrate` right after Mailchimp's daily sends, and move on to the next
   cohort only when `status` and Google Postmaster Tools look healthy.
+- A newsletter subscriber who sets up email notifications themselves (subscribe
+  form or preferences page) before their cohort runs gets the newsletters their
+  notifications cover turned off in Mailchimp right away: data insights or
+  articles on all topics. Their cohort then migrates only what's left on, or
+  skips them as `left-mailchimp` if nothing is.
 
 ### Monitoring
 

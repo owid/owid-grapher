@@ -1,5 +1,7 @@
 import {
     MAILCHIMP_API_SERVER,
+    MAILCHIMP_ARTICLES_INTEREST_ID,
+    MAILCHIMP_DATA_INSIGHTS_INTEREST_ID,
     MAILCHIMP_NEWSLETTER_LIST_ID,
 } from "@ourworldindata/types"
 import pMap from "p-map"
@@ -16,10 +18,6 @@ import {
  * notifications: reads the audience and its activity, and turns the
  * newsletters' interests on and off.
  */
-
-// Interests of the "Newsletter" group that the two RSS campaigns send to.
-const DATA_INSIGHTS_INTEREST_ID = "7f9fa4b5c4"
-const ARTICLES_INTEREST_ID = "800640889b"
 
 // The RSS campaigns themselves, for their send schedule.
 const RSS_CAMPAIGN_IDS = {
@@ -157,8 +155,10 @@ export async function fetchSubscribedMembers(): Promise<MailchimpMember[]> {
             email: member.email_address.trim().toLowerCase(),
             isSubscribed: true,
             dataInsights:
-                member.interests?.[DATA_INSIGHTS_INTEREST_ID] === true,
-            articles: member.interests?.[ARTICLES_INTEREST_ID] === true,
+                member.interests?.[MAILCHIMP_DATA_INSIGHTS_INTEREST_ID] ===
+                true,
+            articles:
+                member.interests?.[MAILCHIMP_ARTICLES_INTEREST_ID] === true,
             hasClicked: (member.stats?.avg_click_rate ?? 0) > 0,
             optedInAt: member.timestamp_opt
                 ? new Date(member.timestamp_opt)
@@ -306,10 +306,10 @@ export async function setNewsletters(
                     email_address: member.email,
                     interests: {
                         ...(member.dataInsights && {
-                            [DATA_INSIGHTS_INTEREST_ID]: enabled,
+                            [MAILCHIMP_DATA_INSIGHTS_INTEREST_ID]: enabled,
                         }),
                         ...(member.articles && {
-                            [ARTICLES_INTEREST_ID]: enabled,
+                            [MAILCHIMP_ARTICLES_INTEREST_ID]: enabled,
                         }),
                     },
                 })),
