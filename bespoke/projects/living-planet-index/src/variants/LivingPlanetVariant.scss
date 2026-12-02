@@ -9,6 +9,16 @@
     height: 700px;
 }
 
+.living-planet-index {
+    .chart-footer .chart-footer__note a {
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}
+
 .living-planet-index.living-planet-index--stacked {
     .chart-header .chart-header__title {
         font-size: 1.125rem;
