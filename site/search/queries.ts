@@ -32,6 +32,7 @@ import {
     formatDisjunctiveFacetFilters,
     createCountryFilter,
     createTopicFilter,
+    serializeSet,
 } from "./searchUtils.js"
 import {
     buildChartsFacetFilters,
@@ -147,8 +148,8 @@ async function searchApi<THit>(
     return { hits: results, nbHits, page, nbPages }
 }
 
-const joinNames = (state: SearchState, type: FilterType): string =>
-    [...getFilterNamesOfType(state.filters, type)].join("~")
+const joinNames = (state: SearchState, type: FilterType): string | undefined =>
+    serializeSet(getFilterNamesOfType(state.filters, type))
 
 /** The search state as /api/search parameters, which are named as in the search page's URL */
 function stateParams(state: SearchState): SearchApiParams {
