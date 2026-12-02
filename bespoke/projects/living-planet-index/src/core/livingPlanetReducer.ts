@@ -104,7 +104,17 @@ export function createLivingPlanetReducer(
             case "setPlaceFilter":
                 return withFilters(
                     { ...state, searchInput: "" },
-                    { ...state.filters, place: action.place }
+                    {
+                        ...state.filters,
+                        place: action.place,
+                        group: hasGroupInPlace(
+                            metadata,
+                            action.place,
+                            state.filters.group
+                        )
+                            ? state.filters.group
+                            : null,
+                    }
                 )
             case "setGroupFilter":
                 return withFilters(state, {
@@ -271,6 +281,21 @@ function isPopulationMuted(
         population,
         metadata.species[population.speciesIndex],
         filters
+    )
+}
+
+function hasGroupInPlace(
+    metadata: LivingPlanetMetadata,
+    place: Place | null,
+    group: Group | null
+): boolean {
+    if (group === null) return true
+    return (
+        selectShownSpeciesIndexes(metadata.populations, metadata.species, {
+            ...NO_FILTERS,
+            place,
+            group,
+        }).size > 0
     )
 }
 

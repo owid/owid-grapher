@@ -33,26 +33,20 @@ describe(createLivingPlanetReducer, () => {
     })
 
     it("sets one filter without touching the others or the sort", () => {
-        const withPlace = livingPlanetReducer(
+        const withPlace = reduce(
             {
                 ...INITIAL_LIVING_PLANET_STATE,
                 filters: { text: "eagle", place: null, group: "Birds" },
                 sort: { column: "name", order: "asc" },
             },
-            {
-                type: "setPlaceFilter",
-                place: { kind: "country", name: "Germany" },
-            }
+            { type: "setPlaceFilter", place: ITALY }
         )
-        expect(withPlace).toEqual({
-            ...INITIAL_LIVING_PLANET_STATE,
-            filters: {
-                text: "eagle",
-                place: { kind: "country", name: "Germany" },
-                group: "Birds",
-            },
-            sort: { column: "name", order: "asc" },
+        expect(withPlace.filters).toEqual({
+            text: "eagle",
+            place: ITALY,
+            group: "Birds",
         })
+        expect(withPlace.sort).toEqual({ column: "name", order: "asc" })
     })
 
     it("removes the text chip or the place chip on its own", () => {
@@ -234,6 +228,20 @@ const ITALY = { kind: "country", name: "Italy" } as const
 const UNITED_STATES = { kind: "country", name: "United States" } as const
 
 const reduce = createLivingPlanetReducer(METADATA)
+
+describe("choosing a place", () => {
+    it("keeps the group when the place has some of it, and clears it when not", () => {
+        const mammals = withFilters({ text: "", place: null, group: "Mammals" })
+        expect(
+            reduce(mammals, { type: "setPlaceFilter", place: ITALY }).filters
+                .group
+        ).toBe("Mammals")
+        expect(
+            reduce(mammals, { type: "setPlaceFilter", place: UNITED_STATES })
+                .filters.group
+        ).toBeNull()
+    })
+})
 
 describe("the open species", () => {
     it("stays open when a filter still shows it and closes when not", () => {

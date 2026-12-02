@@ -165,7 +165,7 @@ describe(buildSuggestions, () => {
         expect(buildSuggestions(index, "ital", inItaly)).toEqual([])
     })
 
-    it("offers places only with populations in the chosen group, ties by those", () => {
+    it("offers places whatever the chosen group, ties by all their populations", () => {
         const index = makeIndex([
             {
                 commonName: "Kea",
@@ -181,10 +181,12 @@ describe(buildSuggestions, () => {
         ])
         const birds: Filters = { ...NO_FILTERS, group: "Birds" }
         expect(describeAll(buildSuggestions(index, "mal", birds))).toEqual([
+            "country Malta",
             "country Malawi",
-            "country Mali",
         ])
-        expect(buildSuggestions(index, "malt", birds)).toEqual([])
+        expect(describeAll(buildSuggestions(index, "malt", birds))).toEqual([
+            "country Malta",
+        ])
     })
 
     it("offers a name that is both a country and a region once, as the region", () => {

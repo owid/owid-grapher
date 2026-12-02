@@ -3,7 +3,6 @@ import { FuzzySearch } from "@ourworldindata/utils"
 import { foldForSearch, type Filters, type Place } from "./filterHelpers.js"
 import { getSpeciesName } from "./populationHelpers.js"
 import type {
-    Group,
     LivingPlanetMetadata,
     Population,
 } from "./livingPlanetDataHelpers.js"
@@ -33,7 +32,6 @@ interface IndexedPlace {
     place: Place
     foldedLabel: string
     populationCount: number
-    populationCountByGroup: Partial<Record<Group, number>>
 }
 
 export interface SuggestionIndex {
@@ -81,13 +79,10 @@ export function buildSuggestionIndex(
                     place: { kind, name },
                     foldedLabel: foldQuery(name),
                     populationCount: 0,
-                    populationCountByGroup: {},
                 }
                 placesByKey.set(key, entry)
             }
             entry.populationCount++
-            entry.populationCountByGroup[population.group] =
-                (entry.populationCountByGroup[population.group] ?? 0) + 1
         }
     }
 
@@ -194,14 +189,9 @@ function buildPlaceSuggestions(
     query: string,
     filters: Filters
 ): Suggestion[] {
-    const getCount = (entry: IndexedPlace): number =>
-        filters.group
-            ? (entry.populationCountByGroup[filters.group] ?? 0)
-            : entry.populationCount
     const matched: { entry: IndexedPlace; match: Match }[] = []
     for (const entry of index.places) {
         if (entry.place.name === filters.place?.name) continue
-        if (getCount(entry) === 0) continue
         const match = rankFoldedMatch(entry.foldedLabel, query)
         if (match && match.tier !== "anywhere") matched.push({ entry, match })
     }
@@ -209,7 +199,7 @@ function buildPlaceSuggestions(
         .sort(
             (a, b) =>
                 TIER_RANKS[a.match.tier] - TIER_RANKS[b.match.tier] ||
-                getCount(b.entry) - getCount(a.entry) ||
+                b.entry.populationCount - a.entry.populationCount ||
                 a.entry.place.name.localeCompare(b.entry.place.name)
         )
         .slice(0, MAX_PLACE_SUGGESTIONS)
