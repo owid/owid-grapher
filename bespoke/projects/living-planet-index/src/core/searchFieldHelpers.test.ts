@@ -16,45 +16,38 @@ const BOTH_CHIPS: Filters = {
 
 describe(selectChips, () => {
     it("orders the chips as they were added, each with its filter", () => {
-        expect(selectChips(BOTH_CHIPS, null, ["place", "text"])).toEqual([
+        expect(selectChips(BOTH_CHIPS, ["place", "text"])).toEqual([
             { kind: "place", place: { kind: "country", name: "Italy" } },
             { kind: "text", text: "eagle" },
         ])
     })
 
-    it("adds a chip naming the open species", () => {
-        expect(selectChips(NO_FILTERS, "Tiger", [])).toEqual([
-            { kind: "species", name: "Tiger" },
-        ])
+    it("adds a chip naming the species filter", () => {
+        expect(
+            selectChips(
+                { ...NO_FILTERS, species: { speciesIndex: 0, name: "Tiger" } },
+                []
+            )
+        ).toEqual([{ kind: "species", name: "Tiger" }])
     })
 
     it("makes the last-added chip the last kind, which Backspace removes", () => {
         const chipOrder = addChipKind(["text", "place"], "text")
-        expect(selectChips(BOTH_CHIPS, null, chipOrder).at(-1)?.kind).toBe(
-            "text"
-        )
+        expect(selectChips(BOTH_CHIPS, chipOrder).at(-1)?.kind).toBe("text")
     })
 
     it("drops kinds that are not in the filters", () => {
-        expect(
-            kindsOf(selectChips(NO_FILTERS, null, ["text", "place"]))
-        ).toEqual([])
+        expect(kindsOf(selectChips(NO_FILTERS, ["text", "place"]))).toEqual([])
         expect(
             kindsOf(
-                selectChips({ ...NO_FILTERS, text: "eagle" }, null, [
-                    "place",
-                    "text",
-                ])
+                selectChips({ ...NO_FILTERS, text: "eagle" }, ["place", "text"])
             )
         ).toEqual(["text"])
     })
 
     it("appends present kinds missing from the order, text before place", () => {
-        expect(kindsOf(selectChips(BOTH_CHIPS, null, []))).toEqual([
-            "text",
-            "place",
-        ])
-        expect(kindsOf(selectChips(BOTH_CHIPS, null, ["place"]))).toEqual([
+        expect(kindsOf(selectChips(BOTH_CHIPS, []))).toEqual(["text", "place"])
+        expect(kindsOf(selectChips(BOTH_CHIPS, ["place"]))).toEqual([
             "place",
             "text",
         ])

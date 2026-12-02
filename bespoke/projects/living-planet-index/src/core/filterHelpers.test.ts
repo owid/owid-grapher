@@ -123,6 +123,20 @@ describe(selectShownPopulationMask, () => {
         expect(getShownIndices({ ...NO_FILTERS, status: "CR" })).toEqual([])
     })
 
+    it("narrows to one species, and to its populations in the place", () => {
+        const whiteTailedEagle = { speciesIndex: 1, name: "White-tailed eagle" }
+        expect(
+            getShownIndices({ ...NO_FILTERS, species: whiteTailedEagle })
+        ).toEqual([1, 2])
+        expect(
+            getShownIndices({
+                ...NO_FILTERS,
+                species: whiteTailedEagle,
+                place: { kind: "region", name: "Africa" },
+            })
+        ).toEqual([2])
+    })
+
     it("narrows 'threatened' to Critically Endangered, Endangered and Vulnerable species", () => {
         expect(
             getShownIndices({ ...NO_FILTERS, status: "threatened" })
@@ -132,6 +146,7 @@ describe(selectShownPopulationMask, () => {
     it("combines text, place and group", () => {
         const filters: Filters = {
             text: "eagle",
+            species: null,
             place: { kind: "region", name: "Europe" },
             group: "Birds",
             status: null,
@@ -193,7 +208,11 @@ describe(describeUnavailableGroup, () => {
         "reads $expected",
         ({ expected, ...filters }) => {
             expect(
-                describeUnavailableGroup("Fishes", { ...filters, status: null })
+                describeUnavailableGroup("Fishes", {
+                    ...filters,
+                    species: null,
+                    status: null,
+                })
             ).toBe(expected)
         }
     )
@@ -202,10 +221,27 @@ describe(describeUnavailableGroup, () => {
         expect(
             describeUnavailableGroup("Fishes", {
                 text: "",
+                species: null,
                 place: { kind: "region", name: "Europe" },
                 status: "CR",
             })
         ).toBe("No Critically Endangered fishes in Europe")
+    })
+
+    it("says which group the chosen species isn't in", () => {
+        const baldEagle = { speciesIndex: 0, name: "Bald eagle" }
+        expect(
+            describeUnavailableGroup("Mammals", {
+                ...NO_FILTERS,
+                species: baldEagle,
+            })
+        ).toBe("Bald eagle isn’t a mammal")
+        expect(
+            describeUnavailableGroup("Amphibians", {
+                ...NO_FILTERS,
+                species: baldEagle,
+            })
+        ).toBe("Bald eagle isn’t an amphibian")
     })
 })
 
@@ -220,6 +256,7 @@ describe(formatHeaderLabel, () => {
         {
             filters: {
                 text: "eagle",
+                species: null,
                 place: { kind: "country", name: "Germany" },
                 group: "Birds",
                 status: null,
@@ -251,11 +288,28 @@ describe(formatHeaderLabel, () => {
         {
             filters: {
                 text: "eagle",
+                species: null,
                 place: { kind: "region", name: "Europe" },
                 group: "Birds",
                 status: "VU",
             },
             expected: "Vulnerable birds matching “eagle” in Europe",
+        },
+        {
+            filters: {
+                ...NO_FILTERS,
+                species: { speciesIndex: 0, name: "Bald eagle" },
+            },
+            expected: "Bald eagle",
+        },
+        {
+            filters: {
+                ...NO_FILTERS,
+                species: { speciesIndex: 1, name: "White-tailed eagle" },
+                place: { kind: "country", name: "Germany" },
+                group: "Birds",
+            },
+            expected: "White-tailed eagle in Germany",
         },
     ] satisfies { filters: Filters; expected: string }[])(
         "reads $expected",
@@ -270,6 +324,7 @@ describe(describeEmptyResult, () => {
         {
             filters: {
                 text: "eagle",
+                species: null,
                 place: { kind: "country", name: "Italy" },
                 group: "Fishes",
                 status: null,
@@ -292,6 +347,7 @@ describe(describeEmptyResult, () => {
         {
             filters: {
                 text: "",
+                species: null,
                 place: { kind: "region", name: "Oceania" },
                 group: "Birds",
                 status: null,

@@ -184,6 +184,8 @@ function countSpeciesPopulations(
         if (isInPlace(population, filters.place))
             counts[population.speciesIndex]++
     }
+    // A count of zero keeps the chosen species out of the suggestions
+    if (filters.species) counts[filters.species.speciesIndex] = 0
     return counts
 }
 

@@ -4,6 +4,7 @@ import {
     normalizeSearchText,
     type Filters,
     type Place,
+    type SpeciesFilter,
     type StatusFilter,
 } from "./filterHelpers.js"
 import {
@@ -12,7 +13,9 @@ import {
     type Group,
     type LivingPlanetMetadata,
     type Population,
+    type Species,
 } from "./livingPlanetDataHelpers.js"
+import { getSpeciesName } from "./populationHelpers.js"
 import type { OpenSpecies } from "./livingPlanetReducer.js"
 import {
     DEFAULT_TABLE_SORT,
@@ -48,12 +51,13 @@ export function parseUrlState(
     const view = parseWorldMapView(query.view)
     const filters: Filters = {
         text: normalizeSearchText(query.q ?? ""),
+        species: parseSpecies(query.species, metadata.species),
         place: parsePlace(query.place, metadata.populations),
         group: parseGroup(query.group),
         status: parseStatus(query.status),
     }
     const sort = parseSort(query.sort, query.order)
-    const openSpecies = parseOpenSpecies(query, metadata)
+    const openSpecies = parseOpenPopulation(query.population, metadata)
     if (view) return { view, filters, sort, openSpecies }
     return { filters, sort, openSpecies }
 }
@@ -74,10 +78,9 @@ export function serializeUrlState(
         sort: sort.column === DEFAULT_TABLE_SORT.column ? null : sort.column,
         order:
             sort.order === getDefaultSortOrder(sort.column) ? null : sort.order,
-        species:
-            openSpecies?.openedBy === "reader" && !openPopulation
-                ? metadata.species[openSpecies.speciesIndex].scientificName
-                : null,
+        species: filters.species
+            ? metadata.species[filters.species.speciesIndex].scientificName
+            : null,
         population: openPopulation ? String(openPopulation.id) : null,
     }
 }
@@ -90,25 +93,31 @@ function findOpenPopulation(
     return metadata.populations[openSpecies.populationIndex]
 }
 
-function parseOpenSpecies(
-    query: UrlQuery,
+function parseOpenPopulation(
+    id: string | null,
     metadata: LivingPlanetMetadata
 ): OpenSpecies | null {
-    const { populations, species } = metadata
-    const populationIndex = findPopulationIndex(query.population, populations)
-    if (populationIndex !== null)
-        return {
-            speciesIndex: populations[populationIndex].speciesIndex,
-            populationIndex,
-            openedBy: "reader",
-        }
-    if (!query.species) return null
-    const scientificName = query.species.toLowerCase()
+    const { populations } = metadata
+    const populationIndex = findPopulationIndex(id, populations)
+    if (populationIndex === null) return null
+    return {
+        speciesIndex: populations[populationIndex].speciesIndex,
+        populationIndex,
+        openedBy: "reader",
+    }
+}
+
+function parseSpecies(
+    scientificName: string | null,
+    species: readonly Species[]
+): SpeciesFilter | null {
+    if (!scientificName) return null
+    const lowercased = scientificName.toLowerCase()
     const speciesIndex = species.findIndex(
-        (candidate) => candidate.scientificName.toLowerCase() === scientificName
+        (candidate) => candidate.scientificName.toLowerCase() === lowercased
     )
     if (speciesIndex === -1) return null
-    return { speciesIndex, populationIndex: null, openedBy: "reader" }
+    return { speciesIndex, name: getSpeciesName(species[speciesIndex]) }
 }
 
 function findPopulationIndex(

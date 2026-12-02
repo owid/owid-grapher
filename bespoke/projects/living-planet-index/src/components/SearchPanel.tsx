@@ -17,14 +17,12 @@ import { getSuggestionOptionId, SuggestionList } from "./SuggestionList.js"
 
 export const SearchPanel = memo(function SearchPanel({
     filters,
-    openSpeciesName,
     input,
     availableGroups,
     suggestionIndex,
     dispatch,
 }: {
     filters: Filters
-    openSpeciesName: string | null
     input: string
     availableGroups: ReadonlySet<Group>
     suggestionIndex: SuggestionIndex
@@ -36,7 +34,7 @@ export const SearchPanel = memo(function SearchPanel({
     )
     const [isListOpen, setIsListOpen] = useState(false)
     const suggestionListId = useId()
-    const chips = selectChips(filters, openSpeciesName, chipOrder)
+    const chips = selectChips(filters, chipOrder)
     const chipKinds = chips.map((chip) => chip.kind)
     const suggestions = useMemo(
         () => buildSuggestions(suggestionIndex, input, filters),

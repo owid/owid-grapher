@@ -155,6 +155,7 @@ describe(buildSuggestions, () => {
         ])
         const filters: Filters = {
             text: "ibex",
+            species: null,
             place: null,
             group: "Mammals",
             status: null,
@@ -261,6 +262,20 @@ describe(buildSuggestions, () => {
         const index = makeIndex([{ commonName: "Kea", populations: [ITALY] }])
         const inItaly = withPlace({ kind: "country", name: "Italy" })
         expect(buildSuggestions(index, "ital", inItaly)).toEqual([])
+    })
+
+    it("never offers the chosen species", () => {
+        const index = makeIndex([
+            { commonName: "Bald eagle", populations: [ITALY] },
+            { commonName: "Golden eagle", populations: [ITALY] },
+        ])
+        const baldEagleChosen = {
+            ...NO_FILTERS,
+            species: { speciesIndex: 0, name: "Bald eagle" },
+        }
+        expect(
+            labelsOf(buildSuggestions(index, "eagle", baldEagleChosen))
+        ).toEqual(["Golden eagle"])
     })
 
     it("offers places whatever the chosen group, ties by all their populations", () => {

@@ -33,28 +33,39 @@ export const THREATENED_CATEGORIES: readonly RedListCategory[] = [
     "VU",
 ]
 
+export interface SpeciesFilter {
+    speciesIndex: number
+    name: string
+}
+
 export interface Filters {
     text: string
+    species: SpeciesFilter | null
     place: Place | null
     group: Group | null
     status: StatusFilter | null
 }
 
-export type ChipKind = "text" | "place" | "status" | "species"
+export type ChipKind = "text" | "species" | "place" | "status"
 
 export const NO_FILTERS: Filters = {
     text: "",
+    species: null,
     place: null,
     group: null,
     status: null,
 }
 
 export function matchesFilters(
-    population: Pick<Population, "group" | "country" | "region">,
+    population: Pick<
+        Population,
+        "speciesIndex" | "group" | "country" | "region"
+    >,
     species: Pick<Species, "commonName" | "scientificName" | "redListStatus">,
     filters: Filters
 ): boolean {
     return (
+        matchesSpecies(population, filters.species) &&
         matchesSpeciesText(species, filters.text) &&
         matchesStatus(species, filters.status) &&
         matchesPlace(population, filters.place) &&
@@ -130,8 +141,13 @@ export function selectAvailableGroups(
 
 export function describeUnavailableGroup(
     group: Group,
-    filters: Pick<Filters, "text" | "place" | "status">
+    filters: Pick<Filters, "text" | "species" | "place" | "status">
 ): string {
+    if (filters.species) {
+        const adjective = GROUP_ADJECTIVES[group]
+        const article = /^[aeiou]/.test(adjective) ? "an" : "a"
+        return `${filters.species.name} isn’t ${article} ${adjective}`
+    }
     let description = `No ${formatGroupWithStatus(group.toLowerCase(), filters.status)}`
     if (filters.text !== "") description += ` match “${filters.text}”`
     if (filters.place)
@@ -140,6 +156,11 @@ export function describeUnavailableGroup(
 }
 
 export function formatHeaderLabel(filters: Filters): string {
+    if (filters.species) {
+        const { name } = filters.species
+        if (!filters.place) return name
+        return `${name} in ${formatPlaceInSentence(filters.place.name, "short")}`
+    }
     let label = filters.status
         ? capitalizeFirst(
               formatGroupWithStatus(
@@ -243,6 +264,7 @@ function createPopulationMatcher(
     const isSpeciesMatchBySpeciesIndex = new Map<number, boolean>()
     return (population) => {
         if (
+            !matchesSpecies(population, filters.species) ||
             !matchesPlace(population, filters.place) ||
             !matchesGroup(population, filters.group)
         )
@@ -273,6 +295,14 @@ function formatGroupWithStatus(
 
 function capitalizeFirst(text: string): string {
     return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function matchesSpecies(
+    population: Pick<Population, "speciesIndex">,
+    species: SpeciesFilter | null
+): boolean {
+    if (!species) return true
+    return population.speciesIndex === species.speciesIndex
 }
 
 function matchesPlace(

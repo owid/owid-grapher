@@ -93,13 +93,22 @@ describe("place and species typed in any case", () => {
         ).toEqual({ kind: "region", name: "Europe" })
     })
 
-    it("opens a species from its scientific name in any case", () => {
+    it("reads the species from its scientific name in any case", () => {
         expect(
             parseUrlState(
                 { ...EMPTY_QUERY, species: "apteryx MANTELLI" },
                 METADATA
-            ).openSpecies?.speciesIndex
-        ).toBe(0)
+            ).filters.species
+        ).toEqual({ speciesIndex: 0, name: "Kiwi" })
+    })
+
+    it("drops an unknown species", () => {
+        expect(
+            parseUrlState(
+                { ...EMPTY_QUERY, species: "Apteryx owenii" },
+                METADATA
+            ).filters.species
+        ).toBeNull()
     })
 })
 
@@ -322,13 +331,12 @@ describe("filters and sort in the URL", () => {
 })
 
 describe("the open species in the URL", () => {
-    it("writes a species the reader opened as its scientific name and reads it back", () => {
+    it("writes the species filter as its scientific name and reads it back", () => {
         const state: UrlState = {
             ...DEFAULT_URL_STATE,
-            openSpecies: {
-                speciesIndex: 0,
-                populationIndex: null,
-                openedBy: "reader",
+            filters: {
+                ...NO_FILTERS,
+                species: { speciesIndex: 0, name: "Kiwi" },
             },
         }
         const query = serializeUrlState(state, METADATA)
@@ -353,37 +361,33 @@ describe("the open species in the URL", () => {
         expect(parseUrlState(query, METADATA)).toEqual(state)
     })
 
-    it("writes nothing for a species the only-species rule opened", () => {
-        const query = serializeUrlState(
-            {
-                ...DEFAULT_URL_STATE,
-                openSpecies: {
-                    speciesIndex: 0,
-                    populationIndex: null,
-                    openedBy: "onlySpecies",
+    it.each(["reader", "onlySpecies"] as const)(
+        "writes nothing for a species row opened by %s",
+        (openedBy) => {
+            const query = serializeUrlState(
+                {
+                    ...DEFAULT_URL_STATE,
+                    openSpecies: {
+                        speciesIndex: 0,
+                        populationIndex: null,
+                        openedBy,
+                    },
                 },
-            },
-            METADATA
-        )
-        expect(query).toMatchObject({ species: null, population: null })
-    })
+                METADATA
+            )
+            expect(query).toMatchObject({ species: null, population: null })
+        }
+    )
 
     it.each([
-        {
-            reason: "an unknown species",
-            species: "Apteryx owenii",
-            population: null,
-        },
-        { reason: "an unknown population", species: null, population: "99" },
+        { reason: "an unknown population", population: "99" },
         {
             reason: "a population id that isn't a whole number",
-            species: null,
             population: "2.5",
         },
-    ])("opens nothing for $reason", ({ species, population }) => {
+    ])("opens nothing for $reason", ({ population }) => {
         expect(
-            parseUrlState({ ...EMPTY_QUERY, species, population }, METADATA)
-                .openSpecies
+            parseUrlState({ ...EMPTY_QUERY, population }, METADATA).openSpecies
         ).toBeNull()
     })
 })

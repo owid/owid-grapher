@@ -1,6 +1,5 @@
 import {
     matchesFilters,
-    matchesSpeciesText,
     matchesStatus,
     NO_FILTERS,
     normalizeSearchText,
@@ -8,9 +7,11 @@ import {
     type ChipKind,
     type Filters,
     type Place,
+    type SpeciesFilter,
     type StatusFilter,
 } from "./filterHelpers.js"
 import type { Group, LivingPlanetMetadata } from "./livingPlanetDataHelpers.js"
+import { getSpeciesName } from "./populationHelpers.js"
 import {
     DEFAULT_TABLE_SORT,
     selectSortColumn,
@@ -77,19 +78,7 @@ export function createLivingPlanetReducer(
         state: LivingPlanetState,
         filters: Filters
     ): LivingPlanetState {
-        if (areFiltersEqual(state.filters, filters)) return state
-        const openSpecies = reconcileOpenSpecies(
-            state.openSpecies,
-            filters,
-            metadata
-        )
-        return {
-            ...state,
-            filters,
-            openSpecies,
-            openSpeciesScrollRequestCount:
-                state.openSpeciesScrollRequestCount + (openSpecies ? 1 : 0),
-        }
+        return applyFilters(state, filters, metadata)
     }
 
     return (state, action) => {
@@ -102,6 +91,7 @@ export function createLivingPlanetReducer(
                     {
                         ...state.filters,
                         text: normalizeSearchText(action.text),
+                        species: null,
                     }
                 )
             case "setPlaceFilter":
@@ -110,6 +100,13 @@ export function createLivingPlanetReducer(
                     {
                         ...state.filters,
                         place: action.place,
+                        species: hasSpeciesInPlace(
+                            metadata,
+                            action.place,
+                            state.filters.species
+                        )
+                            ? state.filters.species
+                            : null,
                         group: hasGroupInPlace(
                             metadata,
                             action.place,
@@ -123,11 +120,30 @@ export function createLivingPlanetReducer(
                 return withFilters(state, {
                     ...state.filters,
                     group: action.group,
+                    species:
+                        action.group === null ||
+                        isSpeciesInGroup(
+                            metadata,
+                            state.filters.species,
+                            action.group
+                        )
+                            ? state.filters.species
+                            : null,
                 })
             case "setStatusFilter":
                 return withFilters(
                     { ...state, searchInput: "" },
-                    { ...state.filters, status: action.status }
+                    {
+                        ...state.filters,
+                        status: action.status,
+                        species: hasSpeciesStatus(
+                            metadata,
+                            state.filters.species,
+                            action.status
+                        )
+                            ? state.filters.species
+                            : null,
+                    }
                 )
             case "selectSortColumn":
                 return {
@@ -135,22 +151,20 @@ export function createLivingPlanetReducer(
                     sort: selectSortColumn(state.sort, action.column),
                 }
             case "removeChip":
-                if (action.kind === "species") return closeSpecies(state)
                 return withFilters(
                     state,
                     removeChipFilter(state.filters, action.kind)
                 )
             case "clearSearchField":
-                return closeSpecies(
-                    withFilters(
-                        { ...state, searchInput: "" },
-                        {
-                            ...state.filters,
-                            text: "",
-                            place: null,
-                            status: null,
-                        }
-                    )
+                return withFilters(
+                    { ...state, searchInput: "" },
+                    {
+                        ...state.filters,
+                        text: "",
+                        species: null,
+                        place: null,
+                        status: null,
+                    }
                 )
             case "openSpecies":
                 return {
@@ -224,6 +238,7 @@ export function isInitialState(state: LivingPlanetState): boolean {
         state.searchInput === "" &&
         state.openSpecies === null &&
         filters.text === NO_FILTERS.text &&
+        filters.species === NO_FILTERS.species &&
         filters.place === NO_FILTERS.place &&
         filters.group === NO_FILTERS.group &&
         filters.status === NO_FILTERS.status &&
@@ -314,6 +329,57 @@ function hasGroupInPlace(
     )
 }
 
+function applyFilters(
+    state: LivingPlanetState,
+    filters: Filters,
+    metadata: LivingPlanetMetadata
+): LivingPlanetState {
+    if (areFiltersEqual(state.filters, filters)) return state
+    const openSpecies = reconcileOpenSpecies(
+        state.openSpecies,
+        filters,
+        metadata
+    )
+    return {
+        ...state,
+        filters,
+        openSpecies,
+        openSpeciesScrollRequestCount:
+            state.openSpeciesScrollRequestCount + (openSpecies ? 1 : 0),
+    }
+}
+
+function hasSpeciesInPlace(
+    metadata: LivingPlanetMetadata,
+    place: Place | null,
+    species: SpeciesFilter | null
+): boolean {
+    if (species === null || place === null) return true
+    return metadata.populations.some(
+        (population) =>
+            population.speciesIndex === species.speciesIndex &&
+            population[place.kind] === place.name
+    )
+}
+
+function isSpeciesInGroup(
+    metadata: LivingPlanetMetadata,
+    species: SpeciesFilter | null,
+    group: Group
+): boolean {
+    if (species === null) return true
+    return metadata.species[species.speciesIndex].group === group
+}
+
+function hasSpeciesStatus(
+    metadata: LivingPlanetMetadata,
+    species: SpeciesFilter | null,
+    status: StatusFilter | null
+): boolean {
+    if (species === null) return true
+    return matchesStatus(metadata.species[species.speciesIndex], status)
+}
+
 function chooseSpeciesSuggestion(
     state: LivingPlanetState,
     speciesIndex: number,
@@ -321,26 +387,19 @@ function chooseSpeciesSuggestion(
 ): LivingPlanetState {
     const { filters } = state
     const chosenSpecies = metadata.species[speciesIndex]
-    return {
-        ...state,
-        searchInput: "",
-        openSpeciesScrollRequestCount: state.openSpeciesScrollRequestCount + 1,
-        filters: {
+    return applyFilters(
+        { ...state, searchInput: "" },
+        {
             ...filters,
-            text: matchesSpeciesText(chosenSpecies, filters.text)
-                ? filters.text
-                : "",
+            text: "",
+            species: { speciesIndex, name: getSpeciesName(chosenSpecies) },
             group: filters.group === chosenSpecies.group ? filters.group : null,
             status: matchesStatus(chosenSpecies, filters.status)
                 ? filters.status
                 : null,
         },
-        openSpecies: {
-            speciesIndex,
-            populationIndex: null,
-            openedBy: "reader",
-        },
-    }
+        metadata
+    )
 }
 
 function reconcileOpenSpecies(
@@ -371,6 +430,7 @@ function reconcileOpenSpecies(
 function areFiltersEqual(a: Filters, b: Filters): boolean {
     return (
         a.text === b.text &&
+        a.species?.speciesIndex === b.species?.speciesIndex &&
         a.group === b.group &&
         a.status === b.status &&
         a.place?.kind === b.place?.kind &&
@@ -378,13 +438,12 @@ function areFiltersEqual(a: Filters, b: Filters): boolean {
     )
 }
 
-function removeChipFilter(
-    filters: Filters,
-    kind: Exclude<ChipKind, "species">
-): Filters {
+function removeChipFilter(filters: Filters, kind: ChipKind): Filters {
     switch (kind) {
         case "text":
             return { ...filters, text: "" }
+        case "species":
+            return { ...filters, species: null }
         case "place":
             return { ...filters, place: null }
         case "status":

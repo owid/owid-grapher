@@ -11,7 +11,6 @@ export type Chip =
 
 export function selectChips(
     filters: Filters,
-    openSpeciesName: string | null,
     chipOrder: readonly ChipKind[]
 ): Chip[] {
     const presentChips: Chip[] = []
@@ -21,8 +20,8 @@ export function selectChips(
         presentChips.push({ kind: "place", place: filters.place })
     if (filters.status)
         presentChips.push({ kind: "status", status: filters.status })
-    if (openSpeciesName !== null)
-        presentChips.push({ kind: "species", name: openSpeciesName })
+    if (filters.species)
+        presentChips.push({ kind: "species", name: filters.species.name })
     const rank = (chip: Chip): number => {
         const index = chipOrder.indexOf(chip.kind)
         return index === -1 ? chipOrder.length : index
