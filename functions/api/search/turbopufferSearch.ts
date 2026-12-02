@@ -5,6 +5,7 @@ import {
     getFilterNamesOfType,
     getPrefixedGdocPath,
     pageFilters,
+    prefixedIndex,
     queryTurbopuffer,
     rankTopicsOfChartHits,
     TOPIC_PAGE_TYPES,
@@ -67,9 +68,11 @@ const MAX_RANKED_RESULTS = 100
 /** How deep browsing without a query can page */
 const MAX_BROWSED_RESULTS = 1000
 
-/** Where to query: the request's region, and the cache */
+/** Where to query: the key, the namespaces, the request's region, and the cache */
 export interface TurbopufferRequest {
     apiKey: string
+    /** Searches each namespace under this prefix (TURBOPUFFER_NAMESPACE_PREFIX) */
+    namespacePrefix: string
     region: TurbopufferRegion
     /** Where the rows of reranked searches are cached (see searchCache.ts) */
     cache: {
@@ -77,6 +80,34 @@ export interface TurbopufferRequest {
         waitUntil: (promise: Promise<unknown>) => void
     }
 }
+
+/** One query of an index's namespace, under the request's prefix and in its region */
+const queryIndex = (
+    request: TurbopufferRequest,
+    index: TurbopufferIndex,
+    params: TurbopufferQuery
+): Promise<TurbopufferResult> =>
+    queryTurbopuffer(
+        request.apiKey,
+        prefixedIndex(index, request.namespacePrefix),
+        params,
+        request.region
+    )
+
+/** How many rows of an index's namespace pass the filters (countTurbopuffer) */
+const countIndex = (
+    request: TurbopufferRequest,
+    index: TurbopufferIndex,
+    filters: Filter[],
+    options: { distinct: boolean }
+): Promise<number> =>
+    countTurbopuffer(
+        request.apiKey,
+        prefixedIndex(index, request.namespacePrefix),
+        filters,
+        request.region,
+        options
+    )
 
 /** The row's public attributes; the namespaces store missing values as "" or [] */
 function pickAttributes(
@@ -130,12 +161,12 @@ async function rankedRows(
     const result = await cachedJson(
         request.cache.origin,
         JSON.stringify({
-            namespace: index.namespace,
+            namespace: prefixedIndex(index, request.namespacePrefix).namespace,
             region: request.region,
             params,
         }),
         ROWS_CACHE_SECONDS,
-        () => queryTurbopuffer(request.apiKey, index, params, request.region),
+        () => queryIndex(request, index, params),
         request.cache.waitUntil
     )
     return { ...result, rows: relevantRows(result.rows) }
@@ -179,15 +210,8 @@ async function searchIndex(
     }
     const limit = Math.min(offset + length, MAX_BROWSED_RESULTS)
     const [result, total] = await Promise.all([
-        queryTurbopuffer(
-            request.apiKey,
-            index,
-            { ...params, limit },
-            request.region
-        ),
-        countTurbopuffer(request.apiKey, index, count.filters, request.region, {
-            distinct: count.distinct,
-        }),
+        queryIndex(request, index, { ...params, limit }),
+        countIndex(request, index, count.filters, { distinct: count.distinct }),
     ])
     return {
         rows: result.rows.slice(offset, offset + length),
@@ -347,19 +371,14 @@ export async function recommendTopicPagesTurbopuffer(
             content: { type: OwidGdocType.TopicPage },
         })
     )
-    const pages = await queryTurbopuffer(
-        request.apiKey,
-        TURBOPUFFER_PAGES_INDEX,
-        {
-            query: "",
-            filters: [
-                ...pageFilters({ pageTypes: TOPIC_PAGE_TYPES }),
-                ["path", "In", paths],
-            ],
-            limit: rankedTopics.length,
-        },
-        request.region
-    )
+    const pages = await queryIndex(request, TURBOPUFFER_PAGES_INDEX, {
+        query: "",
+        filters: [
+            ...pageFilters({ pageTypes: TOPIC_PAGE_TYPES }),
+            ["path", "In", paths],
+        ],
+        limit: rankedTopics.length,
+    })
     const rowBySlug = new Map(pages.rows.map((row) => [row.slug, row]))
     const orderedRows = rankedTopics.flatMap(
         (topic) => rowBySlug.get(topic.slug) ?? []
