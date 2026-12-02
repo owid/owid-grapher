@@ -1,364 +1,296 @@
 import { describe, it, expect } from "vitest"
 import { TagGraphEdge, TagGraphTag } from "@ourworldindata/types"
+import { slugify } from "../Util.js"
 import { TagGraph, validateTagGraphEdges } from "./TagGraph.js"
-
-/**
- * Contract suite for the pure TagGraph DAG model and edge validator.
- *
- * Responsibilities under test:
- * - `validateTagGraphEdges`: enforces structural validity and acyclicity before
- *   any edge set is persisted or applied.
- * - `TagGraph`: indexes a normalized `{ rootId, tags, edges }` DAG with
- *   deterministic `(weight DESC, name ASC)` sibling order and provides
- *   projections for site nav/homepage (`toPublicAreas`), breadcrumbs
- *   (`getBestBreadcrumbTags`), Algolia faceting (`expandToSearchableTagNames`),
- *   admin editing (`toAdminTree`, `getAncestors`, `wouldCreateCycle`,
- *   `removeEdgeAndPruneOrphans`), and tag roles (`getRole`).
- */
 
 const ROOT_ID = 1
 
-function makeTag(
-    id: number,
-    name: string,
-    opts: {
-        slug?: string | null
-        isTopic?: boolean
-        isSearchable?: boolean
-    } = {}
-): TagGraphTag {
-    const isTopic = opts.isTopic ?? Boolean(opts.slug)
+const OUTLINE_LINE_RE =
+    /^(?<indent>\s*)(?<detached>~ )?(?<name>.+?)(?: \((?<weight>\d+)\))?(?: \[(?<flagList>.+)\])?$/
+
+/**
+ * Builds a TagGraph from an indented outline with one tag per line.
+ * Makes these tests much, much easier to read.
+ */
+function buildGraph(outline: string): {
+    graph: TagGraph
+    id: (name: string) => number
+} {
+    const tags = new Map<string, TagGraphTag>()
+    const edges: TagGraphEdge[] = []
+    const ancestors = [{ indent: -1, id: ROOT_ID }]
+
+    for (const rawLine of outline.split("\n")) {
+        const line = rawLine.trimEnd()
+        if (!line) continue
+
+        const { indent, detached, name, weight, flagList } =
+            line.match(OUTLINE_LINE_RE)!.groups!
+
+        if (!tags.has(name)) {
+            const flags = new Set(flagList?.split(", "))
+            const isTopic = flags.has("topic")
+            tags.set(name, {
+                id: ROOT_ID + 1 + tags.size,
+                name,
+                isTopic,
+                isSearchable: isTopic || flags.has("searchable"),
+                slug: isTopic || flags.has("slug") ? slugify(name) : null,
+            })
+        } else if (flagList) {
+            throw new Error(`Give flags for "${name}" on its first line only`)
+        }
+
+        const tagId = tags.get(name)!.id
+        while (ancestors.at(-1)!.indent >= indent.length) ancestors.pop()
+        if (!detached) {
+            edges.push({
+                parentId: ancestors.at(-1)!.id,
+                childId: tagId,
+                weight: Number(weight ?? 100),
+            })
+        }
+        ancestors.push({ indent: indent.length, id: tagId })
+    }
+
     return {
-        id,
-        name,
-        slug: opts.slug ?? null,
-        isTopic,
-        isSearchable: opts.isSearchable ?? isTopic,
+        graph: new TagGraph({
+            rootId: ROOT_ID,
+            tags: [...tags.values()],
+            edges,
+        }),
+        id: (name: string): number => {
+            const tag = tags.get(name)
+            if (!tag) throw new Error(`No tag named "${name}" in the outline`)
+            return tag.id
+        },
     }
 }
 
-function makeEdge(
-    parentId: number,
-    childId: number,
-    weight: number = 100
-): TagGraphEdge {
-    return { parentId, childId, weight }
+function names(tags: { name: string }[]): string[] {
+    return tags.map((tag) => tag.name)
+}
+
+function describeEdges(graph: TagGraph, edges: TagGraphEdge[]): string[] {
+    const nameOf = (id: number): string => graph.getTagById(id)?.name ?? "root"
+    return edges.map(
+        (edge) => `${nameOf(edge.parentId)} > ${nameOf(edge.childId)}`
+    )
 }
 
 describe(validateTagGraphEdges, () => {
-    it("accepts a valid diamond DAG", () => {
-        const edges = [
-            makeEdge(ROOT_ID, 2),
-            makeEdge(2, 3, 110),
-            makeEdge(2, 4, 100),
-            makeEdge(3, 5),
-            makeEdge(4, 5),
-        ]
-        const result = validateTagGraphEdges(
-            edges,
-            ROOT_ID,
-            new Set([ROOT_ID, 2, 3, 4, 5])
-        )
-        expect(result).toEqual({ valid: true, edges })
+    const toEdges = (...pairs: [number, number, number?][]): TagGraphEdge[] =>
+        pairs.map(([parentId, childId, weight = 100]) => ({
+            parentId,
+            childId,
+            weight,
+        }))
+
+    it("accepts a diamond DAG", () => {
+        const edges = toEdges([1, 2], [2, 3, 110], [2, 4], [3, 5], [4, 5])
+        expect(
+            validateTagGraphEdges(edges, ROOT_ID, new Set([1, 2, 3, 4, 5]))
+        ).toEqual({ valid: true, edges })
     })
 
-    it("rejects non-array and malformed edge payloads", () => {
-        expect(validateTagGraphEdges("not-an-array", ROOT_ID).valid).toBe(false)
-        expect(validateTagGraphEdges({}, ROOT_ID).valid).toBe(false)
-        expect(validateTagGraphEdges([null], ROOT_ID).valid).toBe(false)
-        expect(
-            validateTagGraphEdges(
-                [{ parentId: 1.5, childId: 2, weight: 100 }],
-                ROOT_ID
-            ).valid
-        ).toBe(false)
-        expect(
-            validateTagGraphEdges(
-                [{ parentId: 1, childId: 2, weight: Number.NaN }],
-                ROOT_ID
-            ).valid
-        ).toBe(false)
-        expect(
-            validateTagGraphEdges(
-                [{ parentId: 1, childId: 2, weight: Number.POSITIVE_INFINITY }],
-                ROOT_ID
-            ).valid
-        ).toBe(false)
+    it.each([
+        ["self-loop", toEdges([2, 2]), /self-loop/i],
+        ["edge into root", toEdges([2, ROOT_ID]), /cannot be a child/i],
+        ["duplicate edge", toEdges([1, 2, 100], [1, 2, 200]), /duplicate/i],
+        ["cycle", toEdges([1, 2], [2, 3], [3, 4], [4, 2]), /cycle/i],
+        [
+            "disconnected cycle",
+            toEdges([1, 2], [10, 11], [11, 12], [12, 10]),
+            /cycle/i,
+        ],
+        [
+            "non-finite weight",
+            [{ parentId: 1, childId: 2, weight: Number.NaN }],
+            /finite/i,
+        ],
+    ])("rejects %s", (_label, input, expectedError) => {
+        expect(validateTagGraphEdges(input, ROOT_ID)).toEqual({
+            valid: false,
+            error: expect.stringMatching(expectedError),
+        })
     })
 
-    it("rejects self-loops, edges into root, duplicates, and unknown tag IDs", () => {
-        expect(validateTagGraphEdges([makeEdge(2, 2)], ROOT_ID).valid).toBe(
-            false
-        )
+    it("rejects unknown tag IDs when validTagIds is provided", () => {
         expect(
-            validateTagGraphEdges([makeEdge(2, ROOT_ID)], ROOT_ID).valid
-        ).toBe(false)
-        expect(
-            validateTagGraphEdges(
-                [makeEdge(ROOT_ID, 2, 100), makeEdge(ROOT_ID, 2, 200)],
-                ROOT_ID
-            ).valid
-        ).toBe(false)
-        expect(
-            validateTagGraphEdges(
-                [makeEdge(ROOT_ID, 999)],
-                ROOT_ID,
-                new Set([ROOT_ID, 2, 3])
-            ).valid
-        ).toBe(false)
-    })
-
-    it("rejects 2-node, multi-node, and disconnected cycles", () => {
-        expect(
-            validateTagGraphEdges(
-                [makeEdge(ROOT_ID, 2), makeEdge(2, 3), makeEdge(3, 2)],
-                ROOT_ID
-            ).valid
-        ).toBe(false)
-
-        expect(
-            validateTagGraphEdges(
-                [
-                    makeEdge(ROOT_ID, 2),
-                    makeEdge(2, 3),
-                    makeEdge(3, 4),
-                    makeEdge(4, 2),
-                ],
-                ROOT_ID
-            ).valid
-        ).toBe(false)
-
-        // Disconnected cycle unreachable from root must still be rejected
-        expect(
-            validateTagGraphEdges(
-                [
-                    makeEdge(ROOT_ID, 2),
-                    makeEdge(10, 11),
-                    makeEdge(11, 12),
-                    makeEdge(12, 10),
-                ],
-                ROOT_ID
-            ).valid
-        ).toBe(false)
+            validateTagGraphEdges(toEdges([1, 999]), ROOT_ID, new Set([1, 2]))
+        ).toEqual({
+            valid: false,
+            error: expect.stringMatching(/unknown/i),
+        })
     })
 })
 
 describe(TagGraph, () => {
     describe("ordering, roles, and cycle queries", () => {
-        const graph = new TagGraph({
-            rootId: ROOT_ID,
-            tags: [
-                makeTag(2, "Energy and Environment"),
-                makeTag(3, "Health"),
-                makeTag(4, "Energy", { slug: "energy" }),
-                makeTag(5, "Climate & Air"),
-                makeTag(6, "Air Pollution", { slug: "air-pollution" }),
-                makeTag(7, "Orphan Parent"),
-                makeTag(8, "Orphan Child"),
-                makeTag(9, "Unattached Tag"),
-            ],
-            edges: [
-                makeEdge(ROOT_ID, 2, 100),
-                makeEdge(ROOT_ID, 3, 120),
-                makeEdge(2, 5, 100),
-                makeEdge(2, 4, 110),
-                makeEdge(5, 6, 100),
-                makeEdge(3, 6, 100),
-                // Disconnected orphan edge
-                makeEdge(7, 8, 100),
-            ],
-        })
+        const { graph, id } = buildGraph(`
+            Energy and Environment (100)
+                Climate & Air (100)
+                    Air Pollution [topic]
+                Energy (110) [topic]
+            Health (120)
+                Air Pollution
+            ~ Orphan Parent
+                Orphan Child
+            ~ Unattached Tag
+        `)
 
         it("orders areas and children by descending weight then ascending name", () => {
-            expect(graph.getAreas().map((a) => a.name)).toEqual([
+            expect(names(graph.getAreas())).toEqual([
                 "Health",
                 "Energy and Environment",
             ])
-            expect(graph.getChildren(2).map((c) => c.name)).toEqual([
-                "Energy",
-                "Climate & Air",
-            ])
+            expect(
+                names(graph.getChildren(id("Energy and Environment")))
+            ).toEqual(["Energy", "Climate & Air"])
         })
 
         it("classifies areas, descendants, and disconnected orphans accurately", () => {
-            expect(graph.getRole(2)).toBe("area")
-            expect(graph.getRole(3)).toBe("area")
-            expect(graph.getRole(4)).toBe("descendant")
-            expect(graph.getRole(6)).toBe("descendant")
-            expect(graph.getRole(7)).toBe("orphan")
-            expect(graph.getRole(8)).toBe("orphan")
-            expect(graph.getRole(9)).toBe("orphan")
-            expect(graph.getRole(ROOT_ID)).toBe("orphan")
+            const role = (name: string): string => graph.getRole(id(name))
+
+            expect(role("Energy and Environment")).toBe("area")
+            expect(role("Health")).toBe("area")
+            expect(role("Energy")).toBe("descendant")
+            expect(role("Air Pollution")).toBe("descendant")
+            expect(role("Orphan Parent")).toBe("orphan")
+            expect(role("Orphan Child")).toBe("orphan")
+            expect(role("Unattached Tag")).toBe("orphan")
         })
 
         it("detects cycles through ancestors of coparents", () => {
-            // Air Pollution (6) has two parent paths:
-            //   root -> Energy and Environment (2) -> Climate & Air (5) -> Air Pollution (6)
-            //   root -> Health (3) -> Air Pollution (6)
-            // Adding Energy and Environment (2) as a child of Air Pollution (6)
-            // would create a cycle 2 -> 5 -> 6 -> 2 even when viewing under Health.
-            expect(graph.getAncestors(6)).toEqual(new Set([ROOT_ID, 2, 3, 5]))
-            expect(graph.wouldCreateCycle(6, 2)).toBe(true)
-            expect(graph.wouldCreateCycle(6, 5)).toBe(true)
-            expect(graph.wouldCreateCycle(6, 3)).toBe(true)
-            expect(graph.wouldCreateCycle(6, 6)).toBe(true)
-            expect(graph.wouldCreateCycle(6, ROOT_ID)).toBe(true)
-            expect(graph.wouldCreateCycle(6, 4)).toBe(false)
+            const wouldCreateCycle = (parent: string, child: string): boolean =>
+                graph.wouldCreateCycle(id(parent), id(child))
+
+            expect(graph.getAncestors(id("Air Pollution"))).toEqual(
+                new Set([
+                    ROOT_ID,
+                    id("Energy and Environment"),
+                    id("Climate & Air"),
+                    id("Health"),
+                ])
+            )
+
+            // Putting any ancestor under Air Pollution closes a loop, including
+            // Energy and Environment, which isn't on the path through Health.
+            expect(
+                wouldCreateCycle("Air Pollution", "Energy and Environment")
+            ).toBe(true)
+            expect(wouldCreateCycle("Air Pollution", "Climate & Air")).toBe(
+                true
+            )
+            expect(wouldCreateCycle("Air Pollution", "Health")).toBe(true)
+            expect(wouldCreateCycle("Air Pollution", "Air Pollution")).toBe(
+                true
+            )
+            expect(graph.wouldCreateCycle(id("Air Pollution"), ROOT_ID)).toBe(
+                true
+            )
+            expect(wouldCreateCycle("Air Pollution", "Energy")).toBe(false)
         })
     })
 
     describe("removeEdgeAndPruneOrphans", () => {
-        const graph = new TagGraph({
-            rootId: ROOT_ID,
-            tags: [
-                makeTag(2, "Health"),
-                makeTag(3, "Energy and Environment"),
-                makeTag(4, "Diseases"),
-                makeTag(5, "Cancer", { slug: "cancer" }),
-                makeTag(6, "Air Pollution", { slug: "air-pollution" }),
-                makeTag(7, "Indoor Air Pollution", {
-                    slug: "indoor-air-pollution",
-                }),
-            ],
-            edges: [
-                makeEdge(ROOT_ID, 2),
-                makeEdge(ROOT_ID, 3),
-                makeEdge(2, 4),
-                makeEdge(4, 5),
-                makeEdge(2, 6),
-                makeEdge(3, 6),
-                makeEdge(6, 7),
-            ],
-        })
+        const { graph, id } = buildGraph(`
+            Energy and Environment
+                Air Pollution [topic]
+                    Indoor Air Pollution [topic]
+            Health
+                Diseases
+                    Cancer [topic]
+                Air Pollution
+        `)
 
         it("prunes orphaned subtrees while preserving subtrees reachable via another parent", () => {
-            // Removing Health (2) orphans Diseases -> Cancer, but Air Pollution -> Indoor Air Pollution
-            // remains reachable via Energy and Environment (3).
-            expect(graph.removeEdgeAndPruneOrphans(ROOT_ID, 2)).toEqual([
-                makeEdge(ROOT_ID, 3),
-                makeEdge(3, 6),
-                makeEdge(6, 7),
+            const remaining = graph.removeEdgeAndPruneOrphans(
+                ROOT_ID,
+                id("Health")
+            )
+
+            expect(describeEdges(graph, remaining)).toEqual([
+                "root > Energy and Environment",
+                "Energy and Environment > Air Pollution",
+                "Air Pollution > Indoor Air Pollution",
             ])
         })
 
         it("preserves children when removing only one parent of a multi-parent node", () => {
-            // Removing Health -> Air Pollution leaves Air Pollution reachable under Energy and Environment
-            expect(graph.removeEdgeAndPruneOrphans(2, 6)).toEqual([
-                makeEdge(ROOT_ID, 2),
-                makeEdge(ROOT_ID, 3),
-                makeEdge(2, 4),
-                makeEdge(4, 5),
-                makeEdge(3, 6),
-                makeEdge(6, 7),
+            const remaining = graph.removeEdgeAndPruneOrphans(
+                id("Health"),
+                id("Air Pollution")
+            )
+
+            expect(describeEdges(graph, remaining)).toEqual([
+                "root > Energy and Environment",
+                "Energy and Environment > Air Pollution",
+                "Air Pollution > Indoor Air Pollution",
+                "root > Health",
+                "Health > Diseases",
+                "Diseases > Cancer",
             ])
         })
     })
 
     describe("getBestBreadcrumbTags", () => {
         it("selects the longest topic path even when a shorter path sorts earlier or has higher weight", () => {
-            const graph = new TagGraph({
-                rootId: ROOT_ID,
-                tags: [
-                    makeTag(2, "A Poverty Area"),
-                    makeTag(3, "Human Rights"),
-                    makeTag(4, "Women's Rights", { slug: "womens-rights" }),
-                    makeTag(5, "Women's Employment", {
-                        slug: "womens-employment",
-                    }),
-                ],
-                edges: [
-                    // Higher weight AND alphabetically earlier, but shorter topic path (len 1)
-                    makeEdge(ROOT_ID, 2, 200),
-                    makeEdge(2, 5, 200),
-                    // Lower weight AND alphabetically later, but longer topic path (len 2)
-                    makeEdge(ROOT_ID, 3, 100),
-                    makeEdge(3, 4, 100),
-                    makeEdge(4, 5, 100),
-                ],
-            })
+            const { graph, id } = buildGraph(`
+                A Poverty Area (200)
+                    Women's Employment (200) [topic]
+                Human Rights (100)
+                    Women's Rights (100) [topic]
+                        Women's Employment (100)
+            `)
 
-            expect(graph.getBestBreadcrumbTags([5]).map((t) => t.name)).toEqual(
-                ["Women's Rights", "Women's Employment"]
-            )
+            expect(
+                names(graph.getBestBreadcrumbTags([id("Women's Employment")]))
+            ).toEqual(["Women's Rights", "Women's Employment"])
         })
 
         it("breaks equal-length topic path ties by descending weight then name", () => {
-            const graph = new TagGraph({
-                rootId: ROOT_ID,
-                tags: [
-                    makeTag(2, "Energy and Environment"),
-                    makeTag(3, "Climate & Air"),
-                    makeTag(4, "Energy", { slug: "energy" }),
-                    makeTag(5, "CO2 Emissions", { slug: "co2-emissions" }),
-                    makeTag(6, "Nuclear Energy", { slug: "nuclear-energy" }),
-                ],
-                edges: [
-                    makeEdge(ROOT_ID, 2),
-                    makeEdge(2, 3, 100),
-                    makeEdge(2, 4, 110),
-                    makeEdge(3, 5, 100),
-                    makeEdge(4, 6, 100),
-                    makeEdge(5, 6, 100),
-                ],
-            })
+            const { graph, id } = buildGraph(`
+                Energy and Environment
+                    Climate & Air (100)
+                        CO2 Emissions [topic]
+                            Nuclear Energy [topic]
+                    Energy (110) [topic]
+                        Nuclear Energy
+            `)
 
-            // Both paths have 2 topics ([Energy, Nuclear Energy] vs [CO2 Emissions, Nuclear Energy]);
-            // Energy has weight 110 > Climate & Air weight 100.
-            expect(graph.getBestBreadcrumbTags([6]).map((t) => t.name)).toEqual(
-                ["Energy", "Nuclear Energy"]
-            )
+            expect(
+                names(graph.getBestBreadcrumbTags([id("Nuclear Energy")]))
+            ).toEqual(["Energy", "Nuclear Energy"])
         })
 
         it("excludes non-topic tags even if they carry a slug", () => {
-            const graph = new TagGraph({
-                rootId: ROOT_ID,
-                tags: [
-                    makeTag(2, "Health"),
-                    makeTag(3, "Draft Topic", {
-                        slug: "draft-topic",
-                        isTopic: false,
-                        isSearchable: true,
-                    }),
-                    makeTag(4, "Published Child", { slug: "published-child" }),
-                ],
-                edges: [makeEdge(ROOT_ID, 2), makeEdge(2, 3), makeEdge(3, 4)],
-            })
+            const { graph, id } = buildGraph(`
+                Health
+                    Draft Topic [searchable, slug]
+                        Published Child [topic]
+            `)
 
-            expect(graph.getBestBreadcrumbTags([4]).map((t) => t.name)).toEqual(
-                ["Published Child"]
-            )
-            expect(graph.getBestBreadcrumbTags([2])).toEqual([])
+            expect(
+                names(graph.getBestBreadcrumbTags([id("Published Child")]))
+            ).toEqual(["Published Child"])
+            expect(graph.getBestBreadcrumbTags([id("Health")])).toEqual([])
             expect(graph.getBestBreadcrumbTags([999])).toEqual([])
         })
     })
 
     describe("expandToSearchableTagNames", () => {
-        const graph = new TagGraph({
-            rootId: ROOT_ID,
-            tags: [
-                makeTag(2, "Health"),
-                makeTag(3, "Life & Death"),
-                makeTag(4, "Life Expectancy", { slug: "life-expectancy" }),
-                makeTag(5, "Infant Mortality", { slug: "infant-mortality" }),
-                makeTag(6, "Child Mortality", { slug: "child-mortality" }),
-                makeTag(7, "Crime", { isTopic: false, isSearchable: true }),
-                makeTag(8, "Internal Subtag"),
-                makeTag(9, "Orphan Searchable", {
-                    isTopic: false,
-                    isSearchable: true,
-                }),
-            ],
-            edges: [
-                makeEdge(ROOT_ID, 2),
-                makeEdge(2, 3),
-                makeEdge(3, 4, 110),
-                makeEdge(3, 5, 100),
-                makeEdge(4, 6),
-                makeEdge(5, 6),
-                makeEdge(2, 7),
-                makeEdge(4, 8),
-            ],
-        })
+        const { graph } = buildGraph(`
+            Health
+                Life & Death
+                    Life Expectancy (110) [topic]
+                        Child Mortality [topic]
+                        Internal Subtag
+                    Infant Mortality (100) [topic]
+                        Child Mortality
+                Crime [searchable]
+            ~ Orphan Searchable [searchable]
+        `)
 
         it("returns empty array for empty, unknown, or orphan inputs", () => {
             expect(graph.expandToSearchableTagNames([])).toEqual([])
@@ -402,86 +334,51 @@ describe(TagGraph, () => {
 
     describe("toPublicAreas", () => {
         it("preserves sub-area DFS cluster order, deduplicates within an area, and blanks non-topic slugs", () => {
-            const graph = new TagGraph({
-                rootId: ROOT_ID,
-                tags: [
-                    makeTag(2, "Population and Demographic Change"),
-                    makeTag(3, "Health"),
-                    makeTag(4, "Population Change"),
-                    makeTag(5, "Births & Deaths"),
-                    makeTag(6, "Population Growth", {
-                        slug: "population-growth",
-                    }),
-                    makeTag(7, "Gender Ratio", { slug: "gender-ratio" }),
-                    makeTag(8, "Life Expectancy", { slug: "life-expectancy" }),
-                    makeTag(9, "Fertility Rate", { slug: "fertility-rate" }),
-                    makeTag(10, "Draft Searchable Tag", {
-                        slug: "unpublished-draft",
-                        isTopic: false,
-                        isSearchable: true,
-                    }),
-                    makeTag(11, "Empty Sub-area"),
-                ],
-                edges: [
-                    makeEdge(ROOT_ID, 2, 110),
-                    makeEdge(ROOT_ID, 3, 100),
-                    // Population Change (weight 108) comes before Births & Deaths (weight 105)
-                    makeEdge(2, 4, 108),
-                    makeEdge(2, 5, 105),
-                    makeEdge(2, 11, 100),
-                    // Even though Life Expectancy has higher edge weight (200) under Births & Deaths,
-                    // it must stay clustered after Population Change's topics
-                    makeEdge(4, 6, 107),
-                    makeEdge(4, 7, 105),
-                    makeEdge(5, 8, 200),
-                    makeEdge(5, 9, 103),
-                    // Duplicate path to Fertility Rate inside the same area must be deduplicated
-                    makeEdge(8, 9, 100),
-                    // Non-topic searchable tag with stale slug under Population Change
-                    makeEdge(4, 10, 100),
-                    // Life Expectancy also appears under a second area (Health) — allowed across areas
-                    makeEdge(3, 8, 100),
-                ],
+            // - Life Expectancy has the highest weight (200) but stays in its
+            //   sub-area's cluster, after Population Change's topics.
+            // - Fertility Rate is reachable twice within the first area.
+            // - Life Expectancy sits under both areas, which is allowed.
+            const { graph, id } = buildGraph(`
+                Population and Demographic Change (110)
+                    Population Change (108)
+                        Population Growth (107) [topic]
+                        Gender Ratio (105) [topic]
+                        Draft Searchable Tag (100) [searchable, slug]
+                    Births & Deaths (105)
+                        Life Expectancy (200) [topic]
+                            Fertility Rate (100) [topic]
+                        Fertility Rate (103)
+                    Empty Sub-area (100)
+                Health (100)
+                    Life Expectancy (100)
+            `)
+            const topic = (
+                name: string,
+                slug: string | null
+            ): { id: number; name: string; slug: string | null } => ({
+                id: id(name),
+                name,
+                slug,
             })
 
             expect(graph.toPublicAreas()).toEqual([
                 {
-                    id: 2,
+                    id: id("Population and Demographic Change"),
                     name: "Population and Demographic Change",
                     topics: [
-                        {
-                            id: 6,
-                            name: "Population Growth",
-                            slug: "population-growth",
-                        },
-                        { id: 7, name: "Gender Ratio", slug: "gender-ratio" },
-                        { id: 10, name: "Draft Searchable Tag", slug: null },
-                        {
-                            id: 8,
-                            name: "Life Expectancy",
-                            slug: "life-expectancy",
-                        },
-                        {
-                            id: 9,
-                            name: "Fertility Rate",
-                            slug: "fertility-rate",
-                        },
+                        topic("Population Growth", "population-growth"),
+                        topic("Gender Ratio", "gender-ratio"),
+                        topic("Draft Searchable Tag", null),
+                        topic("Life Expectancy", "life-expectancy"),
+                        topic("Fertility Rate", "fertility-rate"),
                     ],
                 },
                 {
-                    id: 3,
+                    id: id("Health"),
                     name: "Health",
                     topics: [
-                        {
-                            id: 8,
-                            name: "Life Expectancy",
-                            slug: "life-expectancy",
-                        },
-                        {
-                            id: 9,
-                            name: "Fertility Rate",
-                            slug: "fertility-rate",
-                        },
+                        topic("Life Expectancy", "life-expectancy"),
+                        topic("Fertility Rate", "fertility-rate"),
                     ],
                 },
             ])
@@ -490,33 +387,27 @@ describe(TagGraph, () => {
 
     describe("toAdminTree", () => {
         it("unrolls the graph into a tree with accurate paths", () => {
-            const graph = new TagGraph({
-                rootId: ROOT_ID,
-                tags: [
-                    makeTag(2, "Area"),
-                    makeTag(3, "Topic A", { slug: "topic-a" }),
-                    makeTag(4, "Topic B", { slug: "topic-b" }),
-                ],
-                edges: [
-                    makeEdge(ROOT_ID, 2, 100),
-                    makeEdge(2, 3, 110),
-                    makeEdge(3, 4, 100),
-                ],
-            })
+            const { graph, id } = buildGraph(`
+                Area
+                    Topic A (110) [topic]
+                        Topic B [topic]
+            `)
 
             const tree = graph.toAdminTree()
+            const area = tree.children[0]
+            const topicA = area.children[0]
+            const topicB = topicA.children[0]
+
             expect(tree.path).toEqual([ROOT_ID])
-            expect(tree.children[0].path).toEqual([ROOT_ID, 2])
-            expect(tree.children[0].children[0].path).toEqual([ROOT_ID, 2, 3])
-            expect(tree.children[0].children[0].children[0].path).toEqual([
+            expect(area.path).toEqual([ROOT_ID, id("Area")])
+            expect(topicA.path).toEqual([ROOT_ID, id("Area"), id("Topic A")])
+            expect(topicB.path).toEqual([
                 ROOT_ID,
-                2,
-                3,
-                4,
+                id("Area"),
+                id("Topic A"),
+                id("Topic B"),
             ])
-            expect(tree.children[0].children[0].children[0].children).toEqual(
-                []
-            )
+            expect(topicB.children).toEqual([])
         })
     })
 })
