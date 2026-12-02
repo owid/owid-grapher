@@ -631,6 +631,9 @@ function layoutModelLabels({
     })
 }
 
+const ARROW_OFFSET_X = 5
+const ARROW_INSET_Y = 3
+
 interface ThousandfoldArrowLayout {
     x: number
     bulge: number
@@ -672,17 +675,19 @@ function layoutThousandfoldArrows({
     const pairs = (preferred.length === 2 ? preferred : steps).slice(0, 2)
     if (pairs.length === 0) return undefined
 
-    // Both arrows start under the leftmost of the labels they connect
-    const x = Math.min(
-        ...pairs.flatMap(([low, high]) => [
-            labelLeft(10 ** low),
-            labelLeft(10 ** high),
-        ])
-    )
+    // Both arrows start a little right of the leftmost of the labels they
+    // connect, and stay a few pixels clear of the labels at either end
+    const x =
+        Math.min(
+            ...pairs.flatMap(([low, high]) => [
+                labelLeft(10 ** low),
+                labelLeft(10 ** high),
+            ])
+        ) + ARROW_OFFSET_X
     const bulge = isNarrow ? 10 : 14
     const labels = pairs.map(([low, high]) => {
-        const y1 = yScale(10 ** low) - labelHalfHeight
-        const y2 = yScale(10 ** high) + labelHalfHeight
+        const y1 = yScale(10 ** low) - labelHalfHeight - ARROW_INSET_Y
+        const y2 = yScale(10 ** high) + labelHalfHeight + ARROW_INSET_Y
         const midY = (y1 + y2) / 2
         const factor = formatFlopInWords(10 ** (high - low), {
             significantDigits: 1,

@@ -59,6 +59,21 @@ describe(parseFeed, () => {
         )
     })
 
+    it("skips Epoch's record rows, which repeat a record-holding model", () => {
+        const { models } = parseFeed({
+            ...feed,
+            models: {
+                model: ["Model A", "Maximum compute"],
+                date: ["2024-07-02", "2024-07-02"],
+                trainingComputeFlop: [2e24, 2e24],
+                reporting: [null, null],
+                developer: [null, null],
+                confidence: [null, null],
+            },
+        })
+        expect(models.map((m) => m.model)).toEqual(["Model A"])
+    })
+
     it("reads the provenance next to the models", () => {
         expect(parseFeed(feed).metadata).toMatchObject({
             title: "Computation used to train notable AI models",

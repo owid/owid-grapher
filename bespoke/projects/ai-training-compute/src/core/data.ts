@@ -32,6 +32,17 @@ export interface ChartData {
     metadata?: BespokeMetadata
 }
 
+/**
+ * Entities in Epoch's data that track the running record rather than a
+ * model: each row repeats the record-holding model's value and date, so
+ * keeping them would draw that model twice under the wrong name.
+ */
+const RECORD_ENTITIES = new Set([
+    "Maximum compute",
+    "Maximum data",
+    "Maximum parameters",
+])
+
 export function parseFeed(feed: RawFeed): ChartData {
     const {
         model,
@@ -44,6 +55,7 @@ export function parseFeed(feed: RawFeed): ChartData {
     const models = model.flatMap((name, i): AiModel[] => {
         const value = trainingComputeFlop[i]
         const published = new Date(`${date[i]}T00:00:00Z`)
+        if (RECORD_ENTITIES.has(name)) return []
         if (!(value > 0) || Number.isNaN(published.getTime())) return []
         return [
             {
