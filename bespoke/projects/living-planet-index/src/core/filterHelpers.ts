@@ -126,6 +126,7 @@ export function selectAvailableGroups(
 ): ReadonlySet<Group> {
     const isShownInAnyGroup = createPopulationMatcher(species, {
         ...filters,
+        species: null,
         group: null,
     })
     const availableGroups = new Set<Group>(filters.group ? [filters.group] : [])
@@ -141,13 +142,8 @@ export function selectAvailableGroups(
 
 export function describeUnavailableGroup(
     group: Group,
-    filters: Pick<Filters, "text" | "species" | "place" | "status">
+    filters: Pick<Filters, "text" | "place" | "status">
 ): string {
-    if (filters.species) {
-        const adjective = GROUP_ADJECTIVES[group]
-        const article = /^[aeiou]/.test(adjective) ? "an" : "a"
-        return `${filters.species.name} isn’t ${article} ${adjective}`
-    }
     let description = `No ${formatGroupWithStatus(group.toLowerCase(), filters.status)}`
     if (filters.text !== "") description += ` match “${filters.text}”`
     if (filters.place)

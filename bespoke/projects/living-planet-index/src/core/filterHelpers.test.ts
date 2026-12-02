@@ -171,6 +171,16 @@ describe(selectAvailableGroups, () => {
         ).toEqual(["Birds"])
     })
 
+    it("judges the groups without the chosen species", () => {
+        expect(
+            getAvailableGroups({
+                ...NO_FILTERS,
+                species: { speciesIndex: 1, name: "White-tailed eagle" },
+                place: { kind: "region", name: "Europe" },
+            })
+        ).toEqual(["Mammals", "Birds"])
+    })
+
     it("always offers the chosen group, and judges the others without it", () => {
         expect(
             getAvailableGroups({
@@ -208,11 +218,7 @@ describe(describeUnavailableGroup, () => {
         "reads $expected",
         ({ expected, ...filters }) => {
             expect(
-                describeUnavailableGroup("Fishes", {
-                    ...filters,
-                    species: null,
-                    status: null,
-                })
+                describeUnavailableGroup("Fishes", { ...filters, status: null })
             ).toBe(expected)
         }
     )
@@ -221,27 +227,10 @@ describe(describeUnavailableGroup, () => {
         expect(
             describeUnavailableGroup("Fishes", {
                 text: "",
-                species: null,
                 place: { kind: "region", name: "Europe" },
                 status: "CR",
             })
         ).toBe("No Critically Endangered fishes in Europe")
-    })
-
-    it("says which group the chosen species isn't in", () => {
-        const baldEagle = { speciesIndex: 0, name: "Bald eagle" }
-        expect(
-            describeUnavailableGroup("Mammals", {
-                ...NO_FILTERS,
-                species: baldEagle,
-            })
-        ).toBe("Bald eagle isn’t a mammal")
-        expect(
-            describeUnavailableGroup("Amphibians", {
-                ...NO_FILTERS,
-                species: baldEagle,
-            })
-        ).toBe("Bald eagle isn’t an amphibian")
     })
 })
 
