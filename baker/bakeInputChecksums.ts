@@ -8,15 +8,18 @@ import { PageInputChecksums } from "./bakeState.js"
 // Input checksums of what each kind of page reads from the database when it
 // is rendered. They cover the inputs that change between two full bakes: a
 // page's own config or content, the metadata of the indicators it shows, the
-// data values its data callouts quote, the charts it lists ("related charts",
-// the all-charts block) and what it links to or embeds. Inputs that aren't
-// covered are refreshed by the next full bake. They change rarely: a data
-// page's "related research" (ordered by pageviews) and primary topic, what the
-// data page redesign experiment adds (related charts by coview, dataset
-// owners), the authors of an article, the tag hierarchy, replaced images
-// behind featured images and static visualizations, donors, and the archive.
-// One input no page in these steps reads today, and that would need covering
-// once one does: the legacy WordPress blocks some explorers embed (frozen).
+// data values its data callouts quote, the charts a chart page lists ("related
+// charts") and what a page links to or embeds. Inputs that aren't covered are
+// refreshed by the next full bake. Most change rarely: a data page's "related
+// research" (ordered by pageviews) and primary topic, what the data page
+// redesign experiment adds (related charts by coview, dataset owners), the
+// authors of an article, the tag hierarchy and tag names, replaced images
+// behind featured images and static visualizations, the multi-dim behind an
+// /explorers/ link that redirects to one, donors, and the archive. One comes
+// from Algolia rather than the database, so it changes with the search index:
+// the results baked into a gdoc's all-charts block. One input no page in these
+// steps reads today, and that would need covering once one does: the legacy
+// WordPress blocks some explorers embed (frozen).
 
 const checksum = (parts: unknown[]): string => hashMd5(JSON.stringify(parts))
 
@@ -530,13 +533,12 @@ export const getCountryProfileInputChecksums = async (
  * data callouts quote, the version of everything it links to or embeds: other
  * gdocs (their title, excerpt and thumbnail appear in link previews, and for
  * a profile, the entities it has a page for), charts, multi-dims, explorers,
- * narrative charts and static visualizations; for gdocs with an all-charts
- * block, the charts tagged with the gdoc's tags; and for announcements, the
+ * narrative charts and static visualizations; and for announcements, the
  * other announcements (their carousel).
  */
 const getGdocInputChecksums = async (
     knex: db.KnexReadonlyTransaction,
-    { chartListings, calloutDataVersions }: ChecksumInputs,
+    { calloutDataVersions }: ChecksumInputs,
     gdocTypes: OwidGdocType[]
 ): Promise<{ id: string; slug: string; checksum: Version }[]> => {
     // Same selection as getPublishedGdocsWithTags. contentMd5 catches a
@@ -597,58 +599,40 @@ const getGdocInputChecksums = async (
             ORDER BY sourceId, linkType, target`
     )
     const linkTargetVersions = await getGdocLinkTargetVersions(knex)
-    const gdocIdsWithAllChartsBlock = new Set(
-        (
-            await db.knexRaw<{ gdocId: string }>(
-                knex,
-                `-- sql
-                    SELECT DISTINCT gdocId
-                    FROM posts_gdocs_components
-                    WHERE config ->> "$.type" = "all-charts"`
-            )
-        ).map((row) => row.gdocId)
-    )
 
     const tagsByGdocId = _.groupBy(tags, (tag) => tag.gdocId)
     const imagesByGdocId = _.groupBy(images, (image) => image.gdocId)
     const linksByGdocId = _.groupBy(links, (link) => link.sourceId)
-    const listingsByTagId = _.groupBy(chartListings, (l) => l.tagId)
 
-    return gdocs.map((gdoc) => {
-        const tagIds = (tagsByGdocId[gdoc.id] ?? []).map((t) => t.tagId)
-        return {
-            id: gdoc.id,
-            slug: gdoc.slug,
-            checksum: checksum([
-                gdoc.id,
-                gdoc.updatedAt,
-                gdoc.contentMd5,
-                gdoc.publishedAt,
-                gdoc.type === OwidGdocType.Announcement
-                    ? announcementsVersion
-                    : null,
-                tagIds,
-                (imagesByGdocId[gdoc.id] ?? []).map((image) => [
-                    image.imageId,
-                    image.updatedAt,
-                ]),
-                calloutDataVersions.get(gdoc.id) ?? null,
-                (linksByGdocId[gdoc.id] ?? []).map((link) => [
-                    link.linkType,
-                    link.target,
-                    linkTargetVersions[link.linkType]?.get(link.target),
-                    // Which entities a linked profile has a page for depends
-                    // on the data its callouts quote
-                    link.linkType === "gdoc"
-                        ? (calloutDataVersions.get(link.target) ?? null)
-                        : null,
-                ]),
-                gdocIdsWithAllChartsBlock.has(gdoc.id)
-                    ? tagIds.map((tagId) => listingsByTagId[tagId] ?? [])
+    return gdocs.map((gdoc) => ({
+        id: gdoc.id,
+        slug: gdoc.slug,
+        checksum: checksum([
+            gdoc.id,
+            gdoc.updatedAt,
+            gdoc.contentMd5,
+            gdoc.publishedAt,
+            gdoc.type === OwidGdocType.Announcement
+                ? announcementsVersion
+                : null,
+            (tagsByGdocId[gdoc.id] ?? []).map((t) => t.tagId),
+            (imagesByGdocId[gdoc.id] ?? []).map((image) => [
+                image.imageId,
+                image.updatedAt,
+            ]),
+            calloutDataVersions.get(gdoc.id) ?? null,
+            (linksByGdocId[gdoc.id] ?? []).map((link) => [
+                link.linkType,
+                link.target,
+                linkTargetVersions[link.linkType]?.get(link.target),
+                // Which entities a linked profile has a page for depends
+                // on the data its callouts quote
+                link.linkType === "gdoc"
+                    ? (calloutDataVersions.get(link.target) ?? null)
                     : null,
             ]),
-        }
-    })
+        ]),
+    }))
 }
 
 /** By link type, the version of each link target, keyed as links name it */

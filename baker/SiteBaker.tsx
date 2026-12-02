@@ -254,7 +254,7 @@ export class SiteBaker {
             inputs: ChecksumInputs
         ) => Promise<PageInputChecksums>,
         bakePages: (keysToBake: Set<string> | undefined) => Promise<void>
-    ) {
+    ): Promise<void> {
         const checksums = await traceJob(`input-checksum-${step}`, async () =>
             getInputChecksums(await this.getChecksumInputs(knex))
         )
@@ -314,7 +314,7 @@ export class SiteBaker {
     private async bakeCountryProfilePages(
         knex: db.KnexReadonlyTransaction,
         profileIdsToBake: Set<string> | undefined
-    ) {
+    ): Promise<void> {
         const { profileTemplates } = await traceJob(
             "load-country-profiles",
             async () => {
