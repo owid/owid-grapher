@@ -2,6 +2,7 @@ import { useMemo } from "react"
 import cx from "clsx"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { NuqsAdapter } from "nuqs/adapters/react"
+import { LicenseOption } from "@ourworldindata/utils"
 
 import { Frame } from "../../../../components/Frame/Frame.js"
 import { BespokeMetadataProvider } from "../../../../components/MetadataModal/BespokeMetadataContext.js"
@@ -125,7 +126,10 @@ function CaptionedLivingPlanetVariant({
                     hasLoadError={hasLoadError}
                     isStacked={isStacked}
                 />
-                <ChartFooter note={<FooterNote />} />
+                <ChartFooter
+                    note={<FooterNote />}
+                    license={LicenseOption["cc-by-nc-sa"]}
+                />
             </Frame>
         </BespokeMetadataProvider>
     )
