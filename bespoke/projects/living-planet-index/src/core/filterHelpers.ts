@@ -46,9 +46,8 @@ export function selectShownPopulationMask(
     species: readonly Species[],
     filters: Filters
 ): boolean[] {
-    return populations.map((population) =>
-        matchesFilters(population, species[population.speciesIndex], filters)
-    )
+    const isShown = createPopulationMatcher(species, filters)
+    return populations.map(isShown)
 }
 
 export function selectShownSpeciesIndexes(
@@ -56,16 +55,11 @@ export function selectShownSpeciesIndexes(
     species: readonly Species[],
     filters: Filters
 ): Set<number> {
+    const isShown = createPopulationMatcher(species, filters)
     const shownSpeciesIndexes = new Set<number>()
     for (const population of populations) {
         if (shownSpeciesIndexes.has(population.speciesIndex)) continue
-        if (
-            matchesFilters(
-                population,
-                species[population.speciesIndex],
-                filters
-            )
-        )
+        if (isShown(population))
             shownSpeciesIndexes.add(population.speciesIndex)
     }
     return shownSpeciesIndexes
@@ -76,17 +70,14 @@ export function selectAvailableGroups(
     species: readonly Species[],
     filters: Filters
 ): ReadonlySet<Group> {
-    const ungroupedFilters = { ...filters, group: null }
+    const isShownInAnyGroup = createPopulationMatcher(species, {
+        ...filters,
+        group: null,
+    })
     const availableGroups = new Set<Group>(filters.group ? [filters.group] : [])
     for (const population of populations) {
         if (availableGroups.has(population.group)) continue
-        if (
-            matchesFilters(
-                population,
-                species[population.speciesIndex],
-                ungroupedFilters
-            )
-        ) {
+        if (isShownInAnyGroup(population)) {
             availableGroups.add(population.group)
             if (availableGroups.size === GROUPS.length) break
         }
@@ -140,18 +131,48 @@ export function matchesSpeciesText(
     species: Pick<Species, "commonName" | "scientificName">,
     text: string
 ): boolean {
-    const words = foldForSearch(text)
+    return matchesSpeciesWords(species, splitSearchWords(text))
+}
+
+function splitSearchWords(text: string): string[] {
+    return foldForSearch(text)
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean)
+}
+
+function matchesSpeciesWords(
+    species: Pick<Species, "commonName" | "scientificName">,
+    words: readonly string[]
+): boolean {
     if (words.length === 0) return true
-    const name = foldForSearch(getSpeciesName(species))
-    const nameWithSpaces = name.replace(/[^\p{L}\p{N}]+/gu, " ")
-    const nameWithoutPunctuation = name.replace(/[^\p{L}\p{N}\s]+/gu, "")
+    const { nameWithSpaces, nameWithoutPunctuation } =
+        getSearchableName(species)
     return words.every(
         (word) =>
             nameWithSpaces.includes(word) ||
             nameWithoutPunctuation.includes(word)
     )
+}
+
+interface SearchableName {
+    nameWithSpaces: string
+    nameWithoutPunctuation: string
+}
+
+const SEARCHABLE_NAME_BY_SPECIES = new WeakMap<object, SearchableName>()
+
+function getSearchableName(
+    species: Pick<Species, "commonName" | "scientificName">
+): SearchableName {
+    const cached = SEARCHABLE_NAME_BY_SPECIES.get(species)
+    if (cached) return cached
+    const name = foldForSearch(getSpeciesName(species))
+    const searchableName = {
+        nameWithSpaces: name.replace(/[^\p{L}\p{N}]+/gu, " "),
+        nameWithoutPunctuation: name.replace(/[^\p{L}\p{N}\s]+/gu, ""),
+    }
+    SEARCHABLE_NAME_BY_SPECIES.set(species, searchableName)
+    return searchableName
 }
 
 /** Lowercased, without accents, with curly apostrophes made straight */
@@ -161,6 +182,28 @@ export function foldForSearch(text: string): string {
         .replace(/\p{M}/gu, "")
         .replace(/[‘’]/g, "'")
         .toLowerCase()
+}
+
+function createPopulationMatcher(
+    species: readonly Species[],
+    filters: Filters
+): (population: Population) => boolean {
+    const words = splitSearchWords(filters.text)
+    const isTextMatchBySpeciesIndex = new Map<number, boolean>()
+    return (population) => {
+        if (
+            !matchesPlace(population, filters.place) ||
+            !matchesGroup(population, filters.group)
+        )
+            return false
+        const { speciesIndex } = population
+        let isTextMatch = isTextMatchBySpeciesIndex.get(speciesIndex)
+        if (isTextMatch === undefined) {
+            isTextMatch = matchesSpeciesWords(species[speciesIndex], words)
+            isTextMatchBySpeciesIndex.set(speciesIndex, isTextMatch)
+        }
+        return isTextMatch
+    }
 }
 
 function matchesPlace(
