@@ -37,11 +37,21 @@
 }
 
 .ai-training-compute__chart-area {
+    position: relative;
     height: 600px;
 
     @include sm-only {
         height: 480px;
     }
+}
+
+// The scale switch on the y-axis title's line, centered on its text
+.ai-training-compute__inline-y-scale {
+    position: absolute;
+    top: 7px;
+    right: 0;
+    z-index: 1;
+    transform: translateY(-50%);
 }
 
 .compute-chart {

@@ -29,6 +29,7 @@ import {
     AiModel,
     COLOR_BY_OPTIONS,
     ColorBy,
+    NARROW_BREAKPOINT,
     Y_SCALE_TYPES,
 } from "../core/constants.js"
 import { COLOR_SCHEMES } from "../core/colorSchemes.js"
@@ -142,7 +143,18 @@ function CaptionedScatterVariant({
             ? getChartHeight(chartAreaWidth, config.aspectRatio)
             : undefined
 
-    const showControls = !config.hideColorBy || !config.hideYScaleToggle
+    // Without the dropdown, the scale switch moves up onto the axis title's
+    // line instead of taking a row of its own, where there's room for both
+    const isYScaleSwitchInline =
+        config.hideColorBy &&
+        !config.hideYScaleToggle &&
+        chartAreaWidth >= NARROW_BREAKPOINT
+    const showControls =
+        (!config.hideColorBy || !config.hideYScaleToggle) &&
+        !isYScaleSwitchInline
+    const yScaleSwitch = (
+        <YScaleSwitch yScaleType={yScaleType} onChange={setYScaleType} />
+    )
 
     // A subtitle that names each color stands in for the legend
     const subtitle = config.subtitle ?? DEFAULT_SUBTITLES[colorBy]
@@ -176,12 +188,7 @@ function CaptionedScatterVariant({
                                 onChange={setColorBy}
                             />
                         )}
-                        {!config.hideYScaleToggle && (
-                            <YScaleSwitch
-                                yScaleType={yScaleType}
-                                onChange={setYScaleType}
-                            />
-                        )}
+                        {!config.hideYScaleToggle && yScaleSwitch}
                     </div>
                 )}
                 {!subtitleKeysColors && (
@@ -201,6 +208,11 @@ function CaptionedScatterVariant({
                             : undefined
                     }
                 >
+                    {isYScaleSwitchInline && (
+                        <div className="ai-training-compute__inline-y-scale">
+                            {yScaleSwitch}
+                        </div>
+                    )}
                     <ResponsiveContainer>
                         {({ width, height }) => (
                             <ComputeChart

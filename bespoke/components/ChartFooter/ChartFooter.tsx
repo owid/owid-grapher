@@ -58,26 +58,18 @@ export function ChartFooter({
 
     return (
         <footer ref={footerRef} className={cx("chart-footer", className)}>
-            {note ? (
-                <>
-                    <div className="chart-footer__source">
-                        <strong>Data source:</strong> {sourceLine}
-                        {learnMore}
-                    </div>
-                    <div className="chart-footer__row chart-footer__note-row">
-                        <div className="chart-footer__note">
-                            <strong>Note:</strong> {note}
-                        </div>
-                        {ccBy}
-                    </div>
-                </>
-            ) : (
-                <div className="chart-footer__row">
-                    <div className="chart-footer__source">
-                        <strong>Data source:</strong> {sourceLine}
-                        {learnMore}
-                    </div>
-                    {ccBy}
+            {/* CC BY sits right of the source line, so a note doesn't push
+                it onto a line of its own */}
+            <div className="chart-footer__row">
+                <div className="chart-footer__source">
+                    <strong>Data source:</strong> {sourceLine}
+                    {learnMore}
+                </div>
+                {ccBy}
+            </div>
+            {note && (
+                <div className="chart-footer__note">
+                    <strong>Note:</strong> {note}
                 </div>
             )}
         </footer>
