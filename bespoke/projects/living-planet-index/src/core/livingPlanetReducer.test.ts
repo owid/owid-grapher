@@ -32,6 +32,16 @@ describe(createLivingPlanetReducer, () => {
         expect(state.filters.text).toBe("bald eagle")
     })
 
+    it("stores the text filter without surrounding quotes", () => {
+        for (const text of ["“elephant”", '"elephant"', " „elephant“ "]) {
+            const state = livingPlanetReducer(INITIAL_LIVING_PLANET_STATE, {
+                type: "setTextFilter",
+                text,
+            })
+            expect(state.filters.text).toBe("elephant")
+        }
+    })
+
     it("sets one filter without touching the others or the sort", () => {
         const withPlace = reduce(
             {

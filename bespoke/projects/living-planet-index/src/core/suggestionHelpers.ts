@@ -8,7 +8,11 @@ import type {
 } from "./livingPlanetDataHelpers.js"
 
 export type Suggestion = (
-    | { kind: "species"; speciesIndex: number }
+    | {
+          kind: "species"
+          speciesIndex: number
+          scientificName: string | null
+      }
     | { kind: "place"; place: Place }
 ) & {
     label: string
@@ -26,6 +30,7 @@ interface IndexedSpecies {
     speciesIndex: number
     label: string
     foldedLabel: string
+    scientificName: string | null
 }
 
 interface IndexedPlace {
@@ -55,12 +60,23 @@ const TIER_RANKS: Record<MatchTier, number> = {
 export function buildSuggestionIndex(
     metadata: LivingPlanetMetadata
 ): SuggestionIndex {
+    const foldedLabels = metadata.species.map((entry) =>
+        foldQuery(getSpeciesName(entry))
+    )
+    const labelCounts = new Map<string, number>()
+    for (const foldedLabel of foldedLabels)
+        labelCounts.set(foldedLabel, (labelCounts.get(foldedLabel) ?? 0) + 1)
     const species = metadata.species
-        .map((entry, speciesIndex) => ({
-            speciesIndex,
-            label: getSpeciesName(entry),
-            foldedLabel: foldQuery(getSpeciesName(entry)),
-        }))
+        .map((entry, speciesIndex) => {
+            const foldedLabel = foldedLabels[speciesIndex]
+            const isLabelShared = (labelCounts.get(foldedLabel) ?? 0) > 1
+            return {
+                speciesIndex,
+                label: getSpeciesName(entry),
+                foldedLabel,
+                scientificName: isLabelShared ? entry.scientificName : null,
+            }
+        })
         .filter((entry) => entry.foldedLabel !== "")
 
     const regionNames = new Set(
@@ -217,6 +233,7 @@ function toSpeciesSuggestion(
     return {
         kind: "species",
         speciesIndex: entry.speciesIndex,
+        scientificName: entry.scientificName,
         label: entry.label,
         matchedIndexes,
     }

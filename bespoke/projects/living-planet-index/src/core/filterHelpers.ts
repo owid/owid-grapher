@@ -128,8 +128,12 @@ export function describeEmptyResult(filters: Filters): string {
     return `${description}.`
 }
 
+/** Trimmed, lowercased, single-spaced and without surrounding double quotes */
 export function normalizeSearchText(text: string): string {
-    return text.trim().toLowerCase().replace(/\s+/g, " ")
+    return text
+        .replace(/^[\s"“”„]+|[\s"“”„]+$/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
 }
 
 export function matchesSpeciesText(
@@ -150,9 +154,13 @@ export function matchesSpeciesText(
     )
 }
 
-/** Lowercased, without accents */
+/** Lowercased, without accents, with curly apostrophes made straight */
 export function foldForSearch(text: string): string {
-    return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+    return text
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .replace(/[‘’]/g, "'")
+        .toLowerCase()
 }
 
 function matchesPlace(

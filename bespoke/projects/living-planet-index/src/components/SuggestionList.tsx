@@ -37,6 +37,12 @@ export function SuggestionList({
                 >
                     <span className="living-planet-index-search__suggestion-label">
                         {renderLabel(suggestion)}
+                        {suggestion.kind === "species" &&
+                            suggestion.scientificName && (
+                                <span className="living-planet-index-search__suggestion-scientific-name">
+                                    {suggestion.scientificName}
+                                </span>
+                            )}
                     </span>
                     <span className="living-planet-index-search__suggestion-kind">
                         {getKindLabel(suggestion)}

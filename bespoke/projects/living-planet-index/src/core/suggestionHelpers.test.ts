@@ -46,6 +46,44 @@ describe(buildSuggestions, () => {
         ])
     })
 
+    it("matches a straight apostrophe to a curly one and back", () => {
+        const index = makeIndex([
+            { commonName: "Morelet’s crocodile", populations: [ITALY] },
+            { commonName: "Rüppell's vulture", populations: [ITALY] },
+        ])
+        expect(
+            labelsOf(buildSuggestions(index, "morelet's", NO_FILTERS))
+        ).toEqual(["Morelet’s crocodile"])
+        expect(
+            labelsOf(buildSuggestions(index, "rüppell’s", NO_FILTERS))
+        ).toEqual(["Rüppell's vulture"])
+    })
+
+    it("adds the scientific name only to species that share their name", () => {
+        const index = makeIndex([
+            {
+                commonName: "Beluga",
+                scientificName: "Delphinapterus leucas",
+                populations: repeat(ITALY, 2),
+            },
+            {
+                commonName: "Beluga",
+                scientificName: "Huso huso",
+                populations: [ITALY],
+            },
+            {
+                commonName: "Beluga sturgeon hybrid",
+                scientificName: "Huso hybrid",
+                populations: [ITALY],
+            },
+        ])
+        expect(
+            buildSuggestions(index, "beluga", NO_FILTERS).map((suggestion) =>
+                suggestion.kind === "species" ? suggestion.scientificName : null
+            )
+        ).toEqual(["Delphinapterus leucas", "Huso huso", null])
+    })
+
     it("breaks ties within a tier by more populations, and caps species at 4", () => {
         const index = makeIndex([
             { commonName: "Owl parrot", populations: repeat(ITALY, 1) },
