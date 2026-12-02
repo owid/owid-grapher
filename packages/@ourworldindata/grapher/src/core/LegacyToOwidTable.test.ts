@@ -208,12 +208,43 @@ describe(legacyToOwidTableAndDimensions, () => {
             ])
         })
 
+        it("drops the final full stop of an all-time annotation but not of a point annotation or an ellipsis", () => {
+            const annotations = getAnnotations({
+                annotations: [
+                    { text: "Always." },
+                    { text: "Point.", entities: ["France"], time: 2005 },
+                    { text: "Up to..." },
+                ],
+            })
+
+            expect(annotations).toEqual([
+                { text: "Always", timeScope: "all" },
+                {
+                    text: "Point.",
+                    entityNames: ["France"],
+                    timeScope: "point",
+                    time: 2005,
+                },
+                { text: "Up to...", timeScope: "all" },
+            ])
+        })
+
         it("treats an empty entity list as no entity scope", () => {
             const annotations = getAnnotations({
                 annotations: [{ text: "Note", entities: [] }],
             })
 
             expect(annotations).toEqual([{ text: "Note", timeScope: "all" }])
+        })
+
+        it("drops the final full stop of a legacy entityAnnotationsMap line", () => {
+            const annotations = getAnnotations({
+                display: { entityAnnotationsMap: "France: Note A." },
+            })
+
+            expect(annotations).toEqual([
+                { text: "Note A", entityNames: ["France"], timeScope: "all" },
+            ])
         })
 
         it("turns each legacy entityAnnotationsMap line into an all-time note for one entity", () => {
