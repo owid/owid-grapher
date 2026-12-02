@@ -26,8 +26,6 @@ describe(withOwnViews, () => {
             record(ChartRecordType.Chart, 2134),
             record(ChartRecordType.ExplorerView, 50, "view-a"),
         ]
-        expect(withOwnViews(records, new Map([["view-a", 1]]))).toEqual(
-            records
-        )
+        expect(withOwnViews(records, new Map([["view-a", 1]]))).toEqual(records)
     })
 })
