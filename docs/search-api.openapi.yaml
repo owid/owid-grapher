@@ -107,7 +107,8 @@ paths:
           in: query
           description: |
             Country names separated by `~` (tilde). Only applicable when `type=charts`
-            or `type=topics`.
+            or `type=topics`. A country's name matches in any case, as do its
+            variant names (`Czech Republic` for Czechia).
             At most 50 countries, each at most 200 characters; more is a 400.
           required: false
           schema:

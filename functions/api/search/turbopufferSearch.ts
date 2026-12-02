@@ -37,10 +37,14 @@ import { cachedJson, ROWS_CACHE_SECONDS } from "./searchCache.js"
 const SEARCH_TUNING = {
     // The rerank scores most candidates of a broad query within 0.00001 of 1
     // ("co2 emissions": 72 of 72), so its order there is noise. Popularity
-    // breaks those near-ties without overriding a real score gap: it brings
-    // the order close to Algolia's (its first result in the top 3 for 25 of
-    // the 40 most frequent searches instead of 17), and from 0.01 up it lifts
-    // popular COVID vaccination views into "population".
+    // breaks those near-ties: it brings the order close to Algolia's (its
+    // first result in the top 3 for 25 of the 40 most frequent searches
+    // instead of 17), and from 0.01 up it lifts popular COVID vaccination
+    // views into "population". It also outweighs smaller real gaps: for
+    // "gni", Gini (1 − score 3e-4) passes the GNI charts (4e-7). At 0.001
+    // "gni per capita" and "infant mortality" come right, but the
+    // search-demand eval scores it the same (charts served 84%, NDCG@5 0.90
+    // against 0.91), so the weight stays.
     charts: {
         rerank: true,
         fuzzy: true,
