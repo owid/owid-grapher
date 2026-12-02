@@ -64,7 +64,7 @@ describe(joinIndicators, () => {
         },
     }
 
-    it("joins the color indicators to each model by entity and day", () => {
+    it("joins color and confidence values to each model by entity and day", () => {
         const models = joinIndicators({
             // Model B has two releases on different days
             compute: {
@@ -88,7 +88,11 @@ describe(joinIndicators, () => {
                 years: [0, 365, 730, 0],
                 values: ["Other", "Google", "Google", "Meta"],
             },
-            confidenceByModel: new Map([["Model B", "Likely"]]),
+            confidence: {
+                entities: [2, 2],
+                years: [730, 365],
+                values: ["Speculative", "Likely"],
+            },
         })
         expect(
             models.map((m) => [m.model, m.trainingComputeFlop, m.reporting])
@@ -100,6 +104,7 @@ describe(joinIndicators, () => {
         expect(models[0].date.toISOString()).toBe("1949-01-01T00:00:00.000Z")
         expect(models[1].developer).toBe("Google")
         expect(models[1].confidence).toBe("Likely")
+        expect(models[2].confidence).toBe("Speculative")
         expect(models[0].confidence).toBeUndefined()
     })
 
@@ -109,7 +114,7 @@ describe(joinIndicators, () => {
             computeMetadata,
             reporting: { entities: [], years: [], values: [] },
             developer: { entities: [], years: [], values: [] },
-            confidenceByModel: new Map(),
+            confidence: { entities: [], years: [], values: [] },
         })
         expect(models).toEqual([])
     })

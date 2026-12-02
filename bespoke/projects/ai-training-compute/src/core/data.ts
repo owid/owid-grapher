@@ -11,13 +11,13 @@ import {
 } from "@ourworldindata/types"
 
 import { parseBespokeMetadata } from "../../../../components/MetadataModal/bespokeMetadata.js"
-import modelConfidence from "../data/modelConfidence.json"
 
 import {
     AiModel,
     ColorBy,
     MULTIDIM_CONFIG_URL,
     MULTIDIM_VIEWS,
+    TRAINING_COMPUTE_CONFIDENCE_INDICATOR_ID,
 } from "./constants.js"
 
 export const queryClient = new QueryClient()
@@ -65,22 +65,21 @@ export function findIndicatorIds(config: {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
- * One model per value of the compute indicator, with the color indicators'
- * values for the same model and day. The confidence label isn't in the
- * OWID data yet, so it comes from a lookup by model name.
+ * One model per value of the compute indicator, joined to its color and
+ * confidence values by entity and publication day.
  */
 export function joinIndicators({
     compute,
     computeMetadata,
     reporting,
     developer,
-    confidenceByModel,
+    confidence,
 }: {
     compute: OwidVariableMixedData
     computeMetadata: IndicatorMetadata
     reporting: OwidVariableMixedData
     developer: OwidVariableMixedData
-    confidenceByModel: ReadonlyMap<string, string>
+    confidence: OwidVariableMixedData
 }): AiModel[] {
     const entityNames = new Map(
         computeMetadata.dimensions.entities.values.map((e) => [e.id, e.name])
@@ -97,6 +96,7 @@ export function joinIndicators({
         )
     const reportingByKey = byEntityAndDay(reporting)
     const developerByKey = byEntityAndDay(developer)
+    const confidenceByKey = byEntityAndDay(confidence)
 
     return compute.entities.flatMap((entity, i) => {
         const value = Number(compute.values[i])
@@ -112,7 +112,7 @@ export function joinIndicators({
                 trainingComputeFlop: value,
                 reporting: reportingByKey.get(key),
                 developer: developerByKey.get(key),
-                confidence: confidenceByModel.get(model),
+                confidence: confidenceByKey.get(key),
             },
         ]
     })
@@ -124,13 +124,6 @@ export function toFractionalYear(date: Date): number {
     const end = Date.UTC(year + 1, 0, 1)
     return year + (date.getTime() - start) / (end - start)
 }
-
-/** Epoch AI's confidence labels, from src/data/modelConfidence.json */
-const CONFIDENCE_BY_MODEL: ReadonlyMap<string, string> = new Map(
-    (modelConfidence as { model: string; confidence: string }[]).map(
-        ({ model, confidence }) => [model, confidence]
-    )
-)
 
 export interface ChartData {
     models: AiModel[]
@@ -189,21 +182,25 @@ export async function fetchChartData(apiUrl: string): Promise<ChartData> {
     )
     const url = (id: number, kind: "data" | "metadata"): string =>
         `${apiUrl}/${id}.${kind}.json`
-    const [compute, computeMetadata, reporting, developer] = await Promise.all([
-        fetchJson<OwidVariableMixedData>(url(ids.compute, "data")),
-        fetchJson<OwidVariableWithSourceAndDimension>(
-            url(ids.compute, "metadata")
-        ),
-        fetchJson<OwidVariableMixedData>(url(ids.color.reporting, "data")),
-        fetchJson<OwidVariableMixedData>(url(ids.color.developer, "data")),
-    ])
+    const [compute, computeMetadata, reporting, developer, confidence] =
+        await Promise.all([
+            fetchJson<OwidVariableMixedData>(url(ids.compute, "data")),
+            fetchJson<OwidVariableWithSourceAndDimension>(
+                url(ids.compute, "metadata")
+            ),
+            fetchJson<OwidVariableMixedData>(url(ids.color.reporting, "data")),
+            fetchJson<OwidVariableMixedData>(url(ids.color.developer, "data")),
+            fetchJson<OwidVariableMixedData>(
+                url(TRAINING_COMPUTE_CONFIDENCE_INDICATOR_ID, "data")
+            ),
+        ])
     return {
         models: joinIndicators({
             compute,
             computeMetadata,
             reporting,
             developer,
-            confidenceByModel: CONFIDENCE_BY_MODEL,
+            confidence,
         }),
         metadata: extractBespokeMetadata(computeMetadata),
     }

@@ -46,4 +46,4 @@ The y-axis ends take a number of FLOP in any common notation: `1e24`, `10^24`, `
 
 Without an authored subtitle, the chart uses the multidim's subtitle for the current color, which explains what the colors show, so it changes when a reader switches the color.
 
-The uncertainty ranges come from Epoch AI's confidence in each estimate (within 3×, 10× or 31× either way, as 90% intervals). The OWID data doesn't carry the confidence label yet, so the bundle looks it up by model name in a file generated from Epoch AI's data; a model new to the OWID data shows no range until that file is regenerated.
+The uncertainty ranges come from Epoch AI's confidence in each estimate (within 3×, 10× or 31× either way, as 90% intervals). The chart fetches the confidence indicator (1366462) from the OWID API and joins it to training compute by model entity and publication day. A model without a confidence label has no range.

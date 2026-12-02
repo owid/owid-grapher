@@ -15,6 +15,9 @@ export type YScaleType = (typeof Y_SCALE_TYPES)[number]
 export const MULTIDIM_CONFIG_URL =
     "https://ourworldindata.org/multi-dim/notable-ai-models.json"
 
+/** Grapher indicator for Epoch AI's training compute confidence labels */
+export const TRAINING_COMPUTE_CONFIDENCE_INDICATOR_ID = 1366462
+
 /** The multidim's view for each color, all with training compute on y */
 export const MULTIDIM_VIEWS: Record<ColorBy, Record<string, string>> = {
     reporting: { metric: "compute", color: "reporting" },
