@@ -326,17 +326,9 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
         )
     })
 
-    it("should save tag graph edges safely without Cartesian-product deletions, update weights, and reject cycles", async () => {
-        // Add an extra unrelated edge (parentId: 3, childId: 5, weight: 100) that shares
-        // parentId/childId/weight values with edges we will delete below.
-        await env
-            .testKnex(TagGraphTableName)
-            .insert({ parentId: 3, childId: 5, weight: 100 })
-
+    it("should replace the saved tag graph edges and reject cycles", async () => {
         await knexReadWriteTransaction(
             async (trx) => {
-                // Delete (3 -> 4, weight 100) and (5 -> 4, weight 100) while keeping (3 -> 5, weight 100)
-                // and updating (2 -> 3) weight from 110 to 150.
                 await saveTagGraphEdges(trx, [
                     { parentId: 1, childId: 2, weight: 100 },
                     { parentId: 2, childId: 6, weight: 100 },

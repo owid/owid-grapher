@@ -10,7 +10,7 @@ import { TagGraph, validateTagGraphEdges } from "./TagGraph.js"
  *   any edge set is persisted or applied.
  * - `TagGraph`: indexes a normalized `{ rootId, tags, edges }` DAG with
  *   deterministic `(weight DESC, name ASC)` sibling order and provides
- *   cycle-safe projections for site nav/homepage (`toPublicAreas`), breadcrumbs
+ *   projections for site nav/homepage (`toPublicAreas`), breadcrumbs
  *   (`getBestBreadcrumbTags`), Algolia faceting (`expandToSearchableTagNames`),
  *   admin editing (`toAdminTree`, `getAncestors`, `wouldCreateCycle`,
  *   `removeEdgeAndPruneOrphans`), and tag roles (`getRole`).
@@ -57,7 +57,7 @@ describe(validateTagGraphEdges, () => {
         const result = validateTagGraphEdges(
             edges,
             ROOT_ID,
-            new Set([2, 3, 4, 5])
+            new Set([ROOT_ID, 2, 3, 4, 5])
         )
         expect(result).toEqual({ valid: true, edges })
     })
@@ -103,7 +103,7 @@ describe(validateTagGraphEdges, () => {
             validateTagGraphEdges(
                 [makeEdge(ROOT_ID, 999)],
                 ROOT_ID,
-                new Set([2, 3])
+                new Set([ROOT_ID, 2, 3])
             ).valid
         ).toBe(false)
     })
@@ -488,9 +488,9 @@ describe(TagGraph, () => {
         })
     })
 
-    describe("toAdminTree and cycle resilience", () => {
-        it("unrolls a diamond DAG with accurate paths and guards against malformed cycles", () => {
-            const cyclicGraph = new TagGraph({
+    describe("toAdminTree", () => {
+        it("unrolls the graph into a tree with accurate paths", () => {
+            const graph = new TagGraph({
                 rootId: ROOT_ID,
                 tags: [
                     makeTag(2, "Area"),
@@ -501,12 +501,10 @@ describe(TagGraph, () => {
                     makeEdge(ROOT_ID, 2, 100),
                     makeEdge(2, 3, 110),
                     makeEdge(3, 4, 100),
-                    // Malformed back-edge that would stack-overflow without cycle protection
-                    makeEdge(4, 2, 100),
                 ],
             })
 
-            const tree = cyclicGraph.toAdminTree()
+            const tree = graph.toAdminTree()
             expect(tree.path).toEqual([ROOT_ID])
             expect(tree.children[0].path).toEqual([ROOT_ID, 2])
             expect(tree.children[0].children[0].path).toEqual([ROOT_ID, 2, 3])
@@ -519,14 +517,6 @@ describe(TagGraph, () => {
             expect(tree.children[0].children[0].children[0].children).toEqual(
                 []
             )
-
-            // Public and breadcrumb projections also terminate cleanly
-            expect(
-                cyclicGraph.toPublicAreas()[0].topics.map((t) => t.id)
-            ).toEqual([3, 4])
-            expect(
-                cyclicGraph.getBestBreadcrumbTags([4]).map((t) => t.id)
-            ).toEqual([3, 4])
         })
     })
 })
