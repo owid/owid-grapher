@@ -165,10 +165,14 @@ async function knexTransaction<T, KT>(
     transactionFn: (trx: KT) => Promise<T>,
     closeConnection: TransactionCloseMode,
     readonly: boolean,
-    knex: Knex<any, any[]>
+    knex: Knex<any, any[]>,
+    { isolationLevel }: { isolationLevel?: Knex.IsolationLevels } = {}
 ): Promise<T> {
     try {
-        const options = readonly ? { readOnly: true } : {}
+        const options: Knex.TransactionConfig = {
+            ...(readonly ? { readOnly: true } : {}),
+            ...(isolationLevel ? { isolationLevel } : {}),
+        }
         const result = await knex.transaction(
             async (trx) => transactionFn(trx as KT),
             options
@@ -193,9 +197,10 @@ export async function knexReadonlyTransaction<T>(
 export async function knexReadWriteTransaction<T>(
     transactionFn: (trx: KnexReadWriteTransaction) => Promise<T>,
     closeConnection: TransactionCloseMode = TransactionCloseMode.KeepOpen,
-    knex: Knex<any, any[]> = knexInstance()
+    knex: Knex<any, any[]> = knexInstance(),
+    options?: { isolationLevel?: Knex.IsolationLevels }
 ): Promise<T> {
-    return knexTransaction(transactionFn, closeConnection, false, knex)
+    return knexTransaction(transactionFn, closeConnection, false, knex, options)
 }
 export const knexRaw = async <TRow = unknown>(
     knex: Knex<any, any[]>,
