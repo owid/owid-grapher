@@ -17,9 +17,9 @@ import {
     SelectValue,
 } from "react-aria-components"
 import { useEffect, useRef } from "react"
-import { DataPageDataV2, IndicatorPaneData } from "@ourworldindata/types"
+import { IndicatorPaneData } from "@ourworldindata/types"
 import { SiteAnalytics } from "./SiteAnalytics.js"
-import { appendTitleVariant } from "./datapageUtils.js"
+import { getIndicatorLabels } from "./datapageUtils.js"
 
 const analytics = new SiteAnalytics()
 
@@ -27,21 +27,6 @@ interface IndicatorSwitcherProps {
     panes: IndicatorPaneData[]
     activeIndex: number
     onChange: (index: number) => void
-}
-
-/**
- * The chart's own name for the indicator where it has one, so that the menu
- * matches the chart's legend, and what a scatter plot uses it for:
- * "Population (size)".
- */
-function getIndicatorLabel(datapageData: DataPageDataV2): string {
-    const name = appendTitleVariant(
-        datapageData.chartDimensionName ?? datapageData.title.title,
-        datapageData.titleVariant
-    )
-    return datapageData.auxiliaryRole
-        ? `${name} (${datapageData.auxiliaryRole})`
-        : name
 }
 
 /**
@@ -61,9 +46,10 @@ function IndicatorSelect({
     popoverClassName?: string
     children: React.ReactNode
 }): React.ReactElement {
+    const labels = getIndicatorLabels(panes)
     const options = panes.map(({ datapageData }, index) => ({
         index,
-        label: getIndicatorLabel(datapageData),
+        label: labels[index],
         isAuxiliary: !!datapageData.auxiliaryRole,
     }))
     const [auxiliaryOptions, mainOptions] = _.partition(
