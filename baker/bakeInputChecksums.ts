@@ -17,9 +17,10 @@ import { PageInputChecksums } from "./bakeState.js"
 // behind featured images and static visualizations, the multi-dim behind an
 // /explorers/ link that redirects to one, donors, and the archive. One comes
 // from Algolia rather than the database, so it changes with the search index:
-// the results baked into a gdoc's all-charts block. One input no page in these
-// steps reads today, and that would need covering once one does: the legacy
-// WordPress blocks some explorers embed (frozen).
+// the results baked into a gdoc's all-charts block. Two inputs no page in
+// these steps reads today, and that would need covering once one does: the
+// legacy WordPress blocks some explorers embed (frozen), and the indicator
+// metadata a key indicator shows (only the homepage has key indicators).
 
 const checksum = (parts: unknown[]): string => hashMd5(JSON.stringify(parts))
 
