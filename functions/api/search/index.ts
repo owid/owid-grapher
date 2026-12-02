@@ -33,6 +33,10 @@ const MAX_HITS_PER_PAGE = 100
 const MAX_PAGE = 1000
 // Algolia's limit, which the API has always had
 const MAX_QUERY_LENGTH = 512
+// Every country is a clause of the turbopuffer filter, so an uncapped list
+// would let one URL send an arbitrarily large query
+const MAX_FILTERS = 50
+const MAX_FILTER_NAME_LENGTH = 200
 
 // topics recommends topic pages for a query, like the site's topic cards
 const SEARCH_TYPES = ["charts", "pages", "topics"] as const
@@ -300,6 +304,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 })
             }
         }
+
+        if (
+            filters.length > MAX_FILTERS ||
+            filters.some(
+                (filter) => filter.name.length > MAX_FILTER_NAME_LENGTH
+            )
+        )
+            throw new SearchValidationError(
+                `Too many or too long filters: at most ${MAX_FILTERS} countries and topics of up to ${MAX_FILTER_NAME_LENGTH} characters each.`
+            )
 
         // Build search state
         const searchState: SearchState = {

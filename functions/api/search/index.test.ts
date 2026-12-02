@@ -671,6 +671,27 @@ describe("Search API endpoint", () => {
                 turbopufferSearch.searchChartsTurbopuffer
             ).not.toHaveBeenCalled()
         })
+
+        it("rejects more than 50 countries or a country name over 200 characters, and accepts 50", async () => {
+            const status = async (countries: string[]): Promise<number> =>
+                (
+                    await onRequestGet({
+                        request: new Request(
+                            `http://localhost/api/search?q=gdp&countries=${encodeURIComponent(countries.join("~"))}`
+                        ),
+                        env: mockEnv,
+                    } as any)
+                ).status
+            const names = (n: number): string[] =>
+                Array.from({ length: n }, (_, i) => `Country ${i}`)
+
+            expect(await status(names(51))).toBe(400)
+            expect(await status(["x".repeat(201)])).toBe(400)
+            expect(
+                turbopufferSearch.searchChartsTurbopuffer
+            ).not.toHaveBeenCalled()
+            expect(await status(names(50))).toBe(200)
+        })
     })
 
     describe("pagination validation", () => {

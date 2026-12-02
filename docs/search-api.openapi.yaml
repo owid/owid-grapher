@@ -108,6 +108,7 @@ paths:
           description: |
             Country names separated by `~` (tilde). Only applicable when `type=charts`
             or `type=topics`.
+            At most 50 countries, each at most 200 characters; more is a 400.
           required: false
           schema:
             type: string
