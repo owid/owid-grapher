@@ -16,7 +16,7 @@ import {
     DEFAULT_GRAPHER_BOUNDS,
 } from "../core/GrapherConstants"
 import { observer } from "mobx-react"
-import { DualAxisComponent } from "../axis/AxisViews"
+import { DualAxisComponent, VerticalAxisZeroLine } from "../axis/AxisViews"
 import { DualAxis, HorizontalAxis, VerticalAxis } from "../axis/Axis"
 import { VerticalLabels } from "../verticalLabels/VerticalLabels"
 import { VerticalLabelsState } from "../verticalLabels/VerticalLabelsState"
@@ -35,6 +35,7 @@ import {
     PlacedStackedAreaSeries,
     RenderStackedAreaSeries,
     STACKED_AREA_STYLE,
+    STACKED_ZERO_LINE_STYLE,
     StackedSeries,
 } from "./StackedConstants"
 import {
@@ -574,6 +575,24 @@ export class StackedAreaChart
         )
     }
 
+    @computed private get shouldShowZeroLine(): boolean {
+        const [min, max] = this.yAxis.domain
+        return this.chartState.hasNegativeValues && min < 0 && max >= 0
+    }
+
+    renderZeroLine(): React.ReactElement | undefined {
+        if (!this.shouldShowZeroLine) return
+        return (
+            <g pointerEvents="none">
+                <VerticalAxisZeroLine
+                    axis={this.dualAxis.verticalAxis}
+                    bounds={this.dualAxis.innerBounds}
+                    {...STACKED_ZERO_LINE_STYLE}
+                />
+            </g>
+        )
+    }
+
     renderVerticalLabels(): React.ReactElement | undefined {
         if (!this.showLegend) return
         return (
@@ -593,6 +612,7 @@ export class StackedAreaChart
                 {this.renderAxis()}
                 {this.renderVerticalLabels()}
                 <StackedAreas series={this.renderSeries} />
+                {this.renderZeroLine()}
             </>
         )
     }
@@ -621,6 +641,7 @@ export class StackedAreaChart
                     onMouseEnter={this.onAreaMouseEnter}
                     onMouseLeave={this.onAreaMouseLeave}
                 />
+                {this.renderZeroLine()}
                 {this.isTooltipActive && this.activeXVerticalLine}
                 {this.tooltip}
             </g>

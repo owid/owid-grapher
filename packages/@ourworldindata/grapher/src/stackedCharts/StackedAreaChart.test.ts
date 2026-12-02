@@ -462,18 +462,18 @@ describe("a negative category that is not at the bottom", () => {
         },
     })
 
-    it("stacks cumulatively when the negative category is not at the bottom", () => {
+    it("hangs the negative category below zero wherever it sits in the stack", () => {
         expect(bandsOf(chartState, "coal")).toEqual([
             [0, 100],
             [0, 120],
         ])
         expect(bandsOf(chartState, "netImports")).toEqual([
-            [100, 80],
-            [120, 90],
+            [0, -20],
+            [0, -30],
         ])
         expect(bandsOf(chartState, "wind")).toEqual([
-            [80, 120],
-            [90, 140],
+            [100, 140],
+            [120, 170],
         ])
     })
 })
@@ -496,7 +496,7 @@ describe("several categories with negative values", () => {
         },
     })
 
-    it("keeps the running-total stack", () => {
+    it("stacks the negative categories downwards from zero", () => {
         expect(bandsOf(chartState, "cfc")).toEqual([
             [0, -10],
             [0, -15],
@@ -506,12 +506,12 @@ describe("several categories with negative values", () => {
             [-15, -45],
         ])
         expect(bandsOf(chartState, "halons")).toEqual([
-            [-30, 70],
-            [-45, 75],
+            [0, 100],
+            [0, 120],
         ])
     })
 
     it("extends the y domain below zero", () => {
-        expect(chartState.yDomain).toEqual([-45, 75])
+        expect(chartState.yDomain).toEqual([-45, 120])
     })
 })

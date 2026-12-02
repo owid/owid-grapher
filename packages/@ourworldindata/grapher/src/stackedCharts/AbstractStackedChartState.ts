@@ -197,6 +197,10 @@ export abstract class AbstractStackedChartState implements ChartState {
         return [_.min([0, ...yValues]) ?? 0, _.max([0, ...yValues]) ?? 0]
     }
 
+    @computed get hasNegativeValues(): boolean {
+        return this.allStackedPoints.some((point) => point.value < 0)
+    }
+
     @computed get colorMap(): CategoricalColorMap {
         return this.isEntitySeries
             ? this.inputTable.entityNameColorIndex

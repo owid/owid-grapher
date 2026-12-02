@@ -148,6 +148,7 @@ export function getXAxisConfigDefaultsForStackedBar(
 interface HorizontallyPlacedPoint {
     x: number
     point: StackedPoint<number>
+    index: number
 }
 
 function placeSeriesHorizontally(
@@ -157,9 +158,10 @@ function placeSeriesHorizontally(
     if (series.points.length === 0) return []
 
     if (series.points.length > 1)
-        return series.points.map((point) => ({
+        return series.points.map((point, index) => ({
             x: horizontalAxis.place(point.position),
             point,
+            index,
         }))
 
     // We only have one point, so make it so it stretches out over the whole x axis range
@@ -177,8 +179,8 @@ function placeSeriesHorizontally(
     // Case (1)
     if (singleValueXDomain)
         return [
-            { x: horizontalAxis.range[0], point },
-            { x: horizontalAxis.range[1], point },
+            { x: horizontalAxis.range[0], point, index: 0 },
+            { x: horizontalAxis.range[1], point, index: 0 },
         ]
 
     // Case (2)
@@ -191,30 +193,67 @@ function placeSeriesHorizontally(
         horizontalAxis.range[1]
     )
     return [
-        { x: leftX, point },
-        { x: rightX, point },
+        { x: leftX, point, index: 0 },
+        { x: rightX, point, index: 0 },
     ]
 }
 
-/** Places the bottom and top edges of a series' area in chart coordinates */
-function placeStackedAreaSeries(
-    series: StackedSeries<number>,
-    dualAxis: DualAxis
-): { bottomEdge: Point[]; topEdge: Point[] } {
-    const placed = placeSeriesHorizontally(series, dualAxis.horizontalAxis)
-    if (placed.length === 0) return { bottomEdge: [], topEdge: [] }
+type Sign = "positive" | "negative"
 
-    const { verticalAxis } = dualAxis
-    const bottomEdge = placed.map(({ x, point }) => ({
-        x,
-        y: verticalAxis.place(point.valueOffset),
-    }))
-    const topEdge = placed.map(({ x, point }) => ({
-        x,
-        y: verticalAxis.place(point.value + point.valueOffset),
-    }))
+interface SignRun {
+    sign: Sign
+    /** Index of the first point in the run */
+    start: number
+    /** Index of the last point in the run (inclusive) */
+    end: number
+}
 
-    return { bottomEdge: simplifyFlatEdge(bottomEdge), topEdge }
+/**
+ * Splits a series' points into runs of the same sign. Zeros count as positive,
+ * and a zero-valued point where the sign flips belongs to both runs, so that
+ * each run tapers off to nothing on its own side of the zero line.
+ */
+export function findSignRuns(points: StackedPoint<number>[]): SignRun[] {
+    const runs: SignRun[] = []
+    points.forEach((point, index) => {
+        const sign: Sign = point.value < 0 ? "negative" : "positive"
+        const current = R.last(runs)
+        if (current?.sign === sign) {
+            current.end = index
+            return
+        }
+        if (current && point.value === 0) current.end = index
+        const startsAtZero = index > 0 && points[index - 1].value === 0
+        runs.push({ sign, start: startsAtZero ? index - 1 : index, end: index })
+    })
+    return runs
+}
+
+interface Baselines {
+    /** Top of the positive stack below each point, by series and point index */
+    positive: number[][]
+    /** Bottom of the negative stack below each point, by series and point index */
+    negative: number[][]
+}
+
+/** For every point, computes where it starts if it is drawn above or below zero */
+function computeBaselines(
+    seriesArr: readonly StackedSeries<number>[]
+): Baselines {
+    const pointCount = _.max(seriesArr.map((s) => s.points.length)) ?? 0
+    const topOfPositiveStack = new Array<number>(pointCount).fill(0)
+    const bottomOfNegativeStack = new Array<number>(pointCount).fill(0)
+    const positive: number[][] = []
+    const negative: number[][] = []
+    for (const series of seriesArr) {
+        positive.push(series.points.map((_p, i) => topOfPositiveStack[i]))
+        negative.push(series.points.map((_p, i) => bottomOfNegativeStack[i]))
+        series.points.forEach((point, i) => {
+            if (point.value < 0) bottomOfNegativeStack[i] += point.value
+            else topOfPositiveStack[i] += point.value
+        })
+    }
+    return { positive, negative }
 }
 
 function simplifyFlatEdge(edge: Point[]): Point[] {
@@ -223,25 +262,6 @@ function simplifyFlatEdge(edge: Point[]): Point[] {
     return edge.every(({ y }) => y === first.y)
         ? [first, edge[edge.length - 1]]
         : edge
-}
-
-export function findLoneNegativeSeriesAtBottom<
-    PositionType extends StackedPointPositionType,
->(
-    seriesArr: readonly StackedSeries<PositionType>[]
-): StackedSeries<PositionType> | undefined {
-    const bottomIndex = seriesArr.findIndex((series) => !series.isAllZeros)
-    if (bottomIndex === -1 || !hasNegativeValue(seriesArr[bottomIndex]))
-        return undefined
-    if (seriesArr.slice(bottomIndex + 1).some(hasNegativeValue))
-        return undefined
-    return seriesArr[bottomIndex]
-}
-
-function hasNegativeValue<PositionType extends StackedPointPositionType>(
-    series: StackedSeries<PositionType>
-): boolean {
-    return series.points.some((point) => point.value < 0)
 }
 
 function isCrossingZeroLine(
@@ -282,10 +302,14 @@ function groupCrossingsByInterval(
     return crossingsByInterval
 }
 
-/** Copies a series' points, inserting a point at each crossing with this series' value interpolated */
+/**
+ * Copies a series' points, inserting a point at each crossing with this
+ * series' value interpolated (or exactly zero at its own crossings)
+ */
 function copyWithZeroLineCrossingPoints(
     points: StackedPoint<Time>[],
-    crossingsByInterval: Time[][]
+    crossingsByInterval: Time[][],
+    ownCrossings: Set<Time>
 ): StackedPoint<Time>[] {
     const pointsWithCrossings: StackedPoint<Time>[] = []
     points.forEach((point, index) => {
@@ -300,9 +324,10 @@ function copyWithZeroLineCrossingPoints(
             pointsWithCrossings.push({
                 position,
                 time: position,
-                value:
-                    point.value +
-                    fractionOfInterval * (next.value - point.value),
+                value: ownCrossings.has(position)
+                    ? 0
+                    : point.value +
+                      fractionOfInterval * (next.value - point.value),
                 valueOffset: 0,
             })
         }
@@ -310,46 +335,81 @@ function copyWithZeroLineCrossingPoints(
     return pointsWithCrossings
 }
 
-/** Adds a point to every series wherever a lone negative bottom series crosses zero, then restacks */
+/**
+ * Adds a point to every series wherever any series crosses zero, so that the
+ * series around it move smoothly while it switches sides, then restacks
+ */
 export function withPointsAtZeroLineCrossings(
     series: readonly StackedSeries<Time>[]
 ): readonly StackedSeries<Time>[] {
-    if (series.length < 2) return series
-    const bottomSeries = findLoneNegativeSeriesAtBottom(series)
-    if (!bottomSeries) return series
+    if (series.length === 0) return series
 
-    const crossings = findZeroLineCrossings(bottomSeries.points)
-    if (crossings.length === 0) return series
+    const crossingsBySeries = series.map((s) => findZeroLineCrossings(s.points))
+    const allCrossings = sortNumeric(_.uniq(crossingsBySeries.flat()))
+    if (allCrossings.length === 0) return series
 
     const crossingsByInterval = groupCrossingsByInterval(
-        bottomSeries.points,
-        crossings
+        series[0].points,
+        allCrossings
     )
 
     return stackSeriesInBothDirections(
-        series.map((s) => ({
+        series.map((s, index) => ({
             ...s,
             points: copyWithZeroLineCrossingPoints(
                 s.points,
-                crossingsByInterval
+                crossingsByInterval,
+                new Set(crossingsBySeries[index])
             ),
         }))
     )
 }
 
+/**
+ * Places each series as one or more areas: negative values are stacked below
+ * zero and non-negative values above, so a series that changes sign is split
+ * into separate pieces on either side of the zero line
+ */
 export function toPlacedStackedAreaSeries(
     series: readonly StackedSeries<Time>[],
     dualAxis: DualAxis
 ): PlacedStackedAreaSeries<Time>[] {
-    return withPointsAtZeroLineCrossings(
+    const seriesWithCrossings = withPointsAtZeroLineCrossings(
         series.filter((series) => !series.isAllZeros)
-    ).map((series) => {
-        const { bottomEdge, topEdge } = placeStackedAreaSeries(series, dualAxis)
-        return {
-            ...series,
-            placedPoints: topEdge,
-            areaPoints: [...topEdge, ...bottomEdge.toReversed()],
+    )
+    const baselines = computeBaselines(seriesWithCrossings)
+    const { horizontalAxis, verticalAxis } = dualAxis
+
+    return seriesWithCrossings.map((series, seriesIndex) => {
+        const placed = placeSeriesHorizontally(series, horizontalAxis)
+        const runs = findSignRuns(series.points)
+
+        const topEdges: Point[][] = []
+        const areas: Point[][] = []
+        for (const run of runs) {
+            const runBaselines =
+                run.sign === "negative"
+                    ? baselines.negative[seriesIndex]
+                    : baselines.positive[seriesIndex]
+            const placedRun = placed.filter(
+                ({ index }) => index >= run.start && index <= run.end
+            )
+            const bottomEdge = placedRun.map(({ x, index }) => ({
+                x,
+                y: verticalAxis.place(runBaselines[index]),
+            }))
+            const topEdge = placedRun.map(({ x, point, index }) => ({
+                x,
+                y: verticalAxis.place(runBaselines[index] + point.value),
+            }))
+            topEdges.push(topEdge)
+            areas.push([
+                ...topEdge,
+                ...simplifyFlatEdge(bottomEdge).toReversed(),
+            ])
         }
+
+        return { ...series, placedPoints: topEdges, areaPoints: areas }
     })
 }
 

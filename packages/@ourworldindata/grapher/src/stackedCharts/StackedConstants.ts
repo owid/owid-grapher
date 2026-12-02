@@ -9,6 +9,14 @@ import {
     GRAPHER_AREA_OPACITY_HIGHLIGHTED,
     GRAPHER_AREA_OPACITY_MUTED,
 } from "../core/GrapherConstants.js"
+import { GRAY_80 } from "../color/ColorConstants.js"
+
+// With negative values around, the zero line separates the categories stacked
+// upwards from those stacked downwards, so it is drawn on top of the stack
+export const STACKED_ZERO_LINE_STYLE = {
+    stroke: GRAY_80,
+    strokeWidth: 1.5,
+}
 
 export interface StackedAreaStyleConfig {
     fillOpacity: number
@@ -112,10 +120,10 @@ export interface PlacedStackedBarSeries<
 export interface PlacedStackedAreaSeries<
     PositionType extends StackedPointPositionType,
 > extends StackedSeries<PositionType> {
-    /** Top edge border of the area */
-    placedPoints: Point[]
-    /** Points defining the filled area polygon */
-    areaPoints: Point[]
+    /** Top edge border of each piece of the area */
+    placedPoints: Point[][]
+    /** Points defining the filled polygon of each piece of the area */
+    areaPoints: Point[][]
 }
 
 export interface RenderStackedBarSeries<

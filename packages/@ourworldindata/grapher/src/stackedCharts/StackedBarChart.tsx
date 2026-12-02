@@ -12,7 +12,7 @@ import {
     makeFigmaId,
     roundForSvg,
 } from "@ourworldindata/utils"
-import { DualAxisComponent } from "../axis/AxisViews"
+import { DualAxisComponent, VerticalAxisZeroLine } from "../axis/AxisViews"
 import { NoDataMessage } from "../noDataMessage/NoDataMessage"
 import { VerticalColorLegend } from "../legend/VerticalColorLegend"
 import { VerticalColorLegendState } from "../legend/VerticalColorLegendState"
@@ -36,6 +36,7 @@ import {
     PlacedStackedBarSeries,
     RenderStackedBarSeries,
     STACKED_BAR_STYLE,
+    STACKED_ZERO_LINE_STYLE,
 } from "./StackedConstants"
 import { DualAxis, HorizontalAxis, VerticalAxis } from "../axis/Axis"
 import { Color, HorizontalAlign, SeriesName } from "@ourworldindata/types"
@@ -402,14 +403,8 @@ export class StackedBarChart
                 point,
             }
         })
-        const [positivePoints, negativePoints] = _.partition(
-            hoverPoints,
-            ({ point }) => (point?.value ?? 0) >= 0
-        )
-        const sortedHoverPoints = [
-            ...positivePoints.toReversed(),
-            ...negativePoints,
-        ]
+        // Dimension order (first dimension on top), whatever each value's sign
+        const sortedHoverPoints = hoverPoints.toReversed()
 
         return (
             <Tooltip
@@ -523,6 +518,24 @@ export class StackedBarChart
         )
     }
 
+    @computed private get shouldShowZeroLine(): boolean {
+        const [min, max] = this.yAxis.domain
+        return this.chartState.hasNegativeValues && min < 0 && max >= 0
+    }
+
+    renderZeroLine(): React.ReactElement | undefined {
+        if (!this.shouldShowZeroLine) return
+        return (
+            <g pointerEvents="none">
+                <VerticalAxisZeroLine
+                    axis={this.dualAxis.verticalAxis}
+                    bounds={this.dualAxis.innerBounds}
+                    {...STACKED_ZERO_LINE_STYLE}
+                />
+            </g>
+        )
+    }
+
     renderBars(): React.ReactElement {
         return (
             <StackedBars
@@ -538,6 +551,7 @@ export class StackedBarChart
             <>
                 {this.renderAxis()}
                 <g id={makeFigmaId("bars")}>{this.renderBars()}</g>
+                {this.renderZeroLine()}
                 {this.renderLegend()}
             </>
         )
@@ -558,6 +572,7 @@ export class StackedBarChart
                 />
                 {this.renderAxis()}
                 {this.renderBars()}
+                {this.renderZeroLine()}
                 {this.renderLegend()}
                 {this.tooltip}
             </g>

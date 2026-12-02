@@ -61,7 +61,7 @@ function Area({
             className={makeSafeForCSS(series.seriesName) + "-area"}
             key={series.seriesName + "-area"}
             strokeLinecap="round"
-            d={pointsToPath(series.areaPoints)}
+            d={series.areaPoints.map(pointsToPath).join("")}
             fill={series.color}
             fillOpacity={style.fillOpacity}
             onMouseEnter={(): void => {
@@ -91,7 +91,7 @@ function Border({
             className={makeSafeForCSS(series.seriesName) + "-border"}
             key={series.seriesName + "-border"}
             strokeLinecap="round"
-            d={pointsToPath(series.placedPoints)}
+            d={series.placedPoints.map(pointsToPath).join("")}
             stroke={rgb(series.color).darker(0.5).toString()}
             strokeOpacity={style.borderOpacity}
             strokeWidth={style.borderWidth}
