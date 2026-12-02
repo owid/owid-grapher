@@ -35,7 +35,6 @@ export type AutoZoomOwner =
 
 export interface AutoZoom {
     owner: AutoZoomOwner
-    viewBefore: WorldMapView
 }
 
 export interface MapFlightRequest {
@@ -174,13 +173,7 @@ function findSpeciesZoomFromWorld(
     )
     if (!isLocalFit(fit)) return world
     return {
-        autoZoom: {
-            owner: { kind: "species", speciesIndex },
-            viewBefore: zoomTransformToWorldMapView(
-                fittedLayout,
-                IDENTITY_ZOOM_TRANSFORM
-            ),
-        },
+        autoZoom: { owner: { kind: "species", speciesIndex } },
         zoomTransform: fit,
     }
 }
@@ -220,15 +213,7 @@ function reduceAutoZoom({
         owner: AutoZoomOwner,
         target: WorldMapZoomTransform
     ): AutoZoomResult => ({
-        autoZoom: {
-            owner,
-            viewBefore:
-                autoZoom?.viewBefore ??
-                zoomTransformToWorldMapView(
-                    camera.fittedLayout,
-                    camera.restingZoomTransform
-                ),
-        },
+        autoZoom: { owner },
         flightView: zoomTransformToWorldMapView(camera.fittedLayout, target),
     })
 
@@ -308,9 +293,9 @@ function release(
     camera: MapCamera,
     metadata: LivingPlanetMetadata
 ): AutoZoomResult {
-    const flyBack: AutoZoomResult = {
+    const flyHome: AutoZoomResult = {
         autoZoom: null,
-        flightView: released.viewBefore,
+        flightView: findHomeView(next, camera.fittedLayout, metadata),
     }
     if (
         released.owner.kind !== "species" ||
@@ -318,16 +303,33 @@ function release(
         next.filters.place ||
         next.openSpecies
     )
-        return flyBack
+        return flyHome
     const fit = fitPopulations(
         camera.fittedLayout,
         findShownPopulations(metadata, next)
     )
-    if (!isLocalFit(fit)) return flyBack
+    if (!isLocalFit(fit)) return flyHome
     return {
-        autoZoom: { owner: { kind: "text" }, viewBefore: released.viewBefore },
+        autoZoom: { owner: { kind: "text" } },
         flightView: zoomTransformToWorldMapView(camera.fittedLayout, fit),
     }
+}
+
+/** The chosen place's view, or the whole world without one */
+function findHomeView(
+    { filters }: LivingPlanetState,
+    fittedLayout: WorldMapLayout,
+    metadata: LivingPlanetMetadata
+): WorldMapView {
+    const zoomTransform = filters.place
+        ? zoomTransformForPlace(
+              fittedLayout,
+              filters.place,
+              metadata.populations,
+              MAX_MAP_ZOOM
+          )
+        : IDENTITY_ZOOM_TRANSFORM
+    return zoomTransformToWorldMapView(fittedLayout, zoomTransform)
 }
 
 function isPlaceChanged(a: LivingPlanetState, b: LivingPlanetState): boolean {
