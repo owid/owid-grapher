@@ -589,9 +589,11 @@ export async function autocompleteTurbopuffer(
                 query: normalizedQuery,
                 filters: pageFilters({ pageTypes: [OwidGdocType.Profile] }),
                 // Profile titles are all alike ("Energy in <country>"), so a
-                // title with every typed word scores 1 and the reader's
-                // country decides among the rest: "energy" and "energy use"
-                // suggest the reader's energy profile, "energy fr" France's.
+                // title with every typed word (or a synonym of it) scores 1
+                // and the reader's country decides among the rest: "energy"
+                // and "energy use" suggest the reader's energy profile,
+                // "energy fr" France's and "energy uk" the United Kingdom's
+                // or Ukraine's, whichever is the reader's or more popular.
                 // Both weights stay below 1, and the boost above popularity.
                 textScore: "allWords",
                 popularityWeight: 0.5,

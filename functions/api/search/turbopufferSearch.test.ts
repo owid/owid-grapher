@@ -625,12 +625,26 @@ describe("/api/search on turbopuffer", () => {
                             [
                                 "And",
                                 [
-                                    ["title", "ContainsAllTokens", "energy"],
                                     [
-                                        "title",
-                                        "ContainsAnyToken",
-                                        "fr",
-                                        { last_as_prefix: true },
+                                        "Or",
+                                        [
+                                            [
+                                                "title",
+                                                "ContainsAnyToken",
+                                                "energy",
+                                            ],
+                                        ],
+                                    ],
+                                    [
+                                        "Or",
+                                        [
+                                            [
+                                                "title",
+                                                "ContainsAnyToken",
+                                                "fr",
+                                                { last_as_prefix: true },
+                                            ],
+                                        ],
                                     ],
                                 ],
                             ],
@@ -647,6 +661,27 @@ describe("/api/search on turbopuffer", () => {
             expect(JSON.stringify(sentFor("profiles").rank_by)).not.toContain(
                 "availableEntities"
             )
+        })
+
+        it("counts a typed word as in a profile's title when a synonym of it is", async () => {
+            // "uk" as a prefix is in "Energy in Ukraine"; its synonym puts
+            // "Energy in the United Kingdom" on a par
+            await searchJson<Autocomplete>(
+                "type=autocomplete&q=energy%20uk&userCountry=United%20Kingdom"
+            )
+            const [[, , allWords]] = sentFor("profiles").rank_by[1]
+            expect(allWords[1][0][1][1]).toEqual([
+                "Or",
+                [
+                    [
+                        "title",
+                        "ContainsAnyToken",
+                        "uk",
+                        { last_as_prefix: true },
+                    ],
+                    ["title", "ContainsAllTokens", "united kingdom"],
+                ],
+            ])
         })
 
         it("suggests nothing for a blank query, without asking turbopuffer", async () => {

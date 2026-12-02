@@ -10,7 +10,11 @@ import type {
     RankByText,
     Row,
 } from "@turbopuffer/turbopuffer"
-import { findQuerySynonyms, getSynonymMap } from "./synonyms.js"
+import {
+    findQuerySynonyms,
+    findWordSynonyms,
+    getSynonymMap,
+} from "./synonyms.js"
 
 /**
  * The turbopuffer search indexes (see baker/turbopuffer/readme.md): where
@@ -179,7 +183,8 @@ export interface TurbopufferQuery {
     boost?: { filter: Filter; weight: number }
     /**
      * How the text match scores a row: BM25 (the default), or 1 when the row
-     * contains every query word (the last as a prefix) and 0 otherwise. Rows
+     * contains every query word (the last as a prefix) or a synonym of it, and
+     * 0 otherwise. Rows
      * with identical titles can get different BM25 scores, since turbopuffer
      * keeps BM25 statistics per segment of a namespace, so where the titles
      * are all alike ("Energy in <country>") only the all-words score lets a
@@ -261,19 +266,36 @@ const bm25Terms = (
     })
 }
 
-/** Rows whose text fields contain every query word, the last as a prefix */
+/**
+ * Rows with a text field that contains every query word (the last as a
+ * prefix) or a synonym of a phrase the word is part of, so "energy uk" finds
+ * "Energy in the United Kingdom". Each word is a clause of its own, as in
+ * `splitLastWord`.
+ */
 const allWordsFilter = (index: TurbopufferIndex, query: string): Filter => {
-    const { before, last } = splitLastWord(query)
+    const words = findWordSynonyms(query, getSynonymMap())
     return [
         "Or",
         index.textFields.map(([field]): Filter => [
             "And",
-            [
-                ...(before
-                    ? [[field, "ContainsAllTokens", before] as Filter]
-                    : []),
-                [field, "ContainsAnyToken", last, { last_as_prefix: true }],
-            ],
+            words.map(({ word, synonyms }, i): Filter => [
+                "Or",
+                [
+                    i === words.length - 1
+                        ? [
+                              field,
+                              "ContainsAnyToken",
+                              word,
+                              { last_as_prefix: true },
+                          ]
+                        : [field, "ContainsAnyToken", word],
+                    ...synonyms.map((synonym): Filter => [
+                        field,
+                        "ContainsAllTokens",
+                        synonym,
+                    ]),
+                ],
+            ]),
         ]),
     ]
 }
