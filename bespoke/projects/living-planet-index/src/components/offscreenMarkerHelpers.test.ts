@@ -200,6 +200,7 @@ describe(shouldShowOffscreenMarkers, () => {
         zoomScale: 4,
         hoveredRow: null,
         openSpecies: null,
+        hasPlaceFilter: false,
         isMapMoving: false,
     }
 
@@ -247,6 +248,21 @@ describe(shouldShowOffscreenMarkers, () => {
         {
             name: "an open species while the map is moving",
             overrides: { openSpecies, isMapMoving: true },
+            expected: false,
+        },
+        {
+            name: "a place filter on a zoomed-in map at rest",
+            overrides: { hasPlaceFilter: true },
+            expected: true,
+        },
+        {
+            name: "a place filter while the map is moving",
+            overrides: { hasPlaceFilter: true, isMapMoving: true },
+            expected: false,
+        },
+        {
+            name: "a zoomed-in map at rest with neither a species nor a place",
+            overrides: {},
             expected: false,
         },
         {

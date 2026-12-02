@@ -65,16 +65,18 @@ export function shouldShowOffscreenMarkers({
     zoomScale,
     hoveredRow,
     openSpecies,
+    hasPlaceFilter,
     isMapMoving,
 }: {
     zoomScale: number
     hoveredRow: HoveredRow | null
     openSpecies: OpenSpecies | null
+    hasPlaceFilter: boolean
     isMapMoving: boolean
 }): boolean {
     if (zoomScale <= MIN_ZOOM_SCALE) return false
     if (hoveredRow) return hoveredRow.speciesIndex !== openSpecies?.speciesIndex
-    return openSpecies !== null && !isMapMoving
+    return (openSpecies !== null || hasPlaceFilter) && !isMapMoving
 }
 
 export function getMarkerWidthPx(label: string): number {
