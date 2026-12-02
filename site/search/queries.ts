@@ -18,7 +18,7 @@ import {
     DataInsightHit,
     FlatArticleHit,
     FeaturedVizHit,
-    SearchTitleHighlights,
+    SearchAutocompleteResponse,
     SearchUrlParam,
 } from "@ourworldindata/types"
 import { type SearchResponse } from "algoliasearch"
@@ -429,29 +429,11 @@ export async function queryFeaturedViz(
     return response.hits[0] ?? null
 }
 
-/** A page the search bar suggests, with the typed words in its title */
-export interface AutocompletePageHit extends SearchTitleHighlights {
-    title: string
-    slug: string
-    type: OwidGdocType
-}
-
-/** What the search bar suggests for a query typed so far */
-export interface AutocompleteResults {
-    /** The best-matching country profile, the reader's own country first */
-    profiles: AutocompletePageHit[]
-    /** Pages other than profiles and featured viz */
-    pages: AutocompletePageHit[]
-    /** The featured viz pinned for the query, if any */
-    featuredViz: AutocompletePageHit | null
-    charts: (SearchChartHit & SearchTitleHighlights)[]
-}
-
 /** The search bar's suggestions from /api/search?type=autocomplete */
 export async function queryAutocomplete(
     query: string,
     userCountry: string | undefined
-): Promise<AutocompleteResults> {
+): Promise<SearchAutocompleteResponse> {
     const url = new URL(SEARCH_API_URL)
     url.searchParams.set("type", "autocomplete")
     // Matching ignores case, so equal queries share a cached URL

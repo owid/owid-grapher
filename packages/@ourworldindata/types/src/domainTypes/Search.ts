@@ -11,6 +11,36 @@ export interface SearchTitleHighlights {
     highlights?: { title?: SearchMatchRanges }
 }
 
+/** A chart the search bar suggests, as /api/search?type=autocomplete returns it */
+export interface SearchAutocompleteChartHit extends SearchTitleHighlights {
+    type: ChartRecordType
+    title: string
+    slug: string
+    /** The view's query string, for explorer and multi-dim views */
+    queryParams?: string
+    url: string
+}
+
+/** A page the search bar suggests, as /api/search?type=autocomplete returns it */
+export interface SearchAutocompletePageHit extends SearchTitleHighlights {
+    type: OwidGdocType
+    title: string
+    slug: string
+    url: string
+}
+
+/** What /api/search?type=autocomplete suggests for a query typed so far */
+export interface SearchAutocompleteResponse {
+    query: string
+    /** The best-matching country profile, the reader's own country first */
+    profiles: SearchAutocompletePageHit[]
+    /** Pages other than profiles and featured viz */
+    pages: SearchAutocompletePageHit[]
+    /** The featured viz pinned for the query, if any */
+    featuredViz: SearchAutocompletePageHit | null
+    charts: SearchAutocompleteChartHit[]
+}
+
 // Structural copies of algoliasearch's HighlightResultOption and
 // SnippetResultOption. This package doesn't declare algoliasearch as a
 // dependency (and downstream packages that bundle these types shouldn't have

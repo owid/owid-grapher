@@ -9,7 +9,7 @@ import { onRequestGet } from "./index.js"
 import type { PublicTagGraphArea } from "@ourworldindata/types"
 import type { Env } from "../../_common/env.js"
 import type { SearchApiResponse, SearchPagesApiResponse } from "./searchApi.js"
-import type { SearchAutocompleteApiResponse } from "./turbopufferSearch.js"
+import type { SearchAutocompleteResponse } from "@ourworldindata/types"
 
 const env = {
     ENV: "development",
@@ -442,7 +442,7 @@ describe("/api/search on turbopuffer", () => {
     })
 
     describe("autocomplete", () => {
-        type Autocomplete = SearchAutocompleteApiResponse
+        type Autocomplete = SearchAutocompleteResponse
         const page = (type: string, slug: string, title: string) => ({
             type,
             slug,

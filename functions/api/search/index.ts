@@ -17,7 +17,8 @@ import {
     Filter,
     SearchUrlParam,
     ALL_GDOC_TYPES,
-    PublicTagGraphArea,
+    SearchAutocompleteResponse,
+    TagGraphRoot,
 } from "@ourworldindata/types"
 import {
     getRegionByNameOrVariantName,
@@ -28,12 +29,17 @@ import {
 import {
     autocompleteTurbopuffer,
     recommendTopicPagesTurbopuffer,
-    SearchAutocompleteApiResponse,
     searchChartsTurbopuffer,
     searchPagesTurbopuffer,
     TurbopufferRequest,
 } from "./turbopufferSearch.js"
 import { cachedJson, RESPONSE_CACHE_SECONDS } from "./searchCache.js"
+
+// What a search answers, whichever its type
+type SearchResponse =
+    | SearchApiResponse
+    | SearchPagesApiResponse
+    | SearchAutocompleteResponse
 
 const DEFAULT_HITS_PER_PAGE = 20
 const MAX_HITS_PER_PAGE = 100
@@ -89,6 +95,9 @@ const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
     [SearchUrlParam.TOPIC, ["charts", "topics"]],
     [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "topics"]],
     ["pageTypes", ["pages"]],
+    // Autocomplete answers a fixed few suggestions of each kind
+    ["page", ["charts", "pages", "topics"]],
+    ["hitsPerPage", ["charts", "pages", "topics"]],
     ["userCountry", ["autocomplete"]],
 ])
 
@@ -360,11 +369,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 ? url.searchParams.get("userCountry")?.trim() || undefined
                 : undefined
 
-        const searchTurbopuffer = async (): Promise<
-            | SearchApiResponse
-            | SearchPagesApiResponse
-            | SearchAutocompleteApiResponse
-        > => {
+        const searchTurbopuffer = async (): Promise<SearchResponse> => {
             if (!env.TURBOPUFFER_API_KEY)
                 throw new Error("TURBOPUFFER_API_KEY is not set")
             const tpuf: TurbopufferRequest = {
@@ -465,11 +470,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             hitsPerPage,
             userCountry,
         })
-        const results = await cachedJson<
-            | SearchApiResponse
-            | SearchPagesApiResponse
-            | SearchAutocompleteApiResponse
-        >(
+        const results = await cachedJson<SearchResponse>(
             url.origin,
             cacheKey,
             RESPONSE_CACHE_SECONDS,

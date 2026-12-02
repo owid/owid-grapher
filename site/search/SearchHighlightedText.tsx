@@ -7,10 +7,13 @@ export function SearchHighlightedText({
 }: {
     text: string
     ranges?: SearchMatchRanges
-}) {
+}): React.ReactElement {
     const parts: React.ReactNode[] = []
     let cursor = 0
-    for (const [start, end] of [...ranges].sort(([a], [b]) => a - b)) {
+    // By start, the longer of two ranges at one start first
+    for (const [start, end] of [...ranges].sort(
+        ([a, aEnd], [b, bEnd]) => a - b || bEnd - aEnd
+    )) {
         if (start < cursor || end <= start || end > text.length) continue
         if (start > cursor) parts.push(text.slice(cursor, start))
         parts.push(<strong key={start}>{text.slice(start, end)}</strong>)
