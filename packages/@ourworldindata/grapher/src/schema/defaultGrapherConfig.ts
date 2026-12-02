@@ -109,5 +109,4 @@ export const defaultGrapherConfig = {
     sortOrder: "desc",
     comparisonLines: [],
     relatedQuestions: [],
-    disableMetadataStitching: false,
 } as GrapherInterface

@@ -81,15 +81,6 @@ describe("toObject", () => {
         })
     })
 
-    it("keeps the data page's disableMetadataStitching flag", () => {
-        expect(
-            new GrapherState({ disableMetadataStitching: true }).toObject()
-        ).toEqual({
-            $schema: latestGrapherConfigSchema,
-            disableMetadataStitching: true,
-        })
-    })
-
     it("does not preserve defaults in the object (except for the schema)", () => {
         expect(
             new GrapherState({

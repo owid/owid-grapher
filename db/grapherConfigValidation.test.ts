@@ -183,15 +183,6 @@ describe(assertValidGrapherConfig, () => {
         ).not.toThrow()
     })
 
-    it("accepts the data page's disableMetadataStitching flag", () => {
-        expect(() =>
-            assertValidGrapherConfig({
-                ...baseChartConfig,
-                disableMetadataStitching: true,
-            })
-        ).not.toThrow()
-    })
-
     it("throws an error that lists each issue", () => {
         const error = catchValidationError(() =>
             assertValidGrapherConfig(configWithUnknownKey)
