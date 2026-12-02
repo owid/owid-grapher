@@ -4,7 +4,7 @@ import { Tippy } from "@ourworldindata/utils"
 
 import { useTippyContainer } from "../../../../hooks/useTippyContainer.js"
 
-import { DETAIL_TREND_COLORS, TREND_COLORS } from "../core/constants.js"
+import { TREND_COLORS } from "../core/constants.js"
 import type {
     Population,
     ValuesByYearOffset,
@@ -255,9 +255,7 @@ function PopulationDetailRow({
                         widthPx: chartWidthPx,
                     })}
                     chartWidthPx={chartWidthPx}
-                    color={
-                        DETAIL_TREND_COLORS[getTrendClass(population.annual)]
-                    }
+                    color={TREND_COLORS[getTrendClass(population.annual)]}
                 />
             </td>
         </tr>
