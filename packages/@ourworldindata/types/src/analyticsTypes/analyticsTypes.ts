@@ -352,8 +352,6 @@ export interface SiteGuidedChartLinkClickParams {
     eventTarget: string
     /** Continuation of eventTarget for URLs > 100 chars (characters 101-200) */
     eventTargetNext?: string
-    /** Grapher path of the linked chart (optional - may use eventTarget instead) */
-    grapherPath?: string
 }
 
 /**
@@ -372,10 +370,6 @@ export interface SiteChartPreviewMouseoverParams {
     eventTarget: string
     /** Continuation of eventTarget for URLs > 100 chars (characters 101-200) */
     eventTargetNext?: string
-    /** Explorer path if in explorer */
-    explorerPath?: string
-    /** Grapher path being previewed */
-    grapherPath?: string
 }
 
 /**
@@ -612,26 +606,18 @@ export interface GrapherHoverParams {
  * A chart that failed to display.
  *
  * Fires when a chart crashes while rendering in a visitor's browser.
- * `eventContext` is the error message. No code sends the
- * `entities_not_found` action.
+ * `eventContext` is the error message.
  * @since 2023-06
  * @formerly GrapherErrors 2020-09 to 2023-06
  * @formerly Errors 2020-03 to 2020-09
- * @change 2023-06 Both actions went from upper case to lower case (`GRAPHER_VIEW_ERROR` became `grapher_view_error`)
+ * @change 2020-11 `ENTITIES_NOT_FOUND` stopped being sent: the code that called it was removed
+ * @change 2023-06 The action went from upper case to lower case (`GRAPHER_VIEW_ERROR` became `grapher_view_error`)
  */
 export interface GrapherErrorParams {
     /** Type of error */
-    eventAction: "grapher_view_error" | "entities_not_found"
+    eventAction: "grapher_view_error"
     /** Error message or details */
     eventContext: string
-    /** Grapher chart path */
-    grapherPath?: string
-    /** Continuation of grapherPath for URLs > 100 chars (characters 101-200) */
-    grapherPathNext?: string
-    /** View configuration ID */
-    viewConfigId?: string
-    /** Name of narrative chart */
-    narrativeChartName?: string
 }
 
 /**
@@ -697,8 +683,6 @@ export interface ExplorerCountrySelectorParams {
     eventAction: EntitySelectorEvent
     /** Additional context */
     eventContext?: string
-    /** Explorer path */
-    explorerPath?: string
     /** Chart config ID of the explorer view */
     viewConfigId?: string
 }
@@ -720,10 +704,6 @@ export interface DetailOnDemandParams {
     eventTarget: string
     /** Page region of the DoD span (data pages only, e.g. "wysk", "faqs") */
     eventContext?: string
-    /** Explorer path if triggered from explorer */
-    explorerPath?: string
-    /** Grapher path if triggered from grapher */
-    grapherPath?: string
 }
 
 /**
@@ -738,10 +718,6 @@ export interface ExpanderParams {
     eventAction: "open" | "close"
     /** Target element ID */
     eventTarget: string
-    /** Explorer path if in explorer */
-    explorerPath?: string
-    /** Grapher path if in grapher */
-    grapherPath?: string
 }
 
 /**
@@ -783,10 +759,6 @@ export interface KeyboardShortcutParams {
     eventAction: KeyboardShortcutAction
     /** The key combination (e.g., 'Ctrl+K') */
     eventContext: string
-    /** Explorer path if in explorer */
-    explorerPath?: string
-    /** Grapher path if in grapher */
-    grapherPath?: string
 }
 
 /**
@@ -1125,7 +1097,6 @@ export type GrapherInteractionEvent =
 
 export enum GrapherErrorAction {
     GrapherViewError = "grapher_view_error",
-    EntitiesNotFound = "entities_not_found",
 }
 
 export interface GrapherAnalyticsContext {

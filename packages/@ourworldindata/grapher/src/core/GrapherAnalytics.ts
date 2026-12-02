@@ -62,14 +62,6 @@ export class GrapherAnalytics {
         })
     }
 
-    logEntitiesNotFoundError(entities: string[]): void {
-        this.logToGA({
-            event: EventCategory.GrapherError,
-            eventAction: GrapherErrorAction.EntitiesNotFound,
-            eventContext: JSON.stringify(entities),
-        })
-    }
-
     logExplorerView(
         slug: string,
         view: Record<string, string>,
