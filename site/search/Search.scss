@@ -61,6 +61,18 @@
     }
 }
 
+.search-random-button__tippy {
+    $background: $gray-90;
+
+    @include note-1-regular;
+    max-width: 280px;
+    background-color: $background;
+
+    .tippy-arrow {
+        color: $background;
+    }
+}
+
 .search-reset-button {
     background-color: transparent;
     color: #fff;

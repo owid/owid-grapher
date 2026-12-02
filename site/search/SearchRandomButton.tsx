@@ -2,6 +2,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faDiceFive } from "@fortawesome/free-solid-svg-icons"
 import { useEffect, useState } from "react"
 import { shouldShowStaffControls } from "@ourworldindata/grapher"
+import { Tippy } from "@ourworldindata/utils"
 
 /**
  * Staff-only: searches for a random real query, to see search the way readers
@@ -55,16 +56,31 @@ export const SearchRandomButton = ({
 
     if (!queries) return null
     return (
-        <button
-            className="search-random-button"
-            type="button"
-            aria-label="Search for a random real query"
-            title="Search for a random real query, drawn by how often people search it"
-            onClick={() =>
-                onSearch(queries[Math.floor(Math.random() * queries.length)])
+        <Tippy
+            appendTo={() => document.body}
+            className="search-random-button__tippy"
+            content={
+                <>
+                    Search for a random real query, picked by how often people
+                    search it, to see search the way readers use it.{" "}
+                    <strong>Staff only</strong>: readers don't see this button.
+                </>
             }
+            placement="bottom"
+            theme="dark"
         >
-            <FontAwesomeIcon icon={faDiceFive} />
-        </button>
+            <button
+                className="search-random-button"
+                type="button"
+                aria-label="Search for a random real query (staff only)"
+                onClick={() =>
+                    onSearch(
+                        queries[Math.floor(Math.random() * queries.length)]
+                    )
+                }
+            >
+                <FontAwesomeIcon icon={faDiceFive} />
+            </button>
+        </Tippy>
     )
 }
