@@ -349,7 +349,7 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), max)
 }
 
-function centerZoomTransform(
+export function centerZoomTransform(
     fittedLayout: WorldMapLayout,
     [centerX, centerY]: [x: number, y: number],
     scale: number,
