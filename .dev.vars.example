@@ -39,6 +39,9 @@ ALGOLIA_HOST=
 
 # /api/search, which answers from turbopuffer and fails without a key
 TURBOPUFFER_API_KEY=
+# optional; searches each namespace under this prefix, a staging server's own
+# copy (staging-turbopuffer label); empty searches production's
+TURBOPUFFER_NAMESPACE_PREFIX=
 
 # optional
 SLACK_BOT_OAUTH_TOKEN=
