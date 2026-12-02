@@ -17,6 +17,10 @@ TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the producti
 
 Every reader shares one set of namespaces, so writing the index's own namespace takes `TURBOPUFFER_INDEXING=true`, which only the scheduled indexer sets (like `ALGOLIA_INDEXING`); anything else writes another namespace with `--namespace`.
 
+### Staging servers
+
+`TURBOPUFFER_NAMESPACE_PREFIX` works like `ALGOLIA_INDEX_PREFIX`: with it set, the indexer, `queryTurbopuffer` and `/api/search` all use `<prefix>-owid-charts-v1` and `<prefix>-owid-pages-v1` (`prefixedIndex` in `turbopuffer.ts`) instead of production's names, and writing them needs no `TURBOPUFFER_INDEXING`. A staging server gets it from the `staging-turbopuffer` PR label: the ops scripts set the prefix to the server's name, give it a key to the `Staging` turbopuffer organisation, index both namespaces on every push and delete them when the server goes (`yarn indexToTurbopuffer --index <name> --delete`). Without the label, a staging server searches production's namespaces with a read-only key and can't index.
+
 A full run upserts every row (turbopuffer re-embeds it) and then deletes the rows an earlier run wrote, like Algolia's `replaceAllObjects`, in each region in turn. A full run of both indexes costs about $0.40 per region.
 
 A schema change gets a new namespace (bump the `-v1` suffix in `turbopuffer.ts`) instead of a change in place: load the new one, switch the readers, then delete the old one.

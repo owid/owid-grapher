@@ -819,4 +819,34 @@ describe("/api/search on turbopuffer", () => {
             expect(await host("EU")).toBe("aws-eu-central-1.turbopuffer.com")
         })
     })
+
+    describe("namespaces", () => {
+        const namespacesQueried = async (
+            params: string,
+            searchEnv: Env
+        ): Promise<string[]> => {
+            fetchMock.mockClear()
+            await search(params, searchEnv)
+            return sent().map(({ url }) => new URL(url).pathname.split("/")[3])
+        }
+
+        it("searches production's namespaces without a prefix", async () => {
+            expect(await namespacesQueried("q=life", env)).toEqual([
+                "owid-charts-v1",
+            ])
+        })
+
+        it("searches a staging server's own copy of every namespace under its prefix", async () => {
+            const staging = {
+                ...env,
+                TURBOPUFFER_NAMESPACE_PREFIX: "staging-site-search-fix",
+            }
+            expect(await namespacesQueried("q=life", staging)).toEqual([
+                "staging-site-search-fix-owid-charts-v1",
+            ])
+            expect(
+                await namespacesQueried("type=pages&q=life", staging)
+            ).toEqual(["staging-site-search-fix-owid-pages-v1"])
+        })
+    })
 })
