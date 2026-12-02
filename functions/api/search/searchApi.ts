@@ -4,6 +4,8 @@ import {
     Filter,
     ChartRecordType,
     SearchChartHit,
+    SearchMatchRanges,
+    SearchSnippet,
     OwidGdocType,
     PublicTagGraphArea,
 } from "@ourworldindata/types"
@@ -40,6 +42,8 @@ export type EnrichedSearchChartHit = Omit<
     "objectID" | "_highlightResult" | "_snippetResult" | "__position"
 > & {
     url: string
+    /** The search's words in the subtitle */
+    highlights?: { subtitle?: SearchMatchRanges }
     publishedAt?: string
     updatedAt?: string
 }
@@ -66,8 +70,15 @@ export interface EnrichedSearchPageHit {
     thumbnailUrl?: string
     date?: string
     content?: string
+    excerpt?: string
+    /** Topic pages: the longer excerpt's paragraphs */
+    excerptLong?: string[]
     authors?: string[]
     modifiedDate?: string
+    /** Profiles: the countries they cover */
+    availableEntities?: string[]
+    /** With a query (turbopuffer only), the sentence that matches it best */
+    snippet?: SearchSnippet
     url: string
 }
 
@@ -183,6 +194,9 @@ export const DATA_CATALOG_ATTRIBUTES = [
     "availableEntities",
     "originalAvailableEntities",
     "availableTabs",
+    "titleVariant",
+    "chartConfigId",
+    "explorerType",
     "publishedAt",
     "updatedAt",
 ]
@@ -313,8 +327,11 @@ export const PAGE_ATTRIBUTES = [
     "slug",
     "type",
     "content",
+    "excerpt",
+    "excerptLong",
     "authors",
     "modifiedDate",
+    "availableEntities",
 ]
 
 export async function searchPages(

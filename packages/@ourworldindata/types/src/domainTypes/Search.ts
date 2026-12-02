@@ -41,6 +41,12 @@ export interface SearchAutocompleteResponse {
     charts: SearchAutocompleteChartHit[]
 }
 
+/** A page's best-matching sentence with the search's words in it, as /api/search returns it */
+export interface SearchSnippet {
+    text: string
+    highlights: SearchMatchRanges
+}
+
 // Structural copies of algoliasearch's HighlightResultOption and
 // SnippetResultOption. This package doesn't declare algoliasearch as a
 // dependency (and downstream packages that bundle these types shouldn't have
