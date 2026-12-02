@@ -127,6 +127,7 @@ export function createLivingPlanetReducer(
                     sort: selectSortColumn(state.sort, action.column),
                 }
             case "removeChip":
+                if (action.kind === "species") return closeSpecies(state)
                 return withFilters(
                     state,
                     action.kind === "text"
@@ -134,9 +135,11 @@ export function createLivingPlanetReducer(
                         : { ...state.filters, place: null }
                 )
             case "clearSearchField":
-                return withFilters(
-                    { ...state, searchInput: "" },
-                    { ...state.filters, text: "", place: null }
+                return closeSpecies(
+                    withFilters(
+                        { ...state, searchInput: "" },
+                        { ...state.filters, text: "", place: null }
+                    )
                 )
             case "openSpecies":
                 return {

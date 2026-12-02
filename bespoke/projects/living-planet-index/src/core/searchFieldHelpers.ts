@@ -6,9 +6,11 @@ import type { ChipKind, Filters, Place } from "./filterHelpers.js"
 export type Chip =
     | { kind: "text"; text: string }
     | { kind: "place"; place: Place }
+    | { kind: "species"; name: string }
 
 export function selectChips(
     filters: Filters,
+    openSpeciesName: string | null,
     chipOrder: readonly ChipKind[]
 ): Chip[] {
     const presentChips: Chip[] = []
@@ -16,6 +18,8 @@ export function selectChips(
         presentChips.push({ kind: "text", text: filters.text })
     if (filters.place)
         presentChips.push({ kind: "place", place: filters.place })
+    if (openSpeciesName !== null)
+        presentChips.push({ kind: "species", name: openSpeciesName })
     const rank = (chip: Chip): number => {
         const index = chipOrder.indexOf(chip.kind)
         return index === -1 ? chipOrder.length : index

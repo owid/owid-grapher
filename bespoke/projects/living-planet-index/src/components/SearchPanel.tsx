@@ -17,12 +17,14 @@ import { getSuggestionOptionId, SuggestionList } from "./SuggestionList.js"
 
 export function SearchPanel({
     filters,
+    openSpeciesName,
     input,
     availableGroups,
     suggestionIndex,
     dispatch,
 }: {
     filters: Filters
+    openSpeciesName: string | null
     input: string
     availableGroups: ReadonlySet<Group>
     suggestionIndex: SuggestionIndex
@@ -34,7 +36,7 @@ export function SearchPanel({
     )
     const [isListOpen, setIsListOpen] = useState(false)
     const suggestionListId = useId()
-    const chips = selectChips(filters, chipOrder)
+    const chips = selectChips(filters, openSpeciesName, chipOrder)
     const chipKinds = chips.map((chip) => chip.kind)
     const suggestions = useMemo(
         () => buildSuggestions(suggestionIndex, input, filters),
@@ -61,11 +63,13 @@ export function SearchPanel({
 
     function chooseSuggestion(suggestion: Suggestion): void {
         if (suggestion.kind === "place") choosePlace(suggestion.place)
-        else
+        else {
             dispatch({
                 type: "chooseSpeciesSuggestion",
                 speciesIndex: suggestion.speciesIndex,
             })
+            setChipOrder(addChipKind(chipKinds, "species"))
+        }
         setHighlightedIndex(null)
         setIsListOpen(false)
     }

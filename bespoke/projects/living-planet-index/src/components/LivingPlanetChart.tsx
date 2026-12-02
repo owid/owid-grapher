@@ -47,6 +47,7 @@ import {
     sortSpeciesRows,
 } from "../core/speciesTableHelpers.js"
 import { groupSortedPopulationIndexesBySpecies } from "../core/populationRowsHelpers.js"
+import { getSpeciesName } from "../core/populationHelpers.js"
 import { shouldShowOffscreenMarkers } from "./offscreenMarkerHelpers.js"
 import { buildSuggestionIndex } from "../core/suggestionHelpers.js"
 import {
@@ -300,6 +301,11 @@ function LivingPlanetChartContent({
                 />
                 <SearchPanel
                     filters={filters}
+                    openSpeciesName={
+                        openSpecies
+                            ? getSpeciesName(species[openSpecies.speciesIndex])
+                            : null
+                    }
                     input={searchInput}
                     availableGroups={availableGroups}
                     suggestionIndex={suggestionIndex}

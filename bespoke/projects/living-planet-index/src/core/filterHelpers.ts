@@ -25,7 +25,7 @@ export interface Filters {
     group: Group | null
 }
 
-export type ChipKind = "text" | "place"
+export type ChipKind = "text" | "place" | "species"
 
 export const NO_FILTERS: Filters = { text: "", place: null, group: null }
 

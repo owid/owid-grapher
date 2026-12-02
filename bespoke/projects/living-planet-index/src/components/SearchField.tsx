@@ -151,5 +151,7 @@ function getChipLabel(chip: Chip): string {
             return `“${chip.text}”`
         case "place":
             return chip.place.name
+        case "species":
+            return chip.name
     }
 }

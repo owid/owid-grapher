@@ -69,6 +69,24 @@ describe(createLivingPlanetReducer, () => {
         ).toEqual({ ...state.filters, place: null })
     })
 
+    it("closes the open species when its chip is removed", () => {
+        const state = {
+            ...INITIAL_LIVING_PLANET_STATE,
+            filters: { text: "eagle", place: null, group: null },
+            openSpecies: {
+                speciesIndex: 0,
+                populationIndex: null,
+                openedBy: "reader",
+            } as const,
+        }
+        const removed = livingPlanetReducer(state, {
+            type: "removeChip",
+            kind: "species",
+        })
+        expect(removed.openSpecies).toBeNull()
+        expect(removed.filters).toEqual(state.filters)
+    })
+
     it("clears the search field but keeps the group and the sort", () => {
         const sort = { column: "name", order: "asc" } as const
         const state = livingPlanetReducer(
@@ -81,6 +99,11 @@ describe(createLivingPlanetReducer, () => {
                     group: "Birds",
                 },
                 sort,
+                openSpecies: {
+                    speciesIndex: 0,
+                    populationIndex: null,
+                    openedBy: "reader",
+                },
             },
             { type: "clearSearchField" }
         )
