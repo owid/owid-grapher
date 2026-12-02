@@ -517,7 +517,7 @@ abstract class AbstractAxis {
         return _.uniq(ticks)
     }
 
-    private getTickFormattingOptions(): TickFormattingOptions {
+    @computed private get tickFormattingOptions(): TickFormattingOptions {
         const options: TickFormattingOptions = {
             ...this.config.tickFormattingOptions,
             roundingMode: OwidVariableRoundingMode.decimalPlaces,
@@ -635,7 +635,7 @@ abstract class AbstractAxis {
         formattingOptionsOverride?: TickFormattingOptions
     ): string {
         const tickFormattingOptions: TickFormattingOptions = {
-            ...this.getTickFormattingOptions(),
+            ...this.tickFormattingOptions,
             ...formattingOptionsOverride,
         }
         return (

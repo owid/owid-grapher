@@ -81,22 +81,21 @@
 
             // --- fromTable ---------------------------------------------------
             const table = new OwidTable(
-                `entityName,entityCode,entityId,year,gdpPerCapita
-United States,USA,1,2000,36330
-United States,USA,1,2005,44308
-United States,USA,1,2010,48468
-United States,USA,1,2015,56863
-United States,USA,1,2020,63544
-Germany,DEU,2,2000,23705
-Germany,DEU,2,2005,34730
-Germany,DEU,2,2010,41785
-Germany,DEU,2,2015,41103
-Germany,DEU,2,2020,46468
-Japan,JPN,3,2000,38532
-Japan,JPN,3,2005,36441
-Japan,JPN,3,2010,44508
-Japan,JPN,3,2015,34524
-Japan,JPN,3,2020,39918`,
+                `entityName,entityId,year,gdpPerCapita
+United States,1,2000,36330
+United States,1,2005,44308
+United States,1,2010,48468
+United States,1,2015,56863
+United States,1,2020,63544
+Germany,2,2000,23705
+Germany,2,2005,34730
+Germany,2,2010,41785
+Germany,2,2015,41103
+Germany,2,2020,46468
+Japan,3,2000,38532
+Japan,3,2005,36441
+Japan,3,2010,44508
+Japan,3,2015,34524`,
                 [
                     {
                         slug: "gdpPerCapita",
@@ -104,7 +103,10 @@ Japan,JPN,3,2020,39918`,
                         name: "GDP per capita",
                         unit: "US dollars",
                         shortUnit: "$",
-                        display: { numDecimalPlaces: 0 },
+                        // Japan has no 2020 value, so with a tolerance of 5
+                        // years the table tab shows its 2015 value with a
+                        // "closest available data point" tooltip.
+                        display: { numDecimalPlaces: 0, tolerance: 5 },
                     },
                 ]
             )
