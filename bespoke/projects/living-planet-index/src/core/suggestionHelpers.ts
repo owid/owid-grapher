@@ -15,7 +15,7 @@ export type Suggestion = (
     matchedIndexes: readonly number[]
 }
 
-type MatchTier = "exact" | "startsWith" | "wordStartsWith" | "anywhere"
+type MatchTier = "exact" | "wordStartsWith" | "anywhere"
 
 interface Match {
     tier: MatchTier
@@ -48,9 +48,8 @@ const MIN_INPUT_LENGTH = 2
 
 const TIER_RANKS: Record<MatchTier, number> = {
     exact: 0,
-    startsWith: 1,
-    wordStartsWith: 2,
-    anywhere: 3,
+    wordStartsWith: 1,
+    anywhere: 2,
 }
 
 export function buildSuggestionIndex(
@@ -244,7 +243,7 @@ function rankFoldedMatch(
         return { tier: "exact", matchedIndexes: range(0, foldedQuery.length) }
     if (foldedLabel.startsWith(foldedQuery))
         return {
-            tier: "startsWith",
+            tier: "wordStartsWith",
             matchedIndexes: range(0, foldedQuery.length),
         }
 

@@ -31,7 +31,7 @@ const ITALY = { country: "Italy", region: "Europe" }
 const FRANCE = { country: "France", region: "Europe" }
 
 describe(buildSuggestions, () => {
-    it("ranks species exact, then starts with, then a word starts with, then anywhere", () => {
+    it("ranks species exact, then a word starts with, then anywhere, ties by more populations", () => {
         const index = makeIndex([
             { commonName: "Bowling fish", populations: repeat(ITALY, 9) },
             { commonName: "Barn owl", populations: repeat(ITALY, 5) },
@@ -40,8 +40,8 @@ describe(buildSuggestions, () => {
         ])
         expect(labelsOf(buildSuggestions(index, "owl", NO_FILTERS))).toEqual([
             "Owl",
-            "Owlet nightjar",
             "Barn owl",
+            "Owlet nightjar",
             "Bowling fish",
         ])
     })
