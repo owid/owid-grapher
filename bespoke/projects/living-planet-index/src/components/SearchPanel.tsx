@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react"
+import { memo, useId, useMemo, useState } from "react"
 import cx from "clsx"
 
 import type { ChipKind, Filters, Place } from "../core/filterHelpers.js"
@@ -15,7 +15,7 @@ import { GroupButtons } from "./GroupButtons.js"
 import { SearchField } from "./SearchField.js"
 import { getSuggestionOptionId, SuggestionList } from "./SuggestionList.js"
 
-export function SearchPanel({
+export const SearchPanel = memo(function SearchPanel({
     filters,
     openSpeciesName,
     input,
@@ -160,4 +160,4 @@ export function SearchPanel({
             )}
         </div>
     )
-}
+})

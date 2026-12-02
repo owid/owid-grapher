@@ -1,4 +1,5 @@
 import {
+    memo,
     useCallback,
     useEffectEvent,
     useLayoutEffect,
@@ -80,7 +81,7 @@ const SORT_ICON_BY_ORDER: Record<SortOrder, IconDefinition> = {
     desc: faArrowUpLong,
 }
 
-export function SpeciesTable({
+export const SpeciesTable = memo(function SpeciesTable({
     rows,
     species,
     sort,
@@ -407,7 +408,7 @@ export function SpeciesTable({
             </table>
         </div>
     )
-}
+})
 
 function getOpenDetailHeightPx({
     populationIndex,
