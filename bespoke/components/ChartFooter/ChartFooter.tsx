@@ -58,28 +58,22 @@ export function ChartFooter({
 
     return (
         <footer ref={footerRef} className={cx("chart-footer", className)}>
-            {note ? (
-                <>
-                    <div className="chart-footer__source">
-                        <strong>Data source:</strong> {sourceLine}
-                        {learnMore}
-                    </div>
-                    <div className="chart-footer__row chart-footer__note-row">
-                        <div className="chart-footer__note">
-                            <strong>Note:</strong> {note}
-                        </div>
-                        {ccBy}
-                    </div>
-                </>
-            ) : (
-                <div className="chart-footer__row">
-                    <div className="chart-footer__source">
-                        <strong>Data source:</strong> {sourceLine}
-                        {learnMore}
-                    </div>
-                    {ccBy}
+            <div
+                className={cx("chart-footer__layout", {
+                    "chart-footer__layout--with-note": note,
+                })}
+            >
+                <div className="chart-footer__source">
+                    <strong>Data source:</strong> {sourceLine}
+                    {learnMore}
                 </div>
-            )}
+                {note && (
+                    <div className="chart-footer__note">
+                        <strong>Note:</strong> {note}
+                    </div>
+                )}
+                {ccBy}
+            </div>
         </footer>
     )
 }
