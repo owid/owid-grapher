@@ -8,7 +8,11 @@ import {
     type Filters,
     type Place,
 } from "./filterHelpers.js"
-import type { Group, LivingPlanetMetadata } from "./livingPlanetDataHelpers.js"
+import type {
+    Group,
+    LivingPlanetMetadata,
+    RedListCategory,
+} from "./livingPlanetDataHelpers.js"
 import {
     DEFAULT_TABLE_SORT,
     selectSortColumn,
@@ -49,6 +53,7 @@ export type LivingPlanetAction =
     | { type: "setTextFilter"; text: string }
     | { type: "setPlaceFilter"; place: Place | null }
     | { type: "setGroupFilter"; group: Group | null }
+    | { type: "setStatusFilter"; status: RedListCategory | null }
     | { type: "selectSortColumn"; column: SortColumn }
     | { type: "removeChip"; kind: ChipKind }
     | { type: "clearSearchField" }
@@ -121,6 +126,11 @@ export function createLivingPlanetReducer(
                     ...state.filters,
                     group: action.group,
                 })
+            case "setStatusFilter":
+                return withFilters(
+                    { ...state, searchInput: "" },
+                    { ...state.filters, status: action.status }
+                )
             case "selectSortColumn":
                 return {
                     ...state,
@@ -130,15 +140,18 @@ export function createLivingPlanetReducer(
                 if (action.kind === "species") return closeSpecies(state)
                 return withFilters(
                     state,
-                    action.kind === "text"
-                        ? { ...state.filters, text: "" }
-                        : { ...state.filters, place: null }
+                    removeChipFilter(state.filters, action.kind)
                 )
             case "clearSearchField":
                 return closeSpecies(
                     withFilters(
                         { ...state, searchInput: "" },
-                        { ...state.filters, text: "", place: null }
+                        {
+                            ...state.filters,
+                            text: "",
+                            place: null,
+                            status: null,
+                        }
                     )
                 )
             case "openSpecies":
@@ -215,6 +228,7 @@ export function isInitialState(state: LivingPlanetState): boolean {
         filters.text === NO_FILTERS.text &&
         filters.place === NO_FILTERS.place &&
         filters.group === NO_FILTERS.group &&
+        filters.status === NO_FILTERS.status &&
         sort.column === DEFAULT_TABLE_SORT.column &&
         sort.order === DEFAULT_TABLE_SORT.order
     )
@@ -319,6 +333,10 @@ function chooseSpeciesSuggestion(
                 ? filters.text
                 : "",
             group: filters.group === chosenSpecies.group ? filters.group : null,
+            status:
+                filters.status === chosenSpecies.redListStatus?.category
+                    ? filters.status
+                    : null,
         },
         openSpecies: {
             speciesIndex,
@@ -357,9 +375,24 @@ function areFiltersEqual(a: Filters, b: Filters): boolean {
     return (
         a.text === b.text &&
         a.group === b.group &&
+        a.status === b.status &&
         a.place?.kind === b.place?.kind &&
         a.place?.name === b.place?.name
     )
+}
+
+function removeChipFilter(
+    filters: Filters,
+    kind: Exclude<ChipKind, "species">
+): Filters {
+    switch (kind) {
+        case "text":
+            return { ...filters, text: "" }
+        case "place":
+            return { ...filters, place: null }
+        case "status":
+            return { ...filters, status: null }
+    }
 }
 
 function assertNever(action: never): never {

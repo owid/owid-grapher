@@ -7,9 +7,11 @@ import {
 } from "./filterHelpers.js"
 import {
     GROUPS,
+    RED_LIST_CATEGORIES,
     type Group,
     type LivingPlanetMetadata,
     type Population,
+    type RedListCategory,
 } from "./livingPlanetDataHelpers.js"
 import type { OpenSpecies } from "./livingPlanetReducer.js"
 import {
@@ -32,6 +34,7 @@ export type UrlQuery = {
     q: string | null
     place: string | null
     group: string | null
+    status: string | null
     sort: string | null
     order: string | null
     species: string | null
@@ -47,6 +50,7 @@ export function parseUrlState(
         text: normalizeSearchText(query.q ?? ""),
         place: parsePlace(query.place, metadata.populations),
         group: parseGroup(query.group),
+        status: parseStatus(query.status),
     }
     const sort = parseSort(query.sort, query.order)
     const openSpecies = parseOpenSpecies(query, metadata)
@@ -66,6 +70,7 @@ export function serializeUrlState(
         q: filters.text === "" ? null : filters.text,
         place: place?.name ?? null,
         group: filters.group ? filters.group.toLowerCase() : null,
+        status: filters.status ? filters.status.toLowerCase() : null,
         sort: sort.column === DEFAULT_TABLE_SORT.column ? null : sort.column,
         order:
             sort.order === getDefaultSortOrder(sort.column) ? null : sort.order,
@@ -139,6 +144,12 @@ function parseGroup(value: string | null): Group | null {
     if (!value) return null
     const lowercased = value.toLowerCase()
     return GROUPS.find((group) => group.toLowerCase() === lowercased) ?? null
+}
+
+function parseStatus(value: string | null): RedListCategory | null {
+    if (!value) return null
+    const code = value.toUpperCase()
+    return RED_LIST_CATEGORIES.find((category) => category === code) ?? null
 }
 
 function parseSort(column: string | null, order: string | null): TableSort {

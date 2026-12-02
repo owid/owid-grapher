@@ -54,14 +54,25 @@ export function SuggestionList({
 }
 
 function getSuggestionKey(suggestion: Suggestion): string {
-    return suggestion.kind === "species"
-        ? `species-${suggestion.speciesIndex}`
-        : `${suggestion.place.kind}-${suggestion.place.name}`
+    switch (suggestion.kind) {
+        case "species":
+            return `species-${suggestion.speciesIndex}`
+        case "place":
+            return `${suggestion.place.kind}-${suggestion.place.name}`
+        case "status":
+            return `status-${suggestion.status}`
+    }
 }
 
 function getKindLabel(suggestion: Suggestion): string {
-    if (suggestion.kind === "species") return "Species"
-    return suggestion.place.kind === "country" ? "Country" : "Region"
+    switch (suggestion.kind) {
+        case "species":
+            return "Species"
+        case "place":
+            return suggestion.place.kind === "country" ? "Country" : "Region"
+        case "status":
+            return "Conservation status"
+    }
 }
 
 function renderLabel({

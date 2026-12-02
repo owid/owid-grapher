@@ -7,6 +7,8 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 import type { ChipKind, Place } from "../core/filterHelpers.js"
+import type { RedListCategory } from "../core/livingPlanetDataHelpers.js"
+import { RED_LIST_CATEGORY_LABELS } from "../core/populationHelpers.js"
 import { getFlagUrl, type Chip } from "../core/searchFieldHelpers.js"
 
 export function SearchField({
@@ -82,6 +84,9 @@ export function SearchField({
                             {chip.kind === "place" && (
                                 <ChipFlag place={chip.place} />
                             )}
+                            {chip.kind === "status" && (
+                                <ChipStatusCode status={chip.status} />
+                            )}
                             <span className="living-planet-index-search__chip-label">
                                 {label}
                             </span>
@@ -145,12 +150,26 @@ function ChipFlag({ place }: { place: Place }): React.ReactElement | null {
     )
 }
 
+function ChipStatusCode({
+    status,
+}: {
+    status: RedListCategory
+}): React.ReactElement {
+    return (
+        <span className="red-list-badge" data-category={status} aria-hidden>
+            <span className="red-list-badge__code">{status}</span>
+        </span>
+    )
+}
+
 function getChipLabel(chip: Chip): string {
     switch (chip.kind) {
         case "text":
             return `“${chip.text}”`
         case "place":
             return chip.place.name
+        case "status":
+            return RED_LIST_CATEGORY_LABELS[chip.status]
         case "species":
             return chip.name
     }

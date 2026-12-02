@@ -2,9 +2,14 @@ import {
     GROUPS,
     type Group,
     type Population,
+    type RedListCategory,
     type Species,
 } from "./livingPlanetDataHelpers.js"
-import { formatPlaceInSentence, getSpeciesName } from "./populationHelpers.js"
+import {
+    formatPlaceInSentence,
+    getSpeciesName,
+    RED_LIST_CATEGORY_LABELS,
+} from "./populationHelpers.js"
 
 const GROUP_ADJECTIVES: Record<Group, string> = {
     Mammals: "mammal",
@@ -23,19 +28,26 @@ export interface Filters {
     text: string
     place: Place | null
     group: Group | null
+    status: RedListCategory | null
 }
 
-export type ChipKind = "text" | "place" | "species"
+export type ChipKind = "text" | "place" | "status" | "species"
 
-export const NO_FILTERS: Filters = { text: "", place: null, group: null }
+export const NO_FILTERS: Filters = {
+    text: "",
+    place: null,
+    group: null,
+    status: null,
+}
 
 export function matchesFilters(
     population: Pick<Population, "group" | "country" | "region">,
-    species: Pick<Species, "commonName" | "scientificName">,
+    species: Pick<Species, "commonName" | "scientificName" | "redListStatus">,
     filters: Filters
 ): boolean {
     return (
         matchesSpeciesText(species, filters.text) &&
+        matchesStatus(species, filters.status) &&
         matchesPlace(population, filters.place) &&
         matchesGroup(population, filters.group)
     )
@@ -87,9 +99,9 @@ export function selectAvailableGroups(
 
 export function describeUnavailableGroup(
     group: Group,
-    filters: Pick<Filters, "text" | "place">
+    filters: Pick<Filters, "text" | "place" | "status">
 ): string {
-    let description = `No ${group.toLowerCase()}`
+    let description = `No ${formatGroupWithStatus(group.toLowerCase(), filters.status)}`
     if (filters.text !== "") description += ` match “${filters.text}”`
     if (filters.place)
         description += ` in ${formatPlaceInSentence(filters.place.name, "short")}`
@@ -97,7 +109,12 @@ export function describeUnavailableGroup(
 }
 
 export function formatHeaderLabel(filters: Filters): string {
-    let label = filters.group ?? "Species"
+    let label = filters.status
+        ? formatGroupWithStatus(
+              filters.group?.toLowerCase() ?? "species",
+              filters.status
+          )
+        : (filters.group ?? "Species")
     if (filters.text !== "") label += ` matching “${filters.text}”`
     if (filters.place)
         label += ` in ${formatPlaceInSentence(filters.place.name, "short")}`
@@ -105,16 +122,17 @@ export function formatHeaderLabel(filters: Filters): string {
 }
 
 export function describeEmptyResult(filters: Filters): string {
-    const { text, place, group } = filters
+    const { text, place, group, status } = filters
     const adjective = group ? GROUP_ADJECTIVES[group] : null
     if (text !== "") {
         let description = `No species names contain ‘${text}’`
-        if (adjective) description += ` among ${adjective} species`
+        if (adjective || status)
+            description += ` among ${formatGroupWithStatus(adjective ? `${adjective} species` : "species", status)}`
         if (place)
             description += ` in ${formatPlaceInSentence(place.name, "full")}`
         return `${description}.`
     }
-    let description = `No ${adjective ? `${adjective} ` : ""}populations`
+    let description = `No ${formatGroupWithStatus(adjective ? `${adjective} populations` : "populations", status)}`
     if (place) description += ` in ${formatPlaceInSentence(place.name, "full")}`
     return `${description}.`
 }
@@ -189,7 +207,7 @@ function createPopulationMatcher(
     filters: Filters
 ): (population: Population) => boolean {
     const words = splitSearchWords(filters.text)
-    const isTextMatchBySpeciesIndex = new Map<number, boolean>()
+    const isSpeciesMatchBySpeciesIndex = new Map<number, boolean>()
     return (population) => {
         if (
             !matchesPlace(population, filters.place) ||
@@ -197,13 +215,31 @@ function createPopulationMatcher(
         )
             return false
         const { speciesIndex } = population
-        let isTextMatch = isTextMatchBySpeciesIndex.get(speciesIndex)
-        if (isTextMatch === undefined) {
-            isTextMatch = matchesSpeciesWords(species[speciesIndex], words)
-            isTextMatchBySpeciesIndex.set(speciesIndex, isTextMatch)
+        let isSpeciesMatch = isSpeciesMatchBySpeciesIndex.get(speciesIndex)
+        if (isSpeciesMatch === undefined) {
+            isSpeciesMatch =
+                matchesStatus(species[speciesIndex], filters.status) &&
+                matchesSpeciesWords(species[speciesIndex], words)
+            isSpeciesMatchBySpeciesIndex.set(speciesIndex, isSpeciesMatch)
         }
-        return isTextMatch
+        return isSpeciesMatch
     }
+}
+
+function matchesStatus(
+    species: Pick<Species, "redListStatus">,
+    status: RedListCategory | null
+): boolean {
+    if (!status) return true
+    return species.redListStatus?.category === status
+}
+
+function formatGroupWithStatus(
+    group: string,
+    status: RedListCategory | null
+): string {
+    if (!status) return group
+    return `${RED_LIST_CATEGORY_LABELS[status]} ${group}`
 }
 
 function matchesPlace(

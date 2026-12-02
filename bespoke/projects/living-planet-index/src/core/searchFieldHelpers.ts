@@ -2,10 +2,12 @@ import { getRegionByName } from "@ourworldindata/utils"
 
 import { FLAG_IMAGES_URL } from "./constants.js"
 import type { ChipKind, Filters, Place } from "./filterHelpers.js"
+import type { RedListCategory } from "./livingPlanetDataHelpers.js"
 
 export type Chip =
     | { kind: "text"; text: string }
     | { kind: "place"; place: Place }
+    | { kind: "status"; status: RedListCategory }
     | { kind: "species"; name: string }
 
 export function selectChips(
@@ -18,6 +20,8 @@ export function selectChips(
         presentChips.push({ kind: "text", text: filters.text })
     if (filters.place)
         presentChips.push({ kind: "place", place: filters.place })
+    if (filters.status)
+        presentChips.push({ kind: "status", status: filters.status })
     if (openSpeciesName !== null)
         presentChips.push({ kind: "species", name: openSpeciesName })
     const rank = (chip: Chip): number => {

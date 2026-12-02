@@ -14,13 +14,14 @@ import {
     type Group,
     type Population,
     type PopulationId,
+    type RedListCategory,
     type Species,
 } from "./livingPlanetDataHelpers.js"
 
 const species: Species[] = [
-    makeSpecies("Bald eagle", "Haliaeetus leucocephalus"),
-    makeSpecies("White-tailed eagle", "Haliaeetus albicilla"),
-    makeSpecies("Eurasian otter", "Lutra lutra"),
+    makeSpecies("Bald eagle", "Haliaeetus leucocephalus", "LC"),
+    makeSpecies("White-tailed eagle", "Haliaeetus albicilla", "LC"),
+    makeSpecies("Eurasian otter", "Lutra lutra", "NT"),
     makeSpecies("", "Aquila heliaca"),
     makeSpecies("Coquerel's giant mouse lémur", "Mirza coquereli"),
 ]
@@ -115,11 +116,19 @@ describe(selectShownPopulationMask, () => {
         ])
     })
 
+    it("narrows to a conservation status, leaving out species without one", () => {
+        expect(getShownIndices({ ...NO_FILTERS, status: "LC" })).toEqual([
+            0, 1, 2,
+        ])
+        expect(getShownIndices({ ...NO_FILTERS, status: "CR" })).toEqual([])
+    })
+
     it("combines text, place and group", () => {
         const filters: Filters = {
             text: "eagle",
             place: { kind: "region", name: "Europe" },
             group: "Birds",
+            status: null,
         }
         expect(getShownIndices(filters)).toEqual([1])
         expect(getShownIndices({ ...filters, group: "Mammals" })).toEqual([])
@@ -177,9 +186,21 @@ describe(describeUnavailableGroup, () => {
     ] satisfies (Pick<Filters, "text" | "place"> & { expected: string })[])(
         "reads $expected",
         ({ expected, ...filters }) => {
-            expect(describeUnavailableGroup("Fishes", filters)).toBe(expected)
+            expect(
+                describeUnavailableGroup("Fishes", { ...filters, status: null })
+            ).toBe(expected)
         }
     )
+
+    it("names the conservation status", () => {
+        expect(
+            describeUnavailableGroup("Fishes", {
+                text: "",
+                place: { kind: "region", name: "Europe" },
+                status: "CR",
+            })
+        ).toBe("No Critically Endangered fishes in Europe")
+    })
 })
 
 describe(formatHeaderLabel, () => {
@@ -195,6 +216,7 @@ describe(formatHeaderLabel, () => {
                 text: "eagle",
                 place: { kind: "country", name: "Germany" },
                 group: "Birds",
+                status: null,
             },
             expected: "Birds matching “eagle” in Germany",
         },
@@ -212,6 +234,19 @@ describe(formatHeaderLabel, () => {
             },
             expected: "Species in Europe",
         },
+        {
+            filters: { ...NO_FILTERS, status: "EN" },
+            expected: "Endangered species",
+        },
+        {
+            filters: {
+                text: "eagle",
+                place: { kind: "region", name: "Europe" },
+                group: "Birds",
+                status: "VU",
+            },
+            expected: "Vulnerable birds matching “eagle” in Europe",
+        },
     ] satisfies { filters: Filters; expected: string }[])(
         "reads $expected",
         ({ filters, expected }) => {
@@ -227,6 +262,7 @@ describe(describeEmptyResult, () => {
                 text: "eagle",
                 place: { kind: "country", name: "Italy" },
                 group: "Fishes",
+                status: null,
             },
             expected:
                 "No species names contain ‘eagle’ among fish species in Italy.",
@@ -248,8 +284,18 @@ describe(describeEmptyResult, () => {
                 text: "",
                 place: { kind: "region", name: "Oceania" },
                 group: "Birds",
+                status: null,
             },
             expected: "No bird populations in Oceania.",
+        },
+        {
+            filters: { ...NO_FILTERS, group: "Birds", status: "CR" },
+            expected: "No Critically Endangered bird populations.",
+        },
+        {
+            filters: { ...NO_FILTERS, text: "eagle", status: "EN" },
+            expected:
+                "No species names contain ‘eagle’ among Endangered species.",
         },
         {
             filters: {
@@ -277,12 +323,16 @@ function getShownIndices(filters: Filters): number[] {
         .filter((index) => index >= 0)
 }
 
-function makeSpecies(commonName: string, scientificName: string): Species {
+function makeSpecies(
+    commonName: string,
+    scientificName: string,
+    category: RedListCategory | null = null
+): Species {
     return {
         commonName,
         scientificName,
         photo: null,
-        redListStatus: null,
+        redListStatus: category ? { category, assessmentYear: null } : null,
         group: "Mammals",
     }
 }

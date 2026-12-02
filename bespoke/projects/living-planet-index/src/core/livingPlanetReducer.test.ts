@@ -6,6 +6,7 @@ import type {
     LivingPlanetMetadata,
     Population,
     PopulationId,
+    RedListCategory,
     Species,
 } from "./livingPlanetDataHelpers.js"
 import { DEFAULT_TABLE_SORT } from "./speciesTableHelpers.js"
@@ -46,7 +47,12 @@ describe(createLivingPlanetReducer, () => {
         const withPlace = reduce(
             {
                 ...INITIAL_LIVING_PLANET_STATE,
-                filters: { text: "eagle", place: null, group: "Birds" },
+                filters: {
+                    text: "eagle",
+                    place: null,
+                    group: "Birds",
+                    status: null,
+                },
                 sort: { column: "name", order: "asc" },
             },
             { type: "setPlaceFilter", place: ITALY }
@@ -55,20 +61,26 @@ describe(createLivingPlanetReducer, () => {
             text: "eagle",
             place: ITALY,
             group: "Birds",
+            status: null,
         })
         expect(withPlace.sort).toEqual({ column: "name", order: "asc" })
     })
 
-    it("removes the text chip or the place chip on its own", () => {
+    it("removes the text, place or status chip on its own", () => {
         const state = {
             ...INITIAL_LIVING_PLANET_STATE,
             filters: {
                 text: "eagle",
                 place: { kind: "country", name: "Italy" } as const,
                 group: null,
+                status: "CR" as const,
             },
             sort: DEFAULT_TABLE_SORT,
         }
+        expect(
+            livingPlanetReducer(state, { type: "removeChip", kind: "status" })
+                .filters
+        ).toEqual({ ...state.filters, status: null })
         expect(
             livingPlanetReducer(state, { type: "removeChip", kind: "text" })
                 .filters
@@ -82,7 +94,7 @@ describe(createLivingPlanetReducer, () => {
     it("closes the open species when its chip is removed", () => {
         const state = {
             ...INITIAL_LIVING_PLANET_STATE,
-            filters: { text: "eagle", place: null, group: null },
+            filters: { text: "eagle", place: null, group: null, status: null },
             openSpecies: {
                 speciesIndex: 0,
                 populationIndex: null,
@@ -107,6 +119,7 @@ describe(createLivingPlanetReducer, () => {
                     text: "eagle",
                     place: { kind: "region", name: "Europe" },
                     group: "Birds",
+                    status: "EN",
                 },
                 sort,
                 openSpecies: {
@@ -119,7 +132,7 @@ describe(createLivingPlanetReducer, () => {
         )
         expect(state).toEqual({
             ...INITIAL_LIVING_PLANET_STATE,
-            filters: { text: "", place: null, group: "Birds" },
+            filters: { text: "", place: null, group: "Birds", status: null },
             sort,
         })
     })
@@ -145,7 +158,12 @@ describe(createLivingPlanetReducer, () => {
             {
                 ...INITIAL_LIVING_PLANET_STATE,
                 searchInput: "eag",
-                filters: { text: "eagle", place: null, group: "Birds" },
+                filters: {
+                    text: "eagle",
+                    place: null,
+                    group: "Birds",
+                    status: null,
+                },
                 sort: { column: "name", order: "asc" },
                 populationPaging: new Map([
                     [0, { loadedCount: 72, showMoreClickCount: 1 }],
@@ -201,7 +219,14 @@ describe(isInitialState, () => {
         ["typed input", { searchInput: "eag" }],
         [
             "a text chip",
-            { filters: { text: "eagle", place: null, group: null } },
+            {
+                filters: {
+                    text: "eagle",
+                    place: null,
+                    group: null,
+                    status: null,
+                },
+            },
         ],
         [
             "a place chip",
@@ -210,10 +235,21 @@ describe(isInitialState, () => {
                     text: "",
                     place: { kind: "region", name: "Europe" },
                     group: null,
+                    status: null,
                 },
             },
         ],
-        ["a group", { filters: { text: "", place: null, group: "Birds" } }],
+        [
+            "a group",
+            {
+                filters: {
+                    text: "",
+                    place: null,
+                    group: "Birds",
+                    status: null,
+                },
+            },
+        ],
         ["another sort column", { sort: { column: "name", order: "desc" } }],
         [
             "the default column flipped",
@@ -244,8 +280,8 @@ const RED_FOX_IN_ITALY = 4
 
 const METADATA: LivingPlanetMetadata = {
     species: [
-        makeSpecies("Bald eagle", "Birds"),
-        makeSpecies("Golden eagle", "Birds"),
+        makeSpecies("Bald eagle", "Birds", "LC"),
+        makeSpecies("Golden eagle", "Birds", "LC"),
         makeSpecies("Red fox", "Mammals"),
     ],
     populations: [
@@ -264,7 +300,12 @@ const reduce = createLivingPlanetReducer(METADATA)
 
 describe("choosing a place", () => {
     it("keeps the group when the place has some of it, and clears it when not", () => {
-        const mammals = withFilters({ text: "", place: null, group: "Mammals" })
+        const mammals = withFilters({
+            text: "",
+            place: null,
+            group: "Mammals",
+            status: null,
+        })
         expect(
             reduce(mammals, { type: "setPlaceFilter", place: ITALY }).filters
                 .group
@@ -301,11 +342,12 @@ describe("the open species", () => {
         ).toBeNull()
     })
 
-    it("drops the text chip and group that leave out a chosen suggestion, and keeps the place", () => {
+    it("drops the text chip, group and status that leave out a chosen suggestion, and keeps the place", () => {
         const state = withFilters({
             text: "fox",
             place: UNITED_STATES,
             group: "Mammals",
+            status: "EN",
         })
         expect(
             reduce(
@@ -315,7 +357,12 @@ describe("the open species", () => {
         ).toEqual({
             ...state,
             openSpeciesScrollRequestCount: 1,
-            filters: { text: "", place: UNITED_STATES, group: null },
+            filters: {
+                text: "",
+                place: UNITED_STATES,
+                group: null,
+                status: null,
+            },
             openSpecies: {
                 speciesIndex: BALD_EAGLE,
                 populationIndex: null,
@@ -324,8 +371,13 @@ describe("the open species", () => {
         })
     })
 
-    it("keeps the text chip and group when the chosen suggestion fits them", () => {
-        const filters: Filters = { text: "eagle", place: null, group: "Birds" }
+    it("keeps the text chip, group and status when the chosen suggestion fits them", () => {
+        const filters: Filters = {
+            text: "eagle",
+            place: null,
+            group: "Birds",
+            status: "LC",
+        }
         expect(
             reduce(withFilters(filters), {
                 type: "chooseSpeciesSuggestion",
@@ -382,7 +434,12 @@ describe("the open species", () => {
     })
 
     it("treats a filtered-out population as empty map", () => {
-        const state = withFilters({ text: "", place: ITALY, group: null })
+        const state = withFilters({
+            text: "",
+            place: ITALY,
+            group: null,
+            status: null,
+        })
         expect(
             reduce(state, {
                 type: "openPopulation",
@@ -406,7 +463,7 @@ describe("the open species", () => {
 
     it("opens a population of the open species that lies outside the place", () => {
         const goldenEagleOpen = reduce(
-            withFilters({ text: "", place: ITALY, group: null }),
+            withFilters({ text: "", place: ITALY, group: null, status: null }),
             { type: "openSpecies", speciesIndex: GOLDEN_EAGLE }
         )
         expect(
@@ -533,7 +590,12 @@ describe("the open species scroll request", () => {
         expect(
             createInitialLivingPlanetState(
                 {
-                    filters: { text: "fox", place: null, group: null },
+                    filters: {
+                        text: "fox",
+                        place: null,
+                        group: null,
+                        status: null,
+                    },
                     sort: DEFAULT_TABLE_SORT,
                     openSpecies: null,
                 },
@@ -548,7 +610,12 @@ describe(createInitialLivingPlanetState, () => {
         expect(
             createInitialLivingPlanetState(
                 {
-                    filters: { text: "", place: ITALY, group: null },
+                    filters: {
+                        text: "",
+                        place: ITALY,
+                        group: null,
+                        status: null,
+                    },
                     sort: DEFAULT_TABLE_SORT,
                     openSpecies: {
                         speciesIndex: BALD_EAGLE,
@@ -565,7 +632,12 @@ describe(createInitialLivingPlanetState, () => {
         expect(
             createInitialLivingPlanetState(
                 {
-                    filters: { text: "fox", place: null, group: null },
+                    filters: {
+                        text: "fox",
+                        place: null,
+                        group: null,
+                        status: null,
+                    },
                     sort: DEFAULT_TABLE_SORT,
                     openSpecies: null,
                 },
@@ -593,12 +665,16 @@ function runActions(actions: LivingPlanetAction[]): LivingPlanetState[] {
     return states
 }
 
-function makeSpecies(commonName: string, group: Group): Species {
+function makeSpecies(
+    commonName: string,
+    group: Group,
+    category: RedListCategory | null = null
+): Species {
     return {
         commonName,
         scientificName: commonName,
         photo: null,
-        redListStatus: null,
+        redListStatus: category ? { category, assessmentYear: null } : null,
         group,
     }
 }

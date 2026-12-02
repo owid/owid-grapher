@@ -5,6 +5,7 @@ import type {
     Group,
     Population,
     PopulationId,
+    RedListCategory,
     Species,
 } from "./livingPlanetDataHelpers.js"
 import {
@@ -18,6 +19,7 @@ import {
 interface SpeciesFixture {
     commonName: string
     scientificName?: string
+    status?: RedListCategory
     populations: PopulationFixture[]
 }
 
@@ -151,10 +153,54 @@ describe(buildSuggestions, () => {
                 populations: [{ ...ITALY, group: "Amphibians" }],
             },
         ])
-        const filters: Filters = { text: "ibex", place: null, group: "Mammals" }
+        const filters: Filters = {
+            text: "ibex",
+            place: null,
+            group: "Mammals",
+            status: null,
+        }
         expect(labelsOf(buildSuggestions(index, "alpine", filters))).toEqual([
             "Alpine newt",
         ])
+    })
+
+    it("offers conservation statuses in the data whose words start with the input, exact first", () => {
+        const index = makeIndex([
+            { commonName: "Saola", status: "CR", populations: [ITALY] },
+            { commonName: "Red panda", status: "EN", populations: [ITALY] },
+            { commonName: "Koala", status: "VU", populations: [ITALY] },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "endangered", NO_FILTERS))
+        ).toEqual(["status Endangered", "status Critically Endangered"])
+        expect(
+            describeAll(buildSuggestions(index, "crit", NO_FILTERS))
+        ).toEqual(["status Critically Endangered"])
+        expect(labelsOf(buildSuggestions(index, "near", NO_FILTERS))).toEqual(
+            []
+        )
+        expect(labelsOf(buildSuggestions(index, "anger", NO_FILTERS))).toEqual(
+            []
+        )
+    })
+
+    it("offers only statuses in the chosen place, and never the chosen status", () => {
+        const index = makeIndex([
+            { commonName: "Saola", status: "CR", populations: [FRANCE] },
+            { commonName: "Red panda", status: "EN", populations: [ITALY] },
+        ])
+        const inItaly = withPlace({ kind: "country", name: "Italy" })
+        expect(
+            labelsOf(buildSuggestions(index, "endangered", inItaly))
+        ).toEqual(["Endangered"])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "endangered", {
+                    ...NO_FILTERS,
+                    status: "EN",
+                })
+            )
+        ).toEqual(["Critically Endangered"])
     })
 
     it("lists species before places, and caps places at 2", () => {
@@ -301,11 +347,13 @@ describe(findExactPlace, () => {
 
 function makeIndex(fixtures: SpeciesFixture[]): SuggestionIndex {
     const species: Species[] = fixtures.map(
-        ({ commonName, scientificName = commonName }) => ({
+        ({ commonName, scientificName = commonName, status }) => ({
             commonName,
             scientificName,
             photo: null,
-            redListStatus: null,
+            redListStatus: status
+                ? { category: status, assessmentYear: null }
+                : null,
             group: "Mammals",
         })
     )
@@ -356,9 +404,9 @@ function labelsOf(suggestions: Suggestion[]): string[] {
 }
 
 function describeAll(suggestions: Suggestion[]): string[] {
-    return suggestions.map((suggestion) =>
-        suggestion.kind === "species"
-            ? `species ${suggestion.label}`
-            : `${suggestion.place.kind} ${suggestion.label}`
-    )
+    return suggestions.map((suggestion) => {
+        if (suggestion.kind === "place")
+            return `${suggestion.place.kind} ${suggestion.label}`
+        return `${suggestion.kind} ${suggestion.label}`
+    })
 }

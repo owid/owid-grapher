@@ -34,6 +34,7 @@ const EMPTY_QUERY: UrlQuery = {
     q: null,
     place: null,
     group: null,
+    status: null,
     sort: null,
     order: null,
     species: null,
@@ -99,6 +100,28 @@ describe("place and species typed in any case", () => {
                 METADATA
             ).openSpecies?.speciesIndex
         ).toBe(0)
+    })
+})
+
+describe("conservation status", () => {
+    it("reads a Red List code in any case and drops an unknown one", () => {
+        const parseStatus = (status: string): UrlState["filters"]["status"] =>
+            parseUrlState({ ...EMPTY_QUERY, status }, METADATA).filters.status
+        expect(parseStatus("cr")).toBe("CR")
+        expect(parseStatus("En")).toBe("EN")
+        expect(parseStatus("threatened")).toBeNull()
+    })
+
+    it("writes the code in lowercase", () => {
+        expect(
+            serializeUrlState(
+                {
+                    ...DEFAULT_URL_STATE,
+                    filters: { ...NO_FILTERS, status: "VU" },
+                },
+                METADATA
+            ).status
+        ).toBe("vu")
     })
 })
 

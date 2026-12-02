@@ -62,16 +62,28 @@ export const SearchPanel = memo(function SearchPanel({
     }
 
     function chooseSuggestion(suggestion: Suggestion): void {
-        if (suggestion.kind === "place") choosePlace(suggestion.place)
-        else {
-            dispatch({
-                type: "chooseSpeciesSuggestion",
-                speciesIndex: suggestion.speciesIndex,
-            })
-            setChipOrder(addChipKind(chipKinds, "species"))
-        }
+        dispatchSuggestion(suggestion)
         setHighlightedIndex(null)
         setIsListOpen(false)
+    }
+
+    function dispatchSuggestion(suggestion: Suggestion): void {
+        switch (suggestion.kind) {
+            case "place":
+                choosePlace(suggestion.place)
+                return
+            case "status":
+                dispatch({ type: "setStatusFilter", status: suggestion.status })
+                setChipOrder(addChipKind(chipKinds, "status"))
+                return
+            case "species":
+                dispatch({
+                    type: "chooseSpeciesSuggestion",
+                    speciesIndex: suggestion.speciesIndex,
+                })
+                setChipOrder(addChipKind(chipKinds, "species"))
+                return
+        }
     }
 
     function onEnter(): void {
