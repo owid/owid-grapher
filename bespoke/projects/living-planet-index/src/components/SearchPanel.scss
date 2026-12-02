@@ -18,6 +18,11 @@
         gap: 6px;
         padding: 8px 32px 8px 34px;
         border-bottom: 1px solid $gray-10;
+
+        &:focus-within {
+            outline: 2px solid $blue-50;
+            outline-offset: 1px;
+        }
     }
 
     &.living-planet-index-search--open .living-planet-index-search__field {
