@@ -38,8 +38,9 @@ it("no retired event can be sent", () => {
 })
 
 it("every event, live or retired, has a params type", () => {
-    // Checked by `yarn typecheck`
-    expectTypeOf<keyof EventParamsMap>().toEqualTypeOf<
-        EventCategory | RetiredEventCategory
-    >()
+    // Checked by `yarn typecheck`: fails with the names of the events that
+    // have no entry in `EventParamsMap`
+    expectTypeOf<
+        Exclude<EventCategory | RetiredEventCategory, keyof EventParamsMap>
+    >().toBeNever()
 })

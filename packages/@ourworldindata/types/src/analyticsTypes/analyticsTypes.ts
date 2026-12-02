@@ -413,6 +413,7 @@ export type UserSurveyRoleAnswer =
  * `experimentArm` never reached GA4: GTM didn't forward it while the survey
  * ran.
  * @since 2026-02
+ * @change 2026-03 Not sent since 2026-03-20: the survey's experiment ended, so the widget is no longer shown
  */
 export type SiteUserSurveyParams =
     | {
