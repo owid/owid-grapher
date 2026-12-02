@@ -520,6 +520,8 @@
 
 .indicator-metadata-box__indicator-list-toggle {
     @include body-3-bold;
+    // A block, so the list's line height doesn't add to the 12px above it
+    display: block;
     padding: 0;
     border: 0;
     background: none;
