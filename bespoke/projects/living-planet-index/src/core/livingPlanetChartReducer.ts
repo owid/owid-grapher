@@ -7,6 +7,7 @@ import {
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import {
+    findPopulationPan,
     fitPopulations,
     isAnyPopulationOutOfView,
     isLocalFit,
@@ -69,13 +70,16 @@ export function createLivingPlanetChartReducer(
     return (state, { action, camera }) => {
         const innerNext =
             action.type === "moveMap" ? state : reduceInner(state, action)
-        const { autoZoom, flightView } = reduceAutoZoom({
+        const { autoZoom, flightView: autoZoomFlightView } = reduceAutoZoom({
             previous: state,
             next: innerNext,
             action,
             camera,
             metadata,
         })
+        const flightView =
+            autoZoomFlightView ??
+            findPopulationPanView(state, innerNext, action, camera, metadata)
         const mapFlightRequest = flightView
             ? { id: (state.mapFlightRequest?.id ?? 0) + 1, view: flightView }
             : state.mapFlightRequest
@@ -109,6 +113,22 @@ export function createInitialLivingPlanetChartState(
         state: { ...inner, autoZoom, mapFlightRequest: null },
         zoomTransform,
     }
+}
+
+function findPopulationPanView(
+    previous: LivingPlanetState,
+    next: LivingPlanetState,
+    action: LivingPlanetChartAction,
+    camera: MapCamera,
+    metadata: LivingPlanetMetadata
+): WorldMapView | null {
+    if (action.type !== "openPopulation" || next === previous) return null
+    const pan = findPopulationPan(
+        camera,
+        metadata.populations[action.populationIndex]
+    )
+    if (!pan) return null
+    return zoomTransformToWorldMapView(camera.fittedLayout, pan)
 }
 
 function findInitialZoom(

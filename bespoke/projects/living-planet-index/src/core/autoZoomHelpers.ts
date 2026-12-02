@@ -14,6 +14,7 @@ const MIN_BOX_WIDTH_PX = 120
 const MIN_BOX_HEIGHT_PX = 80
 const FILL_RATIO = 0.85
 const MAX_FIT_SCALE = 12
+const PAN_MARGIN_PX = 24
 const MIN_LOCAL_FIT_SCALE = 2
 
 export interface MapCamera {
@@ -75,6 +76,31 @@ export function isAnyPopulationOutOfView(
             screenY > area.bottom
         )
     })
+}
+
+export function findPopulationPan(
+    camera: MapCamera,
+    population: Population
+): WorldMapZoomTransform | null {
+    const { fittedLayout, restingZoomTransform: zoomTransform } = camera
+    const area = findFitArea(fittedLayout)
+    const [x, y] = fittedLayout.projectToContainer(
+        population.lon,
+        population.lat
+    )
+    const screenX = zoomTransform.scale * x + zoomTransform.x
+    const screenY = zoomTransform.scale * y + zoomTransform.y
+    if (
+        screenX >= PAN_MARGIN_PX &&
+        screenX <= area.width - PAN_MARGIN_PX &&
+        screenY >= area.top + PAN_MARGIN_PX &&
+        screenY <= area.bottom - PAN_MARGIN_PX
+    )
+        return null
+    return centerZoomTransform(fittedLayout, [x, y], zoomTransform.scale, [
+        area.width / 2,
+        (area.top + area.bottom) / 2,
+    ])
 }
 
 function findFitArea(fittedLayout: WorldMapLayout): FitArea {

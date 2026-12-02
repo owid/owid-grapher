@@ -285,6 +285,30 @@ describe(createLivingPlanetChartReducer, () => {
         expect(typed.mapFlightRequest).toBe(state.mapFlightRequest)
     })
 
+    it("pans a population opened from its row into view, and not one clicked on the map", () => {
+        const goldenEagle = reduce(START, openSpecies(GOLDEN_EAGLE))
+        const europe = restingAt(reduce(START, openSpecies(EUROPEAN_ROBIN)))
+        const readerInEurope = reduce(goldenEagle, { type: "moveMap" }, europe)
+        const JAPAN = 8
+
+        const fromRow = reduce(
+            readerInEurope,
+            { type: "openPopulation", populationIndex: JAPAN },
+            europe
+        )
+        expect(fromRow.autoZoom).toBeNull()
+        expect(flightView(fromRow).zoom).toBeCloseTo(
+            europe.restingZoomTransform.scale
+        )
+
+        const fromDot = reduce(
+            readerInEurope,
+            { type: "clickDot", populationIndex: JAPAN },
+            europe
+        )
+        expect(fromDot.mapFlightRequest).toBe(readerInEurope.mapFlightRequest)
+    })
+
     it("never zooms on a dot click", () => {
         const state = reduce(START, {
             type: "clickDot",
