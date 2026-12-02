@@ -18,8 +18,7 @@ export function SearchField({
     onArrowUp,
     onFocus,
     onChipRemove,
-    onEscape,
-    onReset,
+    onClear,
     suggestionListId,
     isSuggestionListOpen,
     activeSuggestionId,
@@ -32,8 +31,7 @@ export function SearchField({
     onArrowUp: () => void
     onFocus: () => void
     onChipRemove: (kind: ChipKind) => void
-    onEscape: () => void
-    onReset: () => void
+    onClear: () => void
     suggestionListId: string
     isSuggestionListOpen: boolean
     activeSuggestionId: string | undefined
@@ -56,7 +54,7 @@ export function SearchField({
             onChipRemove(chips[chips.length - 1].kind)
         } else if (event.key === "Escape" && (input !== "" || hasChips)) {
             event.stopPropagation()
-            onEscape()
+            onClear()
         }
     }
 
@@ -124,7 +122,7 @@ export function SearchField({
                     aria-label="Clear search"
                     title="Clear search"
                     onClick={() => {
-                        onReset()
+                        onClear()
                         inputRef.current?.focus()
                     }}
                 >

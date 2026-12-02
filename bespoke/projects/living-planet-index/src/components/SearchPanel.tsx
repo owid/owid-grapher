@@ -21,14 +21,12 @@ export function SearchPanel({
     availableGroups,
     suggestionIndex,
     dispatch,
-    onReset,
 }: {
     filters: Filters
     input: string
     availableGroups: ReadonlySet<Group>
     suggestionIndex: SuggestionIndex
     dispatch: React.Dispatch<LivingPlanetAction>
-    onReset: () => void
 }): React.ReactElement {
     const [chipOrder, setChipOrder] = useState<ChipKind[]>([])
     const [highlightedIndex, setHighlightedIndex] = useState<number | null>(
@@ -127,8 +125,7 @@ export function SearchPanel({
                 onArrowUp={onArrowUp}
                 onFocus={() => setIsListOpen(true)}
                 onChipRemove={removeChip}
-                onEscape={clearSearchField}
-                onReset={onReset}
+                onClear={clearSearchField}
                 suggestionListId={suggestionListId}
                 isSuggestionListOpen={isSuggestionListOpen}
                 activeSuggestionId={

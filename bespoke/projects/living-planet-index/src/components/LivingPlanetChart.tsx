@@ -299,7 +299,6 @@ function LivingPlanetChartContent({
                     availableGroups={availableGroups}
                     suggestionIndex={suggestionIndex}
                     dispatch={dispatchAction}
-                    onReset={reset}
                 />
             </div>
             <div
