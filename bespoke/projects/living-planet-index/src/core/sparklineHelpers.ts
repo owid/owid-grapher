@@ -23,24 +23,17 @@ export function getSparklinePoints({
 }): SparklinePoint[] {
     const observations = getObservations(values, firstYear)
 
-    const observedValues = observations.map(({ value }) => value)
-    const minValue = Math.min(...observedValues)
-    const maxValue = Math.max(...observedValues)
+    const maxValue = Math.max(...observations.map(({ value }) => value))
     const getXPx = (year: number): number =>
         getYearXPx(axis, SPARKLINE_WIDTH_PX, year)
-
-    if (minValue === maxValue)
-        return observations.map(({ year }) => ({
-            xPx: getXPx(year),
-            yPx: SPARKLINE_HEIGHT_PX / 2,
-        }))
 
     const topPx = SPARKLINE_PADDING_PX
     const bottomPx = SPARKLINE_HEIGHT_PX - SPARKLINE_PADDING_PX
     return observations.map(({ year, value }) => ({
         xPx: getXPx(year),
         yPx:
-            bottomPx -
-            ((value - minValue) / (maxValue - minValue)) * (bottomPx - topPx),
+            maxValue === 0
+                ? bottomPx
+                : bottomPx - (value / maxValue) * (bottomPx - topPx),
     }))
 }
