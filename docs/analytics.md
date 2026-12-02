@@ -84,8 +84,8 @@ forwards the event.
 A parameter you register also goes out before the visitor accepts cookies.
 Consent starts as denied (`site/Head.tsx`), but GA4 tags still send hits in that
 state, just without a cookie. To hold a tag back until the visitor says yes, make
-it require `analytics_storage` consent in GTM. That holds back the whole tag, not
-one parameter, and it can only be set in GTM, not in our code. None of our GA4
+it require `analytics_storage` consent in GTM. That can only be set in GTM, not
+in our code. None of our GA4
 tags require it, so every parameter goes out before consent. For `asn` and
 `as_org`, that was a deliberate choice, made in
 [PR #6791](https://github.com/owid/owid-grapher/pull/6791#discussion_r3751166526).
