@@ -32,6 +32,7 @@ import {
     HoveredDotTooltip,
     type HoveredDotTooltipHandle,
 } from "./HoveredDotTooltip.js"
+import { OffscreenMarkers } from "./OffscreenMarkers.js"
 
 const ZOOM_CONTROLS_SELECTOR =
     ".world-map-zoom-controls__zoom, .world-map-zoom-controls__reset"
@@ -51,6 +52,7 @@ export function LivingPlanetMap({
     hoveredPopulationIndex,
     ringedPopulationIndex,
     isInitialState,
+    shouldShowOffscreenMarkers,
     onDotHover,
     onDotClick,
     onReset,
@@ -69,6 +71,7 @@ export function LivingPlanetMap({
     hoveredPopulationIndex: number | null
     ringedPopulationIndex: number | null
     isInitialState: boolean
+    shouldShowOffscreenMarkers: boolean
     onDotHover: (populationIndex: number | null) => void
     onDotClick: (populationIndex: number | null) => void
     onReset: () => void
@@ -96,6 +99,24 @@ export function LivingPlanetMap({
         () => findDotOfPopulation(dotsInDrawOrder, ringedPopulationIndex),
         [dotsInDrawOrder, ringedPopulationIndex]
     )
+
+    const markedDotPoints = useMemo((): Point[] => {
+        if (!shouldShowOffscreenMarkers) return []
+        const { scale, x, y } = zoomTransform
+        return dotsInDrawOrder
+            .filter(
+                (dot) => isHighlightedByPopulationIndex[dot.populationIndex]
+            )
+            .map((dot) => ({
+                x: scale * dot.fittedX + x,
+                y: scale * dot.fittedY + y,
+            }))
+    }, [
+        shouldShowOffscreenMarkers,
+        dotsInDrawOrder,
+        isHighlightedByPopulationIndex,
+        zoomTransform,
+    ])
 
     const placeKey = place ? `${place.kind}:${place.name}` : null
     const previousPlaceKeyRef = useRef(placeKey)
@@ -200,6 +221,14 @@ export function LivingPlanetMap({
                 ringedDot={ringedDot}
                 zoomTransform={zoomTransform}
             />
+            {shouldShowOffscreenMarkers && (
+                <OffscreenMarkers
+                    dots={markedDotPoints}
+                    width={width}
+                    height={height}
+                    containerRef={containerRef}
+                />
+            )}
             <WorldMapZoomButtons zoom={zoom} />
             {(!isInitialState || !zoom.isAtMinZoom) && (
                 <WorldMapResetButton onClick={onReset} />

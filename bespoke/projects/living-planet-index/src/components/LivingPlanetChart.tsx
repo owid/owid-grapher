@@ -47,6 +47,7 @@ import {
     sortSpeciesRows,
 } from "../core/speciesTableHelpers.js"
 import { groupSortedPopulationIndexesBySpecies } from "../core/populationRowsHelpers.js"
+import { shouldShowOffscreenMarkers } from "./offscreenMarkerHelpers.js"
 import { buildSuggestionIndex } from "../core/suggestionHelpers.js"
 import {
     areHoveredRowsEqual,
@@ -279,6 +280,13 @@ function LivingPlanetChartContent({
                     hoveredPopulationIndex={hoveredPopulationIndex}
                     ringedPopulationIndex={ringedPopulationIndex}
                     isInitialState={isInitialState(state)}
+                    shouldShowOffscreenMarkers={shouldShowOffscreenMarkers({
+                        zoomScale: zoomTransform.scale,
+                        hoveredRow,
+                        openSpecies,
+                        autoZoom: state.autoZoom,
+                        isMapMoving: zoom.isInteracting,
+                    })}
                     onDotHover={setHoveredPopulationIndex}
                     onDotClick={(populationIndex) =>
                         dispatchAction({ type: "clickDot", populationIndex })
