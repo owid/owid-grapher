@@ -295,20 +295,29 @@ export class SiteAnalytics extends GrapherAnalytics {
     }
 
     /** Survey events that only pass their fields through. */
-    logUserSurvey(
-        params: Extract<
-            SiteUserSurveyParams,
-            {
-                eventAction:
-                    | "user_role_show"
-                    | "thank_you_show"
-                    | "feedback_submit"
-                    | "user_role_dismiss"
-                    | "thank_you_dismiss"
-            }
-        >
-    ): void {
-        this.logToGA({ event: EventCategory.SiteUserSurvey, ...params })
+    logUserSurvey({
+        eventAction,
+        surveyName,
+        responseId,
+        experimentArm,
+    }: Extract<
+        SiteUserSurveyParams,
+        {
+            eventAction:
+                | "user_role_show"
+                | "thank_you_show"
+                | "feedback_submit"
+                | "user_role_dismiss"
+                | "thank_you_dismiss"
+        }
+    >): void {
+        this.logToGA({
+            event: EventCategory.SiteUserSurvey,
+            eventAction,
+            surveyName,
+            responseId,
+            experimentArm,
+        })
     }
 
     /** Returns a function that removes the listener. */
