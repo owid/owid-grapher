@@ -4,7 +4,6 @@ import {
     Filter,
     ChartRecordType,
     SearchChartHit,
-    SearchMatchRanges,
     SearchSnippet,
     OwidGdocType,
     TagGraphNode,
@@ -38,13 +37,7 @@ export class SearchValidationError extends Error {
 }
 
 /** A chart hit as the API returns it, with its URL */
-export type EnrichedSearchChartHit = Omit<
-    SearchChartHit,
-    "objectID" | "_highlightResult" | "_snippetResult" | "__position"
-> & {
-    url: string
-    /** The search's words in the subtitle */
-    highlights?: { subtitle?: SearchMatchRanges }
+export type EnrichedSearchChartHit = SearchChartHit & {
     publishedAt?: string
     updatedAt?: string
 }

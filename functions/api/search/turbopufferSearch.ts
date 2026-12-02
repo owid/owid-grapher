@@ -4,6 +4,7 @@ import {
     SearchAutocompleteChartHit,
     SearchAutocompletePageHit,
     SearchAutocompleteResponse,
+    SearchChartRecordHit,
     SearchMatchRanges,
     SearchSnippet,
     SearchTitleHighlights,
@@ -253,11 +254,11 @@ function highlightedFragment(
 function toChartHit(
     row: Row,
     baseUrl: string
-): Omit<EnrichedSearchChartHit, "highlights"> {
-    const hit = pickAttributes(row, DATA_CATALOG_ATTRIBUTES) as Omit<
-        EnrichedSearchChartHit,
-        "url" | "highlights"
-    >
+): SearchChartRecordHit & { url: string } {
+    const hit = pickAttributes(
+        row,
+        DATA_CATALOG_ATTRIBUTES
+    ) as unknown as SearchChartRecordHit
     return { ...hit, url: chartHitUrl(hit, baseUrl) }
 }
 

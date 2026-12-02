@@ -1,7 +1,6 @@
 import cx from "clsx"
 import * as _ from "lodash-es"
-import { Highlight } from "react-instantsearch"
-import { CHARTS_INDEX } from "./searchUtils.js"
+import { SearchHighlightedText } from "./SearchHighlightedText.js"
 import { SearchChartHit } from "@ourworldindata/types"
 
 interface SearchChartHitHeaderProps {
@@ -32,9 +31,6 @@ export function SearchChartHitHeader({
             })}
             href={url}
             onClick={() => onClick(null)}
-            data-algolia-index={CHARTS_INDEX}
-            data-algolia-object-id={hit.objectID}
-            data-algolia-position={hit.__position}
         >
             <div className="search-chart-hit-header__content-wrapper">
                 {isLarge && (
@@ -95,10 +91,9 @@ function SearchChartHitSubtitle({
             {shouldUseFreshSubtitle ? (
                 subtitle
             ) : hit.subtitle ? (
-                <Highlight
-                    hit={hit}
-                    attribute="subtitle"
-                    highlightedTagName="strong"
+                <SearchHighlightedText
+                    text={hit.subtitle}
+                    ranges={hit.highlights?.subtitle}
                 />
             ) : null}
         </div>
