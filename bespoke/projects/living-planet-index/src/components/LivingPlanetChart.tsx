@@ -284,7 +284,6 @@ function LivingPlanetChartContent({
                         zoomScale: zoomTransform.scale,
                         hoveredRow,
                         openSpecies,
-                        autoZoom: state.autoZoom,
                         isMapMoving: zoom.isInteracting,
                     })}
                     onDotHover={setHoveredPopulationIndex}

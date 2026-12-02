@@ -1,6 +1,5 @@
 import { Bounds, type Point } from "@ourworldindata/utils"
 
-import type { AutoZoom } from "../core/livingPlanetChartReducer.js"
 import type { HoveredRow } from "../core/hoveredRowHelpers.js"
 import type { OpenSpecies } from "../core/livingPlanetReducer.js"
 
@@ -66,22 +65,16 @@ export function shouldShowOffscreenMarkers({
     zoomScale,
     hoveredRow,
     openSpecies,
-    autoZoom,
     isMapMoving,
 }: {
     zoomScale: number
     hoveredRow: HoveredRow | null
     openSpecies: OpenSpecies | null
-    autoZoom: AutoZoom | null
     isMapMoving: boolean
 }): boolean {
     if (zoomScale <= MIN_ZOOM_SCALE) return false
     if (hoveredRow) return hoveredRow.speciesIndex !== openSpecies?.speciesIndex
-    if (!openSpecies || isMapMoving) return false
-    return (
-        autoZoom?.owner.kind === "species" &&
-        autoZoom.owner.speciesIndex === openSpecies.speciesIndex
-    )
+    return openSpecies !== null && !isMapMoving
 }
 
 export function getMarkerWidthPx(label: string): number {
