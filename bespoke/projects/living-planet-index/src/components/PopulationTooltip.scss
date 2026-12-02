@@ -57,6 +57,10 @@
         color: $gray-100;
     }
 
+    .living-planet-index-population-tooltip__name-end {
+        white-space: nowrap;
+    }
+
     .living-planet-index-population-tooltip__group-icon {
         display: inline-flex;
         align-items: center;

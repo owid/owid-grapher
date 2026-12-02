@@ -58,6 +58,8 @@ function PopulationTooltipContent({
 }): React.ReactElement {
     const { placeLabel, country } = getLocation(population)
     const { annual, firstYear, lastYear, n } = population
+    const name = getSpeciesName(species)
+    const lastWordStart = name.lastIndexOf(" ") + 1
     const years =
         firstYear === lastYear ? `${firstYear}` : `${firstYear}–${lastYear}`
 
@@ -67,9 +69,12 @@ function PopulationTooltipContent({
             <div className="living-planet-index-population-tooltip__text">
                 <div>
                     <div className="living-planet-index-population-tooltip__name">
-                        {getSpeciesName(species)}
-                        <span className="living-planet-index-population-tooltip__group-icon">
-                            <GroupIcon group={population.group} />
+                        {name.slice(0, lastWordStart)}
+                        <span className="living-planet-index-population-tooltip__name-end">
+                            {name.slice(lastWordStart)}
+                            <span className="living-planet-index-population-tooltip__group-icon">
+                                <GroupIcon group={population.group} />
+                            </span>
                         </span>
                     </div>
                     <div className="living-planet-index-population-tooltip__location">
