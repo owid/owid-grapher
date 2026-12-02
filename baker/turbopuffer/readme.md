@@ -59,6 +59,7 @@ One row per record of the Algolia pages index (a page's content chunk): about 18
 The charts index ranks by two signals besides the text: how many people view a chart, and the featured metrics (FMs) editors pick per topic in the admin.
 
 - **`popularity` is the 7-day views, log-scaled to 0–1**: `ln(1 + views) / ln(1 + max views)`, the formula of the analytics service's `analytics_popularity`. Views are heavy-tailed, and the log spreads them over the whole range without a tuned midpoint, so every query weighs popularity on one scale. Over the 14,737 chart rows, the median scores 0.27, p90 0.72 and p99 0.93.
+- **A multi-dim view counts only its own views.** The Algolia records give every view of a multi-dim that replaced an explorer the explorer's busiest view count, which put all 920 views of population-and-demography above the Population chart for "population". For its first week, a just-migrated multi-dim's views rank as if they were new.
 - **FM copies keep their editors' order** as `fmRank`, so browsing a topic lists its FMs first, as Algolia's `11000 − ranking` score did.
 - **`boostInSearch`** (the admin's "boost in search" button) is kept as a hack: a boosted chart gets popularity 1, the most viewed chart's, whatever its own views, so "gdp" suggests the GDP chart first (#6493).
 

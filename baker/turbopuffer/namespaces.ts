@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { Turbopuffer, type AttributeSchema } from "@turbopuffer/turbopuffer"
-import { ChartRecord, PageRecord } from "@ourworldindata/types"
+import { ChartRecord, ChartRecordType, PageRecord } from "@ourworldindata/types"
 import {
     DEFAULT_TURBOPUFFER_REGION,
     type TurbopufferRegion,
@@ -142,6 +142,29 @@ export function makeSearchText(record: ChartRecord): string {
  */
 export const logScaledPopularity = (value: number, max: number): number =>
     max > 0 ? Math.log1p(Math.max(0, value)) / Math.log1p(max) : 0
+
+/**
+ * The records with each multi-dim view's `views_7d` counting only its own
+ * views. The Algolia records give every view of a multi-dim that replaced an
+ * explorer the explorer's busiest view count (its redirects carry no query
+ * params), so all 920 views of population-and-demography outranked the
+ * dedicated Population chart for "population". The cost: for its first week,
+ * a just-migrated multi-dim's views rank as if they were new.
+ */
+export function withOwnViews(
+    records: ChartRecord[],
+    viewsByConfigId: ReadonlyMap<string, number>
+): ChartRecord[] {
+    return records.map((record) =>
+        record.type === ChartRecordType.MultiDimView
+            ? {
+                  ...record,
+                  views_7d:
+                      viewsByConfigId.get(record.chartConfigId ?? "") ?? 0,
+              }
+            : record
+    )
+}
 
 /**
  * One row per record. Featured-metric (FM) copies share their chart's

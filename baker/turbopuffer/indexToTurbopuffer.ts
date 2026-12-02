@@ -13,6 +13,7 @@ import {
 } from "../../settings/serverSettings.js"
 import { getChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
+import { getChartViewsMap } from "../algolia/utils/pageviews.js"
 import {
     createFeaturedMetricRecords,
     getBoostedFeaturedMetricUrls,
@@ -35,6 +36,7 @@ import {
     PAGES_SCHEMA,
     toChartRow,
     toPageRow,
+    withOwnViews,
 } from "./namespaces.js"
 
 // turbopuffer embeds at most 256 rows per write when an attribute has `embed`
@@ -59,7 +61,10 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
         index: TURBOPUFFER_INDEXES.charts,
         schema: CHARTS_SCHEMA,
         buildRows: async (trx, indexedAt) => {
-            const records = await getChartIndexRecords(trx)
+            const records = withOwnViews(
+                await getChartIndexRecords(trx),
+                (await getChartViewsMap(trx)).byConfigId
+            )
             // Logs each featured metric it can't find; the Algolia indexer
             // reports them to Slack
             const { records: fmRecords, rankings } =
