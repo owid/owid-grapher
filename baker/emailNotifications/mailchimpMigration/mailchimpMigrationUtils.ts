@@ -221,7 +221,8 @@ export interface NotificationsUserState {
 
 export const SKIP_REASONS = [
     // Unsubscribed, bounced or removed in Mailchimp since the snapshot, or
-    // turned both newsletters off.
+    // has both newsletters off (e.g. because the address set up email
+    // notifications covering them itself).
     "left-mailchimp",
     // Turned email notifications off after having used them.
     "unsubscribed-from-notifications",

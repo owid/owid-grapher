@@ -23,6 +23,7 @@ import {
     disableOwidBriefSubscription,
     enableOwidBriefSubscription,
     getOwidBriefStatus,
+    turnOffCoveredMailchimpRssNewsletters,
     unsubscribeFromMailchimp,
 } from "../../_common/mailchimp.js"
 import {
@@ -230,6 +231,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
                         preferences.frequency
                     ),
             ])
+            await turnOffCoveredMailchimpRssNewsletters(
+                env,
+                user.email,
+                preferences
+            )
         }
 
         const response: EmailNotificationsUpdatePreferencesResponse = {
