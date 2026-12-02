@@ -35,6 +35,25 @@ export const stackSeries = <PositionType extends StackedPointPositionType>(
     return seriesArr
 }
 
+/**
+ * Orders series the way they appear in the stack at the given point, top to
+ * bottom: non-negative values in reverse stacking order, followed by negative
+ * values, which hang below zero in stacking order
+ */
+export function orderSeriesTopToBottomAt<
+    PositionType extends StackedPointPositionType,
+>(
+    seriesArr: readonly StackedSeries<PositionType>[],
+    pointIndex: number
+): StackedSeries<PositionType>[] {
+    const isNegative = (series: StackedSeries<PositionType>): boolean =>
+        (series.points[pointIndex]?.value ?? 0) < 0
+    return [
+        ...seriesArr.filter((series) => !isNegative(series)).toReversed(),
+        ...seriesArr.filter(isNegative),
+    ]
+}
+
 /** Stacks non-negative values up and negative values down from zero by setting valueOffset in place */
 export const stackSeriesInBothDirections = <
     PositionType extends StackedPointPositionType,
@@ -237,7 +256,9 @@ interface Baselines {
 }
 
 /** For every point, computes where it starts if it is drawn above or below zero */
-function computeBaselines(seriesArr: readonly StackedSeries<number>[]): Baselines {
+function computeBaselines(
+    seriesArr: readonly StackedSeries<number>[]
+): Baselines {
     const pointCount = _.max(seriesArr.map((s) => s.points.length)) ?? 0
     const topOfPositiveStack = new Array<number>(pointCount).fill(0)
     const bottomOfNegativeStack = new Array<number>(pointCount).fill(0)
