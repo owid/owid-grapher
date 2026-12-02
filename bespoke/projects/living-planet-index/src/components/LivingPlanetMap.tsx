@@ -123,7 +123,7 @@ export function LivingPlanetMap({
     const placeCountryFeature =
         place?.kind === "country" ? findCountryFeature(place.name) : undefined
     const zoomToPlace = useEffectEvent((): void => {
-        if (!place) return zoom.reset()
+        if (!place) return
         if (placeCountryFeature) return zoom.zoomToCountry(placeCountryFeature)
         zoom.zoomToBounds(findPlaceGeoBounds(place, populations))
     })

@@ -157,9 +157,17 @@ function findInitialZoom(
                 MAX_MAP_ZOOM
             ),
         }
+    return findSpeciesZoomFromWorld(inner, metadata, fittedLayout)
+}
+
+function findSpeciesZoomFromWorld(
+    { openSpecies }: LivingPlanetState,
+    metadata: LivingPlanetMetadata,
+    fittedLayout: WorldMapLayout
+): { autoZoom: AutoZoom | null; zoomTransform: WorldMapZoomTransform } {
     const world = { autoZoom: null, zoomTransform: IDENTITY_ZOOM_TRANSFORM }
-    if (!inner.openSpecies) return world
-    const { speciesIndex } = inner.openSpecies
+    if (!openSpecies) return world
+    const { speciesIndex } = openSpecies
     const fit = fitPopulations(
         fittedLayout,
         findSpeciesPopulations(metadata, speciesIndex)
@@ -194,12 +202,19 @@ function reduceAutoZoom({
     const unchanged: AutoZoomResult = { autoZoom, flightView: null }
     const cleared: AutoZoomResult = { autoZoom: null, flightView: null }
 
-    if (
-        action.type === "moveMap" ||
-        action.type === "reset" ||
-        isPlaceChanged(previous, next)
-    )
-        return cleared
+    if (action.type === "moveMap" || action.type === "reset") return cleared
+    if (isPlaceChanged(previous, next)) {
+        if (next.filters.place) return cleared
+        const { autoZoom: speciesZoom, zoomTransform } =
+            findSpeciesZoomFromWorld(next, metadata, camera.fittedLayout)
+        return {
+            autoZoom: speciesZoom,
+            flightView: zoomTransformToWorldMapView(
+                camera.fittedLayout,
+                zoomTransform
+            ),
+        }
+    }
 
     const zoomTo = (
         owner: AutoZoomOwner,

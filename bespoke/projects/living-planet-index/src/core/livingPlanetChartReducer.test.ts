@@ -385,6 +385,28 @@ describe(createLivingPlanetChartReducer, () => {
         expect(replaced.mapFlightRequest).toBe(zoomed.mapFlightRequest)
     })
 
+    it("zooms to the open species' dots when the place is removed", () => {
+        const withPlace = reduce(START, {
+            type: "setPlaceFilter",
+            place: { kind: "country", name: "New Zealand" },
+        })
+        const opened = reduce(withPlace, openSpecies(NORTH_ISLAND_BROWN_KIWI))
+        const removed = reduce(opened, { type: "removeChip", kind: "place" })
+        const speciesZoom = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
+        expect(removed.autoZoom).toEqual(speciesZoom.autoZoom)
+        expect(flightView(removed)).toEqual(flightView(speciesZoom))
+    })
+
+    it("flies back to the world when the place is removed with no species open", () => {
+        const withPlace = reduce(START, {
+            type: "setPlaceFilter",
+            place: { kind: "country", name: "New Zealand" },
+        })
+        const removed = reduce(withPlace, { type: "removeChip", kind: "place" })
+        expect(removed.autoZoom).toBeNull()
+        expect(flightView(removed)).toEqual(WORLD_VIEW)
+    })
+
     it("drops the automatic zoom on Reset without a flight of its own", () => {
         const zoomed = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
         const reset = reduce(zoomed, { type: "reset" }, restingAt(zoomed))
