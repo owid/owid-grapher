@@ -78,6 +78,30 @@ describe(parseUrlState, () => {
     })
 })
 
+describe("place and species typed in any case", () => {
+    it("reads a place in the data's own spelling", () => {
+        expect(
+            parseUrlState(
+                { ...EMPTY_QUERY, place: "falkland ISLANDS" },
+                METADATA
+            ).filters.place
+        ).toEqual({ kind: "country", name: "Falkland Islands" })
+        expect(
+            parseUrlState({ ...EMPTY_QUERY, place: "europe" }, METADATA).filters
+                .place
+        ).toEqual({ kind: "region", name: "Europe" })
+    })
+
+    it("opens a species from its scientific name in any case", () => {
+        expect(
+            parseUrlState(
+                { ...EMPTY_QUERY, species: "apteryx MANTELLI" },
+                METADATA
+            ).openSpecies?.speciesIndex
+        ).toBe(0)
+    })
+})
+
 describe(serializeUrlState, () => {
     it("writes no view for the world fit", () => {
         expect(serializeUrlState(DEFAULT_URL_STATE, METADATA)).toEqual(

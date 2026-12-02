@@ -98,8 +98,9 @@ function parseOpenSpecies(
             openedBy: "reader",
         }
     if (!query.species) return null
+    const scientificName = query.species.toLowerCase()
     const speciesIndex = species.findIndex(
-        (candidate) => candidate.scientificName === query.species
+        (candidate) => candidate.scientificName.toLowerCase() === scientificName
     )
     if (speciesIndex === -1) return null
     return { speciesIndex, populationIndex: null, openedBy: "reader" }
@@ -122,10 +123,15 @@ function parsePlace(
     populations: readonly Pick<Population, "country" | "region">[]
 ): Place | null {
     if (!name) return null
-    if (populations.some((population) => population.region === name))
-        return { kind: "region", name }
-    if (populations.some((population) => population.country === name))
-        return { kind: "country", name }
+    const lowercased = name.toLowerCase()
+    const region = populations.find(
+        (population) => population.region.toLowerCase() === lowercased
+    )?.region
+    if (region) return { kind: "region", name: region }
+    const country = populations.find(
+        (population) => population.country.toLowerCase() === lowercased
+    )?.country
+    if (country) return { kind: "country", name: country }
     return null
 }
 
