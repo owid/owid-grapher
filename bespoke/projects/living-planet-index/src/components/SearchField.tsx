@@ -6,14 +6,9 @@ import {
 } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
-import {
-    formatStatusLabel,
-    getStatusCategories,
-    type ChipKind,
-    type Place,
-    type StatusFilter,
-} from "../core/filterHelpers.js"
-import { getFlagUrl, type Chip } from "../core/searchFieldHelpers.js"
+import { formatStatusLabel, type ChipKind } from "../core/filterHelpers.js"
+import type { Chip } from "../core/searchFieldHelpers.js"
+import { PlaceFlag, StatusCodes } from "./SearchIcons.js"
 
 export function SearchField({
     chips,
@@ -86,10 +81,10 @@ export function SearchField({
                     >
                         <span className="living-planet-index-search__chip-name">
                             {chip.kind === "place" && (
-                                <ChipFlag place={chip.place} />
+                                <PlaceFlag place={chip.place} />
                             )}
                             {chip.kind === "status" && (
-                                <ChipStatusCodes status={chip.status} />
+                                <StatusCodes status={chip.status} />
                             )}
                             <span className="living-planet-index-search__chip-label">
                                 {label}
@@ -139,38 +134,6 @@ export function SearchField({
                 </button>
             )}
         </div>
-    )
-}
-
-function ChipFlag({ place }: { place: Place }): React.ReactElement | null {
-    const flagUrl = getFlagUrl(place)
-    if (!flagUrl) return null
-    return (
-        <img
-            src={flagUrl}
-            alt=""
-            className="living-planet-index-search__chip-flag"
-        />
-    )
-}
-
-function ChipStatusCodes({
-    status,
-}: {
-    status: StatusFilter
-}): React.ReactElement {
-    return (
-        <span className="living-planet-index-search__chip-codes" aria-hidden>
-            {getStatusCategories(status).map((category) => (
-                <span
-                    key={category}
-                    className="red-list-badge"
-                    data-category={category}
-                >
-                    <span className="red-list-badge__code">{category}</span>
-                </span>
-            ))}
-        </span>
     )
 }
 

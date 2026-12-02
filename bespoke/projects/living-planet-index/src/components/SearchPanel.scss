@@ -66,13 +66,13 @@
         min-width: 0;
     }
 
-    .living-planet-index-search__chip-flag {
+    .living-planet-index-search__flag {
         flex: none;
         width: 14px;
         height: 10.5px;
     }
 
-    .living-planet-index-search__chip-codes {
+    .living-planet-index-search__codes {
         display: flex;
         flex: none;
 
@@ -174,9 +174,11 @@
     }
 
     .living-planet-index-search__suggestion-label {
-        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
         white-space: nowrap;
-        text-overflow: ellipsis;
         font-size: 13px;
         font-weight: 400;
         letter-spacing: 0.13px;
@@ -187,8 +189,20 @@
         }
     }
 
+    .living-planet-index-search__suggestion-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .living-planet-index-search__suggestion-group {
+        flex: none;
+        font-size: 12px;
+        color: $gray-60;
+    }
+
     .living-planet-index-search__suggestion-scientific-name {
-        margin-left: 6px;
+        overflow: hidden;
+        text-overflow: ellipsis;
         font-size: 12px;
         color: $gray-60;
     }

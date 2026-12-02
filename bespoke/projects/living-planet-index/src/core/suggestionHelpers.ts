@@ -11,6 +11,7 @@ import {
 import { getSpeciesName } from "./populationHelpers.js"
 import {
     RED_LIST_CATEGORIES,
+    type Group,
     type LivingPlanetMetadata,
     type Population,
     type RedListCategory,
@@ -21,6 +22,7 @@ export type Suggestion = (
           kind: "species"
           speciesIndex: number
           scientificName: string | null
+          group: Group
       }
     | { kind: "place"; place: Place }
     | { kind: "status"; status: StatusFilter }
@@ -41,6 +43,7 @@ interface IndexedSpecies {
     label: string
     foldedLabel: string
     scientificName: string | null
+    group: Group
 }
 
 interface IndexedPlace {
@@ -98,6 +101,7 @@ export function buildSuggestionIndex(
                 label: getSpeciesName(entry),
                 foldedLabel,
                 scientificName: isLabelShared ? entry.scientificName : null,
+                group: entry.group,
             }
         })
         .filter((entry) => entry.foldedLabel !== "")
@@ -308,6 +312,7 @@ function toSpeciesSuggestion(
         kind: "species",
         speciesIndex: entry.speciesIndex,
         scientificName: entry.scientificName,
+        group: entry.group,
         label: entry.label,
         matchedIndexes,
     }

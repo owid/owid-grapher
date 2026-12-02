@@ -1,4 +1,6 @@
 import type { Suggestion } from "../core/suggestionHelpers.js"
+import { GroupIcon } from "./GroupIcon.js"
+import { PlaceFlag, StatusCodes } from "./SearchIcons.js"
 
 export function getSuggestionOptionId(listId: string, index: number): string {
     return `${listId}-option-${index}`
@@ -36,7 +38,10 @@ export function SuggestionList({
                     onClick={() => onChoose(suggestion)}
                 >
                     <span className="living-planet-index-search__suggestion-label">
-                        {renderLabel(suggestion)}
+                        <span className="living-planet-index-search__suggestion-name">
+                            {renderLabel(suggestion)}
+                        </span>
+                        <SuggestionIcon suggestion={suggestion} />
                         {suggestion.kind === "species" &&
                             suggestion.scientificName && (
                                 <span className="living-planet-index-search__suggestion-scientific-name">
@@ -51,6 +56,25 @@ export function SuggestionList({
             ))}
         </ul>
     )
+}
+
+function SuggestionIcon({
+    suggestion,
+}: {
+    suggestion: Suggestion
+}): React.ReactElement | null {
+    switch (suggestion.kind) {
+        case "species":
+            return (
+                <span className="living-planet-index-search__suggestion-group">
+                    <GroupIcon group={suggestion.group} />
+                </span>
+            )
+        case "place":
+            return <PlaceFlag place={suggestion.place} />
+        case "status":
+            return <StatusCodes status={suggestion.status} />
+    }
 }
 
 function getSuggestionKey(suggestion: Suggestion): string {
