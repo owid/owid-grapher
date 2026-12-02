@@ -4,6 +4,11 @@
     overflow-y: auto;
     overscroll-behavior: contain;
 
+    // Focusable only so Escape reaches the table after a click; Tab never lands here
+    &:focus {
+        outline: none;
+    }
+
     .species-table__table {
         width: 100%;
         table-layout: fixed;

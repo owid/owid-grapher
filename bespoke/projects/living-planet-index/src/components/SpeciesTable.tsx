@@ -257,6 +257,7 @@ export function SpeciesTable({
         <div
             ref={setScrollBoxRef}
             className="species-table"
+            tabIndex={-1}
             onScroll={(event) => {
                 const { scrollTop } = event.currentTarget
                 // Renders the new row window before the browser paints the scroll
