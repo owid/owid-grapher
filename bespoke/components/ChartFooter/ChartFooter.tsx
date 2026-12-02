@@ -56,20 +56,29 @@ export function ChartFooter({
         </Tippy>
     )
 
+    // CC BY goes in the bottom right corner of the footer's last block. An
+    // invisible copy at the end of the text keeps room for it on the last
+    // line, or wraps onto a line of its own when the last line is full.
+    const ccBySlot = (
+        <>
+            <span className="chart-footer__cc-space" aria-hidden="true">
+                CC BY
+            </span>
+            {ccBy}
+        </>
+    )
+
     return (
         <footer ref={footerRef} className={cx("chart-footer", className)}>
-            {/* CC BY sits right of the source line, so a note doesn't push
-                it onto a line of its own */}
-            <div className="chart-footer__row">
-                <div className="chart-footer__source">
-                    <strong>Data source:</strong> {sourceLine}
-                    {learnMore}
-                </div>
-                {ccBy}
+            <div className="chart-footer__source">
+                <strong>Data source:</strong> {sourceLine}
+                {learnMore}
+                {!note && ccBySlot}
             </div>
             {note && (
                 <div className="chart-footer__note">
                     <strong>Note:</strong> {note}
+                    {ccBySlot}
                 </div>
             )}
         </footer>
