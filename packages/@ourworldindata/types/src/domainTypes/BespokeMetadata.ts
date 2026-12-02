@@ -28,6 +28,7 @@ export const BespokeMetadataSchema = z.object({
     ),
 
     license: z.optional(z.enum(LicenseOption)),
+    nonRedistributable: z.optional(z.boolean()),
 })
 
 export type BespokeMetadata = z.infer<typeof BespokeMetadataSchema>
