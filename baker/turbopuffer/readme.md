@@ -23,26 +23,26 @@ A schema change gets a new namespace (bump the `-v1` suffix in `turbopuffer.ts`)
 
 ## Regions
 
-Each namespace exists in Frankfurt (`aws-eu-central-1`) and N. Virginia (`aws-us-east-1`). turbopuffer has no cross-region replication, so the indexer writes both. Readers query N. Virginia for readers Cloudflare places in North or South America (`request.cf.continent`) and Frankfurt for everyone else, as long as that region is listed in `LOADED_REGIONS`. A second region doubles the storage and write cost (cents per full run) but not the query cost, since each search goes to one region.
+Each namespace exists in Frankfurt (`aws-eu-central-1`) and N. Virginia (`aws-us-east-1`). turbopuffer has no cross-region replication, so the indexer writes both. Readers query N. Virginia for readers Cloudflare places in North or South America (`request.cf.continent`) and Frankfurt for everyone else, as long as that region is listed in `LOADED_REGIONS`. A second region doubles the storage and write cost but not the query cost, since each search goes to one region.
 
 ## Rows
 
 One row per record, featured-metric (FM) copies included: typed searches exclude them (`isFM:false`), so they matter only for browsing without a query.
 
-| Attribute                                            | Index                          | From                                                                                            |
-| ---------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `id`                                                 |                                | `objectID` (hashed if over 64 bytes)                                                            |
-| `chart_key`                                          | filterable                     | `id`, the grouping key Algolia uses for `distinct`                                              |
-| `type`, `slug`, `queryParams`                        | `type` filterable              | same                                                                                            |
-| `title`, `subtitle`, `variantName`, `containerTitle` | full-text, stemmed             | same                                                                                            |
-| `tags`                                               | full-text, stemmed, filterable | same                                                                                            |
-| `availableEntities`                                  | filterable                     | same, for the country filter; not searched                                                      |
-| `source`                                             |                                | same, the sources line shown under a hit's title                                                |
-| `availableTabs`, `publishedAt`, `updatedAt`, …       |                                | same, returned by `/api/search` but not searched                                                |
-| `search_text`                                        | `baai/bge-m3` embedding, fuzzy | title (variant), container title, the first 300 characters of the subtitle, and tags            |
-| `popularity`                                         |                                | log-scaled `views_7d`, 0–1; an FM copy carries its chart's                                      |
-| `isFM`, `fmRank`                                     | `isFM` filterable              | whether the row is an FM copy, and the copy's `ranking` in its topic (1 first; 0 on other rows) |
-| `indexed_at`                                         |                                | the start time of the run that wrote the row, for deleting stale rows                           |
+| Attribute                                            | Index                                        | From                                                                                                                                       |
+| ---------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                                                 |                                              | `objectID` (hashed if over 64 bytes)                                                                                                       |
+| `chart_key`                                          | filterable                                   | `id`, the grouping key Algolia uses for `distinct`                                                                                         |
+| `type`, `slug`, `queryParams`                        | `type` filterable                            | same                                                                                                                                       |
+| `title`, `subtitle`, `variantName`, `containerTitle` | full-text, stemmed                           | same                                                                                                                                       |
+| `tags`                                               | full-text, stemmed, filterable               | same                                                                                                                                       |
+| `availableEntities`                                  | filterable                                   | same, for the country filter; not searched                                                                                                 |
+| `source`                                             |                                              | same, the sources line shown under a hit's title                                                                                           |
+| `availableTabs`, `publishedAt`, `updatedAt`, …       |                                              | same, returned by `/api/search` but not searched                                                                                           |
+| `search_text`                                        | `baai/bge-m3` embedding, fuzzy               | title (variant), container title, the first 300 characters of the subtitle, and tags                                                       |
+| `popularity`                                         |                                              | log-scaled `views_7d`, 0–1; an FM copy carries its chart's, without the boost                                                              |
+| `isFM`, `isIncomeGroupSpecificFM`, `fmRank`          | `isFM`, `isIncomeGroupSpecificFM` filterable | whether the row is an FM copy, whether that copy is for one income group, and the copy's `ranking` in its topic (1 first; 0 on other rows) |
+| `indexed_at`                                         |                                              | the start time of the run that wrote the row, for deleting stale rows                                                                      |
 
 `search_text` gathers everything that says what a chart is about: a bare title like "Population" embeds close to every query.
 

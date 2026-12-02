@@ -520,7 +520,7 @@ describe("/api/search on turbopuffer", () => {
             expect(charts.queries).toBeUndefined()
             // Synonyms widen which titles match ("CO₂") without scoring
             expect(JSON.stringify(charts.filters)).toContain(
-                '["title","ContainsAnyToken","co₂ c02 carbon"]'
+                '["title","ContainsAnyToken","co₂ c02 carbon dioxide"]'
             )
             expect(JSON.stringify(charts.filters)).toContain(
                 '["isFM","Eq",false]'

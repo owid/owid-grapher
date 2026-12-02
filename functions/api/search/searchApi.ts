@@ -169,7 +169,7 @@ export async function assertTopicsInTagGraph(
 }
 
 // Minimal set of attributes needed by the MCP server and other API consumers
-const DATA_CATALOG_ATTRIBUTES = [
+export const DATA_CATALOG_ATTRIBUTES = [
     "title",
     "containerTitle",
     "slug",

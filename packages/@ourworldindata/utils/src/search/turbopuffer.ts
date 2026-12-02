@@ -219,6 +219,12 @@ export interface TurbopufferHighlight {
     match_ranges: [number, number][]
 }
 
+/** Results a search returns unless it asks for another number */
+const DEFAULT_LIMIT = 30
+
+/** What a row's popularity (0 to 1) adds to its text match score */
+const POPULARITY_WEIGHT = 2
+
 const querySynonyms = (query: string): string =>
     findQuerySynonyms(query, getSynonymMap()).join(" ")
 
@@ -247,23 +253,39 @@ function splitLastWord(query: string): { before: string; last: string } {
     return { before: words.slice(0, -1).join(" "), last: words.at(-1) ?? "" }
 }
 
-const bm25Terms = (
+/**
+ * Each text field's BM25 scores and "contains a word" filters for the query,
+ * built together so a match and its score treat the words alike. With
+ * `lastAsPrefix`, the last word also matches as the start of a longer one.
+ */
+function textClauses(
     index: TurbopufferIndex,
     query: string,
-    lastAsPrefix = true
-): RankByText[] => {
+    { lastAsPrefix }: { lastAsPrefix: boolean }
+): { terms: RankByText[]; filters: Filter[] } {
     const { before, last } = splitLastWord(query)
-    return index.textFields.flatMap(([field, weight]): RankByText[] => {
-        const clauses: RankByText[] = lastAsPrefix
-            ? [
-                  ...(before ? [[field, "BM25", before] as RankByText] : []),
-                  [field, "BM25", last, { last_as_prefix: true }],
-              ]
-            : [[field, "BM25", query]]
-        return weight === 1
-            ? clauses
-            : clauses.map((clause): RankByText => ["Product", weight, clause])
-    })
+    const phrases: [string, { last_as_prefix: true }?][] = lastAsPrefix
+        ? [
+              ...(before ? [[before] as [string]] : []),
+              [last, { last_as_prefix: true }],
+          ]
+        : [[query]]
+    const terms: RankByText[] = []
+    const filters: Filter[] = []
+    for (const [field, weight] of index.textFields) {
+        for (const [text, options] of phrases) {
+            const clause: RankByText = options
+                ? [field, "BM25", text, options]
+                : [field, "BM25", text]
+            terms.push(weight === 1 ? clause : ["Product", weight, clause])
+            filters.push(
+                options
+                    ? [field, "ContainsAnyToken", text, options]
+                    : [field, "ContainsAnyToken", text]
+            )
+        }
+    }
+    return { terms, filters }
 }
 
 /**
@@ -298,14 +320,6 @@ const allWordsFilter = (index: TurbopufferIndex, query: string): Filter => {
             ]),
         ]),
     ]
-}
-
-const tokenFilters = (index: TurbopufferIndex, query: string): Filter[] => {
-    const { before, last } = splitLastWord(query)
-    return index.textFields.flatMap(([field]): Filter[] => [
-        ...(before ? [[field, "ContainsAnyToken", before] as Filter] : []),
-        [field, "ContainsAnyToken", last, { last_as_prefix: true }],
-    ])
 }
 
 /** Matches `search_text` within one edit for queries of 6+ characters; the whole query is one string */
@@ -432,7 +446,11 @@ function buildTextQuery(
     index: TurbopufferIndex,
     params: TurbopufferQuery
 ): NamespaceQueryParams {
-    const { query, popularityWeight = 2, limit = 30 } = params
+    const {
+        query,
+        popularityWeight = POPULARITY_WEIGHT,
+        limit = DEFAULT_LIMIT,
+    } = params
     const facetFilters = params.filters ?? []
     // Without text to match, list rows in the index's browse order (the most
     // popular first, as Algolia does)
@@ -444,17 +462,21 @@ function buildTextQuery(
             include_attributes: [...index.attributes],
         }
 
+    const text = textClauses(index, query, { lastAsPrefix: true })
     const terms: RankByText[] =
         params.textScore === "allWords"
             ? [["Product", 1, allWordsFilter(index, query)]]
-            : bm25Terms(index, query)
-    const matchFilters = tokenFilters(index, query)
+            : text.terms
+    const matchFilters = text.filters
     // Synonyms match like the query's own words, without the prefix match
     const synonyms = querySynonyms(query)
     if (synonyms) {
+        const synonymClauses = textClauses(index, synonyms, {
+            lastAsPrefix: false,
+        })
         if (!params.synonymsMatchOnly && params.textScore !== "allWords")
-            terms.push(...bm25Terms(index, synonyms, false))
-        matchFilters.push(...tokenFilters(index, synonyms))
+            terms.push(...synonymClauses.terms)
+        matchFilters.push(...synonymClauses.filters)
     }
     if (params.boost)
         terms.push(["Product", params.boost.weight, params.boost.filter])
@@ -485,7 +507,7 @@ function buildRerankedQuery(
     index: TurbopufferIndex,
     params: TurbopufferQuery
 ): NamespaceMultiQueryParams {
-    const poolSize = params.poolSize ?? params.limit ?? 30
+    const poolSize = params.poolSize ?? params.limit ?? DEFAULT_LIMIT
     // The rerank model reads `search_text`, which must come back from every query
     const include_attributes = [...index.attributes, "search_text"]
     return {
@@ -542,7 +564,7 @@ export interface TurbopufferResult {
 async function postQuery<TResponse>(
     apiKey: string,
     namespace: string,
-    body: unknown,
+    body: NamespaceQueryParams | NamespaceMultiQueryParams,
     region: TurbopufferRegion
 ): Promise<TResponse> {
     const response = await fetch(
@@ -586,14 +608,18 @@ export async function queryTurbopuffer(
             ? distinctRows(
                   blendPopularity(rows, params.rerankPopularityWeight ?? 0),
                   index
-              ).slice(0, params.limit ?? 30)
+              ).slice(0, params.limit ?? DEFAULT_LIMIT)
             : rows,
         performance: json.performance,
         billing: json.billing,
     }
 }
 
-/** turbopuffer's most groups per query, above the ~2,000 pages a grouped count sees */
+/**
+ * turbopuffer's most groups per query: above the ~2,000 pages a grouped count
+ * sees, but below the number of charts, so a distinct count of every chart
+ * stops here
+ */
 const MAX_COUNTED_GROUPS = 10_000
 
 /**

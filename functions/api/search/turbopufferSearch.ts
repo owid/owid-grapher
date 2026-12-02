@@ -30,6 +30,7 @@ import {
 import type { Filter, Row } from "@turbopuffer/turbopuffer"
 import {
     chartHitUrl,
+    DATA_CATALOG_ATTRIBUTES,
     EnrichedSearchChartHit,
     EnrichedSearchPageHit,
     PAGE_ATTRIBUTES,
@@ -87,22 +88,6 @@ export interface TurbopufferRequest {
         waitUntil: (promise: Promise<unknown>) => void
     }
 }
-
-const CHART_ATTRIBUTES = [
-    "title",
-    "containerTitle",
-    "slug",
-    "subtitle",
-    "source",
-    "variantName",
-    "type",
-    "queryParams",
-    "availableEntities",
-    "originalAvailableEntities",
-    "availableTabs",
-    "publishedAt",
-    "updatedAt",
-] as const
 
 /** The row's public attributes; the namespaces store missing values as "" or [] */
 function pickAttributes(
@@ -223,7 +208,7 @@ async function searchIndex(
 
 const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
     rows.map((row): EnrichedSearchChartHit => {
-        const hit = pickAttributes(row, CHART_ATTRIBUTES) as Omit<
+        const hit = pickAttributes(row, DATA_CATALOG_ATTRIBUTES) as Omit<
             EnrichedSearchChartHit,
             "url"
         >
