@@ -51,6 +51,7 @@ export interface UseWorldMapZoomOptions {
     stepFactor?: number
     zoomTransform?: WorldMapZoomTransform
     onZoomTransformChange?: (zoomTransform: WorldMapZoomTransform) => void
+    onReaderMove?: () => void
 }
 
 export interface WorldMapZoom {
@@ -67,9 +68,12 @@ export interface WorldMapZoom {
     zoomIn: () => void
     zoomOut: () => void
     reset: () => void
+    flyTo: (target: WorldMapZoomTransform) => Promise<void>
     zoomToBounds: (geoBounds: GeoBounds) => void
     zoomToCountry: (feature: MapRenderFeature) => void
 }
+
+type ZoomTransition = Transition<HTMLDivElement, unknown, null, undefined>
 
 interface ZoomTiming {
     durationMs: number
@@ -101,12 +105,14 @@ export function useWorldMapZoom(
         maxScale = DEFAULT_MAX_SCALE,
         isWheelZoomEnabled = DEFAULT_IS_WHEEL_ZOOM_ENABLED,
         stepFactor = DEFAULT_STEP_FACTOR,
+        onReaderMove,
     } = options
 
     const [container, setContainer] = useState<HTMLDivElement | null>(null)
     const [behavior] = useState(() => zoom<HTMLDivElement, unknown>())
     const previousFittedLayoutRef = useRef<WorldMapLayout | null>(null)
     const pendingWheelScaleRef = useRef<number | null>(null)
+    const gestureStartRef = useRef<ZoomTransform | null>(null)
     const prefersReducedMotion = usePrefersReducedMotion()
     const [internalZoomTransform, setInternalZoomTransform] =
         useState<WorldMapZoomTransform>(IDENTITY_ZOOM_TRANSFORM)
@@ -150,20 +156,23 @@ export function useWorldMapZoom(
         options.onZoomTransformChange?.(next)
     })
 
+    const reportReaderMove = useEffectEvent((): void => onReaderMove?.())
+
     const animateZoom = useCallback(
         (
             timing: ZoomTiming,
             applyToTransition: (
                 behavior: ZoomBehavior<HTMLDivElement, unknown>,
-                transition: Transition<HTMLDivElement, unknown, null, undefined>
+                transition: ZoomTransition
             ) => void
-        ): void => {
-            if (!container) return
+        ): ZoomTransition | null => {
+            if (!container) return null
             const transition = select(container)
                 .transition()
                 .duration(getPrefersReducedMotion() ? 0 : timing.durationMs)
                 .ease(timing.ease)
             applyToTransition(behavior, transition)
+            return transition
         },
         [container, behavior]
     )
@@ -185,6 +194,7 @@ export function useWorldMapZoom(
             if (Math.abs(targetScale - fromScale) < SCALE_EPSILON) return
             event.preventDefault()
             pendingWheelScaleRef.current = targetScale
+            reportReaderMove()
             const point = pointer(event, element)
             animateZoom(WHEEL_NOTCH_TIMING, (behavior, transition) => {
                 behavior.scaleTo(transition, targetScale, point)
@@ -207,8 +217,18 @@ export function useWorldMapZoom(
             ): boolean {
                 return shouldStartGesture(event, this)
             })
-            .on("start", () => setIsInteracting(true))
-            .on("zoom", (event) => onD3Zoom(event.transform))
+            .on("start", (event) => {
+                setIsInteracting(true)
+                gestureStartRef.current = event.transform
+            })
+            .on("zoom", (event) => {
+                onD3Zoom(event.transform)
+                if (
+                    event.sourceEvent &&
+                    hasGestureMoved(gestureStartRef.current, event.transform)
+                )
+                    reportReaderMove()
+            })
             .on("end", () => setIsInteracting(false))
         selection.call(behavior)
         const onWheel = (event: WheelEvent): void =>
@@ -280,7 +300,10 @@ export function useWorldMapZoom(
     )
 
     const runZoomAction = useCallback(
-        (action: WorldMapZoomAction, trigger: ZoomTrigger = "button"): void =>
+        (
+            action: WorldMapZoomAction,
+            trigger: ZoomTrigger = "button"
+        ): ZoomTransition | null =>
             match(action)
                 .with({ kind: "zoom" }, ({ direction }) =>
                     animateZoom(STEP_TIMINGS[trigger], (behavior, transition) =>
@@ -319,7 +342,7 @@ export function useWorldMapZoom(
                     )
                 )
                 .with({ kind: "flight" }, ({ target }) => {
-                    if (!container) return
+                    if (!container) return null
                     const timing: ZoomTiming = {
                         durationMs: zoomFlightDurationMs(
                             fromD3Transform(zoomTransform(container)),
@@ -329,7 +352,7 @@ export function useWorldMapZoom(
                         ),
                         ease: FLIGHT_EASE,
                     }
-                    animateZoom(timing, (behavior, transition) =>
+                    return animateZoom(timing, (behavior, transition) =>
                         behavior.transform(transition, toD3Transform(target))
                     )
                 })
@@ -337,21 +360,21 @@ export function useWorldMapZoom(
         [animateZoom, container, stepFactor, fittedLayout]
     )
 
-    const zoomIn = useCallback(
-        () => runZoomAction({ kind: "zoom", direction: "in" }),
-        [runZoomAction]
-    )
-    const zoomOut = useCallback(
-        () => runZoomAction({ kind: "zoom", direction: "out" }),
-        [runZoomAction]
-    )
+    const zoomIn = useCallback((): void => {
+        onReaderMove?.()
+        runZoomAction({ kind: "zoom", direction: "in" })
+    }, [onReaderMove, runZoomAction])
+    const zoomOut = useCallback((): void => {
+        onReaderMove?.()
+        runZoomAction({ kind: "zoom", direction: "out" })
+    }, [onReaderMove, runZoomAction])
     const reset = useCallback(
         () => runZoomAction({ kind: "reset" }),
         [runZoomAction]
     )
     const flyTo = useCallback(
-        (target: WorldMapZoomTransform) =>
-            runZoomAction({ kind: "flight", target }),
+        (target: WorldMapZoomTransform): Promise<void> =>
+            waitForTransitionEnd(runZoomAction({ kind: "flight", target })),
         [runZoomAction]
     )
     const zoomToBounds = useCallback(
@@ -369,9 +392,10 @@ export function useWorldMapZoom(
             const action = findWorldMapKeyAction(event)
             if (!action) return
             event.preventDefault()
+            onReaderMove?.()
             runZoomAction(action, event.repeat ? "keyRepeat" : "key")
         },
-        [runZoomAction]
+        [onReaderMove, runZoomAction]
     )
 
     const isAtMinZoom = isMinZoomScale(currentZoomTransform.scale)
@@ -392,9 +416,29 @@ export function useWorldMapZoom(
         zoomIn,
         zoomOut,
         reset,
+        flyTo,
         zoomToBounds,
         zoomToCountry,
     }
+}
+
+function waitForTransitionEnd(
+    transition: ZoomTransition | null
+): Promise<void> {
+    if (!transition) return Promise.resolve()
+    return transition.end().catch(() => undefined)
+}
+
+/** d3 emits zoom events for pointer jitter inside the click distance too */
+function hasGestureMoved(
+    start: ZoomTransform | null,
+    current: ZoomTransform
+): boolean {
+    if (!start) return true
+    return (
+        Math.abs(current.k - start.k) > SCALE_EPSILON ||
+        Math.hypot(current.x - start.x, current.y - start.y) > CLICK_DISTANCE_PX
+    )
 }
 
 function isMinZoomScale(scale: number): boolean {
