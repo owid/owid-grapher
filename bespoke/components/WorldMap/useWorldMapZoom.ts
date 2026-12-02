@@ -44,6 +44,7 @@ const DOUBLE_CLICK_DURATION_MS = 250
 const SCALE_EPSILON = 1e-6
 const PAN_STEP_FRACTION = 0.2
 const CLICK_DISTANCE_PX = 5
+const WHEEL_GESTURE_HOLD_MS = 300
 
 export interface UseWorldMapZoomOptions {
     maxScale?: number
@@ -112,6 +113,7 @@ export function useWorldMapZoom(
     const [behavior] = useState(() => zoom<HTMLDivElement, unknown>())
     const previousFittedLayoutRef = useRef<WorldMapLayout | null>(null)
     const pendingWheelScaleRef = useRef<number | null>(null)
+    const lastHeldWheelTimeStampRef = useRef<number | null>(null)
     const gestureStartRef = useRef<ZoomTransform | null>(null)
     const prefersReducedMotion = usePrefersReducedMotion()
     const [internalZoomTransform, setInternalZoomTransform] =
@@ -180,19 +182,26 @@ export function useWorldMapZoom(
     const onWheelNotch = useEffectEvent(
         (event: WheelEvent, element: HTMLDivElement): void => {
             if (!isWheelZoomEnabled || !isWheelNotch(event)) return
-            if (
+            const isOnButton =
                 event.target instanceof Element &&
                 event.target.closest("button") !== null
-            )
-                return
             const currentScale = zoomTransform(element).k
             const fromScale = pendingWheelScaleRef.current ?? currentScale
             const targetScale = Math.min(
                 Math.max(fromScale * wheelZoomFactor(event), 1),
                 maxScale
             )
-            if (Math.abs(targetScale - fromScale) < SCALE_EPSILON) return
+            const isZooming =
+                !isOnButton &&
+                Math.abs(targetScale - fromScale) >= SCALE_EPSILON
+            const lastHeldTimeStamp = lastHeldWheelTimeStampRef.current
+            const isGestureHeld =
+                lastHeldTimeStamp !== null &&
+                event.timeStamp - lastHeldTimeStamp < WHEEL_GESTURE_HOLD_MS
+            if (!isZooming && !isGestureHeld) return
             event.preventDefault()
+            lastHeldWheelTimeStampRef.current = event.timeStamp
+            if (!isZooming) return
             pendingWheelScaleRef.current = targetScale
             reportReaderMove()
             const point = pointer(event, element)
