@@ -152,8 +152,13 @@ async function rankedRows(
     return { ...result, rows: relevantRows(result.rows) }
 }
 
-/** The charts index query for a search state, shared by charts and topic recommendations */
-function chartsQuery(state: SearchState): TurbopufferQuery {
+/**
+ * The charts index query for a search state, shared by charts, topic
+ * recommendations and the suggestions' fallback for a typo
+ */
+function chartsQuery(
+    state: Pick<SearchState, "query" | "filters" | "requireAllCountries">
+): TurbopufferQuery {
     const query = state.query.trim() ? state.query : ""
     return {
         ...SEARCH_TUNING.charts,
@@ -526,6 +531,31 @@ async function autocompleteSuggestions(
               )
             : undefined,
     ])
+    // A typo ("popultio") is the start of no title word, so with no chart
+    // title matching, the chart suggestions come from the chart search, whose
+    // fuzzy match and vector half find what was meant. Its relevance cut keeps
+    // a query that means nothing ("asdfghjk") without suggestions.
+    const chartRows =
+        charts.rows.length > 0
+            ? charts.rows
+            : (
+                  await rankedRows(
+                      request,
+                      TURBOPUFFER_CHARTS_INDEX,
+                      chartsQuery({
+                          query,
+                          filters: [],
+                          requireAllCountries: false,
+                      })
+                  )
+              ).rows.map(
+                  // Only what a suggestion shows, as from the title match
+                  (row) =>
+                      pickAttributes(
+                          row,
+                          AUTOCOMPLETE_CHARTS_INDEX.attributes
+                      ) as Row
+              )
     return {
         pages: toAutocompletePageHits(pages.rows, baseUrl),
         featuredViz: featuredViz
@@ -533,7 +563,7 @@ async function autocompleteSuggestions(
             : null,
         // The first hit of each title
         charts: R.uniqueBy(
-            toAutocompleteChartHits(charts.rows, baseUrl),
+            toAutocompleteChartHits(chartRows, baseUrl),
             (hit) => hit.title
         ).slice(0, AUTOCOMPLETE_CHARTS),
     }

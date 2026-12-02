@@ -579,6 +579,39 @@ describe("/api/search on turbopuffer", () => {
             })
         })
 
+        it("suggests charts from the chart search when no chart title matches, as for a typo", async () => {
+            const population = {
+                ...chartTitled("population", "Population"),
+                $dist: 0.9,
+            }
+            fetchMock.mockImplementation(
+                async (url: string, init: RequestInit) => {
+                    const body = JSON.parse(init.body as string)
+                    // The title match finds nothing; the reranked search finds it
+                    const found =
+                        kindOf(url, body) === "charts" && body.queries
+                            ? [population]
+                            : []
+                    return respond(body, found, count)
+                }
+            )
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=popultio"
+            )
+
+            const chartSearch = sent().find(({ body }) => body.queries)?.body
+            expect(chartSearch.rerank_by.model).toBe("zeroentropy/zerank-2")
+            // Only what a suggestion shows, without a highlight
+            expect(json.charts).toEqual([
+                {
+                    type: "chart",
+                    slug: "population",
+                    title: "Population",
+                    url: "http://localhost/grapher/population",
+                },
+            ])
+        })
+
         it("suggests pages other than profiles and featured viz, which have their own suggestions", async () => {
             pageRows = [page("article", "co2-emissions", "CO₂ emissions")]
             profileRows = [page("profile", "co2/france", "CO₂ in France")]
