@@ -2,11 +2,11 @@ import * as _ from "lodash-es"
 import { LatestPage } from "../site/LatestPage.js"
 import { buildLatestPagePath } from "../site/latest/latestUtils.js"
 import { SearchPage } from "../site/search/SearchPage.js"
-import { DynamicCollectionPage } from "../site/collections/DynamicCollectionPage.js"
-import { StaticCollectionPage } from "../site/collections/StaticCollectionPage.js"
 import NotFoundPage from "../site/NotFoundPage.js"
 import { DonatePage } from "../site/DonatePage.js"
 import { ExplorerIndexPage } from "../site/ExplorerIndexPage.js"
+import { ExplorerIndexItem } from "../site/ExplorerIndex.js"
+import { getAllPublishedMultiDimDataPages } from "../db/model/MultiDimDataPage.js"
 import { SubscribePage } from "../site/SubscribePage.js"
 import { ThankYouPage } from "../site/ThankYouPage.js"
 import TombstonePage from "../site/TombstonePage.js"
@@ -21,6 +21,7 @@ import {
 import {
     ADMIN_BASE_URL,
     BAKED_GRAPHER_URL,
+    EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
     CLOUDFLARE_IMAGES_URL,
 } from "../settings/clientSettings.mjs"
@@ -31,6 +32,7 @@ import {
     OwidGdoc,
     TombstonePageData,
     flattenNonTopicNodes,
+    isMultiDimDataExplorer,
 } from "@ourworldindata/utils"
 import {
     ArchiveContext,
@@ -46,6 +48,7 @@ import {
     OwidGdocPublicationContext,
     ResolvedSlideChartInfo,
     Slide,
+    UNLISTED_TAG_NAME,
 } from "@ourworldindata/types"
 import {
     knexRaw,
@@ -62,6 +65,7 @@ import {
     ExplorerProgram,
     ExplorerPageUrlMigrationSpec,
     ExplorerFullQueryParams,
+    EXPLORERS_ROUTE_FOLDER,
 } from "@ourworldindata/explorer"
 import { ExplorerPage } from "../site/ExplorerPage.js"
 import {
@@ -75,6 +79,7 @@ import {
 } from "../db/model/Post.js"
 import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
+import { fetchAllChartsBlockResults } from "./allChartsBlockResults.js"
 import {
     getAndLoadGdocBySlug,
     getAndLoadGdocById,
@@ -109,34 +114,6 @@ export const renderSearchPage = async (knex: KnexReadonlyTransaction) => {
     )
 }
 
-export async function renderTopChartsCollectionPage(
-    knex: KnexReadonlyTransaction
-) {
-    const charts: string[] = await knexRaw<{ slug: string }>(
-        knex,
-        `-- sql
-    SELECT SUBSTRING_INDEX(url, '/', -1) AS slug
-    FROM analytics_pageviews
-    WHERE url LIKE "%https://ourworldindata.org/grapher/%"
-    ORDER BY views_14d DESC
-    LIMIT 50
-    `
-    ).then((rows) => rows.map((row: { slug: string }) => row.slug))
-
-    const props = {
-        baseUrl: BAKED_BASE_URL,
-        title: "Top Charts",
-        introduction:
-            "The 50 most viewed charts from the last 14 days on Our World in Data.",
-        charts,
-    }
-    return renderToHtmlPage(<StaticCollectionPage {...props} />)
-}
-
-export function renderDynamicCollectionPage() {
-    return renderToHtmlPage(<DynamicCollectionPage baseUrl={BAKED_BASE_URL} />)
-}
-
 export const renderGdocsPageBySlug = async (
     knex: KnexReadonlyTransaction,
     slug: string,
@@ -149,6 +126,10 @@ export const renderGdocsPageBySlug = async (
     }
 
     await gdoc.loadState(knex)
+
+    if (gdoc instanceof GdocPost) {
+        gdoc.allChartsBlockResults = await fetchAllChartsBlockResults(gdoc)
+    }
 
     const archivedVersions = await getLatestArchivedPostPageVersionsIfEnabled(
         knex,
@@ -366,7 +347,6 @@ ${dataInsights
                     imageMetadata: _.get(post, "imageMetadata", {}),
                     linkedCharts: _.get(post, "linkedCharts", {}),
                     linkedIndicators: _.get(post, "linkedIndicators", {}),
-                    relatedCharts: _.get(post, "relatedCharts", []),
                     latestDataInsights: _.get(post, "latestDataInsights", []),
                     homepageMetadata: _.get(post, "homepageMetadata", {}),
                     latestWorkLinks: _.get(post, "latestWorkLinks", []),
@@ -524,16 +504,41 @@ export const renderReusableBlock = async (
 export const renderExplorerIndexPage = async (
     knex: KnexReadonlyTransaction
 ): Promise<string> => {
-    const explorers = await getPublishedExplorersBySlug(knex, false).then(
-        (explorers) => {
-            return Object.values(explorers).sort((a, b) =>
-                a.title.localeCompare(b.title)
-            )
+    const explorers = await getPublishedExplorersBySlug(knex, false)
+    const explorerItems: ExplorerIndexItem[] = Object.values(explorers).map(
+        (explorer) => ({
+            slug: explorer.slug,
+            title: explorer.title,
+            subtitle: explorer.subtitle,
+            href: `${BAKED_BASE_URL}/${EXPLORERS_ROUTE_FOLDER}/${explorer.slug}`,
+            thumbnailUrl: `${EXPLORER_DYNAMIC_THUMBNAIL_URL}/${explorer.slug}.png`,
+        })
+    )
+
+    // Multi-dim data pages that present themselves as data explorers are
+    // listed alongside the actual explorers, but live at their regular
+    // /grapher URLs. Like explorers, those tagged "Unlisted" are left out.
+    const multiDims = await getAllPublishedMultiDimDataPages(knex)
+    const multiDimItems: ExplorerIndexItem[] = multiDims.flatMap(
+        ({ slug, config }) => {
+            if (!isMultiDimDataExplorer(config)) return []
+            if (config.topicTags?.includes(UNLISTED_TAG_NAME)) return []
+            return {
+                slug,
+                title: config.title.title,
+                subtitle: config.presentation.explorerSubtitle ?? "",
+                href: `${BAKED_GRAPHER_URL}/${slug}`,
+                thumbnailUrl: `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${slug}.png`,
+            }
         }
     )
 
+    const items = [...explorerItems, ...multiDimItems].sort((a, b) =>
+        a.title.localeCompare(b.title)
+    )
+
     return renderToHtmlPage(
-        <ExplorerIndexPage baseUrl={BAKED_BASE_URL} explorers={explorers} />
+        <ExplorerIndexPage baseUrl={BAKED_BASE_URL} items={items} />
     )
 }
 

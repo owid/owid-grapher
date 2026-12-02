@@ -1,4 +1,5 @@
 import express, { Router } from "express"
+import { Request } from "./authentication.js"
 import path from "path"
 import * as R from "remeda"
 import {
@@ -12,8 +13,6 @@ import {
     renderLatestPage,
     renderExplorerPage,
     makeAtomFeedNoTopicPages,
-    renderDynamicCollectionPage,
-    renderTopChartsCollectionPage,
     renderThankYouPage,
     makeDataInsightsAtomFeed,
     renderGdocTombstone,
@@ -92,7 +91,7 @@ mockSiteRouter.use(express.urlencoded({ extended: true }))
 mockSiteRouter.use(express.json())
 
 async function redirectFromGrapherSlugIfNeeded(
-    req: express.Request,
+    req: Request,
     res: express.Response,
     trx: KnexReadonlyTransaction,
     extension = ""
@@ -231,18 +230,6 @@ getPlainRouteWithROTransaction(
         res.send(explorerPage)
     }
 )
-
-getPlainRouteWithROTransaction(
-    mockSiteRouter,
-    "/collection/top-charts",
-    async (_, res, trx) => {
-        return res.send(await renderTopChartsCollectionPage(trx))
-    }
-)
-
-mockSiteRouter.get("/collection/custom", async (_, res) => {
-    return res.send(renderDynamicCollectionPage())
-})
 
 getPlainRouteWithROTransaction(
     mockSiteRouter,
@@ -511,7 +498,6 @@ async function getTombstoneAttachments(
         linkedCharts: {},
         linkedDocuments,
         linkedIndicators: {},
-        relatedCharts: [],
         tags: [],
     }
 }

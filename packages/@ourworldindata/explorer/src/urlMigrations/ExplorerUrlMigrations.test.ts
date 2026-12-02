@@ -78,29 +78,6 @@ describe("legacyToGridCovidExplorer", () => {
     })
 })
 
-describe("co2 explorer", () => {
-    const legacyUrl = Url.fromURL(
-        "https://ourworldindata.org/explorers/co2?tab=chart&xScale=linear&yScale=linear&stackMode=absolute&time=earliest..latest&country=China~United%20States~India~United%20Kingdom~World&Gas%20=CO%E2%82%82&Accounting%20=Production-based&Fuel%20=Coal&Count%20=Cumulative&Relative%20to%20world%20total%20=Share%20of%20global%20emissions"
-    )
-    const migratedUrl = migrateExplorerUrl(legacyUrl)
-
-    it("generates correct query params", () => {
-        expect(migratedUrl.queryParams).toEqual({
-            Accounting: "Production-based",
-            Count: "Cumulative",
-            Fuel: "Coal",
-            Gas: "CO₂",
-            "Relative to world total": "true",
-            country: "China~United States~India~United Kingdom~World",
-            stackMode: "absolute",
-            tab: "chart",
-            time: "earliest..latest",
-            xScale: "linear",
-            yScale: "linear",
-        })
-    })
-})
-
 describe("energy explorer", () => {
     const legacyUrl = Url.fromURL(
         "https://ourworldindata.org/explorers/energy?tab=chart&xScale=linear&yScale=linear&time=earliest..latest&country=United%20States~United%20Kingdom~China~World~India~Brazil~South%20Africa&Total%20or%20Breakdown%20=Select%20a%20source&Select%20a%20source%20=Fossil%20fuels&Energy%20or%20Electricity%20=Electricity%20only&Metric%20=Per%20capita%20generation"

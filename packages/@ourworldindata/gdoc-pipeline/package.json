@@ -22,7 +22,7 @@
         }
     },
     "peerDependencies": {
-        "@googleapis/docs": "^13.0.0",
+        "@googleapis/docs": "^14.0.0",
         "zod": "^4.4.3"
     },
     "peerDependenciesMeta": {
@@ -40,6 +40,7 @@
         "dist/gdoc-pipeline.d.ts.map"
     ],
     "scripts": {
+        "release": "bumpp",
         "build": "tsdown",
         "clean": "rm -rf dist dist-package",
         "testPackage": "yarn testPackage:pack && yarn testPackage:vitest && yarn testPackage:publint && yarn testPackage:attw",
@@ -55,7 +56,7 @@
     "author": "",
     "devDependencies": {
         "@arethetypeswrong/cli": "^0.18.5",
-        "@googleapis/docs": "^13.0.0",
+        "@googleapis/docs": "^14.1.1",
         "@ourworldindata/components": "workspace:^",
         "@ourworldindata/types": "workspace:^",
         "@ourworldindata/utils": "workspace:^",
@@ -68,8 +69,8 @@
         "publint": "^0.3.23",
         "remeda": "^2.52.0",
         "ts-pattern": "^5.8.0",
-        "tsdown": "^0.23.0",
-        "vitest": "^5.0.5",
+        "tsdown": "^0.23.7",
+        "vitest": "^5.1.2",
         "zod": "^4.6.7"
     },
     "license": "SEE LICENSE IN LICENSE.md"

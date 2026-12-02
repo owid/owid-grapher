@@ -57,7 +57,7 @@ Each explorer can be configured via a [panel](explorerAdminServer/) in the admin
 
 ### [Baker](baker/)
 
-A [PM2](https://github.com/Unitech/pm2) project that builds a static copy of the Our World in Data website by merging the content authored in Gdocs with the grapher charts created in Grapher Admin.
+Builds a static copy of the Our World in Data website by merging the content authored in Gdocs with the grapher charts created in Grapher Admin.
 
 ### [Site](site/)
 
@@ -71,7 +71,7 @@ All code is written in [TypeScript](https://www.typescriptlang.org/).
 
 If you want to enable pre-commit hooks, run `yarn husky`.
 
-We use [pinact](https://github.com/suzuki-shunsuke/pinact) to manage GitHub Actions and workflow versions. Action references in `.github/workflows/*` and `.github/actions/*` should be pinned to immutable commit SHAs with version comments.
+GitHub Actions dependencies are locked in [`.github/workflows/actions.lock`](https://docs.github.com/actions/concepts/security/workflow-dependency-lockfiles). Reference actions by a full version tag (e.g. `actions/checkout@v7.0.1`) and, after adding or changing any `uses:`, run `gh actions-lock` (install once with `gh extension install github/gh-actions-lock`) and commit the updated lockfile. CI verifies these lockfiles.
 
 [Visual Studio Code](https://code.visualstudio.com/) is recommended for autocompletion and other awesome editor analysis features enabled by static typing.
 

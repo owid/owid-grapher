@@ -14,11 +14,13 @@ import {
     ColorSchemeName,
     ColumnTypeNames,
     DimensionProperty,
+    IndicatorAnnotation,
+    OwidColumnDef,
     GRAPHER_CHART_TYPES,
     SeriesStrategy,
 } from "@ourworldindata/types"
 import { SelectionArray } from "../selection/SelectionArray"
-import { SortBy, SortOrder } from "@ourworldindata/utils"
+import { Bounds, SortBy, SortOrder } from "@ourworldindata/utils"
 import { OwidDistinctColorScheme } from "../color/CustomSchemes"
 import { DiscreteBarChartState } from "./DiscreteBarChartState"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -217,6 +219,117 @@ describe("sorting", () => {
     })
 })
 
+describe("entity annotations", () => {
+    const annotations: IndicatorAnnotation[] = [
+        { text: "Estimate", entityNames: ["France"], timeScope: "all" },
+    ]
+
+    const makeChartState = (
+        columnDefs: OwidColumnDef[],
+        row: (number | string)[][],
+        selectedEntityNames: string[]
+    ): DiscreteBarChartState => {
+        const slugs = columnDefs.map((def) => def.slug)
+        const grapherState = new GrapherState({
+            table: new OwidTable(
+                [["entityName", "year", ...slugs], ...row],
+                columnDefs
+            ),
+            dimensions: slugs.map((slug) => ({
+                slug,
+                property: DimensionProperty.y,
+            })),
+            chartTypes: [GRAPHER_CHART_TYPES.DiscreteBar],
+            selectedEntityNames,
+        })
+        return grapherState.chartState as DiscreteBarChartState
+    }
+
+    it("attaches an entity's note to its bar when bars are entities", () => {
+        const chartState = makeChartState(
+            [
+                {
+                    slug: "population",
+                    type: ColumnTypeNames.Numeric,
+                    annotations,
+                },
+            ],
+            [
+                ["France", 2000, 100],
+                ["Germany", 2000, 200],
+            ],
+            ["France", "Germany"]
+        )
+
+        const annotationByEntity = Object.fromEntries(
+            chartState.series.map((series) => [
+                series.seriesName,
+                series.annotation,
+            ])
+        )
+        expect(annotationByEntity).toEqual({
+            France: "Estimate",
+            Germany: undefined,
+        })
+    })
+
+    it("takes the note from the historical column when historical and projected columns are combined", () => {
+        const chartState = makeChartState(
+            [
+                {
+                    slug: "population",
+                    type: ColumnTypeNames.Numeric,
+                    annotations,
+                },
+                {
+                    slug: "population_projection",
+                    type: ColumnTypeNames.Numeric,
+                    display: { isProjection: true },
+                },
+            ],
+            [
+                ["France", 2000, 100, ""],
+                ["Germany", 2000, 200, ""],
+            ],
+            ["France", "Germany"]
+        )
+
+        expect(chartState.yColumnMode.type).toEqual("combined")
+        const annotationByEntity = Object.fromEntries(
+            chartState.series.map((series) => [
+                series.seriesName,
+                series.annotation,
+            ])
+        )
+        expect(annotationByEntity).toEqual({
+            France: "Estimate",
+            Germany: undefined,
+        })
+    })
+
+    it("attaches no notes when bars are columns", () => {
+        const chartState = makeChartState(
+            [
+                {
+                    slug: "population",
+                    type: ColumnTypeNames.Numeric,
+                    annotations,
+                },
+                { slug: "area", type: ColumnTypeNames.Numeric, annotations },
+            ],
+            [["France", 2000, 100, 50]],
+            ["France"]
+        )
+
+        expect(chartState.seriesStrategy).toEqual(SeriesStrategy.column)
+        expect(chartState.series).toHaveLength(2)
+        expect(chartState.series.map((series) => series.annotation)).toEqual([
+            undefined,
+            undefined,
+        ])
+    })
+})
+
 describe("static SVG export of projected data", () => {
     it("keeps projected bars' colors as solid fills and leaves them out of the stripe patterns", async () => {
         const table = new OwidTable(
@@ -264,5 +377,108 @@ describe("static SVG export of projected data", () => {
             )![0]
             expect(bar).toContain(`fill="${color}"`)
         }
+    })
+})
+
+describe("entity labels", () => {
+    const habitatLoss: [string, number][] = [
+        ["World", -5.79],
+        ["Sub-Saharan Africa", -12.72],
+        ["South and East Asia", -2.51],
+        ["Europe", -1.18],
+        ["North America", -3.67],
+        ["Latin America", -4.19],
+        ["North Africa", -2.86],
+        ["Oceania", -1.18],
+    ]
+
+    function makeChart(
+        rows: [string, number][] = habitatLoss
+    ): DiscreteBarChart {
+        const table = new OwidTable([
+            ["loss", "year", "entityName", "entityCode", "entityId"],
+            ...rows.map(([entityName, value], index) => [
+                value,
+                2050,
+                entityName,
+                null,
+                index + 1,
+            ]),
+        ])
+        const chartState = new DiscreteBarChartState({
+            manager: {
+                table,
+                transformedTable: table,
+                seriesStrategy: SeriesStrategy.entity,
+                yColumnSlugs: ["loss"],
+                selection: rows.map(([entityName]) => entityName),
+                endTime: 2050,
+            },
+        })
+        return new DiscreteBarChart({
+            chartState,
+            bounds: new Bounds(0, 0, 321, 290),
+        })
+    }
+
+    function negate(rows: [string, number][]): [string, number][] {
+        return rows.map(([entityName, value]) => [entityName, -value])
+    }
+
+    function getLeftmostLabelEdge(chart: DiscreteBarChart): number | undefined {
+        return _.min(
+            chart.placedSeries.map(
+                (series) => series.entityLabelX - series.label.width
+            )
+        )
+    }
+
+    function getLineTexts(
+        chart: DiscreteBarChart,
+        entityName: string
+    ): string[] {
+        const series = chart.sizedSeries.find(
+            (series) => series.entityName === entityName
+        )
+        return series!.label.spanLines.map((line) =>
+            line.map((span) => span.text).join("")
+        )
+    }
+
+    it("wraps the label that sets the left padding", () => {
+        expect(getLineTexts(makeChart(), "Sub-Saharan Africa")).toEqual([
+            "Sub-Saharan",
+            "Africa",
+        ])
+    })
+
+    it("keeps labels of shorter negative bars on one line", () => {
+        expect(getLineTexts(makeChart(), "South and East Asia")).toEqual([
+            "South and East Asia",
+        ])
+    })
+
+    it("leaves no gap left of the leftmost label", () => {
+        expect(getLeftmostLabelEdge(makeChart())).toBeCloseTo(0, 0)
+    })
+
+    it("leaves no gap left of the leftmost label when all bars are positive", () => {
+        expect(
+            getLeftmostLabelEdge(makeChart(negate(habitatLoss)))
+        ).toBeCloseTo(0, 0)
+    })
+
+    it("lets labels of positive bars fill the label column", () => {
+        const chart = makeChart([
+            ...negate(habitatLoss),
+            ["Pneumonoultramicroscopic Africa", 2],
+        ])
+        expect(getLineTexts(chart, "Pneumonoultramicroscopic Africa")).toEqual([
+            "Pneumonoultramicroscopic",
+            "Africa",
+        ])
+        expect(getLineTexts(chart, "South and East Asia")).toEqual([
+            "South and East Asia",
+        ])
     })
 })
