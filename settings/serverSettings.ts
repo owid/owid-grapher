@@ -128,6 +128,10 @@ export const TURBOPUFFER_API_KEY: string =
 // the scheduled indexer should
 export const TURBOPUFFER_INDEXING: boolean =
     serverSettings.TURBOPUFFER_INDEXING === "true"
+// Puts the indexer and queryTurbopuffer on their own copy of each namespace
+// (prefixedIndex), as /api/search does with the same setting in .dev.vars
+export const TURBOPUFFER_NAMESPACE_PREFIX: string =
+    serverSettings.TURBOPUFFER_NAMESPACE_PREFIX ?? ""
 
 export const UNCATEGORIZED_TAG_ID: number =
     parseIntOrUndefined(serverSettings.UNCATEGORIZED_TAG_ID) ?? 375
