@@ -251,8 +251,8 @@ export interface SiteFindInPageParams {
  * A pick from the suggestions of a site-wide search field.
  *
  * Fires when a visitor chooses a suggestion in the autocomplete of a search
- * field outside the search page, such as the one in the site header, on the
- * homepage or on a data page.
+ * field outside the search page, such as the one in the site header or on
+ * the homepage.
  * @since 2024-04
  */
 export interface SiteInstantSearchClickParams {
@@ -463,10 +463,13 @@ export type SiteUserSurveyParams =
  * Fires when a chart scrolls into view, once per chart on the page. Applies
  * to charts on their own page and to charts embedded in articles and other
  * pages. A narrative chart is logged under its parent chart's path, with
- * `narrativeChartName` set. A multi-dimensional chart fires once it has
- * become visible, and again each time the visitor switches to another view
- * (`viewConfigId` says which). Charts inside explorers send
- * `owid.explorer_view` instead.
+ * `narrativeChartName` set. A multi-dimensional chart fires when it first
+ * comes into view, and again each time the visitor switches to another view
+ * (`viewConfigId` says which). Depending on timing, its first view can
+ * also send a second row without `viewConfigId`, so count only the rows
+ * that have it. On the chart's own page, the row with `viewConfigId` is sent
+ * as soon as the page loads, even before the chart is in view. Charts inside
+ * explorers send `owid.explorer_view` instead.
  * @since 2024-11
  */
 export interface GrapherViewParams {
