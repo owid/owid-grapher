@@ -112,6 +112,41 @@ describe(createLivingPlanetChartReducer, () => {
         expect(closed.mapFlightRequest).toBe(moved.mapFlightRequest)
     })
 
+    it("stays when the species pill is removed", () => {
+        const chosen = reduce(START, chooseKiwi())
+        const removed = reduce(
+            chosen,
+            { type: "removeChip", kind: "species" },
+            restingAt(chosen)
+        )
+        expect(removed.autoZoom).toBeNull()
+        expect(removed.mapFlightRequest).toBe(chosen.mapFlightRequest)
+    })
+
+    it.each<{ reason: string; action: LivingPlanetChartAction }>([
+        {
+            reason: "a global text search replaces it",
+            action: { type: "setTextFilter", text: "eagle" },
+        },
+        {
+            reason: "a group drops it",
+            action: { type: "setGroupFilter", group: "Mammals" },
+        },
+        {
+            reason: "a status drops it",
+            action: { type: "setStatusFilter", status: "CR" },
+        },
+        {
+            reason: "the search field is cleared",
+            action: { type: "clearSearchField" },
+        },
+    ])("goes to the world when $reason", ({ action }) => {
+        const chosen = reduce(START, chooseKiwi())
+        const next = reduce(chosen, action, restingAt(chosen))
+        expect(next.autoZoom).toBeNull()
+        expect(flightView(next)).toEqual(WORLD_VIEW)
+    })
+
     it("stays at the last zoom after chained zooms", () => {
         const first = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
         const second = reduce(
@@ -139,7 +174,7 @@ describe(createLivingPlanetChartReducer, () => {
         expect(flightView(eagle)).toEqual(WORLD_VIEW)
     })
 
-    it("zooms out to a widespread species opened while zoomed in, never in", () => {
+    it("goes to the world for a widespread species opened where the reader zoomed in", () => {
         const zoomedIntoEurope = reduce(START, openSpecies(EUROPEAN_ROBIN))
         const europe = restingAt(zoomedIntoEurope)
         const readerInEurope = reduce(
@@ -153,20 +188,15 @@ describe(createLivingPlanetChartReducer, () => {
             openSpecies(GOLDEN_EAGLE),
             europe
         )
-        expect(zoomedOut.autoZoom?.owner).toEqual({
-            kind: "species",
-            speciesIndex: GOLDEN_EAGLE,
-        })
-        expect(flightView(zoomedOut).zoom).toBeLessThan(
-            europe.restingZoomTransform.scale
-        )
+        expect(zoomedOut.autoZoom).toBeNull()
+        expect(flightView(zoomedOut)).toEqual(WORLD_VIEW)
 
         const fromTheWorld = reduce(START, openSpecies(GOLDEN_EAGLE))
         expect(fromTheWorld.autoZoom).toBeNull()
         expect(fromTheWorld.mapFlightRequest).toBeNull()
     })
 
-    it("never zooms in to a species that isn't local", () => {
+    it("goes to the world, never in, for a species that isn't local", () => {
         const overAsia = cameraAt({ scale: 1.5, x: -500, y: -150 })
         const state = reduce(
             START,
@@ -174,7 +204,7 @@ describe(createLivingPlanetChartReducer, () => {
             overAsia
         )
         expect(state.autoZoom).toBeNull()
-        expect(state.mapFlightRequest).toBeNull()
+        expect(flightView(state)).toEqual(WORLD_VIEW)
     })
 
     it("leaves a zoomed-in map alone when every dot is in view", () => {
@@ -220,7 +250,7 @@ describe(createLivingPlanetChartReducer, () => {
         expect(flightView(eagle)).toEqual(WORLD_VIEW)
     })
 
-    it("leaves a zoomed-in map alone for a global text search", () => {
+    it("goes to the world for a global text search where the reader zoomed in", () => {
         const zoomedIntoEurope = reduce(START, openSpecies(EUROPEAN_ROBIN))
         const europe = restingAt(zoomedIntoEurope)
         const readerInEurope = reduce(
@@ -235,7 +265,7 @@ describe(createLivingPlanetChartReducer, () => {
             europe
         )
         expect(eagle.autoZoom).toBeNull()
-        expect(eagle.mapFlightRequest).toBe(readerInEurope.mapFlightRequest)
+        expect(flightView(eagle)).toEqual(WORLD_VIEW)
     })
 
     it("goes back to the text's zoom when a species opened inside it closes", () => {
@@ -525,5 +555,12 @@ function makePopulation(
         lastYear: 2010,
         units: "",
         unitNote: "",
+    }
+}
+
+function chooseKiwi(): LivingPlanetChartAction {
+    return {
+        type: "chooseSpeciesSuggestion",
+        speciesIndex: NORTH_ISLAND_BROWN_KIWI,
     }
 }

@@ -234,18 +234,12 @@ function reduceAutoZoom({
                 : findShownPopulations(metadata, next)
         const fit = fitPopulations(camera.fittedLayout, populations)
         if (isLocalFit(fit)) return zoomTo(owner, fit)
-        if (autoZoom?.owner.kind === owner.kind)
+        if (isAnyPopulationOutOfView(camera, populations))
             return flyHome(next, camera, metadata)
-        if (
-            owner.kind === "species" &&
-            fit.scale < camera.restingZoomTransform.scale &&
-            isAnyPopulationOutOfView(camera, populations)
-        )
-            return zoomTo(owner, fit)
     }
 
     if (autoZoom && !isOwnerPresent(autoZoom.owner, next))
-        return release(autoZoom, next, camera, metadata)
+        return release(autoZoom, next, action, camera, metadata)
     return unchanged
 }
 
@@ -290,22 +284,40 @@ function isOwnerPresent(
 function release(
     released: AutoZoom,
     next: LivingPlanetState,
+    action: LivingPlanetChartAction,
     camera: MapCamera,
     metadata: LivingPlanetMetadata
 ): AutoZoomResult {
-    if (released.owner.kind === "text") return flyHome(next, camera, metadata)
-    const stay: AutoZoomResult = { autoZoom: null, flightView: null }
-    if (next.filters.text === "" || next.filters.place || next.openSpecies)
-        return stay
+    const fallback: AutoZoomResult =
+        released.owner.kind === "species" && isSpeciesClosedByReader(action)
+            ? { autoZoom: null, flightView: null }
+            : flyHome(next, camera, metadata)
+    if (
+        released.owner.kind === "text" ||
+        next.filters.text === "" ||
+        next.filters.place ||
+        next.openSpecies
+    )
+        return fallback
     const fit = fitPopulations(
         camera.fittedLayout,
         findShownPopulations(metadata, next)
     )
-    if (!isLocalFit(fit)) return stay
+    if (!isLocalFit(fit)) return fallback
     return {
         autoZoom: { owner: { kind: "text" } },
         flightView: zoomTransformToWorldMapView(camera.fittedLayout, fit),
     }
+}
+
+/** Whether the reader closed the species rather than chose something new */
+function isSpeciesClosedByReader(action: LivingPlanetChartAction): boolean {
+    return (
+        action.type === "closeSpecies" ||
+        action.type === "closeInnermost" ||
+        action.type === "clickDot" ||
+        (action.type === "removeChip" && action.kind === "species")
+    )
 }
 
 function flyHome(
