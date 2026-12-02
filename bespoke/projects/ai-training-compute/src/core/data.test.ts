@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-    extractBespokeMetadata,
-    findIndicatorIds,
-    joinIndicators,
-} from "./data.js"
+import { parseFeed } from "./data.js"
 import {
     getChartHeight,
     MIN_CHART_HEIGHT,
@@ -20,121 +16,52 @@ import { getYAxis } from "./yAxis.js"
 import { getColor } from "./colorSchemes.js"
 import { AiModel } from "./constants.js"
 
-describe(findIndicatorIds, () => {
-    const view = (color: string, y: number, colorId: number) => ({
-        dimensions: { metric: "compute", color },
-        indicators: { y: [{ id: y }], color: { id: colorId } },
-    })
-
-    it("reads the compute and color indicators from the multidim's views", () => {
-        const config = {
-            views: [
-                view("country", 10, 13),
-                view("reporting", 10, 11),
-                view("developer", 10, 12),
-                {
-                    dimensions: { metric: "parameters", color: "reporting" },
-                    indicators: { y: [{ id: 99 }], color: { id: 11 } },
-                },
+describe(parseFeed, () => {
+    const feed = {
+        title: "Computation used to train notable AI models",
+        origins: [{ producer: "Epoch AI", title: "Data on AI Models" }],
+        models: {
+            model: ["Model A", "Model B", "Model C"],
+            date: ["1949-01-01", "2024-07-02", "2025-01-01"],
+            trainingComputeFlop: [1e20, 2e24, 0],
+            reporting: [
+                "Estimated by Epoch AI",
+                "Reported by the developer",
+                "Estimated by Epoch AI",
             ],
-        }
-        expect(findIndicatorIds(config)).toEqual({
-            compute: 10,
-            color: { reporting: 11, developer: 12 },
-        })
-    })
-
-    it("fails loudly when a view it needs is gone", () => {
-        expect(() =>
-            findIndicatorIds({ views: [view("reporting", 10, 11)] })
-        ).toThrow()
-    })
-})
-
-describe(joinIndicators, () => {
-    const computeMetadata = {
-        display: { zeroDay: "1949-01-01" },
-        dimensions: {
-            entities: {
-                values: [
-                    { id: 1, name: "Model A" },
-                    { id: 2, name: "Model B" },
-                ],
-            },
+            developer: ["Other", "Google", "Meta"],
+            confidence: [null, "Likely", "Speculative"],
         },
     }
 
-    it("joins color and confidence values to each model by entity and day", () => {
-        const models = joinIndicators({
-            // Model B has two releases on different days
-            compute: {
-                entities: [1, 2, 2],
-                years: [0, 365, 730],
-                values: [1e20, 2e24, 3e25],
-            },
-            computeMetadata,
-            reporting: {
-                entities: [1, 2, 2],
-                years: [0, 365, 730],
-                values: [
-                    "Estimated by Epoch AI",
-                    "Reported by the developer",
-                    "Estimated by Epoch AI",
-                ],
-            },
-            // The developer indicator also covers models without compute
-            developer: {
-                entities: [1, 2, 2, 3],
-                years: [0, 365, 730, 0],
-                values: ["Other", "Google", "Google", "Meta"],
-            },
-            confidence: {
-                entities: [2, 2],
-                years: [730, 365],
-                values: ["Speculative", "Likely"],
-            },
-        })
+    it("reads one model per entry of the feed's arrays", () => {
+        const { models } = parseFeed(feed)
         expect(
-            models.map((m) => [m.model, m.trainingComputeFlop, m.reporting])
+            models.map((m) => [
+                m.model,
+                m.trainingComputeFlop,
+                m.reporting,
+                m.developer,
+                m.confidence,
+            ])
         ).toEqual([
-            ["Model A", 1e20, "Estimated by Epoch AI"],
-            ["Model B", 2e24, "Reported by the developer"],
-            ["Model B", 3e25, "Estimated by Epoch AI"],
+            ["Model A", 1e20, "Estimated by Epoch AI", "Other", undefined],
+            ["Model B", 2e24, "Reported by the developer", "Google", "Likely"],
         ])
         expect(models[0].date.toISOString()).toBe("1949-01-01T00:00:00.000Z")
-        expect(models[1].developer).toBe("Google")
-        expect(models[1].confidence).toBe("Likely")
-        expect(models[2].confidence).toBe("Speculative")
-        expect(models[0].confidence).toBeUndefined()
+        // 2024 is a leap year: July 2 is day 183 of 366
+        expect(models[1].year).toBeCloseTo(2024.5)
     })
 
     it("skips values that aren't a positive number of FLOP", () => {
-        const models = joinIndicators({
-            compute: { entities: [1, 2], years: [0, 0], values: [0, "n/a"] },
-            computeMetadata,
-            reporting: { entities: [], years: [], values: [] },
-            developer: { entities: [], years: [], values: [] },
-            confidence: { entities: [], years: [], values: [] },
-        })
-        expect(models).toEqual([])
+        expect(parseFeed(feed).models.map((m) => m.model)).not.toContain(
+            "Model C"
+        )
     })
-})
 
-describe(extractBespokeMetadata, () => {
-    it("extracts bespoke metadata even when indicator-only fields are present", () => {
-        const metadata = extractBespokeMetadata({
-            title: "Training compute",
-            attributionShort: "Epoch AI",
-            descriptionKey: ["Point one", "Point two"],
-            descriptionProcessing: null,
-            license: { name: "CC BY 4.0", url: "https://example.com" },
-            faqs: [{ fragmentId: "foo", gdocId: "bar" }],
-            origins: [{ producer: "Epoch AI" }],
-        })
-        expect(metadata).toEqual({
-            title: "Training compute",
-            attributionShort: "Epoch AI",
-            descriptionKey: "- Point one\n- Point two",
+    it("reads the provenance next to the models", () => {
+        expect(parseFeed(feed).metadata).toMatchObject({
+            title: "Computation used to train notable AI models",
             origins: [{ producer: "Epoch AI" }],
         })
     })

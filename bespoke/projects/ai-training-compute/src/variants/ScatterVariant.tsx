@@ -49,7 +49,10 @@ export function ScatterVariant({
     return (
         <NuqsAdapter>
             <QueryClientProvider client={queryClient}>
-                <FetchingScatterVariant config={config} apiUrl={urls.dataUrl} />
+                <FetchingScatterVariant
+                    config={config}
+                    feedUrl={urls.metadataUrl}
+                />
             </QueryClientProvider>
         </NuqsAdapter>
     )
@@ -57,12 +60,12 @@ export function ScatterVariant({
 
 function FetchingScatterVariant({
     config,
-    apiUrl,
+    feedUrl,
 }: {
     config: AiTrainingComputeConfig
-    apiUrl: string
+    feedUrl: string
 }): React.ReactElement {
-    const { data, status } = useChartData(apiUrl)
+    const { data, status } = useChartData(feedUrl)
     if (status === "pending")
         return <ChartSkeleton className="ai-training-compute-box" />
     if (status === "error" || !data)

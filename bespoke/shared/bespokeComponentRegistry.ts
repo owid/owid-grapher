@@ -6,13 +6,8 @@ export const BESPOKE_COMPONENT_REGISTRY: Record<
 > = {
     "ai-training-compute": {
         scriptUrl: "/ai-training-compute/index.js",
-        // The OWID indicators behind the "Notable AI models" multidim. The
-        // bundle reads the current indicator ids from the multidim's config;
-        // the metadata file is the training-compute indicator's, for the
-        // methods box on featured viz pages, and needs updating if that
-        // indicator is replaced.
-        dataUrl: "https://api.ourworldindata.org/v1/indicators",
-        metadataFilename: "1366440.metadata.json",
+        dataUrl: "artificial_intelligence/latest/ai_training_compute",
+        metadataFilename: "ai-training-compute.metadata.json",
     },
     "causes-of-death": {
         scriptUrl: "/causes-of-death/index.js",

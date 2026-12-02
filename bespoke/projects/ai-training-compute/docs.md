@@ -1,4 +1,4 @@
-The computation used to train each notable AI model, as a scatter by publication date, with the data from OWID's "Notable AI models" multidim. Reach for it in articles about the growth of AI training, where a narrower time range, fixed axis ends or the uncertainty of the estimates help make a point.
+The computation used to train each notable AI model, as a scatter by publication date, with Epoch AI's data on notable AI models. Reach for it in articles about the growth of AI training, where a narrower time range, fixed axis ends or the uncertainty of the estimates help make a point.
 
 ```archie
 {.bespoke-component}
