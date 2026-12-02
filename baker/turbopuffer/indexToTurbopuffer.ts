@@ -56,15 +56,10 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
         schema: CHARTS_SCHEMA,
         buildRows: async (trx, indexedAt) => {
             const records = await getChartIndexRecords(trx)
-            const {
-                records: fmRecords,
-                failures,
-                rankings,
-            } = await createFeaturedMetricRecords(trx, records)
-            if (failures.length > 0)
-                console.warn(
-                    `${failures.length} featured metrics not found: ${failures.map((f) => f.url).join(", ")}`
-                )
+            // Logs each featured metric it can't find; the Algolia indexer
+            // reports them to Slack
+            const { records: fmRecords, rankings } =
+                await createFeaturedMetricRecords(trx, records)
             const maxViews = _.max(records.map((r) => r.views_7d)) ?? 0
             const isBoosted = makeIsBoostedRecord(
                 await getBoostedFeaturedMetricUrls(trx)

@@ -58,7 +58,7 @@ export type ChartRow = {
     isIncomeGroupSpecificFM: boolean
     /** Title, variant, container, the start of the subtitle and tags: embedded, fuzzy-matched, and the text a reranker would score */
     search_text: string
-    /** Log-scaled 7-day views, 0 to 1 (see `logScaledPopularity`); FM copies carry their chart's */
+    /** Log-scaled 7-day views, 0 to 1 (see `logScaledPopularity`); FM copies carry their chart's, without the boost */
     popularity: number
     /** An FM copy's rank among its topic's featured metrics (1 first); 0 on other rows */
     fmRank: number
