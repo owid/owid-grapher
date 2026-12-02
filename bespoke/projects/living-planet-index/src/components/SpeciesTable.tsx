@@ -89,6 +89,7 @@ export function SpeciesTable({
     descriptions,
     values,
     citations,
+    hasLoadError,
     populations,
     isShownByPopulationIndex,
     sortedPopulationIndexesBySpecies,
@@ -113,6 +114,7 @@ export function SpeciesTable({
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
     citations: string[] | undefined
+    hasLoadError: boolean
     populations: readonly Population[]
     isShownByPopulationIndex: readonly boolean[]
     sortedPopulationIndexesBySpecies: readonly (readonly number[])[]
@@ -345,6 +347,7 @@ export function SpeciesTable({
                                     descriptions={descriptions}
                                     values={values}
                                     citations={citations}
+                                    hasLoadError={hasLoadError}
                                     isStuck={isOpenItemStuck}
                                     rowIndex={index + 2}
                                     widthPx={viewportWidthPx}

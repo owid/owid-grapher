@@ -67,12 +67,14 @@ export function LivingPlanetChart({
     descriptions,
     values,
     citations,
+    hasLoadError,
     isStacked,
 }: {
     data: LivingPlanetData
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
     citations: string[] | undefined
+    hasLoadError: boolean
     isStacked: boolean
 }): React.ReactElement {
     const { parentRef, width, height } = useParentSize({ debounceTime: 0 })
@@ -89,6 +91,7 @@ export function LivingPlanetChart({
                     descriptions={descriptions}
                     values={values}
                     citations={citations}
+                    hasLoadError={hasLoadError}
                     isStacked={isStacked}
                     layout={layout}
                 />
@@ -102,6 +105,7 @@ function LivingPlanetChartContent({
     descriptions,
     values,
     citations,
+    hasLoadError,
     isStacked,
     layout,
 }: {
@@ -109,6 +113,7 @@ function LivingPlanetChartContent({
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
     citations: string[] | undefined
+    hasLoadError: boolean
     isStacked: boolean
     layout: ChartLayout
 }): React.ReactElement {
@@ -315,6 +320,7 @@ function LivingPlanetChartContent({
                     descriptions={descriptions}
                     values={values}
                     citations={citations}
+                    hasLoadError={hasLoadError}
                     populations={populations}
                     isShownByPopulationIndex={isShownByPopulationIndex}
                     sortedPopulationIndexesBySpecies={

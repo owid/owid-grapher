@@ -143,6 +143,15 @@
         color: $gray-80;
     }
 
+    .open-species__load-error {
+        margin: 0 0 8px;
+        font-size: 13px;
+        font-weight: 500;
+        font-style: italic;
+        line-height: 16px;
+        color: $gray-80;
+    }
+
     .open-species__description-line {
         display: block;
         overflow: hidden;

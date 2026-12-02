@@ -84,6 +84,7 @@ function FetchingLivingPlanetVariant({
             descriptions={state.descriptions}
             values={state.values}
             citations={state.citations}
+            hasLoadError={state.hasLoadError}
             isStacked={isStacked}
         />
     )
@@ -94,12 +95,14 @@ function CaptionedLivingPlanetVariant({
     descriptions,
     values,
     citations,
+    hasLoadError,
     isStacked,
 }: {
     data: LivingPlanetData
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
     citations: string[] | undefined
+    hasLoadError: boolean
     isStacked: boolean
 }): React.ReactElement {
     const shares = useMemo(
@@ -119,6 +122,7 @@ function CaptionedLivingPlanetVariant({
                     descriptions={descriptions}
                     values={values}
                     citations={citations}
+                    hasLoadError={hasLoadError}
                     isStacked={isStacked}
                 />
                 <ChartFooter note={<FooterNote />} />
