@@ -42,13 +42,22 @@ const METADATA: LivingPlanetMetadata = {
         makeSpecies("Wanderer"),
     ],
     populations: [
-        makePopulation(NORTH_ISLAND_BROWN_KIWI, -38.5, 175.5),
-        makePopulation(NORTH_ISLAND_BROWN_KIWI, -39.2, 176.1),
-        makePopulation(LITTLE_SPOTTED_KIWI, -41.3, 174.7),
+        {
+            ...makePopulation(NORTH_ISLAND_BROWN_KIWI, -38.5, 175.5),
+            country: "New Zealand",
+        },
+        {
+            ...makePopulation(NORTH_ISLAND_BROWN_KIWI, -39.2, 176.1),
+            country: "New Zealand",
+        },
+        {
+            ...makePopulation(LITTLE_SPOTTED_KIWI, -41.3, 174.7),
+            country: "New Zealand",
+        },
         makePopulation(EUROPEAN_ROBIN, 51.5, -0.1),
         makePopulation(EUROPEAN_ROBIN, 48.1, 11.6),
         makePopulation(GOLDEN_EAGLE, 45, -110),
-        makePopulation(GOLDEN_EAGLE, 40, -4),
+        { ...makePopulation(GOLDEN_EAGLE, 40, -4), country: "Spain" },
         makePopulation(GOLDEN_EAGLE, 47, 100),
         makePopulation(GOLDEN_EAGLE, 36, 138),
         makePopulation(BALD_EAGLE, 61, -150),
@@ -319,15 +328,50 @@ describe(createLivingPlanetChartReducer, () => {
         expect(state.mapFlightRequest).toBeNull()
     })
 
-    it("never zooms while a place chip is set, and a place drops the automatic zoom", () => {
+    it("zooms to a species' dots in the place only when some are out of view, and goes back to the place", () => {
         const withPlace = reduce(START, {
             type: "setPlaceFilter",
             place: { kind: "country", name: "New Zealand" },
         })
-        const opened = reduce(withPlace, openSpecies(NORTH_ISLAND_BROWN_KIWI))
-        expect(opened.autoZoom).toBeNull()
-        expect(opened.mapFlightRequest).toBeNull()
+        const inView = reduce(withPlace, openSpecies(NORTH_ISLAND_BROWN_KIWI))
+        expect(inView.autoZoom).toBeNull()
+        expect(inView.mapFlightRequest).toBeNull()
 
+        const overEurope = restingAt(reduce(START, openSpecies(EUROPEAN_ROBIN)))
+        const outOfView = reduce(
+            withPlace,
+            openSpecies(NORTH_ISLAND_BROWN_KIWI),
+            overEurope
+        )
+        expect(outOfView.autoZoom?.owner).toEqual({
+            kind: "species",
+            speciesIndex: NORTH_ISLAND_BROWN_KIWI,
+        })
+        const closed = reduce(
+            outOfView,
+            { type: "closeSpecies" },
+            restingAt(outOfView)
+        )
+        expect(flightView(closed)).toEqual(
+            zoomTransformToWorldMapView(
+                FITTED_LAYOUT,
+                overEurope.restingZoomTransform
+            )
+        )
+    })
+
+    it("fits only the place's dots of a species", () => {
+        const onlyEagleInSpain = reduce(START, {
+            type: "setPlaceFilter",
+            place: { kind: "country", name: "Spain" },
+        })
+        const withPlace = reduce(onlyEagleInSpain, { type: "closeSpecies" })
+        const overAsia = cameraAt({ scale: 3, x: -2000, y: -300 })
+        const state = reduce(withPlace, openSpecies(GOLDEN_EAGLE), overAsia)
+        expect(flightView(state).zoom).toBeGreaterThan(2)
+    })
+
+    it("a place drops the automatic zoom", () => {
         const zoomed = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
         const replaced = reduce(
             zoomed,

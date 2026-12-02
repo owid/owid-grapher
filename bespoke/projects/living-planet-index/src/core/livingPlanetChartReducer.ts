@@ -217,7 +217,16 @@ function reduceAutoZoom({
     })
 
     const owner = findTriggeredOwner(previous, next, action)
-    if (owner) {
+    if (owner?.kind === "species" && next.filters.place) {
+        const populations = findShownPopulations(metadata, next).filter(
+            (population) => population.speciesIndex === owner.speciesIndex
+        )
+        if (isAnyPopulationOutOfView(camera, populations))
+            return zoomTo(
+                owner,
+                fitPopulations(camera.fittedLayout, populations)
+            )
+    } else if (owner) {
         const populations =
             owner.kind === "species"
                 ? findSpeciesPopulations(metadata, owner.speciesIndex)
@@ -244,7 +253,6 @@ function findTriggeredOwner(
     next: LivingPlanetState,
     action: LivingPlanetChartAction
 ): AutoZoomOwner | null {
-    if (next.filters.place) return null
     const { openSpecies } = next
     if (
         openSpecies &&
@@ -257,6 +265,7 @@ function findTriggeredOwner(
     if (
         action.type === "setTextFilter" &&
         next.filters.text !== "" &&
+        next.filters.place === null &&
         openSpecies === null
     )
         return { kind: "text" }
