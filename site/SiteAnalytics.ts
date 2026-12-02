@@ -354,6 +354,66 @@ export class SiteAnalytics extends GrapherAnalytics {
         return () => document.removeEventListener("click", onClick, options)
     }
 
+    /**
+     * The events GTM used to send on its own, with the same names and params
+     * so GA4 rows stay comparable: `scroll` at each depth (not in iframes),
+     * `scroll_depth_50-timer_60s` once a visitor has both scrolled half the
+     * page and stayed a minute (not on /grapher pages), and `link_click` for
+     * every link to an http(s) URL.
+     */
+    startEngagementTracking(): void {
+        const inIframe = window.top !== window.self
+        const depthsToReport = new Set(inIframe ? [] : [10, 25, 50, 75, 90])
+        let reachedHalf = false
+        let stayedAMinute = false
+        let sentEngagement = window.location.pathname.includes("/grapher")
+        const maybeSendEngagement = (): void => {
+            if (sentEngagement || !reachedHalf || !stayedAMinute) return
+            sentEngagement = true
+            this.sendToGA4("scroll_depth_50-timer_60s", {})
+        }
+
+        const onScroll = (): void => {
+            const { scrollHeight } = document.documentElement
+            const percent =
+                ((window.scrollY + window.innerHeight) / scrollHeight) * 100
+            if (percent >= 50) reachedHalf = true
+            for (const depth of depthsToReport) {
+                if (percent < depth) continue
+                depthsToReport.delete(depth)
+                this.sendToGA4("scroll", { percent_scrolled: depth })
+            }
+            maybeSendEngagement()
+        }
+        const startScrollTracking = (): void => {
+            onScroll()
+            window.addEventListener("scroll", _.throttle(onScroll, 250), {
+                passive: true,
+            })
+        }
+        if (document.readyState === "complete") startScrollTracking()
+        else window.addEventListener("load", startScrollTracking)
+
+        setTimeout(() => {
+            stayedAMinute = true
+            maybeSendEngagement()
+        }, 60_000)
+
+        document.addEventListener(
+            "click",
+            (ev) => {
+                const link = (ev.target as Element).closest?.("a")
+                if (!link?.href.startsWith("http")) return
+                this.sendToGA4("link_click", {
+                    click_url: link.href.slice(0, 100),
+                    click_text: link.innerText.trim().slice(0, 100),
+                    click_classes: link.className.slice(0, 100),
+                })
+            },
+            { capture: true, passive: true }
+        )
+    }
+
     startPrintTracking(): void {
         window.addEventListener(
             "beforeprint",

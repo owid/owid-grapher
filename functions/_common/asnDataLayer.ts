@@ -4,9 +4,8 @@ import { Env } from "./env.js"
 // Forwards the visitor's network operator (ASN + owning organization, resolved
 // by Cloudflare on `request.cf`) to client-side Google Analytics: the baked
 // HTML is the same for everyone, so this middleware injects the per-visitor
-// values into the GTM dataLayer at request time, before the GTM snippet at the
-// end of <head> loads the container. GTM then attaches them to all GA4 events
-// as custom dimensions (configured in the GTM/GA4 UIs, not in this repo).
+// values at request time, before the Google Analytics snippet at the end of
+// <head> reads them and adds them to every GA4 event (site/Head.tsx).
 //
 // This identifies the network that owns the visitor's IP (e.g. "Universitaet
 // Bonn", "US Department of State"), not the visitor — we don't have or forward
@@ -65,7 +64,7 @@ export function buildDataLayerScript(
     }
     if (Object.keys(params).length === 0) return undefined
     const json = escapeJSONStringForInlineScript(JSON.stringify(params))
-    return `<script>window.dataLayer=window.dataLayer||[];window.dataLayer.push(${json});</script>`
+    return `<script>window.owidVisitorNetwork=${json};</script>`
 }
 
 export const asnDataLayerMiddleware: PagesFunction<Env> = async (context) => {

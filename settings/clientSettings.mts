@@ -103,9 +103,8 @@ export const TURNSTILE_SITE_KEY: string =
         ? "1x00000000000000000000AA" // Test key, always passes.
         : "0x4AAAAAADh7N4W5ajeRXkYb")
 
-// e.g. "GTM-N2D4V8S" (our production GTM container)
-export const GOOGLE_TAG_MANAGER_ID: string =
-    process.env.GOOGLE_TAG_MANAGER_ID ?? ""
+// e.g. "G-RSY8NMC3MT" (our production GA4 property)
+export const GOOGLE_ANALYTICS_ID: string = process.env.GOOGLE_ANALYTICS_ID ?? ""
 
 export const TOPICS_CONTENT_GRAPH: boolean =
     process.env.TOPICS_CONTENT_GRAPH === "true"

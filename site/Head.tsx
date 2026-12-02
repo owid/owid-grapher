@@ -1,6 +1,6 @@
 import { DEFAULT_ATOM_FEED_PROPS } from "./SiteConstants.js"
 import { viteAssetsForSite } from "./viteUtils.js"
-import { ENV, GOOGLE_TAG_MANAGER_ID } from "../settings/clientSettings.mjs"
+import { ENV, GOOGLE_ANALYTICS_ID } from "../settings/clientSettings.mjs"
 import { NoJSDetector } from "./NoJSDetector.js"
 import {
     ArchiveContext,
@@ -9,30 +9,32 @@ import {
 } from "@ourworldindata/types"
 import { parseArchivalDate } from "@ourworldindata/utils"
 
-export const GTMScriptTags = ({ gtmId }: { gtmId: string }) => {
-    if (!gtmId || /["']/.test(gtmId)) return null
+// The params in the `config` call go out with every event, page views
+// included. `window.owidVisitorNetwork` is injected per request by
+// functions/_common/asnDataLayer.ts. The loader stays inline so the Wikipedia
+// archive's stripGtmScripts finds "googletagmanager" in the script's content.
+export const GoogleAnalyticsScriptTag = ({ gaId }: { gaId: string }) => {
+    if (!gaId || /["']/.test(gaId)) return null
     return (
-        <>
-            <script
-                dangerouslySetInnerHTML={{
-                    __html: `/* Prepare Google Tag Manager */
+        <script
+            dangerouslySetInnerHTML={{
+                __html: `/* Google Analytics */
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag("consent","default",{"ad_storage":"denied","ad_user_data":"denied","ad_personalization":"denied","analytics_storage":"denied","wait_for_update":1000});
-`,
-                }}
-            />
-            <script
-                dangerouslySetInnerHTML={{
-                    __html: `/* Load Google Tag Manager */
-(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','${gtmId}');`,
-                }}
-            />
-        </>
+gtag("js",new Date());
+(function(){
+var p={},ua=navigator.userAgent||"";
+try{p.page_in_iframe=window.top!==window.self?1:0}catch(e){p.page_in_iframe=0}
+p.user_agent=ua.slice(0,100);
+if(ua.length>100)p.user_agent_next=ua.slice(100,200);
+document.cookie.split(";").map(function(c){return c.trim()}).filter(function(c){return /^exp-[^=]+=./.test(c)}).slice(0,5).forEach(function(c,i){p["experiment"+(i+1)]=c.replace(/-/g,"_")});
+var n=window.owidVisitorNetwork||{};for(var k in n)p[k]=n[k];
+gtag("config","${gaId}",p);
+var s=document.createElement("script");s.async=true;s.src="https://www.googletagmanager.com/gtag/js?id=${gaId}";document.head.appendChild(s);
+})();`,
+            }}
+        />
     )
 }
 
@@ -144,7 +146,7 @@ export const Head = (props: {
             {stylesheets}
             {props.children}
             <NoJSDetector baseUrl={baseUrl} />
-            <GTMScriptTags gtmId={GOOGLE_TAG_MANAGER_ID} />
+            <GoogleAnalyticsScriptTag gaId={GOOGLE_ANALYTICS_ID} />
         </head>
     )
 }

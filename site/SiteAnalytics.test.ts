@@ -16,9 +16,17 @@ import { EventCategory, type TrackNote } from "@ourworldindata/types"
 import { SiteAnalytics } from "./SiteAnalytics.js"
 
 // The `dataLayer` global is typed inside the grapher package, not here
-const gtmWindow = window as unknown as {
-    dataLayer: Record<string, unknown>[]
-}
+const gaWindow = window as unknown as { dataLayer: IArguments[] }
+
+/** The events queued for gtag.js, as `{ name, ...params }`. */
+const sentEvents = (name?: string): Record<string, unknown>[] =>
+    gaWindow.dataLayer
+        .map((command) => Array.from(command))
+        .filter(
+            ([type, eventName]) =>
+                type === "event" && (!name || eventName === name)
+        )
+        .map(([, eventName, params]) => ({ name: eventName, ...params }))
 
 describe("click tracking", () => {
     it("only accepts listed track notes on HTML elements and react-aria components", () => {
@@ -40,7 +48,7 @@ describe("click tracking", () => {
     })
 
     it("logs a click on a tracked element inside a chart as a grapher click", () => {
-        gtmWindow.dataLayer = []
+        gaWindow.dataLayer = []
         stop = new SiteAnalytics().startClickTracking()
         const grapherUrl = "https://ourworldindata.org/grapher/life-expectancy"
         document.body.innerHTML = `
@@ -50,12 +58,13 @@ describe("click tracking", () => {
 
         document.querySelector("span")!.click()
 
-        expect(gtmWindow.dataLayer).toEqual([
-            expect.objectContaining({
-                event: EventCategory.GrapherClick,
-                eventAction: "chart_click_sources",
-                grapherPath: "/grapher/life-expectancy",
-            }),
+        expect(sentEvents()).toEqual([
+            {
+                name: EventCategory.GrapherClick,
+                event_action: "chart_click_sources",
+                event_target: "Sources",
+                grapher_path: "/grapher/life-expectancy",
+            },
         ])
     })
 })
@@ -64,10 +73,7 @@ describe("click tracking", () => {
 describe("find-in-page tracking", () => {
     let stop: () => void
 
-    const findEvents = () =>
-        gtmWindow.dataLayer.filter(
-            (e) => e.event === EventCategory.SiteFindInPage
-        )
+    const findEvents = () => sentEvents(EventCategory.SiteFindInPage)
 
     const press = (
         init: KeyboardEventInit,
@@ -85,7 +91,7 @@ describe("find-in-page tracking", () => {
     const ctrlF = { key: "f", code: "KeyF", ctrlKey: true }
 
     beforeEach(() => {
-        gtmWindow.dataLayer = []
+        gaWindow.dataLayer = []
         stop = new SiteAnalytics().startFindInPageTracking()
     })
 
@@ -98,8 +104,8 @@ describe("find-in-page tracking", () => {
 
         expect(findEvents()).toEqual([
             expect.objectContaining({
-                eventAction: "open",
-                eventContext: "mod+f",
+                event_action: "open",
+                event_context: "mod+f",
             }),
         ])
     })
@@ -108,8 +114,8 @@ describe("find-in-page tracking", () => {
         press({ key: "F3", code: "F3", shiftKey: true })
         expect(findEvents()).toEqual([
             expect.objectContaining({
-                eventAction: "open",
-                eventContext: "f3",
+                event_action: "open",
+                event_context: "f3",
             }),
         ])
     })
@@ -123,8 +129,8 @@ describe("find-in-page tracking", () => {
         press({ key: "а", code: "KeyF", ctrlKey: true })
         expect(findEvents()).toEqual([
             expect.objectContaining({
-                eventAction: "open",
-                eventContext: "mod+f",
+                event_action: "open",
+                event_context: "mod+f",
             }),
         ])
     })
