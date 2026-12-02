@@ -16,8 +16,7 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query"
-import { LiteClient } from "algoliasearch/lite"
-import type { SearchResponse } from "algoliasearch"
+import type { SearchResults } from "./queries.js"
 import {
     useCallback,
     useEffect,
@@ -98,13 +97,13 @@ type QueryKeyState = Pick<
 >
 
 /**
- * Compute Algolia `offset` and `length` so the UI can show a smaller
+ * Compute `offset` and `length` so the UI can show a smaller
  * first page (e.g. 2) and larger subsequent pages (e.g. 6) without
  * skipping results.
  *
  * Rationale:
- * - Using different `hitsPerPage` values together with Algolia's `page`
- *   parameter creates gaps: Algolia computes start = page * hitsPerPage,
+ * - Using different `hitsPerPage` values together with the search API's
+ *   `page` parameter creates gaps: it computes start = page * hitsPerPage,
  *   so switching page sizes means some indices are never requested and thus
  *   skipped.
  * - To avoid skipped results we request explicit `offset` and `length`:
@@ -120,21 +119,28 @@ export function useInfiniteSearchOffset<THit>({
     queryKey,
     queryFn,
     firstPageSize,
+    firstPageFetchSize = firstPageSize,
     laterPageSize,
     enabled = true,
 }: {
     queryKey: (state: SearchState) => readonly (string | QueryKeyState)[]
     queryFn: (
-        liteSearchClient: LiteClient,
         state: SearchState,
         offset: number,
         length: number
-    ) => Promise<SearchResponse<THit>>
+    ) => Promise<SearchResults<THit>>
+    /** How many hits the first page shows. Later pages start after them. */
     firstPageSize: number
+    /**
+     * How many hits the first page requests, when the number it shows depends
+     * on other queries running at the same time: the first page is requested
+     * at its largest size and cut down to `firstPageSize` once that is known.
+     */
+    firstPageFetchSize?: number
     laterPageSize: number
     enabled?: boolean
 }) {
-    const { state, liteSearchClient } = useSearchContext()
+    const { state } = useSearchContext()
     const query = useInfiniteQuery({
         queryKey: queryKey(state),
         queryFn: ({ pageParam }) => {
@@ -147,7 +153,11 @@ export function useInfiniteSearchOffset<THit>({
                 laterPageSize
             )
 
-            return queryFn(liteSearchClient, state, offset, length)
+            return queryFn(
+                state,
+                offset,
+                pageParam === 0 ? firstPageFetchSize : length
+            )
         },
         getNextPageParam: (lastPage, allPages) => {
             const currentPageIndex = allPages.length - 1
@@ -167,20 +177,19 @@ export function useInfiniteSearchOffset<THit>({
         initialPageParam: 0,
     })
 
-    const hits = query.data?.pages.flatMap((page) => page.hits) || []
-    const totalResults = query.data?.pages[0]?.nbHits || 0
-    // Set by the closest-matches fallback in queries.ts: the section shows
-    // relaxed ("did you mean"-style) results because the exact search was empty.
-    const isClosestMatches = Boolean(
-        (query.data?.pages[0] as { closestMatches?: boolean } | undefined)
-            ?.closestMatches
+    // The pages as shown: the first cut down to its size, since it may have
+    // been requested larger
+    const pages = (query.data?.pages ?? []).map((page, i) =>
+        i === 0 ? { ...page, hits: page.hits.slice(0, firstPageSize) } : page
     )
+    const hits = pages.flatMap((page) => page.hits)
+    const totalResults = query.data?.pages[0]?.nbHits || 0
 
     return {
         ...query,
+        pages,
         hits,
         totalResults,
-        isClosestMatches,
     }
 }
 
@@ -190,14 +199,10 @@ export function useInfiniteSearch<THit>({
     enabled = true,
 }: {
     queryKey: (state: SearchState) => readonly (string | QueryKeyState)[]
-    queryFn: (
-        liteSearchClient: LiteClient,
-        state: SearchState,
-        page: number
-    ) => Promise<SearchResponse<THit>>
+    queryFn: (state: SearchState, page: number) => Promise<SearchResults<THit>>
     enabled?: boolean
 }) {
-    const { state, liteSearchClient } = useSearchContext()
+    const { state } = useSearchContext()
 
     const query = useInfiniteQuery({
         // All paginated subqueries share the same query key
@@ -206,7 +211,7 @@ export function useInfiniteSearch<THit>({
             if (typeof pageParam !== "number")
                 throw new Error("Invalid pageParam")
 
-            return queryFn(liteSearchClient, state, pageParam)
+            return queryFn(state, pageParam)
         },
         getNextPageParam: (lastPage) => {
             const { page = 0, nbPages = 1 } = lastPage
@@ -218,22 +223,15 @@ export function useInfiniteSearch<THit>({
 
     const hits = query.data?.pages.flatMap((page) => page.hits) || []
     const totalResults = query.data?.pages[0]?.nbHits || 0
-    // Set by the closest-matches fallback in queries.ts: the section shows
-    // relaxed ("did you mean"-style) results because the exact search was empty.
-    const isClosestMatches = Boolean(
-        (query.data?.pages[0] as { closestMatches?: boolean } | undefined)
-            ?.closestMatches
-    )
 
     return {
         ...query,
         hits,
         totalResults,
-        isClosestMatches,
     }
 }
 
-// Every Algolia search this app issues keys its React Query entry off one of
+// Every search this app issues keys its React Query entry off one of
 // the index names (see `searchQueryKeys` in queries.ts). Other site queries
 // (chart data, the topic tag graph) don't, and their failures must not be
 // reported as a search outage.
@@ -249,7 +247,7 @@ function isSearchIndexQueryKey(queryKey: readonly unknown[]): boolean {
 const getServerSnapshotForSearchError = () => false
 
 /**
- * Whether an Algolia search backing the results currently on screen has
+ * Whether a search backing the results currently on screen has
  * failed. By the time a query reaches the error state React Query has already
  * exhausted its retries, so this means the search request genuinely didn't go
  * through — which the UI needs to tell apart from a search that legitimately

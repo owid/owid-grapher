@@ -8,8 +8,6 @@ import {
     createTopicFilter,
     extractFiltersFromQuery,
     createCountryFilter,
-    getFeaturedVizFilters,
-    topicAreasFromSearchParams,
 } from "./searchUtils"
 
 import { FilterType, SynonymMap } from "@ourworldindata/types"
@@ -819,62 +817,5 @@ describe("offset pagination for useInfiniteSearchOffset hook", () => {
         expect(getNbPaginatedItemsRequested(0, 3, 6, 3)).toBe(3)
         expect(getNbPaginatedItemsRequested(1, 3, 6, 6)).toBe(9)
         expect(getNbPaginatedItemsRequested(2, 3, 6, 2)).toBe(11)
-    })
-})
-
-describe(getFeaturedVizFilters, () => {
-    it("filters on the normalized query and the selected topic", () => {
-        expect(getFeaturedVizFilters("  Cause-of-Death?", "Health")).toEqual({
-            filters: 'type:featured-viz AND pinnedForSearches:"cause of death"',
-            facetFilters: [["tags:Health"]],
-        })
-    })
-
-    it("filters on the topic alone when there is no query", () => {
-        expect(getFeaturedVizFilters("", "Health")).toEqual({
-            filters: "type:featured-viz",
-            facetFilters: [["tags:Health"]],
-        })
-    })
-
-    it("returns null when the query is only punctuation and there is no topic", () => {
-        expect(getFeaturedVizFilters("?!")).toBeNull()
-    })
-})
-
-describe(topicAreasFromSearchParams, () => {
-    const areas = ["Energy and Environment", "CO2 & Greenhouse Gas Emissions"]
-
-    it("reads ?topics= the way /search and /latest do", () => {
-        expect(
-            topicAreasFromSearchParams(
-                new URLSearchParams({
-                    topics: "CO2 & Greenhouse Gas Emissions",
-                }),
-                areas
-            )
-        ).toEqual(["CO2 & Greenhouse Gas Emissions"])
-        expect(
-            topicAreasFromSearchParams(
-                new URLSearchParams({
-                    topics: "Energy and Environment~CO2 & Greenhouse Gas Emissions",
-                }),
-                areas
-            )
-        ).toEqual(areas)
-    })
-
-    it("drops unknown areas", () => {
-        expect(
-            topicAreasFromSearchParams(
-                new URLSearchParams({
-                    topics: "Health~Energy and Environment",
-                }),
-                areas
-            )
-        ).toEqual(["Energy and Environment"])
-        expect(
-            topicAreasFromSearchParams(new URLSearchParams(), areas)
-        ).toEqual([])
     })
 })

@@ -18,9 +18,8 @@ const hit: SearchChartHit = {
     title: "Life expectancy",
     slug: "life-expectancy",
     availableEntities: ["France", "Germany"],
-    objectID: "1",
     availableTabs: [GRAPHER_TAB_NAMES.LineChart, GRAPHER_TAB_NAMES.WorldMap],
-    __position: 1,
+    url: "https://ourworldindata.org/grapher/life-expectancy",
 }
 
 const largeLayout: LayoutSlot[] = [
