@@ -530,6 +530,42 @@ export function buildSynonymMap(): SynonymMap {
     return synonymMap
 }
 
+// No phrase longer than the longest synonym can match, and leaving them out
+// keeps a long query linear instead of cubic in its word count
+const maxPhraseWords = (synonymMap: SynonymMap): number =>
+    Math.max(
+        0,
+        ...[...synonymMap].flatMap(([phrase, synonyms]) =>
+            [phrase, ...synonyms].map((text) => text.split(" ").length)
+        )
+    )
+
+/**
+ * Each of the query's words with the synonyms of every phrase of the query
+ * (any run of its words) that contains it, so a word can count as present
+ * where a synonym of its phrase is: in "co2 uk", "co2" has "co₂" and "uk"
+ * has "united kingdom"
+ */
+export function findWordSynonyms(
+    query: string,
+    synonymMap: SynonymMap
+): { word: string; synonyms: string[] }[] {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    const maxWords = maxPhraseWords(synonymMap)
+    const synonymsByWord = words.map(() => new Set<string>())
+    for (let start = 0; start < words.length; start++)
+        for (
+            let end = start + 1;
+            end <= Math.min(words.length, start + maxWords);
+            end++
+        )
+            for (const synonym of synonymMap.get(
+                words.slice(start, end).join(" ")
+            ) ?? [])
+                for (let i = start; i < end; i++) synonymsByWord[i].add(synonym)
+    return words.map((word, i) => ({ word, synonyms: [...synonymsByWord[i]] }))
+}
+
 /**
  * The synonyms of every phrase in the query (any run of its words), minus
  * phrases the query already contains. Search engines without a synonym
@@ -540,14 +576,7 @@ export function findQuerySynonyms(
     synonymMap: SynonymMap
 ): string[] {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    // No phrase longer than the longest synonym can match, and leaving them
-    // out keeps a long query linear instead of cubic in its word count
-    const maxWords = Math.max(
-        0,
-        ...[...synonymMap].flatMap(([phrase, synonyms]) =>
-            [phrase, ...synonyms].map((text) => text.split(" ").length)
-        )
-    )
+    const maxWords = maxPhraseWords(synonymMap)
     const phrases = new Set<string>()
     for (let start = 0; start < words.length; start++)
         for (
