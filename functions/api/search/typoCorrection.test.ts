@@ -27,8 +27,10 @@ describe(correctTypos, () => {
         )
     })
 
-    it("keeps words that start a title word, and returns undefined when nothing changes", () => {
-        expect(correctTypos("popul dens", titles)).toBeUndefined()
+    it("keeps a last word that starts a title word and other words that are one, and returns undefined when nothing changes", () => {
+        expect(correctTypos("population dens", titles)).toBeUndefined()
+        // Titles match only the last word as a prefix
+        expect(correctTypos("popul dens", titles)).toBe("population dens")
     })
 
     it("allows one typo from 4 letters and two from 8, as Algolia does", () => {

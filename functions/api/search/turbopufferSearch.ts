@@ -548,12 +548,14 @@ type AutocompleteSuggestions = Omit<
 
 /**
  * The suggestions that don't depend on the reader. A typo ("popultion")
- * starts no title word, so when no chart title matches, the chart search,
+ * starts no title word, so when no title matches at all, the chart search,
  * whose fuzzy match and vector half find what was meant, corrects the typed
  * words from its top titles ("population"), and the titles are matched again
  * with the corrected query. Where no word is close enough to correct, its
  * results are the chart suggestions; its relevance cut keeps a query that
- * means nothing ("asdfghjk") without suggestions.
+ * means nothing ("asdfghjk") without suggestions. A query that matches a
+ * page's title but no chart's (an article's) skips it, so its keystrokes don't
+ * each pay for a rerank.
  */
 async function autocompleteSuggestions(
     request: TurbopufferRequest,
@@ -562,7 +564,7 @@ async function autocompleteSuggestions(
 ): Promise<AutocompleteSuggestions> {
     let found = await titleMatches(request, query)
     let correctedQuery: string | undefined
-    if (found.charts.length === 0) {
+    if (Object.values(found).every((rows) => rows.length === 0)) {
         const searched = await rankedRows(
             request,
             TURBOPUFFER_CHARTS_INDEX,

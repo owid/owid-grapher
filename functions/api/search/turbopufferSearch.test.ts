@@ -643,6 +643,20 @@ describe("/api/search on turbopuffer", () => {
                 expect(json).not.toHaveProperty("correctedQuery")
             })
 
+            it("doesn't run the chart search when a page's title matches", async () => {
+                matchFor.malthus = {
+                    pages: [page("article", "malthus", "Malthus was wrong")],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=malthus"
+                )
+                expect(sent().some(({ body }) => body.queries)).toBe(false)
+                expect(json).toMatchObject({
+                    charts: [],
+                    pages: [{ slug: "malthus" }],
+                })
+            })
+
             it("suggests the chart search's results when no typed word is close to their titles", async () => {
                 const json = await searchJson<Autocomplete>(
                     "type=autocomplete&q=qwertyu"

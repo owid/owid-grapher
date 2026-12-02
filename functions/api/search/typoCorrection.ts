@@ -34,9 +34,10 @@ const allowedTypos = (word: string): number =>
     word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0
 
 /**
- * The query with each typed word that starts no word of the titles replaced by
- * the title word it's a typo of ("popultion" → "population"), or undefined
- * when no word changes
+ * The query with each typed word the titles wouldn't match (the last word
+ * starting none of their words, another word equal to none) replaced by the
+ * title word it's a typo of ("popultion" → "population"), or undefined when
+ * no word changes
  */
 export function correctTypos(
     query: string,
@@ -55,8 +56,15 @@ export function correctTypos(
         .toLowerCase()
         .trim()
         .split(/\s+/)
-        .map((typed) => {
-            if (titleWords.some((word) => word.startsWith(typed))) return typed
+        .map((typed, i, typedWords) => {
+            // Titles match the last word as a prefix and the others whole
+            const isLast = i === typedWords.length - 1
+            if (
+                titleWords.some((word) =>
+                    isLast ? word.startsWith(typed) : word === typed
+                )
+            )
+                return typed
             const closest = R.firstBy(
                 titleWords.map((word) => ({
                     word,
