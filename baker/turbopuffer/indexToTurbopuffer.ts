@@ -7,9 +7,13 @@ import * as _ from "lodash-es"
 import { parseArgs } from "node:util"
 import { runSentryScript } from "../../serverUtils/sentryTracing.js"
 import * as db from "../../db/db.js"
-import { TURBOPUFFER_INDEXING } from "../../settings/serverSettings.js"
+import {
+    TURBOPUFFER_INDEXING,
+    TURBOPUFFER_NAMESPACE_PREFIX,
+} from "../../settings/serverSettings.js"
 import { getChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
+import { getChartViewsMap } from "../algolia/utils/pageviews.js"
 import {
     createFeaturedMetricRecords,
     getBoostedFeaturedMetricUrls,
@@ -17,13 +21,14 @@ import {
 } from "../algolia/utils/shared.js"
 import {
     isTurbopufferRegion,
+    prefixedIndex,
     TURBOPUFFER_INDEXES,
     TURBOPUFFER_REGIONS,
     type TurbopufferIndex,
     type TurbopufferIndexName,
     type TurbopufferRegion,
 } from "@ourworldindata/utils"
-import type { AttributeSchema } from "@turbopuffer/turbopuffer"
+import { NotFoundError, type AttributeSchema } from "@turbopuffer/turbopuffer"
 import {
     CHARTS_SCHEMA,
     getTurbopufferClient,
@@ -31,6 +36,7 @@ import {
     PAGES_SCHEMA,
     toChartRow,
     toPageRow,
+    withOwnViews,
 } from "./namespaces.js"
 
 // turbopuffer embeds at most 256 rows per write when an attribute has `embed`
@@ -55,7 +61,10 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
         index: TURBOPUFFER_INDEXES.charts,
         schema: CHARTS_SCHEMA,
         buildRows: async (trx, indexedAt) => {
-            const records = await getChartIndexRecords(trx)
+            const records = withOwnViews(
+                await getChartIndexRecords(trx),
+                (await getChartViewsMap(trx)).byConfigId
+            )
             // Logs each featured metric it can't find; the Algolia indexer
             // reports them to Slack
             const { records: fmRecords, rankings } =
@@ -103,6 +112,11 @@ Options:
   --regions <list>   Comma-separated regions to write (default: all)
   --namespace <name> Write to another namespace (the index's own takes
                      TURBOPUFFER_INDEXING=true)
+  --delete           Delete the namespace in each region instead of writing it
+                     (a missing one is skipped)
+
+With TURBOPUFFER_NAMESPACE_PREFIX set, the index's own namespace is the
+prefixed one, a staging server's copy, which needs no TURBOPUFFER_INDEXING.
 `
 
 const percentile = (sorted: number[], p: number): number | undefined =>
@@ -133,6 +147,20 @@ function describeRows(rows: IndexRow[], distinctBy: string): void {
         ).toFixed(3),
     }
     console.log(JSON.stringify(lines, null, 2))
+}
+
+/** Deletes a namespace, as a staging server's copy goes with the server */
+async function deleteNamespace(
+    namespace: string,
+    region: TurbopufferRegion
+): Promise<void> {
+    try {
+        await getTurbopufferClient(region).namespace(namespace).deleteAll()
+        console.log(`${region}: deleted ${namespace}`)
+    } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error
+        console.log(`${region}: ${namespace} doesn't exist`)
+    }
 }
 
 async function uploadRows(
@@ -192,6 +220,7 @@ const indexToTurbopuffer = async (): Promise<void> => {
             batches: { type: "string" },
             regions: { type: "string", default: TURBOPUFFER_REGIONS.join(",") },
             namespace: { type: "string" },
+            delete: { type: "boolean", default: false },
             help: { type: "boolean", default: false },
         },
     })
@@ -202,7 +231,9 @@ const indexToTurbopuffer = async (): Promise<void> => {
     if (!values.index || !Object.hasOwn(INDEXES, values.index))
         throw new Error(`--index must be one of: ${Object.keys(INDEXES)}`)
     const source = INDEXES[values.index as TurbopufferIndexName]
-    const namespace = values.namespace ?? source.index.namespace
+    const namespace =
+        values.namespace ??
+        prefixedIndex(source.index, TURBOPUFFER_NAMESPACE_PREFIX).namespace
     const regions = values.regions.split(",")
     if (!regions.every(isTurbopufferRegion))
         throw new Error(
@@ -215,13 +246,18 @@ const indexToTurbopuffer = async (): Promise<void> => {
         (index) => index.namespace
     )
     if (
-        !values["dry-run"] &&
+        (values.delete || !values["dry-run"]) &&
         productionNamespaces.includes(namespace) &&
         !TURBOPUFFER_INDEXING
     )
         throw new Error(
             `${namespace} is the production namespace: writing it takes TURBOPUFFER_INDEXING=true. Use --namespace to write another one, or --dry-run.`
         )
+
+    if (values.delete) {
+        for (const region of regions) await deleteNamespace(namespace, region)
+        return
+    }
 
     let rows: IndexRow[]
     const indexedAt = Date.now()

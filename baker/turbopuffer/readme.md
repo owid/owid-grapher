@@ -17,6 +17,10 @@ TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the producti
 
 Every reader shares one set of namespaces, so writing the index's own namespace takes `TURBOPUFFER_INDEXING=true`, which only the scheduled indexer sets (like `ALGOLIA_INDEXING`); anything else writes another namespace with `--namespace`.
 
+### Staging servers
+
+`TURBOPUFFER_NAMESPACE_PREFIX` works like `ALGOLIA_INDEX_PREFIX`: with it set, the indexer, `queryTurbopuffer` and `/api/search` all use `<prefix>-owid-charts-v1` and `<prefix>-owid-pages-v1` (`prefixedIndex` in `turbopuffer.ts`) instead of production's names, and writing them needs no `TURBOPUFFER_INDEXING`. A staging server gets it from the `staging-turbopuffer` PR label: the ops scripts set the prefix to the server's name, give it a key to the `Staging` turbopuffer organisation, index both namespaces on every push and delete them when the server goes (`yarn indexToTurbopuffer --index <name> --delete`). Without the label, a staging server searches production's namespaces with a read-only key and can't index.
+
 A full run upserts every row (turbopuffer re-embeds it) and then deletes the rows an earlier run wrote, like Algolia's `replaceAllObjects`, in each region in turn. A full run of both indexes costs about $0.40 per region.
 
 A schema change gets a new namespace (bump the `-v1` suffix in `turbopuffer.ts`) instead of a change in place: load the new one, switch the readers, then delete the old one.
@@ -55,6 +59,7 @@ One row per record of the Algolia pages index (a page's content chunk): about 18
 The charts index ranks by two signals besides the text: how many people view a chart, and the featured metrics (FMs) editors pick per topic in the admin.
 
 - **`popularity` is the 7-day views, log-scaled to 0–1**: `ln(1 + views) / ln(1 + max views)`, the formula of the analytics service's `analytics_popularity`. Views are heavy-tailed, and the log spreads them over the whole range without a tuned midpoint, so every query weighs popularity on one scale. Over the 14,737 chart rows, the median scores 0.27, p90 0.72 and p99 0.93.
+- **A multi-dim view counts only its own views.** The Algolia records give every view of a multi-dim that replaced an explorer the explorer's busiest view count, which put all 920 views of population-and-demography above the Population chart for "population". For its first week, a just-migrated multi-dim's views rank as if they were new.
 - **FM copies keep their editors' order** as `fmRank`, so browsing a topic lists its FMs first, as Algolia's `11000 − ranking` score did.
 - **`boostInSearch`** (the admin's "boost in search" button) is kept as a hack: a boosted chart gets popularity 1, the most viewed chart's, whatever its own views, so "gdp" suggests the GDP chart first (#6493).
 

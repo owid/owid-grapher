@@ -2,6 +2,7 @@ import { parseArgs } from "node:util"
 import type { Row } from "@turbopuffer/turbopuffer"
 import {
     isTurbopufferRegion,
+    prefixedIndex,
     queryTurbopuffer,
     DEFAULT_TURBOPUFFER_REGION,
     TURBOPUFFER_INDEXES,
@@ -10,7 +11,10 @@ import {
     type TurbopufferRegion,
     type TurbopufferIndexName,
 } from "@ourworldindata/utils"
-import { TURBOPUFFER_API_KEY } from "../../settings/serverSettings.js"
+import {
+    TURBOPUFFER_API_KEY,
+    TURBOPUFFER_NAMESPACE_PREFIX,
+} from "../../settings/serverSettings.js"
 import { getTurbopufferClient } from "./namespaces.js"
 
 const DEFAULT_QUERIES = [
@@ -32,7 +36,8 @@ Options:
   --region <region>  ${TURBOPUFFER_REGIONS.join(" or ")} (default ${DEFAULT_TURBOPUFFER_REGION})
   --top <n>          Hits to print per search (default 5)
   --check            Run the post-load checks instead of queries
-  --namespace <name> Query another namespace
+  --namespace <name> Query another namespace (default: the index's own, under
+                     TURBOPUFFER_NAMESPACE_PREFIX when that's set)
 `
 
 function formatHit(row: Row, index: TurbopufferIndex): string {
@@ -93,7 +98,7 @@ const main = async (): Promise<void> => {
     const baseIndex = TURBOPUFFER_INDEXES[values.index as TurbopufferIndexName]
     const index = values.namespace
         ? { ...baseIndex, namespace: values.namespace }
-        : baseIndex
+        : prefixedIndex(baseIndex, TURBOPUFFER_NAMESPACE_PREFIX)
     const region = values.region
     if (!isTurbopufferRegion(region))
         throw new Error(`--region must be one of: ${TURBOPUFFER_REGIONS}`)

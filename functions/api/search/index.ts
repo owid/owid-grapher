@@ -452,6 +452,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 throw new Error("TURBOPUFFER_API_KEY is not set")
             const tpuf: TurbopufferRequest = {
                 apiKey: env.TURBOPUFFER_API_KEY,
+                namespacePrefix: env.TURBOPUFFER_NAMESPACE_PREFIX ?? "",
                 region: turbopufferRegionForContinent(request.cf?.continent),
                 cache: { origin: url.origin, waitUntil },
             }
