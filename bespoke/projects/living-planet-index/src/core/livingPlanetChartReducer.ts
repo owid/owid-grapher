@@ -235,7 +235,7 @@ function reduceAutoZoom({
         const fit = fitPopulations(camera.fittedLayout, populations)
         if (isLocalFit(fit)) return zoomTo(owner, fit)
         if (autoZoom?.owner.kind === owner.kind)
-            return release(autoZoom, next, camera, metadata)
+            return flyHome(next, camera, metadata)
         if (
             owner.kind === "species" &&
             fit.scale < camera.restingZoomTransform.scale &&
@@ -293,25 +293,29 @@ function release(
     camera: MapCamera,
     metadata: LivingPlanetMetadata
 ): AutoZoomResult {
-    const flyHome: AutoZoomResult = {
-        autoZoom: null,
-        flightView: findHomeView(next, camera.fittedLayout, metadata),
-    }
-    if (
-        released.owner.kind !== "species" ||
-        next.filters.text === "" ||
-        next.filters.place ||
-        next.openSpecies
-    )
-        return flyHome
+    if (released.owner.kind === "text") return flyHome(next, camera, metadata)
+    const stay: AutoZoomResult = { autoZoom: null, flightView: null }
+    if (next.filters.text === "" || next.filters.place || next.openSpecies)
+        return stay
     const fit = fitPopulations(
         camera.fittedLayout,
         findShownPopulations(metadata, next)
     )
-    if (!isLocalFit(fit)) return flyHome
+    if (!isLocalFit(fit)) return stay
     return {
         autoZoom: { owner: { kind: "text" } },
         flightView: zoomTransformToWorldMapView(camera.fittedLayout, fit),
+    }
+}
+
+function flyHome(
+    next: LivingPlanetState,
+    camera: MapCamera,
+    metadata: LivingPlanetMetadata
+): AutoZoomResult {
+    return {
+        autoZoom: null,
+        flightView: findHomeView(next, camera.fittedLayout, metadata),
     }
 }
 
