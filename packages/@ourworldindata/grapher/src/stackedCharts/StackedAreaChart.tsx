@@ -52,11 +52,7 @@ import { ExternalColorLegendData } from "../legend/HorizontalColorLegendTypes"
 import { CategoricalBin } from "../color/ColorScaleBin"
 import { ChartComponentProps } from "../chart/ChartTypeMap.js"
 import { InteractionState } from "../interaction/InteractionState"
-import {
-    orderSeriesTopToBottomAt,
-    resolveCollision,
-    toPlacedStackedAreaSeries,
-} from "./StackedUtils"
+import { resolveCollision, toPlacedStackedAreaSeries } from "./StackedUtils"
 
 const STACKED_AREA_CHART_CLASS_NAME = "StackedArea"
 
@@ -507,10 +503,7 @@ export class StackedAreaChart
                 <TooltipTable
                     columns={toTooltipTableColumns(formatColumn)}
                     totals={[totalValue]}
-                    rows={orderSeriesTopToBottomAt(
-                        series,
-                        hoveredPointIndex
-                    ).map((series) => {
+                    rows={series.toReversed().map((series) => {
                         const { seriesName: name, color, points } = series
                         const point = points[hoveredPointIndex]
                         const focused = name === target.series

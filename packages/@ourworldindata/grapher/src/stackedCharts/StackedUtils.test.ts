@@ -7,7 +7,6 @@ import { DualAxis } from "../axis/Axis"
 import { AxisConfig } from "../axis/AxisConfig"
 import { StackedSeries } from "./StackedConstants"
 import {
-    orderSeriesTopToBottomAt,
     stackSeries,
     stackSeriesInBothDirections,
     toPlacedStackedAreaSeries,
@@ -356,38 +355,5 @@ describe(toPlacedStackedAreaSeries, () => {
             [at(1990, 30), at(1995, 20), at(1995, 20), at(1990, 20)],
             [at(1995, 0), at(2000, -10), at(2000, 0), at(1995, 0)],
         ])
-    })
-})
-
-describe(orderSeriesTopToBottomAt, () => {
-    const namesAt = (index: number): string[] =>
-        orderSeriesTopToBottomAt(
-            [
-                makeSeries("a", [
-                    [1990, 10],
-                    [2000, 10],
-                ]),
-                makeSeries("b", [
-                    [1990, 5],
-                    [2000, -5],
-                ]),
-                makeSeries("c", [
-                    [1990, 3],
-                    [2000, -3],
-                ]),
-                makeSeries("d", [
-                    [1990, 1],
-                    [2000, 1],
-                ]),
-            ],
-            index
-        ).map((series) => series.seriesName)
-
-    it("lists the series top to bottom when all values are non-negative", () => {
-        expect(namesAt(0)).toEqual(["d", "c", "b", "a"])
-    })
-
-    it("lists negative values below zero, nearest to zero first", () => {
-        expect(namesAt(1)).toEqual(["d", "a", "b", "c"])
     })
 })

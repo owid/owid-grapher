@@ -402,14 +402,8 @@ export class StackedBarChart
                 point,
             }
         })
-        const [positivePoints, negativePoints] = _.partition(
-            hoverPoints,
-            ({ point }) => (point?.value ?? 0) >= 0
-        )
-        const sortedHoverPoints = [
-            ...positivePoints.toReversed(),
-            ...negativePoints,
-        ]
+        // Dimension order (first dimension on top), whatever each value's sign
+        const sortedHoverPoints = hoverPoints.toReversed()
 
         return (
             <Tooltip
