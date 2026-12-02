@@ -254,6 +254,15 @@ describe(getIndicatorLabels, () => {
         ])
     })
 
+    it("doesn't count a name as repeated when the roles tell it apart", () => {
+        expect(
+            getIndicatorLabels([
+                pane({ titleVariant: "historical" }),
+                pane({ titleVariant: "projected", auxiliaryRole: "size" }),
+            ])
+        ).toEqual(["Population", "Population (size)"])
+    })
+
     it("prefers the chart's own name for an indicator", () => {
         expect(
             getIndicatorLabels([

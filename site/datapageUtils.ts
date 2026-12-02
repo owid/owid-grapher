@@ -181,17 +181,23 @@ const getIndicatorName = (datapageData: DataPageDataV2): string =>
  * projections.
  */
 export function getIndicatorLabels(panes: IndicatorPaneData[]): string[] {
-    const nameCounts = _.countBy(panes, (pane) =>
-        getIndicatorName(pane.datapageData)
+    const withRole = (name: string, datapageData: DataPageDataV2): string =>
+        datapageData.auxiliaryRole
+            ? `${name} (${datapageData.auxiliaryRole})`
+            : name
+    const labels = panes.map(({ datapageData }) =>
+        withRole(getIndicatorName(datapageData), datapageData)
     )
-    return panes.map(({ datapageData }) => {
-        const name = getIndicatorName(datapageData)
-        const label =
-            nameCounts[name] > 1
-                ? appendTitleVariant(name, datapageData.titleVariant)
-                : name
-        return datapageData.auxiliaryRole
-            ? `${label} (${datapageData.auxiliaryRole})`
-            : label
-    })
+    const labelCounts = _.countBy(labels)
+    return panes.map(({ datapageData }, i) =>
+        labelCounts[labels[i]] > 1
+            ? withRole(
+                  appendTitleVariant(
+                      getIndicatorName(datapageData),
+                      datapageData.titleVariant
+                  ),
+                  datapageData
+              )
+            : labels[i]
+    )
 }

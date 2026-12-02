@@ -497,7 +497,10 @@ export class GrapherState
     /** Links to related questions */
     relatedQuestions: RelatedQuestionsConfig[] | undefined = undefined
 
-    /** Read by the baker, which renders the chart's data page */
+    /**
+     * Grapher ignores it; it's here so the config keeps it through the
+     * chart editor. The baker reads it when rendering the data page.
+     */
     disableMetadataStitching: boolean | undefined = undefined
 
     //

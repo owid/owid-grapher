@@ -52,7 +52,6 @@ const SECTIONS: readonly SectionSpec[] = [
             "facettingLabelByYVariables",
             "hideAnnotationFieldsInTitle",
             "relatedQuestions",
-            "disableMetadataStitching",
         ],
     },
     {
@@ -140,6 +139,11 @@ const SECTIONS: readonly SectionSpec[] = [
             "scatterPointLabelStrategy",
             "comparisonLines",
         ],
+    },
+    {
+        title: "Data page",
+        intro: "How the chart's data page documents its indicators. The chart itself ignores these.",
+        properties: ["disableMetadataStitching"],
     },
 ]
 

@@ -34,7 +34,7 @@ import {
 } from "@ourworldindata/types"
 import cx from "clsx"
 import * as _ from "lodash-es"
-import { createRef, Fragment, useEffect, useRef, useState } from "react"
+import { createRef, useEffect, useRef, useState } from "react"
 import {
     formatAttributions,
     prepareSourcesForDisplay,
@@ -230,18 +230,21 @@ function StitchedIndicatorList({
                             // The note runs on from the description, in the
                             // same paragraph
                             <span className="indicator-metadata-box__indicator-list-text">
-                                {_.compact([
-                                    indicator.descriptionShort,
-                                    indicator.descriptionKey,
-                                ]).map((text, j) => (
-                                    <Fragment key={j}>
-                                        {j > 0 && " "}
-                                        <SimpleMarkdownText
-                                            text={text}
-                                            useParagraphs={false}
-                                        />
-                                    </Fragment>
-                                ))}
+                                {indicator.descriptionShort && (
+                                    <SimpleMarkdownText
+                                        text={indicator.descriptionShort}
+                                        useParagraphs={false}
+                                    />
+                                )}
+                                {indicator.descriptionShort &&
+                                    indicator.descriptionKey &&
+                                    " "}
+                                {indicator.descriptionKey && (
+                                    <SimpleMarkdownText
+                                        text={indicator.descriptionKey}
+                                        useParagraphs={false}
+                                    />
+                                )}
                             </span>
                         )}
                         {(indicator.unit || indicator.dateRange) && (
