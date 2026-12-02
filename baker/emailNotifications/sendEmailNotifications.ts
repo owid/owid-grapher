@@ -21,6 +21,7 @@ import * as db from "../../db/db.js"
 import {
     BASE_DIR,
     BAKED_BASE_URL,
+    ENV,
     POSTMARK_API_BASE_URL,
     POSTMARK_SERVER_TOKEN,
 } from "../../settings/serverSettings.js"
@@ -66,6 +67,33 @@ const MESSAGES_RETENTION_MS = 90 * 24 * 60 * 60 * 1000
 const WEBHOOK_RECEIPTS_RETENTION_MS = MESSAGES_RETENTION_MS
 
 const PRUNE_BATCH_SIZE = 10_000
+
+/**
+ * Sentry cron monitors, created or updated by each check-in, so Sentry also
+ * reports a send that never starts or hangs, not only one that throws. The
+ * schedules match the Buildkite schedules in owid/ops
+ * (.buildkite/grapher/email_notifications.yml).
+ */
+const CRON_MONITOR_CONFIGS: Record<
+    EmailNotificationsFrequency,
+    NonNullable<Parameters<typeof Sentry.withMonitor>[2]>
+> = {
+    daily: {
+        schedule: { type: "crontab", value: "0 16 * * *" },
+        timezone: "Europe/London",
+        // The send waits for a running admin deploy (it shares its Buildkite
+        // concurrency group), so it can start late.
+        checkinMargin: 30,
+        // The Buildkite step's timeout.
+        maxRuntime: 30,
+    },
+    weekly: {
+        schedule: { type: "crontab", value: "0 16 * * 1" },
+        timezone: "Europe/London",
+        checkinMargin: 30,
+        maxRuntime: 30,
+    },
+}
 
 // Half of D1's 10 GB limit per database, so there's time to react.
 const D1_DATABASE_SIZE_WARNING_BYTES = 5 * 1000 ** 3
@@ -643,10 +671,23 @@ void yargs(hideBin(process.argv))
                 })
         },
         async ({ frequency, dryRun, local }) => {
-            try {
-                await traceJob("send-email-notifications", () =>
+            const run = () =>
+                traceJob("send-email-notifications", () =>
                     sendEmailNotifications({ frequency, dryRun, local })
                 )
+            try {
+                // Only production sends check in. Staging's send waits behind
+                // a MySQL refresh and a bake, so its check-ins would look
+                // missed, and its schedules stop when its branch is done.
+                if (ENV === "production" && !dryRun && !local) {
+                    await Sentry.withMonitor(
+                        `email-notifications-${frequency}`,
+                        run,
+                        CRON_MONITOR_CONFIGS[frequency]
+                    )
+                } else {
+                    await run()
+                }
                 await Sentry.close(2000)
                 process.exit(0)
             } catch (error) {
