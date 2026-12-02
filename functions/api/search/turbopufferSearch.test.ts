@@ -847,6 +847,17 @@ describe("/api/search on turbopuffer", () => {
             expect(
                 await namespacesQueried("type=pages&q=life", staging)
             ).toEqual(["staging-site-search-fix-owid-pages-v1"])
+            // Autocomplete queries both indexes, with its own attributes
+            const autocomplete = await namespacesQueried(
+                "type=autocomplete&q=life",
+                staging
+            )
+            expect(autocomplete.length).toBeGreaterThan(0)
+            expect(
+                autocomplete.every((ns) =>
+                    ns.startsWith("staging-site-search-fix-")
+                )
+            ).toBe(true)
         })
     })
 })

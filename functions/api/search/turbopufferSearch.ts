@@ -514,44 +514,29 @@ async function titleMatches(
 ): Promise<{ charts: Row[]; pages: Row[]; featuredViz: Row[] }> {
     const pinnedFor = normalizePinnedSearch(query)
     const [charts, pages, featuredViz] = await Promise.all([
-        queryTurbopuffer(
-            request.apiKey,
-            AUTOCOMPLETE_CHARTS_INDEX,
-            {
-                ...AUTOCOMPLETE_TUNING,
-                query,
-                filters: chartFilters({ query }),
-                limit: AUTOCOMPLETE_CHARTS_FETCHED,
-            },
-            request.region
-        ),
-        queryTurbopuffer(
-            request.apiKey,
-            AUTOCOMPLETE_PAGES_INDEX,
-            {
-                ...AUTOCOMPLETE_TUNING,
-                query,
-                filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
-                limit: AUTOCOMPLETE_PAGES,
-            },
-            request.region
-        ),
+        queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
+            ...AUTOCOMPLETE_TUNING,
+            query,
+            filters: chartFilters({ query }),
+            limit: AUTOCOMPLETE_CHARTS_FETCHED,
+        }),
+        queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
+            ...AUTOCOMPLETE_TUNING,
+            query,
+            filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
+            limit: AUTOCOMPLETE_PAGES,
+        }),
         // The featured viz pinned for this search; the most popular one when
         // several are
         pinnedFor
-            ? queryTurbopuffer(
-                  request.apiKey,
-                  AUTOCOMPLETE_PAGES_INDEX,
-                  {
-                      query: "",
-                      filters: pageFilters({
-                          pageTypes: [OwidGdocType.FeaturedViz],
-                          pinnedFor,
-                      }),
-                      limit: 1,
-                  },
-                  request.region
-              )
+            ? queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
+                  query: "",
+                  filters: pageFilters({
+                      pageTypes: [OwidGdocType.FeaturedViz],
+                      pinnedFor,
+                  }),
+                  limit: 1,
+              })
             : undefined,
     ])
     return {
@@ -639,32 +624,27 @@ export async function autocompleteTurbopuffer(
     if (!normalizedQuery)
         return { query, profiles: [], pages: [], featuredViz: null, charts: [] }
     const profile = (profileQuery: string): Promise<TurbopufferResult> =>
-        queryTurbopuffer(
-            request.apiKey,
-            AUTOCOMPLETE_PAGES_INDEX,
-            {
-                ...AUTOCOMPLETE_TUNING,
-                query: profileQuery,
-                filters: pageFilters({ pageTypes: [OwidGdocType.Profile] }),
-                // Profile titles are all alike ("Energy in <country>"), so a
-                // title with every typed word (or a synonym of it) scores 1
-                // and the reader's country decides among the rest: "energy"
-                // and "energy use" suggest the reader's energy profile,
-                // "energy fr" France's and "energy uk" the United Kingdom's
-                // or Ukraine's, whichever is the reader's or more popular.
-                // Both weights stay below 1, and the boost above popularity.
-                textScore: "allWords",
-                popularityWeight: 0.5,
-                ...(userCountry && {
-                    boost: {
-                        filter: ["availableEntities", "Contains", userCountry],
-                        weight: 0.5,
-                    },
-                }),
-                limit: 1,
-            },
-            request.region
-        )
+        queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
+            ...AUTOCOMPLETE_TUNING,
+            query: profileQuery,
+            filters: pageFilters({ pageTypes: [OwidGdocType.Profile] }),
+            // Profile titles are all alike ("Energy in <country>"), so a
+            // title with every typed word (or a synonym of it) scores 1
+            // and the reader's country decides among the rest: "energy"
+            // and "energy use" suggest the reader's energy profile,
+            // "energy fr" France's and "energy uk" the United Kingdom's
+            // or Ukraine's, whichever is the reader's or more popular.
+            // Both weights stay below 1, and the boost above popularity.
+            textScore: "allWords",
+            popularityWeight: 0.5,
+            ...(userCountry && {
+                boost: {
+                    filter: ["availableEntities", "Contains", userCountry],
+                    weight: 0.5,
+                },
+            }),
+            limit: 1,
+        })
     const [{ correctedQuery, ...suggestions }, profiles] = await Promise.all([
         cachedJson(
             request.cache.origin,
