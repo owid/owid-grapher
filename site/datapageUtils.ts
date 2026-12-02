@@ -173,25 +173,26 @@ export function appendTitleVariant(
 const getIndicatorName = (datapageData: DataPageDataV2): string =>
     datapageData.chartDimensionName ?? datapageData.title.title
 
+const withAuxiliaryRole = (
+    name: string,
+    { auxiliaryRole }: DataPageDataV2
+): string => (auxiliaryRole ? `${name} (${auxiliaryRole})` : name)
+
 /**
  * The chart's own name for each indicator where it has one, so that the menu
  * matches the chart's legend, and what a scatter plot uses it for:
  * "Population (size)". A title variant is added only to tell apart
- * indicators that would otherwise share a name, such as estimates next to
+ * indicators that would otherwise share a label, such as estimates next to
  * projections.
  */
 export function getIndicatorLabels(panes: IndicatorPaneData[]): string[] {
-    const withRole = (name: string, datapageData: DataPageDataV2): string =>
-        datapageData.auxiliaryRole
-            ? `${name} (${datapageData.auxiliaryRole})`
-            : name
     const labels = panes.map(({ datapageData }) =>
-        withRole(getIndicatorName(datapageData), datapageData)
+        withAuxiliaryRole(getIndicatorName(datapageData), datapageData)
     )
     const labelCounts = _.countBy(labels)
     return panes.map(({ datapageData }, i) =>
         labelCounts[labels[i]] > 1
-            ? withRole(
+            ? withAuxiliaryRole(
                   appendTitleVariant(
                       getIndicatorName(datapageData),
                       datapageData.titleVariant
