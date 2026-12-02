@@ -9,6 +9,7 @@ import {
 import {
     findPopulationPan,
     fitPopulations,
+    fitPopulationsWithoutZoomingIn,
     isAnyPopulationOutOfView,
     isLocalFit,
     type MapCamera,
@@ -224,7 +225,7 @@ function reduceAutoZoom({
         if (isAnyPopulationOutOfView(camera, populations))
             return zoomTo(
                 owner,
-                fitPopulations(camera.fittedLayout, populations)
+                fitPopulationsWithoutZoomingIn(camera, populations)
             )
     } else if (owner) {
         const populations =
