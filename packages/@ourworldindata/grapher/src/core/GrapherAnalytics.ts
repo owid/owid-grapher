@@ -13,12 +13,8 @@ import {
 
 const DEBUG = false
 
-type GAEventWithClear = GAEvent & { _clear: boolean }
-
-// Add type information for dataLayer global provided by Google Tag Manager
-type WindowWithDataLayer = Window & {
-    dataLayer?: (GAEventWithClear | GAConsent)[]
-}
+// The gtag.js command queue, set up by the snippet in site/Head.tsx
+type WindowWithDataLayer = Window & { dataLayer?: unknown[] }
 declare const window: WindowWithDataLayer
 
 // taken from https://github.com/DefinitelyTyped/DefinitelyTyped/blob/de66435d18fbdb2684947d16b5cd3a77f876324c/types/gtag.js/index.d.ts#L151-L156
@@ -29,7 +25,28 @@ interface GAConsentParams {
     region?: string[] | undefined
 }
 
-type GAConsent = ["consent", "default" | "update", GAConsentParams]
+/** Event params as GA4 receives them: snake_case names, scalar values. */
+export type GA4Params = Record<string, string | number | boolean>
+
+type GtagCommand =
+    | ["consent", "update", GAConsentParams]
+    | ["event", string, GA4Params]
+
+function gtag(..._command: GtagCommand): void {
+    // gtag.js only reads an `Arguments` object from the queue, not an array
+    window.dataLayer?.push(arguments)
+}
+
+/** `grapherPathNext` becomes `grapher_path_next`. Undefined fields are dropped. */
+function toGA4Params(fields: Record<string, unknown>): GA4Params {
+    const params: GA4Params = {}
+    for (const [key, value] of Object.entries(fields)) {
+        if (value === undefined) continue
+        const name = key.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase())
+        params[name] = value as string | number | boolean
+    }
+    return params
+}
 
 // Note: events are sent whether or not the visitor has accepted cookies.
 // Without consent, GA4 gets them without a cookie (see docs/analytics.md).
@@ -176,37 +193,22 @@ export class GrapherAnalytics {
         })
     }
 
-    protected logToGA(event: GAEvent): void {
+    protected logToGA({ event, ...fields }: GAEvent): void {
         if (DEBUG && this.isDev) {
             // eslint-disable-next-line no-console
-            console.log("Analytics.logToGA", event)
+            console.log("Analytics.logToGA", event, fields)
             return
         }
-        if (typeof window !== "undefined") {
-            // _clear only prevents GTM's recursive merge FOR THE KEYS IN THIS
-            // PUSH: they overwrite the data model's values instead of
-            // deep-merging into them. It does NOT remove other keys from the
-            // model — values pushed earlier (e.g. the per-request asn/as_org
-            // push) survive, and so does a stale key from a previous event if
-            // this event omits it. Since GAEvent fields are flat scalars
-            // (which always overwrite), the flag only matters if event fields
-            // ever become objects/arrays. Verified against the live container:
-            // https://github.com/owid/owid-grapher/pull/6791#discussion_r3620246248
-            // See also https://www.simoahava.com/analytics/two-simple-data-model-tricks/
-            // and docs/analytics.md.
-            window.dataLayer?.push({ ...event, _clear: true })
-        }
+        this.sendToGA4(event, toGA4Params(fields))
+    }
+
+    /** For events that aren't in `GAEvent`, such as GA4's own `scroll`. */
+    protected sendToGA4(name: string, params: GA4Params): void {
+        if (typeof window !== "undefined") gtag("event", name, params)
     }
 
     updateGAConsentSettings(consent: GAConsentParams): void {
-        function pushToDataLayer(..._args: any): void {
-            // Google Tag Manager is super weird here: it will not accept a normal array or object
-            // being pushed to dataLayer, it absolutely has to be an `Arguments` object.
-            // see https://stackoverflow.com/q/60400130/10670163
-
-            window.dataLayer?.push(arguments as unknown as GAConsent)
-        }
-        pushToDataLayer("consent", "update", consent)
+        gtag("consent", "update", consent)
     }
 }
 

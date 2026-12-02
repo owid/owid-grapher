@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest"
 import { buildDataLayerScript } from "./asnDataLayer.js"
 
 describe(buildDataLayerScript, () => {
-    it("builds a script tag pushing asn and as_org onto the dataLayer", () => {
+    it("builds a script tag that sets asn and as_org for the GA4 config", () => {
         const script = buildDataLayerScript({
             asn: 680,
             asOrganization:
                 "Verein zur Foerderung eines Deutschen Forschungsnetzes e.V.",
         })
         expect(script).toBe(
-            `<script>window.dataLayer=window.dataLayer||[];window.dataLayer.push({"asn":680,"as_org":"Verein zur Foerderung eines Deutschen Forschungsnetzes e.V."});</script>`
+            `<script>window.owidVisitorNetwork={"asn":680,"as_org":"Verein zur Foerderung eines Deutschen Forschungsnetzes e.V."};</script>`
         )
     })
 
