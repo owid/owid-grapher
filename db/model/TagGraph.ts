@@ -94,9 +94,8 @@ export async function loadTagGraph(
 
 /**
  * Validates and persists the full set of `tag_graph` edges inside a write
- * transaction. Rejects malformed input, unknown tag IDs, self-loops,
- * duplicate edges, and cycles. Uses tuple matching for deletes and
- * `ON DUPLICATE KEY UPDATE` for upserts.
+ * transaction, replacing whatever was there. Rejects malformed input, unknown
+ * tag IDs, self-loops, duplicate edges, and cycles.
  */
 export async function saveTagGraphEdges(
     trx: db.KnexReadWriteTransaction,
@@ -110,75 +109,18 @@ export async function saveTagGraphEdges(
     const rootRow = tagRows.find((row) => row.name === TagGraphRootName)
     if (!rootRow) throw new Error("Tag graph root not found")
 
-    const validTagIds = new Set<number>()
-    for (const row of tagRows) {
-        if (row.id !== rootRow.id) validTagIds.add(row.id)
-    }
-
     const validation = validateTagGraphEdges(
         inputEdges,
         rootRow.id,
-        validTagIds
+        new Set(tagRows.map((row) => row.id))
     )
     if (!validation.valid) {
         throw new JsonError(validation.error, 400)
     }
 
-    const existingRows = await db.knexRaw<TagGraphEdge>(
-        trx,
-        `-- sql
-        SELECT parentId, childId, weight
-        FROM ${TagGraphTableName}`
-    )
-
-    const edgeKey = (edge: TagGraphEdge): string =>
-        `${edge.parentId}:${edge.childId}`
-
-    const existingByKey = new Map(
-        existingRows.map((row) => [edgeKey(row), row])
-    )
-    const nextByKey = new Map(
-        validation.edges.map((row) => [edgeKey(row), row])
-    )
-
-    const edgesToDelete = existingRows.filter(
-        (row) => !nextByKey.has(edgeKey(row))
-    )
-    const edgesToUpsert = validation.edges.filter((row) => {
-        const existing = existingByKey.get(edgeKey(row))
-        return !existing || existing.weight !== row.weight
-    })
-
-    if (edgesToDelete.length > 0) {
-        const placeholders = edgesToDelete.map(() => "(?, ?)").join(", ")
-        const bindings = edgesToDelete.flatMap((edge) => [
-            edge.parentId,
-            edge.childId,
-        ])
-        await db.knexRaw(
-            trx,
-            `-- sql
-            DELETE FROM ${TagGraphTableName}
-            WHERE (parentId, childId) IN (${placeholders})`,
-            bindings
-        )
-    }
-
-    if (edgesToUpsert.length > 0) {
-        const placeholders = edgesToUpsert.map(() => "(?, ?, ?)").join(", ")
-        const bindings = edgesToUpsert.flatMap((edge) => [
-            edge.parentId,
-            edge.childId,
-            edge.weight,
-        ])
-        await db.knexRaw(
-            trx,
-            `-- sql
-            INSERT INTO ${TagGraphTableName} (parentId, childId, weight)
-            VALUES ${placeholders}
-            ON DUPLICATE KEY UPDATE weight = VALUES(weight)`,
-            bindings
-        )
+    await trx(TagGraphTableName).delete()
+    if (validation.edges.length > 0) {
+        await trx(TagGraphTableName).insert(validation.edges)
     }
 }
 
@@ -213,7 +155,7 @@ export async function getAllTopicTags(
  * Fetch names of all top-level area tags and searchable tags (published topic
  * pages or `searchableInAlgolia`).
  */
-export async function getAllAreaAndTopicTagNames(
+export async function getAreaAndSearchableTagNames(
     trx: db.KnexReadonlyTransaction
 ): Promise<string[]> {
     const tagGraph = await loadTagGraph(trx)
