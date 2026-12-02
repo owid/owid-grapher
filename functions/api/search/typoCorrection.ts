@@ -2,22 +2,31 @@ import * as R from "remeda"
 
 /**
  * The fewest edits that turn `typed` into the start of `word`, so a word still
- * being typed ("popultio") is one edit from "population"
+ * being typed ("popultio") is one edit from "population". Swapping two
+ * adjacent letters is one edit, as for Algolia ("popultoin" is two).
  */
 export function prefixEditDistance(typed: string, word: string): number {
-    // previous[j]: the edits between the typed letters so far and word's first j
-    let previous = Array.from({ length: word.length + 1 }, (_, j) => j)
+    // rows[i][j]: the edits between typed's first i letters and word's first j
+    const rows = [Array.from({ length: word.length + 1 }, (_, j) => j)]
     for (let i = 1; i <= typed.length; i++) {
-        const current = [i]
-        for (let j = 1; j <= word.length; j++)
-            current[j] = Math.min(
-                previous[j] + 1,
-                current[j - 1] + 1,
-                previous[j - 1] + (typed[i - 1] === word[j - 1] ? 0 : 1)
+        const row = [i]
+        for (let j = 1; j <= word.length; j++) {
+            row[j] = Math.min(
+                rows[i - 1][j] + 1,
+                row[j - 1] + 1,
+                rows[i - 1][j - 1] + (typed[i - 1] === word[j - 1] ? 0 : 1)
             )
-        previous = current
+            if (
+                i > 1 &&
+                j > 1 &&
+                typed[i - 1] === word[j - 2] &&
+                typed[i - 2] === word[j - 1]
+            )
+                row[j] = Math.min(row[j], rows[i - 2][j - 2] + 1)
+        }
+        rows.push(row)
     }
-    return Math.min(...previous)
+    return Math.min(...rows[typed.length])
 }
 
 /** Algolia's default typo tolerance: one typo from 4 letters, two from 8 */
@@ -35,7 +44,10 @@ export function correctTypos(
 ): string | undefined {
     const titleWords = R.unique(
         titles.flatMap((title) =>
-            title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+            title
+                .toLowerCase()
+                .split(/[^\p{L}\p{N}]+/u)
+                .filter(Boolean)
         )
     )
     let changed = false

@@ -9,6 +9,11 @@ describe(prefixEditDistance, () => {
         expect(prefixEditDistance("poulation", "population")).toBe(1)
         expect(prefixEditDistance("asdf", "population")).toBe(4)
     })
+
+    it("counts swapped adjacent letters as one edit", () => {
+        expect(prefixEditDistance("poplu", "population")).toBe(1)
+        expect(prefixEditDistance("popultoin", "population")).toBe(2)
+    })
 })
 
 describe(correctTypos, () => {
