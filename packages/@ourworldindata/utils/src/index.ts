@@ -481,6 +481,7 @@ export {
     TURBOPUFFER_PAGES_INDEX,
     TURBOPUFFER_INDEXES,
     type TurbopufferIndexName,
+    prefixedIndex,
     type TurbopufferQuery,
     type TurbopufferResult,
     type TurbopufferHighlight,

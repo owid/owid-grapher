@@ -7,7 +7,10 @@ import * as _ from "lodash-es"
 import { parseArgs } from "node:util"
 import { runSentryScript } from "../../serverUtils/sentryTracing.js"
 import * as db from "../../db/db.js"
-import { TURBOPUFFER_INDEXING } from "../../settings/serverSettings.js"
+import {
+    TURBOPUFFER_INDEXING,
+    TURBOPUFFER_NAMESPACE_PREFIX,
+} from "../../settings/serverSettings.js"
 import { getChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
 import {
@@ -17,6 +20,7 @@ import {
 } from "../algolia/utils/shared.js"
 import {
     isTurbopufferRegion,
+    prefixedIndex,
     TURBOPUFFER_INDEXES,
     TURBOPUFFER_REGIONS,
     type TurbopufferIndex,
@@ -103,6 +107,9 @@ Options:
   --regions <list>   Comma-separated regions to write (default: all)
   --namespace <name> Write to another namespace (the index's own takes
                      TURBOPUFFER_INDEXING=true)
+
+With TURBOPUFFER_NAMESPACE_PREFIX set, the index's own namespace is the
+prefixed one, a staging server's copy, which needs no TURBOPUFFER_INDEXING.
 `
 
 const percentile = (sorted: number[], p: number): number | undefined =>
@@ -202,7 +209,9 @@ const indexToTurbopuffer = async (): Promise<void> => {
     if (!values.index || !Object.hasOwn(INDEXES, values.index))
         throw new Error(`--index must be one of: ${Object.keys(INDEXES)}`)
     const source = INDEXES[values.index as TurbopufferIndexName]
-    const namespace = values.namespace ?? source.index.namespace
+    const namespace =
+        values.namespace ??
+        prefixedIndex(source.index, TURBOPUFFER_NAMESPACE_PREFIX).namespace
     const regions = values.regions.split(",")
     if (!regions.every(isTurbopufferRegion))
         throw new Error(
