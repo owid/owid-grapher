@@ -41,7 +41,7 @@ export function PopulationTooltip({
             offsetY={POINTER_OFFSET_PX}
             anchor={isPinned ? GrapherTooltipAnchor.Bottom : undefined}
             containerBounds={isPinned ? undefined : containerBounds}
-            style={{ width: 327 }}
+            style={{ width: 335 }}
         >
             <PopulationTooltipContent
                 population={population}
