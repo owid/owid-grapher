@@ -84,7 +84,8 @@ export const GrapherStartingAtZero = (): GrapherState => {
 }
 
 export const GrapherWithIncompleteData = (
-    props: Partial<GrapherInterface> = {}
+    props: Partial<GrapherInterface> = {},
+    { tolerance = 1 }: { tolerance?: number } = {}
 ): GrapherState => {
     const indicatorId = 3512
     const metadata = { id: indicatorId, shortUnit: "%" }
@@ -101,7 +102,7 @@ export const GrapherWithIncompleteData = (
             display: {
                 name: "",
                 unit: "% of children under 5",
-                tolerance: 1,
+                tolerance,
                 isProjection: false,
             },
         },
@@ -112,7 +113,7 @@ export const GrapherWithIncompleteData = (
             display: {
                 name: "Children in 2010",
                 unit: "% of children under 5",
-                tolerance: 1,
+                tolerance,
                 isProjection: false,
             },
         },
