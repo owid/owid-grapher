@@ -978,7 +978,13 @@ const parseLegacyEntityAnnotations = (
     [...annotationsToMap(entityAnnotationsMap ?? "")].flatMap(
         ([entityName, text]) =>
             entityName && text
-                ? [{ text, entityNames: [entityName], timeScope: "all" }]
+                ? [
+                      {
+                          text: dropTrailingFullStop(text),
+                          entityNames: [entityName],
+                          timeScope: "all",
+                      },
+                  ]
                 : []
     )
 
@@ -990,11 +996,14 @@ const parseIndicatorAnnotation = (
     const timeScope = parseTimeScope(annotation, variable)
     if (!timeScope) return undefined
 
+    const annotationText =
+        timeScope.timeScope === "all" ? dropTrailingFullStop(text) : text
+
     const [firstEntityName, ...otherEntityNames] = entities ?? []
     return firstEntityName === undefined
-        ? { text, ...timeScope }
+        ? { text: annotationText, ...timeScope }
         : {
-              text,
+              text: annotationText,
               entityNames: [firstEntityName, ...otherEntityNames],
               ...timeScope,
           }
@@ -1044,6 +1053,13 @@ const parseTimeScope = (
     }
 
     return { timeScope: "range", startTime: parsedTime, endTime: parsedTimeEnd }
+}
+
+const dropTrailingFullStop = (text: string): string => {
+    const trimmed = text.trim()
+    return trimmed.endsWith(".") && !trimmed.endsWith("..")
+        ? trimmed.slice(0, -1)
+        : trimmed
 }
 
 const parseAnnotationTime = (

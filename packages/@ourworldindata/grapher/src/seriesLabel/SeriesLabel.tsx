@@ -415,6 +415,7 @@ function TooltipTrigger({
                 placement={TOOLTIP_PLACEMENTS[textAnchor].preferred}
                 arrow={false}
                 offset={[0, 4]}
+                trigger="mouseenter"
                 popperOptions={{
                     modifiers: [
                         {
