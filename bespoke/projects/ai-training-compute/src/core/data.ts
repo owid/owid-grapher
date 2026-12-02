@@ -4,6 +4,10 @@ import { fetchJson } from "@ourworldindata/utils"
 import {
     normalizeDescriptionKey,
     type BespokeMetadata,
+    type MultiDimDataPageConfigEnriched,
+    type OwidVariableMixedData,
+    type OwidVariableWithSourceAndDimension,
+    type ViewEnriched,
 } from "@ourworldindata/types"
 
 import { parseBespokeMetadata } from "../../../../components/MetadataModal/bespokeMetadata.js"
@@ -18,25 +22,15 @@ import {
 
 export const queryClient = new QueryClient()
 
-/** An indicator's values, as the OWID API serves them */
-export interface IndicatorData {
-    values: (number | string)[]
-    years: number[]
-    entities: number[]
-}
-
 /** The parts of an indicator's metadata the chart reads */
-export interface IndicatorMetadata {
-    display?: { zeroDay?: string }
-    dimensions: { entities: { values: { id: number; name: string }[] } }
+type IndicatorMetadata = Pick<OwidVariableWithSourceAndDimension, "display"> & {
+    dimensions: Pick<
+        OwidVariableWithSourceAndDimension["dimensions"],
+        "entities"
+    >
 }
 
-export interface MultidimConfig {
-    views: {
-        dimensions: Record<string, string>
-        indicators: { y?: { id: number }[]; color?: { id: number } }
-    }[]
-}
+type IndicatorView = Pick<ViewEnriched, "dimensions" | "indicators">
 
 /** The indicator ids the chart needs, read from the multidim's views */
 export interface IndicatorIds {
@@ -44,10 +38,12 @@ export interface IndicatorIds {
     color: Record<ColorBy, number>
 }
 
-export function findIndicatorIds(config: MultidimConfig): IndicatorIds {
+export function findIndicatorIds(config: {
+    views: IndicatorView[]
+}): IndicatorIds {
     const findView = (
         dimensions: Record<string, string>
-    ): MultidimConfig["views"][number] | undefined =>
+    ): IndicatorView | undefined =>
         config.views.find((view) =>
             Object.entries(dimensions).every(
                 ([key, value]) => view.dimensions[key] === value
@@ -80,10 +76,10 @@ export function joinIndicators({
     developer,
     confidenceByModel,
 }: {
-    compute: IndicatorData
+    compute: OwidVariableMixedData
     computeMetadata: IndicatorMetadata
-    reporting: IndicatorData
-    developer: IndicatorData
+    reporting: OwidVariableMixedData
+    developer: OwidVariableMixedData
     confidenceByModel: ReadonlyMap<string, string>
 }): AiModel[] {
     const entityNames = new Map(
@@ -92,7 +88,7 @@ export function joinIndicators({
     const zeroDay = Date.parse(
         `${computeMetadata.display?.zeroDay ?? "1949-01-01"}T00:00:00Z`
     )
-    const byEntityAndDay = (data: IndicatorData): Map<string, string> =>
+    const byEntityAndDay = (data: OwidVariableMixedData): Map<string, string> =>
         new Map(
             data.entities.map((entity, i) => [
                 `${entity}:${data.years[i]}`,
@@ -189,15 +185,17 @@ export function extractBespokeMetadata(
 /** Fetches the multidim's config, then its indicators, and joins them */
 export async function fetchChartData(apiUrl: string): Promise<ChartData> {
     const ids = findIndicatorIds(
-        await fetchJson<MultidimConfig>(MULTIDIM_CONFIG_URL)
+        await fetchJson<MultiDimDataPageConfigEnriched>(MULTIDIM_CONFIG_URL)
     )
     const url = (id: number, kind: "data" | "metadata"): string =>
         `${apiUrl}/${id}.${kind}.json`
     const [compute, computeMetadata, reporting, developer] = await Promise.all([
-        fetchJson<IndicatorData>(url(ids.compute, "data")),
-        fetchJson<IndicatorMetadata>(url(ids.compute, "metadata")),
-        fetchJson<IndicatorData>(url(ids.color.reporting, "data")),
-        fetchJson<IndicatorData>(url(ids.color.developer, "data")),
+        fetchJson<OwidVariableMixedData>(url(ids.compute, "data")),
+        fetchJson<OwidVariableWithSourceAndDimension>(
+            url(ids.compute, "metadata")
+        ),
+        fetchJson<OwidVariableMixedData>(url(ids.color.reporting, "data")),
+        fetchJson<OwidVariableMixedData>(url(ids.color.developer, "data")),
     ])
     return {
         models: joinIndicators({

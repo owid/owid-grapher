@@ -4,7 +4,6 @@ import {
     extractBespokeMetadata,
     findIndicatorIds,
     joinIndicators,
-    MultidimConfig,
 } from "./data.js"
 import {
     getChartHeight,
@@ -28,7 +27,7 @@ describe(findIndicatorIds, () => {
     })
 
     it("reads the compute and color indicators from the multidim's views", () => {
-        const config: MultidimConfig = {
+        const config = {
             views: [
                 view("country", 10, 13),
                 view("reporting", 10, 11),
