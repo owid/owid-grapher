@@ -579,37 +579,85 @@ describe("/api/search on turbopuffer", () => {
             })
         })
 
-        it("suggests charts from the chart search when no chart title matches, as for a typo", async () => {
+        describe("when no chart title matches", () => {
             const population = {
                 ...chartTitled("population", "Population"),
                 $dist: 0.9,
             }
-            fetchMock.mockImplementation(
-                async (url: string, init: RequestInit) => {
-                    const body = JSON.parse(init.body as string)
-                    // The title match finds nothing; the reranked search finds it
-                    const found =
-                        kindOf(url, body) === "charts" && body.queries
-                            ? [population]
-                            : []
-                    return respond(body, found, count)
-                }
-            )
-            const json = await searchJson<Autocomplete>(
-                "type=autocomplete&q=popultio"
-            )
+            /** Rows a title match returns when its query has a word */
+            let matchFor: Record<string, Record<string, unknown[]>>
+            beforeEach(() => {
+                matchFor = {}
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        const kind = kindOf(url, body)
+                        // The reranked chart search finds what a typo meant
+                        if (body.queries)
+                            return respond(body, [population], count)
+                        const ranking = JSON.stringify(body.rank_by)
+                        const word = Object.keys(matchFor).find((word) =>
+                            ranking.includes(`"${word}"`)
+                        )
+                        return respond(
+                            body,
+                            (word && matchFor[word][kind]) || [],
+                            count
+                        )
+                    }
+                )
+            })
 
-            const chartSearch = sent().find(({ body }) => body.queries)?.body
-            expect(chartSearch.rerank_by.model).toBe("zeroentropy/zerank-2")
-            // Only what a suggestion shows, without a highlight
-            expect(json.charts).toEqual([
-                {
-                    type: "chart",
-                    slug: "population",
-                    title: "Population",
-                    url: "http://localhost/grapher/population",
-                },
-            ])
+            it("corrects a typo from the chart search's titles and matches titles again", async () => {
+                matchFor.population = {
+                    charts: [population],
+                    pages: [
+                        page(
+                            "topic-page",
+                            "population-growth",
+                            "Population Growth"
+                        ),
+                    ],
+                    profiles: [
+                        page(
+                            "profile",
+                            "population-demography/czechia",
+                            "Population and Demography in Czechia"
+                        ),
+                    ],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=popultion&userCountry=Czechia"
+                )
+
+                const chartSearch = sent().find(
+                    ({ body }) => body.queries
+                )?.body
+                expect(chartSearch.rerank_by.model).toBe("zeroentropy/zerank-2")
+                expect(json).toMatchObject({
+                    query: "popultion",
+                    charts: [{ slug: "population" }],
+                    pages: [{ slug: "population-growth" }],
+                    profiles: [{ slug: "population-demography/czechia" }],
+                })
+                expect(json).not.toHaveProperty("correctedQuery")
+            })
+
+            it("suggests the chart search's results when no typed word is close to their titles", async () => {
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=qwertyu"
+                )
+                // Only what a suggestion shows, without a highlight
+                expect(json.charts).toEqual([
+                    {
+                        type: "chart",
+                        slug: "population",
+                        title: "Population",
+                        url: "http://localhost/grapher/population",
+                    },
+                ])
+                expect(json.pages).toEqual([])
+            })
         })
 
         it("suggests pages other than profiles and featured viz, which have their own suggestions", async () => {

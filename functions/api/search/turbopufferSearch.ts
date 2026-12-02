@@ -44,6 +44,7 @@ import {
     RESPONSE_CACHE_SECONDS,
     ROWS_CACHE_SECONDS,
 } from "./searchCache.js"
+import { correctTypos } from "./typoCorrection.js"
 
 /**
  * How a search with a query runs on each index: a text match and a vector
@@ -483,12 +484,11 @@ const toAutocompletePageHits = (
         ...titleHighlights(rows[i]),
     }))
 
-/** The suggestions that don't depend on the reader */
-async function autocompleteSuggestions(
+/** The title matches that don't depend on the reader */
+async function titleMatches(
     request: TurbopufferRequest,
-    query: string,
-    baseUrl: string
-): Promise<Omit<SearchAutocompleteResponse, "query" | "profiles">> {
+    query: string
+): Promise<{ charts: Row[]; pages: Row[]; featuredViz: Row[] }> {
     const pinnedFor = normalizePinnedSearch(query)
     const [charts, pages, featuredViz] = await Promise.all([
         queryTurbopuffer(
@@ -531,41 +531,70 @@ async function autocompleteSuggestions(
               )
             : undefined,
     ])
-    // A typo ("popultio") is the start of no title word, so with no chart
-    // title matching, the chart suggestions come from the chart search, whose
-    // fuzzy match and vector half find what was meant. Its relevance cut keeps
-    // a query that means nothing ("asdfghjk") without suggestions.
-    const chartRows =
-        charts.rows.length > 0
-            ? charts.rows
-            : (
-                  await rankedRows(
-                      request,
-                      TURBOPUFFER_CHARTS_INDEX,
-                      chartsQuery({
-                          query,
-                          filters: [],
-                          requireAllCountries: false,
-                      })
-                  )
-              ).rows.map(
-                  // Only what a suggestion shows, as from the title match
-                  (row) =>
-                      pickAttributes(
-                          row,
-                          AUTOCOMPLETE_CHARTS_INDEX.attributes
-                      ) as Row
-              )
     return {
-        pages: toAutocompletePageHits(pages.rows, baseUrl),
-        featuredViz: featuredViz
-            ? (toAutocompletePageHits(featuredViz.rows, baseUrl)[0] ?? null)
-            : null,
+        charts: charts.rows,
+        pages: pages.rows,
+        featuredViz: featuredViz?.rows ?? [],
+    }
+}
+
+type AutocompleteSuggestions = Omit<
+    SearchAutocompleteResponse,
+    "query" | "profiles"
+> & {
+    /** The query with its typos corrected, when it had any */
+    correctedQuery?: string
+}
+
+/**
+ * The suggestions that don't depend on the reader. A typo ("popultion")
+ * starts no title word, so when no chart title matches, the chart search,
+ * whose fuzzy match and vector half find what was meant, corrects the typed
+ * words from its top titles ("population"), and the titles are matched again
+ * with the corrected query. Where no word is close enough to correct, its
+ * results are the chart suggestions; its relevance cut keeps a query that
+ * means nothing ("asdfghjk") without suggestions.
+ */
+async function autocompleteSuggestions(
+    request: TurbopufferRequest,
+    query: string,
+    baseUrl: string
+): Promise<AutocompleteSuggestions> {
+    let found = await titleMatches(request, query)
+    let correctedQuery: string | undefined
+    if (found.charts.length === 0) {
+        const searched = await rankedRows(
+            request,
+            TURBOPUFFER_CHARTS_INDEX,
+            chartsQuery({ query, filters: [], requireAllCountries: false })
+        )
+        correctedQuery = correctTypos(
+            query,
+            searched.rows
+                .slice(0, AUTOCOMPLETE_CHARTS)
+                .map((row) => String(row.title))
+        )
+        if (correctedQuery) found = await titleMatches(request, correctedQuery)
+        if (found.charts.length === 0)
+            found.charts = searched.rows.map(
+                // Only what a suggestion shows, as from the title match
+                (row) =>
+                    pickAttributes(
+                        row,
+                        AUTOCOMPLETE_CHARTS_INDEX.attributes
+                    ) as Row
+            )
+    }
+    return {
+        pages: toAutocompletePageHits(found.pages, baseUrl),
+        featuredViz:
+            toAutocompletePageHits(found.featuredViz, baseUrl)[0] ?? null,
         // The first hit of each title
         charts: R.uniqueBy(
-            toAutocompleteChartHits(chartRows, baseUrl),
+            toAutocompleteChartHits(found.charts, baseUrl),
             (hit) => hit.title
         ).slice(0, AUTOCOMPLETE_CHARTS),
+        correctedQuery,
     }
 }
 
@@ -584,24 +613,13 @@ export async function autocompleteTurbopuffer(
     const normalizedQuery = query.trim().toLowerCase()
     if (!normalizedQuery)
         return { query, profiles: [], pages: [], featuredViz: null, charts: [] }
-    const [suggestions, profiles] = await Promise.all([
-        cachedJson(
-            request.cache.origin,
-            JSON.stringify({
-                autocomplete: normalizedQuery,
-                region: request.region,
-                baseUrl,
-            }),
-            RESPONSE_CACHE_SECONDS,
-            () => autocompleteSuggestions(request, normalizedQuery, baseUrl),
-            request.cache.waitUntil
-        ),
+    const profile = (profileQuery: string): Promise<TurbopufferResult> =>
         queryTurbopuffer(
             request.apiKey,
             AUTOCOMPLETE_PAGES_INDEX,
             {
                 ...AUTOCOMPLETE_TUNING,
-                query: normalizedQuery,
+                query: profileQuery,
                 filters: pageFilters({ pageTypes: [OwidGdocType.Profile] }),
                 // Profile titles are all alike ("Energy in <country>"), so a
                 // title with every typed word (or a synonym of it) scores 1
@@ -621,11 +639,28 @@ export async function autocompleteTurbopuffer(
                 limit: 1,
             },
             request.region
+        )
+    const [{ correctedQuery, ...suggestions }, profiles] = await Promise.all([
+        cachedJson(
+            request.cache.origin,
+            JSON.stringify({
+                autocomplete: normalizedQuery,
+                region: request.region,
+                baseUrl,
+            }),
+            RESPONSE_CACHE_SECONDS,
+            () => autocompleteSuggestions(request, normalizedQuery, baseUrl),
+            request.cache.waitUntil
         ),
+        profile(normalizedQuery),
     ])
+    // A typo matched no profile; the corrected query may
+    const profileRows = correctedQuery
+        ? (await profile(correctedQuery)).rows
+        : profiles.rows
     return {
         query,
-        profiles: toAutocompletePageHits(profiles.rows, baseUrl),
+        profiles: toAutocompletePageHits(profileRows, baseUrl),
         ...suggestions,
     }
 }
