@@ -78,8 +78,11 @@ describe(selectShownPopulationMask, () => {
         ])
     })
 
-    it("searches only common names, so a species without one never matches text", () => {
-        expect(getShownIndices({ ...NO_FILTERS, text: "aquila" })).toEqual([])
+    it("searches the shown name: the scientific name only when there is no common name", () => {
+        expect(getShownIndices({ ...NO_FILTERS, text: "aquila" })).toEqual([5])
+        expect(getShownIndices({ ...NO_FILTERS, text: "haliaeetus" })).toEqual(
+            []
+        )
     })
 
     it("matches a country exactly, not as a substring", () => {

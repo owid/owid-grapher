@@ -4,7 +4,7 @@ import {
     type Population,
     type Species,
 } from "./livingPlanetDataHelpers.js"
-import { formatPlaceInSentence } from "./populationHelpers.js"
+import { formatPlaceInSentence, getSpeciesName } from "./populationHelpers.js"
 
 const GROUP_ADJECTIVES: Record<Group, string> = {
     Mammals: "mammal",
@@ -31,7 +31,7 @@ export const NO_FILTERS: Filters = { text: "", place: null, group: null }
 
 export function matchesFilters(
     population: Pick<Population, "group" | "country" | "region">,
-    species: Pick<Species, "commonName">,
+    species: Pick<Species, "commonName" | "scientificName">,
     filters: Filters
 ): boolean {
     return (
@@ -133,16 +133,16 @@ export function normalizeSearchText(text: string): string {
 }
 
 export function matchesSpeciesText(
-    species: Pick<Species, "commonName">,
+    species: Pick<Species, "commonName" | "scientificName">,
     text: string
 ): boolean {
     const words = foldForSearch(text)
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean)
     if (words.length === 0) return true
-    const commonName = foldForSearch(species.commonName)
-    const nameWithSpaces = commonName.replace(/[^\p{L}\p{N}]+/gu, " ")
-    const nameWithoutPunctuation = commonName.replace(/[^\p{L}\p{N}\s]+/gu, "")
+    const name = foldForSearch(getSpeciesName(species))
+    const nameWithSpaces = name.replace(/[^\p{L}\p{N}]+/gu, " ")
+    const nameWithoutPunctuation = name.replace(/[^\p{L}\p{N}\s]+/gu, "")
     return words.every(
         (word) =>
             nameWithSpaces.includes(word) ||

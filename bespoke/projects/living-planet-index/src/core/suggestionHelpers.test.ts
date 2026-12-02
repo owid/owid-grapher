@@ -17,6 +17,7 @@ import {
 
 interface SpeciesFixture {
     commonName: string
+    scientificName?: string
     populations: PopulationFixture[]
 }
 
@@ -68,6 +69,19 @@ describe(buildSuggestions, () => {
         expect(
             buildSuggestions(index, "OWL", NO_FILTERS)[0].matchedIndexes
         ).toEqual([5, 6, 7])
+    })
+
+    it("suggests a species without a common name by its scientific name", () => {
+        const index = makeIndex([
+            {
+                commonName: "",
+                scientificName: "Auchenipterus nuchalis",
+                populations: [ITALY],
+            },
+        ])
+        expect(labelsOf(buildSuggestions(index, "auchen", NO_FILTERS))).toEqual(
+            ["Auchenipterus nuchalis"]
+        )
     })
 
     it("suggests nothing under 2 typed characters", () => {
@@ -246,13 +260,15 @@ describe(findExactPlace, () => {
 })
 
 function makeIndex(fixtures: SpeciesFixture[]): SuggestionIndex {
-    const species: Species[] = fixtures.map(({ commonName }) => ({
-        commonName,
-        scientificName: commonName,
-        photo: null,
-        redListStatus: null,
-        group: "Mammals",
-    }))
+    const species: Species[] = fixtures.map(
+        ({ commonName, scientificName = commonName }) => ({
+            commonName,
+            scientificName,
+            photo: null,
+            redListStatus: null,
+            group: "Mammals",
+        })
+    )
     const populations = fixtures.flatMap((fixture, speciesIndex) =>
         fixture.populations.map((population) =>
             makePopulation(speciesIndex, population)

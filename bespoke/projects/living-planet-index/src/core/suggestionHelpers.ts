@@ -1,6 +1,7 @@
 import { FuzzySearch } from "@ourworldindata/utils"
 
 import { foldForSearch, type Filters, type Place } from "./filterHelpers.js"
+import { getSpeciesName } from "./populationHelpers.js"
 import type {
     Group,
     LivingPlanetMetadata,
@@ -60,8 +61,8 @@ export function buildSuggestionIndex(
     const species = metadata.species
         .map((entry, speciesIndex) => ({
             speciesIndex,
-            label: entry.commonName,
-            foldedLabel: foldQuery(entry.commonName),
+            label: getSpeciesName(entry),
+            foldedLabel: foldQuery(getSpeciesName(entry)),
         }))
         .filter((entry) => entry.foldedLabel !== "")
 
