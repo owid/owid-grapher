@@ -1,11 +1,6 @@
-import { Switcher } from "../../../../components/Switcher/Switcher.js"
+import { DualLabeledSwitch } from "../../../../components/DualLabeledSwitch/DualLabeledSwitch.js"
 
-import { Y_SCALE_TYPES, YScaleType } from "../core/constants.js"
-
-const LABELS: Record<YScaleType, string> = {
-    log: "Log",
-    linear: "Linear",
-}
+import { YScaleType } from "../core/constants.js"
 
 /** Logarithmic or linear y axis */
 export function YScaleSwitch({
@@ -16,17 +11,12 @@ export function YScaleSwitch({
     onChange: (type: YScaleType) => void
 }) {
     return (
-        <div className="y-scale-switch">
-            <span className="y-scale-switch__label">Y axis</span>
-            <Switcher
-                ariaLabel="Y axis scale"
-                items={Y_SCALE_TYPES.map((type) => ({
-                    key: type,
-                    element: LABELS[type],
-                }))}
-                selectedKey={yScaleType}
-                onChange={onChange}
-            />
-        </div>
+        <DualLabeledSwitch
+            className="y-scale-switch"
+            leftLabel="Y axis: linear"
+            rightLabel="logarithmic"
+            value={yScaleType === "log"}
+            onChange={(isLog) => onChange(isLog ? "log" : "linear")}
+        />
     )
 }

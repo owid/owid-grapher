@@ -24,16 +24,8 @@
 }
 
 .y-scale-switch {
-    display: flex;
     // Stays on the right when it's the only control
     margin-left: auto;
-    align-items: center;
-    gap: 8px;
-}
-
-.y-scale-switch__label {
-    font-size: 13px;
-    color: $gray-70;
 }
 
 .ai-training-compute__chart-area {
