@@ -9,6 +9,7 @@ import {
 } from "../../_common/emailNotifications.js"
 
 const UNSUBSCRIBE_PATH = "/api/email-notifications/unsubscribe"
+const RESUBSCRIBE_HTML = `You can re-subscribe at any time at <a href="https://ourworldindata.org/subscribe">ourworldindata.org/subscribe</a>.`
 
 /**
  * Unsubscribe link target from the notification email footers. Renders a
@@ -67,7 +68,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return makeHtmlResponse(
         renderMessagePage({
             title: "You've been unsubscribed",
-            message: `${_.escape(email)} won't receive any more topic notifications from us. You can re-subscribe at any time at https://ourworldindata.org/subscribe.`,
+            message: `${_.escape(email)} won't receive any more topic notifications from us. ${RESUBSCRIBE_HTML}`,
         })
     )
 }
@@ -76,7 +77,7 @@ function alreadyUnsubscribedResponse(email: string): Response {
     return makeHtmlResponse(
         renderMessagePage({
             title: "Already unsubscribed",
-            message: `${_.escape(email)} is not receiving topic notifications from us. You can re-subscribe at any time at https://ourworldindata.org/subscribe.`,
+            message: `${_.escape(email)} is not receiving topic notifications from us. ${RESUBSCRIBE_HTML}`,
         })
     )
 }
