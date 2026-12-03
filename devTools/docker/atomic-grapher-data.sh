@@ -43,23 +43,26 @@ fi
 # that has read the tables involved, and while it waits, every new query on those
 # tables queues behind it. MySQL's default wait is a year, so a single process
 # left mid-transaction would hang the refresh and, with it, everything that reads
-# the database. Give up after two minutes instead: nothing that should run
-# alongside a refresh holds a transaction that long.
+# the database. Give up after two minutes instead. Admin requests and other short
+# transactions finish well within that. A bake reads in one transaction for its
+# whole length, so a refresh started during a local bake now fails; staging
+# servers never run the two together.
 LOCK_WAIT_TIMEOUT=120
 
 _mysql() {
-    local init="--init-command=SET SESSION lock_wait_timeout=$LOCK_WAIT_TIMEOUT"
     if [ -z "$GRAPHER_DB_PASS" ]; then
-        mysql --default-character-set=utf8mb4 "$init" -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -P "${GRAPHER_DB_PORT}" "$@"
+        mysql --default-character-set=utf8mb4 -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -P "${GRAPHER_DB_PORT}" "$@"
     else
-        mysql --default-character-set=utf8mb4 "$init" -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -p"$GRAPHER_DB_PASS" -P "${GRAPHER_DB_PORT}" "$@"
+        mysql --default-character-set=utf8mb4 -h"$GRAPHER_DB_HOST" -u"$GRAPHER_DB_USER" -p"$GRAPHER_DB_PASS" -P "${GRAPHER_DB_PORT}" "$@"
     fi
 }
 
-# Runs a statement that takes metadata locks on the live or temporary databases.
-# When it gives up waiting, names the open transactions, one of which held it up.
+# Runs the swap or a DROP DATABASE, giving up after LOCK_WAIT_TIMEOUT seconds of
+# waiting for locks; when it does, names the open transactions, one of which held
+# it up. Everything else keeps MySQL's default wait: re-enabling redo logging and
+# rebuilding the views after the swap have to finish, however long that takes.
 _mysql_ddl() {
-    if _mysql --database="" -e "$1"; then
+    if _mysql --init-command="SET SESSION lock_wait_timeout=$LOCK_WAIT_TIMEOUT" --database="" -e "$1"; then
         return 0
     fi
     echo "==> Open transactions, oldest first (one of them may be what the statement above waited for):" >&2
@@ -108,7 +111,7 @@ swapGrapherDb() {
 
     if [ "$TABLE_COUNT" = "0" ]; then
         echo "==> First-time setup: importing directly (no tables to swap)"
-        _mysql --database="" -e "DROP DATABASE IF EXISTS $GRAPHER_DB_NAME; CREATE DATABASE $GRAPHER_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
+        _mysql_ddl "DROP DATABASE IF EXISTS $GRAPHER_DB_NAME; CREATE DATABASE $GRAPHER_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;"
         import_db $DATA_FOLDER/owid_metadata.sql.gz $GRAPHER_DB_NAME
         import_private $GRAPHER_DB_NAME
         echo "==> Grapher DB initial setup complete"
@@ -123,7 +126,7 @@ swapGrapherDb() {
         import_db $DATA_FOLDER/owid_metadata.sql.gz $NEW_DB
     else
         echo "owid_metadata.sql.gz missing in ${DATA_FOLDER}. Refresh aborted."
-        _mysql --database="" -e "DROP DATABASE IF EXISTS $NEW_DB;"
+        _mysql_ddl "DROP DATABASE IF EXISTS $NEW_DB;"
         return 1
     fi
 
