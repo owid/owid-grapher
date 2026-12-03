@@ -12,15 +12,99 @@
 .ai-training-compute__controls {
     display: flex;
     flex-wrap: wrap;
-    // The dropdown has its label above it; line the switch up with its box
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 6px 12px;
     margin: 4px 0 10px;
 }
 
+// "Color by: Reported or estimated ⌄", a dropdown drawn as text
+
 .color-by-dropdown {
-    min-width: 220px;
+    display: inline-block;
+}
+
+.grapher-dropdown.color-by-dropdown__select {
+    display: inline-grid;
+
+    .control {
+        gap: 2px;
+        padding: 4px 0;
+        border: none;
+        background: none;
+
+        &:hover {
+            background: none;
+        }
+
+        &[data-pressed] {
+            border-color: transparent;
+        }
+
+        &::after {
+            margin-left: 0;
+        }
+
+        // The browser's :focus-visible also matches when the menu hands focus
+        // back after a click; react-aria's flag is set for keyboard use only
+        &:focus-visible {
+            outline: none;
+        }
+
+        &[data-focus-visible] {
+            outline: 2px solid $controls-color;
+            outline-offset: 2px;
+            border-radius: 2px;
+        }
+    }
+
+    .select-value {
+        width: auto;
+    }
+}
+
+// Slim beige menu with gray highlights inset from its edges. Its border and
+// paddings add up to MENU_TEXT_INSET in ColorByDropdown.tsx
+.grapher-dropdown-menu.color-by-dropdown__menu {
+    $checkmark: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='9' fill='none' viewBox='0 0 12 9'%3E%3Cpath fill='%234e4e4e' d='M11.016.984a.723.723 0 0 1 0 1.055l-6 6a.723.723 0 0 1-1.055 0l-3-3a.723.723 0 0 1 0-1.055.723.723 0 0 1 1.055 0l2.46 2.461L9.962.985a.723.723 0 0 1 1.055 0'/%3E%3C/svg%3E";
+
+    width: max-content;
+    margin-top: 0;
+    padding: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    background: $beige;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+
+    .option {
+        padding: 6px 28px 6px 10px;
+        border-radius: 3px;
+
+        &[data-hovered],
+        &[data-focused] {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        &[data-pressed] {
+            color: $gray-90;
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        &[data-selected] {
+            color: $gray-90;
+            background: none;
+
+            &[data-hovered],
+            &[data-focused],
+            &:hover {
+                background: rgba(0, 0, 0, 0.05);
+            }
+
+            &::after {
+                right: 10px;
+                background-image: url($checkmark);
+            }
+        }
+    }
 }
 
 .y-scale-switch {

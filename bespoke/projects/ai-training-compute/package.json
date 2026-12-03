@@ -27,6 +27,7 @@
         "normalize.css": "^8.0.1",
         "nuqs": "^2.10.2",
         "react": "^19.3.0",
+        "react-aria": "^3.53.0",
         "react-aria-components": "^1.22.0",
         "react-dom": "^19.3.0",
         "remeda": "^2.51.0",
