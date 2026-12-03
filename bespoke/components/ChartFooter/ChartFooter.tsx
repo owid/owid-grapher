@@ -16,6 +16,7 @@ export function ChartFooter({
     source,
     note,
     license: licenseOverride,
+    showLicense = true,
     className,
 }: {
     /** Overrides the line built from the viz's metadata */
@@ -23,6 +24,7 @@ export function ChartFooter({
     note?: React.ReactNode
     /** Overrides the license from the viz's metadata */
     license?: LicenseOption
+    showLicense?: boolean
     className?: string
 }) {
     const { ref: footerRef, getTippyContainer } =
@@ -89,12 +91,12 @@ export function ChartFooter({
             <div className="chart-footer__source">
                 <strong>Data source:</strong> {sourceLine}
                 {learnMore}
-                {!note && licenseSlot}
+                {!note && showLicense && licenseSlot}
             </div>
             {note && (
                 <div className="chart-footer__note">
                     <strong>Note:</strong> {note}
-                    {licenseSlot}
+                    {showLicense && licenseSlot}
                 </div>
             )}
         </footer>

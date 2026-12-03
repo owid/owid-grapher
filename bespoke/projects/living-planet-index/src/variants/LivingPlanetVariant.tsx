@@ -2,7 +2,6 @@ import { useMemo } from "react"
 import cx from "clsx"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { NuqsAdapter } from "nuqs/adapters/react"
-import { LicenseOption } from "@ourworldindata/utils"
 
 import { Frame } from "../../../../components/Frame/Frame.js"
 import { BespokeMetadataProvider } from "../../../../components/MetadataModal/BespokeMetadataContext.js"
@@ -126,10 +125,7 @@ function CaptionedLivingPlanetVariant({
                     hasLoadError={hasLoadError}
                     isStacked={isStacked}
                 />
-                <ChartFooter
-                    note={<FooterNote />}
-                    license={LicenseOption["cc-by-nc-sa"]}
-                />
+                <ChartFooter note={<FooterNote />} showLicense={false} />
             </Frame>
         </BespokeMetadataProvider>
     )
@@ -157,18 +153,32 @@ function FooterNote(): React.ReactElement {
             way as the Living Planet Index: from the first to the last count for
             short series, and along a smoothed trend for longer ones.
             Populations that changed by more than 1% a year are shown as
-            declining or increasing. Species descriptions are adapted from
-            Wikipedia (
-            <a
-                href="https://creativecommons.org/licenses/by-sa/4.0/"
-                target="_blank"
-                rel="noopener noreferrer"
-            >
+            declining or increasing. Data Visualization by Our World in Data (
+            <LicenseLink href="https://creativecommons.org/licenses/by/4.0/">
+                CC BY
+            </LicenseLink>
+            ). Photos are licensed individually, as credited. Species
+            descriptions are adapted from Wikipedia (
+            <LicenseLink href="https://creativecommons.org/licenses/by-sa/4.0/">
                 CC BY-SA 4.0
-            </a>
+            </LicenseLink>
             ). Conservation status is from the IUCN Red List, via Wikipedia and
             Wikidata.
         </>
+    )
+}
+
+function LicenseLink({
+    href,
+    children,
+}: {
+    href: string
+    children: React.ReactNode
+}): React.ReactElement {
+    return (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+            {children}
+        </a>
     )
 }
 
