@@ -18,6 +18,7 @@ export function Frame({
             {metadataContext?.hasModal && metadataContext.metadata && (
                 <MetadataModal
                     metadata={metadataContext.metadata}
+                    frameRef={metadataContext.frameRef}
                     isOpen={metadataContext.isModalOpen}
                     onDismiss={metadataContext.closeModal}
                 />
