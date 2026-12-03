@@ -14,12 +14,29 @@ Every event is described in
 - **`EventParamsMap`** pairs each event with its params type, e.g.
   `GrapherClickParams`.
 - **The params type** holds everything about the event. Its doc comment says
-  what the event is and when it fires, and its fields are the parameters sent
-  with the event. `@since YYYY-MM` is the month the code started sending the
-  event under this name. GA4 has no rows with this name before then, which
-  means "not tracked under this name yet", not "nobody did this".
+  what the event is and when it fires, its fields are the parameters sent with
+  the event, and four tags give its history:
+    - `@since YYYY-MM`: when did the code start sending it under this name?
+      GA4 has no rows with this name before then, which means "not tracked
+      under this name yet", not "nobody did this". If no rows arrived for a
+      while after that, a `@change` line says so.
+    - `@formerly <old name> YYYY-MM to YYYY-MM`: under which other name was it
+      sent, and when? One line per old name.
+    - `@change YYYY-MM <text>`: when did the meaning of rows change (a wrong
+      value sent for a while, a new field, a change in where the event fires)?
+      Read these before comparing rows across that month.
+    - `@deprecated YYYY-MM <text>`: when did it stop, and what replaced it?
+- **`RetiredEventCategory`** lists the events that are no longer sent. Their
+  params types, marked `@deprecated`, sit at the end of the event types, and
+  `EventParamsMap` pairs them with their names like live events. `GAEvent`,
+  the type `logToGA` accepts, leaves them out, so the compiler rejects sending
+  one. A renamed event is not retired: its old name is only in `@formerly`.
 - **`eventAction`**, on the events that have one, is typed as the list of
   every value it can take.
+
+Each tag is on one line and regular enough for a script to extract, e.g.
+`@formerly (\S+) (\d{4}-\d{2}) to (\d{4}-\d{2})`. Months are when the change
+was merged; the first rows can come a little later.
 
 Text parameters longer than 100 characters arrive cut off in GA4.
 
@@ -100,9 +117,20 @@ rather than JSON in one: `searchQuery` and `searchTopics` beat
 ## Changing or removing an event
 
 - When you change what an event sends or where it fires, add a dated `@change`
-  line to its params type in the same PR.
+  line to its params type in the same PR. Keep it to one line, in plain words,
+  and link related events with `{@link OtherParams}`.
+- When you rename an event, set `@since` to the month of the rename and add a
+  `@formerly` line with the old name and the months it was sent.
 - When you remove an event, retire it, don't delete it: rows sent in the past
-  still need explaining.
+  still need explaining. Move its name from `EventCategory` to
+  `RetiredEventCategory`, move its entry to the retired part of
+  `EventParamsMap`, and move its params type to the retired section with a
+  `@deprecated YYYY-MM` line.
+- When an event stops sending one of its values, such as a track note whose
+  button was removed, delete the value from the list and add a `@change` line
+  to the event that names it. Don't keep it in the list marked `@deprecated`:
+  TypeScript ignores `@deprecated` on one value of a union, so code could
+  still send it.
 
 ## Debugging
 
