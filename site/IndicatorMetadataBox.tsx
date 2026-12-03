@@ -50,11 +50,7 @@ import {
     splitDescriptionKey,
 } from "./datapageUtils.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
-import {
-    IndicatorDropdown,
-    IndicatorSwitchButton,
-} from "./IndicatorSwitcher.js"
-import { useSwitcherVariant } from "./useSwitcherVariant.js"
+import { IndicatorSwitchButton } from "./IndicatorSwitcher.js"
 
 const analytics = new SiteAnalytics()
 
@@ -615,7 +611,6 @@ function IndicatorPane({
     pageCitation,
     hasSwitcher,
     headerControl,
-    hideTitle = false,
 }: {
     datapageData: DataPageDataV2
     faqEntries: FaqEntryData | undefined
@@ -631,11 +626,6 @@ function IndicatorPane({
     hasSwitcher: boolean
     /** Sits beside the title */
     headerControl?: React.ReactNode
-    /**
-     * For when the switcher above the box names the indicator: the short
-     * description then takes the title's place in the header.
-     */
-    hideTitle?: boolean
 }): React.ReactElement {
     // A stitched pane's indicators can come from several datasets
     const owners = _.uniq(
@@ -663,11 +653,7 @@ function IndicatorPane({
         <>
             <div className="indicator-metadata-box__header">
                 <div className="indicator-metadata-box__heading">
-                    <h2
-                        className={cx("indicator-metadata-box__title", {
-                            "indicator-metadata-box__title--hidden": hideTitle,
-                        })}
-                    >
+                    <h2 className="indicator-metadata-box__title">
                         {stitched
                             ? "About this data"
                             : datapageData.title.title}
@@ -682,14 +668,6 @@ function IndicatorPane({
                             {headerControl}
                         </div>
                     )}
-                    {hideTitle && datapageData.descriptionShort && (
-                        <div className="indicator-metadata-box__header-description">
-                            <SimpleMarkdownText
-                                text={datapageData.descriptionShort}
-                                dodTrackNote="key_data"
-                            />
-                        </div>
-                    )}
                 </div>
                 <MetadataBoxToggleButton
                     detailsRef={detailsRef}
@@ -697,7 +675,7 @@ function IndicatorPane({
                 />
             </div>
             <MetadataBoxKeyData>
-                {datapageData.descriptionShort && !hideTitle && (
+                {datapageData.descriptionShort && (
                     <MetadataBoxKeyDataRow
                         label="Description"
                         isFullWidth
@@ -851,7 +829,6 @@ export default function IndicatorMetadataBox({
         return () => window.removeEventListener("hashchange", revealHashTarget)
     }, [])
 
-    const switcherVariant = useSwitcherVariant()
     const [activeIndex, setActiveIndex] = useState(0)
     const [hasSwitched, setHasSwitched] = useState(false)
     const [detailsRefs] = useState(() =>
@@ -911,8 +888,7 @@ export default function IndicatorMetadataBox({
                 hasSwitcher={hasSwitcher}
                 headerControl={
                     hasSwitcher &&
-                    isActive &&
-                    switcherVariant === "inside" && (
+                    isActive && (
                         <IndicatorSwitchButton
                             panes={panes}
                             activeIndex={activeIndex}
@@ -923,53 +899,31 @@ export default function IndicatorMetadataBox({
                         />
                     )
                 }
-                hideTitle={hasSwitcher && switcherVariant === "above"}
             />
         )
     }
 
-    if (!hasSwitcher)
-        return (
-            <div
-                className="metadata-box indicator-metadata-box"
-                id={id}
-                ref={rootRef}
-                onClick={openDetailsAroundLinkTarget}
-            >
-                {renderPane(panes[0], 0)}
-            </div>
-        )
-
     return (
         <div
-            className="indicator-metadata-box-wrap"
+            className="metadata-box indicator-metadata-box"
             id={id}
             ref={rootRef}
             onClick={openDetailsAroundLinkTarget}
         >
-            {switcherVariant === "above" && (
-                <div className="indicator-metadata-box-wrap__header">
-                    <IndicatorDropdown
-                        panes={panes}
-                        activeIndex={activeIndex}
-                        onChange={switchToPane}
-                    />
-                </div>
-            )}
-            <div className="metadata-box indicator-metadata-box">
-                {/* Every pane is in the HTML, where agents can read it */}
-                {panes.map((pane, paneIndex) => (
-                    <div
-                        key={paneIndex}
-                        className={cx("indicator-metadata-box__pane", {
-                            "indicator-metadata-box__pane--active":
-                                paneIndex === activeIndex,
-                        })}
-                    >
-                        {renderPane(pane, paneIndex)}
-                    </div>
-                ))}
-            </div>
+            {hasSwitcher
+                ? // Every pane is in the HTML, where agents can read it
+                  panes.map((pane, paneIndex) => (
+                      <div
+                          key={paneIndex}
+                          className={cx("indicator-metadata-box__pane", {
+                              "indicator-metadata-box__pane--active":
+                                  paneIndex === activeIndex,
+                          })}
+                      >
+                          {renderPane(pane, paneIndex)}
+                      </div>
+                  ))
+                : renderPane(panes[0], 0)}
         </div>
     )
 }

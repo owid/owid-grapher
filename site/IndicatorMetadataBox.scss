@@ -3,15 +3,6 @@
     padding: var(--indicator-metadata-box-padding);
     background-color: $gray-5;
     grid-template-columns: repeat(12, 1fr);
-    @include sm-only {
-        --indicator-metadata-box-padding: 16px;
-    }
-}
-
-// The box's place on the page, which its wrapper takes on a page with an
-// indicator switcher
-.indicator-metadata-box,
-.indicator-metadata-box-wrap {
     grid-column-start: 2;
     grid-column-end: span 12;
     margin-top: $indicator-metadata-box-margin-top;
@@ -21,33 +12,16 @@
         margin-right: -$indicator-metadata-box-bleed-sm;
         margin-left: -$indicator-metadata-box-bleed-sm;
         margin-bottom: 16px;
+        --indicator-metadata-box-padding: 16px;
     }
 }
 
 @include md-up {
     .indicator-metadata-box {
         grid-template-columns: repeat(9, 1fr);
-    }
-
-    .indicator-metadata-box,
-    .indicator-metadata-box-wrap {
         grid-column-start: 2;
         grid-column-end: span 9;
     }
-}
-
-.indicator-metadata-box-wrap > .indicator-metadata-box {
-    grid-column: auto;
-    margin: 0;
-}
-
-// The indicator dropdown above the box
-.indicator-metadata-box-wrap__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    margin-bottom: 8px;
 }
 
 // A box with an indicator switcher has a pane for each indicator and shows
@@ -179,20 +153,6 @@
     }
 }
 
-.indicator-metadata-box__title--hidden {
-    display: none;
-}
-
-// Takes the place of a hidden title
-.indicator-metadata-box__header-description {
-    @include body-3-regular;
-    color: $blue-90;
-
-    p {
-        margin: 0;
-    }
-}
-
 // The toggle button's hit area covers the whole title row
 .indicator-metadata-box__header {
     position: relative;
@@ -206,8 +166,7 @@
 }
 
 // What else in the row can be clicked sits above the hit area
-.indicator-metadata-box__header-control,
-.indicator-metadata-box__header-description {
+.indicator-metadata-box__header-control {
     position: relative;
     z-index: 1;
 }

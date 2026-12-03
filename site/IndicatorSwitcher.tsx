@@ -23,29 +23,32 @@ import { getIndicatorLabels } from "./datapageUtils.js"
 
 const analytics = new SiteAnalytics()
 
-interface IndicatorSwitcherProps {
-    panes: IndicatorPaneData[]
-    activeIndex: number
-    onChange: (index: number) => void
-}
-
 /**
- * A select over the chart's indicators, with the trigger button as its
- * children. A scatter plot's size and colour indicators get a group of their
- * own in the menu.
+ * A "Switch indicator" button for beside a pane's title, which opens a menu
+ * of the chart's indicators. A scatter plot's size and colour indicators get
+ * a group of their own in the menu.
  */
-function IndicatorSelect({
+export function IndicatorSwitchButton({
     panes,
     activeIndex,
     onChange,
-    ariaLabel,
-    popoverClassName,
-    children,
-}: IndicatorSwitcherProps & {
-    ariaLabel: string
-    popoverClassName?: string
-    children: React.ReactNode
+    focusOnMount = false,
+}: {
+    panes: IndicatorPaneData[]
+    activeIndex: number
+    onChange: (index: number) => void
+    /** For the button of the pane that a switch has just shown */
+    focusOnMount?: boolean
 }): React.ReactElement {
+    const buttonRef = useRef<HTMLButtonElement>(null)
+    useEffect(() => {
+        if (!focusOnMount) return
+        // Once the click or key press that chose the indicator is over.
+        // Focusing during it would open this button's menu.
+        const frame = requestAnimationFrame(() => buttonRef.current?.focus())
+        return () => cancelAnimationFrame(frame)
+    }, [focusOnMount])
+
     const labels = getIndicatorLabels(panes)
     const options = panes.map(({ datapageData }, index) => ({
         index,
@@ -85,7 +88,9 @@ function IndicatorSelect({
     return (
         <Select
             className="indicator-switcher__select"
-            aria-label={ariaLabel}
+            // Repeats the button's visible words, as the button is named by
+            // this label and not by its content
+            aria-label="Switch indicator"
             value={activeIndex}
             onChange={(index) => {
                 if (typeof index !== "number" || index === activeIndex) return
@@ -98,9 +103,26 @@ function IndicatorSelect({
                 onChange(index)
             }}
         >
-            {children}
+            <Button
+                className="indicator-switcher__switch-trigger"
+                ref={buttonRef}
+            >
+                <FontAwesomeIcon
+                    icon={faRightLeft}
+                    className="indicator-switcher__switch-icon"
+                />
+                Switch indicator
+                {/* Adds the current indicator to the button's name */}
+                <SelectValue className="sr-only">
+                    {({ selectedText }) => selectedText}
+                </SelectValue>
+                <FontAwesomeIcon
+                    icon={faCaretDown}
+                    className="indicator-switcher__caret"
+                />
+            </Button>
             <Popover
-                className={cx("indicator-switcher__popover", popoverClassName)}
+                className="indicator-switcher__popover"
                 maxHeight={360}
                 placement="bottom start"
                 offset={4}
@@ -131,84 +153,5 @@ function IndicatorSelect({
                 </ListBox>
             </Popover>
         </Select>
-    )
-}
-
-/** A "Switch indicator" button for beside a pane's title. */
-export function IndicatorSwitchButton({
-    focusOnMount = false,
-    ...props
-}: IndicatorSwitcherProps & {
-    /** For the button of the pane that a switch has just shown */
-    focusOnMount?: boolean
-}): React.ReactElement {
-    const buttonRef = useRef<HTMLButtonElement>(null)
-    useEffect(() => {
-        if (!focusOnMount) return
-        // Once the click or key press that chose the indicator is over.
-        // Focusing during it would open this button's menu.
-        const frame = requestAnimationFrame(() => buttonRef.current?.focus())
-        return () => cancelAnimationFrame(frame)
-    }, [focusOnMount])
-
-    return (
-        // The label repeats the button's visible words, as the button is
-        // named by it and not by its content
-        <IndicatorSelect {...props} ariaLabel="Switch indicator">
-            <Button
-                className="indicator-switcher__switch-trigger"
-                ref={buttonRef}
-            >
-                <FontAwesomeIcon
-                    icon={faRightLeft}
-                    className="indicator-switcher__switch-icon"
-                />
-                Switch indicator
-                {/* Adds the current indicator to the button's name */}
-                <SelectValue className="sr-only">
-                    {({ selectedText }) => selectedText}
-                </SelectValue>
-                <FontAwesomeIcon
-                    icon={faCaretDown}
-                    className="indicator-switcher__caret"
-                />
-            </Button>
-        </IndicatorSelect>
-    )
-}
-
-/**
- * "About this data (N indicators)" and a dropdown that names the current
- * indicator, for above the metadata box.
- */
-export function IndicatorDropdown(
-    props: IndicatorSwitcherProps
-): React.ReactElement {
-    return (
-        <>
-            <span className="indicator-switcher__label">
-                <span className="indicator-switcher__label-title">
-                    About this data
-                </span>{" "}
-                <span className="indicator-switcher__label-count">
-                    ({props.panes.length} indicators)
-                </span>
-            </span>
-            <IndicatorSelect
-                {...props}
-                ariaLabel="Indicator"
-                popoverClassName="indicator-switcher__popover--match-trigger"
-            >
-                <Button className="indicator-switcher__dropdown-trigger">
-                    <SelectValue className="indicator-switcher__dropdown-value">
-                        {({ selectedText }) => selectedText}
-                    </SelectValue>
-                    <FontAwesomeIcon
-                        icon={faCaretDown}
-                        className="indicator-switcher__caret"
-                    />
-                </Button>
-            </IndicatorSelect>
-        </>
     )
 }
