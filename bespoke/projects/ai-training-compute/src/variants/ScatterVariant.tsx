@@ -160,9 +160,12 @@ function CaptionedScatterVariant({
         <YScaleSwitch yScaleType={yScaleType} onChange={setYScaleType} />
     )
 
-    // A subtitle that names each color stands in for the legend
+    // A subtitle that names each color has those words in their colors.
+    // Without the dropdown it also stands in for the legend, its words
+    // focusing their dots as the legend's entries do
     const subtitle = config.subtitle ?? DEFAULT_SUBTITLES[colorBy]
     const subtitleKeysColors = canSubtitleKeyColors(subtitle, colorBy)
+    const isSubtitleTheLegend = subtitleKeysColors && config.hideColorBy
     const onFocusChange = (group: string | undefined): void =>
         setFocus(group ? { colorBy, group } : undefined)
 
@@ -177,7 +180,11 @@ function CaptionedScatterVariant({
                                 subtitle={subtitle}
                                 colorBy={colorBy}
                                 focusedGroup={focusedGroup}
-                                onFocusChange={onFocusChange}
+                                onFocusChange={
+                                    isSubtitleTheLegend
+                                        ? onFocusChange
+                                        : undefined
+                                }
                             />
                         ) : (
                             subtitle
@@ -195,7 +202,7 @@ function CaptionedScatterVariant({
                         {!config.hideYScaleToggle && yScaleSwitch}
                     </div>
                 )}
-                {!subtitleKeysColors && (
+                {!isSubtitleTheLegend && (
                     <Legend
                         colorBy={colorBy}
                         counts={counts}

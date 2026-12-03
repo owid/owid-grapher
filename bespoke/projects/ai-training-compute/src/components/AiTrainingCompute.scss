@@ -196,13 +196,17 @@
 // Group names in the subtitle, colored as a legend
 
 .color-key-phrase {
+    font-weight: 700;
+}
+
+.color-key-phrase--button {
+    transition: opacity 150ms;
     padding: 0;
     border: none;
     background: none;
     font: inherit;
     font-weight: 700;
     cursor: pointer;
-    transition: opacity 150ms;
 
     &:hover {
         text-decoration: underline;

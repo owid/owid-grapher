@@ -18,9 +18,9 @@ export function canSubtitleKeyColors(
 }
 
 /**
- * The subtitle with each group's phrase in its color. Like the legend,
- * clicking a phrase brings its dots forward and fades the rest. Highlighted
- * phrases are colored too, but have no dots to focus.
+ * The subtitle with each group's phrase in its color. With onFocusChange,
+ * clicking a phrase brings its dots forward and fades the rest, like the
+ * legend. Highlighted phrases are colored too, but have no dots to focus.
  */
 export function ColorKeySubtitle({
     subtitle,
@@ -31,7 +31,7 @@ export function ColorKeySubtitle({
     subtitle: string
     colorBy: ColorBy
     focusedGroup?: string
-    onFocusChange: (group: string | undefined) => void
+    onFocusChange?: (group: string | undefined) => void
 }) {
     const groups = COLOR_SCHEMES[colorBy].groups
     const phrases = [
@@ -57,15 +57,29 @@ export function ColorKeySubtitle({
                     )
                 const group = groups.find((g) => g.phrase === part)
                 if (!group) return part
+                if (!onFocusChange)
+                    return (
+                        <span
+                            key={i}
+                            className="color-key-phrase"
+                            style={{ color: group.color }}
+                        >
+                            {part}
+                        </span>
+                    )
                 const isFocused = group.name === focusedGroup
                 return (
                     <button
                         key={i}
                         type="button"
-                        className={cx("color-key-phrase", {
-                            "color-key-phrase--faded":
-                                focusedGroup !== undefined && !isFocused,
-                        })}
+                        className={cx(
+                            "color-key-phrase",
+                            "color-key-phrase--button",
+                            {
+                                "color-key-phrase--faded":
+                                    focusedGroup !== undefined && !isFocused,
+                            }
+                        )}
                         style={{ color: group.color }}
                         aria-pressed={isFocused}
                         onClick={() =>
