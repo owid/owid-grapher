@@ -23,7 +23,7 @@ import {
     canSubtitleKeyColors,
     ColorKeySubtitle,
 } from "../components/ColorKeySubtitle.js"
-import { TimeRangeSlider } from "../components/TimeRangeSlider.js"
+import { TimeRangeSlider } from "../../../../components/TimeSlider/TimeRangeSlider.js"
 import { YScaleSwitch } from "../components/YScaleSwitch.js"
 import {
     AiModel,
@@ -111,6 +111,10 @@ function CaptionedScatterVariant({
     // The timeline runs over the data's years; the configured start and
     // end years only set where it starts
     const yearExtent = useMemo(() => getYearExtent(data.models), [data.models])
+    const years = useMemo(
+        () => R.range(yearExtent[0], yearExtent[1] + 1),
+        [yearExtent]
+    )
     const initialRange = getInitialYearRange(yearExtent, {
         startYear: config.startYear,
         endYear: config.endYear,
@@ -235,9 +239,9 @@ function CaptionedScatterVariant({
                 </div>
                 {!config.hideTimeline && (
                     <TimeRangeSlider
-                        min={yearExtent[0]}
-                        max={yearExtent[1]}
-                        range={yearRange}
+                        className="compute-timeline"
+                        times={years}
+                        selectedTimeRange={yearRange}
                         onChange={([start, end]) => {
                             setStartYear(start)
                             setEndYear(end)

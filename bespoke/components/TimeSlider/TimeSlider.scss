@@ -126,3 +126,25 @@
         }
     }
 }
+
+// Filled span between the two thumbs of a TimeRangeSlider
+.time-slider__span {
+    position: absolute;
+    top: 50%;
+    height: 2px;
+    transform: translateY(-50%);
+    background: $blue-50;
+    cursor: grab;
+    touch-action: none;
+
+    &[data-dragging] {
+        cursor: grabbing;
+    }
+
+    // Taller hit area than the 2px line
+    &::before {
+        content: "";
+        position: absolute;
+        inset: -8px 0;
+    }
+}
