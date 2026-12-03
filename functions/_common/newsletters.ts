@@ -37,7 +37,16 @@ export function findLatestNewsletterEditionUrl(
     for (const [, href, title] of archiveHtml.matchAll(CAMPAIGN_LINK_REGEX)) {
         if (decodeHtmlAttribute(title).toLowerCase().startsWith(prefix)) {
             // The archive links to http:// eepurl.com short links
-            return decodeHtmlAttribute(href).replace(/^http:\/\//, "https://")
+            const upgraded = decodeHtmlAttribute(href).replace(
+                /^http:\/\//,
+                "https://"
+            )
+            try {
+                const parsed = new URL(upgraded)
+                if (parsed.protocol === "https:") return parsed.href
+            } catch {
+                // Ignore malformed hrefs and fall through to the archive fallback
+            }
         }
     }
     return undefined

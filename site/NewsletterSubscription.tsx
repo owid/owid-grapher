@@ -4,14 +4,11 @@ import cx from "clsx"
 import { faTimes, faEnvelopeOpenText } from "@fortawesome/free-solid-svg-icons"
 import { SiteAnalytics } from "./SiteAnalytics.js"
 import { TextInput } from "@ourworldindata/components"
-import {
-    FEATURE_FLAGS,
-    Features,
-    IS_ARCHIVE,
-} from "../settings/clientSettings.mjs"
+import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 import {
     LATEST_DATA_INSIGHTS_NEWSLETTER_PATH,
     LATEST_OWID_BRIEF_PATH,
+    makeLatestEditionUrl,
     NewsletterSubscriptionContext,
 } from "./newsletter.js"
 import { NewsletterIcon } from "./gdocs/components/NewsletterIcon.js"
@@ -24,31 +21,12 @@ import {
     makeMailchimpNewsletterGroupInputName,
 } from "./Newsletter/mailchimpSignup.js"
 import { NewsletterSignupForm } from "./Newsletter/NewsletterSignupForm.js"
-import { PROD_URL } from "./SiteConstants.js"
+import { LatestEditionLink } from "./Newsletter/LatestEditionLink.js"
 
 const analytics = new SiteAnalytics()
 
 const isEmailNotificationsEnabled = FEATURE_FLAGS.includes(
     Features.EmailNotifications
-)
-
-// The latest-edition redirects are Cloudflare functions, which don't run on
-// the archive
-const LATEST_EDITION_BASE_URL = IS_ARCHIVE ? PROD_URL : ""
-
-const LatestEditionLink = ({ path }: { path: string }) => (
-    <>
-        {" "}
-        <span className="newsletter-subscription-form__latest">
-            <a
-                href={`${LATEST_EDITION_BASE_URL}${path}`}
-                data-track-note="newsletter_latest_edition"
-            >
-                Read the latest
-            </a>{" "}
-            →
-        </span>
-    </>
 )
 
 export const NewsletterSignup = ({
@@ -206,20 +184,23 @@ export const MailchimpSubscriptionForm = ({
                     <span className="newsletter-subscription-form__label-frequency note-12-medium">
                         Twice a month
                     </span>
-                    <div className="newsletter-subscription-form__label-text">
-                        Stay up to date with our latest work plus curated
-                        highlights from across Our World in Data, twice a month.
-                        <LatestEditionLink path={LATEST_OWID_BRIEF_PATH} />
-                    </div>
                 </label>
+                <div className="newsletter-subscription-form__label-text">
+                    Stay up to date with our latest work plus curated highlights
+                    from across Our World in Data, twice a month.
+                    <LatestEditionLink
+                        path={LATEST_OWID_BRIEF_PATH}
+                        className="newsletter-subscription-form__latest"
+                    />
+                </div>
                 <span className="newsletter-subscription-form__example-link note-12-medium">
                     <a
-                        href={`${LATEST_EDITION_BASE_URL}${LATEST_OWID_BRIEF_PATH}`}
+                        href={makeLatestEditionUrl(LATEST_OWID_BRIEF_PATH)}
                         data-track-note="newsletter_latest_edition"
                     >
                         Read the latest OWID Brief
-                    </a>{" "}
-                    →
+                    </a>
+                    {"\u00A0"}→
                 </span>
             </div>
             <img
@@ -245,22 +226,25 @@ export const MailchimpSubscriptionForm = ({
                     <span className="newsletter-subscription-form__label-frequency note-12-medium">
                         Every few days
                     </span>
-                    <div className="newsletter-subscription-form__label-text">
-                        Receive our bite-sized insights on how the world is
-                        changing, every few days.
-                        <LatestEditionLink
-                            path={LATEST_DATA_INSIGHTS_NEWSLETTER_PATH}
-                        />
-                    </div>
                 </label>
+                <div className="newsletter-subscription-form__label-text">
+                    Receive our bite-sized insights on how the world is
+                    changing, every few days.
+                    <LatestEditionLink
+                        path={LATEST_DATA_INSIGHTS_NEWSLETTER_PATH}
+                        className="newsletter-subscription-form__latest"
+                    />
+                </div>
                 <span className="newsletter-subscription-form__example-link note-12-medium">
                     <a
-                        href={`${LATEST_EDITION_BASE_URL}${LATEST_DATA_INSIGHTS_NEWSLETTER_PATH}`}
+                        href={makeLatestEditionUrl(
+                            LATEST_DATA_INSIGHTS_NEWSLETTER_PATH
+                        )}
                         data-track-note="newsletter_latest_edition"
                     >
                         Read the latest Data Insight
-                    </a>{" "}
-                    →
+                    </a>
+                    {"\u00A0"}→
                 </span>
             </div>
             {frequencies.length === 0 && (

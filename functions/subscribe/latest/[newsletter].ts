@@ -25,7 +25,9 @@ export const onRequestGet: PagesFunction<Env, "newsletter"> = async (
     if (cached) return cached
 
     try {
-        const archiveResponse = await fetch(NEWSLETTER_ARCHIVE_URL)
+        const archiveResponse = await fetch(NEWSLETTER_ARCHIVE_URL, {
+            signal: AbortSignal.timeout(5000),
+        })
         if (!archiveResponse.ok) {
             throw new Error(
                 `Fetching the newsletter archive failed: ${archiveResponse.status}`
@@ -59,7 +61,7 @@ export const onRequestGet: PagesFunction<Env, "newsletter"> = async (
             status: 302,
             headers: {
                 Location: NEWSLETTER_ARCHIVE_URL,
-                "Cache-Control": "no-cache",
+                "Cache-Control": "no-store",
             },
         })
     }

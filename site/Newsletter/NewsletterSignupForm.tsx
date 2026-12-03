@@ -9,7 +9,10 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCheck } from "@fortawesome/free-solid-svg-icons"
 import { EmailNotificationsSubscribeRequest } from "@ourworldindata/types"
 import { SiteAnalytics } from "../SiteAnalytics.js"
-import { NewsletterSubscriptionContext } from "../newsletter.js"
+import {
+    LATEST_OWID_BRIEF_PATH,
+    NewsletterSubscriptionContext,
+} from "../newsletter.js"
 import { SiteQueryClientProvider } from "../SiteQueryClientProvider.js"
 import {
     apiPost,
@@ -147,6 +150,7 @@ const NewsletterSignupFormInner = ({
                 title={OWID_BRIEF_TITLE}
                 cadence={OWID_BRIEF_CADENCE}
                 description={OWID_BRIEF_DESCRIPTION}
+                latestEditionPath={LATEST_OWID_BRIEF_PATH}
                 checked={subscribeToOwidBrief}
                 disabled={subscribe.isPending}
                 onChange={() => setSubscribeToOwidBrief(!subscribeToOwidBrief)}

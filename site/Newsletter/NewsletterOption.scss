@@ -54,3 +54,12 @@
     color: $blue-90;
     margin: 4px 0 0;
 }
+
+.newsletter-option__latest {
+    white-space: nowrap;
+    color: $blue-60;
+
+    a {
+        @include owid-link-60;
+    }
+}

@@ -25,4 +25,11 @@ describe(findLatestNewsletterEditionUrl, () => {
             findLatestNewsletterEditionUrl("<html></html>", "owid-brief")
         ).toBeUndefined()
     })
+
+    it("ignores non-http(s) or malformed hrefs", () => {
+        const badHref = `<li class="campaign">17/10/2026 - <a href="javascript:alert(1)" title="The OWID Brief: test" target="_blank">The OWID Brief: test</a></li>`
+        expect(
+            findLatestNewsletterEditionUrl(badHref, "owid-brief")
+        ).toBeUndefined()
+    })
 })
