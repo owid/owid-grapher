@@ -74,6 +74,7 @@ const AXIS_TITLE_BOTTOM = FONT_SIZE + 3
 const TICK_LABEL_TITLE_GAP = 16
 const MIN_PLOT_TOP = FONT_SIZE + 18
 const RANGE_WIDTH = 1.25
+const RANGE_END_OPACITY = 0.2
 
 /** A gradient id that is valid for any color string */
 function rangeGradientId(color: string, peakPercent: number): string {
@@ -365,17 +366,17 @@ export function ComputeChart({
                             <stop
                                 offset="0%"
                                 stopColor={color}
-                                stopOpacity={0.2}
+                                stopOpacity={RANGE_END_OPACITY}
                             />
                             <stop
                                 offset={`${peakPercent}%`}
                                 stopColor={color}
-                                stopOpacity={0.4}
+                                stopOpacity={POINT_OPACITY}
                             />
                             <stop
                                 offset="100%"
                                 stopColor={color}
-                                stopOpacity={0.2}
+                                stopOpacity={RANGE_END_OPACITY}
                             />
                         </linearGradient>
                     ))}
