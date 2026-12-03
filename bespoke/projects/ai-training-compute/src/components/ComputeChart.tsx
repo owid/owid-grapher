@@ -77,6 +77,15 @@ const TICK_LABEL_TITLE_GAP = 16
 const MIN_PLOT_TOP = FONT_SIZE + 18
 const RANGE_WIDTH = 1.25
 const RANGE_END_OPACITY = 0.2
+/**
+ * How far the y axis runs past its top value when a range is cut off, for
+ * that range to continue dashed
+ */
+const Y_HEADROOM = 32
+/** Dashes that shorten towards the top, filling the headroom above the solid overhang */
+const RANGE_OVERFLOW_DASHES = "6 3 5 3 3.5 2.5 2 2 1"
+/** How far a cut-off range stays solid past the top gridline, before its dashes */
+const RANGE_SOLID_OVERHANG = 4
 /** Share of their opacity other dots and labels keep while a dot is hovered */
 const HOVER_MUTED_SHARE = 0.6
 
@@ -94,6 +103,15 @@ function rangePeakPercent(isLog: boolean, confidence?: string): number {
     if (isLog) return 50
     const factor = confidence ? CONFIDENCE_FACTORS[confidence] : undefined
     return factor ? (factor / (factor + 1)) * 100 : 50
+}
+
+/** A range's opacity `share` of the way down from its top end */
+function rangeOpacityAt(share: number, peakPercent: number): number {
+    const peak = peakPercent / 100
+    const span = POINT_OPACITY - RANGE_END_OPACITY
+    return share <= peak
+        ? RANGE_END_OPACITY + (span * share) / peak
+        : POINT_OPACITY - (span * (share - peak)) / (1 - peak)
 }
 
 export function ComputeChart({
@@ -162,7 +180,17 @@ export function ComputeChart({
         ? X_LABEL_GAP_BELOW_TICKS
         : X_LABEL_GAP_BELOW_GRIDLINE
     const plotBottom = height - (xLabelGap + FONT_SIZE + 8)
-    const plotTop = getPlotTop(yAxis, isLog, plotBottom)
+    const hasCutRange =
+        showUncertainty &&
+        visibleModels.some((model) => {
+            const range = getComputeRange(
+                model.trainingComputeFlop,
+                model.confidence
+            )
+            return range !== undefined && range[1] > yAxis.domain[1]
+        })
+    const yHeadroom = hasCutRange ? Y_HEADROOM : 0
+    const plotTop = getPlotTop(yAxis, isLog, plotBottom, yHeadroom)
     const plot = new Bounds(
         plotLeft,
         plotTop,
@@ -173,7 +201,9 @@ export function ComputeChart({
     // Inset from the y axis so the first year's label can center on it
     const xRangeLeft = plot.left + X_AXIS_INSET
     const xScale = scaleLinear().domain(xDomain).range([xRangeLeft, plot.right])
-    const yScale = makeYScale(yAxis.domain, isLog, [plot.bottom, plot.top])
+    /** Where the y axis's top value sits, below any headroom */
+    const yTop = plot.top + yHeadroom
+    const yScale = makeYScale(yAxis.domain, isLog, [plot.bottom, yTop])
 
     const [yMin, yMax] = yAxis.domain
     const yTicks = yAxis.ticksFor(plot.height)
@@ -366,6 +396,37 @@ export function ComputeChart({
             ? 0.15
             : 1
 
+    /** The dashed continuation of a range cut off at the top of the plot */
+    const getRangeOverflow = (
+        model: AiModel
+    ):
+        | (React.SVGProps<SVGLineElement> & { strokeOpacity: number })
+        | undefined => {
+        const range = getComputeRange(
+            model.trainingComputeFlop,
+            model.confidence
+        )
+        if (!range) return undefined
+        const top = yScale(range[1])
+        const dashStart = yTop - RANGE_SOLID_OVERHANG
+        if (top >= dashStart) return undefined
+        const x = xScale(model.year)
+        const share = (dashStart - top) / (yScale(range[0]) - top)
+        return {
+            x1: x,
+            y1: dashStart,
+            x2: x,
+            y2: Math.max(top, plot.top),
+            stroke: getColor(colorBy, model),
+            strokeWidth: RANGE_WIDTH,
+            strokeDasharray: RANGE_OVERFLOW_DASHES,
+            strokeOpacity: rangeOpacityAt(
+                share,
+                rangePeakPercent(isLog, model.confidence)
+            ),
+        }
+    }
+
     const rangeGradients = showUncertainty
         ? R.uniqueBy(
               visibleModels
@@ -401,6 +462,20 @@ export function ComputeChart({
                 aria-label={`Scatter plot of the computation used to train notable AI models over time, on a ${isLog ? "logarithmic" : "linear"} scale`}
             >
                 <defs>
+                    <clipPath id="compute-chart-range-clip">
+                        <rect
+                            x={plot.left - POINT_RADIUS - 2}
+                            y={yTop - RANGE_SOLID_OVERHANG}
+                            width={plot.width + 2 * POINT_RADIUS + 4}
+                            height={
+                                plot.bottom -
+                                yTop +
+                                RANGE_SOLID_OVERHANG +
+                                POINT_RADIUS +
+                                2
+                            }
+                        />
+                    </clipPath>
                     <clipPath id="compute-chart-plot-clip">
                         <rect
                             x={plot.left - POINT_RADIUS - 2}
@@ -516,7 +591,7 @@ export function ComputeChart({
                     </g>
                 ))}
 
-                <g clipPath="url(#compute-chart-plot-clip)">
+                <g clipPath="url(#compute-chart-range-clip)">
                     {showUncertainty &&
                         sortedModels.map((model) => {
                             const rangeProps = getRangeProps(model)
@@ -529,6 +604,25 @@ export function ComputeChart({
                                 />
                             )
                         })}
+                </g>
+                {showUncertainty &&
+                    sortedModels.map((model) => {
+                        const overflow = getRangeOverflow(model)
+                        // The hovered range is drawn in full instead
+                        if (!overflow || activeHover?.model === model)
+                            return null
+                        return (
+                            <line
+                                key={`range-overflow-${model.model}-${model.date.getTime()}`}
+                                {...overflow}
+                                strokeOpacity={
+                                    overflow.strokeOpacity *
+                                    getRangeShare(model)
+                                }
+                            />
+                        )
+                    })}
+                <g clipPath="url(#compute-chart-plot-clip)">
                     {sortedModels.map((model) => (
                         <circle
                             key={`${model.model}-${model.date.getTime()}`}
@@ -945,13 +1039,19 @@ function makeYScale(
  * The plot's top edge: a line below the axis title, and lower when the top
  * tick's label would come within TICK_LABEL_TITLE_GAP of the title
  */
-function getPlotTop(yAxis: YAxis, isLog: boolean, plotBottom: number): number {
+function getPlotTop(
+    yAxis: YAxis,
+    isLog: boolean,
+    plotBottom: number,
+    headroom: number
+): number {
     const ticks = yAxis.ticksFor(plotBottom - MIN_PLOT_TOP)
     const topTick = R.firstBy(ticks, [(tick) => tick.value, "desc"])
     if (!topTick) return MIN_PLOT_TOP
-    const y = makeYScale(yAxis.domain, isLog, [plotBottom, MIN_PLOT_TOP])(
-        topTick.value
-    )
+    const y = makeYScale(yAxis.domain, isLog, [
+        plotBottom,
+        MIN_PLOT_TOP + headroom,
+    ])(topTick.value)
     const labelTop = y - FONT_SIZE / 2
     const shortfall = AXIS_TITLE_BOTTOM + TICK_LABEL_TITLE_GAP - labelTop
     return MIN_PLOT_TOP + Math.max(0, shortfall)
