@@ -369,7 +369,7 @@ export const getTotalNumberOfCharts = (
             SELECT COUNT(*) AS count
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config ->> "$.isPublished" = "true"
+            WHERE c.published
         `
     ).then((res) => res?.count ?? 0)
 }
@@ -1474,7 +1474,7 @@ export async function validateChartSlug(
             FROM ${ChartConfigsTableName} cc
             JOIN ${ChartsTableName} c ON c.configId = cc.id
             WHERE cc.slug = ?
-            AND cc.config->>"$.isPublished" = "true"`,
+            AND c.published`,
             [slug]
         ).then((rows) => rows[0])
 

@@ -47,7 +47,7 @@ export async function mapSlugsToIds(
                     SELECT c.id, cc.slug
                     FROM charts c
                     JOIN chart_configs cc ON cc.id = c.configId
-                    WHERE cc.config ->> "$.isPublished" = "true"
+                    WHERE c.published
                 `
             ),
         ])
@@ -89,12 +89,12 @@ export async function mapSlugsToConfigs(
                 FROM chart_slug_redirects csr
                 JOIN charts c ON csr.chart_id = c.id
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
                 UNION
                 SELECT cc.slug, cc.config AS config, c.id AS id
                 FROM charts c
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
             `
         )
         .then((results) =>
@@ -255,18 +255,19 @@ export const getChartConfigById = async (
     grapherId: number
 ): Promise<
     | (Pick<DbPlainChart, "id" | "forceDatapage"> & {
+          published: boolean
           config: DbEnrichedChartConfig["config"]
       })
     | undefined
 > => {
     const grapher = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<DbPlainChart, "id" | "forceDatapage" | "published"> & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, c.forceDatapage, cc.config as config
+            SELECT c.id, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE c.id=?
@@ -279,6 +280,7 @@ export const getChartConfigById = async (
     return {
         id: grapher.id,
         forceDatapage: Boolean(grapher.forceDatapage),
+        published: Boolean(grapher.published),
         config: parseAndMigrateChartConfig(grapher.config),
     }
 }
@@ -300,17 +302,18 @@ export async function getChartConfigBySlug(
     slug: string
 ): Promise<
     Pick<DbPlainChart, "id"> & {
+        published: boolean
         config: DbEnrichedChartConfig["config"]
     }
 > {
     const row = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<DbPlainChart, "id" | "published"> & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, cc.config as config
+            SELECT c.id, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE cc.slug = ?`,
@@ -319,7 +322,11 @@ export async function getChartConfigBySlug(
 
     if (!row) throw new JsonError(`No chart found for slug ${slug}`, 404)
 
-    return { id: row.id, config: parseAndMigrateChartConfig(row.config) }
+    return {
+        id: row.id,
+        published: Boolean(row.published),
+        config: parseAndMigrateChartConfig(row.config),
+    }
 }
 
 export async function getForceDatapageByChartId(
@@ -600,7 +607,7 @@ export const oldChartFieldList = `
         chart_configs.config->>"$.tab" AS tab,
         chart_configs.chartType IS NOT NULL AS hasChartTab,
         JSON_EXTRACT(chart_configs.config, "$.hasMapTab") = true AS hasMapTab,
-        JSON_EXTRACT(chart_configs.config, "$.isPublished") = true AS isPublished,
+        charts.published AS isPublished,
         charts.lastEditedAt,
         charts.lastEditedByUserId,
         lastEditedByUser.fullName AS lastEditedBy,
@@ -651,7 +658,7 @@ export const getMostViewedGrapherIdsByChartType = async (
             JOIN charts c ON c.configId = cc.id
             WHERE a.url LIKE "https://ourworldindata.org/grapher/%"
                 AND cc.chartType = ?
-                AND cc.config ->> "$.isPublished" = "true"
+                AND c.published
             ORDER BY a.views_365d DESC
             LIMIT ?
         `,
@@ -694,7 +701,7 @@ export const getRelatedChartsForVariable = async (
             INNER JOIN chart_tags ON charts.id=chart_tags.chartId
             INNER JOIN chart_dimensions ON charts.id=chart_dimensions.chartId
             WHERE chart_dimensions.variableId = ${variableId}
-            AND chart_configs.config->>"$.isPublished" = "true"
+            AND charts.published
             ${filterUnlistedClause}
             ${excludeChartIds}
             GROUP BY charts.id
@@ -725,7 +732,7 @@ export const getRelatedChartsForChart = async (
                 AND rc.relatedChartId != rc.chartId
                 AND rc.reviewer = 'production'
                 AND rc.label = 'good'
-                AND chart_configs.config->>"$.isPublished" = "true"
+                AND charts.published
                 AND NOT EXISTS (
                     SELECT 1 FROM chart_tags ct
                     JOIN tags t ON ct.tagId = t.id
@@ -767,7 +774,7 @@ export async function getAllPublishedChartSlugs(
             SELECT cc.slug
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config->>"$.isPublished" = "true"
+            WHERE c.published
         `
     )
     return rows.map((row) => row.slug)

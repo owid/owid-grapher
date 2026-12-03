@@ -180,6 +180,7 @@ class MultiEmbedder {
         await this._renderGrapherComponentIntoFigure(figure, {
             configUrl,
             embedUrl,
+            additionalConfig: { isPublished: true },
         })
     }
 

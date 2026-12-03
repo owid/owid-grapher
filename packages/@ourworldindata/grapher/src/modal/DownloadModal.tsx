@@ -82,7 +82,6 @@ export interface DownloadModalManager {
     hasArchivedPage?: boolean
     showAdminControls?: boolean
     isWikimediaExport?: boolean
-    isPublished?: boolean
     inputColumnSlugs?: string[]
     isServerSideDownloadAvailable?: boolean
     logImageDownloadEvent?: (action: GrapherImageDownloadEvent) => void

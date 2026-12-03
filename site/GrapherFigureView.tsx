@@ -42,6 +42,9 @@ export function GrapherFigureView(
         preserveLastNonZeroBounds: true,
     })
 
+    const isFetchedBySlug =
+        !!slug && !props.configUrl && !props.useProvidedConfigOnly
+
     const config: GrapherProgrammaticInterface = useMemo(() => {
         return {
             enableKeyboardShortcuts: !props.isEmbeddedInAnOwidPage,
@@ -50,11 +53,13 @@ export function GrapherFigureView(
             adminBaseUrl: ADMIN_BASE_URL,
             isEmbeddedInAnOwidPage: props.isEmbeddedInAnOwidPage,
             isEmbeddedInADataPage: props.isEmbeddedInADataPage,
+            ...(isFetchedBySlug ? { isPublished: true } : {}),
         }
     }, [
         props.config,
         props.isEmbeddedInAnOwidPage,
         props.isEmbeddedInADataPage,
+        isFetchedBySlug,
     ])
 
     if (props.configUrl && props.useProvidedConfigOnly) {

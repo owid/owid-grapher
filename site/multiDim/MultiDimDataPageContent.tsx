@@ -78,6 +78,7 @@ export type MultiDimDataPageContentProps = {
     relatedResearchCandidates: DataPageRelatedResearch[]
     imageMetadata: Record<string, ImageMetadata>
     isPreviewing?: boolean
+    isPublished: boolean
     archiveContext?: ArchiveContext
     initialViewData?: MultiDimDataPageInitialViewData
     initialViewDimensions?: MultiDimDimensionChoices
@@ -101,6 +102,7 @@ export function DataPageContent({
     canonicalUrl,
     config,
     isPreviewing,
+    isPublished,
     faqEntries,
     primaryTopic,
     relatedResearchCandidates,
@@ -222,6 +224,8 @@ export function DataPageContent({
             }
             managerRef.current.analyticsContext = analyticsContext
             managerRef.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${grapherConfigUuid}`
+            if (slug)
+                managerRef.current.baseUrl = `${BAKED_GRAPHER_URL}/${slug}`
 
             void Promise.all([variableMetadataPromise, grapherConfigPromise])
                 .then(async ([variableMetadata, grapherConfig]) => {
@@ -260,7 +264,10 @@ export function DataPageContent({
                     unstable_batchedUpdates(() => {
                         grapherState.setAuthoredVersion(grapherConfigWithBase)
                         grapherState.reset()
-                        grapherState.updateFromObject(grapherConfigWithBase)
+                        grapherState.updateFromObject({
+                            ...grapherConfigWithBase,
+                            isPublished,
+                        })
                         grapherState.isConfigReady = true
 
                         grapherState.populateFromQueryParams(grapherQueryParams)
@@ -291,6 +298,7 @@ export function DataPageContent({
             config,
             inputTableFetcher,
             isPreviewing,
+            isPublished,
             slug,
             baseGrapherConfig,
         ]
@@ -561,6 +569,7 @@ export function MultiDimDataPageContent({
     canonicalUrl,
     config,
     isPreviewing,
+    isPublished,
     faqEntries,
     primaryTopic,
     relatedResearchCandidates,
@@ -576,6 +585,7 @@ export function MultiDimDataPageContent({
             queryStr={location.search}
             archiveContext={archiveContext}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             // Only on other sites, where nothing around the embed says which
             // explorer it is. Our own pages either render MultiDim directly
             // (live articles) or iframe it from the same origin (archived
@@ -592,6 +602,7 @@ export function MultiDimDataPageContent({
             canonicalUrl={canonicalUrl}
             config={config}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             faqEntries={faqEntries}
             primaryTopic={primaryTopic}
             relatedResearchCandidates={relatedResearchCandidates}

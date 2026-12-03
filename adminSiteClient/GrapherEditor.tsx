@@ -15,6 +15,7 @@ import { IndicatorStore } from "./indicatorStores.js"
 export interface GrapherEditorProps {
     config: GrapherInterface
     baseConfig?: GrapherInterface
+    isPublished?: ConfigEditorManager["isPublished"]
     initialQueryParams?: GrapherQueryParams
 
     store: IndicatorStore
@@ -61,6 +62,10 @@ export class GrapherEditor
 
     get baseConfig(): GrapherInterface | undefined {
         return this.props.baseConfig
+    }
+
+    get isPublished(): boolean | undefined {
+        return this.props.isPublished
     }
 
     get initialQueryParams(): GrapherQueryParams | undefined {

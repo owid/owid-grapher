@@ -646,7 +646,7 @@ async function finishPublishingChart(
 ): Promise<void> {
     await db.knexRaw(
         knex,
-        `UPDATE charts SET publishedAt=?, publishedByUserId=? WHERE id = ? `,
+        `UPDATE charts SET publishedAt=?, publishedByUserId=?, published = TRUE WHERE id = ? `,
         [new Date(), user.id, chartId]
     )
     enqueueDeployChange(user, `Publishing chart ${slug}`)
@@ -658,6 +658,9 @@ async function finishUnpublishingChart(
     slug: string | undefined,
     user: DbPlainUser
 ): Promise<void> {
+    await db.knexRaw(knex, `UPDATE charts SET published = FALSE WHERE id = ?`, [
+        chartId,
+    ])
     await db.knexRaw(
         knex,
         `DELETE FROM chart_slug_redirects WHERE chart_id = ?`,
@@ -739,7 +742,7 @@ export async function getChartsJson(
             FROM charts
             JOIN chart_configs ON chart_configs.id = charts.configId
             JOIN users lastEditedByUser ON lastEditedByUser.id = charts.lastEditedByUserId
-            LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND chart_configs.config ->> '$.isPublished' = "true")
+            LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND charts.published)
             LEFT JOIN users publishedByUser ON publishedByUser.id = charts.publishedByUserId
             LEFT JOIN chart_references_view crv ON crv.chartId = charts.id
             ORDER BY charts.lastEditedAt DESC LIMIT ?
@@ -810,8 +813,21 @@ export async function getChartSettingsJson(
     trx: db.KnexReadonlyTransaction
 ) {
     const chartId = await expectChartId(trx, req.params.chartId)
-    const forceDatapage = await getForceDatapageByChartId(trx, chartId)
-    return { forceDatapage }
+    const chartRow = await db.knexRawFirst<
+        Pick<DbPlainChart, "forceDatapage" | "published">
+    >(
+        trx,
+        `-- sql
+            SELECT forceDatapage, published
+            FROM charts
+            WHERE id = ?
+        `,
+        [chartId]
+    )
+    return {
+        forceDatapage: Boolean(chartRow?.forceDatapage),
+        published: Boolean(chartRow?.published),
+    }
 }
 
 export async function getChartPatchConfigJson(
@@ -902,8 +918,7 @@ export async function getChartViewsJson(
             FROM analytics_grapher_views v
             JOIN chart_configs cc
                 ON cc.slug = v.grapher_slug
-                AND cc.config ->> "$.isPublished" = "true"
-            JOIN charts c ON c.configId = cc.id
+            JOIN charts c ON c.configId = cc.id AND c.published
         ) ranked ON ranked.grapher_slug = v.grapher_slug
         WHERE v.grapher_slug = ?`,
         [slug]
