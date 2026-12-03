@@ -73,6 +73,14 @@ const setSearchParams: SetSearchParams = (nextParams, options) => {
     notifySearchParamsListeners()
 }
 
+/**
+ * Read-only subscription to the raw window query string (e.g. `"?foo=bar"` or `""`).
+ *
+ * Unlike `useSearchParams`, this also observes external `history.pushState` /
+ * `history.replaceState` calls (such as Grapher's `setWindowUrl`), using the
+ * Navigation API where available and a 1s polling fallback otherwise. Use this
+ * when a component only needs to react to URL changes made elsewhere on the page.
+ */
 export const useWindowQueryParams = (): string =>
     useSyncExternalStore(
         subscribeToWindowQueryParams,
@@ -80,6 +88,14 @@ export const useWindowQueryParams = (): string =>
         getServerQuerySnapshot
     )
 
+/**
+ * Read/write hook for URL query parameters, returning a memoized `URLSearchParams`
+ * instance and a setter.
+ *
+ * Unlike `useWindowQueryParams`, this does not listen to the Navigation API or
+ * poll; it only updates synchronously on `setSearchParams` calls and browser
+ * `popstate` events. Use this when React owns the query parameter state.
+ */
 export const useSearchParams = (): readonly [
     URLSearchParams,
     SetSearchParams,
