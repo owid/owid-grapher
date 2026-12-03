@@ -147,6 +147,49 @@
 // The static chart's beige, instead of the frame's white
 .frame.ai-training-compute {
     background: $beige;
+
+    // The timeline's end years as plain text that's still clickable
+    .time-slider__edge-button {
+        padding: 0 4px;
+        background: none;
+        color: $gray-70;
+
+        &:hover,
+        &:active {
+            background: none;
+            color: $gray-90;
+        }
+    }
+
+    .time-slider__knob {
+        border-color: $beige;
+    }
+
+    .time-slider__span {
+        background-color: $gray-60;
+    }
+
+    // Gray at rest like the timeline, with a knob that turns blue on hover
+    // like the timeline's
+    .dual-labeled-switch__label {
+        color: $gray-70;
+    }
+
+    .dual-labeled-switch__label--active {
+        color: $gray-90;
+    }
+
+    .dual-labeled-switch__track {
+        background: rgba(0, 0, 0, 0.07);
+    }
+
+    .dual-labeled-switch__knob {
+        background: $gray-70;
+    }
+
+    .dual-labeled-switch:hover .dual-labeled-switch__knob {
+        background: $blue-50;
+    }
 }
 
 // Group names in the subtitle, colored as a legend
