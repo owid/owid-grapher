@@ -9,7 +9,7 @@ export const DEFAULT_SUBTITLES: Record<ColorBy, string> = {
     reporting:
         "Each dot is a notable AI model, marking its publication date and the computation used to train it. Colors show whether compute was directly reported by the developer or indirectly estimated by Epoch AI. About half of notable models have no compute figure and are not shown.",
     developer:
-        "Each dot is a notable AI model, shown by its publication date and the computation used to train it. Colors show the company that developed it. About half of notable models have no compute figure and are not shown.",
+        "Each dot is a notable AI model, marking its publication date and the computation used to train it. Colors show the company that developed it. About half of notable models have no compute figure and are not shown.",
 }
 
 /**
