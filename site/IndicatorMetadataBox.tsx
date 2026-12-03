@@ -810,9 +810,7 @@ export default function IndicatorMetadataBox({
     const hasSwitcher = panes.length > 1
     const pageCitation: PageCitation | undefined = multiIndicator && {
         title: chartTitle ?? datapageData.title.title,
-        origins: hasSwitcher
-            ? panes.flatMap((pane) => pane.datapageData.origins ?? [])
-            : undefined,
+        origins: panes.flatMap((pane) => pane.datapageData.origins ?? []),
     }
 
     const rootRef = useRef<HTMLDivElement | null>(null)
