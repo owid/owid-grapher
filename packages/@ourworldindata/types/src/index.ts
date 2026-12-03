@@ -348,7 +348,6 @@ export type {
 export {
     type IndicatorPaneData,
     type StitchedIndicator,
-    type IndicatorLink,
     type SourceWithIndicatorLinks,
     type MultiIndicatorMetadata,
     type AuxiliaryIndicatorRole,
@@ -830,7 +829,6 @@ export {
     parseVariableDisplayConfig,
     serializeVariableDisplayConfig,
     parseVariableDimensions,
-    type VariableDisplayDimension,
     type VariableSliceMetadata,
     serializeVariableDimensions,
     parseVariablesRow,

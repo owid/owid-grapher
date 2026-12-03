@@ -1,17 +1,16 @@
 import * as _ from "lodash-es"
 import {
     AuxiliaryIndicatorRole,
+    DataPageDataV2,
     DimensionProperty,
     GRAPHER_CHART_TYPES,
     GrapherInterface,
 } from "@ourworldindata/types"
 
-export interface PlannedIndicatorPane {
-    variableId: number
-    /** The chart author's name for the indicator's dimension, if they set one */
-    chartDimensionName?: string
-    auxiliaryRole?: AuxiliaryIndicatorRole
-}
+export type PlannedIndicatorPane = { variableId: number } & Pick<
+    DataPageDataV2,
+    "chartDimensionName" | "auxiliaryRole"
+>
 
 const AUXILIARY_ROLE_BY_PROPERTY: Partial<
     Record<DimensionProperty, AuxiliaryIndicatorRole>
@@ -19,6 +18,13 @@ const AUXILIARY_ROLE_BY_PROPERTY: Partial<
     [DimensionProperty.size]: "size",
     [DimensionProperty.color]: "color",
 }
+
+const SCATTER_PLOT_PANE_PROPERTIES = [
+    DimensionProperty.y,
+    DimensionProperty.x,
+    DimensionProperty.size,
+    DimensionProperty.color,
+]
 
 /**
  * The indicators of a chart that get a pane in the data page's metadata box,
@@ -35,25 +41,16 @@ const AUXILIARY_ROLE_BY_PROPERTY: Partial<
 export function planIndicatorPanes(
     grapher: GrapherInterface
 ): PlannedIndicatorPane[] {
-    const isScatterPlot =
+    const properties =
         grapher.chartTypes?.[0] === GRAPHER_CHART_TYPES.ScatterPlot
+            ? SCATTER_PLOT_PANE_PROPERTIES
+            : [DimensionProperty.y]
     const dimensions = grapher.dimensions ?? []
-    const axisDimensions = dimensions.filter(
-        ({ property }) =>
-            property === DimensionProperty.y ||
-            (isScatterPlot && property === DimensionProperty.x)
-    )
-    const auxiliaryDimensions = isScatterPlot
-        ? [DimensionProperty.size, DimensionProperty.color].flatMap(
-              (auxiliaryProperty) =>
-                  dimensions.filter(
-                      ({ property }) => property === auxiliaryProperty
-                  )
-          )
-        : []
-
-    const panes = [...axisDimensions, ...auxiliaryDimensions].flatMap(
-        ({ variableId, display, property }): PlannedIndicatorPane[] =>
+    const panes = properties
+        .flatMap((paneProperty) =>
+            dimensions.filter(({ property }) => property === paneProperty)
+        )
+        .flatMap(({ variableId, display, property }): PlannedIndicatorPane[] =>
             variableId
                 ? [
                       {
@@ -65,14 +62,14 @@ export function planIndicatorPanes(
                       },
                   ]
                 : []
-    )
+        )
     return _.uniqBy(panes, (pane) => pane.variableId)
 }
 
 /**
  * Charts with several indicators to document are data pages whether or not
- * they have a `datapages` row, which wants exactly one Y-indicator and no
- * scatter plot X.
+ * they have a `datapages` row, which wants exactly one Y-indicator, no
+ * scatter plot X and descriptive metadata.
  */
 export const hasMultipleIndicators = (grapher: GrapherInterface): boolean =>
     planIndicatorPanes(grapher).length > 1

@@ -109,7 +109,7 @@ export interface StitchedIndicator {
 
 /** One indicator's link and citation for a data source several indicators share. */
 export interface IndicatorLink {
-    /** The indicator's title */
+    /** The indicator's title, with its variant */
     label: string
     retrievedFrom?: string
     citation?: string

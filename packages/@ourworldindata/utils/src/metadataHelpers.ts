@@ -189,9 +189,9 @@ export const getProcessingPhraseForAttribution = (
 
 /**
  * A key for what identifies an origin as a data source to a reader: two
- * origins with the same key are the same source, even if they link to
- * different pages of it or differ in what the data page doesn't show (their
- * license, their download link).
+ * origins with the same key are the same source. It leaves out what each
+ * indicator may link or cite differently (urlMain, citationFull) and what the
+ * data page doesn't show (license, urlDownload).
  */
 export const getOriginIdentityKey = (origin: OwidOrigin): string =>
     JSON.stringify([
@@ -244,13 +244,12 @@ export const prepareSourcesForDisplay = (
 
     if (origins && origins.length > 0) {
         sourcesForDisplay.push(
-            ...origins.map((origin, originIndex) => {
-                const source = prepareOriginForDisplay(origin)
-                const indicatorLinks = sourcesWithIndicatorLinks.find(
-                    (source) => source.originIndex === originIndex
-                )?.indicatorLinks
-                return indicatorLinks ? { ...source, indicatorLinks } : source
-            })
+            ...origins.map((origin, originIndex) => ({
+                ...prepareOriginForDisplay(origin),
+                indicatorLinks: sourcesWithIndicatorLinks.find(
+                    (withLinks) => withLinks.originIndex === originIndex
+                )?.indicatorLinks,
+            }))
         )
     }
 
@@ -405,8 +404,8 @@ const getCitationDatapage = ({
  */
 export interface PageCitation {
     title: string
-    /** On a page with a pane per indicator: the origins of all of them */
-    origins?: OwidOrigin[]
+    /** The origins of all of the page's indicators */
+    origins: OwidOrigin[]
 }
 
 export const getIndicatorCitations = ({

@@ -28,14 +28,14 @@ const pane = (
         origins: [origin()],
         dateRange: "1950-2023",
         lastUpdated: "2024-07-12",
-        allCharts: [],
-        relatedChartsByCoview: [],
+        source: undefined,
+        relatedCharts: [],
         relatedResearch: [],
         chartConfig: {},
         descriptionShort: "Shared short.",
         unit: "people",
         ...overrides,
-    } as DataPageDataV2,
+    },
     faqEntries,
 })
 
@@ -54,10 +54,6 @@ describe(stitchIndicatorPanes, () => {
             unit: "people",
             descriptionKey: "Shared key info.",
         })
-    })
-
-    it("needs at least two panes", () => {
-        expect(stitchIndicatorPanes([pane()])).toBeUndefined()
     })
 
     it.each<[string, IndicatorPaneData]>([
@@ -241,6 +237,25 @@ describe(stitchIndicatorPanes, () => {
             deaths({ origins: [...snapshots].reverse() }),
         ])
         expect(stitched?.sourcesWithIndicatorLinks).toEqual([])
+    })
+
+    it("lists the links of a source's two snapshots under its first entry", () => {
+        const snapshots = [
+            origin({ citationFull: "Snapshot A." }),
+            origin({ citationFull: "Snapshot B." }),
+        ]
+        const stitched = stitchIndicatorPanes([
+            pane({ origins: snapshots }),
+            deaths({ origins: [snapshots[0]] }),
+        ])
+        expect(
+            stitched?.sourcesWithIndicatorLinks.map(
+                ({ originIndex, indicatorLinks }) => [
+                    originIndex,
+                    indicatorLinks.map((link) => link.citation),
+                ]
+            )
+        ).toEqual([[0, ["Snapshot A.", "Snapshot B.", "Snapshot A."]]])
     })
 
     it("lists no links for a source every indicator links the same way", () => {

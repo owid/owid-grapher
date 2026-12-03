@@ -28,7 +28,7 @@ const analytics = new SiteAnalytics()
  * of the chart's indicators. A scatter plot's size and colour indicators get
  * a group of their own in the menu.
  */
-export function IndicatorSwitchButton({
+export function IndicatorSwitcher({
     panes,
     activeIndex,
     onChange,
@@ -50,14 +50,10 @@ export function IndicatorSwitchButton({
     }, [focusOnMount])
 
     const labels = getIndicatorLabels(panes)
-    const options = panes.map(({ datapageData }, index) => ({
-        index,
-        label: labels[index],
-        isAuxiliary: !!datapageData.auxiliaryRole,
-    }))
+    const options = labels.map((label, index) => ({ index, label }))
     const [auxiliaryOptions, mainOptions] = _.partition(
         options,
-        (option) => option.isAuxiliary
+        ({ index }) => !!panes[index].datapageData.auxiliaryRole
     )
     const isGrouped = auxiliaryOptions.length > 0 && mainOptions.length > 0
 
@@ -87,7 +83,6 @@ export function IndicatorSwitchButton({
 
     return (
         <Select
-            className="indicator-switcher__select"
             // Repeats the button's visible words, as the button is named by
             // this label and not by its content
             aria-label="Switch indicator"
@@ -98,18 +93,15 @@ export function IndicatorSwitchButton({
                 // data-track-note doesn't reach
                 analytics.logSiteClick(
                     "metadata_box_indicator_switch",
-                    options[index].label
+                    labels[index]
                 )
                 onChange(index)
             }}
         >
-            <Button
-                className="indicator-switcher__switch-trigger"
-                ref={buttonRef}
-            >
+            <Button className="indicator-switcher__trigger" ref={buttonRef}>
                 <FontAwesomeIcon
                     icon={faRightLeft}
-                    className="indicator-switcher__switch-icon"
+                    className="indicator-switcher__icon"
                 />
                 Switch indicator
                 {/* Adds the current indicator to the button's name */}

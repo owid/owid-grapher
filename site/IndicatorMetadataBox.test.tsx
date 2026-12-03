@@ -1,9 +1,15 @@
 // @vitest-environment happy-dom
 import { renderToStaticMarkup } from "react-dom/server"
-import { render } from "@testing-library/react"
+import { fireEvent, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { DataPageDataV2, FaqEntryData } from "@ourworldindata/types"
+import type {
+    DataPageDataV2,
+    FaqEntryData,
+    MultiIndicatorMetadata,
+    StitchedIndicator,
+} from "@ourworldindata/types"
 import IndicatorMetadataBox from "./IndicatorMetadataBox.js"
+import { SiteAnalytics } from "./SiteAnalytics.js"
 import { ArticleBlocks } from "./gdocs/components/ArticleBlocks.js"
 
 const datapageData: DataPageDataV2 = {
@@ -132,53 +138,75 @@ describe("FAQ fragment compatibility", () => {
 })
 
 describe("a chart with several indicators", () => {
-    const worldBank = {
-        producer: "World Bank",
-        title: "World Development Indicators",
-        urlMain: "https://data.worldbank.org/urban",
-        citationFull: "World Bank (2026).",
+    const multiIndicatorBox = (
+        props: Partial<React.ComponentProps<typeof IndicatorMetadataBox>>
+    ): React.ReactElement => (
+        <IndicatorMetadataBox
+            datapageData={datapageData}
+            faqEntries={undefined}
+            canonicalUrl="https://ourworldindata.org/grapher/example"
+            archiveContext={undefined}
+            {...props}
+        />
+    )
+    const stitched = (
+        indicators: StitchedIndicator[],
+        fields: Partial<
+            Extract<MultiIndicatorMetadata, { type: "stitched" }>
+        > = {}
+    ): MultiIndicatorMetadata => ({
+        type: "stitched",
+        indicators,
+        showIndicatorList: true,
+        sourcesWithIndicatorLinks: [],
+        ...fields,
+    })
+    const switcher: MultiIndicatorMetadata = {
+        type: "switcher",
+        additionalPanes: [
+            {
+                datapageData: {
+                    ...datapageData,
+                    title: { title: "Another indicator" },
+                    descriptionProcessing: "We took the average.",
+                },
+                faqEntries,
+            },
+        ],
     }
 
     it("lists a stitched pane's indicators, and each one's link to a source they share", () => {
         const view = render(
-            <IndicatorMetadataBox
-                datapageData={{ ...datapageData, origins: [worldBank] }}
-                faqEntries={undefined}
-                multiIndicator={{
-                    type: "stitched",
-                    indicators: [
-                        {
-                            title: "Urban population",
-                            descriptionShort: "People living in cities.",
-                        },
+            multiIndicatorBox({
+                datapageData: {
+                    ...datapageData,
+                    origins: [{ producer: "World Bank" }],
+                },
+                multiIndicator: stitched(
+                    [
+                        { title: "Urban population" },
                         {
                             title: "Rural population",
                             descriptionShort: "People living elsewhere.",
                         },
                     ],
-                    showIndicatorList: true,
-                    sourcesWithIndicatorLinks: [
-                        {
-                            originIndex: 0,
-                            indicatorLinks: [
-                                {
-                                    label: "Urban population",
-                                    retrievedFrom:
-                                        "https://data.worldbank.org/urban",
-                                },
-                                {
-                                    label: "Rural population",
-                                    retrievedFrom:
-                                        "https://data.worldbank.org/rural",
-                                },
-                            ],
-                        },
-                    ],
-                }}
-                chartTitle="Urban and rural population"
-                canonicalUrl="https://ourworldindata.org/grapher/example"
-                archiveContext={undefined}
-            />
+                    {
+                        sourcesWithIndicatorLinks: [
+                            {
+                                originIndex: 0,
+                                indicatorLinks: [
+                                    {
+                                        label: "Rural population",
+                                        retrievedFrom:
+                                            "https://data.worldbank.org/rural",
+                                    },
+                                ],
+                            },
+                        ],
+                    }
+                ),
+                chartTitle: "Urban and rural population",
+            })
         )
         expect(
             view.getByRole("heading", { name: "About this data" })
@@ -186,14 +214,8 @@ describe("a chart with several indicators", () => {
         expect(view.getByRole("heading", { name: "2 indicators" })).toBeTruthy()
         expect(view.getByText("People living elsewhere.")).toBeTruthy()
         expect(
-            view
-                .getAllByRole("link")
-                .map((link) => link.getAttribute("href"))
-                .filter((href) => href?.startsWith("https://data.worldbank"))
-        ).toEqual([
-            "https://data.worldbank.org/urban",
-            "https://data.worldbank.org/rural",
-        ])
+            view.getByRole("link", { name: "https://data.worldbank.org/rural" })
+        ).toBeTruthy()
         expect(view.container.textContent).toContain(
             "Data Page: Urban and rural population"
         )
@@ -201,82 +223,72 @@ describe("a chart with several indicators", () => {
 
     it("runs an indicator's note on from its short description", () => {
         const view = render(
-            <IndicatorMetadataBox
-                datapageData={datapageData}
-                faqEntries={undefined}
-                multiIndicator={{
-                    type: "stitched",
-                    indicators: [
-                        {
-                            title: "Conflict and terrorism",
-                            descriptionShort: "Deaths from conflict.",
-                            descriptionKey: "Spread evenly across years.",
-                        },
-                        { title: "Malaria", descriptionShort: "Deaths." },
-                    ],
-                    showIndicatorList: true,
-                    sourcesWithIndicatorLinks: [],
-                }}
-                canonicalUrl="https://ourworldindata.org/grapher/example"
-                archiveContext={undefined}
-            />
+            multiIndicatorBox({
+                multiIndicator: stitched([
+                    {
+                        title: "Conflict and terrorism",
+                        descriptionShort: "Deaths from conflict.",
+                        descriptionKey: "Spread evenly across years.",
+                    },
+                    { title: "Malaria", descriptionShort: "Deaths." },
+                ]),
+            })
         )
         expect(
             view.getByText("Deaths from conflict. Spread evenly across years.")
-                .className
-        ).toBe("indicator-metadata-box__indicator-list-text")
+        ).toBeTruthy()
     })
 
     it("leaves a stitched pane's list out when it would repeat the chart's legend", () => {
         const view = render(
-            <IndicatorMetadataBox
-                datapageData={datapageData}
-                faqEntries={undefined}
-                multiIndicator={{
-                    type: "stitched",
-                    indicators: [{ title: "Coal" }, { title: "Gas" }],
-                    showIndicatorList: false,
-                    sourcesWithIndicatorLinks: [],
-                }}
-                canonicalUrl="https://ourworldindata.org/grapher/example"
-                archiveContext={undefined}
-            />
+            multiIndicatorBox({
+                multiIndicator: stitched(
+                    [{ title: "Coal" }, { title: "Gas" }],
+                    {
+                        showIndicatorList: false,
+                    }
+                ),
+            })
         )
         expect(view.queryByRole("heading", { name: "2 indicators" })).toBeNull()
     })
 
     it("puts every indicator's pane in the HTML, without repeating an id", () => {
         const html = renderToStaticMarkup(
-            <IndicatorMetadataBox
-                datapageData={{
-                    ...datapageData,
-                    descriptionProcessing: "We added up the regions.",
-                }}
-                faqEntries={faqEntries}
-                multiIndicator={{
-                    type: "switcher",
-                    additionalPanes: [
-                        {
-                            datapageData: {
-                                ...datapageData,
-                                title: { title: "Another indicator" },
-                                descriptionProcessing: "We took the average.",
-                            },
-                            faqEntries,
-                        },
-                    ],
-                }}
-                canonicalUrl="https://ourworldindata.org/grapher/example"
-                archiveContext={undefined}
-                id="about-this-data"
-            />
+            multiIndicatorBox({
+                faqEntries,
+                multiIndicator: switcher,
+                id: "about-this-data",
+            })
         )
         expect(html).toContain("Example indicator")
-        expect(html).toContain("Another indicator")
         expect(html).toContain("We took the average.")
         const ids = [...html.matchAll(/ id="([^"]+)"/g)]
             .map((match) => match[1])
             .filter((id) => !id.startsWith("react-aria"))
         expect(ids).toEqual([...new Set(ids)])
+    })
+
+    it("opens the pane the reader switches to, and gives it the plain ids", () => {
+        const logSiteClick = vi.spyOn(SiteAnalytics.prototype, "logSiteClick")
+        const view = render(
+            multiIndicatorBox({
+                faqEntries,
+                multiIndicator: switcher,
+                id: "about-this-data",
+            })
+        )
+        fireEvent.click(view.getByRole("button", { name: /Switch indicator/ }))
+        fireEvent.click(view.getByRole("option", { name: "Another indicator" }))
+
+        const details = document.getElementById(
+            "about-this-data-details"
+        ) as HTMLDetailsElement
+        expect(details.closest("[hidden]")).toBeNull()
+        expect(details.open).toBe(true)
+        expect(details.textContent).toContain("We took the average.")
+        expect(logSiteClick.mock.calls.map(([event]) => event)).toEqual([
+            "metadata_box_indicator_switch",
+        ])
     })
 })

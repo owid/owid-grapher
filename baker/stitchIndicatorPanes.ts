@@ -1,6 +1,9 @@
 import * as _ from "lodash-es"
-import { getOriginIdentityKey, parseTimespan } from "@ourworldindata/utils"
-import { appendTitleVariant } from "../site/datapageUtils.js"
+import {
+    excludeNull,
+    getOriginIdentityKey,
+    parseTimespan,
+} from "@ourworldindata/utils"
 import {
     DataPageDataV2,
     IndicatorPaneData,
@@ -8,6 +11,7 @@ import {
     SourceWithIndicatorLinks,
     StitchedIndicator,
 } from "@ourworldindata/types"
+import { appendTitleVariant } from "../site/datapageUtils.js"
 
 // A longer "What you should know" is an indicator's own story and keeps its
 // own pane
@@ -23,14 +27,14 @@ export interface StitchedPane {
     sourcesWithIndicatorLinks: SourceWithIndicatorLinks[]
 }
 
-export const differ = (values: unknown[]): boolean =>
+export const hasDistinctValues = (values: unknown[]): boolean =>
     _.uniqWith(values, _.isEqual).length > 1
 
 /** What a reader could act on: panes that differ in any of it stay apart. */
 const getFieldsThatMustMatch = ({
     datapageData,
     faqEntries,
-}: IndicatorPaneData): Record<string, unknown> => ({
+}: IndicatorPaneData) => ({
     descriptionProcessing: datapageData.descriptionProcessing ?? null,
     attributionShort: datapageData.attributionShort ?? null,
     attributions: [...(datapageData.attributions ?? [])].sort(),
@@ -51,14 +55,14 @@ function getDifferingValues(
     values: (string | undefined)[]
 ): (string | undefined)[] | undefined {
     const trimmedValues = values.map((value) => value?.trim() || undefined)
-    return differ(trimmedValues) ? trimmedValues : undefined
+    return hasDistinctValues(trimmedValues) ? trimmedValues : undefined
 }
 
 /** The span from the earliest year to the latest, if every range parses. */
 function combineDateRanges(dateRanges: string[]): string | undefined {
     const timespans = dateRanges.map(parseTimespan)
     if (timespans.includes(null)) return undefined
-    const years = _.compact(timespans)
+    const years = excludeNull(timespans)
     const firstYear = Math.min(...years.map((span) => span.firstYear))
     const lastYear = Math.max(...years.map((span) => span.lastYear))
     return `${firstYear}-${lastYear}`
@@ -79,16 +83,18 @@ function getHighestProcessingLevel(
  * indicator's own.
  */
 function getSourcesWithIndicatorLinks(
-    panes: DataPageDataV2[],
+    datapages: DataPageDataV2[],
     indicators: StitchedIndicator[]
 ): SourceWithIndicatorLinks[] {
-    return (panes[0].origins ?? []).flatMap((origin, originIndex) => {
-        const key = getOriginIdentityKey(origin)
+    const primaryKeys = (datapages[0].origins ?? []).map(getOriginIdentityKey)
+    return primaryKeys.flatMap((key, originIndex) => {
         // An indicator can list a source more than once, for two snapshots
-        // of it, and so have more than one link to it
-        const linksOfEachIndicator = panes.map((pane) =>
+        // of it, and so have more than one link to it. The source's first
+        // entry lists them all.
+        if (primaryKeys.indexOf(key) !== originIndex) return []
+        const linksOfEachIndicator = datapages.map((datapage) =>
             _.uniqWith(
-                (pane.origins ?? [])
+                (datapage.origins ?? [])
                     .filter(
                         (paneOrigin) => getOriginIdentityKey(paneOrigin) === key
                     )
@@ -141,14 +147,13 @@ function getSourcesWithIndicatorLinks(
 export function stitchIndicatorPanes(
     panes: IndicatorPaneData[]
 ): StitchedPane | undefined {
-    if (panes.length < 2) return undefined
-    if (differ(panes.map(getFieldsThatMustMatch))) return undefined
+    if (hasDistinctValues(panes.map(getFieldsThatMustMatch))) return undefined
 
-    const data = panes.map((pane) => pane.datapageData)
-    const [primary] = data
+    const datapages = panes.map((pane) => pane.datapageData)
+    const [primary] = datapages
 
     const descriptionKeys = getDifferingValues(
-        data.map((pane) => pane.descriptionKey)
+        datapages.map((datapage) => datapage.descriptionKey)
     )
     const isAnyDescriptionKeyLong = descriptionKeys?.some(
         (descriptionKey) =>
@@ -157,25 +162,27 @@ export function stitchIndicatorPanes(
     )
     if (isAnyDescriptionKeyLong) return undefined
 
-    const dateRanges = getDifferingValues(data.map((pane) => pane.dateRange))
+    const dateRanges = getDifferingValues(
+        datapages.map((datapage) => datapage.dateRange)
+    )
     const dateRange = dateRanges
-        ? combineDateRanges(data.map((pane) => pane.dateRange))
+        ? combineDateRanges(datapages.map((datapage) => datapage.dateRange))
         : primary.dateRange
     if (dateRange === undefined) return undefined
 
     const titleVariants = getDifferingValues(
-        data.map((pane) => pane.titleVariant)
+        datapages.map((datapage) => datapage.titleVariant)
     )
     const descriptionShorts = getDifferingValues(
-        data.map((pane) => pane.descriptionShort)
+        datapages.map((datapage) => datapage.descriptionShort)
     )
-    const units = getDifferingValues(data.map((pane) => pane.unit))
+    const units = getDifferingValues(datapages.map((datapage) => datapage.unit))
     const producerDescriptions = getDifferingValues(
-        data.map((pane) => pane.descriptionFromProducer)
+        datapages.map((datapage) => datapage.descriptionFromProducer)
     )
 
-    const indicators = data.map((pane, i): StitchedIndicator => ({
-        title: pane.title.title,
+    const indicators = datapages.map((datapage, i): StitchedIndicator => ({
+        title: datapage.title.title,
         titleVariant: titleVariants?.[i],
         descriptionShort: descriptionShorts?.[i],
         unit: units?.[i],
@@ -202,19 +209,22 @@ export function stitchIndicatorPanes(
                 ? undefined
                 : primary.descriptionFromProducer,
             dateRange,
-            lastUpdated: _.max(data.map((pane) => pane.lastUpdated)) ?? "",
-            nextUpdate: _.min(_.compact(data.map((pane) => pane.nextUpdate))),
+            lastUpdated:
+                _.max(datapages.map((datapage) => datapage.lastUpdated)) ?? "",
+            nextUpdate: _.min(
+                _.compact(datapages.map((datapage) => datapage.nextUpdate))
+            ),
             owners: _.uniqBy(
-                data.flatMap((pane) => pane.owners ?? []),
+                datapages.flatMap((datapage) => datapage.owners ?? []),
                 (dataset) => dataset.datasetId
             ),
             owidProcessingLevel: getHighestProcessingLevel(
-                data.map((pane) => pane.owidProcessingLevel)
+                datapages.map((datapage) => datapage.owidProcessingLevel)
             ),
         },
         indicators,
         sourcesWithIndicatorLinks: getSourcesWithIndicatorLinks(
-            data,
+            datapages,
             indicators
         ),
     }

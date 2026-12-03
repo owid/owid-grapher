@@ -54,7 +54,8 @@ export interface VariableDisplayDimension {
     originalName: string
     filters: {
         name: string
-        value: string
+        // A number where the column is numeric, as a year column is
+        value: string | number
     }[]
 }
 

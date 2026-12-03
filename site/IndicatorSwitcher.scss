@@ -2,18 +2,11 @@
 // each indicator (IndicatorSwitcher.tsx). The menu follows the multi-dim
 // dimension dropdown's (site/multiDim/DimensionDropdown.scss).
 
-// react-aria's wrapper around the trigger, which is laid out as if unwrapped
-.indicator-switcher__select {
-    display: contents;
-}
-
-.indicator-switcher__switch-trigger {
+.indicator-switcher__trigger {
     @include body-3-medium;
     display: inline-flex;
-    flex: none;
     align-items: center;
     gap: 8px;
-    max-width: 100%;
     // Wide enough to set the caret apart from the label
     min-width: 208px;
     height: 32px;
@@ -37,7 +30,7 @@
 // The site's focus ring shows on any button that takes focus, which this does
 // when its menu closes after a click. So the ring is kept to keyboard focus,
 // which react-aria tracks.
-button.indicator-switcher__switch-trigger {
+button.indicator-switcher__trigger {
     &:focus-visible {
         outline: none;
     }
@@ -47,7 +40,7 @@ button.indicator-switcher__switch-trigger {
     }
 }
 
-.indicator-switcher__switch-icon {
+.indicator-switcher__icon {
     font-size: 0.875rem;
 }
 

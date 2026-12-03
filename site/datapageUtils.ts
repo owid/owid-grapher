@@ -186,13 +186,16 @@ export function appendTitleVariant(
     return variant && !title.includes(variant) ? `${title} – ${variant}` : title
 }
 
-const getIndicatorName = (datapageData: DataPageDataV2): string =>
-    datapageData.chartDimensionName ?? datapageData.title.title
-
-const withAuxiliaryRole = (
-    name: string,
-    { auxiliaryRole }: DataPageDataV2
-): string => (auxiliaryRole ? `${name} (${auxiliaryRole})` : name)
+function getIndicatorLabel(
+    { chartDimensionName, title, titleVariant, auxiliaryRole }: DataPageDataV2,
+    withTitleVariant: boolean
+): string {
+    const name = chartDimensionName ?? title.title
+    const label = withTitleVariant
+        ? appendTitleVariant(name, titleVariant)
+        : name
+    return auxiliaryRole ? `${label} (${auxiliaryRole})` : label
+}
 
 /**
  * The chart's own name for each indicator where it has one, so that the menu
@@ -203,18 +206,12 @@ const withAuxiliaryRole = (
  */
 export function getIndicatorLabels(panes: IndicatorPaneData[]): string[] {
     const labels = panes.map(({ datapageData }) =>
-        withAuxiliaryRole(getIndicatorName(datapageData), datapageData)
+        getIndicatorLabel(datapageData, false)
     )
     const labelCounts = _.countBy(labels)
     return panes.map(({ datapageData }, i) =>
         labelCounts[labels[i]] > 1
-            ? withAuxiliaryRole(
-                  appendTitleVariant(
-                      getIndicatorName(datapageData),
-                      datapageData.titleVariant
-                  ),
-                  datapageData
-              )
+            ? getIndicatorLabel(datapageData, true)
             : labels[i]
     )
 }

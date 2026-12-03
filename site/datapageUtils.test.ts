@@ -222,14 +222,14 @@ describe(getProducerDocsLabel, () => {
     })
 })
 
-const pane = (fields: Partial<DataPageDataV2>): IndicatorPaneData => ({
-    datapageData: {
-        title: { title: "Population" },
-        ...fields,
-    } as DataPageDataV2,
-})
-
 describe(getIndicatorLabels, () => {
+    const pane = (fields: Partial<DataPageDataV2>): IndicatorPaneData => ({
+        datapageData: {
+            title: { title: "Population" },
+            ...fields,
+        } as DataPageDataV2,
+    })
+
     it("leaves out title variants when the names differ", () => {
         expect(
             getIndicatorLabels([
