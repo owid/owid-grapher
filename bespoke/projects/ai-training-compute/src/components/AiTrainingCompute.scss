@@ -142,12 +142,38 @@
     overflow: visible;
 }
 
-.compute-tooltip__description {
-    margin: 0 0 8px;
-    font-size: 13px;
-    font-style: italic;
-    line-height: 1.4;
-    color: $dark-text;
+// The developer, on its own line under the model's name
+.frame.ai-training-compute .Tooltip .frontmatter .title .annotation {
+    display: block;
+    font-size: 14px;
+    color: #000;
+}
+
+.frame.ai-training-compute .Tooltip .content > .compute-tooltip__description {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid $gray-30;
+    font-size: 12px;
+    line-height: 15px;
+    color: $gray-80;
+}
+
+.frame.ai-training-compute .Tooltip .content .variable .detail {
+    color: $gray-70;
+}
+
+.compute-tooltip__date {
+    display: block;
+    font-size: 12px;
+    line-height: 15.75px;
+    padding-top: 1px;
+    color: #000;
+}
+
+.compute-tooltip__scientific {
+    font-size: 0.8em;
+    font-weight: normal;
+    color: $gray-70;
 }
 
 // The static chart's beige, instead of the frame's white
