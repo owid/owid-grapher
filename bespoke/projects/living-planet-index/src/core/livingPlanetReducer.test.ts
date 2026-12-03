@@ -305,7 +305,7 @@ const UNITED_STATES = { kind: "country", name: "United States" } as const
 const reduce = createLivingPlanetReducer(METADATA)
 
 describe("choosing a place", () => {
-    it("keeps the group when the place has some of it, and clears it when not", () => {
+    it("keeps the group, even where the place has none of it", () => {
         const mammals = withFilters({
             text: "",
             species: null,
@@ -320,7 +320,7 @@ describe("choosing a place", () => {
         expect(
             reduce(mammals, { type: "setPlaceFilter", place: UNITED_STATES })
                 .filters.group
-        ).toBeNull()
+        ).toBe("Mammals")
     })
 })
 
@@ -338,7 +338,7 @@ describe("the species filter", () => {
         expect(withText.filters).toMatchObject({ text: "fox", species: null })
     })
 
-    it("stays for a place where the species lives and goes for one where it doesn't", () => {
+    it("stays for any place, even one where the species doesn't live", () => {
         expect(
             reduce(baldEagleChosen, {
                 type: "setPlaceFilter",
@@ -348,7 +348,7 @@ describe("the species filter", () => {
         expect(
             reduce(baldEagleChosen, { type: "setPlaceFilter", place: ITALY })
                 .filters.species
-        ).toBeNull()
+        ).toEqual({ speciesIndex: BALD_EAGLE, name: "Bald eagle" })
     })
 
     it("goes for a group or status the species isn't in", () => {

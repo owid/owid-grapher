@@ -1,5 +1,4 @@
 import {
-    GROUPS,
     type Group,
     type Population,
     type RedListCategory,
@@ -119,38 +118,6 @@ export function selectShownSpeciesIndexes(
     return shownSpeciesIndexes
 }
 
-export function selectAvailableGroups(
-    populations: readonly Population[],
-    species: readonly Species[],
-    filters: Filters
-): ReadonlySet<Group> {
-    const isShownInAnyGroup = createPopulationMatcher(species, {
-        ...filters,
-        species: null,
-        group: null,
-    })
-    const availableGroups = new Set<Group>(filters.group ? [filters.group] : [])
-    for (const population of populations) {
-        if (availableGroups.has(population.group)) continue
-        if (isShownInAnyGroup(population)) {
-            availableGroups.add(population.group)
-            if (availableGroups.size === GROUPS.length) break
-        }
-    }
-    return availableGroups
-}
-
-export function describeUnavailableGroup(
-    group: Group,
-    filters: Pick<Filters, "text" | "place" | "status">
-): string {
-    let description = `No ${formatGroupWithStatus(group.toLowerCase(), filters.status)}`
-    if (filters.text !== "") description += ` match “${filters.text}”`
-    if (filters.place)
-        description += ` in ${formatPlaceInSentence(filters.place.name, "short")}`
-    return description
-}
-
 export function formatHeaderLabel(filters: Filters): string {
     if (filters.species) {
         const { name } = filters.species
@@ -172,7 +139,9 @@ export function formatHeaderLabel(filters: Filters): string {
 }
 
 export function describeEmptyResult(filters: Filters): string {
-    const { text, place, group, status } = filters
+    const { text, species, place, group, status } = filters
+    if (species && place)
+        return `${species.name} has no populations in ${formatPlaceInSentence(place.name, "full")}.`
     const adjective = group ? GROUP_ADJECTIVES[group] : null
     if (text !== "") {
         let description = `No species names contain ‘${text}’`

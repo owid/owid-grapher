@@ -2,7 +2,6 @@ import { memo, useId, useMemo, useState } from "react"
 import cx from "clsx"
 
 import type { ChipKind, Filters, Place } from "../core/filterHelpers.js"
-import type { Group } from "../core/livingPlanetDataHelpers.js"
 import type { LivingPlanetAction } from "../core/livingPlanetReducer.js"
 import { addChipKind, selectChips } from "../core/searchFieldHelpers.js"
 import {
@@ -18,13 +17,11 @@ import { getSuggestionOptionId, SuggestionList } from "./SuggestionList.js"
 export const SearchPanel = memo(function SearchPanel({
     filters,
     input,
-    availableGroups,
     suggestionIndex,
     dispatch,
 }: {
     filters: Filters
     input: string
-    availableGroups: ReadonlySet<Group>
     suggestionIndex: SuggestionIndex
     dispatch: React.Dispatch<LivingPlanetAction>
 }): React.ReactElement {
@@ -162,7 +159,6 @@ export const SearchPanel = memo(function SearchPanel({
             ) : (
                 <GroupButtons
                     filters={filters}
-                    availableGroups={availableGroups}
                     onGroupSelect={(group) =>
                         dispatch({ type: "setGroupFilter", group })
                     }

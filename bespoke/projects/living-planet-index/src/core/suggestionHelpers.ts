@@ -66,7 +66,7 @@ export interface SuggestionIndex {
     placeFuzzySearch: FuzzySearch<IndexedPlace>
     statuses: readonly IndexedStatus[]
     statusFuzzySearch: FuzzySearch<IndexedStatus>
-    speciesStatuses: readonly (RedListCategory | null)[]
+    categoriesInData: ReadonlySet<RedListCategory>
 }
 
 const MAX_SPECIES_SUGGESTIONS = 4
@@ -153,8 +153,10 @@ export function buildSuggestionIndex(
             statuses,
             (entry) => entry.foldedLabel
         ),
-        speciesStatuses: metadata.species.map(
-            (entry) => entry.redListStatus?.category ?? null
+        categoriesInData: new Set(
+            metadata.species
+                .map((entry) => entry.redListStatus?.category)
+                .filter((category) => category !== undefined)
         ),
     }
 }
@@ -171,14 +173,15 @@ export function buildSuggestions(
         ...buildLiteralSpeciesSuggestions(
             index,
             query,
-            speciesPopulationCounts
+            speciesPopulationCounts,
+            filters
         ),
         ...buildPlaceSuggestions(index, query, filters),
         ...buildStatusSuggestions(index, query, filters),
     ]
     if (suggestions.length > 0) return suggestions
     return [
-        ...buildFuzzySpeciesSuggestions(index, query, speciesPopulationCounts),
+        ...buildFuzzySpeciesSuggestions(index, query, filters),
         ...buildFuzzyPlaceSuggestions(index, query, filters),
         ...buildFuzzyStatusSuggestions(index, query, filters),
     ]
@@ -217,19 +220,18 @@ function countSpeciesPopulations(
         if (isInPlace(population, filters.place))
             counts[population.speciesIndex]++
     }
-    // A count of zero keeps the chosen species out of the suggestions
-    if (filters.species) counts[filters.species.speciesIndex] = 0
     return counts
 }
 
 function buildLiteralSpeciesSuggestions(
     index: SuggestionIndex,
     query: string,
-    populationCounts: Int32Array
+    populationCountsInPlace: Int32Array,
+    filters: Filters
 ): Suggestion[] {
     const ranked: { entry: IndexedSpecies; match: Match }[] = []
     for (const entry of index.species) {
-        if (populationCounts[entry.speciesIndex] === 0) continue
+        if (entry.speciesIndex === filters.species?.speciesIndex) continue
         const match = rankFoldedMatch(entry.foldedLabel, query)
         if (match) ranked.push({ entry, match })
     }
@@ -237,8 +239,8 @@ function buildLiteralSpeciesSuggestions(
         .sort(
             (a, b) =>
                 TIER_RANKS[a.match.tier] - TIER_RANKS[b.match.tier] ||
-                populationCounts[b.entry.speciesIndex] -
-                    populationCounts[a.entry.speciesIndex] ||
+                populationCountsInPlace[b.entry.speciesIndex] -
+                    populationCountsInPlace[a.entry.speciesIndex] ||
                 a.entry.label.localeCompare(b.entry.label)
         )
         .slice(0, MAX_SPECIES_SUGGESTIONS)
@@ -250,12 +252,12 @@ function buildLiteralSpeciesSuggestions(
 function buildFuzzySpeciesSuggestions(
     index: SuggestionIndex,
     query: string,
-    populationCounts: Int32Array
+    filters: Filters
 ): Suggestion[] {
     return findFuzzyMatches(
         index.speciesFuzzySearch,
         query,
-        (entry) => populationCounts[entry.speciesIndex] > 0,
+        (entry) => entry.speciesIndex !== filters.species?.speciesIndex,
         MAX_SPECIES_SUGGESTIONS
     ).map(({ entry, matchedIndexes }) =>
         toSpeciesSuggestion(entry, matchedIndexes)
@@ -284,13 +286,12 @@ function buildFuzzyStatusSuggestions(
     query: string,
     filters: Filters
 ): Suggestion[] {
-    const categoriesInPlace = findCategoriesInPlace(index, filters.place)
     return findFuzzyMatches(
         index.statusFuzzySearch,
         query,
         (entry, matchedIndexes) =>
             entry.status !== filters.status &&
-            hasCategoryIn(entry.status, categoriesInPlace) &&
+            hasCategoryIn(entry.status, index.categoriesInData) &&
             startsAtWord(entry.foldedLabel, matchedIndexes),
         MAX_STATUS_SUGGESTIONS
     ).map(({ entry, matchedIndexes }) =>
@@ -351,9 +352,10 @@ function buildStatusSuggestions(
         if (match && match.tier !== "anywhere") matched.push({ entry, match })
     }
     if (matched.length === 0) return []
-    const categoriesInPlace = findCategoriesInPlace(index, filters.place)
     return matched
-        .filter(({ entry }) => hasCategoryIn(entry.status, categoriesInPlace))
+        .filter(({ entry }) =>
+            hasCategoryIn(entry.status, index.categoriesInData)
+        )
         .sort((a, b) => TIER_RANKS[a.match.tier] - TIER_RANKS[b.match.tier])
         .slice(0, MAX_STATUS_SUGGESTIONS)
         .map(({ entry, match }) =>
@@ -376,18 +378,6 @@ function hasCategoryIn(
     return getStatusCategories(status).some((category) =>
         categories.has(category)
     )
-}
-
-function findCategoriesInPlace(
-    index: SuggestionIndex,
-    place: Place | null
-): Set<RedListCategory> {
-    const categories = new Set<RedListCategory>()
-    for (const population of index.populations) {
-        const category = index.speciesStatuses[population.speciesIndex]
-        if (category && isInPlace(population, place)) categories.add(category)
-    }
-    return categories
 }
 
 function toSpeciesSuggestion(

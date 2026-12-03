@@ -130,7 +130,7 @@ describe(buildSuggestions, () => {
         expect(buildSuggestions(index, "  o ", NO_FILTERS)).toEqual([])
     })
 
-    it("offers species only from within the place chip, counting ties there", () => {
+    it("ranks species in the place chip first, counting ties there, and still offers the rest", () => {
         const index = makeIndex([
             {
                 commonName: "Alpine newt",
@@ -143,6 +143,7 @@ describe(buildSuggestions, () => {
         expect(labelsOf(buildSuggestions(index, "alpine", inItaly))).toEqual([
             "Alpine ibex",
             "Alpine newt",
+            "Alpine marmot",
         ])
     })
 
@@ -192,7 +193,7 @@ describe(buildSuggestions, () => {
         expect(buildSuggestions(index, "data", NO_FILTERS)).toEqual([])
     })
 
-    it("offers 'Threatened' only where a Critically Endangered, Endangered or Vulnerable species lives", () => {
+    it("offers 'Threatened' only when the data has a Critically Endangered, Endangered or Vulnerable species", () => {
         const index = makeIndex([
             { commonName: "Koala", status: "VU", populations: [ITALY] },
             { commonName: "Robin", status: "LC", populations: [FRANCE] },
@@ -200,13 +201,13 @@ describe(buildSuggestions, () => {
         expect(
             describeAll(buildSuggestions(index, "threat", NO_FILTERS))
         ).toEqual(["status Threatened"])
-        const inFrance = withPlace({ kind: "country", name: "France" })
-        expect(labelsOf(buildSuggestions(index, "threat", inFrance))).toEqual(
-            []
-        )
+        const onlyRobin = makeIndex([
+            { commonName: "Robin", status: "LC", populations: [FRANCE] },
+        ])
+        expect(buildSuggestions(onlyRobin, "threat", NO_FILTERS)).toEqual([])
     })
 
-    it("offers only statuses in the chosen place, and never the chosen status", () => {
+    it("offers statuses whatever the chosen place, and never the chosen status", () => {
         const index = makeIndex([
             { commonName: "Saola", status: "CR", populations: [FRANCE] },
             { commonName: "Red panda", status: "EN", populations: [ITALY] },
@@ -214,7 +215,7 @@ describe(buildSuggestions, () => {
         const inItaly = withPlace({ kind: "country", name: "Italy" })
         expect(
             labelsOf(buildSuggestions(index, "endangered", inItaly))
-        ).toEqual(["Endangered"])
+        ).toEqual(["Endangered", "Critically Endangered"])
         expect(
             labelsOf(
                 buildSuggestions(index, "endangered", {
@@ -355,7 +356,7 @@ describe(buildSuggestions, () => {
         ).toEqual(["status Endangered"])
     })
 
-    it("never offers the chosen place or status, or a status missing from the place, as a fuzzy match", () => {
+    it("never offers the chosen place or status as a fuzzy match", () => {
         const index = makeIndex([
             { commonName: "Kea", status: "EN", populations: [ITALY] },
             { commonName: "Saola", status: "CR", populations: [FRANCE] },
@@ -375,23 +376,16 @@ describe(buildSuggestions, () => {
                 })
             )
         ).toEqual(["Critically Endangered"])
-        expect(
-            labelsOf(
-                buildSuggestions(
-                    index,
-                    "critcal",
-                    withPlace({ kind: "country", name: "Italy" })
-                )
-            )
-        ).toEqual([])
     })
 
-    it("keeps fuzzy species within the place chip", () => {
+    it("offers fuzzy species from outside the place chip", () => {
         const index = makeIndex([
             { commonName: "Bald eagle", populations: [FRANCE] },
         ])
         const inItaly = withPlace({ kind: "country", name: "Italy" })
-        expect(buildSuggestions(index, "bld egl", inItaly)).toEqual([])
+        expect(labelsOf(buildSuggestions(index, "bld egl", inItaly))).toEqual([
+            "Bald eagle",
+        ])
     })
 })
 

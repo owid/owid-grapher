@@ -247,12 +247,6 @@
             outline: 2px solid $blue-50;
             outline-offset: 1px;
         }
-
-        &:disabled {
-            color: $gray-50;
-            background: none;
-            cursor: default;
-        }
     }
 
     .living-planet-index-search__group--chosen,

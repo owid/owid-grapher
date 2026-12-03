@@ -97,24 +97,7 @@ export function createLivingPlanetReducer(
             case "setPlaceFilter":
                 return withFilters(
                     { ...state, searchInput: "" },
-                    {
-                        ...state.filters,
-                        place: action.place,
-                        species: hasSpeciesInPlace(
-                            metadata,
-                            action.place,
-                            state.filters.species
-                        )
-                            ? state.filters.species
-                            : null,
-                        group: hasGroupInPlace(
-                            metadata,
-                            action.place,
-                            state.filters.group
-                        )
-                            ? state.filters.group
-                            : null,
-                    }
+                    { ...state.filters, place: action.place }
                 )
             case "setGroupFilter":
                 return withFilters(state, {
@@ -314,21 +297,6 @@ function isPopulationMuted(
     )
 }
 
-function hasGroupInPlace(
-    metadata: LivingPlanetMetadata,
-    place: Place | null,
-    group: Group | null
-): boolean {
-    if (group === null) return true
-    return (
-        selectShownSpeciesIndexes(metadata.populations, metadata.species, {
-            ...NO_FILTERS,
-            place,
-            group,
-        }).size > 0
-    )
-}
-
 function applyFilters(
     state: LivingPlanetState,
     filters: Filters,
@@ -347,19 +315,6 @@ function applyFilters(
         openSpeciesScrollRequestCount:
             state.openSpeciesScrollRequestCount + (openSpecies ? 1 : 0),
     }
-}
-
-function hasSpeciesInPlace(
-    metadata: LivingPlanetMetadata,
-    place: Place | null,
-    species: SpeciesFilter | null
-): boolean {
-    if (species === null || place === null) return true
-    return metadata.populations.some(
-        (population) =>
-            population.speciesIndex === species.speciesIndex &&
-            population[place.kind] === place.name
-    )
 }
 
 function isSpeciesInGroup(

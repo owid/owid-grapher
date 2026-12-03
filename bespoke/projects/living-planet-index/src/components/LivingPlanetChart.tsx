@@ -33,10 +33,7 @@ import type {
     DescriptionsByScientificName,
     ValuesByYearOffset,
 } from "../core/livingPlanetDataHelpers.js"
-import {
-    selectShownPopulationMask,
-    selectAvailableGroups,
-} from "../core/filterHelpers.js"
+import { selectShownPopulationMask } from "../core/filterHelpers.js"
 import {
     createInitialLivingPlanetChartState,
     createLivingPlanetChartReducer,
@@ -197,11 +194,6 @@ function LivingPlanetChartContent({
         [populations, species]
     )
 
-    const availableGroups = useMemo(
-        () => selectAvailableGroups(populations, species, filters),
-        [populations, species, filters]
-    )
-
     const suggestionIndex = useMemo(
         () => buildSuggestionIndex(data.metadata),
         [data.metadata]
@@ -357,7 +349,6 @@ function LivingPlanetChartContent({
                 <SearchPanel
                     filters={filters}
                     input={searchInput}
-                    availableGroups={availableGroups}
                     suggestionIndex={suggestionIndex}
                     dispatch={dispatchAction}
                 />
