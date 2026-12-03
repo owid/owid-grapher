@@ -140,6 +140,11 @@ const SECTIONS: readonly SectionSpec[] = [
             "comparisonLines",
         ],
     },
+    {
+        title: "Data page",
+        intro: "How the chart's data page documents its indicators. The chart itself ignores these.",
+        properties: ["disableMetadataStitching"],
+    },
 ]
 
 /** Enums with more values than this are collapsed into a details block. */
