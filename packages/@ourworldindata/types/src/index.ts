@@ -165,8 +165,7 @@ export {
 export {
     TagGraphRootName,
     TagGraphTableName,
-    type DbInsertTagGraphNode,
-    type DbPlainTagGraphNode,
+    type DbInsertTagGraphEdge,
     type TagGraphTag,
     type TagGraphEdge,
     type NormalizedTagGraph,

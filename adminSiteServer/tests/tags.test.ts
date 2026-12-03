@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest"
 import { getAdminTestEnv } from "./testEnv.js"
 import {
     DbInsertTag,
-    DbInsertTagGraphNode,
+    DbInsertTagGraphEdge,
     DbInsertPostGdoc,
     DbInsertPostGdocXTag,
     TagsTableName,
@@ -37,7 +37,7 @@ describe("Tag graph and breadcrumbs", { timeout: 15000 }, () => {
         { name: "CO2 & Greenhouse Gas Emissions", slug: "co2-and-greenhouse-gas-emissions", id: 5 },
     ]
 
-    const dummyTagGraph: DbInsertTagGraphNode[] = [
+    const dummyTagGraph: DbInsertTagGraphEdge[] = [
         { parentId: 1, childId: 2 },
         { parentId: 2, childId: 6 },
         { parentId: 2, childId: 3, weight: 110 },
