@@ -15,16 +15,27 @@ import {
     getYTickExponents,
 } from "./axes.js"
 
-export interface YTick {
+export interface YTickLabel {
+    /** "1 million", or "10⁶" on narrow charts */
+    text: string
+    /** "10⁶", shown in brackets after the text */
+    scientific?: string
+}
+
+export interface YTick extends YTickLabel {
     value: number
-    lines: string[]
+}
+
+/** "1 million (10⁶)" */
+export function formatYTickLabel({ text, scientific }: YTickLabel): string {
+    return scientific ? `${text} (${scientific})` : text
 }
 
 export interface YAxis {
     domain: [number, number]
     ticksFor: (plotHeight: number) => YTick[]
     gridValues: (plotHeight: number) => number[]
-    linesFor: (value: number) => string[]
+    labelFor: (value: number) => YTickLabel
 }
 
 /**
@@ -53,16 +64,19 @@ export function getYAxis({
             else maxExp = minExp + 3
         }
         const domain: [number, number] = [10 ** minExp, 10 ** maxExp]
-        const linesFor = (value: number): string[] => {
+        const labelFor = (value: number): YTickLabel => {
             const exp = Math.round(Math.log10(value))
             return isNarrow
-                ? [formatPowerOfTen(exp)]
-                : [`${formatPowerOfTenTick(exp)} (${formatPowerOfTen(exp)})`]
+                ? { text: formatPowerOfTen(exp) }
+                : {
+                      text: formatPowerOfTenTick(exp),
+                      scientific: formatPowerOfTen(exp),
+                  }
         }
         const ticksFor = (plotHeight: number): YTick[] =>
             getYTickExponents([minExp, maxExp], plotHeight).map((exp) => ({
                 value: 10 ** exp,
-                lines: linesFor(10 ** exp),
+                ...labelFor(10 ** exp),
             }))
         return {
             domain,
@@ -71,7 +85,7 @@ export function getYAxis({
                 R.range(Math.ceil(minExp - 1e-9), Math.floor(maxExp + 1e-9) + 1)
                     .filter((exp) => exp % 3 === 0)
                     .map((exp) => 10 ** exp),
-            linesFor,
+            labelFor,
         }
     }
 
@@ -85,25 +99,43 @@ export function getYAxis({
                   .domain()[1]
     const max = yBounds.max && yBounds.max > min ? yBounds.max : autoMax
     const domain: [number, number] = [min, max]
-    const linesFor = (value: number): string[] => {
-        if (value === 0) return ["0"]
-        if (isNarrow) return [formatScientific(value, { significantDigits: 3 })]
-        const words = formatFlopInWords(value, { significantDigits: 3 })
-        return [
-            `${words} (${formatScientific(value, { significantDigits: 3 })})`,
-        ]
+    const labelFor = (
+        value: number,
+        { showUnitMantissa = false } = {}
+    ): YTickLabel => {
+        if (value === 0) return { text: "0" }
+        const scientific = formatScientific(value, {
+            significantDigits: 3,
+            showUnitMantissa,
+        })
+        if (isNarrow) return { text: scientific }
+        return {
+            text: formatFlopInWords(value, { significantDigits: 3 }),
+            scientific,
+        }
     }
-    const ticksFor = (plotHeight: number): YTick[] =>
-        (min === 0
-            ? getLinearYTicks(max, plotHeight)
-            : scaleLinear()
-                  .domain(domain)
-                  .ticks(Math.max(2, Math.floor(plotHeight / 50)))
-        ).map((value) => ({ value, lines: linesFor(value) }))
+    const ticksFor = (plotHeight: number): YTick[] => {
+        const values =
+            min === 0
+                ? getLinearYTicks(max, plotHeight)
+                : scaleLinear()
+                      .domain(domain)
+                      .ticks(Math.max(2, Math.floor(plotHeight / 50)))
+        // "1 × 10²⁶" where other ticks read "2 × 10²⁶", so the columns align
+        const showUnitMantissa = values.some(
+            (value) =>
+                value > 0 &&
+                formatScientific(value, { significantDigits: 3 }).includes("×")
+        )
+        return values.map((value) => ({
+            value,
+            ...labelFor(value, { showUnitMantissa }),
+        }))
+    }
     return {
         domain,
         ticksFor,
         gridValues: (plotHeight) => ticksFor(plotHeight).map((t) => t.value),
-        linesFor,
+        labelFor,
     }
 }

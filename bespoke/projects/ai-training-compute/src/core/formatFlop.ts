@@ -46,17 +46,26 @@ export function formatPowerOfTen(exponent: number): string {
     return `10${superscript}`
 }
 
-/** "9.4 × 10²⁶" */
+/**
+ * "9.4 × 10²⁶", with thin spaces around the ×. A mantissa of 1 is left out
+ * ("10²⁶") unless `showUnitMantissa`
+ */
 export function formatScientific(
     value: number,
-    { significantDigits = 2 }: { significantDigits?: number } = {}
+    {
+        significantDigits = 2,
+        showUnitMantissa = false,
+    }: { significantDigits?: number; showUnitMantissa?: boolean } = {}
 ): string {
-    const exponent = Math.floor(Math.log10(value))
-    const mantissa = Number(
+    let exponent = Math.floor(Math.log10(value))
+    let mantissa = Number(
         (value / 10 ** exponent).toPrecision(significantDigits)
     )
-    if (mantissa === 10) return formatPowerOfTen(exponent + 1)
-    return mantissa === 1
+    if (mantissa === 10) {
+        mantissa = 1
+        exponent += 1
+    }
+    return mantissa === 1 && !showUnitMantissa
         ? formatPowerOfTen(exponent)
-        : `${mantissa} × ${formatPowerOfTen(exponent)}`
+        : `${mantissa}\u2009×\u2009${formatPowerOfTen(exponent)}`
 }

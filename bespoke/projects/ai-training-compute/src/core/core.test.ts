@@ -40,11 +40,14 @@ describe(formatFlopInWords, () => {
 
 describe(formatScientific, () => {
     it("uses superscript exponents and drops a mantissa of 1", () => {
-        expect(formatScientific(9.4e26)).toBe("9.4 × 10²⁶")
+        expect(formatScientific(9.4e26)).toBe("9.4\u2009×\u200910²⁶")
         expect(formatScientific(1e25)).toBe("10²⁵")
         expect(formatScientific(9.97e25)).toBe("10²⁶")
+        expect(formatScientific(1e25, { showUnitMantissa: true })).toBe(
+            "1\u2009×\u200910²⁵"
+        )
         expect(formatScientific(1.25e26, { significantDigits: 3 })).toBe(
-            "1.25 × 10²⁶"
+            "1.25\u2009×\u200910²⁶"
         )
     })
 })

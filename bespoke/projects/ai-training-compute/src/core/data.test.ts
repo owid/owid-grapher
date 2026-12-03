@@ -12,7 +12,7 @@ import {
     getTimeDomain,
     getYearExtent,
 } from "./timeDomain.js"
-import { getYAxis } from "./yAxis.js"
+import { formatYTickLabel, getYAxis } from "./yAxis.js"
 import { getColor } from "./colorSchemes.js"
 import { AiModel } from "./constants.js"
 
@@ -156,7 +156,7 @@ describe(getYAxis, () => {
         expect(axis.ticksFor(500).map((t) => Math.log10(t.value))).toEqual([
             0, 3, 6, 9, 12, 15, 18, 21, 24, 27,
         ])
-        expect(axis.linesFor(1e6)).toEqual(["1 million (10⁶)"])
+        expect(formatYTickLabel(axis.labelFor(1e6))).toBe("1 million (10⁶)")
     })
 
     it("takes configured bounds over the data's", () => {
@@ -179,7 +179,7 @@ describe(getYAxis, () => {
         })
         expect(axis.domain[0]).toBe(0)
         expect(axis.domain[1]).toBeGreaterThanOrEqual(9.4e26)
-        expect(axis.ticksFor(500)[0].lines).toEqual(["0"])
+        expect(formatYTickLabel(axis.ticksFor(500)[0])).toBe("0")
     })
 
     it("keeps the domain ordered when yBounds exceed the data or invert", () => {
@@ -225,7 +225,9 @@ describe(getYAxis, () => {
             yBounds: { min: 1e26, max: 1.5e26 },
             isNarrow: false,
         })
-        expect(axis.linesFor(1.25e26)).toEqual(["125 septillion (1.25 × 10²⁶)"])
+        expect(formatYTickLabel(axis.labelFor(1.25e26))).toBe(
+            "125 septillion (1.25\u2009×\u200910²⁶)"
+        )
     })
 })
 
@@ -244,14 +246,30 @@ describe("narrow y axis labels", () => {
             yBounds: {},
             isNarrow: true,
         })
-        expect(log.linesFor(1e6)).toEqual(["10⁶"])
+        expect(formatYTickLabel(log.labelFor(1e6))).toBe("10⁶")
         const linear = getYAxis({
             values: [9.4e26],
             yScaleType: "linear",
             yBounds: {},
             isNarrow: true,
         })
-        expect(linear.linesFor(2e26)).toEqual(["2 × 10²⁶"])
+        expect(formatYTickLabel(linear.labelFor(2e26))).toBe(
+            "2\u2009×\u200910²⁶"
+        )
+    })
+
+    it("write a mantissa of 1 where other ticks have one, so they line up", () => {
+        const linear = getYAxis({
+            values: [9.4e26],
+            yScaleType: "linear",
+            yBounds: {},
+            isNarrow: true,
+        })
+        const labels = linear.ticksFor(500).map(formatYTickLabel)
+        expect(labels).toContain("1\u2009×\u200910²⁶")
+        expect(
+            labels.filter((label) => label !== "0" && !label.includes("×"))
+        ).toEqual([])
     })
 })
 

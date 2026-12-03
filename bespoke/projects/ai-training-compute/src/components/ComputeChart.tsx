@@ -31,7 +31,7 @@ import {
 } from "../core/colorSchemes.js"
 import { formatFlopInWords } from "../core/formatFlop.js"
 import { getYearTicks } from "../core/axes.js"
-import { getYAxis, YAxis } from "../core/yAxis.js"
+import { formatYTickLabel, getYAxis, YAxis } from "../core/yAxis.js"
 import { Box, placeLabels } from "../core/labelPlacement.js"
 import { LANDMARKS } from "../core/landmarks.js"
 import { CONFIDENCE_FACTORS, getComputeRange } from "../core/uncertainty.js"
@@ -65,7 +65,7 @@ const X_LABEL_GAP_BELOW_GRIDLINE = 16
 // Semi-transparent so overlapping dots stay visible
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
-const AXIS_TITLE = "Training compute (FLOP)"
+const AXIS_TITLE = "Training compute, in FLOP"
 const AXIS_TITLE_FONT_SIZE = FONT_SIZE + 1
 const LOG_SCALE_SUFFIX = " — logarithmic scale"
 /** Bottom of the axis title's descenders */
@@ -149,8 +149,7 @@ export function ComputeChart({
         0,
         ...yAxis
             .ticksFor(height)
-            .flatMap((tick) => tick.lines)
-            .map((line) => Bounds.forText(line, { fontSize: FONT_SIZE }).width)
+            .map((tick) => getTextWidth(formatYTickLabel(tick)))
     )
     const plotLeft = tickLabelWidth + 8
     const hasZeroLine = yAxis.domain[0] === 0
@@ -181,16 +180,8 @@ export function ComputeChart({
               labelLeft: (value) =>
                   plot.left -
                   6 -
-                  Math.max(
-                      ...yAxis
-                          .linesFor(value)
-                          .map(
-                              (line) =>
-                                  Bounds.forText(line, { fontSize: FONT_SIZE })
-                                      .width
-                          )
-                  ),
-              labelHalfHeight: (yAxis.linesFor(1).length * FONT_SIZE) / 2 + 2,
+                  getTextWidth(formatYTickLabel(yAxis.labelFor(value))),
+              labelHalfHeight: FONT_SIZE / 2 + 2,
               isNarrow,
           })
         : undefined
@@ -393,25 +384,20 @@ export function ComputeChart({
                     <tspan fontWeight={700}>{AXIS_TITLE}</tspan>
                     {isLog && <tspan fill={GRAY_70}>{LOG_SCALE_SUFFIX}</tspan>}
                 </text>
-                {yTicks.map(({ value, lines }) => (
+                {yTicks.map(({ value, text, scientific }) => (
                     <text
                         key={`y-${value}`}
                         x={plot.left - 6}
-                        y={yScale(value) - ((lines.length - 1) * FONT_SIZE) / 2}
+                        y={yScale(value)}
                         textAnchor="end"
                         dominantBaseline="middle"
                         fontSize={FONT_SIZE}
                         fill={GRAY_70}
                     >
-                        {lines.map((line, i) => (
-                            <tspan
-                                key={line}
-                                x={plot.left - 6}
-                                dy={i === 0 ? 0 : FONT_SIZE}
-                            >
-                                {line}
-                            </tspan>
-                        ))}
+                        {text}
+                        {scientific && (
+                            <tspan fill={GRAY_60}> ({scientific})</tspan>
+                        )}
                     </text>
                 ))}
                 {arrows && <ThousandfoldArrows layout={arrows} />}
@@ -863,6 +849,22 @@ function layoutModelLabels({
     })
 }
 
+/** Width of a thin space in Lato, in em */
+const THIN_SPACE_WIDTH = 0.125
+
+/**
+ * Estimated width of text at FONT_SIZE. The shared estimate counts characters
+ * it has no width for as an "x", which is four times a thin space
+ */
+function getTextWidth(text: string): number {
+    const thinSpaceCount = text.split("\u2009").length - 1
+    return (
+        Bounds.forText(text.replaceAll("\u2009", ""), { fontSize: FONT_SIZE })
+            .width +
+        thinSpaceCount * THIN_SPACE_WIDTH * FONT_SIZE
+    )
+}
+
 function makeYScale(
     domain: [number, number],
     isLog: boolean,
@@ -882,7 +884,7 @@ function getPlotTop(yAxis: YAxis, isLog: boolean, plotBottom: number): number {
     const y = makeYScale(yAxis.domain, isLog, [plotBottom, MIN_PLOT_TOP])(
         topTick.value
     )
-    const labelTop = y - (topTick.lines.length * FONT_SIZE) / 2
+    const labelTop = y - FONT_SIZE / 2
     const shortfall = AXIS_TITLE_BOTTOM + TICK_LABEL_TITLE_GAP - labelTop
     return MIN_PLOT_TOP + Math.max(0, shortfall)
 }
