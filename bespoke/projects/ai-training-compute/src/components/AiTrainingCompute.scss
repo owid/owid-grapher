@@ -137,6 +137,11 @@
     height: 100%;
 }
 
+// The 1,000× arrows' text may reach into the frame's padding
+.compute-chart > svg {
+    overflow: visible;
+}
+
 .compute-tooltip__description {
     margin: 0 0 8px;
     font-size: 13px;

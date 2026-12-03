@@ -177,12 +177,18 @@ export function ComputeChart({
         ? layoutThousandfoldArrows({
               tickExponents: yTicks.map((t) => Math.round(Math.log10(t.value))),
               yScale,
-              labelLeft: (value) =>
-                  plot.left -
-                  6 -
-                  getTextWidth(formatYTickLabel(yAxis.labelFor(value))),
-              labelHalfHeight: FONT_SIZE / 2 + 2,
-              isNarrow,
+              labelSpan: (value) => {
+                  const label = yAxis.labelFor(value)
+                  const right = plot.left - 6
+                  const anchored = label.scientific
+                      ? `(${label.scientific})`
+                      : label.text
+                  return {
+                      left: right - getTextWidth(formatYTickLabel(label)),
+                      right,
+                      anchor: right - getTextWidth(anchored) / 2,
+                  }
+              },
           })
         : undefined
 
@@ -921,20 +927,49 @@ function coversDot(
     )
 }
 
-const ARROW_OFFSET_X = 5
-const ARROW_INSET_Y = 3
+const ARROW_TEXT_GAP = 4
+const ARROW_HEAD_LENGTH = 4
+/** Half the arrowhead's width: BezierArrow's heads are at 45° */
+const ARROW_HEAD_HALF_WIDTH = ARROW_HEAD_LENGTH * Math.SQRT1_2
+/** Least space between an arrowhead and either end of its label */
+const ARROW_LABEL_INSET = 2
+/**
+ * How far each 1,000× arrow's handles sit from its start and end, beside the
+ * arrow towards its text and along it towards its middle, as a share of its
+ * length
+ */
+const ARROW_HANDLE_OFFSET_SHARE = 6 / 22
+
+/** How far a curve this long bulges towards its text: ¾ of its handles' offset */
+function getArrowBulge(arrowLength: number): number {
+    return (3 / 4) * ARROW_HANDLE_OFFSET_SHARE * arrowLength
+}
+const ARROW_TEXT_REST = "more compute"
+const ARROW_LINE_HEIGHT = SMALL_FONT_SIZE
+/** An arrow is as long as its two lines of text */
+const ARROW_LENGTH = 2 * ARROW_LINE_HEIGHT
+/** Length of an arrow beside "1,000×" alone */
+const ARROW_SHORT_LENGTH = 14
+/** Least space between an arrow and its text and the tick labels around them */
+const ARROW_MIN_LABEL_GAP = 6
+/**
+ * How far an arrow's text may reach left of the chart, into the frame's
+ * padding, before the text moves to the arrow's right
+ */
+const ARROW_TEXT_OVERHANG = 8
 
 interface ThousandfoldArrowLayout {
-    x: number
-    bulge: number
-    isNarrow: boolean
     labels: {
         low: number
-        y1: number
-        y2: number
-        midY: number
+        /** Which side of the arrow its text is on */
+        side: "left" | "right"
+        showsRest: boolean
+        textCenterX: number
+        arrowX: number
+        /** The arrow's tip; arrow and text center between the two ticks */
+        tipY: number
+        arrowLength: number
         factor: string
-        textX: number
         box: Box
     }[]
 }
@@ -942,21 +977,27 @@ interface ThousandfoldArrowLayout {
 /**
  * Curved arrows spelling out that each labeled gridline is a thousand times
  * the one below: between 1,000, 1 million and 1 billion when those are in
- * view, otherwise between the lowest labels in view. They run from label to
- * label in the y-axis label column, curving right towards their text.
+ * view, otherwise between the lowest labels in view. Each points up at the
+ * upper tick's label, centered on its power of ten where it can, and never
+ * nearer than ARROW_LABEL_INSET to either end of the label. Its text,
+ * "1,000×" over "more compute", sits to its left, reaching at most
+ * ARROW_TEXT_OVERHANG into the frame's padding and keeping
+ * ARROW_MIN_LABEL_GAP from the tick labels above and below. Otherwise a
+ * shorter arrow has "1,000×" alone on its left, or on its right, in the plot.
  */
 function layoutThousandfoldArrows({
     tickExponents,
     yScale,
-    labelLeft,
-    labelHalfHeight,
-    isNarrow,
+    labelSpan,
 }: {
     tickExponents: number[]
     yScale: (value: number) => number
-    labelLeft: (value: number) => number
-    labelHalfHeight: number
-    isNarrow: boolean
+    /** A tick label's left and right edges, and the middle of its power of ten */
+    labelSpan: (value: number) => {
+        left: number
+        right: number
+        anchor: number
+    }
 }): ThousandfoldArrowLayout | undefined {
     const steps = tickExponents
         .slice(0, -1)
@@ -965,88 +1006,140 @@ function layoutThousandfoldArrows({
     const pairs = (preferred.length === 2 ? preferred : steps).slice(0, 2)
     if (pairs.length === 0) return undefined
 
-    // Both arrows start a little right of the leftmost of the labels they
-    // connect, and stay a few pixels clear of the labels at either end
-    const x =
-        Math.min(
-            ...pairs.flatMap(([low, high]) => [
-                labelLeft(10 ** low),
-                labelLeft(10 ** high),
-            ])
-        ) + ARROW_OFFSET_X
-    const bulge = isNarrow ? 10 : 14
+    const widthOf = (text: string): number =>
+        Bounds.forText(text, { fontSize: SMALL_FONT_SIZE }).width
     const labels = pairs.map(([low, high]) => {
-        const y1 = yScale(10 ** low) - labelHalfHeight - ARROW_INSET_Y
-        const y2 = yScale(10 ** high) + labelHalfHeight + ARROW_INSET_Y
-        const midY = (y1 + y2) / 2
         const factor = formatFlopInWords(10 ** (high - low), {
             significantDigits: 1,
         })
-        const textX = x + bulge + 5
-        const text = isNarrow ? `${factor}×` : `${factor}× more compute`
-        const width = Bounds.forText(text, {
-            fontSize: SMALL_FONT_SIZE,
-            fontWeight: 700,
-        }).width
+        const factorWidth = widthOf(`${factor}×`)
+        const stackedWidth = Math.max(factorWidth, widthOf(ARROW_TEXT_REST))
+        const span = labelSpan(10 ** high)
+        const inset = ARROW_HEAD_HALF_WIDTH + ARROW_LABEL_INSET
+        const minX = span.left + inset
+        const maxX = span.right - inset
+        /** The arrow's x with text this wide on its left, if it fits */
+        const leftArrowXFor = (
+            textWidth: number,
+            arrowLength: number
+        ): number | undefined => {
+            const leastX =
+                textWidth -
+                ARROW_TEXT_OVERHANG +
+                ARROW_TEXT_GAP +
+                getArrowBulge(arrowLength)
+            const x = Math.max(span.anchor, leastX, minX)
+            return x <= maxX ? x : undefined
+        }
+        const spaceBetweenLabels =
+            yScale(10 ** low) - yScale(10 ** high) - FONT_SIZE
+        const hasRoomForTwoLines =
+            spaceBetweenLabels - ARROW_LENGTH >= 2 * ARROW_MIN_LABEL_GAP
+
+        const stackedX = hasRoomForTwoLines
+            ? leftArrowXFor(stackedWidth, ARROW_LENGTH)
+            : undefined
+        const factorOnlyX =
+            stackedX === undefined
+                ? leftArrowXFor(factorWidth, ARROW_SHORT_LENGTH)
+                : undefined
+        const leftX = stackedX ?? factorOnlyX
+        const side: "left" | "right" = leftX === undefined ? "right" : "left"
+        const showsRest = stackedX !== undefined
+        const textWidth = showsRest ? stackedWidth : factorWidth
+        const arrowLength = showsRest ? ARROW_LENGTH : ARROW_SHORT_LENGTH
+        const tipY =
+            (yScale(10 ** low) + yScale(10 ** high)) / 2 - arrowLength / 2
+        const arrowX =
+            leftX ??
+            R.clamp(span.anchor, { min: minX, max: Math.max(minX, maxX) })
+        const toText = getArrowBulge(arrowLength) + ARROW_TEXT_GAP
+        const textLeft =
+            side === "left" ? arrowX - toText - textWidth : arrowX + toText
+        const boxLeft = Math.min(textLeft, arrowX - 2)
+        const boxRight = Math.max(textLeft + textWidth, arrowX + 2)
         return {
             low,
-            y1,
-            y2,
-            midY,
+            side,
+            showsRest,
+            textCenterX: textLeft + textWidth / 2,
+            arrowX,
+            tipY,
+            arrowLength,
             factor,
-            textX,
             box: {
-                x: x - 2,
-                y: midY - SMALL_FONT_SIZE / 2 - 1,
-                width: textX - x + width + 2,
-                height: SMALL_FONT_SIZE + 2,
+                x: boxLeft,
+                y: tipY,
+                width: boxRight - boxLeft,
+                height: arrowLength,
             },
         }
     })
-    return { x, bulge, labels, isNarrow }
+    return { labels }
 }
 
 function ThousandfoldArrows({ layout }: { layout: ThousandfoldArrowLayout }) {
-    const { x, bulge, labels, isNarrow } = layout
     return (
         <g pointerEvents="none">
-            <defs>
-                <marker
-                    id="compute-chart-arrowhead"
-                    viewBox="0 0 10 10"
-                    refX={8}
-                    refY={5}
-                    markerWidth={6}
-                    markerHeight={6}
-                    orient="auto-start-reverse"
-                >
-                    <path d="M0,1 L9,5 L0,9 z" fill={GRAY_70} />
-                </marker>
-            </defs>
-            {labels.map(({ low, y1, y2, midY, factor, textX }) => (
-                <g key={low}>
-                    <path
-                        d={`M${x},${y1} Q${x + bulge * 2},${midY} ${x},${y2}`}
-                        fill="none"
-                        stroke={GRAY_70}
-                        strokeWidth={1.2}
-                        markerEnd="url(#compute-chart-arrowhead)"
-                    />
-                    <text
-                        x={textX}
-                        y={midY}
-                        dominantBaseline="middle"
-                        fontSize={SMALL_FONT_SIZE}
-                        fill={GRAY_80}
-                        stroke={BACKGROUND_COLOR}
-                        strokeWidth={3}
-                        paintOrder="stroke"
-                    >
-                        <tspan fontWeight={700}>{factor}×</tspan>
-                        {!isNarrow && <tspan> more compute</tspan>}
-                    </text>
-                </g>
-            ))}
+            {layout.labels.map(
+                ({
+                    low,
+                    side,
+                    showsRest,
+                    textCenterX,
+                    arrowX,
+                    tipY,
+                    arrowLength,
+                    factor,
+                }) => {
+                    const midY = tipY + arrowLength / 2
+                    const handleOffset = ARROW_HANDLE_OFFSET_SHARE * arrowLength
+                    const towardsText =
+                        side === "left" ? -handleOffset : handleOffset
+                    return (
+                        <g key={low}>
+                            <BezierArrow
+                                start={{ x: arrowX, y: tipY + arrowLength }}
+                                startHandleOffset={{
+                                    x: towardsText,
+                                    y: -handleOffset,
+                                }}
+                                endHandleOffset={{
+                                    x: towardsText,
+                                    y: handleOffset,
+                                }}
+                                end={{ x: arrowX, y: tipY }}
+                                color={GRAY_70}
+                                width={1}
+                                headLength={ARROW_HEAD_LENGTH}
+                                headDirection="chord"
+                            />
+                            <text
+                                x={textCenterX}
+                                y={
+                                    showsRest
+                                        ? midY - ARROW_LINE_HEIGHT / 2
+                                        : midY
+                                }
+                                textAnchor="middle"
+                                dominantBaseline="middle"
+                                fontSize={SMALL_FONT_SIZE}
+                                fill={GRAY_70}
+                            >
+                                {factor}×
+                                {showsRest && (
+                                    <tspan
+                                        x={textCenterX}
+                                        dy={ARROW_LINE_HEIGHT}
+                                    >
+                                        {ARROW_TEXT_REST}
+                                    </tspan>
+                                )}
+                            </text>
+                        </g>
+                    )
+                }
+            )}
         </g>
     )
 }
