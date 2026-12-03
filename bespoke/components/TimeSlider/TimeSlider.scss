@@ -132,19 +132,20 @@
     position: absolute;
     top: 50%;
     height: 2px;
+    // The padding is the hit area; the background only fills the line
+    padding: 10px 0;
+    box-sizing: content-box;
+    background: $blue-30;
+    background-clip: content-box;
     transform: translateY(-50%);
-    background: $blue-50;
     cursor: grab;
     touch-action: none;
 
-    &[data-dragging] {
-        cursor: grabbing;
+    &:hover {
+        height: 3px;
     }
 
-    // Taller hit area than the 2px line
-    &::before {
-        content: "";
-        position: absolute;
-        inset: -8px 0;
+    &[data-dragging] {
+        cursor: grabbing;
     }
 }
