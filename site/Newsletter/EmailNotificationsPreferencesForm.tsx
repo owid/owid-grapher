@@ -20,6 +20,7 @@ import {
     throwIfApiError,
 } from "./emailNotificationsApi.js"
 import { NewsletterOption } from "./NewsletterOption.js"
+import { LATEST_OWID_BRIEF_PATH } from "../newsletter.js"
 import {
     FOLLOW_TOPICS_CADENCE,
     FOLLOW_TOPICS_DESCRIPTION,
@@ -420,6 +421,7 @@ const PreferencesEditor = ({
                                 title={OWID_BRIEF_TITLE}
                                 cadence={OWID_BRIEF_CADENCE}
                                 description={OWID_BRIEF_DESCRIPTION}
+                                latestEditionPath={LATEST_OWID_BRIEF_PATH}
                                 checked={subscribedToOwidBrief}
                                 onChange={() =>
                                     setSubscribedToOwidBrief(

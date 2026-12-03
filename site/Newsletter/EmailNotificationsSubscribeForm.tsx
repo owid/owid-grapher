@@ -33,6 +33,7 @@ import {
 } from "./newsletterCopy.js"
 
 import { NewsletterOption } from "./NewsletterOption.js"
+import { LATEST_OWID_BRIEF_PATH } from "../newsletter.js"
 
 const analytics = new SiteAnalytics()
 
@@ -155,6 +156,7 @@ export const EmailNotificationsSubscribeForm = ({
                 title={OWID_BRIEF_TITLE}
                 cadence={OWID_BRIEF_CADENCE}
                 description={OWID_BRIEF_DESCRIPTION}
+                latestEditionPath={LATEST_OWID_BRIEF_PATH}
                 checked={subscribeToOwidBrief}
                 onChange={() => setSubscribeToOwidBrief(!subscribeToOwidBrief)}
             />
