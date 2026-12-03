@@ -154,7 +154,11 @@ export function createLivingPlanetReducer(
                     ...state,
                     openSpecies: {
                         speciesIndex: action.speciesIndex,
-                        populationIndex: null,
+                        populationIndex: findOnlyShownPopulationIndex(
+                            action.speciesIndex,
+                            state.filters,
+                            metadata
+                        ),
                         openedBy: "reader",
                     },
                 }
@@ -377,9 +381,32 @@ function reconcileOpenSpecies(
     const [onlySpeciesIndex] = shownSpeciesIndexes
     return {
         speciesIndex: onlySpeciesIndex,
-        populationIndex: null,
+        populationIndex: findOnlyShownPopulationIndex(
+            onlySpeciesIndex,
+            filters,
+            metadata
+        ),
         openedBy: "onlySpecies",
     }
+}
+
+function findOnlyShownPopulationIndex(
+    speciesIndex: number,
+    filters: Filters,
+    metadata: LivingPlanetMetadata
+): number | null {
+    const species = metadata.species[speciesIndex]
+    let onlyPopulationIndex: number | null = null
+    for (const [
+        populationIndex,
+        population,
+    ] of metadata.populations.entries()) {
+        if (population.speciesIndex !== speciesIndex) continue
+        if (!matchesFilters(population, species, filters)) continue
+        if (onlyPopulationIndex !== null) return null
+        onlyPopulationIndex = populationIndex
+    }
+    return onlyPopulationIndex
 }
 
 function areFiltersEqual(a: Filters, b: Filters): boolean {

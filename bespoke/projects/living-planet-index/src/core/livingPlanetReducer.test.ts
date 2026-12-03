@@ -421,7 +421,7 @@ describe("the open species", () => {
             },
             openSpecies: {
                 speciesIndex: BALD_EAGLE,
-                populationIndex: null,
+                populationIndex: BALD_EAGLE_IN_US,
                 openedBy: "onlySpecies",
             },
         })
@@ -455,6 +455,34 @@ describe("the open species", () => {
         ])
         expect(opened.filters).toEqual(INITIAL_LIVING_PLANET_STATE.filters)
         expect(clicked.filters).toEqual(INITIAL_LIVING_PLANET_STATE.filters)
+    })
+
+    it("opens the population of a species row that shows only one", () => {
+        expect(
+            reduce(INITIAL_LIVING_PLANET_STATE, {
+                type: "openSpecies",
+                speciesIndex: RED_FOX,
+            }).openSpecies
+        ).toEqual({
+            speciesIndex: RED_FOX,
+            populationIndex: RED_FOX_IN_ITALY,
+            openedBy: "reader",
+        })
+        expect(
+            reduce(INITIAL_LIVING_PLANET_STATE, {
+                type: "openSpecies",
+                speciesIndex: GOLDEN_EAGLE,
+            }).openSpecies?.populationIndex
+        ).toBeNull()
+        expect(
+            reduce(
+                withFilters({
+                    ...INITIAL_LIVING_PLANET_STATE.filters,
+                    place: ITALY,
+                }),
+                { type: "openSpecies", speciesIndex: GOLDEN_EAGLE }
+            ).openSpecies?.populationIndex
+        ).toBe(GOLDEN_EAGLE_IN_ITALY)
     })
 
     it("keeps a row the reader opened when the search field is cleared", () => {
@@ -738,7 +766,7 @@ describe(createInitialLivingPlanetState, () => {
             ).openSpecies
         ).toEqual({
             speciesIndex: RED_FOX,
-            populationIndex: null,
+            populationIndex: RED_FOX_IN_ITALY,
             openedBy: "onlySpecies",
         })
     })
