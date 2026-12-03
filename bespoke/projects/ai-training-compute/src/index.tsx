@@ -32,6 +32,16 @@ export const VARIANTS = [
         description:
             "The computation used to train each notable AI model, by publication date, colored by developer or by whether the figure was reported or estimated",
         component: ScatterVariant,
+        demoConfig: {
+            title: "Training compute estimates for leading AI models are very uncertain",
+            startYear: "2010",
+            yScale: "linear",
+            showUncertainty: "true",
+            aspectRatio: "2",
+            hideColorBy: "true",
+            note: "One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. About half of notable models have no compute figure and are not shown. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10, or 31 times the value shown, in either direction.",
+        },
+        defaultSize: "wide",
     },
 ] satisfies BespokeComponentVariantsList<VariantName>
 
