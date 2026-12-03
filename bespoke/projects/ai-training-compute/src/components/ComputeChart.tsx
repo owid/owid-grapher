@@ -35,6 +35,8 @@ import { ComputeTooltip } from "./ComputeTooltip.js"
 const FONT_SIZE = 12
 const SMALL_FONT_SIZE = 11
 const POINT_RADIUS = 2.75
+/** Labeled dots are bigger, leaving a thin gap inside their ring */
+const LABELED_POINT_RADIUS = 3.5
 /** Space between the y axis and the start of the time axis, in px */
 const X_AXIS_INSET = 16
 /** Distance from the plot's bottom edge to the year labels, in px */
@@ -261,6 +263,8 @@ export function ComputeChart({
         (m) => m.trainingComputeFlop
     )
 
+    const labeledDots = new Set(labels.map((label) => label.model))
+
     const rangeGradients = showUncertainty
         ? R.uniqueBy(
               visibleModels
@@ -454,10 +458,18 @@ export function ComputeChart({
                             key={`${model.model}-${model.date.getTime()}`}
                             cx={xScale(model.year)}
                             cy={yScale(model.trainingComputeFlop)}
-                            r={POINT_RADIUS}
+                            r={
+                                labeledDots.has(model)
+                                    ? LABELED_POINT_RADIUS
+                                    : POINT_RADIUS
+                            }
                             fill={getColor(colorBy, model)}
                             fillOpacity={
-                                isInFocus(model) ? POINT_OPACITY : 0.12
+                                !isInFocus(model)
+                                    ? 0.12
+                                    : labeledDots.has(model)
+                                      ? 1
+                                      : POINT_OPACITY
                             }
                             stroke={BACKGROUND_COLOR}
                             strokeWidth={0.6}
