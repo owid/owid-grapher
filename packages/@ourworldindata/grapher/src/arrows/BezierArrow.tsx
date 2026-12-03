@@ -6,6 +6,13 @@ import { GRAY_100 } from "../color/ColorConstants.js"
 
 export type HeadAnchor = "start" | "end" | "both"
 
+/**
+ * Which way an arrowhead points: along the curve's tangent at its tip, or
+ * along the chord from one head length back on the curve to the tip, which
+ * sits straighter on a tightly curved arrow
+ */
+export type HeadDirection = "tangent" | "chord"
+
 export interface BezierArrowProps {
     /** Start coordinates */
     start: Point
@@ -26,6 +33,7 @@ export interface BezierArrowProps {
     headLength?: number
     headAngle?: number
     headStyle?: "solid" | "line"
+    headDirection?: HeadDirection
 
     className?: string
     width?: number
@@ -46,6 +54,7 @@ export function BezierArrow({
     headLength,
     headAngle = 45,
     headStyle = "line",
+    headDirection = "tangent",
     lineCaps = "round",
     className,
     width = 1,
@@ -69,22 +78,32 @@ export function BezierArrow({
         endControlPoint
     )
 
+    const curve: Curve = {
+        start,
+        startHandle: startControlPoint,
+        endHandle: endControlPoint,
+        end,
+    }
+    const headAim = (tip: "start" | "end"): Point => {
+        const [point, controlPoint, otherEnd] =
+            tip === "start"
+                ? [start, startControlPoint, end]
+                : [end, endControlPoint, start]
+        if (headDirection === "chord") {
+            const pointBehind = pointAlongCurve(curve, tip, headOptions.length)
+            if (!equals(pointBehind, point)) return pointBehind
+        }
+        return resolveHandle(point, controlPoint, otherEnd)
+    }
+
     const startHeadPath =
         headAnchor === "start" || headAnchor === "both"
-            ? arrowHead(
-                  start,
-                  resolveHandle(start, startControlPoint, end),
-                  headOptions
-              )
+            ? arrowHead(start, headAim("start"), headOptions)
             : undefined
 
     const endHeadPath =
         headAnchor === "end" || headAnchor === "both"
-            ? arrowHead(
-                  end,
-                  resolveHandle(end, endControlPoint, start),
-                  headOptions
-              )
+            ? arrowHead(end, headAim("end"), headOptions)
             : undefined
 
     const curveStyle = {
@@ -106,6 +125,47 @@ export function BezierArrow({
             {endHeadPath && <path d={endHeadPath} style={arrowHeadStyle} />}
         </g>
     )
+}
+
+interface Curve {
+    start: Point
+    startHandle: Point
+    endHandle: Point
+    end: Point
+}
+
+function pointOnCurve(
+    { start, startHandle, endHandle, end }: Curve,
+    t: number
+): Point {
+    const u = 1 - t
+    const at = (key: "x" | "y"): number =>
+        u * u * u * start[key] +
+        3 * u * u * t * startHandle[key] +
+        3 * u * t * t * endHandle[key] +
+        t * t * t * end[key]
+    return { x: at("x"), y: at("y") }
+}
+
+/** The point `distance` along the curve from its start or its end */
+function pointAlongCurve(
+    curve: Curve,
+    from: "start" | "end",
+    distance: number
+): Point {
+    const steps = 64
+    let previous = from === "start" ? curve.start : curve.end
+    let travelled = 0
+    for (let i = 1; i <= steps; i++) {
+        const point = pointOnCurve(
+            curve,
+            from === "start" ? i / steps : 1 - i / steps
+        )
+        travelled += dist(previous, point)
+        if (travelled >= distance) return point
+        previous = point
+    }
+    return previous
 }
 
 function resolveHandle(

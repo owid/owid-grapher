@@ -1,6 +1,7 @@
 export {
     BezierArrow,
     type BezierArrowProps,
+    type HeadDirection,
     type HeadAnchor,
 } from "./arrows/BezierArrow"
 export {
