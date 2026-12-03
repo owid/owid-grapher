@@ -12,9 +12,9 @@ import { randomLcg } from "d3-random"
 import type { Population, StackOffsetsFile } from "./livingPlanetDataHelpers.js"
 import { getTrendClass, type TrendClass } from "./populationHelpers.js"
 
-const SPOT_SPACING_KM = 8
+const SPOT_SPACING_KM = 6
 const SPOT_JITTER_SHARE = 0.6
-const SPECIES_PATCH_GAP_KM = 8
+const SPECIES_PATCH_GAP_KM = 4
 const PATCH_RADIUS_PADDING_SPACINGS = 0.1
 const LONE_POPULATION_JITTER_SPACINGS = 0.8
 const TREND_SPOT_RADIUS_SHARE = 0.45

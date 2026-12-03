@@ -134,7 +134,7 @@ describe(layOutStackOffsets, () => {
         expect(offsets).toHaveLength(100)
         const maxDistanceKm = Math.max(...offsets.map(distanceKm))
         expect(maxDistanceKm).toBeLessThanOrEqual(
-            Math.sqrt(100 + 0.3) * 8 + 0.1
+            Math.sqrt(100 + 0.3) * 6 + 0.1
         )
     })
 
