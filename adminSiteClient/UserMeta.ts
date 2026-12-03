@@ -5,4 +5,5 @@ export interface UserIndexMeta {
     createdAt: Date
     updatedAt: Date
     isActive: boolean
+    photo: string | null
 }
