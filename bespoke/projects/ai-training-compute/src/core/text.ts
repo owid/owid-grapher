@@ -7,7 +7,15 @@ import { ColorBy } from "./constants.js"
  */
 export const DEFAULT_SUBTITLES: Record<ColorBy, string> = {
     reporting:
-        "Each dot is a notable AI model, shown by its publication date and the computation used to train it. Colors show whether its training compute was directly reported by the developer or indirectly estimated by Epoch AI.",
+        "Each dot is a notable AI model, marking its publication date and the computation used to train it. Colors show whether compute was directly reported by the developer or indirectly estimated by Epoch AI. About half of notable models have no compute figure and are not shown.",
     developer:
         "Each dot is a notable AI model, shown by its publication date and the computation used to train it. Colors show the company that developed it.",
 }
+
+/**
+ * Words in a color-keyed subtitle that are colored but not clickable,
+ * because no dots belong to them (models without a compute figure)
+ */
+export const HIGHLIGHTED_PHRASES: { phrase: string; color: string }[] = [
+    { phrase: "no compute figure", color: "#883039" },
+]
