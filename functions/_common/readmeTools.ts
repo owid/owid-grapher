@@ -119,7 +119,7 @@ export function* getKeyDataLines(
     if (timespan && dateRange)
         yield (
             `${getDateRangeLabel(timespan)}: ${dateRange}` +
-                markdownNewlineEnding
+            markdownNewlineEnding
         )
 
     const unit = def.unit
