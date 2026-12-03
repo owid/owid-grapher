@@ -86,7 +86,11 @@ export const SearchPanel = memo(function SearchPanel({
             chooseSuggestion(suggestions[highlightedIndex])
             return
         }
-        const exactSuggestion = findExactSuggestion(suggestionIndex, input)
+        const exactSuggestion = findExactSuggestion(
+            suggestionIndex,
+            input,
+            filters
+        )
         if (exactSuggestion) chooseSuggestion(exactSuggestion)
         else commitText()
     }

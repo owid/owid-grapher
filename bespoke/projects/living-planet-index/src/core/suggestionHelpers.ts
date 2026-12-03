@@ -4,6 +4,7 @@ import {
     foldForSearch,
     formatStatusLabel,
     getStatusCategories,
+    matchesStatus,
     type Filters,
     type Place,
     type StatusFilter,
@@ -15,6 +16,7 @@ import {
     type LivingPlanetMetadata,
     type Population,
     type RedListCategory,
+    type Species,
 } from "./livingPlanetDataHelpers.js"
 
 export type Suggestion = (
@@ -59,7 +61,7 @@ interface IndexedStatus {
 
 export interface SuggestionIndex {
     populations: readonly Population[]
-    speciesCount: number
+    sourceSpecies: readonly Species[]
     species: readonly IndexedSpecies[]
     speciesFuzzySearch: FuzzySearch<IndexedSpecies>
     places: readonly IndexedPlace[]
@@ -137,7 +139,7 @@ export function buildSuggestionIndex(
     }))
     return {
         populations: metadata.populations,
-        speciesCount: metadata.species.length,
+        sourceSpecies: metadata.species,
         species,
         speciesFuzzySearch: FuzzySearch.withKey(
             species,
@@ -168,38 +170,49 @@ export function buildSuggestions(
 ): Suggestion[] {
     if (input.trim().length < MIN_INPUT_LENGTH) return []
     const query = foldQuery(input)
-    const speciesPopulationCounts = countSpeciesPopulations(index, filters)
+    const speciesPopulationCounts = countSpeciesPopulationsInScope(
+        index,
+        filters
+    )
     const suggestions = [
         ...buildLiteralSpeciesSuggestions(
             index,
             query,
-            speciesPopulationCounts,
-            filters
+            speciesPopulationCounts
         ),
         ...buildPlaceSuggestions(index, query, filters),
         ...buildStatusSuggestions(index, query, filters),
     ]
     if (suggestions.length > 0) return suggestions
     return [
-        ...buildFuzzySpeciesSuggestions(index, query, filters),
+        ...buildFuzzySpeciesSuggestions(index, query, speciesPopulationCounts),
         ...buildFuzzyPlaceSuggestions(index, query, filters),
         ...buildFuzzyStatusSuggestions(index, query, filters),
     ]
 }
 
-/** The one species, place or status whose name is the typed text, if exactly one is */
+/** The one species, place or status whose name is the typed text, if exactly one is; species only from under the pills */
 export function findExactSuggestion(
     index: SuggestionIndex,
-    input: string
+    input: string,
+    filters: Filters
 ): Suggestion | null {
     const query = foldQuery(input)
     if (query === "") return null
+    const speciesPopulationCounts = countSpeciesPopulationsInScope(
+        index,
+        filters
+    )
     const isExact = (entry: { foldedLabel: string }): boolean =>
         entry.foldedLabel === query
     const fullMatch = range(0, query.length)
     const matches = [
         ...index.species
-            .filter(isExact)
+            .filter(
+                (entry) =>
+                    isExact(entry) &&
+                    speciesPopulationCounts[entry.speciesIndex] > 0
+            )
             .map((entry) => toSpeciesSuggestion(entry, fullMatch)),
         ...index.places
             .filter(isExact)
@@ -211,27 +224,35 @@ export function findExactSuggestion(
     return matches.length === 1 ? matches[0] : null
 }
 
-function countSpeciesPopulations(
+/** Populations per species under the place, group and status pills, and zero for the pinned species */
+function countSpeciesPopulationsInScope(
     index: SuggestionIndex,
     filters: Filters
 ): Int32Array {
-    const counts = new Int32Array(index.speciesCount)
+    const counts = new Int32Array(index.sourceSpecies.length)
     for (const population of index.populations) {
-        if (isInPlace(population, filters.place))
+        if (
+            isInPlace(population, filters.place) &&
+            (filters.group === null || population.group === filters.group) &&
+            matchesStatus(
+                index.sourceSpecies[population.speciesIndex],
+                filters.status
+            )
+        )
             counts[population.speciesIndex]++
     }
+    if (filters.species) counts[filters.species.speciesIndex] = 0
     return counts
 }
 
 function buildLiteralSpeciesSuggestions(
     index: SuggestionIndex,
     query: string,
-    populationCountsInPlace: Int32Array,
-    filters: Filters
+    populationCounts: Int32Array
 ): Suggestion[] {
     const ranked: { entry: IndexedSpecies; match: Match }[] = []
     for (const entry of index.species) {
-        if (entry.speciesIndex === filters.species?.speciesIndex) continue
+        if (populationCounts[entry.speciesIndex] === 0) continue
         const match = rankFoldedMatch(entry.foldedLabel, query)
         if (match) ranked.push({ entry, match })
     }
@@ -239,8 +260,8 @@ function buildLiteralSpeciesSuggestions(
         .sort(
             (a, b) =>
                 TIER_RANKS[a.match.tier] - TIER_RANKS[b.match.tier] ||
-                populationCountsInPlace[b.entry.speciesIndex] -
-                    populationCountsInPlace[a.entry.speciesIndex] ||
+                populationCounts[b.entry.speciesIndex] -
+                    populationCounts[a.entry.speciesIndex] ||
                 a.entry.label.localeCompare(b.entry.label)
         )
         .slice(0, MAX_SPECIES_SUGGESTIONS)
@@ -252,12 +273,12 @@ function buildLiteralSpeciesSuggestions(
 function buildFuzzySpeciesSuggestions(
     index: SuggestionIndex,
     query: string,
-    filters: Filters
+    populationCounts: Int32Array
 ): Suggestion[] {
     return findFuzzyMatches(
         index.speciesFuzzySearch,
         query,
-        (entry) => entry.speciesIndex !== filters.species?.speciesIndex,
+        (entry) => populationCounts[entry.speciesIndex] > 0,
         MAX_SPECIES_SUGGESTIONS
     ).map(({ entry, matchedIndexes }) =>
         toSpeciesSuggestion(entry, matchedIndexes)

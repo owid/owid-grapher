@@ -130,7 +130,7 @@ describe(buildSuggestions, () => {
         expect(buildSuggestions(index, "  o ", NO_FILTERS)).toEqual([])
     })
 
-    it("ranks species in the place chip first, counting ties there, and still offers the rest", () => {
+    it("offers species only from within the place chip, counting ties there", () => {
         const index = makeIndex([
             {
                 commonName: "Alpine newt",
@@ -143,11 +143,41 @@ describe(buildSuggestions, () => {
         expect(labelsOf(buildSuggestions(index, "alpine", inItaly))).toEqual([
             "Alpine ibex",
             "Alpine newt",
-            "Alpine marmot",
         ])
     })
 
-    it("offers species outside the group and text filters", () => {
+    it("offers species only from within the group and status pills", () => {
+        const index = makeIndex([
+            {
+                commonName: "Alpine newt",
+                status: "LC",
+                populations: [{ ...ITALY, group: "Amphibians" }],
+            },
+            {
+                commonName: "Alpine ibex",
+                status: "NT",
+                populations: [{ ...ITALY, group: "Mammals" }],
+            },
+        ])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "alpine", {
+                    ...NO_FILTERS,
+                    group: "Mammals",
+                })
+            )
+        ).toEqual(["Alpine ibex"])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "alpine", {
+                    ...NO_FILTERS,
+                    status: "LC",
+                })
+            )
+        ).toEqual(["Alpine newt"])
+    })
+
+    it("offers species outside the text pill", () => {
         const index = makeIndex([
             {
                 commonName: "Alpine newt",
@@ -158,7 +188,7 @@ describe(buildSuggestions, () => {
             text: "ibex",
             species: null,
             place: null,
-            group: "Mammals",
+            group: null,
             status: null,
         }
         expect(labelsOf(buildSuggestions(index, "alpine", filters))).toEqual([
@@ -378,14 +408,12 @@ describe(buildSuggestions, () => {
         ).toEqual(["Critically Endangered"])
     })
 
-    it("offers fuzzy species from outside the place chip", () => {
+    it("keeps fuzzy species within the place chip", () => {
         const index = makeIndex([
             { commonName: "Bald eagle", populations: [FRANCE] },
         ])
         const inItaly = withPlace({ kind: "country", name: "Italy" })
-        expect(labelsOf(buildSuggestions(index, "bld egl", inItaly))).toEqual([
-            "Bald eagle",
-        ])
+        expect(buildSuggestions(index, "bld egl", inItaly)).toEqual([])
     })
 })
 
@@ -413,16 +441,24 @@ describe(findExactSuggestion, () => {
     })
 
     it("finds nothing for a partial name", () => {
-        expect(findExactSuggestion(index, "ital")).toBeNull()
-        expect(findExactSuggestion(index, "")).toBeNull()
+        expect(findExactSuggestion(index, "ital", NO_FILTERS)).toBeNull()
+        expect(findExactSuggestion(index, "", NO_FILTERS)).toBeNull()
+    })
+
+    it("finds no species from outside the place, group or status pills", () => {
+        const inFrance = withPlace({ kind: "country", name: "France" })
+        expect(findExactSuggestion(index, "kea", inFrance)).toBeNull()
+        expect(
+            findExactSuggestion(index, "kea", { ...NO_FILTERS, status: "LC" })
+        ).toBeNull()
     })
 
     it("finds nothing when two species share the name", () => {
-        expect(findExactSuggestion(index, "robin")).toBeNull()
+        expect(findExactSuggestion(index, "robin", NO_FILTERS)).toBeNull()
     })
 
     function describeExact(input: string): string | undefined {
-        const suggestion = findExactSuggestion(index, input)
+        const suggestion = findExactSuggestion(index, input, NO_FILTERS)
         return suggestion ? describeAll([suggestion])[0] : undefined
     }
 })
