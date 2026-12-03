@@ -66,7 +66,7 @@ export function getYearTicks(
     [start, end]: [number, number],
     plotWidth: number
 ): number[] {
-    const minSpacing = 44
+    const minSpacing = 64
     const pxPerYear = plotWidth / (end - start)
     const step =
         [1, 2, 5, 10, 20, 50].find(

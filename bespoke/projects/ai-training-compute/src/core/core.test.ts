@@ -76,6 +76,11 @@ describe(getYearTicks, () => {
         expect(getYearTicks([2020, 2027], 600)).toEqual([
             2020, 2021, 2022, 2023, 2024, 2025, 2026,
         ])
+        // The article's range on a wide chart: every other year, as yearly
+        // labels would sit only 50px apart
+        expect(getYearTicks([2010, 2027], 850)).toEqual([
+            2010, 2012, 2014, 2016, 2018, 2020, 2022, 2024, 2026,
+        ])
     })
 })
 
