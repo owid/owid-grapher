@@ -283,6 +283,13 @@
         margin-top: 6px;
     }
 
+    // The list spreads its icons out with space-between, so this is only the
+    // minimum spacing; keeping it small fits all icons on one row in the
+    // narrow sidebar of medium-sized screens.
+    .owid-socials__list {
+        column-gap: 8px;
+    }
+
     @include md-down {
         background-color: $gray-5;
         padding-top: 8px;
