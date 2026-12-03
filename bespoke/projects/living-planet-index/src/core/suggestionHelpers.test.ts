@@ -11,7 +11,7 @@ import type {
 import {
     buildSuggestionIndex,
     buildSuggestions,
-    findExactPlace,
+    findExactSuggestion,
     type Suggestion,
     type SuggestionIndex,
 } from "./suggestionHelpers.js"
@@ -343,6 +343,49 @@ describe(buildSuggestions, () => {
         ).toEqual(["country Italy"])
     })
 
+    it("falls back to fuzzy places and statuses too", () => {
+        const index = makeIndex([
+            { commonName: "Kea", status: "EN", populations: [ITALY] },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "itly", NO_FILTERS))
+        ).toEqual(["country Italy"])
+        expect(
+            describeAll(buildSuggestions(index, "endangerd", NO_FILTERS))
+        ).toEqual(["status Endangered"])
+    })
+
+    it("never offers the chosen place or status, or a status missing from the place, as a fuzzy match", () => {
+        const index = makeIndex([
+            { commonName: "Kea", status: "EN", populations: [ITALY] },
+            { commonName: "Saola", status: "CR", populations: [FRANCE] },
+        ])
+        expect(
+            buildSuggestions(
+                index,
+                "itly",
+                withPlace({ kind: "country", name: "Italy" })
+            )
+        ).toEqual([])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "endangerd", {
+                    ...NO_FILTERS,
+                    status: "EN",
+                })
+            )
+        ).toEqual(["Critically Endangered"])
+        expect(
+            labelsOf(
+                buildSuggestions(
+                    index,
+                    "critcal",
+                    withPlace({ kind: "country", name: "Italy" })
+                )
+            )
+        ).toEqual([])
+    })
+
     it("keeps fuzzy species within the place chip", () => {
         const index = makeIndex([
             { commonName: "Bald eagle", populations: [FRANCE] },
@@ -352,33 +395,42 @@ describe(buildSuggestions, () => {
     })
 })
 
-describe(findExactPlace, () => {
+describe(findExactSuggestion, () => {
     const index = makeIndex([
         {
             commonName: "Kea",
+            status: "EN",
             populations: [ITALY, { country: "Réunion", region: "Africa" }],
+        },
+        { commonName: "Robin", populations: [FRANCE] },
+        {
+            commonName: "Robin",
+            scientificName: "Petroica",
+            populations: [ITALY],
         },
     ])
 
-    it("finds the place whose name is the typed text, ignoring case, accents and spaces", () => {
-        expect(findExactPlace(index, " ITALY ")).toEqual({
-            kind: "country",
-            name: "Italy",
-        })
-        expect(findExactPlace(index, "reunion")).toEqual({
-            kind: "country",
-            name: "Réunion",
-        })
-        expect(findExactPlace(index, "europe")).toEqual({
-            kind: "region",
-            name: "Europe",
-        })
+    it("finds the place, species or status whose name is the typed text, ignoring case, accents and spaces", () => {
+        expect(describeExact(" ITALY ")).toBe("country Italy")
+        expect(describeExact("reunion")).toBe("country Réunion")
+        expect(describeExact("europe")).toBe("region Europe")
+        expect(describeExact("kea")).toBe("species Kea")
+        expect(describeExact("Endangered")).toBe("status Endangered")
     })
 
     it("finds nothing for a partial name", () => {
-        expect(findExactPlace(index, "ital")).toBeNull()
-        expect(findExactPlace(index, "")).toBeNull()
+        expect(findExactSuggestion(index, "ital")).toBeNull()
+        expect(findExactSuggestion(index, "")).toBeNull()
     })
+
+    it("finds nothing when two species share the name", () => {
+        expect(findExactSuggestion(index, "robin")).toBeNull()
+    })
+
+    function describeExact(input: string): string | undefined {
+        const suggestion = findExactSuggestion(index, input)
+        return suggestion ? describeAll([suggestion])[0] : undefined
+    }
 })
 
 function makeIndex(fixtures: SpeciesFixture[]): SuggestionIndex {

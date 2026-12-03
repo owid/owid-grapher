@@ -7,7 +7,7 @@ import type { LivingPlanetAction } from "../core/livingPlanetReducer.js"
 import { addChipKind, selectChips } from "../core/searchFieldHelpers.js"
 import {
     buildSuggestions,
-    findExactPlace,
+    findExactSuggestion,
     type Suggestion,
     type SuggestionIndex,
 } from "../core/suggestionHelpers.js"
@@ -89,8 +89,8 @@ export const SearchPanel = memo(function SearchPanel({
             chooseSuggestion(suggestions[highlightedIndex])
             return
         }
-        const exactPlace = findExactPlace(suggestionIndex, input)
-        if (exactPlace) choosePlace(exactPlace)
+        const exactSuggestion = findExactSuggestion(suggestionIndex, input)
+        if (exactSuggestion) chooseSuggestion(exactSuggestion)
         else commitText()
     }
 
