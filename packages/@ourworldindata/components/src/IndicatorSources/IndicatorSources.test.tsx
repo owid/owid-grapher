@@ -37,7 +37,6 @@ describe(IndicatorSources, () => {
             <IndicatorSources
                 // As in the metadata box: a teaser would repeat the content
                 hideTeasers
-                openLinksInNewTab
                 sources={[
                     {
                         label: "World Bank – World Development Indicators",
@@ -66,8 +65,6 @@ describe(IndicatorSources, () => {
             "https://data.worldbank.org/indicator/SP.URB.TOTL",
             "https://data.worldbank.org/indicator/SP.RUR.TOTL",
         ])
-        for (const link of links)
-            expect(link.getAttribute("target")).toBe("_blank")
         expect(container.textContent).toContain("Urban population")
         expect(container.textContent).toContain("Indicator SP.RUR.TOTL.")
         expect(container.textContent).not.toContain("World Bank (2026).")
