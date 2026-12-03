@@ -19,11 +19,11 @@
     gap: 5px;
 }
 
-// The row of swatches sets World apart with a line before it instead
-.income-distribution-legend--swatches
-    .income-distribution-legend__entry--separated {
-    padding-left: 12px;
-    border-left: 1px solid $blue-20;
+// The row of swatches sets World, which leads it, apart from the regions with
+// a line after it
+.income-distribution-legend--swatches .income-distribution-legend__entry--lead {
+    padding-right: 12px;
+    border-right: 1px solid $blue-20;
 }
 
 .income-distribution-legend__entry {
@@ -300,12 +300,20 @@
     padding: 2px 0;
 }
 
-// World, below the regions it adds up, with a line between
-.income-distribution-legend--overlay
-    .income-distribution-legend__entry--separated {
+// Between World, at the top, and the regions it's broken down into, with
+// a line above
+.income-distribution-legend__lead-note {
+    grid-column: 1 / -1;
+    // Spans the swatch and label columns without widening the first; the
+    // region names below are longer anyway
+    width: 0;
+    min-width: 100%;
+    white-space: nowrap;
     margin-top: 4px;
-    padding-top: 6px;
+    padding: 6px 0 2px;
     border-top: 1px solid $blue-20;
+    color: $light-text;
+    line-height: 1.25;
 }
 
 .income-distribution-legend__mark {

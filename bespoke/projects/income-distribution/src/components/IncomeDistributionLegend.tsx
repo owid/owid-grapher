@@ -26,6 +26,10 @@ const OVERLAY_PEOPLE_BAR_MAX_WIDTH = 72
 /** The shortest bar, so a share near zero still shows its colour */
 const OVERLAY_BAR_MIN_WIDTH = 2
 
+/** CSS `order` of the leading World row and the note after it */
+const LEAD_ORDER = -2
+const LEAD_NOTE_ORDER = -1
+
 const MEASURE_LABELS: Record<LegendMeasure, string> = {
     share: "Share of population",
     people: "Number of people",
@@ -167,17 +171,24 @@ export function IncomeDistributionLegend({
         },
     })
 
+    // Without the bars, World leads, followed by the regions it's broken
+    // down into (with the bars, the rows are ranked by value instead)
+    const hasLeadingWorld =
+        (shares === undefined || povertyLine === null) &&
+        entries.some(isOutlined)
+    const isLead = (entry: LegendEntry): boolean =>
+        hasLeadingWorld && isOutlined(entry)
+    // Rows keep their DOM order and move with CSS `order` (see rankOf)
+    const orderOf = (entry: LegendEntry): number | undefined =>
+        rankOf?.get(entry.key) ?? (isLead(entry) ? LEAD_ORDER : undefined)
+
     const entryClassName = (entry: LegendEntry): string =>
         cx("income-distribution-legend__entry", {
             "income-distribution-legend__entry--world":
                 entry.key === WORLD_ENTITY_NAME,
             "income-distribution-legend__entry--dimmed":
                 hasHoveredEntry && entry.key !== hoveredEntity,
-            // Set apart from the regions it adds up, while the rows keep
-            // their order (with the bars, they're ranked by value instead)
-            "income-distribution-legend__entry--separated":
-                (shares === undefined || povertyLine === null) &&
-                isOutlined(entry),
+            "income-distribution-legend__entry--lead": isLead(entry),
         })
 
     const lineText =
@@ -249,6 +260,14 @@ export function IncomeDistributionLegend({
                     </button>
                 )}
                 <ul className="income-distribution-legend__rows">
+                    {hasLeadingWorld && (
+                        <li
+                            className="income-distribution-legend__lead-note"
+                            style={{ order: LEAD_NOTE_ORDER }}
+                        >
+                            Broken down by region:
+                        </li>
+                    )}
                     {entries.map((entry) => {
                         // With the bars, names keep to one line, so long
                         // ones are shortened
@@ -262,7 +281,7 @@ export function IncomeDistributionLegend({
                             <li
                                 key={entry.key}
                                 className={entryClassName(entry)}
-                                style={{ order: rankOf?.get(entry.key) }}
+                                style={{ order: orderOf(entry) }}
                                 {...pointerHandlers(entry.key)}
                             >
                                 <span className="income-distribution-legend__mark">
@@ -342,6 +361,7 @@ export function IncomeDistributionLegend({
                     <li
                         key={entry.key}
                         className={entryClassName(entry)}
+                        style={{ order: orderOf(entry) }}
                         {...pointerHandlers(entry.key)}
                     >
                         <span
