@@ -294,6 +294,20 @@ export function ComputeChart({
         (m) => m.trainingComputeFlop
     )
 
+    const getDotProps = (model: AiModel): React.SVGProps<SVGCircleElement> => ({
+        cx: xScale(model.year),
+        cy: yScale(model.trainingComputeFlop),
+        r: labeledDots.has(model) ? LABELED_POINT_RADIUS : POINT_RADIUS,
+        fill: getColor(colorBy, model),
+        fillOpacity: !isInFocus(model)
+            ? 0.12
+            : labeledDots.has(model)
+              ? 1
+              : POINT_OPACITY,
+        stroke: BACKGROUND_COLOR,
+        strokeWidth: 0.6,
+    })
+
     const rangeGradients = showUncertainty
         ? R.uniqueBy(
               visibleModels
@@ -478,23 +492,7 @@ export function ComputeChart({
                     {sortedModels.map((model) => (
                         <circle
                             key={`${model.model}-${model.date.getTime()}`}
-                            cx={xScale(model.year)}
-                            cy={yScale(model.trainingComputeFlop)}
-                            r={
-                                labeledDots.has(model)
-                                    ? LABELED_POINT_RADIUS
-                                    : POINT_RADIUS
-                            }
-                            fill={getColor(colorBy, model)}
-                            fillOpacity={
-                                !isInFocus(model)
-                                    ? 0.12
-                                    : labeledDots.has(model)
-                                      ? 1
-                                      : POINT_OPACITY
-                            }
-                            stroke={BACKGROUND_COLOR}
-                            strokeWidth={0.6}
+                            {...getDotProps(model)}
                         />
                     ))}
                 </g>
@@ -506,6 +504,13 @@ export function ComputeChart({
                     />
                 ))}
 
+                {activeHover && (
+                    <circle
+                        {...getDotProps(activeHover.model)}
+                        r={LABELED_POINT_RADIUS}
+                        pointerEvents="none"
+                    />
+                )}
                 {activeHover && (
                     <circle
                         cx={xScale(activeHover.model.year)}
