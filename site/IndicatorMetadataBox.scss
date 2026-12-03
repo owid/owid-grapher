@@ -27,11 +27,11 @@
 // A box with an indicator switcher has a pane for each indicator and shows
 // the active one
 .indicator-metadata-box__pane {
-    display: none;
-}
-
-.indicator-metadata-box__pane--active {
     display: contents;
+
+    &[hidden] {
+        display: none;
+    }
 }
 
 .indicator-metadata-box .indicator-metadata-box__expander--has-preview {

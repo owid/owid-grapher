@@ -50,7 +50,7 @@ import {
     splitDescriptionKey,
 } from "./datapageUtils.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
-import { IndicatorSwitchButton } from "./IndicatorSwitcher.js"
+import { IndicatorSwitcher } from "./IndicatorSwitcher.js"
 
 const analytics = new SiteAnalytics()
 
@@ -278,9 +278,10 @@ function StitchedIndicatorList({
                     aria-expanded={isExpanded}
                     data-track-note="metadata_box_indicator_list_toggle"
                 >
+                    <span aria-hidden>{isExpanded ? "−" : "+"}</span>{" "}
                     {isExpanded
-                        ? "− Show less indicators"
-                        : "+ Show more indicators"}
+                        ? "Show less indicators"
+                        : "Show more indicators"}
                 </button>
             )}
         </div>
@@ -357,8 +358,8 @@ function IndicatorProducerDocs({
     datapageData: DataPageDataV2
     stitchedIndicators?: StitchedIndicator[]
 }): React.ReactElement | null {
-    // The pane's own or, on a stitched pane whose indicators' differ, each
-    // of theirs
+    // The pane's own or, on a stitched pane whose indicators' docs differ,
+    // each of theirs
     const docs = datapageData.descriptionFromProducer
         ? [
               {
@@ -599,6 +600,7 @@ function IndicatorFinePrint({
  * and shows the active one.
  */
 function IndicatorPane({
+    isActive,
     datapageData,
     faqEntries,
     canonicalUrl,
@@ -612,6 +614,7 @@ function IndicatorPane({
     hasSwitcher,
     headerControl,
 }: {
+    isActive: boolean
     datapageData: DataPageDataV2
     faqEntries: FaqEntryData | undefined
     canonicalUrl: string
@@ -650,7 +653,7 @@ function IndicatorPane({
         splitDescriptionKey(datapageData.descriptionKey ?? "")
 
     return (
-        <>
+        <div className="indicator-metadata-box__pane" hidden={!isActive}>
             <div className="indicator-metadata-box__header">
                 <div className="indicator-metadata-box__heading">
                     <h2 className="indicator-metadata-box__title">
@@ -779,7 +782,7 @@ function IndicatorPane({
                 />
                 <IndicatorFinePrint license={datapageData.license} />
             </MetadataBoxExpander>
-        </>
+        </div>
     )
 }
 
@@ -838,7 +841,7 @@ export default function IndicatorMetadataBox({
 
     const switchToPane = (index: number): void => {
         // Asking for an indicator is asking to see its metadata, so its pane
-        // opens. The others close, to be closed when they next show.
+        // opens, and the hidden ones close
         detailsRefs.forEach((detailsRef, paneIndex) => {
             const details = detailsRef.current
             const shouldBeOpen = paneIndex === index
@@ -858,49 +861,8 @@ export default function IndicatorMetadataBox({
         )
     }
 
-    const renderPane = (
-        pane: IndicatorPaneData,
-        paneIndex: number
-    ): React.ReactElement => {
-        const isActive = paneIndex === activeIndex
-        // The active pane has the plain ids, which the rest of the page
-        // links to. Not useId(): the client hydrates only part of the
-        // server-rendered page, so generated ids wouldn't match.
-        const idSuffix = isActive ? "" : `--${paneIndex}`
-        return (
-            <IndicatorPane
-                datapageData={pane.datapageData}
-                faqEntries={pane.faqEntries}
-                canonicalUrl={canonicalUrl}
-                archiveContext={archiveContext}
-                detailsRef={detailsRefs[paneIndex]}
-                detailsId={id ? `${id}-details${idSuffix}` : undefined}
-                idSuffix={idSuffix}
-                onToggle={(isOpen) => logToggle(paneIndex, isOpen)}
-                stitched={
-                    multiIndicator?.type === "stitched"
-                        ? multiIndicator
-                        : undefined
-                }
-                pageCitation={pageCitation}
-                hasSwitcher={hasSwitcher}
-                headerControl={
-                    hasSwitcher &&
-                    isActive && (
-                        <IndicatorSwitchButton
-                            panes={panes}
-                            activeIndex={activeIndex}
-                            onChange={switchToPane}
-                            // A switch replaces the button that had focus
-                            // with this pane's
-                            focusOnMount={hasSwitched}
-                        />
-                    )
-                }
-            />
-        )
-    }
-
+    const stitched =
+        multiIndicator?.type === "stitched" ? multiIndicator : undefined
     return (
         <div
             className="metadata-box indicator-metadata-box"
@@ -908,20 +870,44 @@ export default function IndicatorMetadataBox({
             ref={rootRef}
             onClick={openDetailsAroundLinkTarget}
         >
-            {hasSwitcher
-                ? // Every pane is in the HTML, where agents can read it
-                  panes.map((pane, paneIndex) => (
-                      <div
-                          key={paneIndex}
-                          className={cx("indicator-metadata-box__pane", {
-                              "indicator-metadata-box__pane--active":
-                                  paneIndex === activeIndex,
-                          })}
-                      >
-                          {renderPane(pane, paneIndex)}
-                      </div>
-                  ))
-                : renderPane(panes[0], 0)}
+            {/* Every pane is in the HTML, where agents can read it */}
+            {panes.map((pane, paneIndex) => {
+                const isActive = paneIndex === activeIndex
+                // The active pane has the plain ids, which the rest of the
+                // page links to. Not useId(): the client hydrates only part
+                // of the server-rendered page, so generated ids wouldn't match.
+                const idSuffix = isActive ? "" : `--${paneIndex}`
+                return (
+                    <IndicatorPane
+                        key={paneIndex}
+                        isActive={isActive}
+                        datapageData={pane.datapageData}
+                        faqEntries={pane.faqEntries}
+                        canonicalUrl={canonicalUrl}
+                        archiveContext={archiveContext}
+                        detailsRef={detailsRefs[paneIndex]}
+                        detailsId={id ? `${id}-details${idSuffix}` : undefined}
+                        idSuffix={idSuffix}
+                        onToggle={(isOpen) => logToggle(paneIndex, isOpen)}
+                        stitched={stitched}
+                        pageCitation={pageCitation}
+                        hasSwitcher={hasSwitcher}
+                        headerControl={
+                            hasSwitcher &&
+                            isActive && (
+                                <IndicatorSwitcher
+                                    panes={panes}
+                                    activeIndex={activeIndex}
+                                    onChange={switchToPane}
+                                    // A switch replaces the button that had
+                                    // focus with this pane's
+                                    focusOnMount={hasSwitched}
+                                />
+                            )
+                        }
+                    />
+                )
+            })}
         </div>
     )
 }

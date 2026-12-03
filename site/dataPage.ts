@@ -38,9 +38,11 @@ export function getDatapageDataV2(
     const nextUpdate = getNextUpdateFromVariable(variableMetadata)
     // The chart's title describes all of its indicators, so a pane that is
     // one of several is titled by its own indicator first
+    const indicatorName =
+        variableMetadata.display?.name?.trim() || variableMetadata.name
     const fallbackTitle = pane
         ? (pane.chartDimensionName ??
-          (variableMetadata.display?.name?.trim() || variableMetadata.name) ??
+          indicatorName ??
           partialGrapherConfig.title)
         : (partialGrapherConfig.title ??
           variableMetadata.display?.name ??
