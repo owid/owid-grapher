@@ -1,6 +1,6 @@
 import * as _ from "lodash-es"
 import { StitchedIndicator, VariableSliceMetadata } from "@ourworldindata/types"
-import { differ } from "./stitchIndicatorPanes.js"
+import { hasDistinctValues } from "./stitchIndicatorPanes.js"
 
 type SliceClass = "age" | "sex" | "year"
 
@@ -47,8 +47,10 @@ export function classifySliceFromMetadata(
     const slices = _.compact(sliceMetadata)
     if (slices.length < 2 || slices.length < sliceMetadata.length)
         return undefined
-    if (differ(slices.map((slice) => slice.originalShortName))) return undefined
-    if (differ(slices.map((slice) => slice.tablePath))) return undefined
+    if (hasDistinctValues(slices.map((slice) => slice.originalShortName)))
+        return undefined
+    if (hasDistinctValues(slices.map((slice) => slice.tablePath)))
+        return undefined
 
     const filterNames = _.uniq(
         slices.flatMap((slice) => slice.filters.map((filter) => filter.name))
@@ -63,7 +65,7 @@ export function classifySliceFromMetadata(
         }),
     }))
     const [varyingFilter, ...otherVaryingFilters] = valuesByFilterName.filter(
-        ({ values }) => differ(values)
+        ({ values }) => hasDistinctValues(values)
     )
     if (!varyingFilter || otherVaryingFilters.length > 0) return undefined
 
