@@ -37,6 +37,13 @@ export class UserEditPage extends Component<{ userId: number }> {
                         field="fullName"
                         store={user}
                     />
+                    <BindString
+                        label="Photo"
+                        field="photo"
+                        store={user}
+                        placeholder="e.g. mojmir-vinkler.jpg"
+                        helpText="The filename of an image on the Images page. Data pages show it beside the datasets this person manages when their author page has no photo, or they have no author page."
+                    />
                     <Toggle
                         label="User has access"
                         value={user.isActive}

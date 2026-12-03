@@ -40,3 +40,12 @@ export async function deleteUser(
 ): Promise<void> {
     return knex(UsersTableName).where({ id }).delete()
 }
+
+/** The users with a photo, as names, photo filenames and when they changed */
+export async function getUserPhotos(
+    knex: KnexReadonlyTransaction
+): Promise<Pick<DbPlainUser, "fullName" | "photo" | "updatedAt">[]> {
+    return knex<DbPlainUser>(UsersTableName)
+        .whereNotNull("photo")
+        .select("fullName", "photo", "updatedAt")
+}
