@@ -35,7 +35,7 @@ The computation used to train each notable AI model, as a scatter by publication
     hideYScaleToggle: true
     showUncertainty: true
     title: Computation used to train notable AI models, with uncertainty intervals
-    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. About half of notable models have no compute figure and are not shown. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.
+    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.
   {}
 {}
 ```
