@@ -199,7 +199,7 @@ export class OwidAdminApp {
                 const { createServer } = await import("vite")
                 const vite = await createServer({
                     configFile: "vite.config-site.mts",
-                    css: { devSourcemap: true },
+                    dev: { sourcemap: { js: true, css: true } },
                     server: { middlewareMode: true },
                     appType: "custom",
                     base: "/",

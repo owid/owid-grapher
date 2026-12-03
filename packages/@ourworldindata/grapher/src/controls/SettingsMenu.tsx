@@ -127,6 +127,7 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
 
     @computed private get showXScaleToggle(): boolean | undefined {
         if (this.manager.isRelativeMode) return false
+        if (this.chartType !== ScatterPlot) return false
         return this.manager.xAxis.canChangeScaleType
     }
 

@@ -452,9 +452,15 @@ export const bakeSingleGrapherChart = async (
     return args
 }
 
+/**
+ * Bakes the pages of all published charts, or only of those in
+ * `chartIdsToBake`, and deletes the pages of charts that are no longer
+ * published.
+ */
 export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
     bakedSiteDir: string,
-    knex: db.KnexReadonlyTransaction
+    knex: db.KnexReadonlyTransaction,
+    chartIdsToBake?: Set<number>
 ) => {
     const { chartsToBake, jobs } = await traceJob(
         "prepare-grapher-pages",
@@ -489,8 +495,9 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
                 await getLatestArchivedChartPageVersionsIfEnabled(knex)
             const teamPagePhotos = await getTeamPagePhotos(knex)
 
-            const jobs: BakeSingleGrapherChartArguments[] = chartsToBake.map(
-                (row) => ({
+            const jobs: BakeSingleGrapherChartArguments[] = chartsToBake
+                .filter((row) => !chartIdsToBake || chartIdsToBake.has(row.id))
+                .map((row) => ({
                     id: row.id,
                     config: row.config,
                     bakedSiteDir: bakedSiteDir,
@@ -498,8 +505,7 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
                     imageMetadataDictionary,
                     archiveContextDictionary,
                     teamPagePhotos,
-                })
-            )
+                }))
             return { chartsToBake, jobs }
         }
     )

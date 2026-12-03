@@ -47,10 +47,8 @@ export {
 } from "./domainTypes/Toc.js"
 
 export {
-    type Deploy,
-    type DeployChange,
-    DeployStatus,
-    type DeployMetadata,
+    type DeployBuild,
+    DEPLOY_REQUEST_WINDOW_MS,
 } from "./domainTypes/DeployStatus.js"
 
 export {
@@ -147,6 +145,7 @@ export {
     type GlobeConfig,
     type ProjectionColumnInfo,
     GrapherVariant,
+    ChartLabelMode,
     type ChartErrorInfo,
     type ToleranceOptions,
 } from "./grapherTypes/GrapherTypes.js"
@@ -292,7 +291,6 @@ export {
     type LinkedCallout,
     type LinkedCallouts,
     type LinkedStaticViz,
-    DYNAMIC_COLLECTION_PAGE_CONTAINER_ID,
     type OwidGdocContent,
     type OwidGdocIndexItem,
     type OwidGdocIndexTag,
@@ -396,6 +394,7 @@ export {
     joinTitleFragments,
     normalizeDescriptionKey,
     type OwidVariableType,
+    type OwidVariableAnnotation,
 } from "./OwidVariable.js"
 
 export type { OwidSource } from "./OwidSource.js"
@@ -437,10 +436,10 @@ export {
     type CoreMatrix,
     OwidTableSlugs,
     type EntityName,
-    type EntityCode,
     type EntityId,
-    type Entity,
     type OwidColumnDef,
+    type AnnotationTimeScope,
+    type IndicatorAnnotation,
     OwidEntityNameColumnDef,
     OwidEntityIdColumnDef,
     OwidEntityCodeColumnDef,

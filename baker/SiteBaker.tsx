@@ -20,8 +20,6 @@ import {
     renderNotFoundPage,
     renderGdoc,
     makeAtomFeedNoTopicPages,
-    renderDynamicCollectionPage,
-    renderTopChartsCollectionPage,
     renderThankYouPage,
     makeDataInsightsAtomFeed,
     renderGdocTombstone,
@@ -63,6 +61,7 @@ import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.
 import { getAllImages } from "../db/model/Image.js"
 import { generateEmbedSnippet } from "../site/viteUtils.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
+import { fetchAllChartsBlockResults } from "./allChartsBlockResults.js"
 import { mapSlugsToConfigs } from "../db/model/Chart.js"
 import { GdocDataInsight } from "../db/model/Gdoc/GdocDataInsight.js"
 import {
@@ -83,6 +82,7 @@ import {
 } from "../db/model/Gdoc/GdocFactory.js"
 import { getBakePath } from "@ourworldindata/components"
 import { GdocAuthor, getMinimalAuthors } from "../db/model/Gdoc/GdocAuthor.js"
+import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import {
     makeExplorerLinkedChart,
@@ -108,6 +108,23 @@ import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/Archive
 import { getLatestArchivedMultiDimPageVersionsIfEnabled } from "../db/model/ArchivedMultiDimVersion.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
 import { PostArchivalManifest } from "../serverUtils/archivalUtils.js"
+import {
+    BakeState,
+    getChangedPageKeys,
+    IncrementalBakeStep,
+    PageInputChecksums,
+    readBakeState,
+    writeBakeState,
+} from "./bakeState.js"
+import {
+    getChartPageInputChecksums,
+    getCountryProfileInputChecksums,
+    getExplorerPageInputChecksums,
+    getGdocPostInputChecksums,
+    getMultiDimPageInputChecksums,
+    ChecksumInputs,
+    getChecksumInputs,
+} from "./bakeInputChecksums.js"
 
 type PrefetchedAttachments = {
     donors: string[]
@@ -174,17 +191,25 @@ export class SiteBaker {
     progressBar: ProgressBar
     explorerAdminServer: ExplorerAdminServer
     bakeSteps: BakeStepConfig
+    private readonly incremental: boolean
     private readonly _renderedProfileEntityCodes: Map<string, string[]> =
         new Map()
 
+    /**
+     * With `incremental`, the steps in `incrementalBakeSteps` render only the
+     * pages whose inputs changed since the previous bake into `bakedSiteDir`
+     * (see `bakeChangedPages`). The other steps run as usual.
+     */
     constructor(
         bakedSiteDir: string,
         baseUrl: string,
-        bakeSteps: BakeStepConfig = defaultSteps
+        bakeSteps: BakeStepConfig = defaultSteps,
+        { incremental = false }: { incremental?: boolean } = {}
     ) {
         this.bakedSiteDir = bakedSiteDir
         this.baseUrl = baseUrl
         this.bakeSteps = bakeSteps
+        this.incremental = incremental
         this.progressBar = new ProgressBar(
             "--- BakeAll [:bar] :current/:total :elapseds :name\n",
             {
@@ -195,10 +220,101 @@ export class SiteBaker {
         this.explorerAdminServer = new ExplorerAdminServer()
     }
 
+    private _bakeState: Promise<BakeState> | undefined
+    private getBakeState(): Promise<BakeState> {
+        this._bakeState ??= readBakeState(this.bakedSiteDir)
+        return this._bakeState
+    }
+
+    private _checksumInputs: Promise<ChecksumInputs> | undefined
+    private getChecksumInputs(
+        knex: db.KnexReadonlyTransaction
+    ): Promise<ChecksumInputs> {
+        this._checksumInputs ??= getChecksumInputs(knex)
+        return this._checksumInputs
+    }
+
+    /**
+     * Runs a bake step that can render a subset of its pages. An incremental
+     * bake renders only the pages whose input checksum changed since the
+     * previous bake into this directory, and all of them if the step has no
+     * input checksums from a previous bake; a regular bake renders all of them.
+     * `bakePages` gets the keys of the pages to render, or undefined for all,
+     * and is responsible for removing pages that no longer exist.
+     *
+     * Either way, the input checksums are recorded for the next incremental
+     * bake.
+     * They are taken before rendering, so that a change made while the step
+     * runs is picked up by the next bake rather than lost.
+     */
+    private async bakeChangedPages(
+        knex: db.KnexReadonlyTransaction,
+        step: IncrementalBakeStep,
+        getInputChecksums: (
+            inputs: ChecksumInputs
+        ) => Promise<PageInputChecksums>,
+        bakePages: (keysToBake: Set<string> | undefined) => Promise<void>
+    ): Promise<void> {
+        const checksums = await traceJob(`input-checksum-${step}`, async () =>
+            getInputChecksums(await this.getChecksumInputs(knex))
+        )
+        const state = await this.getBakeState()
+        const previous = this.incremental ? state.steps[step] : undefined
+        let keysToBake: Set<string> | undefined
+        if (previous) {
+            keysToBake = new Set(getChangedPageKeys(previous, checksums))
+            console.log(
+                `Incremental bake: ${keysToBake.size} of ${Object.keys(checksums).length} pages changed in step "${step}"`
+            )
+        } else if (this.incremental) {
+            console.log(
+                `Incremental bake: no input checksums from a previous bake for step "${step}", baking all of its pages`
+            )
+        }
+
+        await bakePages(keysToBake)
+
+        state.steps[step] = checksums
+        await writeBakeState(this.bakedSiteDir, state)
+    }
+
     private async bakeCountryProfiles(knex: db.KnexReadonlyTransaction) {
         if (!this.bakeSteps.has("countryProfiles")) return
         this.progressBar.tick({ name: "Baking profile pages" })
 
+        await this.bakeChangedPages(
+            knex,
+            "countryProfiles",
+            (inputs) => getCountryProfileInputChecksums(knex, inputs),
+            (profileIdsToBake) =>
+                this.bakeCountryProfilePages(knex, profileIdsToBake)
+        )
+
+        // Update prefetched linkedDocuments cache with filtered entity codes
+        if (this._prefetchedAttachmentsCache) {
+            for (const [
+                gdocId,
+                renderedCodes,
+            ] of this._renderedProfileEntityCodes) {
+                const linkedDoc =
+                    this._prefetchedAttachmentsCache.linkedDocuments[gdocId]
+                if (linkedDoc) {
+                    linkedDoc.availableEntityCodes = renderedCodes
+                }
+            }
+        }
+    }
+
+    /**
+     * Renders the pages of the given profiles, or of all of them, and takes
+     * the entities the others have a page for from the previous bake. Then
+     * removes the pages of unpublished profiles, and those a re-rendered
+     * profile no longer has.
+     */
+    private async bakeCountryProfilePages(
+        knex: db.KnexReadonlyTransaction,
+        profileIdsToBake: Set<string> | undefined
+    ): Promise<void> {
         const { profileTemplates } = await traceJob(
             "load-country-profiles",
             async () => {
@@ -214,9 +330,29 @@ export class SiteBaker {
             }
         )
 
-        if (profileTemplates.length === 0) return
-
+        const state = await this.getBakeState()
+        const pagesToKeep = new Set<string>()
+        const skippedProfileDirs = new Set<string>()
         for (const profileTemplate of profileTemplates) {
+            const previousCodes =
+                state.renderedProfileEntityCodes?.[profileTemplate.id]
+            if (
+                profileIdsToBake &&
+                !profileIdsToBake.has(profileTemplate.id) &&
+                previousCodes
+            ) {
+                this._renderedProfileEntityCodes.set(
+                    profileTemplate.id,
+                    previousCodes
+                )
+                skippedProfileDirs.add(
+                    path.resolve(
+                        getBakePath(this.bakedSiteDir, profileTemplate)
+                    )
+                )
+                continue
+            }
+
             const { preparedTables, entities } = await traceJob(
                 "prepare-country-profile",
                 async () => {
@@ -291,6 +427,7 @@ export class SiteBaker {
                         const html = renderGdoc(instantiatedProfile)
                         const outPath = `${getBakePath(this.bakedSiteDir, instantiatedProfile)}.html`
                         await this.stageWrite(outPath, html)
+                        pagesToKeep.add(path.resolve(outPath))
                     },
                     { "page.slug": `${profileTemplate.slug}/${entity.code}` }
                 )
@@ -302,18 +439,21 @@ export class SiteBaker {
             )
         }
 
-        // Update prefetched linkedDocuments cache with filtered entity codes
-        if (this._prefetchedAttachmentsCache) {
-            for (const [
-                gdocId,
-                renderedCodes,
-            ] of this._renderedProfileEntityCodes) {
-                const linkedDoc =
-                    this._prefetchedAttachmentsCache.linkedDocuments[gdocId]
-                if (linkedDoc) {
-                    linkedDoc.availableEntityCodes = renderedCodes
-                }
-            }
+        state.renderedProfileEntityCodes = Object.fromEntries(
+            this._renderedProfileEntityCodes
+        )
+
+        for (const page of fs.globSync(
+            `${this.bakedSiteDir}/profile/*/*.html`
+        )) {
+            const pagePath = path.resolve(page)
+            if (
+                pagesToKeep.has(pagePath) ||
+                skippedProfileDirs.has(path.dirname(pagePath))
+            )
+                continue
+            await fs.unlink(pagePath)
+            this.stage(pagePath, `DELETING ${pagePath}`)
         }
     }
 
@@ -335,7 +475,6 @@ export class SiteBaker {
         const html = renderGdocTombstone(tombstone, {
             ...attachments,
             linkedCharts: {},
-            relatedCharts: [],
             tags: [],
         })
         const outPath = path.join(
@@ -364,6 +503,9 @@ export class SiteBaker {
                     !path.startsWith("latest") &&
                     !path.startsWith("explore") &&
                     !path.startsWith("slideshows") &&
+                    // The profiles step removes its own pages, since an
+                    // incremental bake doesn't re-render all of them
+                    !path.startsWith("profile/") &&
                     path !== "donate" &&
                     path !== "feedback" &&
                     path !== "charts" &&
@@ -823,17 +965,14 @@ export class SiteBaker {
                         )
                     }
 
-                    // this is a no-op if the gdoc doesn't have an all-chart block
-                    if ("loadRelatedCharts" in publishedGdoc) {
-                        await publishedGdoc.loadRelatedCharts(
-                            knex,
-                            attachments.archivedVersions.charts
-                        )
-                    }
-
                     // this is a no-op if the gdoc has no bespoke metadata to load
                     if ("loadBespokeMetadata" in publishedGdoc) {
                         await publishedGdoc.loadBespokeMetadata()
+                    }
+
+                    if (publishedGdoc instanceof GdocPost) {
+                        publishedGdoc.allChartsBlockResults =
+                            await fetchAllChartsBlockResults(publishedGdoc)
                     }
 
                     await publishedGdoc.validate(knex)
@@ -960,14 +1099,6 @@ export class SiteBaker {
             `${this.bakedSiteDir}/subscribe.html`,
             await renderSubscribePage()
         )
-        await this.stageWrite(
-            `${this.bakedSiteDir}/collection/custom.html`,
-            renderDynamicCollectionPage()
-        )
-        await this.bakeSpecialPage(
-            `${this.bakedSiteDir}/collection/top-charts.html`,
-            () => renderTopChartsCollectionPage(knex)
-        )
         await this.bakeSpecialPage(`${this.bakedSiteDir}/404.html`, () =>
             renderNotFoundPage()
         )
@@ -986,10 +1117,17 @@ export class SiteBaker {
             knex
         )
 
-        await bakeAllPublishedExplorers(
-            `${this.bakedSiteDir}/${EXPLORERS_ROUTE_FOLDER}`,
-            this.explorerAdminServer,
-            knex
+        await this.bakeChangedPages(
+            knex,
+            "explorers",
+            (inputs) => getExplorerPageInputChecksums(knex, inputs),
+            (slugsToBake) =>
+                bakeAllPublishedExplorers(
+                    `${this.bakedSiteDir}/${EXPLORERS_ROUTE_FOLDER}`,
+                    this.explorerAdminServer,
+                    knex,
+                    slugsToBake
+                )
         )
     }
 
@@ -1051,8 +1189,25 @@ export class SiteBaker {
     private async bakeMultiDimPages(knex: db.KnexReadonlyTransaction) {
         if (!this.bakeSteps.has("multiDimPages")) return
         this.progressBar.tick({ name: "Baking multi-dim pages" })
-        const { imageMetadata } = await this.getPrefetchedGdocAttachments(knex)
-        await bakeAllMultiDimDataPages(knex, this.bakedSiteDir, imageMetadata)
+        await this.bakeChangedPages(
+            knex,
+            "multiDimPages",
+            (inputs) => getMultiDimPageInputChecksums(knex, inputs),
+            async (slugsToBake) => {
+                // Prefetching the attachments is slow, and only rendering
+                // pages needs them
+                const { imageMetadata } =
+                    slugsToBake?.size === 0
+                        ? { imageMetadata: {} }
+                        : await this.getPrefetchedGdocAttachments(knex)
+                await bakeAllMultiDimDataPages(
+                    knex,
+                    this.bakedSiteDir,
+                    imageMetadata,
+                    slugsToBake
+                )
+            }
+        )
     }
 
     private async bakeDetailsOnDemand(knex: db.KnexReadonlyTransaction) {
@@ -1362,15 +1517,30 @@ export class SiteBaker {
             this.progressBar.tick({
                 name: "Baking all changed grapher pages and deleting removed graphers",
             })
-            await bakeAllChangedGrapherPagesAndDeleteRemovedGraphers(
-                this.bakedSiteDir,
-                knex
+            await this.bakeChangedPages(
+                knex,
+                "charts",
+                (inputs) => getChartPageInputChecksums(knex, inputs),
+                (chartIdsToBake) =>
+                    bakeAllChangedGrapherPagesAndDeleteRemovedGraphers(
+                        this.bakedSiteDir,
+                        knex,
+                        chartIdsToBake &&
+                            new Set([...chartIdsToBake].map(Number))
+                    )
             )
         }
         await this.bakeMultiDimPages(knex)
         await this.bakeDetailsOnDemand(knex)
         await this.validateGrapherDodReferences(knex)
-        await this.bakeGDocPosts(knex)
+        if (this.bakeSteps.has("gdocPosts"))
+            await this.bakeChangedPages(
+                knex,
+                "gdocPosts",
+                (inputs) => getGdocPostInputChecksums(knex, inputs),
+                (slugsToBake) =>
+                    this.bakeGDocPosts(knex, slugsToBake && [...slugsToBake])
+            )
         await this.bakeGDocTombstones(knex)
         await this.bakeDataInsights(knex)
         await this.bakeAuthors(knex)

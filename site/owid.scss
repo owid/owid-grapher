@@ -67,7 +67,6 @@
 @import "./latest/LatestSearchSkeleton.scss";
 @import "./latest/ExpandableText.scss";
 @import "./Pagination.scss";
-@import "./collections/CollectionsPage.scss";
 @import "./SiteSearchNavigation.scss";
 @import "./search/Search.scss";
 @import "./search/SearchCountrySelector.scss";
@@ -133,6 +132,10 @@
 @import "./blocks/expandable-paragraph.scss";
 @import "./blocks/prominent-link.scss";
 @import "./blocks/related-charts.scss";
+@import "./blocks/AllChartsBlockHeading.scss";
+@import "./blocks/AllChartsBlockSearch.scss";
+@import "./blocks/AllChartsBlockSuggestions.scss";
+@import "./blocks/AllChartsBlockResults.scss";
 @import "./blocks/CookiePreferences.scss";
 @import "./blocks/Grid.scss";
 @import "./blocks/BiographyCard.scss";
