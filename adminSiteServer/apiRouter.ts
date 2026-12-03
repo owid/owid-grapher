@@ -488,10 +488,14 @@ getRouteWithROTransaction(
     "/multi-dims/:id/records",
     getMdimRecordsJson
 )
+// Runs at READ COMMITTED so locking a missing catalogPath with SELECT ... FOR
+// UPDATE doesn't take a gap lock and deadlock concurrent creates of new
+// multi-dims.
 putRouteWithRWTransaction(
     apiRouter,
     "/multi-dims/:catalogPath",
-    handlePutMultiDim
+    handlePutMultiDim,
+    { isolationLevel: "read committed" }
 )
 patchRouteWithRWTransaction(apiRouter, "/multi-dims/:id", handlePatchMultiDim)
 deleteRouteWithRWTransaction(apiRouter, "/multi-dims/:id", handleDeleteMultiDim)
