@@ -95,6 +95,10 @@ export const useWindowQueryParams = (): string =>
  * Unlike `useWindowQueryParams`, this does not listen to the Navigation API or
  * poll; it only updates synchronously on `setSearchParams` calls and browser
  * `popstate` events. Use this when React owns the query parameter state.
+ *
+ * Returns an empty `URLSearchParams` during SSR and the initial hydration
+ * render to avoid hydration mismatches; hydrated components with mount-only
+ * effects or initial analytics should gate on `useHasHydrated()`.
  */
 export const useSearchParams = (): readonly [
     URLSearchParams,

@@ -17,12 +17,12 @@
  *   are still observed.
  */
 
-import { useEffect } from "react"
+import { StrictMode, useEffect } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { hydrateRoot } from "react-dom/client"
 import { renderToString } from "react-dom/server"
-import { useIsClient } from "usehooks-ts"
+import { useHasHydrated } from "./hooks.js"
 import { useSearchParams, useWindowQueryParams } from "./useSearchParams.js"
 
 describe("useSearchParams and useWindowQueryParams", () => {
@@ -193,23 +193,33 @@ describe("useSearchParams and useWindowQueryParams", () => {
     })
 
     it("renders safely during SSR and hydrates without mismatch before exposing client query params", () => {
+        const renderedStates: Array<{
+            hasHydrated: boolean
+            params: string
+        }> = []
         const observedOnClient: string[] = []
         function HydratedComponent() {
             const [searchParams] = useSearchParams()
             const queryStr = useWindowQueryParams()
-            const isClient = useIsClient()
+            const hasHydrated = useHasHydrated()
+
+            renderedStates.push({
+                hasHydrated,
+                params: searchParams.toString(),
+            })
 
             useEffect(() => {
-                if (isClient) {
+                if (hasHydrated) {
                     observedOnClient.push(searchParams.toString())
                 }
-            }, [isClient, searchParams])
+            }, [hasHydrated, searchParams])
 
             return <div>{`${searchParams.toString()}|${queryStr}`}</div>
         }
 
         const serverHtml = renderToString(<HydratedComponent />)
         expect(serverHtml).toBe("<div>|</div>")
+        renderedStates.length = 0
 
         window.history.replaceState(
             null,
@@ -224,13 +234,33 @@ describe("useSearchParams and useWindowQueryParams", () => {
         let root: ReturnType<typeof hydrateRoot> | undefined
         try {
             act(() => {
-                root = hydrateRoot(container, <HydratedComponent />)
+                root = hydrateRoot(
+                    container,
+                    <StrictMode>
+                        <HydratedComponent />
+                    </StrictMode>
+                )
             })
             expect(consoleErrorSpy).not.toHaveBeenCalled()
             expect(container.innerHTML).toBe(
                 "<div>metric=per-capita&amp;country=FRA|?metric=per-capita&amp;country=FRA</div>"
             )
-            expect(observedOnClient).toEqual(["metric=per-capita&country=FRA"])
+            // Every render has `hasHydrated` and `searchParams` in lockstep (no
+            // intermediate render with real params while `hasHydrated` is false).
+            expect(
+                renderedStates.every(
+                    (s) =>
+                        (s.hasHydrated &&
+                            s.params === "metric=per-capita&country=FRA") ||
+                        (!s.hasHydrated && s.params === "")
+                )
+            ).toBe(true)
+            expect(observedOnClient.length).toBeGreaterThan(0)
+            expect(
+                observedOnClient.every(
+                    (p) => p === "metric=per-capita&country=FRA"
+                )
+            ).toBe(true)
         } finally {
             act(() => {
                 root?.unmount()
