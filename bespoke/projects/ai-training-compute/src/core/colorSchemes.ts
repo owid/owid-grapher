@@ -18,12 +18,15 @@ interface ColorScheme {
     groupOf: (model: AiModel) => string | undefined
 }
 
+/** The reporting group for figures the developer published */
+export const REPORTED_BY_DEVELOPER = "Reported by the developer"
+
 export const COLOR_SCHEMES: Record<ColorBy, ColorScheme> = {
     reporting: {
         label: "Reported or estimated",
         groups: [
             {
-                name: "Reported by the developer",
+                name: REPORTED_BY_DEVELOPER,
                 color: "#4C6A9C",
                 phrase: "directly reported by the developer",
             },

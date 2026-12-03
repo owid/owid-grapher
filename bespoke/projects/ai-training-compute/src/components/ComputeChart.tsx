@@ -19,7 +19,11 @@ import {
     NARROW_BREAKPOINT,
     YScaleType,
 } from "../core/constants.js"
-import { getColor, COLOR_SCHEMES } from "../core/colorSchemes.js"
+import {
+    getColor,
+    COLOR_SCHEMES,
+    REPORTED_BY_DEVELOPER,
+} from "../core/colorSchemes.js"
 import { formatFlopInWords } from "../core/formatFlop.js"
 import { getYearTicks } from "../core/axes.js"
 import { getYAxis } from "../core/yAxis.js"
@@ -248,10 +252,12 @@ export function ComputeChart({
             ? hover
             : undefined
 
-    // Focused group on top, and within that, bigger runs on top
+    // Focused group on top, then reported figures over estimates, then
+    // bigger runs on top
     const sortedModels = R.sortBy(
         visibleModels,
         (m) => (focusedGroup && isInFocus(m) ? 1 : 0),
+        (m) => (m.reporting === REPORTED_BY_DEVELOPER ? 1 : 0),
         (m) => m.trainingComputeFlop
     )
 
