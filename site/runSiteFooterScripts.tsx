@@ -31,7 +31,6 @@ import {
     MultiDimDataPageContent,
     MultiDimDataPageData,
 } from "./multiDim/MultiDimDataPageContent.js"
-import { BrowserRouter } from "react-router-dom-v5-compat"
 import { REDUCED_TRACKING } from "../settings/clientSettings.mjs"
 import { SiteHeaderNavigation } from "./SiteHeader.js"
 import {
@@ -53,11 +52,7 @@ function runSearchPage() {
     const root = document.getElementById("search-page-root")
     const topicTagGraph = window._OWID_TOPIC_TAG_GRAPH
     if (root) {
-        createRoot(root).render(
-            <BrowserRouter>
-                <SearchWrapper topicTagGraph={topicTagGraph} />
-            </BrowserRouter>
-        )
+        createRoot(root).render(<SearchWrapper topicTagGraph={topicTagGraph} />)
     }
 }
 
@@ -109,9 +104,7 @@ function runLatestPage() {
     const topicTagGraph = window._OWID_TOPIC_TAG_GRAPH
     if (root) {
         createRoot(root).render(
-            <BrowserRouter>
-                <LatestSearchWrapper topicTagGraph={topicTagGraph} />
-            </BrowserRouter>
+            <LatestSearchWrapper topicTagGraph={topicTagGraph} />
         )
     }
 }
@@ -250,14 +243,12 @@ const hydrateMultiDimDataPageContent = (isPreviewing?: boolean) => {
     hydrateRoot(
         wrapper,
         <DebugProvider debug={isPreviewing}>
-            <BrowserRouter>
-                <MultiDimDataPageContent
-                    config={MultiDimDataPageConfig.fromObject(configObj)}
-                    {...props}
-                    isPreviewing={isPreviewing}
-                    archiveContext={window._OWID_ARCHIVE_CONTEXT}
-                />
-            </BrowserRouter>
+            <MultiDimDataPageContent
+                config={MultiDimDataPageConfig.fromObject(configObj)}
+                {...props}
+                isPreviewing={isPreviewing}
+                archiveContext={window._OWID_ARCHIVE_CONTEXT}
+            />
         </DebugProvider>
     )
 }
