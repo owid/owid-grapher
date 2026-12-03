@@ -912,7 +912,7 @@ export default function IndicatorMetadataBox({
                 headerControl={
                     hasSwitcher &&
                     isActive &&
-                    switcherVariant === "dropdown-inside" && (
+                    switcherVariant === "inside" && (
                         <IndicatorSwitchButton
                             panes={panes}
                             activeIndex={activeIndex}
@@ -923,7 +923,7 @@ export default function IndicatorMetadataBox({
                         />
                     )
                 }
-                hideTitle={hasSwitcher && switcherVariant === "dropdown"}
+                hideTitle={hasSwitcher && switcherVariant === "above"}
             />
         )
     }
@@ -947,7 +947,7 @@ export default function IndicatorMetadataBox({
             ref={rootRef}
             onClick={openDetailsAroundLinkTarget}
         >
-            {switcherVariant === "dropdown" && (
+            {switcherVariant === "above" && (
                 <div className="indicator-metadata-box-wrap__header">
                     <IndicatorDropdown
                         panes={panes}
