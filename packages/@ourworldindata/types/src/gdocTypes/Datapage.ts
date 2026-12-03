@@ -145,6 +145,7 @@ export interface DataPageV2ContentFields {
     datapageData: DataPageDataV2
     /** Set when the chart has more than one indicator to document */
     multiIndicator?: MultiIndicatorMetadata
+    topicArea?: string
     faqEntries: FaqEntryData | undefined
     // TODO: add gdocs for FAQs
     isPreviewing?: boolean

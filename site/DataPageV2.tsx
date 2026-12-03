@@ -45,6 +45,7 @@ export const DataPageV2 = (props: {
     grapher: GrapherInterface | undefined
     datapageData: DataPageDataV2
     multiIndicator?: MultiIndicatorMetadata
+    topicArea?: string
     baseUrl: string
     canonicalUrl: string
     isPreviewing: boolean
@@ -58,6 +59,7 @@ export const DataPageV2 = (props: {
         grapher,
         datapageData,
         multiIndicator,
+        topicArea,
         baseUrl,
         canonicalUrl,
         isPreviewing,
@@ -174,6 +176,7 @@ export const DataPageV2 = (props: {
                                 {
                                     datapageData,
                                     multiIndicator,
+                                    topicArea,
                                     faqEntries,
                                     canonicalUrl,
                                     imageMetadata,
@@ -187,6 +190,7 @@ export const DataPageV2 = (props: {
                             <DataPageV2Content
                                 datapageData={datapageData}
                                 multiIndicator={multiIndicator}
+                                topicArea={topicArea}
                                 grapherConfig={grapherConfig}
                                 imageMetadata={imageMetadata}
                                 isPreviewing={isPreviewing}

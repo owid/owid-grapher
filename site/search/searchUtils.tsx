@@ -18,6 +18,7 @@ import {
     ChartRecordType,
     SearchChartHit,
     SearchUrlParam,
+    LatestUrlParam,
     SynonymMap,
     Ngram,
     WordPositioned,
@@ -32,7 +33,6 @@ import {
     getAllChildrenOfArea,
     timeBoundToTimeBoundString,
     queryParamsToStr,
-    omitUndefinedValues,
     type SearchFacetAttribute,
     getFilterNamesOfType,
     setToFacetFilters,
@@ -48,6 +48,8 @@ import {
     generateSelectedEntityNamesParam,
     isValidTabQueryParam,
     mapGrapherTabNameToQueryParam,
+    serializeImageRequest,
+    type ImageRequest,
 } from "@ourworldindata/grapher"
 import { getIndexName } from "./searchClient.js"
 import {
@@ -74,10 +76,7 @@ import {
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../../settings/clientSettings.mjs"
 import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
-import {
-    PreviewVariant,
-    RichDataComponentVariant,
-} from "./SearchChartHitRichDataTypes.js"
+import { RichDataComponentVariant } from "./SearchChartHitRichDataTypes.js"
 
 // Common English stop words that should be ignored in search
 const STOP_WORDS = new Set([
@@ -305,36 +304,19 @@ export const constructSearchResultUrl = ({
 export const constructPreviewUrl = ({
     hit,
     grapherParams,
-    variant,
-    isMinimal,
-    fontSize,
-    imageWidth,
-    imageHeight,
+    imageRequest,
 }: {
     hit: SearchChartHit
     grapherParams?: GrapherQueryParams
-    variant: PreviewVariant
-    isMinimal?: boolean
-    fontSize?: number
-    imageWidth?: number
-    imageHeight?: number
+    imageRequest: ImageRequest
 }): string => {
     const isExplorerView = hit.type === ChartRecordType.ExplorerView
 
-    const queryStr = generateQueryStrForChartHit({ hit, grapherParams })
-
-    const searchParams = new URLSearchParams(
-        omitUndefinedValues({
-            imType: variant === "large" ? "uncaptioned" : variant,
-            imMinimal: isMinimal ? "1" : "0",
-            imFontSize: fontSize?.toString(),
-            imWidth: imageWidth?.toString(),
-            imHeight: imageHeight?.toString(),
-        })
-    )
-    const fullQueryStr = queryStr
-        ? `${queryStr}&${searchParams}`
-        : `?${searchParams}`
+    const queryParts = [
+        generateQueryStrForChartHit({ hit, grapherParams }).replace(/^\?/, ""),
+        serializeImageRequest(imageRequest).toString(),
+    ].filter((queryStr) => queryStr)
+    const fullQueryStr = queryParts.length > 0 ? `?${queryParts.join("&")}` : ""
 
     const basePath = isExplorerView
         ? EXPLORER_DYNAMIC_THUMBNAIL_URL
@@ -415,6 +397,7 @@ export const DATA_CATALOG_ATTRIBUTES = [
     "queryParams",
     "availableTabs",
     "subtitle",
+    "source",
     "chartConfigId",
     "explorerType",
 ]
@@ -454,6 +437,21 @@ export function serializeSet(set: Set<string>) {
 
 export function deserializeSet(str: string | null): Set<string> {
     return str ? new Set(str.split("~")) : new Set()
+}
+
+/**
+ * Area names from the shared `?topics=` param (`~`-separated; /search, /latest
+ * and /subscribe all read it), dropping names not in `topicAreaNames`.
+ */
+export function topicAreasFromSearchParams<T extends string>(
+    searchParams: URLSearchParams,
+    topicAreaNames: readonly T[]
+): T[] {
+    return [
+        ...deserializeSet(searchParams.get(LatestUrlParam.TOPICS)).intersection(
+            new Set(topicAreaNames)
+        ),
+    ]
 }
 
 export const getFilterIcon = (filter: Filter) => {

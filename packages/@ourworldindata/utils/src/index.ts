@@ -170,6 +170,7 @@ export {
 export {
     getOriginAttributions,
     getAttributionFragmentsFromVariable,
+    getAttributionShortFromVariable,
     getAttributionFragmentsFromBespokeMetadata,
     formatAttributions,
     formatAttributionsShortened,
@@ -452,6 +453,7 @@ export {
 export {
     searchSingleForHits,
     searchSingleForHitsWithClosestMatches,
+    searchSingleForHitsWithWholeShortWords,
 } from "./search/searchClosestMatches.js"
 
 export {

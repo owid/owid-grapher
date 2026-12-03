@@ -13,13 +13,12 @@ import {
     renderLatestPage,
     renderExplorerPage,
     makeAtomFeedNoTopicPages,
-    renderDynamicCollectionPage,
-    renderTopChartsCollectionPage,
     renderThankYouPage,
     makeDataInsightsAtomFeed,
     renderGdocTombstone,
     renderExplorerIndexPage,
     renderSubscribePage,
+    renderEmailNotificationsPreferencesPage,
     renderGdoc,
     renderSlideshowPage,
 } from "../baker/siteRenderers.js"
@@ -27,6 +26,7 @@ import {
     BASE_DIR,
     LEGACY_WORDPRESS_IMAGE_URL,
 } from "../settings/serverSettings.js"
+import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 
 import { expectInt, renderToHtmlPage } from "../serverUtils/serverUtil.js"
 import { makeSitemap } from "../baker/sitemap.js"
@@ -236,18 +236,6 @@ getPlainRouteWithROTransaction(
 
 getPlainRouteWithROTransaction(
     mockSiteRouter,
-    "/collection/top-charts",
-    async (_, res, trx) => {
-        return res.send(await renderTopChartsCollectionPage(trx))
-    }
-)
-
-mockSiteRouter.get("/collection/custom", async (_, res) => {
-    return res.send(renderDynamicCollectionPage())
-})
-
-getPlainRouteWithROTransaction(
-    mockSiteRouter,
     "/grapher/by-uuid/:uuid.config.json",
     async (req, res, trx) => {
         const config = await getChartConfigByUuid(trx, req.params.uuid)
@@ -359,9 +347,15 @@ mockSiteRouter.get("/thank-you", async (req, res) =>
     res.send(await renderThankYouPage())
 )
 
-mockSiteRouter.get("/subscribe", async (req, res) =>
-    res.send(await renderSubscribePage())
-)
+mockSiteRouter.get("/subscribe", (_, res) => res.send(renderSubscribePage()))
+
+mockSiteRouter.get("/preferences", (_, res) => {
+    if (!FEATURE_FLAGS.includes(Features.EmailNotifications)) {
+        res.status(404).send("Not found")
+        return
+    }
+    res.send(renderEmailNotificationsPreferencesPage())
+})
 
 getPlainRouteWithROTransaction(
     mockSiteRouter,
@@ -514,7 +508,6 @@ async function getTombstoneAttachments(
         linkedCharts: {},
         linkedDocuments,
         linkedIndicators: {},
-        relatedCharts: [],
         tags: [],
     }
 }

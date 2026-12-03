@@ -7,6 +7,31 @@ export {
 } from "./DonationTypes.js"
 
 export {
+    EMAIL_NOTIFICATIONS_CONTENT_TYPES,
+    type EmailNotificationsContentType,
+    EMAIL_NOTIFICATIONS_CONTENT_TYPE_BY_LATEST_TYPE,
+    EMAIL_NOTIFICATIONS_CONTENT_TYPE_LABELS,
+    EMAIL_NOTIFICATIONS_FREQUENCIES,
+    EMAIL_NOTIFICATIONS_FREQUENCY_LABELS,
+    EMAIL_BROADCAST_FROM_ADDRESS,
+    EMAIL_REPLY_TO_ADDRESS,
+    EMAIL_TRANSACTIONAL_FROM_ADDRESS,
+    EMAIL_NOTIFICATIONS_MAGIC_LINK_TTL_MS,
+    type EmailNotificationsFrequency,
+    EMAIL_NOTIFICATIONS_STATUSES,
+    type EmailNotificationsStatus,
+    type EmailNotificationsPreferences,
+    mergeEmailNotificationsPreferences,
+    type EmailNotificationsSubscribeRequest,
+    type EmailNotificationsSubscribeResponse,
+    type EmailNotificationsRequestLinkRequest,
+    type EmailNotificationsUpdatePreferencesRequest,
+    type EmailNotificationsUpdatePreferencesResponse,
+    type EmailNotificationsPreferencesResponse,
+    type OwidBriefOptInResult,
+} from "./EmailNotificationsTypes.js"
+
+export {
     DodLinksTableName,
     type DbInsertDodLink,
     type DbPlainDodLink,
@@ -47,10 +72,8 @@ export {
 } from "./domainTypes/Toc.js"
 
 export {
-    type Deploy,
-    type DeployChange,
-    DeployStatus,
-    type DeployMetadata,
+    type DeployBuild,
+    DEPLOY_REQUEST_WINDOW_MS,
 } from "./domainTypes/DeployStatus.js"
 
 export {
@@ -147,6 +170,7 @@ export {
     type GlobeConfig,
     type ProjectionColumnInfo,
     GrapherVariant,
+    ChartLabelMode,
     type ChartErrorInfo,
     type ToleranceOptions,
 } from "./grapherTypes/GrapherTypes.js"
@@ -173,6 +197,8 @@ export {
     type DbInsertTagGraphNode,
     type DbPlainTagGraphNode,
     ContentGraphLinkType,
+    TOPIC_AREA_NAMES,
+    type TopicAreaName,
 } from "./domainTypes/ContentGraph.js"
 export {
     WP_PostType,
@@ -292,7 +318,6 @@ export {
     type LinkedCallout,
     type LinkedCallouts,
     type LinkedStaticViz,
-    DYNAMIC_COLLECTION_PAGE_CONTAINER_ID,
     type OwidGdocContent,
     type OwidGdocIndexItem,
     type OwidGdocIndexTag,
@@ -402,6 +427,7 @@ export {
     joinTitleFragments,
     normalizeDescriptionKey,
     type OwidVariableType,
+    type OwidVariableAnnotation,
 } from "./OwidVariable.js"
 
 export type { OwidSource } from "./OwidSource.js"
@@ -443,10 +469,10 @@ export {
     type CoreMatrix,
     OwidTableSlugs,
     type EntityName,
-    type EntityCode,
     type EntityId,
-    type Entity,
     type OwidColumnDef,
+    type AnnotationTimeScope,
+    type IndicatorAnnotation,
     OwidEntityNameColumnDef,
     OwidEntityIdColumnDef,
     OwidEntityCodeColumnDef,
@@ -822,6 +848,7 @@ export {
 
 export {
     RedirectsTableName,
+    type DbInsertRedirect,
     type DbPlainRedirect,
 } from "./dbTypes/Redirects.js"
 
@@ -897,12 +924,20 @@ export { MULTI_DIM_COMPANION_FILE_SUFFIX } from "./siteTypes/MultiDimDataPage.js
 
 export {
     GRAPHER_PREVIEW_CLASS,
+    MAILCHIMP_API_SERVER,
+    MAILCHIMP_DONOR_LIST_ID,
+    MAILCHIMP_NEWSLETTER_LIST_ID,
+    MAILCHIMP_OWID_BRIEF_INTEREST_ID,
+    MAILCHIMP_DATA_INSIGHTS_INTEREST_ID,
+    MAILCHIMP_ARTICLES_INTEREST_ID,
     HIDE_IF_JS_DISABLED_CLASSNAME,
     HIDE_IF_JS_ENABLED_CLASSNAME,
     SENTRY_DEFAULT_REPLAYS_SESSION_SAMPLE_RATE,
     SENTRY_SESSION_STORAGE_KEY,
     SENTRY_SAMPLED_RATE_KEY,
-    SUBSCRIBE_PAGE_FORM_CONTAINER_ID,
+    SUBSCRIBE_PAGE_ROOT_ID,
+    OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID,
+    PREFERENCES_PAGE_ROOT_ID,
 } from "./siteTypes/SiteConstants.js"
 export {
     ARCHIVE_DATE_TIME_FORMAT,

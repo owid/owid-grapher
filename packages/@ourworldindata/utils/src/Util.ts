@@ -1424,6 +1424,7 @@ export function extractGdocPageData(gdoc: OwidGdoc) {
         "breadcrumbs",
         "manualBreadcrumbs",
         "tags",
+        "topicArea",
     ])
 
     // Also generic properties. A separate function call because R.pick can only take so many arguments before TS complains
@@ -1436,7 +1437,6 @@ export function extractGdocPageData(gdoc: OwidGdoc) {
         "linkedIndicators",
         "linkedCallouts",
         "imageMetadata",
-        "relatedCharts",
     ])
 
     const commonProps = {
@@ -1482,6 +1482,12 @@ export function extractGdocPageData(gdoc: OwidGdoc) {
             return {
                 ...commonProps,
                 ...R.pick(featuredVizGdoc, ["bespokeMetadata"]),
+            }
+        })
+        .when(checkIsGdocPost, (postGdoc) => {
+            return {
+                ...commonProps,
+                ...R.pick(postGdoc, ["allChartsBlockResults"]),
             }
         })
         .otherwise(() => commonProps)
@@ -2060,7 +2066,7 @@ export function sentenceCaseIfNotTopicPage(
 }
 
 const topicPageTitleHeadings = {
-    keyCharts: "Key Charts",
+    allCharts: "All Charts",
     featuredData: "Featured Data",
     dataInsights: "Data Insights",
     researchAndWriting: RESEARCH_AND_WRITING_DEFAULT_HEADING,
@@ -2111,7 +2117,7 @@ export function generateToc(
 
             if (child.type === "all-charts") {
                 toc.push({
-                    title: getTopicPageHeading("keyCharts", gdocType),
+                    title: getTopicPageHeading("allCharts", gdocType),
                     slug: ALL_CHARTS_ID,
                     isSubheading: false,
                 })
@@ -2403,13 +2409,11 @@ export function isFiniteWithGuard(value: unknown): value is number {
 }
 
 /**
- * Collapse all paths to topic tags into a single array of unique parent tag
- * names, including the original tags if they are topics. This is used across
- * all Algolia indexing utilities to ensure comprehensive search results when
- * faceting by topic.
- *
- * Use with getTagHierarchiesByChildName to get the topic hierarchies
- *
+ * Collect unique tag names from every supplied path for the requested tags.
+ * Includes the original tags when they are present in those paths; no path is
+ * ranked or selected. Used for search facets and notification matching.
+ * Use getTagHierarchiesByChildName for full paths, or
+ * getTopicHierarchiesByChildName to retain only areas and topics.
  */
 export const getUniqueNamesFromTagHierarchies = (
     tagNames: string[],
@@ -2420,7 +2424,7 @@ export const getUniqueNamesFromTagHierarchies = (
 ): string[] => {
     return R.unique(
         tagNames.flatMap((tagName) =>
-            (tagHierarchiesByChildName[tagName] ?? []) // fallback for non-topic tags
+            (tagHierarchiesByChildName[tagName] ?? []) // Skip tags without paths.
                 .flatMap((tagHierarchy) => tagHierarchy.map((tag) => tag.name))
         )
     )

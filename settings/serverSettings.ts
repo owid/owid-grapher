@@ -128,10 +128,6 @@ export const UNCATEGORIZED_TAG_ID: number =
 
 // Should the static site output be baked when relevant database items change
 export const BAKE_ON_CHANGE: boolean = serverSettings.BAKE_ON_CHANGE === "true"
-export const DEPLOY_QUEUE_FILE_PATH: string =
-    serverSettings.DEPLOY_QUEUE_FILE_PATH ?? `${BASE_DIR}/.queue`
-export const DEPLOY_PENDING_FILE_PATH: string =
-    serverSettings.DEPLOY_PENDING_FILE_PATH ?? `${BASE_DIR}/.pending`
 export const CLOUDFLARE_AUD: string = serverSettings.CLOUDFLARE_AUD ?? ""
 
 // make and bash handle spaces in env variables differently.
@@ -187,11 +183,31 @@ export const R2_SECRET_ACCESS_KEY: string =
 export const R2_REGION: string =
     serverSettings.R2_REGION || rcloneConfig["owid-r2"]?.region || "auto"
 
-export const CLOUDFLARE_IMAGES_ACCOUNT_ID: string =
-    serverSettings.CLOUDFLARE_IMAGES_ACCOUNT_ID || ""
+export const CLOUDFLARE_ACCOUNT_ID: string =
+    serverSettings.CLOUDFLARE_ACCOUNT_ID || ""
 
 export const CLOUDFLARE_IMAGES_API_KEY: string =
     serverSettings.CLOUDFLARE_IMAGES_API_KEY || ""
+
+// Email notifications send job (baker/emailNotifications/). The subscriber
+// data lives in a Cloudflare D1 database, which the job (running on our own
+// infra) accesses remotely via the Cloudflare HTTP API.
+// API token with D1 read/write permission for the email notifications
+// database.
+export const EMAIL_NOTIFICATIONS_CLOUDFLARE_API_TOKEN: string =
+    serverSettings.EMAIL_NOTIFICATIONS_CLOUDFLARE_API_TOKEN || ""
+export const EMAIL_NOTIFICATIONS_D1_DATABASE_ID: string =
+    serverSettings.EMAIL_NOTIFICATIONS_D1_DATABASE_ID || ""
+// Required when running an email-notification send outside dry-run mode.
+export const POSTMARK_SERVER_TOKEN: string =
+    serverSettings.POSTMARK_SERVER_TOKEN || ""
+// Point this at the local Postmark catcher (yarn postmarkCatcher) to inspect
+// emails during development without sending anything.
+export const POSTMARK_API_BASE_URL: string =
+    serverSettings.POSTMARK_API_BASE_URL || "https://api.postmarkapp.com"
+// Only for moving the Mailchimp RSS newsletters to email notifications
+// (baker/emailNotifications/mailchimpMigration).
+export const MAILCHIMP_API_KEY: string = serverSettings.MAILCHIMP_API_KEY || ""
 
 export const OWID_ASSETS_R2_ACCESS_KEY: string =
     serverSettings.OWID_ASSETS_R2_ACCESS_KEY || ""

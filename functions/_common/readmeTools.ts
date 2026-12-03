@@ -3,6 +3,7 @@ import {
     formatAttributions,
     formatSourceDate,
     getAttributionFragmentsFromVariable,
+    getAttributionShortFromVariable,
     getLastUpdatedFromVariable,
     getNextUpdateFromVariable,
     getAttributionWithProcessing,
@@ -41,7 +42,7 @@ export function* getCitationLines(
         origins: def.origins ?? [],
         source: col.source ?? {},
         attributions: getAttributionFragments(col),
-        attributionShort: def.presentation?.attributionShort,
+        attributionShort: getAttributionShortFromVariable(def),
         titleVariant: def.presentation?.titleVariant,
         owidProcessingLevel: def.owidProcessingLevel,
     })
@@ -101,7 +102,7 @@ export function* getKeyDataLines(
     if (lastUpdated)
         yield (
             `Last updated: ${formatSourceDate(lastUpdated, "MMMM D, YYYY")}` +
-                markdownNewlineEnding
+            markdownNewlineEnding
         )
 
     // "Next expected update", not "Next update": the date is the producer's stated
@@ -110,7 +111,7 @@ export function* getKeyDataLines(
     if (nextUpdate)
         yield (
             `Next expected update: ${formatSourceDate(nextUpdate, "MMMM YYYY")}` +
-                markdownNewlineEnding
+            markdownNewlineEnding
         )
 
     const timespan = def.timespan
@@ -118,7 +119,7 @@ export function* getKeyDataLines(
     if (timespan && dateRange)
         yield (
             `${getDateRangeLabel(timespan)}: ${dateRange}` +
-                markdownNewlineEnding
+            markdownNewlineEnding
         )
 
     const unit = def.unit
@@ -131,7 +132,7 @@ export function* getKeyDataLines(
     if (unitConversionFactor)
         yield (
             `Unit conversion factor: ${unitConversionFactor}` +
-                markdownNewlineEnding
+            markdownNewlineEnding
         )
 }
 

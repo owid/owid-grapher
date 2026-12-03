@@ -39,7 +39,7 @@ source: Long-run estimates from the Global Carbon Budget
 [.+text]
 The main source of carbon dioxide (CO<sub>2</sub>) emissions is the burning of fossil fuels. It is the primary <a href="https://ourworldindata.org/co2-and-greenhouse-gas-emissions">greenhouse gas</a> causing <a href="https://ourworldindata.org/explorers/climate-change">climate change</a>.
 Globally, CO<sub>2</sub> emissions have remained at just below 5 tonnes per person for over a decade. Between countries, however, there are large differences, and while emissions are rapidly increasing in some countries, they are rapidly falling in others.
-The source for this CO<sub>2</sub> data is the Global Carbon Budget, a dataset we update yearly as soon as it is published. In addition to these production-based emissions, they publish consumption-based emissions for the last three decades, which can be viewed in our <a href="https://ourworldindata.org/explorers/co2?facet=none&country=CHN~USA~IND~FRA&Gas+or+Warming=CO%E2%82%82&Accounting=Consumption-based&Fuel+or+Land+Use+Change=All+fossil+emissions&Count=Per+capita">Greenhouse Gas Emissions Data Explorer</a>.
+The source for this CO<sub>2</sub> data is the Global Carbon Budget, a dataset we update yearly as soon as it is published. In addition to these production-based emissions, they publish consumption-based emissions for the last three decades, which can be viewed in our <a href="https://ourworldindata.org/grapher/co2?accounting=consumption_based&count=per_capita&country=CHN~USA~IND~FRA&facet=none&fuel=na&gas=co2&relative_to_world=total">Greenhouse Gas Emissions Data Explorer</a>.
 []
 {}
 {.key-indicator}

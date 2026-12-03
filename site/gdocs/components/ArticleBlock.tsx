@@ -54,7 +54,7 @@ import { Socials } from "./Socials.js"
 import Person from "./Person.js"
 import NarrativeChart from "./NarrativeChart.js"
 import { BespokeComponent } from "./BespokeComponent.js"
-import { Container, getLayout } from "./layout.js"
+import { Container, getLayout, LayoutName } from "./layout.js"
 import { Expander } from "./Expander.js"
 import { BlockSize, ChartConfigType } from "@ourworldindata/types"
 import { normalizeBlockType, useLinkedChart } from "../utils.js"
@@ -149,7 +149,6 @@ function ArticleBlockInternal({
 
             return (
                 <AllCharts
-                    {...block}
                     id="all-charts"
                     className={getLayout("all-charts", containerType)}
                 />
@@ -160,7 +159,7 @@ function ArticleBlockInternal({
             const { isExplorer, queryParams } = Url.fromURL(resolvedUrl)
             const areControlsHidden = queryParams.hideControls === "true"
             const size = block.size ?? BlockSize.Wide
-            const layoutSubtype =
+            const layoutSubtype: LayoutName =
                 isExplorer && !areControlsHidden
                     ? `explorer--${size}`
                     : `chart--${size}`
