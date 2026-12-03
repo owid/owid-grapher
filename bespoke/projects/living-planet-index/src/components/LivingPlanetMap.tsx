@@ -26,6 +26,7 @@ import { findPlaceGeoBounds } from "../core/placeZoomHelpers.js"
 import { DotLayer } from "./DotLayer.js"
 import {
     buildDotQuadtree,
+    getDotOutlineRadiusPx,
     findDotAtPointer,
     orderDotsByHighlight,
     placeDots,
@@ -36,6 +37,11 @@ import {
     type HoveredDotTooltipHandle,
 } from "./HoveredDotTooltip.js"
 import { OffscreenMarkers } from "./OffscreenMarkers.js"
+import {
+    buildStackOutline,
+    measureStacks,
+    selectOutlinedStacks,
+} from "./stackOutlineHelpers.js"
 
 const ZOOM_CONTROLS_SELECTOR =
     ".world-map-zoom-controls__zoom, .world-map-zoom-controls__reset"
@@ -85,6 +91,20 @@ export function LivingPlanetMap({
         () => placeDots(populations, spreadPositions, fittedLayout),
         [populations, spreadPositions, fittedLayout]
     )
+    const stacks = useMemo(
+        () => measureStacks(populations, dotsInDrawOrder, fittedLayout),
+        [populations, dotsInDrawOrder, fittedLayout]
+    )
+    const stackOutlines = useMemo(() => {
+        const zoomScale = zoomTransform.scale
+        const dotRadiusPx = getDotOutlineRadiusPx(
+            zoomScale,
+            highlightedDotScale
+        )
+        return selectOutlinedStacks(stacks, zoomScale, dotRadiusPx).map(
+            (stack) => buildStackOutline(stack, zoomScale, dotRadiusPx)
+        )
+    }, [stacks, zoomTransform.scale, highlightedDotScale])
     const drawnDots = useMemo(
         () =>
             orderDotsByHighlight(
@@ -218,6 +238,7 @@ export function LivingPlanetMap({
                 width={width}
                 height={height}
                 drawnDots={drawnDots}
+                stackOutlines={stackOutlines}
                 highlightedDotScale={highlightedDotScale}
                 areHighlightedDotsOpaque={areHighlightedDotsOpaque}
                 hoveredDot={hoveredDot}
