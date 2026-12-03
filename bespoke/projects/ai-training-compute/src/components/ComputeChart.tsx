@@ -2,14 +2,19 @@ import { useCallback, useMemo, useRef, useState } from "react"
 import * as R from "remeda"
 import { scaleLinear, scaleLog } from "d3-scale"
 
-import { Bounds, getRelativeMouse, isTouchDevice } from "@ourworldindata/utils"
+import {
+    Bounds,
+    getRelativeMouse,
+    isTouchDevice,
+    Point,
+} from "@ourworldindata/utils"
+import { BezierArrow } from "@ourworldindata/grapher"
 import {
     GRAY_30,
     GRAY_60,
     GRAY_70,
     GRAY_80,
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
-import { BezierArrow } from "@ourworldindata/grapher/src/arrows/BezierArrow.js"
 
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 import {
@@ -37,6 +42,21 @@ const SMALL_FONT_SIZE = 11
 const POINT_RADIUS = 2.75
 /** Labeled dots are bigger, leaving a thin gap inside their ring */
 const LABELED_POINT_RADIUS = 3.5
+const LABEL_RING_RADIUS = LABELED_POINT_RADIUS + 0.75
+const LABEL_RING_WIDTH = 1
+/** Background-colored outline around a label's text, in px */
+const LABEL_HALO_WIDTH = 2.5
+/** Background-colored outline around a label's arrow, in px */
+const LABEL_ARROW_HALO_WIDTH = 1
+/** Space between a label's arrowhead and the ring around its dot */
+const LABEL_ARROW_GAP = 2
+/**
+ * What covering an unlabeled dot costs a label, against 1 for each step further
+ * from its own dot: labels have a halo, so dots under them stay readable
+ */
+const LABEL_DOT_COST = 0.1
+/** What an arrow crossing another label or labeled dot costs a label */
+const LABEL_CROSSING_COST = 3
 /** Space between the y axis and the start of the time axis, in px */
 const X_AXIS_INSET = 16
 /** Distance from the plot's bottom edge to the year labels, in px */
@@ -46,6 +66,8 @@ const X_LABEL_GAP_BELOW_GRIDLINE = 16
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
 const AXIS_TITLE = "Training compute (FLOP)"
+const AXIS_TITLE_FONT_SIZE = FONT_SIZE + 1
+const LOG_SCALE_SUFFIX = " — logarithmic scale"
 const RANGE_WIDTH = 1.25
 
 /** A gradient id that is valid for any color string */
@@ -190,10 +212,19 @@ export function ComputeChart({
                         (isLog || m.trainingComputeFlop >= 0.03 * yMax)
                 ),
                 labeledModels,
+                dots: visibleModels
+                    .filter((m) => isInFocus(m) && isInPlot(m))
+                    .map((m) => ({
+                        x: xScale(m.year),
+                        y: yScale(m.trainingComputeFlop),
+                    })),
                 xScale,
                 yScale,
                 plot,
-                obstacles: arrows?.labels.map((label) => label.box) ?? [],
+                obstacles: [
+                    getAxisTitleBox(isLog),
+                    ...(arrows?.labels.map((label) => label.box) ?? []),
+                ],
                 // The linear axis has room to spare, so labels can sit
                 // further apart than on the crowded log axis
                 padding: isLog ? 2 : 6,
@@ -254,16 +285,17 @@ export function ComputeChart({
             ? hover
             : undefined
 
-    // Focused group on top, then reported figures over estimates, then
-    // bigger runs on top
+    const labeledDots = new Set(labels.map((label) => label.model))
+
+    // Focused group on top, then labeled dots, then reported figures over
+    // estimates, then bigger runs on top
     const sortedModels = R.sortBy(
         visibleModels,
         (m) => (focusedGroup && isInFocus(m) ? 1 : 0),
+        (m) => (labeledDots.has(m) ? 1 : 0),
         (m) => (m.reporting === REPORTED_BY_DEVELOPER ? 1 : 0),
         (m) => m.trainingComputeFlop
     )
-
-    const labeledDots = new Set(labels.map((label) => label.model))
 
     const rangeGradients = showUncertainty
         ? R.uniqueBy(
@@ -355,13 +387,11 @@ export function ComputeChart({
                 <text
                     x={0}
                     y={FONT_SIZE}
-                    fontSize={FONT_SIZE + 1}
+                    fontSize={AXIS_TITLE_FONT_SIZE}
                     fill={GRAY_80}
                 >
                     <tspan fontWeight={700}>{AXIS_TITLE}</tspan>
-                    {isLog && (
-                        <tspan fill={GRAY_70}> — logarithmic scale</tspan>
-                    )}
+                    {isLog && <tspan fill={GRAY_70}>{LOG_SCALE_SUFFIX}</tspan>}
                 </text>
                 {yTicks.map(({ value, lines }) => (
                     <text
@@ -512,37 +542,24 @@ export function ComputeChart({
 function ModelLabel({ label }: { label: ModelLabelPlacement }) {
     const { box, textX, anchor, dotX, dotY, name } = label
     const textY = box.y + box.height / 2
-    // The arrow leaves the label at its end nearest the dot, and bends
-    // towards the dot, stopping just short of it
-    const start = {
-        x: anchor === "end" ? box.x + box.width + 3 : box.x - 3,
-        y: textY,
-    }
-    const angle = Math.atan2(dotY - start.y, dotX - start.x)
-    const gap = POINT_RADIUS + 2
-    const end = {
-        x: dotX - gap * Math.cos(angle),
-        y: dotY - gap * Math.sin(angle),
-    }
+    const arrow = getModelLabelArrow(box, anchor, { x: dotX, y: dotY })
     return (
         <g pointerEvents="none">
             <BezierArrow
-                start={start}
-                end={end}
-                startHandle={{ x: end.x, y: start.y }}
-                endHandle={{ x: end.x, y: start.y }}
-                color={GRAY_60}
-                width={1}
+                {...arrow}
+                color={BACKGROUND_COLOR}
+                width={1 + 2 * LABEL_ARROW_HALO_WIDTH}
                 headLength={4}
             />
+            <BezierArrow {...arrow} color={GRAY_70} width={1} headLength={4} />
             {/* Picks the labeled dot out of the crowd around it */}
             <circle
                 cx={dotX}
                 cy={dotY}
-                r={POINT_RADIUS + 1.5}
+                r={LABEL_RING_RADIUS}
                 fill="none"
                 stroke={GRAY_80}
-                strokeWidth={1}
+                strokeWidth={LABEL_RING_WIDTH}
             />
             <text
                 x={textX}
@@ -552,13 +569,143 @@ function ModelLabel({ label }: { label: ModelLabelPlacement }) {
                 fontSize={FONT_SIZE}
                 fill={GRAY_80}
                 stroke={BACKGROUND_COLOR}
-                strokeWidth={3}
+                strokeWidth={2 * LABEL_HALO_WIDTH}
+                strokeLinejoin="round"
                 paintOrder="stroke"
             >
                 {name}
             </text>
         </g>
     )
+}
+
+type LabelArrow = {
+    start: Point
+    end: Point
+    startHandle: Point
+    endHandle: Point
+}
+
+function getModelLabelArrow(
+    box: Box,
+    anchor: "start" | "end",
+    dot: Point
+): LabelArrow {
+    return getLabelArrow(
+        {
+            x: anchor === "end" ? box.x + box.width + 3 : box.x - 3,
+            y: box.y + box.height / 2,
+        },
+        dot,
+        LABEL_RING_RADIUS + LABEL_RING_WIDTH / 2 + LABEL_ARROW_GAP
+    )
+}
+
+/** Points along an arrow's curve, from start to end */
+function sampleLabelArrow(
+    { start, startHandle, endHandle, end }: LabelArrow,
+    count = 16
+): Point[] {
+    return R.range(0, count + 1).map((i) => {
+        const t = i / count
+        const u = 1 - t
+        const at = (key: "x" | "y"): number =>
+            u * u * u * start[key] +
+            3 * u * u * t * startHandle[key] +
+            3 * u * t * t * endHandle[key] +
+            t * t * t * end[key]
+        return { x: at("x"), y: at("y") }
+    })
+}
+
+function isInBox(point: Point, box: Box): boolean {
+    return (
+        point.x > box.x &&
+        point.x < box.x + box.width &&
+        point.y > box.y &&
+        point.y < box.y + box.height
+    )
+}
+
+/**
+ * How far a label's arrow turns away from the straight line as it leaves the
+ * label, in radians: more for short arrows, which would look straight otherwise
+ */
+const LABEL_ARROW_TURN = {
+    short: { length: 20, angle: (50 * Math.PI) / 180 },
+    long: { length: 80, angle: (30 * Math.PI) / 180 },
+}
+
+/** Handle lengths as shares of the distance from the label to the dot */
+const LABEL_ARROW_START_HANDLE = 0.5
+const LABEL_ARROW_END_HANDLE = 0.25
+
+/**
+ * A curved arrow from a label to its dot, stopping `gap` short of the dot's
+ * center. It leaves the label turned away from the straight line, to whichever
+ * side is nearer horizontal, bends near the label and runs straight into the
+ * dot, heading for its center
+ */
+function getLabelArrow(start: Point, dot: Point, gap: number): LabelArrow {
+    const length = Math.hypot(dot.x - start.x, dot.y - start.y)
+    if (length <= gap)
+        return { start, end: start, startHandle: start, endHandle: start }
+    const direction = {
+        x: (dot.x - start.x) / length,
+        y: (dot.y - start.y) / length,
+    }
+
+    const { short, long } = LABEL_ARROW_TURN
+    const progress = R.clamp(
+        (length - short.length) / (long.length - short.length),
+        {
+            min: 0,
+            max: 1,
+        }
+    )
+    const turn = short.angle + (long.angle - short.angle) * progress
+    // Leave on the side nearer horizontal
+    const departureTurn =
+        Math.abs(rotate(direction, -turn).y) <=
+        Math.abs(rotate(direction, turn).y)
+            ? -turn
+            : turn
+    const departure = rotate(direction, departureTurn)
+    const startHandle = {
+        x: start.x + departure.x * length * LABEL_ARROW_START_HANDLE,
+        y: start.y + departure.y * length * LABEL_ARROW_START_HANDLE,
+    }
+
+    // Start handle, end handle and end on one line, so the curve is straight
+    // where it meets the head
+    const towardsDot = {
+        x: dot.x - startHandle.x,
+        y: dot.y - startHandle.y,
+    }
+    const towardsDotLength = Math.hypot(towardsDot.x, towardsDot.y)
+    const arrival = {
+        x: towardsDot.x / towardsDotLength,
+        y: towardsDot.y / towardsDotLength,
+    }
+    const end = { x: dot.x - arrival.x * gap, y: dot.y - arrival.y * gap }
+    return {
+        start,
+        startHandle,
+        end,
+        endHandle: {
+            x: end.x - arrival.x * length * LABEL_ARROW_END_HANDLE,
+            y: end.y - arrival.y * length * LABEL_ARROW_END_HANDLE,
+        },
+    }
+}
+
+function rotate(vector: Point, angle: number): Point {
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    return {
+        x: vector.x * cos - vector.y * sin,
+        y: vector.x * sin + vector.y * cos,
+    }
 }
 
 interface ModelLabelPlacement {
@@ -573,12 +720,15 @@ interface ModelLabelPlacement {
 
 /**
  * Name labels for the landmark models in view, in priority order, each with
- * a curved arrow to its dot. Each tries a few spots diagonally off its dot,
- * nearest first, and is dropped when none is free.
+ * a curved arrow to its dot. Each takes the nearest free spot diagonally off
+ * its dot, the one covering fewer dots among equally near ones. Its arrow
+ * avoids other labels and labeled dots where it can, and it never covers a
+ * labeled dot. A label is dropped when no spot is free.
  */
 function layoutModelLabels({
     models,
     labeledModels,
+    dots,
     xScale,
     yScale,
     plot,
@@ -587,6 +737,8 @@ function layoutModelLabels({
 }: {
     models: AiModel[]
     labeledModels: string[]
+    /** Every dot drawn in full, which labels try not to cover */
+    dots: { x: number; y: number }[]
     xScale: (year: number) => number
     yScale: (value: number) => number
     plot: Bounds
@@ -608,11 +760,11 @@ function layoutModelLabels({
             x > plot.left + plot.width * 0.5
                 ? (["left", "right"] as const)
                 : (["right", "left"] as const)
+        // OPTIONS_PER_DISTANCE spots at each distance: two sides, above and below
         const positions = [
             [14, 18],
             [24, 30],
             [40, 44],
-            [64, 60],
         ].flatMap(([gap, rise]) =>
             sides.flatMap((side) =>
                 (side === "left" ? [-rise, rise] : [rise, -rise]).map((dy) => {
@@ -640,8 +792,62 @@ function layoutModelLabels({
             item: i,
             options: candidate.positions.map((p) => p.box),
         })),
-        { x: plot.left, y: plot.top, width: plot.width, height: plot.height },
-        { obstacles, padding }
+        // Up to the top of the chart, as the line above the plot holds only
+        // the axis title, on the left
+        { x: plot.left, y: 0, width: plot.width, height: plot.bottom },
+        {
+            obstacles,
+            padding,
+            cost: ({ item, box, optionIndex }, placedSoFar) => {
+                const isOverLabeledDot = candidates.some((other) =>
+                    coversDot(box, other, LABEL_RING_RADIUS + LABEL_RING_WIDTH)
+                )
+                if (isOverLabeledDot) return Infinity
+
+                const candidate = candidates[item]
+                const arrow = sampleLabelArrow(
+                    getModelLabelArrow(
+                        box,
+                        candidate.positions[optionIndex].anchor,
+                        candidate
+                    )
+                )
+                const crossings =
+                    placedSoFar.filter((other) => {
+                        const placedCandidate = candidates[other.item]
+                        const placedArrow = sampleLabelArrow(
+                            getModelLabelArrow(
+                                other.box,
+                                placedCandidate.positions[other.optionIndex]
+                                    .anchor,
+                                placedCandidate
+                            )
+                        )
+                        return (
+                            arrow.some((point) => isInBox(point, other.box)) ||
+                            placedArrow.some((point) => isInBox(point, box))
+                        )
+                    }).length +
+                    candidates.filter(
+                        (other) =>
+                            other !== candidate &&
+                            arrow.some(
+                                (point) =>
+                                    Math.hypot(
+                                        point.x - other.x,
+                                        point.y - other.y
+                                    ) <
+                                    LABEL_RING_RADIUS + LABEL_RING_WIDTH
+                            )
+                    ).length
+                return (
+                    Math.floor(optionIndex / OPTIONS_PER_DISTANCE) +
+                    dots.filter((dot) => coversDot(box, dot)).length *
+                        LABEL_DOT_COST +
+                    crossings * LABEL_CROSSING_COST
+                )
+            },
+        }
     )
 
     return placed.map(({ item, optionIndex }) => {
@@ -655,6 +861,38 @@ function layoutModelLabels({
             ...position,
         }
     })
+}
+
+const OPTIONS_PER_DISTANCE = 4
+
+function getAxisTitleBox(isLog: boolean): Box {
+    const titleWidth = Bounds.forText(AXIS_TITLE, {
+        fontSize: AXIS_TITLE_FONT_SIZE,
+        fontWeight: 700,
+    }).width
+    const suffixWidth = isLog
+        ? Bounds.forText(LOG_SCALE_SUFFIX, { fontSize: AXIS_TITLE_FONT_SIZE })
+              .width
+        : 0
+    return {
+        x: 0,
+        y: 0,
+        width: titleWidth + suffixWidth,
+        height: FONT_SIZE + 4,
+    }
+}
+
+function coversDot(
+    box: Box,
+    dot: { x: number; y: number },
+    radius = POINT_RADIUS
+): boolean {
+    return (
+        dot.x > box.x - radius &&
+        dot.x < box.x + box.width + radius &&
+        dot.y > box.y - radius &&
+        dot.y < box.y + box.height + radius
+    )
 }
 
 const ARROW_OFFSET_X = 5

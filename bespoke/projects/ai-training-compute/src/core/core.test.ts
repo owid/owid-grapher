@@ -112,6 +112,32 @@ describe(placeLabels, () => {
         )
         expect(placed.map((p) => p.item)).toEqual(["a"])
     })
+
+    it("takes the free option with the lowest cost, the earliest on a tie", () => {
+        const options = [box(0, 0), box(0, 30), box(0, 60)]
+        const placed = placeLabels([{ item: "a", options }], bounds, {
+            cost: ({ box: b }) => (b.y === 0 ? 2 : 1),
+        })
+        expect(placed[0].optionIndex).toBe(1)
+    })
+
+    it("rules out options with an infinite cost, given the labels placed so far", () => {
+        const placed = placeLabels(
+            [
+                { item: "a", options: [box(0, 0)] },
+                { item: "b", options: [box(50, 0), box(50, 60)] },
+            ],
+            bounds,
+            {
+                cost: ({ box: b }, placedSoFar) =>
+                    placedSoFar.length > 0 && b.y === 0 ? Infinity : 0,
+            }
+        )
+        expect(placed.map((p) => [p.item, p.optionIndex])).toEqual([
+            ["a", 0],
+            ["b", 1],
+        ])
+    })
 })
 
 describe(getComputeRange, () => {

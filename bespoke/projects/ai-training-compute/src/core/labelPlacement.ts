@@ -29,10 +29,18 @@ function fits(box: Box, bounds: Box): boolean {
     )
 }
 
+export interface PlacedLabel<T> {
+    item: T
+    box: Box
+    optionIndex: number
+}
+
 /**
- * Greedy label placement: candidates are placed in order, each at its first
- * option that stays inside `bounds` and clear of `obstacles` and of every
- * label already placed. Candidates with no such option are dropped.
+ * Greedy label placement: candidates are placed in order, each at the
+ * option with the lowest `cost` among those that stay inside `bounds` and
+ * clear of `obstacles` and of every label already placed, the earliest on a
+ * tie. Without a cost, that's the first free option. An infinite cost rules an
+ * option out. Candidates with no free option are dropped.
  */
 export function placeLabels<T>(
     candidates: LabelCandidate<T>[],
@@ -40,18 +48,37 @@ export function placeLabels<T>(
     {
         obstacles = [],
         padding = 2,
-    }: { obstacles?: Box[]; padding?: number } = {}
-): { item: T; box: Box; optionIndex: number }[] {
-    const placed: { item: T; box: Box; optionIndex: number }[] = []
+        cost,
+    }: {
+        obstacles?: Box[]
+        padding?: number
+        cost?: (option: PlacedLabel<T>, placed: PlacedLabel<T>[]) => number
+    } = {}
+): PlacedLabel<T>[] {
+    const placed: PlacedLabel<T>[] = []
     for (const { item, options } of candidates) {
-        const optionIndex = options.findIndex(
-            (box) =>
+        let best: { optionIndex: number; cost: number } | undefined
+        for (const [optionIndex, box] of options.entries()) {
+            const isFree =
                 fits(box, bounds) &&
                 !obstacles.some((other) => overlaps(box, other, padding)) &&
                 !placed.some(({ box: other }) => overlaps(box, other, padding))
-        )
-        if (optionIndex !== -1)
-            placed.push({ item, box: options[optionIndex], optionIndex })
+            if (!isFree) continue
+            if (!cost) {
+                best = { optionIndex, cost: 0 }
+                break
+            }
+            const optionCost = cost({ item, box, optionIndex }, placed)
+            if (optionCost === Infinity) continue
+            if (best === undefined || optionCost < best.cost)
+                best = { optionIndex, cost: optionCost }
+        }
+        if (best)
+            placed.push({
+                item,
+                box: options[best.optionIndex],
+                optionIndex: best.optionIndex,
+            })
     }
     return placed
 }
