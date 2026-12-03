@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest"
 import {
     DOT_FILL_COLORS,
     buildDotQuadtree,
-    dropCoveredDots,
     findDotAtPointer,
     getDotCoreRadiusPx,
     getVisibleFittedBounds,
@@ -66,66 +65,6 @@ describe(getVisibleFittedBounds, () => {
                 4
             )
         ).toEqual({ minX: 48, minY: 23, maxX: 152, maxY: 77 })
-    })
-})
-
-describe(dropCoveredDots, () => {
-    it("keeps the last dot at a shared position", () => {
-        const dots: PlacedDot[] = [
-            {
-                populationIndex: 0,
-                fittedX: 10,
-                fittedY: 20,
-                trend: "declining",
-            },
-            {
-                populationIndex: 1,
-                fittedX: 30,
-                fittedY: 40,
-                trend: "increasing",
-            },
-            {
-                populationIndex: 2,
-                fittedX: 10,
-                fittedY: 20,
-                trend: "increasing",
-            },
-            {
-                populationIndex: 3,
-                fittedX: 50,
-                fittedY: 60,
-                trend: "littleChange",
-            },
-        ]
-        expect(dropCoveredDots(dots).map((dot) => dot.populationIndex)).toEqual(
-            [1, 2, 3]
-        )
-    })
-
-    it("keeps dots that share only one coordinate", () => {
-        const dots: PlacedDot[] = [
-            {
-                populationIndex: 0,
-                fittedX: 10,
-                fittedY: 20,
-                trend: "declining",
-            },
-            {
-                populationIndex: 1,
-                fittedX: 10,
-                fittedY: 40,
-                trend: "declining",
-            },
-            {
-                populationIndex: 2,
-                fittedX: 30,
-                fittedY: 20,
-                trend: "declining",
-            },
-        ]
-        expect(dropCoveredDots(dots).map((dot) => dot.populationIndex)).toEqual(
-            [0, 1, 2]
-        )
     })
 })
 
@@ -233,14 +172,6 @@ describe(orderDotsByHighlight, () => {
             [0, true],
             [3, true],
         ])
-    })
-
-    it("lets a highlighted dot cover a faded dot drawn later at its position", () => {
-        expect(
-            dropCoveredDots(
-                orderDotsByHighlight(dots, [true, false, false, true])
-            ).map((dot) => dot.populationIndex)
-        ).toEqual([1, 0, 3])
     })
 })
 

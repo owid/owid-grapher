@@ -3,8 +3,11 @@ import {
     decodeCitations,
     decodeDescriptions,
     decodeMetadata,
+    decodeStackOffsets,
     decodeValues,
     type LivingPlanetMetadataFile,
+    type PopulationId,
+    type StackOffsetsFile,
 } from "./livingPlanetDataHelpers.js"
 
 const FIELDS = [
@@ -263,5 +266,83 @@ describe(decodeDescriptions, () => {
         expect(() => decodeDescriptions({ "Abramis brama": entry })).toThrow(
             "Abramis brama"
         )
+    })
+})
+
+describe(decodeStackOffsets, () => {
+    const populations = [
+        { id: 5 as PopulationId, lon: 10, lat: 0 },
+        { id: 7 as PopulationId, lon: 10, lat: 0 },
+    ]
+
+    it("moves a population by its own offset, found by id", () => {
+        const { lonByPopulationIndex, latByPopulationIndex } =
+            decodeStackOffsets(
+                { ids: [7], east: [100], north: [0] },
+                populations
+            )
+
+        expect(lonByPopulationIndex[1]).toBeCloseTo(10 + 10 / 111.32, 9)
+        expect(latByPopulationIndex[1]).toBe(0)
+        expect([lonByPopulationIndex[0], latByPopulationIndex[0]]).toEqual([
+            10, 0,
+        ])
+    })
+
+    it("moves north by a tenth of a kilometre per unit", () => {
+        const { lonByPopulationIndex, latByPopulationIndex } =
+            decodeStackOffsets(
+                { ids: [7], east: [0], north: [1113] },
+                populations
+            )
+
+        expect(latByPopulationIndex[1]).toBeCloseTo(111.3 / 111.32, 9)
+        expect(lonByPopulationIndex[1]).toBe(10)
+    })
+
+    it("widens an eastward step in degrees away from the equator", () => {
+        const { lonByPopulationIndex } = decodeStackOffsets(
+            { ids: [7], east: [100], north: [0] },
+            [{ id: 7 as PopulationId, lon: 10, lat: 60 }]
+        )
+
+        expect(lonByPopulationIndex[0]).toBeCloseTo(10 + 10 / (111.32 * 0.5), 6)
+    })
+
+    it("ignores an id that matches no population", () => {
+        const { lonByPopulationIndex, latByPopulationIndex } =
+            decodeStackOffsets(
+                { ids: [99], east: [100], north: [100] },
+                populations
+            )
+
+        expect([...lonByPopulationIndex]).toEqual([10, 10])
+        expect([...latByPopulationIndex]).toEqual([0, 0])
+    })
+
+    it("mirrors a longitude pushed past the antimeridian back into range", () => {
+        const { lonByPopulationIndex } = decodeStackOffsets(
+            { ids: [1], east: [200], north: [0] },
+            [{ id: 1 as PopulationId, lon: 179.95, lat: 0 }]
+        )
+
+        expect(lonByPopulationIndex[0]).toBeCloseTo(
+            360 - (179.95 + 20 / 111.32),
+            9
+        )
+    })
+
+    it.each([
+        ["a column that is not a list", { ids: [7], east: 100, north: [0] }],
+        ["a string value", { ids: [7], east: ["100"], north: [0] }],
+        ["a NaN value", { ids: [7], east: [NaN], north: [0] }],
+        [
+            "columns of different lengths",
+            { ids: [7, 5], east: [100], north: [0] },
+        ],
+    ])("throws on %s", (_, file) => {
+        expect(() =>
+            decodeStackOffsets(file as unknown as StackOffsetsFile, populations)
+        ).toThrow()
     })
 })

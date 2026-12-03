@@ -17,12 +17,15 @@ import type { WorldMapZoom } from "../../../../components/WorldMap/useWorldMapZo
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 
 import type { Place } from "../core/filterHelpers.js"
-import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
+import type {
+    Population,
+    Species,
+    SpreadPositions,
+} from "../core/livingPlanetDataHelpers.js"
 import { findPlaceGeoBounds } from "../core/placeZoomHelpers.js"
 import { DotLayer } from "./DotLayer.js"
 import {
     buildDotQuadtree,
-    dropCoveredDots,
     findDotAtPointer,
     orderDotsByHighlight,
     placeDots,
@@ -44,6 +47,7 @@ export function LivingPlanetMap({
     zoom,
     zoomTransform,
     populations,
+    spreadPositions,
     species,
     place,
     isHighlightedByPopulationIndex,
@@ -63,6 +67,7 @@ export function LivingPlanetMap({
     zoom: WorldMapZoom
     zoomTransform: WorldMapZoomTransform
     populations: readonly Population[]
+    spreadPositions: SpreadPositions
     species: readonly Species[]
     place: Place | null
     isHighlightedByPopulationIndex: readonly boolean[]
@@ -77,16 +82,14 @@ export function LivingPlanetMap({
     onReset: () => void
 }): React.ReactElement {
     const dotsInDrawOrder = useMemo(
-        () => placeDots(populations, fittedLayout),
-        [populations, fittedLayout]
+        () => placeDots(populations, spreadPositions, fittedLayout),
+        [populations, spreadPositions, fittedLayout]
     )
     const drawnDots = useMemo(
         () =>
-            dropCoveredDots(
-                orderDotsByHighlight(
-                    dotsInDrawOrder,
-                    isHighlightedByPopulationIndex
-                )
+            orderDotsByHighlight(
+                dotsInDrawOrder,
+                isHighlightedByPopulationIndex
             ),
         [dotsInDrawOrder, isHighlightedByPopulationIndex]
     )

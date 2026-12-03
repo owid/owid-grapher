@@ -89,6 +89,17 @@ export interface LivingPlanetMetadataFile {
     rows: readonly (readonly unknown[])[]
 }
 
+export interface StackOffsetsFile {
+    ids: readonly unknown[]
+    east: readonly unknown[]
+    north: readonly unknown[]
+}
+
+export interface SpreadPositions {
+    lonByPopulationIndex: Float64Array
+    latByPopulationIndex: Float64Array
+}
+
 export interface LivingPlanetValuesFile {
     v: readonly (readonly unknown[])[]
 }
@@ -99,6 +110,9 @@ export interface LivingPlanetCitationsFile {
 }
 
 export type LivingPlanetDescriptionsFile = Readonly<Record<string, unknown>>
+
+const KM_PER_LATITUDE_DEGREE = 111.32
+const OFFSET_UNITS_PER_KM = 10
 
 const REQUIRED_COLUMNS = [
     "id",
@@ -226,6 +240,75 @@ export function decodeDescriptions(
 
 type ColumnName = (typeof REQUIRED_COLUMNS)[number]
 type Columns = Readonly<Record<ColumnName, number>>
+
+export function createUnspreadPositions(
+    populations: readonly Pick<Population, "lon" | "lat">[]
+): SpreadPositions {
+    return {
+        lonByPopulationIndex: Float64Array.from(
+            populations,
+            (population) => population.lon
+        ),
+        latByPopulationIndex: Float64Array.from(
+            populations,
+            (population) => population.lat
+        ),
+    }
+}
+
+export function decodeStackOffsets(
+    file: StackOffsetsFile,
+    populations: readonly Pick<Population, "id" | "lon" | "lat">[]
+): SpreadPositions {
+    const ids = readNumberColumn(file, "ids")
+    const east = readNumberColumn(file, "east")
+    const north = readNumberColumn(file, "north")
+    if (ids.length !== east.length || ids.length !== north.length) {
+        throw new Error("Stack offsets: columns differ in length")
+    }
+
+    const indexById = new Map<number, number>(
+        populations.map((population, index) => [population.id, index])
+    )
+    const { lonByPopulationIndex, latByPopulationIndex } =
+        createUnspreadPositions(populations)
+    ids.forEach((id, position) => {
+        const index = indexById.get(id)
+        if (index === undefined) return
+        const { lon, lat } = populations[index]
+        const eastKm = east[position] / OFFSET_UNITS_PER_KM
+        const northKm = north[position] / OFFSET_UNITS_PER_KM
+        latByPopulationIndex[index] = lat + northKm / KM_PER_LATITUDE_DEGREE
+        lonByPopulationIndex[index] = mirrorAtAntimeridian(
+            lon +
+                eastKm /
+                    (KM_PER_LATITUDE_DEGREE * Math.cos((lat * Math.PI) / 180))
+        )
+    })
+    return { lonByPopulationIndex, latByPopulationIndex }
+}
+
+function readNumberColumn(
+    file: StackOffsetsFile,
+    name: keyof StackOffsetsFile
+): number[] {
+    const column: unknown = file[name]
+    if (!Array.isArray(column)) {
+        throw new Error(`Stack offsets: "${name}" is not a list`)
+    }
+    return column.map((value: unknown) => {
+        if (typeof value !== "number" || !Number.isFinite(value)) {
+            throw new Error(`Stack offsets: "${name}" holds ${String(value)}`)
+        }
+        return value
+    })
+}
+
+function mirrorAtAntimeridian(lon: number): number {
+    if (lon > 180) return 360 - lon
+    if (lon < -180) return -360 - lon
+    return lon
+}
 
 function locateColumns(fields: readonly string[]): Columns {
     return Object.fromEntries(
