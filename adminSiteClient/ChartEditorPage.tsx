@@ -416,13 +416,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         runInAction(() => {
             this.published = published
             grapherState.isPublished = published
-            grapherState.version += 1
-            const savedPatch: GrapherInterface = {
-                ...editor.savedPatchConfig,
-                isPublished: published,
-            }
-            editor.markAsSaved(savedPatch)
-            this.savedPatchConfig = savedPatch
         })
         void this.fetchLogs()
     }
@@ -441,11 +434,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
     private saveActions(editor: ConfigEditor): ChartSaveActions {
         return {
             saveAsNew: async () => {
-                const chartJson = _.omit(editor.fullConfig, [
-                    "id",
-                    "isPublished",
-                    "slug",
-                ])
+                const chartJson = _.omit(editor.fullConfig, ["id", "slug"])
 
                 // Need to open intermediary tab before AJAX to avoid popup blockers
                 const w = window.open("/", "_blank") as Window

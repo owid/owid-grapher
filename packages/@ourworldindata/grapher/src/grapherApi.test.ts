@@ -6,6 +6,7 @@ import {
     type GrapherInterface,
     type OwidColumnDef,
 } from "@ourworldindata/types"
+import type { GrapherProgrammaticInterface } from "./core/Grapher.js"
 import { GrapherLoader } from "./grapherApi.js"
 
 const csv = `entityName,year,vacancy_rate
@@ -69,7 +70,7 @@ describe("GrapherLoader with a slot naming a host column", () => {
 })
 
 describe("GrapherLoader canonicalUrl", () => {
-    const publishedConfig: GrapherInterface = {
+    const publishedConfig: GrapherProgrammaticInterface = {
         ...config,
         slug: "vacancy-rates",
         isPublished: true,

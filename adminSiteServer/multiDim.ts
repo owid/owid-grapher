@@ -6,7 +6,6 @@ import {
     DbPlainMultiDimDataPage,
     DbPlainMultiDimXChartConfig,
     DbRawChartConfig,
-    GrapherInterface,
     IndicatorConfig,
     IndicatorEntryBeforePreProcessing,
     IndicatorsBeforePreProcessing,
@@ -30,7 +29,6 @@ import {
     getMdimViewConfigWithSchema,
     upsertMultiDimDataPage,
 } from "../db/model/MultiDimDataPage.js"
-import { parseAndMigrateChartConfig } from "../db/model/ChartConfigs.js"
 import {
     assertValidGrapherConfig,
     ingestGrapherConfig,
@@ -275,10 +273,8 @@ export async function upsertMultiDim(
     // row locks. A multi-dim that doesn't exist yet has no row to lock.
     // Publishing and deleting lock the row first too (see
     // getMultiDimDataPageByIdForUpdate), so the writers can't deadlock.
-    const existingMultiDim = await knex<DbPlainMultiDimDataPage>(
-        MultiDimDataPagesTableName
-    )
-        .select("published")
+    await knex<DbPlainMultiDimDataPage>(MultiDimDataPagesTableName)
+        .select("id")
         .where({ catalogPath })
         .forUpdate()
         .first()
@@ -292,19 +288,12 @@ export async function upsertMultiDim(
         knex,
         _.uniq(config.views.map((view) => view.indicators.y[0].id))
     )
-    const existingIsPublished = existingMultiDim
-        ? Boolean(existingMultiDim.published)
-        : undefined
     const existingViews = await getExistingViewsByViewId(knex, catalogPath)
     const reusedChartConfigIds = new Set<string>()
 
     const preparedViews = config.views.map((view) => {
         const variableId = view.indicators.y[0].id
-        const patchGrapherConfig = buildMdimViewPatchConfig(
-            config,
-            view,
-            existingIsPublished
-        )
+        const patchGrapherConfig = buildMdimViewPatchConfig(config, view)
         const fullGrapherConfig = mergeGrapherConfigs(
             indicatorConfigs.get(variableId) ?? {},
             patchGrapherConfig
@@ -411,43 +400,11 @@ function validateViewConfigs(config: MultiDimDataPageConfigPreProcessed): void {
     }
 }
 
-async function getViewChartConfigs(
-    knex: db.KnexReadonlyTransaction,
-    ids: string[]
-): Promise<Map<string, GrapherInterface>> {
-    const rows = await knex<DbRawChartConfig>(ChartConfigsTableName)
-        .select("id", "config")
-        .whereIn("id", ids)
-    return new Map(
-        rows.map((row) => [row.id, parseAndMigrateChartConfig(row.config)])
-    )
-}
-
 export async function setMultiDimPublished(
     knex: db.KnexReadWriteTransaction,
     multiDim: DbEnrichedMultiDimDataPage,
     published: boolean
 ) {
-    const viewConfigs = await getViewChartConfigs(
-        knex,
-        multiDim.config.views.map((view) => view.fullConfigId)
-    )
-
-    await Promise.all(
-        multiDim.config.views.map(async (view) => {
-            const { fullConfigId: chartConfigId } = view
-            const config = viewConfigs.get(chartConfigId)
-            if (!config) {
-                throw new JsonError(
-                    `Chart config not found id=${chartConfigId}`,
-                    404
-                )
-            }
-            config.isPublished = published
-            await updateChartConfigInDbAndR2(knex, chartConfigId, config)
-        })
-    )
-
     await knex(MultiDimDataPagesTableName)
         .where({ id: multiDim.id })
         .update({ published })

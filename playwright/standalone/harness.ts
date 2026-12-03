@@ -33,6 +33,7 @@ export interface SeededChart {
 export interface SeedOptions {
     /** Whether the chart inherits from its indicator's config (default: off) */
     inheritance?: boolean
+    published?: boolean
 }
 
 interface AdminFixtures {
@@ -61,18 +62,30 @@ export const test = base.extend<AdminFixtures>({
     },
 
     seedChart: async ({ request }, use) => {
-        await use(async (config, { inheritance = false } = {}) => {
-            const response = await request.post(
-                `/admin/api/charts?inheritance=${inheritance ? "enable" : "disable"}`,
-                { data: { $schema: latestGrapherConfigSchema, ...config } }
-            )
-            const json = await response.json()
-            expect(
-                json,
-                `seeding a chart: ${JSON.stringify(json.error)}`
-            ).toMatchObject({ success: true })
-            return { id: json.chartId as number }
-        })
+        await use(
+            async (config, { inheritance = false, published = false } = {}) => {
+                const response = await request.post(
+                    `/admin/api/charts?inheritance=${inheritance ? "enable" : "disable"}`,
+                    { data: { $schema: latestGrapherConfigSchema, ...config } }
+                )
+                const json = await response.json()
+                expect(
+                    json,
+                    `seeding a chart: ${JSON.stringify(json.error)}`
+                ).toMatchObject({ success: true })
+                const chartId = json.chartId as number
+                if (published) {
+                    const publication = await request.patch(
+                        `/admin/api/charts/${chartId}`,
+                        { data: { published: true } }
+                    )
+                    expect(publication.ok(), "publishing a seeded chart").toBe(
+                        true
+                    )
+                }
+                return { id: chartId }
+            }
+        )
     },
 
     openEditor: async ({ page }, use) => {

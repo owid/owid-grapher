@@ -13,11 +13,10 @@ test("Grapher renders and switches tabs in an allow-scripts sandbox", async ({
     seedChart,
 }) => {
     const slug = `sandboxed-chart-${crypto.randomUUID()}`
-    await seedChart({
-        ...lineChart(indicators.lifeExpectancy),
-        slug,
-        isPublished: true,
-    })
+    await seedChart(
+        { ...lineChart(indicators.lifeExpectancy), slug },
+        { published: true }
+    )
     const countries = [entities.france, entities.germany]
 
     const chartUrl = new URL(`/grapher/${slug}`, baseURL)

@@ -321,12 +321,16 @@ describe(
                 slug: oldSlug,
                 title: "Energy chart",
                 chartTypes: ["LineChart"],
-                isPublished: true,
             }
             const { chartId } = await env.request({
                 method: "POST",
                 path: "/charts",
                 body: JSON.stringify(config),
+            })
+            await env.request({
+                method: "PATCH",
+                path: `/charts/${chartId}`,
+                body: JSON.stringify({ published: true }),
             })
             await env.request({
                 method: "PUT",

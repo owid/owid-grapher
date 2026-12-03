@@ -105,11 +105,13 @@ export async function updateBulkChartConfigs(
     const chartIds = new Set(patchesList.map((patch) => patch.id))
 
     const configsAndIds = await db.knexRaw<
-        Pick<DbPlainChart, "id"> & { config: DbRawChartConfig["config"] }
+        Pick<DbPlainChart, "id" | "published"> & {
+            config: DbRawChartConfig["config"]
+        }
     >(
         trx,
         `-- sql
-            SELECT c.id, cc.config as config
+            SELECT c.id, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON cc.id = c.configId
             WHERE c.id IN (?)
@@ -127,6 +129,9 @@ export async function updateBulkChartConfigs(
         ])
     )
     const oldValuesConfigMap = new Map(configMap)
+    const publishedByChartId = new Map(
+        configsAndIds.map((item) => [item.id, Boolean(item.published)])
+    )
     // console.log("ids", configsAndIds.map((item : any) => item.id))
     for (const patchSet of patchesList) {
         const config = configMap.get(patchSet.id)
@@ -138,7 +143,10 @@ export async function updateBulkChartConfigs(
         await saveGrapher(trx, {
             user: res.locals.user,
             newConfig,
-            existingConfig: oldValuesConfigMap.get(id),
+            existingChart: {
+                config: oldValuesConfigMap.get(id)!,
+                published: publishedByChartId.get(id) ?? false,
+            },
         })
     }
 
