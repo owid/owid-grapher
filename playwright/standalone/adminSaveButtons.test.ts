@@ -7,7 +7,7 @@
 import { expect, test, type ChartEditorPage } from "./harness.js"
 import { indicators } from "./fixture.js"
 import { lineChart } from "./charts.js"
-import type { APIRequestContext } from "@playwright/test"
+import type { APIRequestContext, Page, Response } from "@playwright/test"
 import type { GrapherInterface } from "@ourworldindata/types"
 
 async function storedConfig(
@@ -19,6 +19,17 @@ async function storedConfig(
     )
     expect(response.ok()).toBe(true)
     return response.json()
+}
+
+function waitForPublicationPatch(
+    page: Page,
+    chartId: number
+): Promise<Response> {
+    return page.waitForResponse(
+        (response) =>
+            response.request().method() === "PATCH" &&
+            new URL(response.url()).pathname === `/admin/api/charts/${chartId}`
+    )
 }
 
 function chartIdInEditorUrl(editor: ChartEditorPage): number {
@@ -84,12 +95,15 @@ test.describe("publishing", () => {
         const editor = await openEditor(chart)
 
         void editor.acceptNextDialog()
+        const publication = waitForPublicationPatch(editor.page, chart.id)
         const patch = await editor.saveWith(editor.button("Publish"))
 
-        // a draft doesn't need a slug, so publishing derives it from the title
+        // a draft doesn't need a slug, so publishing first saves the one derived from the title
         expect(patch).toMatchObject({
-            isPublished: true,
             slug: "life-expectancy-of-some-countries",
+        })
+        expect((await publication).request().postDataJSON()).toEqual({
+            published: true,
         })
         expect(await storedConfig(request, chart.id)).toMatchObject({
             isPublished: true,
@@ -106,9 +120,9 @@ test.describe("publishing", () => {
     }) => {
         const chart = await seedChart(lineChart(indicators.lifeExpectancy))
         const editor = await openEditor(chart)
-        let savesSent = 0
+        let writesSent = 0
         editor.page.on("request", (request) => {
-            if (request.method() === "PUT") savesSent++
+            if (["PUT", "PATCH"].includes(request.method())) writesSent++
         })
 
         const confirmation = editor.dismissNextDialog()
@@ -116,41 +130,50 @@ test.describe("publishing", () => {
         expect(await confirmation).toContain("Publish chart at")
 
         await expect(editor.button("Publish")).toBeVisible()
-        expect(savesSent).toBe(0)
+        expect(writesSent).toBe(0)
         expect(await storedConfig(request, chart.id)).toMatchObject({
             isPublished: false,
         })
     })
 
-    test("a failed publish leaves the chart an unmodified draft", async ({
+    test("a failed publish leaves the chart a draft", async ({
         seedChart,
         openEditor,
         request,
     }) => {
         const chart = await seedChart({
             ...lineChart(indicators.lifeExpectancy),
+            slug: "a-draft-chart",
             isPublished: false,
         })
         const editor = await openEditor(chart)
+        let savesSent = 0
+        editor.page.on("request", (request) => {
+            if (request.method() === "PUT") savesSent++
+        })
         await editor.page.route(
             (url) => url.pathname === `/admin/api/charts/${chart.id}`,
             (route) =>
-                route.request().method() === "PUT"
-                    ? route.fulfill({ json: { success: false } })
+                route.request().method() === "PATCH"
+                    ? route.fulfill({
+                          status: 500,
+                          json: { error: { message: "nope", status: 500 } },
+                      })
                     : route.fallback()
         )
 
         void editor.acceptNextDialog()
         await Promise.all([
-            editor.page.waitForResponse(
-                (response) => response.request().method() === "PUT"
-            ),
+            waitForPublicationPatch(editor.page, chart.id),
             editor.button("Publish").click(),
         ])
 
+        await expect(editor.page.locator(".errorMessage")).toContainText(
+            `Failed to PATCH /api/charts/${chart.id}`
+        )
         await expect(editor.button("Publish")).toBeVisible()
-        const form = await editor.openTab("Revisions")
-        await expect(form).not.toContainText("Unsaved changes")
+        // an unmodified draft that already has a slug publishes without a save
+        expect(savesSent).toBe(0)
         expect(await storedConfig(request, chart.id)).toMatchObject({
             isPublished: false,
         })
@@ -170,9 +193,14 @@ test.describe("publishing", () => {
         await expect(editor.button("Update chart")).toBeVisible()
 
         void editor.acceptNextDialog()
-        const patch = await editor.saveWith(editor.button("Unpublish"))
+        const [publication] = await Promise.all([
+            waitForPublicationPatch(editor.page, chart.id),
+            editor.button("Unpublish").click(),
+        ])
 
-        expect(patch.isPublished).toBeUndefined()
+        expect(publication.request().postDataJSON()).toEqual({
+            published: false,
+        })
         expect(await storedConfig(request, chart.id)).toMatchObject({
             isPublished: false,
             slug: "a-published-chart",
