@@ -30,6 +30,7 @@ async function main(): Promise<void> {
     const stackCount = [...countByPosition.values()].filter(
         (count) => count > 1
     ).length
+    // oxlint-disable-next-line no-console
     console.log(
         `${stackCount} stacks, ${offsets.ids.length} of ${populations.length} populations spread, ` +
             `${output.length} bytes written to ${outputPath}`
