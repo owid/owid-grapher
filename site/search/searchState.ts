@@ -28,7 +28,7 @@ import {
 import { listedRegionsNames } from "@ourworldindata/utils"
 import { getSynonymMap } from "./synonymUtils.js"
 import { useMemo, useEffect, useCallback } from "react"
-import { useSearchParams } from "../hooks.js"
+import { useSearchParams } from "../useSearchParams.js"
 
 export const DEFAULT_SEARCH_STATE: SearchState = {
     query: "",

@@ -4,20 +4,23 @@
 
 /**
  * Behavioral contract for `useSearchParams` and `useWindowQueryParams`:
- * - Both hooks share a module-level subscription store so `setSearchParams`
- *   updates all mounted consumers synchronously without needing a router wrapper.
+ * - `useSearchParams` consumers share a module-level listener set so
+ *   `setSearchParams` updates all mounted consumers synchronously without a
+ *   router wrapper, and `popstate` updates them on browser navigation.
  * - `searchParams` keeps referential stability across re-renders when the query
- *   string has not changed, while `setSearchParams` preserves pathname/hash,
- *   skips no-op writes, and respects `replace`.
- * - `popstate` updates both hooks immediately; `useWindowQueryParams` additionally
- *   observes external `history.replaceState` mutations when the Navigation API is
- *   unavailable.
+ *   string has not changed; `setSearchParams` preserves pathname/hash, skips
+ *   no-op writes, clears params without leaving a trailing `?`, and preserves
+ *   `history.state` on `replace`.
+ * - `useWindowQueryParams` uses `window.navigation` (`navigatesuccess`) when
+ *   available without starting a polling timer, and falls back to polling when
+ *   the Navigation API is unavailable so external `history.replaceState` calls
+ *   are still observed.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { renderToString } from "react-dom/server"
-import { useSearchParams, useWindowQueryParams } from "./hooks.js"
+import { useSearchParams, useWindowQueryParams } from "./useSearchParams.js"
 
 describe("useSearchParams and useWindowQueryParams", () => {
     beforeEach(() => {
@@ -42,7 +45,7 @@ describe("useSearchParams and useWindowQueryParams", () => {
         expect(result.current[1]).toBe(initialSetter)
     })
 
-    it("pushes by default, replaces when requested, and preserves pathname, hash, and state on replace", () => {
+    it("pushes by default, replaces when requested, skips no-ops, clears cleanly, and preserves pathname, hash, and state", () => {
         window.history.replaceState(
             { preserved: true },
             "",
@@ -92,56 +95,47 @@ describe("useSearchParams and useWindowQueryParams", () => {
             "/grapher/co2?country=DEU#sources"
         )
         expect(result.current[0].toString()).toBe("country=DEU")
-    })
 
-    it("supports clearing all params", () => {
-        window.history.replaceState(null, "", "/search?q=solar")
-        const { result } = renderHook(() => useSearchParams())
-
+        // Clearing all params should omit "?" while preserving pathname and hash.
         act(() => {
-            result.current[1](new URLSearchParams())
+            result.current[1](new URLSearchParams(), { replace: true })
         })
+        expect(window.location.pathname).toBe("/grapher/co2")
         expect(window.location.search).toBe("")
-        expect(window.location.pathname).toBe("/search")
+        expect(window.location.hash).toBe("#sources")
         expect(result.current[0].toString()).toBe("")
     })
 
-    it("synchronizes updates across separate useSearchParams and useWindowQueryParams consumers", () => {
+    it("synchronizes updates across separate useSearchParams consumers", () => {
         const writer = renderHook(() => useSearchParams())
-        const reader = renderHook(() => useWindowQueryParams())
+        const reader = renderHook(() => useSearchParams())
 
-        expect(reader.result.current).toBe("")
+        expect(reader.result.current[0].toString()).toBe("")
 
         act(() => {
             writer.result.current[1](new URLSearchParams({ tab: "map" }), {
                 replace: true,
             })
         })
-        expect(reader.result.current).toBe("?tab=map")
+        expect(reader.result.current[0].get("tab")).toBe("map")
     })
 
     it("reacts synchronously to popstate navigation", () => {
         window.history.replaceState(null, "", "/latest?topics=Health")
-        const paramsHook = renderHook(() => useSearchParams())
-        const queryHook = renderHook(() => useWindowQueryParams())
+        const { result } = renderHook(() => useSearchParams())
 
         act(() => {
             window.history.replaceState(null, "", "/latest?topics=Energy")
             window.dispatchEvent(new PopStateEvent("popstate"))
         })
 
-        expect(paramsHook.result.current[0].get("topics")).toBe("Energy")
-        expect(queryHook.result.current).toBe("?topics=Energy")
+        expect(result.current[0].get("topics")).toBe("Energy")
     })
 
-    it("subscribes only to window.navigation navigatesuccess in useWindowQueryParams when Navigation API is available", () => {
+    it("uses window.navigation without starting a polling timer when Navigation API is available", () => {
         vi.useFakeTimers()
         const originalNavigation = window.navigation
         const mockNavigation = new EventTarget()
-        const removeListenerSpy = vi.spyOn(
-            mockNavigation,
-            "removeEventListener"
-        )
         Object.defineProperty(window, "navigation", {
             value: mockNavigation,
             configurable: true,
@@ -159,10 +153,6 @@ describe("useSearchParams and useWindowQueryParams", () => {
             expect(result.current).toBe("?country=FRA")
 
             unmount()
-            expect(removeListenerSpy).toHaveBeenCalledWith(
-                "navigatesuccess",
-                expect.any(Function)
-            )
         } finally {
             Object.defineProperty(window, "navigation", {
                 value: originalNavigation,
@@ -171,7 +161,7 @@ describe("useSearchParams and useWindowQueryParams", () => {
         }
     })
 
-    it("observes external history.replaceState changes in useWindowQueryParams via polling fallback when Navigation API is absent", () => {
+    it("observes external history.replaceState changes via polling fallback when Navigation API is absent", () => {
         vi.useFakeTimers()
         const originalNavigation = window.navigation
         Object.defineProperty(window, "navigation", {

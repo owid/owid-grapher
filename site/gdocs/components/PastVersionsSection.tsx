@@ -4,7 +4,7 @@ import { PAST_VERSIONS_ID } from "@ourworldindata/utils"
 import { Button } from "@ourworldindata/components"
 import { VersionsDrawer } from "../../archive/VersionsDrawer.js"
 import { useArchiveVersions } from "../../archive/versions.js"
-import { useWindowQueryParams } from "../../hooks.js"
+import { useWindowQueryParams } from "../../useSearchParams.js"
 import { useDocumentContext, useVersionsFileUrl } from "../DocumentContext.js"
 
 /** The "Past versions" section at the foot of an article */

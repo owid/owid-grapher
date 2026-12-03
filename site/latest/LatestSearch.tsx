@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import cx from "clsx"
-import { useSearchParams } from "../hooks.js"
+import { useSearchParams } from "../useSearchParams.js"
 import {
     LATEST_TYPE_VALUES,
     LatestState,
