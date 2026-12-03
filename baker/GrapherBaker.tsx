@@ -23,6 +23,7 @@ import {
 } from "../db/model/Post.js"
 import {
     DataPageDataV2,
+    DatasetOwners,
     FaqDictionary,
     IndicatorPaneData,
     MultiIndicatorMetadata,
@@ -37,6 +38,7 @@ import {
     DbEnrichedImage,
     ArchiveMetaInformation,
     ArchiveContext,
+    PrimaryTopic,
 } from "@ourworldindata/types"
 import ProgressBar from "progress"
 import {
@@ -176,8 +178,6 @@ export const renderDataPageOrGrapherPage = async (
     })
 }
 
-type LoadedIndicatorPane = IndicatorPaneData & { variableId: number }
-
 const getFaqGdocIds = (variables: OwidVariableWithSource[]): string[] =>
     _.compact(
         _.uniq(
@@ -207,30 +207,32 @@ async function getFaqEntries(
     }
 }
 
+type LoadedIndicatorPane = IndicatorPaneData & { variableId: number }
+
+/** What the panes of one page share, read once for all of them */
+interface SharedPaneData {
+    grapher: GrapherInterface
+    faqGdocs: Record<string, FaqDictionary>
+    datasetOwners: DatasetOwners[]
+    getPrimaryTopicForTags: (
+        tags: string[] | undefined
+    ) => Promise<PrimaryTopic | undefined>
+}
+
 async function loadIndicatorPane(
-    knex: db.KnexReadonlyTransaction,
-    {
-        variableMetadata,
-        grapher,
-        pane,
-        faqGdocs,
-    }: {
-        variableMetadata: OwidVariableWithSource
-        grapher: GrapherInterface
-        /** Given for each pane of a chart with several indicators */
-        pane?: PlannedIndicatorPane
-        faqGdocs: Record<string, FaqDictionary>
-    }
+    variableMetadata: OwidVariableWithSource,
+    /** Given for each pane of a chart with several indicators */
+    pane: PlannedIndicatorPane | undefined,
+    { grapher, faqGdocs, datasetOwners, getPrimaryTopicForTags }: SharedPaneData
 ): Promise<LoadedIndicatorPane> {
     const datapageData = getDatapageDataV2(variableMetadata, grapher, pane)
-    datapageData.primaryTopic = await getPrimaryTopic(
-        knex,
+    datapageData.primaryTopic = await getPrimaryTopicForTags(
         datapageData.topicTagsLinks
     )
     // Each pane shows who manages its own indicator's dataset
-    datapageData.owners = await getOwnersForVariables(knex, [
-        variableMetadata.id,
-    ])
+    datapageData.owners = datasetOwners.filter(
+        ({ datasetId }) => datasetId === variableMetadata.datasetId
+    )
     return {
         variableId: variableMetadata.id,
         datapageData,
@@ -245,9 +247,7 @@ async function loadIndicatorPane(
 async function arrangeIndicatorPanes(
     knex: db.KnexReadonlyTransaction,
     panes: LoadedIndicatorPane[],
-    {
-        disableMetadataStitching,
-    }: Pick<DatapageRenderOptions, "disableMetadataStitching">
+    allowStitching: boolean
 ): Promise<{
     datapageData: DataPageDataV2
     multiIndicator?: MultiIndicatorMetadata
@@ -256,9 +256,9 @@ async function arrangeIndicatorPanes(
     if (additionalPanes.length === 0)
         return { datapageData: primaryPane.datapageData }
 
-    const stitchedPane = disableMetadataStitching
-        ? undefined
-        : stitchIndicatorPanes(panes)
+    const stitchedPane = allowStitching
+        ? stitchIndicatorPanes(panes)
+        : undefined
     if (!stitchedPane)
         return {
             datapageData: primaryPane.datapageData,
@@ -363,31 +363,41 @@ export async function renderDataPageV2(
         )),
     ]
 
-    // Indicators of one dataset tend to share their FAQ documents, so these
-    // are fetched once for all the panes
-    const faqGdocs = await fetchAndParseFaqs(
-        knex,
-        getFaqGdocIds(paneVariableMetadata),
-        { isPreviewing }
-    )
+    // Indicators of one dataset tend to share their FAQ documents, owners and
+    // topic
+    const sharedPaneData: SharedPaneData = {
+        grapher,
+        faqGdocs: await fetchAndParseFaqs(
+            knex,
+            getFaqGdocIds(paneVariableMetadata),
+            { isPreviewing }
+        ),
+        datasetOwners: await getOwnersForVariables(
+            knex,
+            orderedPanes.map((pane) => pane.variableId)
+        ),
+        getPrimaryTopicForTags: _.memoize(
+            (tags) => getPrimaryTopic(knex, tags),
+            (tags) => tags?.[0]
+        ),
+    }
     const panes = await pMap(
         orderedPanes,
         (pane, i) =>
-            loadIndicatorPane(knex, {
-                variableMetadata: paneVariableMetadata[i],
-                grapher,
+            loadIndicatorPane(
+                paneVariableMetadata[i],
                 // A lone indicator is described by the chart, and so titled
                 // by it
-                pane: isMultiIndicator ? pane : undefined,
-                faqGdocs,
-            }),
+                isMultiIndicator ? pane : undefined,
+                sharedPaneData
+            ),
         { concurrency: 5 }
     )
     const { faqEntries } = panes[0]
     const { datapageData, multiIndicator } = await arrangeIndicatorPanes(
         knex,
         panes,
-        { disableMetadataStitching }
+        !disableMetadataStitching
     )
 
     const { tagHierarchiesByChildName, byChartId } =
