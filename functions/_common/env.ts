@@ -31,6 +31,9 @@ export interface Env {
     ALGOLIA_SEARCH_KEY: string
     ALGOLIA_INDEX_PREFIX?: string
     ALGOLIA_HOST?: string
+    // Development only: the admin server, which builds files the bake
+    // would write (see loadLatestFeed)
+    ADMIN_BASE_URL?: string
     CATALOG_URL: string
     USER_SURVEYS_R2?: R2Bucket
 }

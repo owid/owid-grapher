@@ -76,6 +76,18 @@ export const ALGOLIA_INDEX_PREFIX: string =
 // When empty, calls go to Algolia itself.
 export const ALGOLIA_HOST: string = process.env.ALGOLIA_HOST ?? ""
 
+// The Cloudflare functions serving /api. In development it's the local
+// functions server that `make up.full` and `make up.worktree` start; with only
+// `make up`, point FUNCTIONS_BASE_URL at a staging site.
+export const FUNCTIONS_BASE_URL: string =
+    process.env.FUNCTIONS_BASE_URL ??
+    (ENV === "development"
+        ? `http://localhost:${process.env.WRANGLER_PORT || 8788}`
+        : BAKED_BASE_URL)
+
+// The /latest feed (functions/api/latest.ts)
+export const LATEST_API_URL: string = `${FUNCTIONS_BASE_URL}/api/latest`
+
 // Endpoint of the Cloudflare function that proxies empty-query Algolia
 // searches and caches their results aggressively (see
 // functions/api/search/cached-queries.ts).

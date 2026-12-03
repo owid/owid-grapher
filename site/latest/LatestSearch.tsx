@@ -8,10 +8,8 @@ import {
     PageChronologicalRecord,
     TagGraphRoot,
 } from "@ourworldindata/types"
-import { LiteClient } from "algoliasearch/lite"
 import { useTagGraphTopics } from "../search/searchHooks.js"
 import {
-    useAreFreshProbesSettled,
     useInfiniteLatestPages,
     getStickyLayout,
     useRevealOnScrollUp,
@@ -44,7 +42,6 @@ import { NewsletterSignupBlock } from "../NewsletterSignupBlock.js"
 import { SearchHorizontalDivider } from "../search/SearchHorizontalDivider.js"
 import { SearchNoResults } from "../search/SearchNoResults.js"
 import { NewsletterSubscriptionContext } from "../newsletter.js"
-import { PoweredBy } from "react-instantsearch"
 import { getPrefersReducedMotion } from "@ourworldindata/components"
 
 /**
@@ -68,10 +65,8 @@ const analytics = new SiteAnalytics()
 
 export const LatestSearch = ({
     topicTagGraph,
-    liteSearchClient,
 }: {
     topicTagGraph: TagGraphRoot
-    liteSearchClient: LiteClient
 }) => {
     const [searchParams, setSearchParams] = useSearchParams()
 
@@ -141,21 +136,12 @@ export const LatestSearch = ({
         fetchNextPage,
         hasNextPage,
         isFetchingNextPage,
-        isLoading: arePagesLoading,
+        isLoading,
         data,
     } = useInfiniteLatestPages({
         topics,
         latestType,
-        liteSearchClient,
     })
-
-    // The feed also counts as loading until the first page's bake probes have
-    // settled, so it renders in one commit with its composition final — see
-    // "Bake probes" in latestHooks.ts.
-    const areProbesSettled = useAreFreshProbesSettled(
-        data?.pages[0]?.response.hits ?? []
-    )
-    const isLoading = arePagesLoading || !areProbesSettled
 
     // Disable type options that would yield 0 results under the current
     // topic selection. Never disable the active type.
@@ -179,8 +165,8 @@ export const LatestSearch = ({
         return disabled
     }, [allAreas, tagFacetCounts, topics])
 
-    // Read from the URL, not from the DOM: some cards only render once
-    // they're expanded (indexed but not baked yet), and this is what expands them.
+    // Read from the URL, not from the DOM: this is what expands a deep-linked
+    // card.
     const hashSlug = window.location.hash.slice(1)
 
     // After the first data load, scroll to the URL hash anchor (e.g.
@@ -299,10 +285,6 @@ export const LatestSearch = ({
                     )}
                 </>
             )}
-            <PoweredBy
-                className="col-start-2 span-cols-12"
-                style={{ width: "200px", marginTop: "32px" }}
-            />
         </LatestContext.Provider>
     )
 }

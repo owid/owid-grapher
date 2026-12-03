@@ -350,9 +350,6 @@ export const CHARTS_INDEX = getIndexName(
     SearchIndexName.ExplorerViewsMdimViewsAndCharts
 )
 export const PAGES_INDEX = getIndexName(SearchIndexName.Pages)
-export const PAGES_CHRONOLOGICAL_INDEX = getIndexName(
-    SearchIndexName.PagesChronological
-)
 
 /** Keeps profiles and featured-viz pages out of the autocomplete's
  *  text-matched pages. Each has its own autocomplete source. */

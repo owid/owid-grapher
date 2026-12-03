@@ -48,8 +48,10 @@ import {
     OwidGdocType,
     getEntitiesForProfile,
     LinkedStaticViz,
+    LATEST_FEED_JSON_PATH,
 } from "@ourworldindata/utils"
 import { execWrapper } from "../db/execWrapper.js"
+import { getLatestFeedRecords } from "./latestFeed.js"
 import { getCloudflarePagesRedirects } from "./redirects.js"
 import { bakeAllChangedGrapherPagesAndDeleteRemovedGraphers } from "./GrapherBaker.js"
 import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
@@ -1444,6 +1446,11 @@ export class SiteBaker {
                 await db
                     .generateTopicTagGraph(trx)
                     .then((nav) => JSON.stringify(nav))
+            )
+
+            await fs.writeFile(
+                `${this.bakedSiteDir}${LATEST_FEED_JSON_PATH}`,
+                JSON.stringify(await getLatestFeedRecords(trx))
             )
 
             // The `assets-admin` folder is optional; don't fail if it doesn't exist

@@ -15,7 +15,6 @@ import {
     makeAttachments,
 } from "./latestUtils.js"
 import { useLatestContext } from "./LatestContext.js"
-import { useIsLikelyBaked } from "./latestHooks.js"
 import { LatestDataInsightExpanded } from "./LatestDataInsightExpanded.js"
 
 /** Compact cards link to the insight page; expanded cards render it in place.
@@ -62,12 +61,9 @@ const CondensedDataInsightHit = ({
         slug: hit.slug,
         content: { type: OwidGdocType.DataInsight },
     })
-    const isLikelyBaked = useIsLikelyBaked(hit)
     const firstImage = findThumbnailImageBlock(hit.body)
     const otherBlocks = hit.body.filter((block) => block !== firstImage)
     const titleId = `latest-hit-${hit.slug}-title`
-
-    if (!isLikelyBaked) return null
 
     return (
         <AttachmentsContext.Provider value={makeAttachments(hit)}>
