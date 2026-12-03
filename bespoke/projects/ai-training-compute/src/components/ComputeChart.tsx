@@ -65,6 +65,8 @@ const X_LABEL_GAP_BELOW_GRIDLINE = 16
 // Semi-transparent so overlapping dots stay visible
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
+/** How far from a range, horizontally, the pointer still hovers it */
+const RANGE_HOVER_DISTANCE = 4
 const AXIS_TITLE = "Training compute, in FLOP"
 const AXIS_TITLE_FONT_SIZE = FONT_SIZE + 1
 const LOG_SCALE_SUFFIX = " — logarithmic scale"
@@ -75,6 +77,8 @@ const TICK_LABEL_TITLE_GAP = 16
 const MIN_PLOT_TOP = FONT_SIZE + 18
 const RANGE_WIDTH = 1.25
 const RANGE_END_OPACITY = 0.2
+/** Share of their opacity other dots and labels keep while a dot is hovered */
+const HOVER_MUTED_SHARE = 0.6
 
 /** A gradient id that is valid for any color string */
 function rangeGradientId(color: string, peakPercent: number): string {
@@ -244,21 +248,43 @@ export function ComputeChart({
         ]
     )
 
+    /** The nearest dot within reach, or else the nearest range under the pointer */
     const findNearest = (x: number, y: number): AiModel | undefined => {
-        let best: AiModel | undefined
-        let bestDistance = HOVER_RADIUS
-        for (const model of visibleModels) {
-            if (!isInFocus(model) || !isInPlot(model)) continue
-            const distance = Math.hypot(
-                xScale(model.year) - x,
-                yScale(model.trainingComputeFlop) - y
-            )
-            if (distance < bestDistance) {
-                best = model
-                bestDistance = distance
-            }
-        }
-        return best
+        const hoverable = visibleModels.filter(
+            (model) => isInFocus(model) && isInPlot(model)
+        )
+        const nearestDot = R.firstBy(
+            hoverable
+                .map((model) => ({
+                    model,
+                    distance: Math.hypot(
+                        xScale(model.year) - x,
+                        yScale(model.trainingComputeFlop) - y
+                    ),
+                }))
+                .filter(({ distance }) => distance < HOVER_RADIUS),
+            ({ distance }) => distance
+        )
+        if (nearestDot || !showUncertainty) return nearestDot?.model
+
+        const nearestRange = R.firstBy(
+            hoverable
+                .map((model) => {
+                    const range = getComputeRange(
+                        model.trainingComputeFlop,
+                        model.confidence
+                    )
+                    if (!range) return undefined
+                    const top = Math.max(yScale(range[1]), plot.top)
+                    const bottom = Math.min(yScale(range[0]), plot.bottom)
+                    if (y < top || y > bottom) return undefined
+                    return { model, distance: Math.abs(xScale(model.year) - x) }
+                })
+                .filter((candidate) => candidate !== undefined)
+                .filter(({ distance }) => distance < RANGE_HOVER_DISTANCE),
+            ({ distance }) => distance
+        )
+        return nearestRange?.model
     }
 
     const onMouseMove = (event: React.MouseEvent<SVGSVGElement>): void => {
@@ -295,19 +321,50 @@ export function ComputeChart({
         (m) => m.trainingComputeFlop
     )
 
-    const getDotProps = (model: AiModel): React.SVGProps<SVGCircleElement> => ({
-        cx: xScale(model.year),
-        cy: yScale(model.trainingComputeFlop),
-        r: labeledDots.has(model) ? LABELED_POINT_RADIUS : POINT_RADIUS,
-        fill: getColor(colorBy, model),
-        fillOpacity: !isInFocus(model)
+    const getDotProps = (model: AiModel): React.SVGProps<SVGCircleElement> => {
+        const opacity = !isInFocus(model)
             ? 0.12
             : labeledDots.has(model)
               ? 1
-              : POINT_OPACITY,
-        stroke: BACKGROUND_COLOR,
-        strokeWidth: 0.6,
-    })
+              : POINT_OPACITY
+        const isMuted = activeHover !== undefined && activeHover.model !== model
+        return {
+            cx: xScale(model.year),
+            cy: yScale(model.trainingComputeFlop),
+            r: labeledDots.has(model) ? LABELED_POINT_RADIUS : POINT_RADIUS,
+            fill: getColor(colorBy, model),
+            fillOpacity: isMuted ? opacity * HOVER_MUTED_SHARE : opacity,
+            stroke: BACKGROUND_COLOR,
+            strokeWidth: 0.6,
+        }
+    }
+
+    const getRangeProps = (
+        model: AiModel
+    ): React.SVGProps<SVGRectElement> | undefined => {
+        const range = getComputeRange(
+            model.trainingComputeFlop,
+            model.confidence
+        )
+        if (!range) return undefined
+        return {
+            x: xScale(model.year) - RANGE_WIDTH / 2,
+            y: yScale(range[1]),
+            width: RANGE_WIDTH,
+            height: Math.max(0, yScale(range[0]) - yScale(range[1])),
+            fill: `url(#${rangeGradientId(
+                getColor(colorBy, model),
+                rangePeakPercent(isLog, model.confidence)
+            )})`,
+        }
+    }
+
+    /** How much of its own opacity a range shows: faded out of focus or beside a hovered dot */
+    const getRangeShare = (model: AiModel): number =>
+        !isInFocus(model) ||
+        (activeHover !== undefined && activeHover.model !== model)
+            ? 0.15
+            : 1
 
     const rangeGradients = showUncertainty
         ? R.uniqueBy(
@@ -462,31 +519,13 @@ export function ComputeChart({
                 <g clipPath="url(#compute-chart-plot-clip)">
                     {showUncertainty &&
                         sortedModels.map((model) => {
-                            const range = getComputeRange(
-                                model.trainingComputeFlop,
-                                model.confidence
-                            )
-                            if (!range) return null
-                            const x = xScale(model.year)
+                            const rangeProps = getRangeProps(model)
+                            if (!rangeProps) return null
                             return (
                                 <rect
                                     key={`range-${model.model}-${model.date.getTime()}`}
-                                    x={x - RANGE_WIDTH / 2}
-                                    y={yScale(range[1])}
-                                    width={RANGE_WIDTH}
-                                    // Clipped to the plot where it runs past
-                                    height={Math.max(
-                                        0,
-                                        yScale(range[0]) - yScale(range[1])
-                                    )}
-                                    fill={`url(#${rangeGradientId(
-                                        getColor(colorBy, model),
-                                        rangePeakPercent(
-                                            isLog,
-                                            model.confidence
-                                        )
-                                    )})`}
-                                    fillOpacity={isInFocus(model) ? 1 : 0.15}
+                                    {...rangeProps}
+                                    fillOpacity={getRangeShare(model)}
                                 />
                             )
                         })}
@@ -502,9 +541,20 @@ export function ComputeChart({
                     <ModelLabel
                         key={`label-${label.model.model}`}
                         label={label}
+                        opacity={
+                            activeHover && activeHover.model !== label.model
+                                ? HOVER_MUTED_SHARE
+                                : 1
+                        }
                     />
                 ))}
 
+                {showUncertainty && activeHover && (
+                    <rect
+                        {...getRangeProps(activeHover.model)}
+                        pointerEvents="none"
+                    />
+                )}
                 {activeHover && (
                     <circle
                         {...getDotProps(activeHover.model)}
@@ -537,12 +587,18 @@ export function ComputeChart({
     )
 }
 
-function ModelLabel({ label }: { label: ModelLabelPlacement }) {
+function ModelLabel({
+    label,
+    opacity,
+}: {
+    label: ModelLabelPlacement
+    opacity: number
+}) {
     const { box, textX, anchor, dotX, dotY, name } = label
     const textY = box.y + box.height / 2
     const arrow = getModelLabelArrow(box, anchor, { x: dotX, y: dotY })
     return (
-        <g pointerEvents="none">
+        <g pointerEvents="none" opacity={opacity}>
             <BezierArrow
                 {...arrow}
                 color={BACKGROUND_COLOR}
