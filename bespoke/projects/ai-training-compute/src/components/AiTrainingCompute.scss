@@ -15,7 +15,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px 12px;
-    margin: 4px 0 10px;
+    // Pulled up into the subtitle's 16px bottom margin
+    margin: -6px 0 2px;
 }
 
 // "Color by: Reported or estimated ⌄", a dropdown drawn as text
@@ -258,5 +259,7 @@
 }
 
 .compute-timeline {
-    margin: 4px 0 12px;
+    // Pulled into the footer's 16px top margin: the timeline already has 8px
+    // empty below its knobs
+    margin: 4px 0 -4px;
 }
