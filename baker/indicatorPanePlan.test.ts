@@ -14,8 +14,8 @@ const scatterPlot: GrapherInterface = {
     chartTypes: ["ScatterPlot"],
     dimensions: [
         { property: DimensionProperty.color, variableId: REGION },
-        { property: DimensionProperty.y, variableId: LIFE_EXPECTANCY },
         { property: DimensionProperty.x, variableId: GDP },
+        { property: DimensionProperty.y, variableId: LIFE_EXPECTANCY },
         { property: DimensionProperty.size, variableId: POPULATION },
     ],
 }
