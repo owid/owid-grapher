@@ -7,7 +7,7 @@ metadata:
 
 # Add Search Synonyms
 
-Add or update synonym entries in `site/search/synonymUtils.ts` so that our Algolia-powered site search returns better results.
+Add or update synonym entries in `packages/@ourworldindata/utils/src/search/synonyms.ts` so that our Algolia-powered site search returns better results.
 
 ## Assumptions
 
@@ -24,7 +24,7 @@ Add or update synonym entries in `site/search/synonymUtils.ts` so that our Algol
 
 2. Ask the user what synonyms they want to add. They can describe it in natural language (e.g. "add WHO as a synonym for World Health Organization" or "make 'EV' and 'electric vehicle' synonyms").
 
-3. Read `site/search/synonymUtils.ts` to see the current synonym groups and section comments.
+3. Read `packages/@ourworldindata/utils/src/search/synonyms.ts` to see the current synonym groups and section comments.
 
 4. Determine which existing synonym group the new terms belong in:
     - Find the group where the requested terms best fit and add the new terms to it.
@@ -44,7 +44,7 @@ Add or update synonym entries in `site/search/synonymUtils.ts` so that our Algol
     - Then run:
         - `yarn fixFormatChanged > /dev/null 2>&1 && yarn typecheck` and fix any errors.
         - `yarn testLintChanged` and fix any errors.
-        - `yarn test run --reporter dot site/search/synonymUtils.test.ts` and fix any errors.
+        - `yarn test run --reporter dot packages/@ourworldindata/utils/src/search/synonyms.test.ts` and fix any errors.
 
 7. **Pause and ask the user to confirm** the changes look correct before proceeding. Show them what was added and wait for their go-ahead.
 
