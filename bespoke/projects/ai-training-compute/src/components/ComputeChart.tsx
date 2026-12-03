@@ -31,7 +31,7 @@ import {
 } from "../core/colorSchemes.js"
 import { formatFlopInWords } from "../core/formatFlop.js"
 import { getYearTicks } from "../core/axes.js"
-import { getYAxis } from "../core/yAxis.js"
+import { getYAxis, YAxis } from "../core/yAxis.js"
 import { Box, placeLabels } from "../core/labelPlacement.js"
 import { LANDMARKS } from "../core/landmarks.js"
 import { CONFIDENCE_FACTORS, getComputeRange } from "../core/uncertainty.js"
@@ -68,6 +68,11 @@ const HOVER_RADIUS = 14
 const AXIS_TITLE = "Training compute (FLOP)"
 const AXIS_TITLE_FONT_SIZE = FONT_SIZE + 1
 const LOG_SCALE_SUFFIX = " — logarithmic scale"
+/** Bottom of the axis title's descenders */
+const AXIS_TITLE_BOTTOM = FONT_SIZE + 3
+/** Least space between the axis title and the top tick's label */
+const TICK_LABEL_TITLE_GAP = 16
+const MIN_PLOT_TOP = FONT_SIZE + 18
 const RANGE_WIDTH = 1.25
 
 /** A gradient id that is valid for any color string */
@@ -148,28 +153,23 @@ export function ComputeChart({
             .map((line) => Bounds.forText(line, { fontSize: FONT_SIZE }).width)
     )
     const plotLeft = tickLabelWidth + 8
-    // The axis title sits on its own line above the plot
-    const plotTop = FONT_SIZE + 18
     const hasZeroLine = yAxis.domain[0] === 0
     const xLabelGap = hasZeroLine
         ? X_LABEL_GAP_BELOW_TICKS
         : X_LABEL_GAP_BELOW_GRIDLINE
-    const plotBottomMargin = xLabelGap + FONT_SIZE + 8
+    const plotBottom = height - (xLabelGap + FONT_SIZE + 8)
+    const plotTop = getPlotTop(yAxis, isLog, plotBottom)
     const plot = new Bounds(
         plotLeft,
         plotTop,
         Math.max(0, width - plotLeft - 10),
-        Math.max(0, height - plotTop - plotBottomMargin)
+        Math.max(0, plotBottom - plotTop)
     )
 
     // Inset from the y axis so the first year's label can center on it
     const xRangeLeft = plot.left + X_AXIS_INSET
     const xScale = scaleLinear().domain(xDomain).range([xRangeLeft, plot.right])
-    const yScale = (
-        isLog
-            ? scaleLog().domain(yAxis.domain)
-            : scaleLinear().domain(yAxis.domain)
-    ).range([plot.bottom, plot.top])
+    const yScale = makeYScale(yAxis.domain, isLog, [plot.bottom, plot.top])
 
     const [yMin, yMax] = yAxis.domain
     const yTicks = yAxis.ticksFor(plot.height)
@@ -861,6 +861,30 @@ function layoutModelLabels({
             ...position,
         }
     })
+}
+
+function makeYScale(
+    domain: [number, number],
+    isLog: boolean,
+    range: [number, number]
+): (value: number) => number {
+    return (isLog ? scaleLog() : scaleLinear()).domain(domain).range(range)
+}
+
+/**
+ * The plot's top edge: a line below the axis title, and lower when the top
+ * tick's label would come within TICK_LABEL_TITLE_GAP of the title
+ */
+function getPlotTop(yAxis: YAxis, isLog: boolean, plotBottom: number): number {
+    const ticks = yAxis.ticksFor(plotBottom - MIN_PLOT_TOP)
+    const topTick = R.firstBy(ticks, [(tick) => tick.value, "desc"])
+    if (!topTick) return MIN_PLOT_TOP
+    const y = makeYScale(yAxis.domain, isLog, [plotBottom, MIN_PLOT_TOP])(
+        topTick.value
+    )
+    const labelTop = y - (topTick.lines.length * FONT_SIZE) / 2
+    const shortfall = AXIS_TITLE_BOTTOM + TICK_LABEL_TITLE_GAP - labelTop
+    return MIN_PLOT_TOP + Math.max(0, shortfall)
 }
 
 const OPTIONS_PER_DISTANCE = 4

@@ -20,6 +20,13 @@ export interface YTick {
     lines: string[]
 }
 
+export interface YAxis {
+    domain: [number, number]
+    ticksFor: (plotHeight: number) => YTick[]
+    gridValues: (plotHeight: number) => number[]
+    linesFor: (value: number) => string[]
+}
+
 /**
  * The y axis's domain, labeled ticks and gridlines. Log: labels read
  * "1 million (10⁶)" at round powers of a thousand, with a gridline at every
@@ -36,12 +43,7 @@ export function getYAxis({
     yScaleType: YScaleType
     yBounds: { min?: number; max?: number }
     isNarrow: boolean
-}): {
-    domain: [number, number]
-    ticksFor: (plotHeight: number) => YTick[]
-    gridValues: (plotHeight: number) => number[]
-    linesFor: (value: number) => string[]
-} {
+}): YAxis {
     if (yScaleType === "log") {
         const [autoMin, autoMax] = getYExponentDomain(values)
         let minExp = yBounds.min ? Math.log10(yBounds.min) : autoMin
