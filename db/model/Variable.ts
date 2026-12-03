@@ -401,9 +401,6 @@ export async function updateIndicatorChartConfig(
 /**
  * Returns the indicator ID to use for datapage metadata if the grapher is
  * eligible for a datapage, otherwise undefined.
- *
- * `forceDatapage` makes a chart without a `datapages` row eligible, with its
- * first y-indicator. A chart with a row keeps the indicator the row names.
  */
 export async function getDatapageIndicatorId(
     knex: db.KnexReadonlyTransaction,
@@ -412,29 +409,32 @@ export async function getDatapageIndicatorId(
         forceDatapage?: boolean
     }
 ): Promise<number | undefined> {
-    if (!grapher.id && !options?.forceDatapage) {
+    // If a data page is forced, simply return the first y-dimension
+    if (options?.forceDatapage) {
+        const yVariableIds = grapher
+            .dimensions!.filter((d) => d.property === DimensionProperty.y)
+            .map((d) => d.variableId)
+        return yVariableIds[0]
+    }
+
+    if (!grapher.id) {
         console.warn(
             "Grapher must have an ID to check for datapage eligibility"
         )
         return undefined
     }
 
-    const row = grapher.id
-        ? await knexRawFirst<DbPlainDatapage>(
-              knex,
-              `-- sql
-                SELECT variableId
-                FROM datapages
-                WHERE chartId = ?
-            `,
-              [grapher.id]
-          )
-        : undefined
-    if (row) return row.variableId
-    if (!options?.forceDatapage) return undefined
+    const row = await knexRawFirst<DbPlainDatapage>(
+        knex,
+        `-- sql
+            SELECT variableId
+            FROM datapages
+            WHERE chartId = ?
+        `,
+        [grapher.id]
+    )
 
-    return grapher.dimensions?.find((d) => d.property === DimensionProperty.y)
-        ?.variableId
+    return row?.variableId
 }
 
 /**
