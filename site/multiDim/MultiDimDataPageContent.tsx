@@ -1,7 +1,6 @@
 import * as _ from "lodash-es"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { unstable_batchedUpdates } from "react-dom"
-import { useSearchParams } from "react-router-dom-v5-compat"
 import * as Sentry from "@sentry/react"
 import { useIsClient } from "usehooks-ts"
 import {
@@ -20,6 +19,7 @@ import {
     isInIFrame,
     isInSameOriginIFrame,
     isMultiDimDataExplorer,
+    omitUndefinedValues,
 } from "@ourworldindata/utils"
 import {
     ArchiveContext,
@@ -39,7 +39,7 @@ import AboutThisData from "../AboutThisData.js"
 import MetadataSection from "../MetadataSection.js"
 import DownloadSection from "../DownloadSection.js"
 import GrapherImage from "../GrapherImage.js"
-import { useMobxStateToReactState } from "../hooks.js"
+import { useMobxStateToReactState, useSearchParams } from "../hooks.js"
 import { MultiDimSettingsPanel } from "./MultiDimDataPageSettingsPanel.js"
 import { getDatapageDataV2, processRelatedResearch } from "../dataPage.js"
 import DataPageResearchAndWriting from "../DataPageResearchAndWriting.js"
@@ -323,7 +323,10 @@ export function DataPageContent({
                 newGrapherParams.mapSelect = ""
             }
 
-            setSearchParams(newSearchParams, { replace: true })
+            setSearchParams(
+                new URLSearchParams(omitUndefinedValues(newSearchParams)),
+                { replace: true }
+            )
             updateGrapher(grapher, selectedChoices, newGrapherParams)
         },
         [config, setSearchParams, updateGrapher]
@@ -363,7 +366,12 @@ export function DataPageContent({
     useEffect(() => {
         if (grapherChangedParams) {
             setSearchParams(
-                { ...grapherChangedParams, ...settings },
+                new URLSearchParams(
+                    omitUndefinedValues({
+                        ...grapherChangedParams,
+                        ...settings,
+                    })
+                ),
                 { replace: true }
             )
         }
