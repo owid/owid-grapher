@@ -24,6 +24,16 @@
     }
 }
 
+// A box with an indicator switcher has a pane for each indicator and shows
+// the active one
+.indicator-metadata-box__pane {
+    display: contents;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
 .indicator-metadata-box .indicator-metadata-box__expander--has-preview {
     border-top: 1px solid $blue-20;
     margin-top: 16px;
@@ -109,6 +119,16 @@
     gap: 16px;
 }
 
+// The title and what follows it. A control moves under the title whole when
+// both don't fit on a line, so the title is never cut short.
+.indicator-metadata-box__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
 .indicator-metadata-box__title {
     @include h3-bold;
     margin: 0;
@@ -143,6 +163,12 @@
     position: absolute;
     inset: calc(-1 * var(--indicator-metadata-box-padding))
         calc(-1 * var(--indicator-metadata-box-padding)) 0;
+}
+
+// What else in the row can be clicked sits above the hit area
+.indicator-metadata-box__header-control {
+    position: relative;
+    z-index: 1;
 }
 
 // On phones the label is for screen readers only (as .sr-only)
@@ -399,4 +425,68 @@
     li > p {
         margin: 0;
     }
+}
+
+// What differs between the indicators of a stitched pane
+.indicator-metadata-box__indicator-list {
+    margin-top: 16px;
+
+    ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        @include body-3-regular;
+        margin-bottom: 12px;
+        color: $blue-90;
+    }
+
+    a {
+        @include owid-link-90;
+    }
+}
+
+.indicator-metadata-box__indicator-list-heading {
+    @include body-2-regular;
+    margin: 0 0 12px;
+    color: $blue-60;
+    line-height: 21px;
+}
+
+.indicator-metadata-box__indicator-list-title {
+    @include body-3-bold;
+    display: block;
+    line-height: normal;
+}
+
+.indicator-metadata-box__indicator-list-text {
+    display: block;
+    margin-top: 4px;
+}
+
+.indicator-metadata-box__indicator-list-key-data {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    margin-top: 4px;
+}
+
+.indicator-metadata-box__indicator-list-key {
+    color: $blue-50;
+}
+
+.indicator-metadata-box__indicator-list-toggle {
+    @include body-3-bold;
+    // A block, so the list's line height doesn't add to the 12px above it
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-90;
+    line-height: normal;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }

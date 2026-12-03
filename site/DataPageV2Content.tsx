@@ -59,6 +59,7 @@ function DataPageDownloadSection({
 
 export const DataPageV2Content = ({
     datapageData,
+    multiIndicator,
     topicArea,
     grapherConfig,
     isPreviewing = false,
@@ -155,10 +156,12 @@ export const DataPageV2Content = ({
                         </div>
                         <IndicatorMetadataBox
                             datapageData={datapageData}
+                            multiIndicator={multiIndicator}
                             faqEntries={faqEntries}
                             canonicalUrl={canonicalUrl}
                             archiveContext={archiveContext}
                             id={DATAPAGE_ABOUT_THIS_DATA_SECTION_ID}
+                            chartTitle={grapherConfig.title}
                         />
                         <TopicNewsletterCard
                             pageType="chart"

@@ -22,6 +22,7 @@ import {
 import {
     renderDataPageV2,
     renderPreviewDataPageOrGrapherPage,
+    parseDatapageRenderOptions,
 } from "../baker/GrapherBaker.js"
 import { getChartConfigById, getChartConfigBySlug } from "../db/model/Chart.js"
 import { getVariableMetadata } from "../db/model/Variable.js"
@@ -178,15 +179,17 @@ getPlainRouteWithROTransaction(
         const chartId = expectInt(req.params.id)
         const chart = await getChartConfigById(trx, chartId)
         if (chart) {
-            const forceDatapage = req.query.forceDatapage
-                ? req.query.forceDatapage === "true"
-                : chart.forceDatapage
             const previewDataPageOrGrapherPage =
                 await renderPreviewDataPageOrGrapherPage(
                     chart.config,
                     chart.id,
                     trx,
-                    { forceDatapage }
+                    {
+                        ...parseDatapageRenderOptions(req.query),
+                        forceDatapage: req.query.forceDatapage
+                            ? req.query.forceDatapage === "true"
+                            : chart.forceDatapage,
+                    }
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -212,7 +215,8 @@ getPlainRouteWithROTransaction(
                 await renderPreviewDataPageOrGrapherPage(
                     chart.config,
                     chart.id,
-                    trx
+                    trx,
+                    parseDatapageRenderOptions(req.query)
                 )
             res.send(previewDataPageOrGrapherPage)
             return
