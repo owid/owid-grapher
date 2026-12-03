@@ -2,6 +2,7 @@ import * as _ from "lodash-es"
 import { DbPlainUser, UsersTableName, JsonError } from "@ourworldindata/types"
 import { parseIntOrUndefined } from "@ourworldindata/utils"
 import { getUserById, updateUser, insertUser } from "../../db/model/User.js"
+import { getImagesByFilenames } from "../../db/model/Image.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import * as db from "../../db/db.js"
 import { Request } from "../authentication.js"
@@ -68,8 +69,18 @@ export async function updateUserHandler(
 
     user.fullName = req.body.fullName
     user.isActive = req.body.isActive
+    user.photo = req.body.photo?.trim() || null
+    if (
+        user.photo &&
+        (await getImagesByFilenames(trx, [user.photo])).length === 0
+    )
+        throw new JsonError(`No image named ${user.photo}`, 400)
 
-    await updateUser(trx, userId, _.pick(user, ["fullName", "isActive"]))
+    await updateUser(
+        trx,
+        userId,
+        _.pick(user, ["fullName", "isActive", "photo"])
+    )
 
     return { success: true }
 }
