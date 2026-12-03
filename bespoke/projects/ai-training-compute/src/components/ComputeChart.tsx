@@ -31,6 +31,11 @@ import { ComputeTooltip } from "./ComputeTooltip.js"
 const FONT_SIZE = 12
 const SMALL_FONT_SIZE = 11
 const POINT_RADIUS = 2.75
+/** Space between the y axis and the start of the time axis, in px */
+const X_AXIS_INSET = 16
+/** Distance from the plot's bottom edge to the year labels, in px */
+const X_LABEL_GAP_BELOW_TICKS = 8
+const X_LABEL_GAP_BELOW_GRIDLINE = 16
 // Semi-transparent so overlapping dots stay visible
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
@@ -117,14 +122,21 @@ export function ComputeChart({
     const plotLeft = tickLabelWidth + 8
     // The axis title sits on its own line above the plot
     const plotTop = FONT_SIZE + 18
+    const hasZeroLine = yAxis.domain[0] === 0
+    const xLabelGap = hasZeroLine
+        ? X_LABEL_GAP_BELOW_TICKS
+        : X_LABEL_GAP_BELOW_GRIDLINE
+    const plotBottomMargin = xLabelGap + FONT_SIZE + 8
     const plot = new Bounds(
         plotLeft,
         plotTop,
         Math.max(0, width - plotLeft - 10),
-        Math.max(0, height - plotTop - 28)
+        Math.max(0, height - plotTop - plotBottomMargin)
     )
 
-    const xScale = scaleLinear().domain(xDomain).range([plot.left, plot.right])
+    // Inset from the y axis so the first year's label can center on it
+    const xRangeLeft = plot.left + X_AXIS_INSET
+    const xScale = scaleLinear().domain(xDomain).range([xRangeLeft, plot.right])
     const yScale = (
         isLog
             ? scaleLog().domain(yAxis.domain)
@@ -133,7 +145,7 @@ export function ComputeChart({
 
     const [yMin, yMax] = yAxis.domain
     const yTicks = yAxis.ticksFor(plot.height)
-    const yearTicks = getYearTicks(xDomain, plot.width)
+    const yearTicks = getYearTicks(xDomain, plot.right - xRangeLeft)
     const arrows = isLog
         ? layoutThousandfoldArrows({
               tickExponents: yTicks.map((t) => Math.round(Math.log10(t.value))),
@@ -364,45 +376,41 @@ export function ComputeChart({
                 ))}
                 {arrows && <ThousandfoldArrows layout={arrows} />}
 
-                {/* X axis */}
+                {/* X axis: a solid baseline only where the y axis starts at
+                    0, otherwise a gridline */}
                 <line
                     x1={plot.left}
                     x2={plot.right}
                     y1={plot.bottom}
                     y2={plot.bottom}
-                    stroke={GRAY_60}
+                    {...(hasZeroLine
+                        ? { stroke: GRAY_60 }
+                        : { stroke: GRAY_30, strokeDasharray: "3,3" })}
                 />
-                {yearTicks.map((year) => {
-                    const x = xScale(year)
-                    return (
-                        <g key={`x-${year}`}>
+                {yearTicks.map((year) => (
+                    <g key={`x-${year}`}>
+                        {/* Tick marks only hang from a solid baseline */}
+                        {hasZeroLine && (
                             <line
-                                x1={x}
-                                x2={x}
+                                x1={xScale(year)}
+                                x2={xScale(year)}
                                 y1={plot.bottom}
                                 y2={plot.bottom + 4}
                                 stroke={GRAY_60}
                             />
-                            <text
-                                x={x}
-                                y={plot.bottom + 8}
-                                // Clear of the y axis labels at the edges
-                                textAnchor={
-                                    x - plot.left < 16
-                                        ? "start"
-                                        : x > plot.right - 16
-                                          ? "end"
-                                          : "middle"
-                                }
-                                dominantBaseline="hanging"
-                                fontSize={FONT_SIZE}
-                                fill={GRAY_70}
-                            >
-                                {year}
-                            </text>
-                        </g>
-                    )
-                })}
+                        )}
+                        <text
+                            x={xScale(year)}
+                            y={plot.bottom + xLabelGap}
+                            textAnchor="middle"
+                            dominantBaseline="hanging"
+                            fontSize={FONT_SIZE}
+                            fill={GRAY_70}
+                        >
+                            {year}
+                        </text>
+                    </g>
+                ))}
 
                 <g clipPath="url(#compute-chart-plot-clip)">
                     {showUncertainty &&
