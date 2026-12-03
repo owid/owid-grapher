@@ -72,7 +72,7 @@ The analytics system operates through a middleware that runs for every request:
 
 1. **Middleware execution**: The `analyticsMiddleware` function runs before all route handlers via `_middleware.ts`
 2. **Download detection**: For download requests (based on file extensions), the middleware:
-    - Applies sampling based on `CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE`
+    - Applies sampling based on `CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE`, except for `/api/search`, where every request is tracked (unless the rate is `0`, which turns analytics off on previews)
     - Processes the request to capture the response status code
     - Sends analytics data to Google Analytics 4 using `context.waitUntil()` for non-blocking execution
 
@@ -95,7 +95,7 @@ The analytics system requires these environment variables:
 ## Performance considerations
 
 - **Non-blocking**: Analytics requests use `context.waitUntil()` so they don't delay user responses
-- **Sampling**: Only a percentage of requests are tracked (configurable via environment variable)
+- **Sampling**: Only a percentage of requests are tracked (configurable via environment variable), except for `/api/search`. Each event records the rate it was sampled at (`sampling`), so `SUM(1 / sampling)` counts requests across both
 - **Error handling**: Analytics failures are logged but don't affect user experience
 
 # Our dynamic routes
@@ -161,6 +161,153 @@ For detailed API documentation, including all parameters, response schemas, and 
 ## `/api/search/cached-queries`
 
 A caching proxy for empty-query Algolia searches. The site routes Algolia multi-query requests where every query string is empty — the "browse" requests issued by default states like the search landing page or the empty autocomplete panel — to this endpoint (see `site/search/searchClients.ts`), which forwards them to Algolia and caches the response for a day — except for payloads touching the chronological pages index (which backs /latest and sorts by date), cached for only 15 minutes so newly published articles show up quickly. Requests containing a non-empty query are rejected with a 400 and should go to Algolia directly; the client falls back to a direct Algolia request whenever this endpoint fails or rejects.
+
+## Email notifications
+
+The email-notifications system lets readers subscribe to updates selected by
+topic, content type, and frequency. It spans Cloudflare Pages Functions, a
+dedicated D1 database, a scheduled sender, Postmark, and Mailchimp.
+
+### Data ownership and invariants
+
+Each system has a deliberately narrow responsibility:
+
+| System           | Responsibility                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| D1               | Subscription intent, notification preferences, sent-message metadata, Postmark suppression mirror, and webhook receipts |
+| Postmark         | Sending notification email and enforcing broadcast-stream suppressions                                                  |
+| Mailchimp        | The separate OWID Brief subscription                                                                                    |
+| Scheduled sender | Selecting new content and producing daily or weekly notification emails                                                 |
+
+The central modeling rule is that **subscription intent and deliverability are
+different state**: `users.emailNotificationsStatus` records whether the reader
+wants email notifications, while `postmark_suppressions` mirrors Postmark's
+suppression state. An address must be subscribed and unsuppressed to receive a
+scheduled message. A hard bounce suppresses an address without changing the
+reader's intent, and reactivating an address in Postmark restores deliverability
+but doesn't opt the reader back in. Only an explicit resubscription through an OWID form removes a
+suppression, and the reader is marked subscribed only once Postmark accepts the
+removal.
+
+Every address submitted through the subscription form has a D1 `users` row so
+it can use the unified preferences page, even if it's only subscribed to the
+Brief. The Brief's subscription state is never copied to D1; Mailchimp remains
+its source of truth.
+
+### User flows and trust boundaries
+
+The public subscribe form is single opt-in. Because it requires no inbox-ownership token, an existing
+reader's selections may be broadened but not narrowed; narrowing preferences
+requires a short-lived magic link proving current control of the inbox. The
+form gives the same response for new and existing addresses. Each address gets
+a full welcome email once (tracked by `users.welcomeEmailSentAt`). Anyone
+subscribed to the Mailchimp audience, including those moved over by the
+Mailchimp migration, was already welcomed by Mailchimp and doesn't get it. Later
+notifications submissions get a short
+confirmation, which lets the owner notice and undo an unwanted submission (see
+`chooseSubscribeEmail`).
+
+Every subscribe API request requires a `captchaToken`, verified server-side with
+Turnstile (action `subscribe`) before any database or email side effects. Both
+signup forms use the existing `TURNSTILE_SITE_KEY`; the Functions environment
+must have its matching `TURNSTILE_SECRET_KEY`. Local development must use a
+matching Cloudflare test secret for the development test site key. Tokens are
+single-use, so failed submissions refresh the challenge before retrying. An
+optional `website` honeypot silently discards filled submissions with the normal
+success response. It is only a supplementary filter, not proof of humanity.
+
+Permanent tokens in email footers can only unsubscribe or request a
+short-lived preferences link. Requesting a link for an unknown address gives
+the same public response without sending email, so the endpoint can't be used
+to enumerate addresses or send arbitrary mail.
+
+Brief signups follow Mailchimp's rules for the address's existing status (see
+`functions/_common/mailchimp.ts`). The public form never reveals that status.
+
+| Route                                       | Role                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| `/api/email-notifications/subscribe`        | Public entry point for subscribing                                        |
+| `/api/email-notifications/request-link`     | Exchanges a limited permanent token or known email for inbox verification |
+| `/api/email-notifications/preferences`      | Reads and changes preferences after inbox verification                    |
+| `/api/email-notifications/unsubscribe`      | Removes subscription intent without requiring a login                     |
+| `/api/email-notifications/postmark-webhook` | Authenticated provider-to-provider synchronization                        |
+
+### Postmark synchronization
+
+Postmark webhooks project provider state into D1: deliveries update message
+state, and broadcast subscription changes maintain the suppression mirror. Only
+a recipient's own unsubscribe changes their Follow Topics intent. Webhook
+delivery is at least once, so processing is idempotent (see
+`functions/_common/postmarkWebhook.ts`).
+
+Postmark doesn't sign webhooks. Configure HTTP Basic Authentication and enable
+Delivery and Subscription Change for the broadcast message stream.
+
+### Sending
+
+`yarn sendEmailNotifications <daily|weekly>` runs outside Cloudflare. It reads
+eligible subscribers from D1 and newly published content from MySQL, and sends
+one Postmark [bulk](https://postmarkapp.com/developer/api/bulk-email) request
+per group of subscribers who get the same items.
+
+Useful development options:
+
+- `--local` uses the local Wrangler D1 database.
+- `--dry-run` renders messages to `.email-notifications-preview/` without
+  sending them.
+
+### Migrating the Mailchimp RSS newsletters
+
+The "Data Insights" and "Article Updates" newsletters are RSS campaigns in
+Mailchimp. `yarn migrateMailchimpSubscribers` moves their subscribers to email
+notifications in cohorts, most engaged first, so mailbox providers see the
+volume from Postmark's IPs grow gradually. The script's header documents the
+commands; `mailchimp_migration_members` in D1 holds the plan and progress.
+
+- A migrated address gets a daily email on all topics with the content types
+  of its newsletters, starting from the newsletters' last feed check.
+- Each address is subscribed to email notifications first and taken off the
+  Mailchimp newsletters after, so a failure causes a duplicate email rather
+  than a missed one.
+- Addresses without an open in the last year are held back.
+- Run `migrate` right after Mailchimp's daily sends, and move on to the next
+  cohort only when `status` and Google Postmaster Tools look healthy.
+- A newsletter subscriber who sets up email notifications themselves (subscribe
+  form or preferences page) before their cohort runs gets the newsletters their
+  notifications cover turned off in Mailchimp right away: data insights or
+  articles on all topics. Their cohort then migrates only what's left on, or
+  skips them as `left-mailchimp` if nothing is.
+
+### Monitoring
+
+- Webhook processing failures are reported to Sentry.
+- Each send run reports to Sentry if no webhook has arrived since the previous
+  send, which catches webhooks not reaching us at all (e.g. a mismatched
+  secret).
+- Known gap: if a single subscription-change webhook is lost, D1 keeps the
+  reader subscribed while Postmark keeps skipping them, and nothing alerts.
+
+### Configuration and local development
+
+The D1 binding is `EMAIL_NOTIFICATIONS_DB`; migrations live in
+`d1/email-notifications/migrations`. Apply them locally with:
+
+```bash
+npx wrangler d1 migrations apply owid-email-notifications-staging --local
+```
+
+Run the Functions server alongside the site with:
+
+```bash
+yarn startLocalCloudflareFunctions
+```
+
+To inspect outgoing email locally, run `yarn postmarkCatcher` and point
+`POSTMARK_API_BASE_URL` at `http://localhost:8025`. A
+`POSTMARK_SERVER_TOKEN` value is still required because missing production
+configuration must fail loudly.
+
+The OWID Brief integration likewise requires `MAILCHIMP_API_KEY`.
 
 ## `/deleted/:slug`
 
@@ -279,8 +426,6 @@ The thank-you webhook can subscribe donors to a Mailchimp newsletter list. To te
 
 1. Set up the following environment variables in your `.dev.vars`:
     - `MAILCHIMP_API_KEY`: You can find this in 1Password.
-    - `MAILCHIMP_API_SERVER`: The server prefix for our Mailchimp account (e.g., "us1"). You can find this in the URL when you log into Mailchimp (e.g., `https://us1.admin.mailchimp.com`).
-    - `MAILCHIMP_DONOR_LIST_ID`: The ID of the donor newsletter Mailchimp list you want to subscribe donors to. You can find this in 1Password.
 
 2. Run the Stripe client as described in the preceding section.
 
@@ -301,7 +446,7 @@ There is however a [Cloudflare Access rule restricting access to \*.owid.pages.d
 Our grapher pages are (slightly) dynamic!
 They're still driven by a statically rendered page, but to make dynamic thumbnails work, we need to inject the query params into the `<meta property="og:image">` [^1] and `<meta property="twitter:image">` [^2] tags.
 
-So, for example, if a request is coming in for `/grapher/population?tab=chart&time=1999..2023`, then we need to reflect these query params in the tags for social media preview images, too, and would put something like `<meta property="og:image" content="/grapher/population.png?imType=og&tab=chart&time=1999..2023">` so that social media posts will then show the preview for the exact chart configuration.
+So, for example, if a request is coming in for `/grapher/population?tab=chart&time=1999..2023`, then we need to reflect these query params in the tags for social media preview images, too, and would put something like `<meta property="og:image" content="/grapher/population.png?imPreset=og&tab=chart&time=1999..2023">` so that social media posts will then show the preview for the exact chart configuration.
 
 For detailed API documentation, including all parameters, response schemas, and examples, see [chart-api.openapi.yaml](../docs/chart-api.openapi.yaml).
 
@@ -341,65 +486,21 @@ You can find these fonts in the `fonts/` directory here; note however that these
 
 ### Options
 
-All of the below options can be given as query parameters, e.g. `?imType=og&nocache`.
+Image params start with `im`. The route parses them with `parseImageRequest` from `@ourworldindata/grapher` and answers 400 for an invalid or contradictory request. Unrecognised `im*` params are ignored. [chart-api.openapi.yaml](../docs/chart-api.openapi.yaml) documents every param and the combinations that fail.
 
-<table>
-  <tr>
-    <th>Option name</th>
-    <th>Valid values / types</th>
-    <th>Description</th>
-  </tr>
-  <tr>
-    <td><code>nocache</code></td>
-    <td>
-      Assumed to be true whenever present in any way, even just
-      <code>&nocache</code>
-      works.
-    </td>
-    <td>
-      When present, will not read or write from/to the Cloudflare cache, and return a
-      <code>Cache-Control: max-age=0</code> header.
-      <tr>
-        <td><code>imType</code></td>
-        <td>
-          <code>twitter</code> or <code>og</code> (short for
-          <a href="https://ogp.me">Open Graph</a>)
-        </td>
-        <td>
-          If present, will use fitting defaults for the generated image size:
-          <ul>
-            <li><code>twitter</code>: 800x418</li>
-            <li><code>og</code>: 1200x628</li>
-          </ul>
-          All below options will be ignored if <code>imType</code> is set to one of these values.
-        </td>
-      </tr>
-      <tr>
-        <td><code>imWidth</code></td>
-        <td>number</td>
-        <td rowspan="2">
-          The width/height of the png image to be rendered. <br />For technical reasons, the
-          <code>viewbox</code> of the returned svg might be different. <br />
-          If only one these values is provided, the other one is filled in according to a default
-          aspect ratio.<br /><br />
-          If Details on Demand are to be included in the footer (<code>imDetails</code>) then the
-          total height may be higher, because the height only measures the chart frame itself.
-        </td>
-      </tr>
-      <tr>
-        <td><code>imHeight</code></td>
-        <td>number</td>
-      </tr>
-      <tr>
-        <td><code>imDetails</code></td>
-        <td><code>1</code></td>
-        <td>
-          Whether the footer should list definitions of all Details on Demand included in the chart.
-        </td>
-      </tr>
-    </td>
-  </tr>
-</table>
+Each picture combines a variant, a label mode and a size:
+
+| URL                                                                       | Picture                                                                         |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `/grapher/population.png`                                                 | The captioned chart at 850×600                                                  |
+| `/grapher/population.png?imPreset=og`                                     | The captioned chart at 1200×628 for Open Graph, as in the page's `og:image` tag |
+| `/grapher/population.png?imVariant=uncaptioned&imWidth=1200&imHeight=800` | The chart without title, subtitle or footer                                     |
+| `/grapher/population.png?imVariant=simplified`                            | The search thumbnail, laid out at 300×160 and rendered at 1200×640              |
+| `/grapher/population.png?imVariant=simplified&imLabels=values`            | The thumbnail next to a data table, with values and no legend                   |
+| `/grapher/population.png?imVariant=simplified&imLabels=names`             | The thumbnail with names, and no values or legend                               |
+| `/grapher/population.png?imVariant=simplified&imLabels=none`              | The thumbnail with no text at all                                               |
+
+`imType` and `imMinimal` still work as deprecated aliases, so URLs cached by social sites and search engines keep rendering. `nocache` skips the Cloudflare cache, both reading and writing.
 
 In addition, all grapher URL options can be included as query parameters, e.g. `?time=1850..latest&tab=map&region=Asia`.
 

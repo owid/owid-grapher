@@ -25,6 +25,12 @@
     .chart-footer__source a,
     .chart-footer__note a {
         overflow-wrap: anywhere;
+        color: inherit;
+        text-decoration: underline;
+
+        &:hover {
+            text-decoration: none;
+        }
     }
 
     .chart-footer__learn-more {

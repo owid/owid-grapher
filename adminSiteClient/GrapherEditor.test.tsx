@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { runInAction } from "mobx"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { getWindowDetails } from "@ourworldindata/components"
 import {
     ColumnTypeNames,
     DimensionProperty,
@@ -174,9 +175,9 @@ describe("GrapherEditor callbacks", () => {
 
         const newDetails = { new: { id: "new", text: "New" } }
         await mountEditor({ details: { load: async () => newDetails } })
-        await vi.waitFor(() => expect(window.details).toEqual(newDetails))
+        await vi.waitFor(() => expect(getWindowDetails()).toEqual(newDetails))
 
         await act(async () => finishOldDetails())
-        expect(window.details).toEqual(newDetails)
+        expect(getWindowDetails()).toEqual(newDetails)
     })
 })

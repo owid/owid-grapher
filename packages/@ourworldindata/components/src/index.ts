@@ -28,8 +28,10 @@ export {
 } from "./SimpleMarkdownText.js"
 export {
     DOD_TIPPY_PROPS,
+    getWindowDetails,
     initializeDetailsOnDemand,
     renderDodContentHtml,
+    setWindowDetails,
     type InitializeDetailsOnDemandOptions,
 } from "./detailsOnDemand.js"
 export {

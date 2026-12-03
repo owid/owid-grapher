@@ -2,14 +2,14 @@ import * as _ from "lodash-es"
 import { LatestPage } from "../site/LatestPage.js"
 import { buildLatestPagePath } from "../site/latest/latestUtils.js"
 import { SearchPage } from "../site/search/SearchPage.js"
-import { DynamicCollectionPage } from "../site/collections/DynamicCollectionPage.js"
-import { StaticCollectionPage } from "../site/collections/StaticCollectionPage.js"
 import NotFoundPage from "../site/NotFoundPage.js"
 import { DonatePage } from "../site/DonatePage.js"
 import { ExplorerIndexPage } from "../site/ExplorerIndexPage.js"
 import { ExplorerIndexItem } from "../site/ExplorerIndex.js"
 import { getAllPublishedMultiDimDataPages } from "../db/model/MultiDimDataPage.js"
-import { SubscribePage } from "../site/SubscribePage.js"
+import { SubscribePage } from "../site/Newsletter/SubscribePage.js"
+import { OldSubscribePage } from "../site/Newsletter/OldSubscribePage.js"
+import { EmailNotificationsPreferencesPage } from "../site/Newsletter/EmailNotificationsPreferencesPage.js"
 import { ThankYouPage } from "../site/ThankYouPage.js"
 import TombstonePage from "../site/TombstonePage.js"
 import OwidGdocPage from "../site/gdocs/OwidGdocPage.js"
@@ -26,6 +26,8 @@ import {
     EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
     CLOUDFLARE_IMAGES_URL,
+    FEATURE_FLAGS,
+    Features,
 } from "../settings/clientSettings.mjs"
 import { FeedbackPage } from "../site/FeedbackPage.js"
 import {
@@ -81,6 +83,7 @@ import {
 } from "../db/model/Post.js"
 import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
+import { fetchAllChartsBlockResults } from "./allChartsBlockResults.js"
 import {
     getAndLoadGdocBySlug,
     getAndLoadGdocById,
@@ -115,34 +118,6 @@ export const renderSearchPage = async (knex: KnexReadonlyTransaction) => {
     )
 }
 
-export async function renderTopChartsCollectionPage(
-    knex: KnexReadonlyTransaction
-) {
-    const charts: string[] = await knexRaw<{ slug: string }>(
-        knex,
-        `-- sql
-    SELECT SUBSTRING_INDEX(url, '/', -1) AS slug
-    FROM analytics_pageviews
-    WHERE url LIKE "%https://ourworldindata.org/grapher/%"
-    ORDER BY views_14d DESC
-    LIMIT 50
-    `
-    ).then((rows) => rows.map((row: { slug: string }) => row.slug))
-
-    const props = {
-        baseUrl: BAKED_BASE_URL,
-        title: "Top Charts",
-        introduction:
-            "The 50 most viewed charts from the last 14 days on Our World in Data.",
-        charts,
-    }
-    return renderToHtmlPage(<StaticCollectionPage {...props} />)
-}
-
-export function renderDynamicCollectionPage() {
-    return renderToHtmlPage(<DynamicCollectionPage baseUrl={BAKED_BASE_URL} />)
-}
-
 export const renderGdocsPageBySlug = async (
     knex: KnexReadonlyTransaction,
     slug: string,
@@ -155,6 +130,10 @@ export const renderGdocsPageBySlug = async (
     }
 
     await gdoc.loadState(knex)
+
+    if (gdoc instanceof GdocPost) {
+        gdoc.allChartsBlockResults = await fetchAllChartsBlockResults(gdoc)
+    }
 
     const archivedVersions = await getLatestArchivedPostPageVersionsIfEnabled(
         knex,
@@ -372,7 +351,6 @@ ${dataInsights
                     imageMetadata: _.get(post, "imageMetadata", {}),
                     linkedCharts: _.get(post, "linkedCharts", {}),
                     linkedIndicators: _.get(post, "linkedIndicators", {}),
-                    relatedCharts: _.get(post, "relatedCharts", []),
                     latestDataInsights: _.get(post, "latestDataInsights", []),
                     homepageMetadata: _.get(post, "homepageMetadata", {}),
                     latestWorkLinks: _.get(post, "latestWorkLinks", []),
@@ -568,9 +546,17 @@ export const renderExplorerIndexPage = async (
     )
 }
 
-export const renderSubscribePage = async (): Promise<string> => {
+export const renderSubscribePage = (): string => {
+    if (!FEATURE_FLAGS.includes(Features.EmailNotifications)) {
+        return renderToHtmlPage(<OldSubscribePage baseUrl={BAKED_BASE_URL} />)
+    }
     return renderToHtmlPage(<SubscribePage baseUrl={BAKED_BASE_URL} />)
 }
+
+export const renderEmailNotificationsPreferencesPage = (): string =>
+    renderToHtmlPage(
+        <EmailNotificationsPreferencesPage baseUrl={BAKED_BASE_URL} />
+    )
 
 interface ExplorerRenderOpts {
     urlMigrationSpec?: ExplorerPageUrlMigrationSpec

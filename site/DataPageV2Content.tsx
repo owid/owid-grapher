@@ -20,6 +20,7 @@ import { AttachmentsContext } from "./gdocs/AttachmentsContext.js"
 import { DocumentContext } from "./gdocs/DocumentContext.js"
 import { useWindowQueryParams } from "./hooks.js"
 import IndicatorMetadataBox from "./IndicatorMetadataBox.js"
+import TopicNewsletterCard from "./TopicNewsletterCard.js"
 import DataPageResearchAndWriting from "./DataPageResearchAndWriting.js"
 
 declare global {
@@ -59,6 +60,7 @@ function DataPageDownloadSection({
 export const DataPageV2Content = ({
     datapageData,
     multiIndicator,
+    topicArea,
     grapherConfig,
     isPreviewing = false,
     faqEntries,
@@ -113,7 +115,6 @@ export const DataPageV2Content = ({
                 linkedCharts: {},
                 linkedIndicators: {},
                 linkedAuthors: datapageData.linkedAuthors,
-                relatedCharts: [],
                 tags: [],
             }}
         >
@@ -161,6 +162,13 @@ export const DataPageV2Content = ({
                             archiveContext={archiveContext}
                             id={DATAPAGE_ABOUT_THIS_DATA_SECTION_ID}
                             chartTitle={grapherConfig.title}
+                        />
+                        <TopicNewsletterCard
+                            pageType="chart"
+                            topicArea={topicArea}
+                            placement="datapage_metadata"
+                            variant="narrow"
+                            className="topic-newsletter-card--datapage-metadata col-start-11 span-cols-3 col-md-start-2 span-md-cols-12"
                         />
                         {relatedResearch.length > 0 && (
                             <div className="datapage-research-and-writing-v2 col-start-2 span-cols-12">

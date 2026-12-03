@@ -35,8 +35,8 @@ export const defineViteConfigForEntrypoint = (
         // Resolves absolute asset urls like /fonts/*.woff2 at build time; we
         // don't copy the folder to dist (see build.copyPublicDir below).
         publicDir: "public",
+        dev: { sourcemap: { js: true, css: true } },
         css: {
-            devSourcemap: true,
             preprocessorOptions: {
                 scss: scssPreprocessorOptions,
             },

@@ -1,7 +1,6 @@
 import { Url, UrlMigration, performUrlMigrations } from "@ourworldindata/utils"
 
 import { legacyCovidMigrationSpec } from "./LegacyCovidUrlMigration.js"
-import { co2UrlMigration } from "./CO2UrlMigration.js"
 import { energyUrlMigration } from "./EnergyUrlMigration.js"
 import { covidUrlMigration } from "./CovidUrlMigration.js"
 
@@ -23,7 +22,6 @@ export const explorerUrlMigrationsById: Record<
 
 const explorerUrlMigrations: UrlMigration[] = [
     // NOTE: The order of migrations matters!
-    co2UrlMigration,
     energyUrlMigration,
     covidUrlMigration,
 ]
