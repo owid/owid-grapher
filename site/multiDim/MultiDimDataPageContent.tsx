@@ -333,10 +333,13 @@ export function DataPageContent({
         [config, setSearchParams, updateGrapher]
     )
 
-    useMultiDimAnalytics(slug, config, settings)
+    useMultiDimAnalytics(isClient ? slug : null, config, settings)
 
-    // Set state from query params on page load.
+    // Set state from query params on page load. Wait for `isClient` so we run
+    // after hydration once `useSearchParams` has read `window.location.search`
+    // rather than its empty server snapshot.
     useEffect(() => {
+        if (!isClient) return
         const grapher = grapherStateRef.current
         if (!grapher) return
         const queryParams = {
@@ -356,7 +359,7 @@ export function DataPageContent({
         // when we decouple Grapher state from the Grapher components. Adding
         // deps properly to the dep array leads to an infinite loop.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
+    }, [isClient])
 
     // De-mobx grapher.changedParams by transforming it into React state
     const grapherChangedParams = useMobxStateToReactState(
@@ -365,7 +368,7 @@ export function DataPageContent({
     )
 
     useEffect(() => {
-        if (grapherChangedParams) {
+        if (isClient && grapherChangedParams) {
             setSearchParams(
                 new URLSearchParams(
                     omitUndefinedValues({
@@ -376,7 +379,7 @@ export function DataPageContent({
                 { replace: true }
             )
         }
-    }, [grapherChangedParams, settings, setSearchParams])
+    }, [isClient, grapherChangedParams, settings, setSearchParams])
 
     const grapherCurrentTitle = useMobxStateToReactState(
         useCallback(() => grapherStateRef.current?.fullTitle, []),

@@ -17,9 +17,12 @@
  *   are still observed.
  */
 
+import { useEffect } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
+import { hydrateRoot } from "react-dom/client"
 import { renderToString } from "react-dom/server"
+import { useIsClient } from "usehooks-ts"
 import { useSearchParams, useWindowQueryParams } from "./useSearchParams.js"
 
 describe("useSearchParams and useWindowQueryParams", () => {
@@ -189,13 +192,50 @@ describe("useSearchParams and useWindowQueryParams", () => {
         }
     })
 
-    it("renders safely during SSR via getServerSnapshot without a router wrapper", () => {
-        function ServerComponent() {
+    it("renders safely during SSR and hydrates without mismatch before exposing client query params", () => {
+        const observedOnClient: string[] = []
+        function HydratedComponent() {
             const [searchParams] = useSearchParams()
             const queryStr = useWindowQueryParams()
+            const isClient = useIsClient()
+
+            useEffect(() => {
+                if (isClient) {
+                    observedOnClient.push(searchParams.toString())
+                }
+            }, [isClient, searchParams])
+
             return <div>{`${searchParams.toString()}|${queryStr}`}</div>
         }
 
-        expect(renderToString(<ServerComponent />)).toBe("<div>|</div>")
+        const serverHtml = renderToString(<HydratedComponent />)
+        expect(serverHtml).toBe("<div>|</div>")
+
+        window.history.replaceState(
+            null,
+            "",
+            "/grapher/co2?metric=per-capita&country=FRA"
+        )
+        const container = document.createElement("div")
+        container.innerHTML = serverHtml
+        document.body.appendChild(container)
+        const consoleErrorSpy = vi.spyOn(console, "error")
+
+        let root: ReturnType<typeof hydrateRoot> | undefined
+        try {
+            act(() => {
+                root = hydrateRoot(container, <HydratedComponent />)
+            })
+            expect(consoleErrorSpy).not.toHaveBeenCalled()
+            expect(container.innerHTML).toBe(
+                "<div>metric=per-capita&amp;country=FRA|?metric=per-capita&amp;country=FRA</div>"
+            )
+            expect(observedOnClient).toEqual(["metric=per-capita&country=FRA"])
+        } finally {
+            act(() => {
+                root?.unmount()
+            })
+            container.remove()
+        }
     })
 })
