@@ -87,6 +87,11 @@ const Y_HEADROOM = 32
 const RANGE_OVERFLOW_DASHES = "6 3 5 3 3.5 2.5 2 2 1"
 /** How far a cut-off range stays solid past the top gridline, before its dashes */
 const RANGE_SOLID_OVERHANG = 4
+/**
+ * Opacity of the layer of other ranges while a dot is active. The layer fades
+ * as a whole: stacked ranges fade as much as single ones
+ */
+const HOVER_MUTED_RANGES_OPACITY = 0.5
 /** Space between a range and the label at its end */
 const RANGE_END_LABEL_GAP = 4
 /** White outline around the label at a range's end, in px */
@@ -676,39 +681,41 @@ export function ComputeChart({
                         </text>
                     </g>
                 ))}
-                <g clipPath="url(#compute-chart-range-clip)">
+                <g opacity={activeHover ? HOVER_MUTED_RANGES_OPACITY : 1}>
+                    <g clipPath="url(#compute-chart-range-clip)">
+                        {showUncertainty &&
+                            sortedModels.map((model) => {
+                                // The active range is drawn in full instead
+                                if (activeHover?.model === model) return null
+                                const rangeProps = getRangeProps(model)
+                                if (!rangeProps) return null
+                                return (
+                                    <rect
+                                        key={`range-${model.model}-${model.date.getTime()}`}
+                                        {...rangeProps}
+                                        fillOpacity={getRangeShare(model)}
+                                    />
+                                )
+                            })}
+                    </g>
                     {showUncertainty &&
                         sortedModels.map((model) => {
+                            const overflow = getRangeOverflow(model)
                             // The active range is drawn in full instead
-                            if (activeHover?.model === model) return null
-                            const rangeProps = getRangeProps(model)
-                            if (!rangeProps) return null
+                            if (!overflow || activeHover?.model === model)
+                                return null
                             return (
-                                <rect
-                                    key={`range-${model.model}-${model.date.getTime()}`}
-                                    {...rangeProps}
-                                    fillOpacity={getRangeShare(model)}
+                                <line
+                                    key={`range-overflow-${model.model}-${model.date.getTime()}`}
+                                    {...overflow}
+                                    strokeOpacity={
+                                        overflow.strokeOpacity *
+                                        getRangeShare(model)
+                                    }
                                 />
                             )
                         })}
                 </g>
-                {showUncertainty &&
-                    sortedModels.map((model) => {
-                        const overflow = getRangeOverflow(model)
-                        // The active range is drawn in full instead
-                        if (!overflow || activeHover?.model === model)
-                            return null
-                        return (
-                            <line
-                                key={`range-overflow-${model.model}-${model.date.getTime()}`}
-                                {...overflow}
-                                strokeOpacity={
-                                    overflow.strokeOpacity *
-                                    getRangeShare(model)
-                                }
-                            />
-                        )
-                    })}
                 <g clipPath="url(#compute-chart-plot-clip)">
                     {sortedModels.map((model) => (
                         <circle
