@@ -1,0 +1,339 @@
+.ai-training-compute-box {
+    height: 760px;
+
+    @include sm-only {
+        height: 640px;
+    }
+}
+
+.ai-training-compute__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin: -6px 0 2px;
+}
+
+.color-by-dropdown {
+    display: inline-block;
+}
+
+.grapher-dropdown.color-by-dropdown__select {
+    display: inline-grid;
+
+    .control {
+        gap: 2px;
+        padding: 4px 0;
+        border: none;
+        background: none;
+
+        &:hover {
+            background: none;
+        }
+
+        &[data-pressed] {
+            border-color: transparent;
+        }
+
+        &::after {
+            margin-left: 0;
+        }
+
+        // The browser's :focus-visible also matches when the menu hands focus
+        // back after a click; react-aria's flag is set for keyboard use only
+        &:focus-visible {
+            outline: none;
+        }
+
+        &[data-focus-visible] {
+            outline: 2px solid $controls-color;
+            outline-offset: 2px;
+            border-radius: 2px;
+        }
+    }
+
+    .select-value {
+        width: auto;
+    }
+}
+
+.grapher-dropdown-menu.color-by-dropdown__menu {
+    $checkmark: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='9' fill='none' viewBox='0 0 12 9'%3E%3Cpath fill='%234e4e4e' d='M11.016.984a.723.723 0 0 1 0 1.055l-6 6a.723.723 0 0 1-1.055 0l-3-3a.723.723 0 0 1 0-1.055.723.723 0 0 1 1.055 0l2.46 2.461L9.962.985a.723.723 0 0 1 1.055 0'/%3E%3C/svg%3E";
+
+    width: max-content;
+    margin-top: 0;
+    padding: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    background: $beige;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+
+    .option {
+        padding: 6px 28px 6px 10px;
+        border-radius: 3px;
+
+        &[data-hovered],
+        &[data-focused] {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        &[data-pressed] {
+            color: $gray-90;
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        &[data-selected] {
+            color: $gray-90;
+            background: none;
+
+            &[data-hovered],
+            &[data-focused],
+            &:hover {
+                background: rgba(0, 0, 0, 0.05);
+            }
+
+            &::after {
+                right: 10px;
+                background-image: url($checkmark);
+            }
+        }
+    }
+}
+
+.y-scale-switch {
+    margin-left: auto;
+}
+
+.ai-training-compute__controls--y-scale-only {
+    margin-bottom: 10px;
+}
+
+.ai-training-compute__controls--y-scale-only .y-scale-switch {
+    margin-left: 0;
+}
+
+.ai-training-compute__chart-area {
+    position: relative;
+    height: 600px;
+
+    @include sm-only {
+        height: 480px;
+    }
+}
+
+.ai-training-compute__chart-area--aspect-ratio {
+    height: auto;
+    min-height: 360px;
+    // Without it, aspect-ratio turns min-height into a min-width
+    max-width: 100%;
+}
+
+// Not height: 100%, which Safari resolves against the aspect-ratio height and
+// not against the min-height
+.ai-training-compute__chart-area > .responsive-container {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+.ai-training-compute__inline-y-scale {
+    position: absolute;
+    top: 7px;
+    right: 0;
+    z-index: 1;
+    transform: translateY(-50%);
+}
+
+.compute-chart {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.compute-chart > svg {
+    overflow: visible;
+}
+
+.compute-chart .tooltip-container > .Tooltip {
+    z-index: 2;
+}
+
+.frame.ai-training-compute .Tooltip .frontmatter .title .annotation {
+    display: block;
+    font-size: 14px;
+    color: #000;
+}
+
+.frame.ai-training-compute .Tooltip .content > .compute-tooltip__description {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid $gray-30;
+    font-size: 12px;
+    line-height: 15px;
+    color: $gray-80;
+}
+
+.frame.ai-training-compute .Tooltip .content .variable .detail {
+    color: $gray-70;
+}
+
+.compute-tooltip__date {
+    display: block;
+    font-size: 12px;
+    line-height: 15.75px;
+    padding-top: 1px;
+    color: #000;
+}
+
+.compute-tooltip__scientific {
+    font-size: 0.8em;
+    font-weight: normal;
+    color: $gray-70;
+}
+
+.frame.ai-training-compute
+    .tooltip-container.fixed-bottom
+    > #ai-training-compute-tooltip
+    .content-and-endmatter {
+    max-height: none;
+}
+
+.frame.ai-training-compute .Tooltip .content > .compute-tooltip__range-note {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid $gray-30;
+    position: relative;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 15px;
+    color: $gray-80;
+
+    .compute-tooltip__info-icon {
+        position: absolute;
+        top: 10px;
+        left: 0;
+        margin: 0;
+    }
+}
+
+.frame.ai-training-compute .compute-tooltip__info-icon {
+    font-size: 11px;
+    margin-left: 2px;
+    vertical-align: text-top;
+    color: $gray-60;
+}
+
+.frame.ai-training-compute {
+    background: $beige;
+
+    .time-slider__edge-button {
+        padding: 0 4px;
+        background: none;
+        color: $gray-70;
+
+        &:hover,
+        &:active {
+            background: none;
+            color: $gray-90;
+        }
+    }
+
+    .time-slider__knob {
+        border-color: $beige;
+    }
+
+    .time-slider__span {
+        background-color: $gray-60;
+    }
+
+    .dual-labeled-switch__label {
+        color: $gray-70;
+    }
+
+    .dual-labeled-switch__label--active {
+        color: $gray-90;
+    }
+
+    .dual-labeled-switch__track {
+        background: rgba(0, 0, 0, 0.07);
+    }
+
+    .dual-labeled-switch__knob {
+        background: $gray-70;
+    }
+
+    .dual-labeled-switch:hover .dual-labeled-switch__knob {
+        background: $blue-50;
+    }
+}
+
+.color-key-phrase {
+    font-weight: 700;
+}
+
+.color-key-phrase--button {
+    transition: opacity 150ms;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.color-key-phrase--faded {
+    opacity: 0.45;
+}
+
+.color-key-highlight {
+    font-weight: 700;
+}
+
+.compute-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    margin: 4px 0 12px;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    color: $dark-text;
+}
+
+.compute-legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.compute-legend__item--faded {
+    opacity: 0.4;
+}
+
+.compute-legend__swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.compute-timeline {
+    margin: 4px 0 -4px;
+}
