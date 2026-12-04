@@ -235,7 +235,7 @@ describe(TagGraph, () => {
     })
 
     describe("getBestBreadcrumbTags", () => {
-        it("selects the longest topic path even when a shorter path sorts earlier or has higher weight", () => {
+        it("uses a tag's first path in priority order, even when a later path has more topics", () => {
             const { graph, id } = buildGraph(`
                 A Poverty Area (200)
                     Women's Employment (200) [topic]
@@ -246,22 +246,28 @@ describe(TagGraph, () => {
 
             expect(
                 names(graph.getBestBreadcrumbTags([id("Women's Employment")]))
-            ).toEqual(["Women's Rights", "Women's Employment"])
+            ).toEqual(["Women's Employment"])
         })
 
-        it("breaks equal-length topic path ties by descending weight then name", () => {
+        it("across tags, prefers the path with the most topics, then the lowest leaf tag ID, regardless of input order", () => {
             const { graph, id } = buildGraph(`
+                Health
+                    Vaccination [topic]
+                    Diseases
+                        Cancer [topic]
                 Energy and Environment
-                    Climate & Air (100)
-                        CO2 Emissions [topic]
-                            Nuclear Energy [topic]
-                    Energy (110) [topic]
-                        Nuclear Energy
+                    Energy [topic]
+                        Nuclear Energy [topic]
             `)
+            const best = (...tagNames: string[]): string[] =>
+                names(graph.getBestBreadcrumbTags(tagNames.map(id)))
 
-            expect(
-                names(graph.getBestBreadcrumbTags([id("Nuclear Energy")]))
-            ).toEqual(["Energy", "Nuclear Energy"])
+            expect(best("Cancer", "Nuclear Energy")).toEqual([
+                "Energy",
+                "Nuclear Energy",
+            ])
+            expect(best("Cancer", "Vaccination")).toEqual(["Vaccination"])
+            expect(best("Vaccination", "Cancer")).toEqual(["Vaccination"])
         })
 
         it("excludes non-topic tags even if they carry a slug", () => {
@@ -276,6 +282,28 @@ describe(TagGraph, () => {
             ).toEqual(["Published Child"])
             expect(graph.getBestBreadcrumbTags([id("Health")])).toEqual([])
             expect(graph.getBestBreadcrumbTags([999])).toEqual([])
+        })
+    })
+
+    describe("getTopicAreaNameForTagNames", () => {
+        it("returns the area of the best path, even when the area is not a topic", () => {
+            const { graph } = buildGraph(`
+                Health
+                    Cancer [topic]
+                Energy and Environment
+                    Energy [topic]
+                        Nuclear Energy [topic]
+                ~ Orphan
+            `)
+            const area = (...tagNames: string[]): string | undefined =>
+                graph.getTopicAreaNameForTagNames(tagNames)
+
+            expect(area("Cancer")).toBe("Health")
+            expect(area("Cancer", "Nuclear Energy")).toBe(
+                "Energy and Environment"
+            )
+            expect(area("Health")).toBe("Health")
+            expect(area("Orphan", "Unknown")).toBeUndefined()
         })
     })
 

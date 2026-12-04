@@ -352,24 +352,46 @@ export class TagGraph {
     }
 
     /**
-     * Evaluates every root-to-tag path for all provided tag IDs, filters each
-     * path to published topic tags (`isTopic`), and selects the longest topic
-     * path. Length ties break deterministically in input order, then graph
-     * priority order (`weight DESC, name ASC`).
+     * Selects one root-to-tag path for a set of tags. Considers only the first
+     * path of each tag (in graph priority order), prefers the one with the most
+     * published topics, and breaks ties by the lowest leaf tag ID so input order
+     * cannot change the result. Breadcrumbs and a page's topic area both derive
+     * from this path.
      */
-    getBestBreadcrumbTags(tagIds: readonly number[]): TagGraphTag[] {
+    getBestPath(tagIds: readonly number[]): TagGraphTag[] {
         let bestPath: TagGraphTag[] = []
+        let bestTopicCount = -1
 
         for (const tagId of tagIds) {
-            for (const path of this.getPathsToTag(tagId)) {
-                const topicPath = path.filter((tag) => tag.isTopic)
-                if (topicPath.length > bestPath.length) {
-                    bestPath = topicPath
-                }
+            const path = this.getPathsToTag(tagId)[0]
+            if (!path) continue
+            const topicCount = path.filter((tag) => tag.isTopic).length
+            if (
+                topicCount > bestTopicCount ||
+                (topicCount === bestTopicCount && tagId < bestPath.at(-1)!.id)
+            ) {
+                bestPath = path
+                bestTopicCount = topicCount
             }
         }
 
         return bestPath
+    }
+
+    /** The published topics on the best path, which are the clickable breadcrumbs. */
+    getBestBreadcrumbTags(tagIds: readonly number[]): TagGraphTag[] {
+        return this.getBestPath(tagIds).filter((tag) => tag.isTopic)
+    }
+
+    /** The top-level area of the best path; undefined if no tag is in the graph. */
+    getTopicAreaNameForTagNames(
+        tagNames: readonly string[]
+    ): string | undefined {
+        const tagIds = tagNames.flatMap((name) => {
+            const tag = this.tagsByName.get(name)
+            return tag ? [tag.id] : []
+        })
+        return this.getBestPath(tagIds)[0]?.name
     }
 
     /**
