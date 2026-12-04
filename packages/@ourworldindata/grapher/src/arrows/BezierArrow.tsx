@@ -6,13 +6,6 @@ import { GRAY_100 } from "../color/ColorConstants.js"
 
 export type HeadAnchor = "start" | "end" | "both"
 
-/**
- * Which way an arrowhead points: along the curve's tangent at its tip, or
- * along the chord from one head length back on the curve to the tip, which
- * sits straighter on a tightly curved arrow
- */
-export type HeadDirection = "tangent" | "chord"
-
 export interface BezierArrowProps {
     /** Start coordinates */
     start: Point
@@ -33,7 +26,6 @@ export interface BezierArrowProps {
     headLength?: number
     headAngle?: number
     headStyle?: "solid" | "line"
-    headDirection?: HeadDirection
 
     className?: string
     width?: number
@@ -54,7 +46,6 @@ export function BezierArrow({
     headLength,
     headAngle = 45,
     headStyle = "line",
-    headDirection = "tangent",
     lineCaps = "round",
     className,
     width = 1,
@@ -84,17 +75,9 @@ export function BezierArrow({
         endHandle: endControlPoint,
         end,
     }
-    const headAim = (tip: "start" | "end"): Point => {
-        const [point, controlPoint, otherEnd] =
-            tip === "start"
-                ? [start, startControlPoint, end]
-                : [end, endControlPoint, start]
-        if (headDirection === "chord") {
-            const pointBehind = pointAlongCurve(curve, tip, headOptions.length)
-            if (!equals(pointBehind, point)) return pointBehind
-        }
-        return resolveHandle(point, controlPoint, otherEnd)
-    }
+    /** The point one head length back along the curve from the tip */
+    const headAim = (tip: "start" | "end"): Point =>
+        pointAlongCurve(curve, tip, headOptions.length)
 
     const startHeadPath =
         headAnchor === "start" || headAnchor === "both"
@@ -168,21 +151,13 @@ function pointAlongCurve(
     return previous
 }
 
-function resolveHandle(
-    point: Point,
-    controlPoint: Point,
-    fallback: Point
-): Point {
-    return equals(point, controlPoint) ? fallback : controlPoint
-}
-
 function arrowHead(
     point: Point,
-    handle: Point,
+    aim: Point,
     { length = 4, theta = 45, closed = false } = {}
 ): string {
-    let xLen = handle.x - point.x
-    let yLen = handle.y - point.y
+    let xLen = aim.x - point.x
+    let yLen = aim.y - point.y
 
     let distance = Math.sqrt(Math.pow(xLen, 2) + Math.pow(yLen, 2))
     if (distance === 0) {
@@ -245,8 +220,6 @@ const addOffset = (p: Point, o: Point): Point => ({
     x: p.x + o.x,
     y: p.y + o.y,
 })
-
-const equals = (p1: Point, p2: Point): boolean => p1.x === p2.x && p1.y === p2.y
 
 const dist = (p1: Point, p2: Point): number =>
     Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2))

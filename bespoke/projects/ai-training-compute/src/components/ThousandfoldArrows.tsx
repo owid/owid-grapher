@@ -48,7 +48,6 @@ export function ThousandfoldArrows({
                                 color={GRAY_70}
                                 width={1}
                                 headLength={ARROW_HEAD_LENGTH}
-                                headDirection="chord"
                             />
                             <text
                                 x={textCenterX}
