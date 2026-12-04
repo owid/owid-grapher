@@ -15,6 +15,7 @@ import {
     OwidTableSlugs,
     OwidVariableRoundingMode,
     type CoreColumnDef,
+    type OwidColumnDef,
     type GrapherValuesJson,
 } from "@ourworldindata/types"
 import { getRandomNumberGenerator } from "@ourworldindata/utils"
@@ -425,7 +426,7 @@ describe(formatValueForQuoting, () => {
  * indicator is configured with no decimals, and the first one's legend name
  * ("Territorial emissions") differs from its title.
  */
-function makeEmissionsChart(overrides: Partial<CoreColumnDef> = {}) {
+function makeEmissionsChart(overrides: Partial<OwidColumnDef> = {}) {
     const common = {
         type: ColumnTypeNames.Numeric,
         unit: "tonnes per person",
