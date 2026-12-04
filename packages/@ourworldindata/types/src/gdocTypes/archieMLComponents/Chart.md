@@ -37,7 +37,9 @@ url: https://ourworldindata.org/grapher/unemployment-rate
 - `size`: How wide the chart sits. `wide` (what you get when it is
   omitted) is a little wider than the body text, `narrow` matches the text
   column, `widest` spans the full page. On phones every size fills the
-  screen width.
+  screen width. An explorer with its drop-downs showing always spans the
+  full page, whatever `size` says; an MDIM does not, so give an MDIM that
+  keeps its drop-downs `size: widest` to lay it out the same way.
 - `height`: Forces the chart frame's height, as a CSS length like `600px`.
   Omitted, the frame keeps Grapher's own aspect ratio — only set it when a
   chart needs unusual vertical room.
