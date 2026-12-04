@@ -79,25 +79,25 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     @computed private get widthWithButtonLabels(): number {
         const {
             buttonCount,
-            hasScreenshotButton,
             hasDownloadButton,
-            hasDonateButton,
+            hasScreenshotButton,
             hasShareButton,
             hasFullScreenButton,
+            hasDonateButton,
             hasExploreTheDataButton,
-            screenshotButtonWithLabelWidth,
             downloadButtonWithLabelWidth,
-            donateButtonWithLabelWidth,
+            screenshotButtonWithLabelWidth,
             shareButtonWithLabelWidth,
+            donateButtonWithLabelWidth,
             exploreTheDataButtonWithLabelWidth,
         } = this
 
         let width = 0
-        if (hasScreenshotButton) {
-            width += screenshotButtonWithLabelWidth
-        }
         if (hasDownloadButton) {
             width += downloadButtonWithLabelWidth
+        }
+        if (hasScreenshotButton) {
+            width += screenshotButtonWithLabelWidth
         }
         if (hasShareButton) {
             width += shareButtonWithLabelWidth
@@ -301,8 +301,8 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
 
     @computed private get buttonCount(): number {
         let count = 0
-        if (this.hasScreenshotButton) count += 1
         if (this.hasDownloadButton) count += 1
+        if (this.hasScreenshotButton) count += 1
         if (this.hasShareButton) count += 1
         if (this.hasFullScreenButton) count += 1
         if (this.hasDonateButton) count += 1
@@ -337,20 +337,6 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                 style={{ height: this.height, width: this.width }}
             >
                 <ul>
-                    {this.hasScreenshotButton && (
-                        <li style={{ width: this.screenshotButtonWidth }}>
-                            <ActionButton
-                                label="Screenshot"
-                                dataTrackNote="chart_click_screenshot"
-                                showLabel={this.showButtonLabels}
-                                icon={faCamera}
-                                onClick={action((e): void => {
-                                    this.openScreenshotModal()
-                                    e.stopPropagation()
-                                })}
-                            />
-                        </li>
-                    )}
                     {this.hasDownloadButton && (
                         <li style={{ width: this.downloadButtonWidth }}>
                             <ActionButton
@@ -360,6 +346,20 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                 icon={faDownload}
                                 onClick={action((e): void => {
                                     this.openDownloadModal()
+                                    e.stopPropagation()
+                                })}
+                            />
+                        </li>
+                    )}
+                    {this.hasScreenshotButton && (
+                        <li style={{ width: this.screenshotButtonWidth }}>
+                            <ActionButton
+                                label="Screenshot"
+                                dataTrackNote="chart_click_screenshot"
+                                showLabel={this.showButtonLabels}
+                                icon={faCamera}
+                                onClick={action((e): void => {
+                                    this.openScreenshotModal()
                                     e.stopPropagation()
                                 })}
                             />
