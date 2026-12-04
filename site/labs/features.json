@@ -1,4 +1,10 @@
 {
-    "master": "",
-    "features": []
+    "master": "3b5a508290",
+    "features": [
+        {
+            "number": 7480,
+            "title": "Viewfinder — set up a chart's view by describing it",
+            "author": "Marigold"
+        }
+    ]
 }
