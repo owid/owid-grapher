@@ -221,7 +221,11 @@ export function ComputeChart({
         ...scales,
         yTop,
         isLog,
-        activeModel: activeHover?.model,
+        activeModels: new Set(
+            [activeHover?.model, activeSelection?.model].filter(
+                (model) => model !== undefined
+            )
+        ),
         labeledDots,
     })
 
@@ -282,6 +286,16 @@ export function ComputeChart({
                     marks={marks}
                 />
                 <ModelLabels labels={labels} />
+                {activeSelection &&
+                    activeSelection.model !== activeHover?.model && (
+                        <ActiveModel
+                            model={activeSelection.model}
+                            marks={marks}
+                            rangeEnds={[]}
+                            showRange={showUncertainty}
+                            isLeft={isSmallScreen}
+                        />
+                    )}
                 {activeHover && (
                     <ActiveModel
                         model={activeHover.model}

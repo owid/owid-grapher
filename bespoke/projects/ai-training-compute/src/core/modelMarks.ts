@@ -92,16 +92,17 @@ export function makeModelMarks({
     yTop,
     colorBy,
     isLog,
-    activeModel,
+    activeModels,
     labeledDots,
 }: Scales & {
     /** Where the y axis's top value sits, below any headroom */
     yTop: number
     isLog: boolean
-    activeModel?: AiModel
+    /** The hovered and the selected model, drawn in full on top of the others */
+    activeModels: ReadonlySet<AiModel>
     labeledDots: ReadonlySet<AiModel>
 }): ModelMarks {
-    const isActive = (model: AiModel): boolean => activeModel === model
+    const isActive = (model: AiModel): boolean => activeModels.has(model)
 
     const getRangeGradient = (model: AiModel): RangeGradient => ({
         color: getColor(colorBy, model),
