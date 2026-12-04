@@ -2,6 +2,7 @@ import { MultiDimDimensionChoices } from "@ourworldindata/types"
 import {
     extractMultiDimChoicesFromSearchParams,
     MultiDimDataPageConfig,
+    omitNotApplicableDimensions,
     queryParamsToStr,
 } from "@ourworldindata/utils"
 
@@ -113,7 +114,9 @@ export function formatRedirectTargetPath(
     dimensions: MultiDimDimensionChoices | null
 ): string {
     const basePath = `${GRAPHER_PREFIX}${slug}`
-    return dimensions ? `${basePath}${queryParamsToStr(dimensions)}` : basePath
+    return dimensions
+        ? `${basePath}${queryParamsToStr(omitNotApplicableDimensions(dimensions))}`
+        : basePath
 }
 
 /** Formats source query params for display (a `null` value denotes a wildcard). */

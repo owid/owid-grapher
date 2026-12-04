@@ -27,9 +27,8 @@ import { Choice, DimensionEnriched } from "@ourworldindata/types"
 import { FuzzySearch } from "@ourworldindata/utils"
 import { TOUCH_DEVICE_MEDIA_QUERY } from "../SiteConstants.js"
 import DimensionLabel from "./DimensionLabel.js"
-import DisabledReasonTooltip, {
-    DISABLED_CONTROL_REASON,
-} from "./DisabledReasonTooltip.js"
+import DisabledReasonTooltip from "./DisabledReasonTooltip.js"
+import { getDisabledControlReason } from "./multiDimSettings.js"
 
 function DimensionItem({ choice }: { choice: Choice }) {
     return (
@@ -76,7 +75,8 @@ export default function DimensionDropdown({
 }: {
     className?: string
     dimension: DimensionEnriched
-    value: string
+    // `null` when the dimension doesn't apply to the current view
+    value: string | null
     onChange: (value: string) => void
     readOnly?: boolean
     showSearch?: boolean
@@ -161,7 +161,8 @@ export default function DimensionDropdown({
         </ListBox>
     )
 
-    const isDisabled = dimension.choices.length === 1
+    const isNotApplicable = value === null
+    const isDisabled = isNotApplicable || dimension.choices.length <= 1
 
     return (
         <Select
@@ -188,18 +189,32 @@ export default function DimensionDropdown({
         >
             <DimensionLabel dimension={dimension} isDisabled={isDisabled} />
             <DisabledReasonTooltip
-                reason={isDisabled ? DISABLED_CONTROL_REASON : undefined}
+                reason={getDisabledControlReason({
+                    dimension,
+                    isNotApplicable,
+                    isDisabled,
+                })}
             >
                 <span className="md-settings__dropdown-toggle-wrapper">
                     <Button
                         className="md-settings__dropdown-toggle"
                         data-track-note="multi-dim-choice-dropdown"
                     >
-                        <span className="md-settings__dropdown-current-choice">
-                            {dimension.choicesBySlug[value].name}
+                        <span
+                            className={cx(
+                                "md-settings__dropdown-current-choice",
+                                {
+                                    "md-settings__dropdown-current-choice--not-applicable":
+                                        isNotApplicable,
+                                }
+                            )}
+                        >
+                            {isNotApplicable
+                                ? "Not applicable"
+                                : dimension.choicesBySlug[value]?.name}
                         </span>
                         <div className="md-settings__dropdown-caret">
-                            {/* The div is neccesary to keep the icon `display: inline`,
+                            {/* The div is necessary to keep the icon `display: inline`,
             so it aligns with the text correctly. */}
                             <FontAwesomeIcon icon={faCaretDown} />
                         </div>
