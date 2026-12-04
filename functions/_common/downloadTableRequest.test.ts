@@ -144,17 +144,75 @@ describe("CSV download without csvType", () => {
         })
     })
 
-    it("resolves latest against the requested entities' data", () => {
-        // Iceland's data ends in 2006, the other countries' in 2009
-        const grapherState = makeChart("?country=~ISL&time=latest")
-        grapherState.inputTable = grapherState.inputTable.rowFilter(
-            (row) => !(row.entityName === "Iceland" && Number(row.year) > 2006),
-            "Drop Iceland's recent years"
-        )
-        const csv = download(grapherState, "?country=~ISL&time=latest")
-        expect(csv.trim().split("\n").slice(1)).toEqual([
-            expect.stringMatching(/^Iceland,ISL,2006,/),
-        ])
+    describe("with data ending and starting in different years", () => {
+        // Iceland's data ends in 2006 and Germany's starts in 2003; the other
+        // entities cover 2000–2009
+        const unevenChart = (queryStr: string): GrapherState => {
+            const grapherState = makeChart(queryStr)
+            grapherState.inputTable = grapherState.inputTable.rowFilter(
+                (row) =>
+                    !(
+                        row.entityName === "Iceland" && Number(row.year) > 2006
+                    ) &&
+                    !(row.entityName === "Germany" && Number(row.year) < 2003),
+                "Drop Iceland's recent and Germany's early years"
+            )
+            return grapherState
+        }
+        /** Each data row's entity and year */
+        const entityYears = (queryStr: string): string[] =>
+            csvRows(download(unevenChart(queryStr), queryStr)).map(
+                ([entity, , year]) => `${entity} ${year}`
+            )
+
+        it("gives each requested country its own latest row", () => {
+            // Asking for "the most recent year with data for each"
+            expect(entityYears("?country=~ISL~FRA&time=latest")).toEqual([
+                "France 2009",
+                "Iceland 2006",
+            ])
+            expect(entityYears("?country=~ISL&time=latest")).toEqual([
+                "Iceland 2006",
+            ])
+        })
+
+        it("gives each requested country its own earliest row", () => {
+            expect(entityYears("?country=~DEU~FRA&time=earliest")).toEqual([
+                "France 2000",
+                "Germany 2003",
+            ])
+        })
+
+        it("gives every entity its own latest row without country", () => {
+            expect(entityYears("?time=latest")).toEqual([
+                "England and Wales 2009",
+                "France 2009",
+                "Germany 2009",
+                "Iceland 2006",
+                "Peru 2009",
+                "United States 2009",
+            ])
+        })
+
+        it("resolves an open range end per country", () => {
+            expect(entityYears("?country=~ISL~FRA&time=2006..latest")).toEqual([
+                "France 2006",
+                "France 2007",
+                "France 2008",
+                "France 2009",
+                "Iceland 2006",
+            ])
+            expect(
+                entityYears("?country=~DEU~FRA&time=earliest..2001")
+            ).toEqual(["France 2000", "France 2001"])
+        })
+
+        it("snaps a single year among the requested countries together", () => {
+            // 2008 exists for France, so Iceland has no row
+            expect(entityYears("?country=~ISL~FRA&time=2008")).toEqual([
+                "France 2008",
+            ])
+        })
     })
 
     describe("with data for every fourth year", () => {

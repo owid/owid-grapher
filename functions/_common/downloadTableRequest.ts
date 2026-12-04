@@ -7,7 +7,7 @@ import {
     parseGrapherQueryParams,
 } from "@ourworldindata/grapher"
 import { OwidTable } from "@ourworldindata/core-table"
-import { EntityName, Time } from "@ourworldindata/types"
+import { EntityName, Time, TimeBound } from "@ourworldindata/types"
 import {
     findClosestTime,
     getTimeDomainFromQueryString,
@@ -29,7 +29,9 @@ import { getGrapherFilters } from "./urlTools.js"
  *   params given in the URL. A dimension the URL doesn't restrict stays
  *   complete. This is what a download without `csvType` returns when the URL
  *   has a `country` or `time` param, since that's how scripts and agents
- *   naturally ask for a subset.
+ *   naturally ask for a subset. An infinite time bound stands for `earliest`
+ *   or `latest`, which apply per entity: `time=latest` gives each entity's
+ *   most recent row.
  */
 export type DownloadRows =
     | { type: "full" }
@@ -37,7 +39,7 @@ export type DownloadRows =
     | {
           type: "urlFilters"
           entityNames?: EntityName[]
-          time?: { start: Time; end: Time }
+          time?: { start: TimeBound; end: TimeBound }
       }
 
 export interface DownloadRequest {
@@ -117,9 +119,9 @@ export function resolveDownloadRequest(
         activeFilters.country = generateSelectedEntityNamesParam(entityNames)
     }
 
-    let time: { start: Time; end: Time } | undefined
+    let time: { start: TimeBound; end: TimeBound } | undefined
     if (timeParam !== undefined) {
-        // Time is resolved against the requested entities' data
+        // A single time snaps among the requested entities' times
         const requestedTable = entityNames
             ? table.filterByEntityNames(entityNames)
             : table
@@ -160,30 +162,44 @@ function resolveCountryParam(
     return parsedEntityNames
 }
 
-/** Resolves a valid `time` param against the requested entities' data */
+/**
+ * Resolves a valid `time` param against the requested entities' data.
+ * `earliest` and `latest` stay infinite bounds, resolved per entity when the
+ * rows are filtered.
+ */
 function resolveTimeParam(
     table: OwidTable,
     timeParam: string
-): { start: Time; end: Time } | undefined {
-    const timeRange = table.timeRange
-    if (!timeRange) return undefined
-    const [minTime, maxTime] = timeRange
-    const [startBound, endBound] = getTimeDomainFromQueryString(timeParam)
+): { start: TimeBound; end: TimeBound } | undefined {
+    if (!table.timeRange) return undefined
+    const [start, end] = getTimeDomainFromQueryString(timeParam)
 
-    // `earliest` and `latest` refer to the requested entities' data, so
-    // `country=~ISL&time=latest` gives Iceland's most recent year even if
-    // other countries have more recent data
-    const start = timeFromTimebounds(startBound, minTime, maxTime)
-    const end = timeFromTimebounds(endBound, minTime, maxTime)
-
-    // A single time snaps to the closest one with data, as Grapher does, so
+    // A single year snaps to the closest one with data, as Grapher does, so
     // `time=2015` works for data recorded every other year. Ranges are exact,
     // including a range whose ends are equal (`time=2015..2015`).
-    if (!timeParam.includes("..")) {
+    if (!timeParam.includes("..") && Number.isFinite(start)) {
         const closest = findClosestTime(table.timeColumn.uniqTimesAsc, start)
         if (closest !== undefined) return { start: closest, end: closest }
     }
     return { start, end }
+}
+
+/** Each entity's earliest and latest time, collected in one pass */
+function timeRangeByEntity(table: OwidTable): Map<EntityName, [Time, Time]> {
+    const entityNames = table.entityNameColumn.valuesIncludingErrorValues
+    const times = table.timeColumn.valuesIncludingErrorValues
+    const ranges = new Map<EntityName, [Time, Time]>()
+    for (let i = 0; i < times.length; i++) {
+        const entityName = entityNames[i] as EntityName
+        const time = times[i] as Time
+        const range = ranges.get(entityName)
+        if (!range) ranges.set(entityName, [time, time])
+        else {
+            if (time < range[0]) range[0] = time
+            if (time > range[1]) range[1] = time
+        }
+    }
+    return ranges
 }
 
 export function getTableForDownload(
@@ -197,10 +213,27 @@ export function getTableForDownload(
     if (rows.entityNames) table = table.filterByEntityNames(rows.entityNames)
     if (rows.time) {
         const { start, end } = rows.time
+        // `earliest` and `latest` are each entity's own, so
+        // `country=~USA~IND&time=latest` gives both countries' most recent
+        // rows even if their data ends in different years
+        const rangeByEntity =
+            Number.isFinite(start) && Number.isFinite(end)
+                ? undefined
+                : timeRangeByEntity(table)
+        const entityNames = table.entityNameColumn.valuesIncludingErrorValues
         // Not filterByTimeRange, which re-sorts the rows by time
         table = table.columnFilter(
             table.timeColumn.slug,
-            (time) => (time as number) >= start && (time as number) <= end,
+            (value, index) => {
+                const time = value as Time
+                const [minTime, maxTime] = rangeByEntity?.get(
+                    entityNames[index] as EntityName
+                ) ?? [time, time]
+                return (
+                    time >= timeFromTimebounds(start, minTime, maxTime) &&
+                    time <= timeFromTimebounds(end, minTime, maxTime)
+                )
+            },
             `Keep only rows with time between ${start} and ${end}`
         )
     }
