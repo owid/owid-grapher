@@ -179,7 +179,7 @@ paths:
             - `full`: Get the full data, i.e. all time points and all entities. Any `country` and `time` params are ignored.
             - `filtered`: Get only the data needed to display the visible chart. Different chart types return different subsets of the full data. For a map this will download data for only a single year but all countries, for a line chart it will be the selected time range and visible entities and so on for other chart types. All other chart query params in the URL (`tab`, `stackMode`, …) change what is downloaded. E.g., `?csvType=filtered&tab=map&time=2000`
 
-            Without `csvType`, you get the full data restricted by the `country` and `time` params, if given. A dimension you don't restrict stays complete: `?country=~ITA` gives every year for Italy, `?time=1980..2000` every entity for those years, and `?country=~ITA&time=1980..2000` both restrictions at once. Other chart query params have no effect on the rows. Without `country` or `time`, this is the same as `full`.
+            Without `csvType`, you get the full data restricted by the `country` and `time` params, if given. A dimension you don't restrict stays complete: `?country=~ITA` gives every year for Italy, `?time=1980..2000` every entity for those years, and `?country=~ITA&time=1980..2000` both restrictions at once. Other chart query params have no effect on the rows. Without `country` or `time`, this is the same as `full`. A `country` the chart has no data for is answered with a 400 error naming it, also when other requested countries match. A value without `~` is first read as a single name, so `country=United States` works.
           schema:
             type: string
             enum: [full, filtered]
@@ -222,6 +222,12 @@ paths:
                     United States,USA,2000,76.64
                     United States,USA,2010,78.54
                     United States,USA,2020,77.28
+        "400":
+          description: Without `csvType`, a requested `country` the chart has no data for
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Data is non-redistributable
           content:
@@ -353,6 +359,12 @@ paths:
               schema:
                 type: string
                 format: binary
+        "400":
+          description: Without `csvType`, a requested `country` the chart has no data for (see the CSV endpoint)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Data is non-redistributable
           content:
