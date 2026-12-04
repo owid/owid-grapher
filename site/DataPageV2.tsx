@@ -36,6 +36,7 @@ import { ArchiveContext, Distribution } from "@ourworldindata/types"
 import { DEFAULT_PAGE_DESCRIPTION } from "./dataPage.js"
 import { makeJsonLdGrapherImageUrl } from "./jsonLdHelpers.js"
 import { JsonLdDataPage } from "./jsonLd.js"
+import { MarkdownAlternateLink } from "./MarkdownAlternateLink.js"
 
 export const DataPageV2 = (props: {
     grapher: GrapherInterface | undefined
@@ -132,15 +133,9 @@ export const DataPageV2 = (props: {
                     />
                 )}
                 <IFrameDetector />
-                {/* Agents that don't negotiate content look for this link and
-                    fetch it as a second request; without it they only ever see
-                    the HTML, whose chart is client-rendered. Every published
-                    chart with indicator metadata renders through here rather
-                    than through GrapherPage, so the link has to be in both. */}
-                <link
-                    rel="alternate"
-                    type="text/markdown"
-                    href={`${canonicalUrl}.md`}
+                <MarkdownAlternateLink
+                    canonicalUrl={canonicalUrl}
+                    isOnArchivalPage={isOnArchivalPage}
                 />
                 <link rel="preconnect" href={dataApiOrigin} />
                 {variableIds.flatMap((variableId) =>

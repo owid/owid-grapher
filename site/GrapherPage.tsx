@@ -38,6 +38,7 @@ import { DEFAULT_PAGE_DESCRIPTION } from "./dataPage.js"
 import { makeJsonLdGrapherImageUrl } from "./jsonLdHelpers.js"
 import { JsonLdDataPage } from "./jsonLd.js"
 import TopicNewsletterCard from "./TopicNewsletterCard.js"
+import { MarkdownAlternateLink } from "./MarkdownAlternateLink.js"
 
 export const GrapherPage = (props: {
     grapher: GrapherInterface
@@ -134,13 +135,9 @@ window.renderSingleGrapherOnGrapherPage({ config: jsonConfig, dataApiUrl: "${DAT
                     />
                 )}
                 <IFrameDetector />
-                {/* Agents that don't negotiate content look for this link and
-                    fetch it as a second request; without it they only ever see
-                    the HTML, whose chart is client-rendered. */}
-                <link
-                    rel="alternate"
-                    type="text/markdown"
-                    href={`${canonicalUrl}.md`}
+                <MarkdownAlternateLink
+                    canonicalUrl={canonicalUrl}
+                    isOnArchivalPage={isOnArchivalPage}
                 />
                 <link rel="preconnect" href={dataApiOrigin} />
                 {variableIds.flatMap((variableId) =>
