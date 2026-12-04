@@ -66,10 +66,8 @@ const X_LABEL_GAP_BELOW_GRIDLINE = 16
 // Semi-transparent so overlapping dots stay visible
 const POINT_OPACITY = 0.8
 const HOVER_RADIUS = 14
-/** How far from a range, horizontally, the pointer catches it */
-const RANGE_HOVER_DISTANCE = 4
-/** How far from the hovered range, horizontally, the pointer keeps it */
-const RANGE_HOLD_DISTANCE = 8
+/** How far from a range, horizontally, the pointer still hovers it */
+const RANGE_HOVER_DISTANCE = 8
 const AXIS_TITLE = "Training compute, in FLOP"
 const AXIS_TITLE_FONT_SIZE = FONT_SIZE + 1
 const LOG_SCALE_SUFFIX = " — logarithmic scale"
@@ -312,15 +310,8 @@ export function ComputeChart({
         ]
     )
 
-    /**
-     * The nearest dot within reach, or else the range under the pointer:
-     * `current`'s while the pointer stays near it, otherwise the nearest
-     */
-    const findNearest = (
-        x: number,
-        y: number,
-        current?: AiModel
-    ): AiModel | undefined => {
+    /** The nearest dot within reach, or else the nearest range under the pointer */
+    const findNearest = (x: number, y: number): AiModel | undefined => {
         const hoverable = visibleModels.filter(
             (model) => isInFocus(model) && isInPlot(model)
         )
@@ -351,14 +342,6 @@ export function ComputeChart({
             return Math.abs(xScale(model.year) - x)
         }
 
-        // Hysteresis: the hovered range holds on over a wider reach than it
-        // takes to catch one
-        if (current && hoverable.includes(current)) {
-            const distance = distanceToRange(current)
-            if (distance !== undefined && distance < RANGE_HOLD_DISTANCE)
-                return current
-        }
-
         const nearestRange = R.firstBy(
             hoverable
                 .map((model) => ({ model, distance: distanceToRange(model) }))
@@ -377,7 +360,7 @@ export function ComputeChart({
     const onMouseMove = (event: React.MouseEvent<SVGSVGElement>): void => {
         if (!svgRef.current) return
         const position = getRelativeMouse(svgRef.current, event.nativeEvent)
-        const model = findNearest(position.x, position.y, hover?.model)
+        const model = findNearest(position.x, position.y)
         if (model) setHover({ model, position })
         else if (!isTouchDevice()) setHover(undefined)
     }
@@ -385,7 +368,7 @@ export function ComputeChart({
     const onClick = (event: React.MouseEvent<SVGSVGElement>): void => {
         if (!svgRef.current) return
         const position = getRelativeMouse(svgRef.current, event.nativeEvent)
-        const model = findNearest(position.x, position.y, hover?.model)
+        const model = findNearest(position.x, position.y)
         // On touch devices a tap already keeps its dot active
         if (isTouchDevice()) {
             if (!model) setHover(undefined)
