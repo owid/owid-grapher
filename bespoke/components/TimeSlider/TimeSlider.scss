@@ -14,7 +14,7 @@
     justify-content: center;
     font-size: 1em;
 
-    &__edge-button {
+    .time-slider__edge-button {
         height: 100%;
         font-size: 13px;
         font-weight: 400;
@@ -38,7 +38,7 @@
         }
     }
 
-    &__control {
+    .time-slider__control {
         flex-grow: 1;
         display: flex;
         align-items: center;
@@ -46,7 +46,7 @@
         margin-right: $handle-diameter;
     }
 
-    &__track {
+    .time-slider__track {
         height: 2px;
         width: 100%;
         background: $light-timeline;
@@ -66,7 +66,7 @@
         margin-right: $handle-diameter;
     }
 
-    &__thumb {
+    .time-slider__thumb {
         position: absolute;
         z-index: 1;
         top: 50%;
@@ -86,7 +86,7 @@
         }
     }
 
-    &__knob {
+    .time-slider__knob {
         height: $handle-diameter;
         width: $handle-diameter;
         border-radius: 100%;
@@ -97,7 +97,7 @@
         transition: transform 0.1s ease-out;
     }
 
-    &__tooltip {
+    .time-slider__tooltip {
         position: absolute;
         top: -28px;
         left: 50%;
@@ -125,27 +125,27 @@
             border-top: 4px solid $gray-90;
         }
     }
-}
 
-// Filled span between the two thumbs of a TimeRangeSlider
-.time-slider__span {
-    position: absolute;
-    top: 50%;
-    height: 2px;
-    // The padding is the hit area; the background only fills the line
-    padding: 10px 0;
-    box-sizing: content-box;
-    background: $blue-30;
-    background-clip: content-box;
-    transform: translateY(-50%);
-    cursor: grab;
-    touch-action: none;
+    // Filled span between the two thumbs of a TimeRangeSlider
+    .time-slider__span {
+        position: absolute;
+        top: 50%;
+        height: 2px;
+        // The padding is the hit area; the background only fills the line
+        padding: 10px 0;
+        box-sizing: content-box;
+        background: $blue-30;
+        background-clip: content-box;
+        transform: translateY(-50%);
+        cursor: grab;
+        touch-action: none;
 
-    &:hover {
-        height: 3px;
-    }
+        &:hover {
+            height: 3px;
+        }
 
-    &[data-dragging] {
-        cursor: grabbing;
+        &[data-dragging] {
+            cursor: grabbing;
+        }
     }
 }
