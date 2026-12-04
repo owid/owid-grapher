@@ -20,7 +20,12 @@ import {
     isInIFrame,
     isInSameOriginIFrame,
     isMultiDimDataExplorer,
+    omitNotApplicableDimensions,
 } from "@ourworldindata/utils"
+import {
+    useResolveMultiDimChoices,
+    withDimensionChoices,
+} from "./multiDimSettings.js"
 import {
     ArchiveContext,
     DataPageRelatedResearch,
@@ -184,12 +189,16 @@ export function DataPageContent({
     const displayedSettings = isClient
         ? settings
         : (initialViewDimensions ?? settings)
+    const initialViewParams = initialViewDimensions
+        ? omitNotApplicableDimensions(initialViewDimensions)
+        : undefined
     const displayedSearchParams = isClient
         ? searchParams
-        : new URLSearchParams(initialViewDimensions)
-    const fallbackQueryString = initialViewDimensions
-        ? `?${new URLSearchParams(initialViewDimensions).toString()}`
+        : new URLSearchParams(initialViewParams)
+    const fallbackQueryString = initialViewParams
+        ? `?${new URLSearchParams(initialViewParams).toString()}`
         : ""
+    const resolveChoices = useResolveMultiDimChoices(config, settings)
 
     const updateGrapher = useCallback(
         (
@@ -303,12 +312,11 @@ export function DataPageContent({
             const grapher = grapherStateRef.current
             if (!grapher) return
 
-            const { selectedChoices } =
-                config.filterToAvailableChoices(settings)
-            const newSearchParams = {
-                ...grapher.changedParams,
-                ...selectedChoices,
-            }
+            const selectedChoices = resolveChoices(settings)
+            const newSearchParams = withDimensionChoices(
+                grapher.changedParams,
+                selectedChoices
+            )
             const newGrapherParams: GrapherQueryParams = {
                 ...newSearchParams,
                 // Pass the previous tab to grapher, but don't set it in URL. We
@@ -326,7 +334,7 @@ export function DataPageContent({
             setSearchParams(newSearchParams, { replace: true })
             updateGrapher(grapher, selectedChoices, newGrapherParams)
         },
-        [config, setSearchParams, updateGrapher]
+        [resolveChoices, setSearchParams, updateGrapher]
     )
 
     useMultiDimAnalytics(slug, config, settings)
@@ -335,13 +343,12 @@ export function DataPageContent({
     useEffect(() => {
         const grapher = grapherStateRef.current
         if (!grapher) return
-        const queryParams = {
-            // On first page load, query params may be empty but settings are
-            // already correctly computed, so include them (e.g. for embed
-            // URLs).
-            ...Object.fromEntries(searchParams.entries()),
-            ...settings,
-        }
+        // On first page load, query params may be empty but settings are
+        // already correctly computed, so include them (e.g. for embed URLs).
+        const queryParams = withDimensionChoices(
+            Object.fromEntries(searchParams.entries()),
+            settings
+        )
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
         grapher.bakedGrapherURL = BAKED_GRAPHER_URL
@@ -363,8 +370,10 @@ export function DataPageContent({
     useEffect(() => {
         if (grapherChangedParams) {
             setSearchParams(
-                { ...grapherChangedParams, ...settings },
-                { replace: true }
+                withDimensionChoices(grapherChangedParams, settings),
+                {
+                    replace: true,
+                }
             )
         }
     }, [grapherChangedParams, settings, setSearchParams])
@@ -436,7 +445,7 @@ export function DataPageContent({
             slug={slug}
             baseUrl={`${BAKED_GRAPHER_URL}/${slug}`}
             searchParams={displayedSearchParams}
-            externalQueryParams={displayedSettings}
+            externalQueryParams={omitNotApplicableDimensions(displayedSettings)}
             tableForDownload={tableForDownload}
             filteredTableForDownload={filteredTableForDownload}
             yColumns={yColumns}

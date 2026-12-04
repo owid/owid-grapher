@@ -84,6 +84,10 @@ $group-gap: 4px;
     cursor: not-allowed;
 }
 
+.md-settings__dropdown-current-choice--not-applicable {
+    font-style: italic;
+}
+
 .md-settings__dropdown-current-choice {
     max-width: 300px;
     overflow: hidden;

@@ -22,7 +22,11 @@ import {
     R2GrapherConfigDirectory,
     View,
 } from "@ourworldindata/types"
-import { mergeGrapherConfigs, dimensionsToViewId } from "@ourworldindata/utils"
+import {
+    mergeGrapherConfigs,
+    dimensionsToViewId,
+    validateMultiDimViewDimensions,
+} from "@ourworldindata/utils"
 import * as db from "../db/db.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 import {
@@ -284,6 +288,7 @@ export async function upsertMultiDim(
     )
     validateViewConfigs(config)
     validateDimensionPresentations(config)
+    validateViewDimensions(config)
     const indicatorConfigs = await getIndicatorChartConfigs(
         knex,
         _.uniq(config.views.map((view) => view.indicators.y[0].id))
@@ -396,6 +401,22 @@ function validateDimensionPresentations(
                     `but has grouped choices. Choice groups are only supported in dropdowns.`
             )
         }
+    }
+}
+
+function validateViewDimensions(
+    config: MultiDimDataPageConfigPreProcessed
+): void {
+    const errors = validateMultiDimViewDimensions(config)
+    if (errors.length > 0) {
+        const shown = errors.slice(0, 10)
+        const more =
+            errors.length > shown.length
+                ? `\n…and ${errors.length - shown.length} more.`
+                : ""
+        throw new JsonError(
+            `Invalid view dimensions:\n${shown.join("\n")}${more}`
+        )
     }
 }
 
