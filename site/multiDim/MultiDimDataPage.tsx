@@ -21,6 +21,7 @@ import {
 } from "./MultiDimDataPageContent.js"
 import { DEFAULT_PAGE_DESCRIPTION } from "../dataPage.js"
 import { useMemo } from "react"
+import { MarkdownAlternateLink } from "../MarkdownAlternateLink.js"
 
 export function MultiDimDataPage({
     baseUrl,
@@ -96,6 +97,10 @@ export function MultiDimDataPage({
                 <meta property="og:image:width" content={imageWidth} />
                 <meta property="og:image:height" content={imageHeight} />
                 <IFrameDetector />
+                <MarkdownAlternateLink
+                    canonicalUrl={canonicalUrl}
+                    isOnArchivalPage={isOnArchivalPage}
+                />
                 <noscript>
                     <style>{`
                     figure[data-grapher-src] { display: none !important; }

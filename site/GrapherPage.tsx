@@ -38,6 +38,7 @@ import { DEFAULT_PAGE_DESCRIPTION } from "./dataPage.js"
 import { makeJsonLdGrapherImageUrl } from "./jsonLdHelpers.js"
 import { JsonLdDataPage } from "./jsonLd.js"
 import TopicNewsletterCard from "./TopicNewsletterCard.js"
+import { MarkdownAlternateLink } from "./MarkdownAlternateLink.js"
 
 export const GrapherPage = (props: {
     grapher: GrapherInterface
@@ -134,6 +135,10 @@ window.renderSingleGrapherOnGrapherPage({ config: jsonConfig, dataApiUrl: "${DAT
                     />
                 )}
                 <IFrameDetector />
+                <MarkdownAlternateLink
+                    canonicalUrl={canonicalUrl}
+                    isOnArchivalPage={isOnArchivalPage}
+                />
                 <link rel="preconnect" href={dataApiOrigin} />
                 {variableIds.flatMap((variableId) =>
                     [

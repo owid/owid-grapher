@@ -36,6 +36,7 @@ import { ArchiveContext, Distribution } from "@ourworldindata/types"
 import { DEFAULT_PAGE_DESCRIPTION } from "./dataPage.js"
 import { makeJsonLdGrapherImageUrl } from "./jsonLdHelpers.js"
 import { JsonLdDataPage } from "./jsonLd.js"
+import { MarkdownAlternateLink } from "./MarkdownAlternateLink.js"
 
 export const DataPageV2 = (props: {
     grapher: GrapherInterface | undefined
@@ -132,6 +133,10 @@ export const DataPageV2 = (props: {
                     />
                 )}
                 <IFrameDetector />
+                <MarkdownAlternateLink
+                    canonicalUrl={canonicalUrl}
+                    isOnArchivalPage={isOnArchivalPage}
+                />
                 <link rel="preconnect" href={dataApiOrigin} />
                 {variableIds.flatMap((variableId) =>
                     [
