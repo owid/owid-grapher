@@ -33,7 +33,6 @@ export function ChartYAxis({
 }) {
     return (
         <>
-            {/* Gridlines */}
             {gridValues.map((value) => (
                 <line
                     key={`grid-${value}`}
@@ -45,7 +44,6 @@ export function ChartYAxis({
                 />
             ))}
 
-            {/* Y axis: the title on a line of its own above the plot */}
             <text
                 x={0}
                 y={FONT_SIZE}

@@ -99,7 +99,6 @@ export function layOutPlot({
         Math.max(0, plotBottom - plotTop)
     )
 
-    // Inset from the y axis so the first year's label can center on it
     const xRangeLeft = plot.left + X_AXIS_INSET
     const xScale = scaleLinear().domain(xDomain).range([xRangeLeft, plot.right])
     const yTop = plot.top + yHeadroom
@@ -182,8 +181,6 @@ function layOutYTicks(
     }
     const estimatedTop = plotTopFor(yAxis.ticksFor(plotBottom - MIN_PLOT_TOP))
     const ticks = yAxis.ticksFor(Math.max(0, plotBottom - estimatedTop))
-    // Fewer ticks at the lower top can end on a higher one. Lowering the top
-    // further only moves the ticks down, so these ticks stay clear of the title
     return { plotTop: Math.max(estimatedTop, plotTopFor(ticks)), ticks }
 }
 

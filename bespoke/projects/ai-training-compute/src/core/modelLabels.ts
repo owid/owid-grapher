@@ -103,7 +103,6 @@ export function getModelLabelArrow(
         }
     )
     const turn = short.angle + (long.angle - short.angle) * progress
-    // Leave on the side nearer horizontal
     const departureTurn =
         Math.abs(rotate(direction, -turn).y) <=
         Math.abs(rotate(direction, turn).y)
@@ -115,8 +114,6 @@ export function getModelLabelArrow(
         y: start.y + departure.y * length * LABEL_ARROW_START_HANDLE,
     }
 
-    // Start handle, end handle and end on one line, so the curve is straight
-    // where it meets the head
     const towardsDot = {
         x: dot.x - startHandle.x,
         y: dot.y - startHandle.y,
@@ -193,13 +190,10 @@ export function layoutModelLabels({
         const x = xScale(model.year)
         const y = yScale(model.trainingComputeFlop)
         const height = FONT_SIZE + 2
-        // Above-left on the crowded right side of the chart, as the frontier
-        // rises to the right; below-right elsewhere
         const sides =
             x > plot.left + plot.width * 0.5
                 ? (["left", "right"] as const)
                 : (["right", "left"] as const)
-        // OPTIONS_PER_DISTANCE spots at each distance: two sides, above and below
         const positions = [
             [14, 18],
             [24, 30],
@@ -260,8 +254,6 @@ export function layoutModelLabels({
             item: i,
             options: candidate.positions.map((p) => p.box),
         })),
-        // Up to the top of the chart, as the line above the plot holds only
-        // the axis title, on the left
         { x: plot.left, y: 0, width: plot.width, height: plot.bottom },
         {
             obstacles,

@@ -44,7 +44,6 @@ function MetadataPanel({
         panelRef
     )
 
-    // The chart underneath, i.e. the frame's other children, goes inert
     useEffect(() => {
         const covered = [...(frameRef.current?.children ?? [])].filter(
             (child): child is HTMLElement =>

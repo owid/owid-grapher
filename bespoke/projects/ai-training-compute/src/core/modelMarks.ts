@@ -21,7 +21,6 @@ import {
     rangePeakPercent,
 } from "./uncertainty.js"
 
-// Semi-transparent so overlapping dots stay visible
 const POINT_OPACITY = 0.8
 /** Dashes that shorten towards the top, filling the headroom above the solid overhang */
 const RANGE_OVERFLOW_DASHES = "6 3 5 3 3.5 2.5 2 2 1"

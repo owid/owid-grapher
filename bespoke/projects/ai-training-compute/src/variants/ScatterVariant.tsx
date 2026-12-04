@@ -40,7 +40,7 @@ import { COLOR_SCHEMES } from "../core/colorSchemes.js"
 import { ChartData, queryClient, useChartData } from "../core/data.js"
 import { DEFAULT_SUBTITLES } from "../core/text.js"
 import {
-    getInitialYearRange,
+    clampYearRange,
     getTimeDomain,
     getYearExtent,
 } from "../core/timeDomain.js"
@@ -96,7 +96,6 @@ function CaptionedScatterVariant({
     config: AiTrainingComputeConfig
     data: ChartData
 }): React.ReactElement {
-    // Shared in the URL on pages that sync it, such as featured viz pages
     const [colorBy, setColorBy] = useUrlState({
         key: "color",
         parser: parseAsStringEnum([...COLOR_BY_OPTIONS]),
@@ -107,11 +106,9 @@ function CaptionedScatterVariant({
         parser: parseAsStringEnum([...Y_SCALE_TYPES]),
         defaultValue: config.yScale,
     })
-    // A focused legend group belongs to one color
     const [focus, setFocus] = useState<{ colorBy: ColorBy; group: string }>()
     const focusedGroup = focus?.colorBy === colorBy ? focus.group : undefined
 
-    // A click anywhere else on the page clears the focus
     const clearFocus = useCallback((): void => setFocus(undefined), [])
     useDismissOnOutsideClick(focus !== undefined, isOnFocusToggle, clearFocus)
 
@@ -127,14 +124,12 @@ function CaptionedScatterVariant({
                 .filter(Boolean)
         )
     }, [config.labeledModels, config.linearLabeledModels, yScaleType])
-    // The timeline runs over the data's years; the configured start and
-    // end years only set where it starts
     const yearExtent = useMemo(() => getYearExtent(data.models), [data.models])
     const years = useMemo(
         () => R.range(yearExtent[0], yearExtent[1] + 1),
         [yearExtent]
     )
-    const initialRange = getInitialYearRange(yearExtent, {
+    const initialRange = clampYearRange(yearExtent, {
         startYear: config.startYear,
         endYear: config.endYear,
     })
@@ -148,12 +143,11 @@ function CaptionedScatterVariant({
         parser: parseAsInteger,
         defaultValue: initialRange[1],
     })
-    const yearRange = getInitialYearRange(yearExtent, { startYear, endYear })
-    const xDomain = useMemo(
-        () => getTimeDomain(yearRange),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [yearRange[0], yearRange[1]]
+    const yearRange = useMemo(
+        () => clampYearRange(yearExtent, { startYear, endYear }),
+        [yearExtent, startYear, endYear]
     )
+    const xDomain = useMemo(() => getTimeDomain(yearRange), [yearRange])
     const groupsInView = useMemo(
         () => getGroupsInView(data.models, colorBy, xDomain),
         [data.models, colorBy, xDomain]
@@ -161,9 +155,6 @@ function CaptionedScatterVariant({
 
     const { ref: chartAreaRef, width: chartAreaWidth } = useContainerWidth()
 
-    // Without the dropdown, the scale switch sits on the axis title's line,
-    // as long as it keeps clear of the title. Measured against the longer log
-    // title, so switching the scale doesn't move the switch
     const isYScaleSwitchInline =
         config.hideColorBy &&
         !config.hideYScaleToggle &&
@@ -179,9 +170,6 @@ function CaptionedScatterVariant({
         <YScaleSwitch yScaleType={yScaleType} onChange={setYScaleType} />
     )
 
-    // A subtitle that names each color has those words in their colors.
-    // Without the dropdown it also stands in for the legend, its words
-    // focusing their dots as the legend's entries do
     const subtitle = config.subtitle ?? DEFAULT_SUBTITLES[colorBy]
     const subtitleKeysColors = canSubtitleKeyColors(subtitle, colorBy)
     const isSubtitleTheLegend = subtitleKeysColors && config.hideColorBy

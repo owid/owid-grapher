@@ -16,7 +16,7 @@ export function getYearExtent(models: AiModel[]): [number, number] {
  * A range of whole years, `startYear` and `endYear` each defaulting to the
  * data's extent and clamped to it
  */
-export function getInitialYearRange(
+export function clampYearRange(
     extent: [number, number],
     { startYear, endYear }: { startYear?: number; endYear?: number }
 ): [number, number] {

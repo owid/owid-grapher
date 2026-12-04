@@ -52,7 +52,7 @@ export function ComputeChart(props: ComputeChartProps) {
         colorBy,
         yScaleType,
         xDomain,
-        yBounds,
+        yBounds: { min: yMin, max: yMax },
         showUncertainty,
         labeledModels,
         focusedGroup,
@@ -60,9 +60,19 @@ export function ComputeChart(props: ComputeChartProps) {
     const isSmallScreen = useMediaQuery(SMALL_SCREEN_MEDIA_QUERY)
 
     const layout = useMemo(
-        () => layOutComputeChart(props),
-        // yBounds is a new object on every render
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        () =>
+            layOutComputeChart({
+                width,
+                height,
+                models,
+                colorBy,
+                yScaleType,
+                xDomain,
+                yBounds: { min: yMin, max: yMax },
+                showUncertainty,
+                labeledModels,
+                focusedGroup,
+            }),
         [
             width,
             height,
@@ -70,8 +80,8 @@ export function ComputeChart(props: ComputeChartProps) {
             colorBy,
             yScaleType,
             xDomain,
-            yBounds.min,
-            yBounds.max,
+            yMin,
+            yMax,
             showUncertainty,
             labeledModels,
             focusedGroup,
@@ -271,8 +281,6 @@ function layOutComputeChart({
         .filter(({ y }) => y >= plot.top - 1 && y <= plot.bottom + 1)
 
     const labels = layoutModelLabels({
-        // On the linear axis most models sit on the baseline, where labels
-        // would only crowd each other
         models: interactiveDots
             .map(({ model }) => model)
             .filter((m) => isLog || m.trainingComputeFlop >= 0.03 * yMax),
@@ -285,14 +293,10 @@ function layOutComputeChart({
             getAxisTitleBox(isLog),
             ...arrows.map((arrow) => arrow.box),
         ],
-        // The linear axis has room to spare, so labels can sit further apart
-        // than on the crowded log axis
         padding: isLog ? 2 : 6,
     })
     const labeledDots = new Set(labels.map((label) => label.model))
 
-    // Labeled dots on top, then reported figures over estimates, then bigger
-    // runs on top
     const sortedModels = R.sortBy(
         visibleModels,
         (m) => (labeledDots.has(m) ? 1 : 0),

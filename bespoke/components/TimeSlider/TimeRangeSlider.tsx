@@ -88,7 +88,6 @@ export function TimeRangeSlider({
     const onSliderChange = (values: number | number[]): void => {
         if (!Array.isArray(values)) return
         const [start, end] = values
-        // Keep the thumbs a step apart, moving whichever one is being dragged
         if (start === end) {
             if (start !== startIndex)
                 onChangeIndices([Math.max(0, end - 1), end])

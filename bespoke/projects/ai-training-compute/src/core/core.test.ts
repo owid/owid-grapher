@@ -17,9 +17,7 @@ describe(formatFlopInWords, () => {
         [9.4e26, "940 septillion"],
         [3.14e23, "310 sextillion"],
         [1e27, "1 octillion"],
-        // Rounding up across a power of ten
         [9.96e25, "100 septillion"],
-        // Rounding up across a scale boundary picks the larger name
         [999_999_999, "1 billion"],
     ])("%d → %s", (value, expected) => {
         expect(formatFlopInWords(value)).toBe(expected)
@@ -48,9 +46,7 @@ describe(formatScientific, () => {
 
 describe(getYExponentDomain, () => {
     it("starts at 1 for the full history and snaps to labeled gridlines when zoomed", () => {
-        // Theseus (40 FLOP) to GPT-6 Astra (9.4 × 10²⁶)
         expect(getYExponentDomain([40, 9.4e26])[0]).toBe(0)
-        // Zoomed into the deep learning era
         expect(getYExponentDomain([5e15, 9.4e26])[0]).toBe(15)
     })
 
@@ -78,8 +74,6 @@ describe(getYearTicks, () => {
         expect(getYearTicks([2020, 2027], 600)).toEqual([
             2020, 2021, 2022, 2023, 2024, 2025, 2026,
         ])
-        // The article's range on a wide chart: every other year, as yearly
-        // labels would sit only 50px apart
         expect(getYearTicks([2010, 2027], 850)).toEqual([
             2010, 2012, 2014, 2016, 2018, 2020, 2022, 2024, 2026,
         ])
@@ -144,7 +138,6 @@ describe(placeLabels, () => {
 
 describe(getComputeRange, () => {
     it("spans the estimate divided and multiplied by Epoch's factor", () => {
-        // Compare in orders of magnitude, clear of floating-point noise
         const log = (range?: [number, number]) => range?.map(Math.log10)
         const [low, high] = log(
             getComputeRange({ trainingComputeFlop: 1e25, confidence: "Likely" })

@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { parseFeed } from "./data.js"
 import { parseAspectRatio, parseFlopBound } from "./config.js"
-import {
-    getInitialYearRange,
-    getTimeDomain,
-    getYearExtent,
-} from "./timeDomain.js"
+import { clampYearRange, getTimeDomain, getYearExtent } from "./timeDomain.js"
 import { formatYTickLabel, getYAxis } from "./yAxis.js"
 import { getColor } from "./colorSchemes.js"
 import { AiModel } from "./constants.js"
@@ -107,21 +103,21 @@ const model = (year: number, flop = 1e24): AiModel => ({
     reporting: "Estimated by Epoch AI",
 })
 
-describe(getInitialYearRange, () => {
+describe(clampYearRange, () => {
     const models = [model(1950.5), model(2026.7)]
     const extent = getYearExtent(models)
 
     it("spans the data's years unless the config narrows it", () => {
         expect(extent).toEqual([1950, 2026])
-        expect(getInitialYearRange(extent, {})).toEqual([1950, 2026])
+        expect(clampYearRange(extent, {})).toEqual([1950, 2026])
         expect(
-            getInitialYearRange(extent, { startYear: 2010, endYear: 2020 })
+            clampYearRange(extent, { startYear: 2010, endYear: 2020 })
         ).toEqual([2010, 2020])
     })
 
     it("keeps configured years within the data", () => {
         expect(
-            getInitialYearRange(extent, { startYear: 1900, endYear: 2100 })
+            clampYearRange(extent, { startYear: 1900, endYear: 2100 })
         ).toEqual([1950, 2026])
     })
 

@@ -53,7 +53,6 @@ export function useActiveModel({
         clearHover
     )
 
-    // A click outside the chart dismisses the selection
     const isInsideChart = useCallback(
         (path: EventTarget[]): boolean =>
             !containerRef.current || path.includes(containerRef.current),
@@ -78,8 +77,6 @@ export function useActiveModel({
         if (!svgRef.current) return
         const position = getRelativeMouse(svgRef.current, event.nativeEvent)
         const model = findModelAt(position.x, position.y)
-        // On touch devices a tap also hovers, and the tooltip it pins
-        // dismisses itself
         if (isTouchDevice() && !model) setHover(undefined)
         setSelection(
             model && isSelectable(model) ? { model, position } : undefined
@@ -99,7 +96,6 @@ export function useActiveModel({
     const hoveredModel =
         hover && isActivatable(hover.model) ? hover.model : undefined
     const activeModels: ActiveModelState[] = []
-    // The selected range's ends are labeled while no other dot is hovered
     if (selectedModel)
         activeModels.push({
             model: selectedModel,
@@ -107,8 +103,6 @@ export function useActiveModel({
         })
     if (hoveredModel && hoveredModel !== selectedModel)
         activeModels.push({ model: hoveredModel, showsRangeEnds: false })
-    // With a pointer, a selected dot shows its range's end labels in place of
-    // a tooltip. A tap pins the tooltip alongside them
     const tooltipTarget =
         hover && hoveredModel && (isPinned || hoveredModel !== selectedModel)
             ? hover

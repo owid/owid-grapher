@@ -88,8 +88,6 @@ export function getYAxis({
     }
 
     const min = yBounds.min ?? 0
-    // A little headroom over the largest value, rounded to a nice number, or 1
-    // without any value above zero
     const autoMax =
         scaleLinear()
             .domain([min, Math.max(min * 1.1, ...values) * 1.05])
@@ -113,11 +111,9 @@ export function getYAxis({
         }
     }
     const ticksFor = (plotHeight: number): YTick[] => {
-        // Spaced to leave room for each label
         const values = scaleLinear()
             .domain(domain)
             .ticks(Math.max(2, Math.floor(plotHeight / 50)))
-        // "1 × 10²⁶" where other ticks read "2 × 10²⁶", so the columns align
         const showUnitMantissa = values.some(
             (value) =>
                 value > 0 &&

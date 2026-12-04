@@ -30,13 +30,13 @@ export const COLOR_SCHEMES: Record<ColorBy, ColorScheme> = {
             {
                 name: REPORTED_BY_DEVELOPER,
                 color: "#4C6A9C",
-                backgroundColor: "#eaedf3", // the color at 12% on white
+                backgroundColor: "#eaedf3",
                 phrase: "directly reported by the developer",
             },
             {
                 name: "Estimated by Epoch AI",
                 color: "#996D36",
-                backgroundColor: "#f3ede7", // the color at 12% on white
+                backgroundColor: "#f3ede7",
                 phrase: "indirectly estimated by Epoch AI",
             },
         ],

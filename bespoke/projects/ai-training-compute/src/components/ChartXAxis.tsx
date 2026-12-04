@@ -35,7 +35,6 @@ export function ChartXAxis({
             />
             {years.map((year) => (
                 <g key={`x-${year}`}>
-                    {/* Tick marks only hang from a solid baseline */}
                     {hasZeroLine && (
                         <line
                             x1={xScale(year)}

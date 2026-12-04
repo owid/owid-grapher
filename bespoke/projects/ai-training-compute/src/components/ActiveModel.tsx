@@ -98,18 +98,12 @@ function RangeEndLabel({
     }).width
     const boxWidth = textWidth + 2 * padding
     const boxHeight = FONT_SIZE + 2 * padding
-    // A box beside the line: on its left on small screens, where the newest
-    // models' labels would run off the right, otherwise on its right. Its top
-    // edge lines up with a top end, its bottom edge with a bottom end
     const lineOffset = RANGE_WIDTH / 2 + RANGE_END_LABEL_BOX_GAP
     const boxX = isLeft ? end.x - lineOffset - boxWidth : end.x + lineOffset
     const boxY = end.isTop ? end.y : end.y - boxHeight
-    // The hanging baseline at a top end, the alphabetic one, about 0.2 em
-    // above the text's bottom, at a bottom end
     const textY = end.isTop ? boxY + padding : boxY + padding + 0.8 * FONT_SIZE
     return (
         <g pointerEvents="none">
-            {/* Legible over whatever the page has outside the chart */}
             <rect
                 x={boxX}
                 y={boxY}

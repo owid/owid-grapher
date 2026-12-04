@@ -38,12 +38,8 @@ const PORT =
         ? parseInt(process.env.PORT, 10)
         : BESPOKE_PORT
 const PROJECTS_DIR = path.resolve(dirname, "..", "projects")
-// Where the internal Vite servers listen and where this server proxies to.
-// Every request reaches them through this server, so they stay on loopback.
-// Not os.hostname(): on a staging server that name resolves to different
-// addresses over time (Tailscale IP, then the container's IPv6), so a Vite
-// server bound to the first stopped being reachable by the second ("Bad
-// gateway"). Not "localhost" either, which may resolve to ::1 or 127.0.0.1.
+// Not os.hostname(), which can resolve to different addresses over a staging
+// server's lifetime, nor "localhost", which may resolve to ::1 or 127.0.0.1
 const hostname = "127.0.0.1"
 const BUILD_MODE = process.argv.includes("--build")
 

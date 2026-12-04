@@ -56,9 +56,6 @@ export function ChartFooter({
         </Tippy>
     )
 
-    // CC BY goes in the bottom right corner of the footer's last block. An
-    // invisible copy at the end of the text keeps room for it on the last
-    // line, or wraps onto a line of its own when the last line is full.
     const ccBySlot = (
         <>
             <span className="chart-footer__cc-space" aria-hidden="true">

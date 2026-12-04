@@ -38,8 +38,6 @@ export function ComputeChartDefs({
                     height={plot.height + 2 * POINT_RADIUS + 4}
                 />
             </clipPath>
-            {/* Uncertainty ranges fade from their estimate out to
-                their ends */}
             {rangeGradients.map(({ id, color, peakPercent, peakOpacity }) => (
                 <linearGradient key={id} id={id} x1={0} y1={0} x2={0} y2={1}>
                     <stop

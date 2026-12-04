@@ -47,7 +47,6 @@ function ModelLabel({ label }: { label: ModelLabelPlacement }) {
                 width={1}
                 headLength={LABEL_ARROW_HEAD_LENGTH}
             />
-            {/* Picks the labeled dot out of the crowd around it */}
             <circle
                 cx={dotX}
                 cy={dotY}

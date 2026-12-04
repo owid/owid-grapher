@@ -21,7 +21,6 @@ export function getWholeExponents(
     [minExp, maxExp]: [number, number],
     step: number
 ): number[] {
-    // The domain can be fractional mid-animation; label whole exponents in it
     return R.range(
         // + 0 turns -0 into 0
         Math.ceil(minExp - 1e-9) + 0,

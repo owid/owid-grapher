@@ -76,7 +76,6 @@
         box-sizing: content-box !important;
         background-clip: content-box !important;
 
-        // Lifts this thumb's tooltip above the other thumb's
         &[data-dragging],
         &[data-focused] {
             z-index: 2;
@@ -132,12 +131,10 @@
         }
     }
 
-    // Filled span between the two thumbs of a TimeRangeSlider
     .time-slider__span {
         position: absolute;
         top: 50%;
         height: 2px;
-        // The padding is the hit area; the background only fills the line
         padding: 10px 0;
         box-sizing: content-box;
         background: $blue-30;
