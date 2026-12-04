@@ -1,14 +1,10 @@
-import { Time } from "@ourworldindata/types"
-
-/** Button at either end of a time slider, labeled with its time */
+/** Button at either end of a time slider */
 export function TimeSliderEdgeButton({
-    time,
-    formatTime,
+    label,
     "aria-label": ariaLabel,
     onClick,
 }: {
-    time: Time
-    formatTime: (time: Time) => string
+    label: string
     "aria-label": string
     onClick: () => void
 }) {
@@ -19,7 +15,7 @@ export function TimeSliderEdgeButton({
             aria-label={ariaLabel}
             onClick={onClick}
         >
-            {formatTime(time)}
+            {label}
         </button>
     )
 }

@@ -40,8 +40,7 @@ export function TimeSlider({
         >
             {showEdgeLabels && (
                 <TimeSliderEdgeButton
-                    time={minTime}
-                    formatTime={formatTime}
+                    label={formatTime(minTime)}
                     aria-label={`Set the time to ${formatTime(minTime)}`}
                     onClick={() => onChange(minTime)}
                 />
@@ -68,8 +67,7 @@ export function TimeSlider({
 
             {showEdgeLabels && (
                 <TimeSliderEdgeButton
-                    time={maxTime}
-                    formatTime={formatTime}
+                    label={formatTime(maxTime)}
                     aria-label={`Set the time to ${formatTime(maxTime)}`}
                     onClick={() => onChange(maxTime)}
                 />

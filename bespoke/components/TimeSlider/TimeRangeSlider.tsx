@@ -43,7 +43,7 @@ export function TimeRangeSlider({
         onChange([times[start], times[end]])
 
     const spanDrag = useRef({
-        startIndices: [startIndex, endIndex] as [number, number],
+        startIndices: [0, 0] as [number, number],
         deltaPx: 0,
         pxPerStep: 0,
         shiftSteps: 0,
@@ -106,8 +106,7 @@ export function TimeRangeSlider({
         >
             {showEdgeLabels && (
                 <TimeSliderEdgeButton
-                    time={minTime}
-                    formatTime={formatTime}
+                    label={formatTime(minTime)}
                     aria-label={`Set the start time to ${formatTime(minTime)}`}
                     onClick={() => onChangeIndices([0, endIndex])}
                 />
@@ -156,8 +155,7 @@ export function TimeRangeSlider({
 
             {showEdgeLabels && (
                 <TimeSliderEdgeButton
-                    time={maxTime}
-                    formatTime={formatTime}
+                    label={formatTime(maxTime)}
                     aria-label={`Set the end time to ${formatTime(maxTime)}`}
                     onClick={() => onChangeIndices([startIndex, maxIndex])}
                 />
