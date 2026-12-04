@@ -57,7 +57,10 @@ import {
 import { gdocFromJSON } from "./model/Gdoc/GdocFactory.js"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import { rawGdocToMinimalPost } from "./model/Gdoc/GdocBase.js"
-import { getAreaAndSearchableTagNames } from "./model/TagGraph.js"
+import {
+    getAreaAndSearchableTagNames,
+    TOPIC_PAGE_GDOC_TYPES,
+} from "./model/TagGraph.js"
 
 /**
  * TEMPORARY: Transaction-scoped caching helper for baking performance
@@ -1672,13 +1675,7 @@ export const getUniqueTopicCount = async (
         LEFT JOIN posts_gdocs p ON t.slug = p.slug
         WHERE t.slug IS NOT NULL AND p.published IS true
         AND p.type IN (:types)`,
-        {
-            types: [
-                OwidGdocType.TopicPage,
-                OwidGdocType.LinearTopicPage,
-                OwidGdocType.Article,
-            ],
-        }
+        { types: TOPIC_PAGE_GDOC_TYPES }
     )
         .then((res) => (res ? res.count : 0))
         .catch((e) => {
