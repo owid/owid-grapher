@@ -158,11 +158,16 @@ function* getValuesSection(
             ] as const
         )
             .filter(([, time, points]) => time !== undefined && points)
-            .map(([bound, time, points]) => ({
-                bound,
-                time: time as Time,
-                heading: findPoint(points, slug)?.formattedTime ?? String(time),
-            }))
+            .map(([bound, time, points]) => {
+                const point = findPoint(points, slug)
+                return {
+                    bound,
+                    // The year the heading names, which is the year of the first
+                    // entity's own value where it has one.
+                    time: point?.time ?? (time as Time),
+                    heading: point?.formattedTime ?? String(time),
+                }
+            })
         // A chart whose start and end resolve to the same time would otherwise
         // print the same column twice under two identical headings.
         const headings = _.uniqBy(bounds, (bound) => bound.time)
@@ -177,7 +182,11 @@ function* getValuesSection(
                 const points =
                     bound === "start" ? values.startValues : values.endValues
                 const point = findPoint(points, slug)
-                if (!point) return ""
+                if (
+                    !point ||
+                    (point.value === undefined && !point.formattedValue)
+                )
+                    return ""
                 const formattedValue =
                     point.value !== undefined && !column.isMissing
                         ? formatValueForQuoting(column, point.value)
@@ -185,9 +194,13 @@ function* getValuesSection(
                 // An entity whose series starts later or ends earlier than the
                 // chart reports its own first or last value. Without the year it
                 // came from, the heading's year gets attributed to it (Oceania's
-                // 1870 value under "1770").
+                // 1870 value under "1770"). The point's own time is the one to
+                // compare: the batch values path reports the chart's resolved
+                // bounds as every entity's start and end time, so only the point
+                // says which year the value is really from.
                 const ownTime =
-                    bound === "start" ? values.startTime : values.endTime
+                    point.time ??
+                    (bound === "start" ? values.startTime : values.endTime)
                 return ownTime !== undefined && ownTime !== time
                     ? `${formattedValue} (${point.formattedTime ?? ownTime})`
                     : formattedValue

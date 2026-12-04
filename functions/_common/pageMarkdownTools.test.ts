@@ -554,6 +554,53 @@ describe("a chart with several indicators", () => {
     })
 })
 
+describe("an entity whose series starts after the chart does", () => {
+    it("brackets the year its value is really from, on the batch values path", () => {
+        // prepareCalloutTable reports the chart's resolved bounds as every
+        // entity's start and end time, so only the datapoint's own time says that
+        // Oceania's first value is from 2000, not the 1990 in the heading.
+        const table = new OwidTable(
+            [
+                [OwidTableSlugs.EntityName, OwidTableSlugs.Year, "123"],
+                ["World", 1990, 64.03],
+                ["World", 2024, 73.31],
+                ["Oceania", 2000, 74.42],
+                ["Oceania", 2024, 79.14],
+            ],
+            [
+                {
+                    slug: "123",
+                    type: ColumnTypeNames.Numeric,
+                    name: "Life expectancy",
+                    unit: "years",
+                    display: { numDecimalPlaces: 1 },
+                },
+            ]
+        )
+        const grapherState = new GrapherState({
+            table,
+            dimensions: [{ property: DimensionProperty.y, variableId: 123 }],
+            selectedEntityNames: ["World", "Oceania"],
+        })
+
+        const markdown = constructPageMarkdown(
+            grapherState,
+            [],
+            valuesFor(grapherState),
+            ""
+        )
+
+        expect(markdown).toContain(
+            [
+                "| Entity | 1990 | 2024 |",
+                "| --- | ---: | ---: |",
+                "| World | 64 | 73.3 |",
+                "| Oceania | 74.4 (2000) | 79.1 |",
+            ].join("\n")
+        )
+    })
+})
+
 describe("the data-access lines", () => {
     it("sit above the value tables and give a CSV template with exactly one country= and time=", () => {
         const grapherState = makeEmissionsChart()
