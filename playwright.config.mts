@@ -10,6 +10,14 @@ export default defineConfig({
     testDir: "./playwright",
     testIgnore: "standalone/**",
     reporter: ENV === "development" ? [["line"]] : [["dot"]],
+    // A staging server serves the whole site from one wrangler dev process, so a
+    // request for a CSS or JS file waits behind any chart thumbnail it's rendering
+    // (several seconds each), and the parallel workers' first page loads all ask
+    // for thumbnails at once. Waits of over 5 s (Playwright's default assertion
+    // timeout) for the render-blocking stylesheet happen early in a run, and a
+    // page has no DOM to assert on until it arrives.
+    timeout: 60_000,
+    expect: { timeout: 15_000 },
     use: {
         baseURL: `${BAKED_BASE_URL}${ENV !== "development" ? ".tail6e23.ts.net" : ""}`,
     },
