@@ -91,6 +91,10 @@ const RANGE_OVERFLOW_DASHES = "6 3 5 3 3.5 2.5 2 2 1"
 const RANGE_SOLID_OVERHANG = 4
 /** Share of their opacity other dots and labels keep while a dot is hovered */
 const HOVER_MUTED_SHARE = 0.6
+/** Space between a range and the label at its end */
+const RANGE_END_LABEL_GAP = 4
+/** White outline around the label at a range's end, in px */
+const RANGE_END_LABEL_HALO_WIDTH = 1.5
 
 /** A gradient id that is valid for any color string */
 function rangeGradientId(color: string, peakPercent: number): string {
@@ -386,6 +390,13 @@ export function ComputeChart({
     const tooltipTarget =
         hover && isActivatable(hover.model) ? hover : undefined
 
+    // A clicked range that runs past the plot gets its ends marked and
+    // labeled there, while no other dot is hovered
+    const selectedRangeEnds =
+        showUncertainty && selection && activeHover?.model === selection.model
+            ? getRangeEndsOutsidePlot(selection.model)
+            : []
+
     const labeledDots = new Set(labels.map((label) => label.model))
 
     // Focused group on top, then labeled dots, then reported figures over
@@ -472,6 +483,27 @@ export function ComputeChart({
                 rangePeakPercent(isLog, model.confidence)
             ),
         }
+    }
+
+    /** A range's ends that lie beyond the plot's top or bottom */
+    function getRangeEndsOutsidePlot(model: AiModel): RangeEnd[] {
+        const range = getComputeRange(
+            model.trainingComputeFlop,
+            model.confidence
+        )
+        if (!range) return []
+        const x = xScale(model.year)
+        return range
+            .map((value) => ({ value, y: yScale(value) }))
+            .filter(({ y }) => y < plot.top || y > plot.bottom)
+            .map(({ value, y }) => ({
+                key: value,
+                x,
+                y,
+                isTop: value === range[1],
+                text: `${formatFlopInWords(value)} FLOP`,
+                color: getColor(colorBy, model),
+            }))
     }
 
     const rangeGradients = showUncertainty
@@ -697,6 +729,24 @@ export function ComputeChart({
                         pointerEvents="none"
                     />
                 )}
+                {selectedRangeEnds.map((end) => (
+                    <text
+                        key={end.key}
+                        pointerEvents="none"
+                        x={end.x + RANGE_END_LABEL_GAP}
+                        y={end.y}
+                        dominantBaseline={end.isTop ? "hanging" : "auto"}
+                        fontSize={FONT_SIZE}
+                        fontWeight={700}
+                        fill={end.color}
+                        stroke="#fff"
+                        strokeWidth={2 * RANGE_END_LABEL_HALO_WIDTH}
+                        strokeLinejoin="round"
+                        paintOrder="stroke"
+                    >
+                        {end.text}
+                    </text>
+                ))}
                 {activeHover && (
                     <circle
                         {...getDotProps(activeHover.model)}
@@ -732,6 +782,16 @@ export function ComputeChart({
 interface ModelAtPosition {
     model: AiModel
     position: { x: number; y: number }
+}
+
+interface RangeEnd {
+    key: number
+    x: number
+    y: number
+    /** The range's upper end, as against its lower one */
+    isTop: boolean
+    text: string
+    color: string
 }
 
 function ModelLabel({
