@@ -18,8 +18,13 @@ import {
     isInIFrame,
     isInSameOriginIFrame,
     isMultiDimDataExplorer,
+    omitNotApplicableDimensions,
     omitUndefinedValues,
 } from "@ourworldindata/utils"
+import {
+    useResolveMultiDimChoices,
+    withDimensionChoices,
+} from "./multiDimSettings.js"
 import {
     ArchiveContext,
     DataPageRelatedResearch,
@@ -197,13 +202,21 @@ export function DataPageContent({
             config.filterToAvailableChoices({}).selectedChoices,
         [settings, initialViewDimensions, config]
     )
-    const displayedSearchParams = useMemo(
-        () => searchParams ?? new URLSearchParams(initialViewDimensions),
-        [searchParams, initialViewDimensions]
+    const initialViewParams = useMemo(
+        () =>
+            initialViewDimensions
+                ? omitNotApplicableDimensions(initialViewDimensions)
+                : undefined,
+        [initialViewDimensions]
     )
-    const fallbackQueryString = initialViewDimensions
-        ? `?${new URLSearchParams(initialViewDimensions).toString()}`
+    const displayedSearchParams = useMemo(
+        () => searchParams ?? new URLSearchParams(initialViewParams),
+        [searchParams, initialViewParams]
+    )
+    const fallbackQueryString = initialViewParams
+        ? `?${new URLSearchParams(initialViewParams).toString()}`
         : ""
+    const resolveChoices = useResolveMultiDimChoices(config, displayedSettings)
 
     const updateGrapher = useCallback(
         (
@@ -317,12 +330,11 @@ export function DataPageContent({
             const grapher = grapherStateRef.current
             if (!grapher) return
 
-            const { selectedChoices } =
-                config.filterToAvailableChoices(settings)
-            const newSearchParams = {
-                ...grapher.changedParams,
-                ...selectedChoices,
-            }
+            const selectedChoices = resolveChoices(settings)
+            const newSearchParams = withDimensionChoices(
+                grapher.changedParams,
+                selectedChoices
+            )
             const newGrapherParams: GrapherQueryParams = {
                 ...newSearchParams,
                 // Pass the previous tab to grapher, but don't set it in URL. We
@@ -343,7 +355,7 @@ export function DataPageContent({
             )
             updateGrapher(grapher, selectedChoices, newGrapherParams)
         },
-        [config, setSearchParams, updateGrapher]
+        [resolveChoices, setSearchParams, updateGrapher]
     )
 
     useMultiDimAnalytics(settings ? slug : null, config, displayedSettings)
@@ -355,13 +367,12 @@ export function DataPageContent({
         if (!searchParams || !settings) return
         const grapher = grapherStateRef.current
         if (!grapher) return
-        const queryParams = {
-            // On first page load, query params may be empty but settings are
-            // already correctly computed, so include them (e.g. for embed
-            // URLs).
-            ...Object.fromEntries(searchParams.entries()),
-            ...settings,
-        }
+        // On first page load, query params may be empty but settings are
+        // already correctly computed, so include them (e.g. for embed URLs).
+        const queryParams = withDimensionChoices(
+            Object.fromEntries(searchParams.entries()),
+            settings
+        )
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
         updateGrapher(grapher, settings, queryParams)
@@ -386,10 +397,9 @@ export function DataPageContent({
         if (settings && isGrapherConfigReady && grapherChangedParams) {
             setSearchParams(
                 new URLSearchParams(
-                    omitUndefinedValues({
-                        ...grapherChangedParams,
-                        ...settings,
-                    })
+                    omitUndefinedValues(
+                        withDimensionChoices(grapherChangedParams, settings)
+                    )
                 ),
                 { replace: true }
             )
@@ -463,7 +473,7 @@ export function DataPageContent({
             slug={slug}
             baseUrl={`${BAKED_GRAPHER_URL}/${slug}`}
             searchParams={displayedSearchParams}
-            externalQueryParams={displayedSettings}
+            externalQueryParams={omitNotApplicableDimensions(displayedSettings)}
             tableForDownload={tableForDownload}
             filteredTableForDownload={filteredTableForDownload}
             yColumns={yColumns}
