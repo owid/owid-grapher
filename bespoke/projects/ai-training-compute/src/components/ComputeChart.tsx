@@ -240,10 +240,10 @@ function layOutComputeChart({
 }: ComputeChartProps) {
     const isNarrow = width < NARROW_BREAKPOINT
     const isLog = yScaleType === "log"
-    const [startYear, endYear] = xDomain
+    const [domainStart, domainEnd] = xDomain
 
     const visibleModels = models.filter(
-        (m) => m.year >= startYear && m.year <= endYear
+        (m) => m.year >= domainStart && m.year < domainEnd
     )
     const isInFocus = (model: AiModel): boolean =>
         !focusedGroup || COLOR_SCHEMES[colorBy].groupOf(model) === focusedGroup

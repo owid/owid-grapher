@@ -285,7 +285,7 @@ function getGroupsInView(
     const groupOf = COLOR_SCHEMES[colorBy].groupOf
     return new Set(
         models
-            .filter((m) => m.year >= start && m.year <= end)
+            .filter((m) => m.year >= start && m.year < end)
             .map(groupOf)
             .filter((group) => group !== undefined)
     )
