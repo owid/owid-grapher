@@ -17,11 +17,7 @@ import {
 import type { CoreColumn } from "@ourworldindata/core-table"
 import type { DisplaySource } from "@ourworldindata/types"
 import { GrapherState } from "@ourworldindata/grapher"
-import {
-    getActiveDownloadFilters,
-    getTableForDownloadRequest,
-    parseDownloadTableRequest,
-} from "./downloadTableRequest.js"
+import type { DownloadRequest } from "./downloadTableRequest.js"
 
 const markdownNewlineEnding = "  "
 
@@ -292,16 +288,9 @@ function* columnReadmeText(col: CoreColumn) {
 }
 
 function* activeFilterSettings(
-    grapherState: GrapherState,
-    searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
+    filterSettings: Record<string, string> | undefined
 ) {
-    const filterSettings = getActiveDownloadFilters(
-        grapherState,
-        searchParams,
-        multiDimAvailableDimensions
-    )
-    if (filterSettings && !_.isEmpty(filterSettings)) {
+    if (filterSettings) {
         yield ""
         yield `### Active Filters`
         yield ""
@@ -327,8 +316,7 @@ function* activeFilterSettings(
 export function constructReadme(
     grapherState: GrapherState,
     columns: CoreColumn[],
-    searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
+    request: DownloadRequest
 ): string {
     const isSingleColumn = columns.length === 1
     // Some computed columns have neither a source nor origins - filter these away
@@ -343,10 +331,12 @@ export function constructReadme(
 
     const downloadDate = formatDate(new Date()) // formats the date as "October 10, 2024"
 
-    const table = getTableForDownloadRequest(
-        grapherState,
-        parseDownloadTableRequest(searchParams)
-    )
+    // Filtering rows doesn't change the columns, so a download filtered by
+    // country or time checks the full table
+    const table =
+        request.rows.type === "chartView"
+            ? grapherState.filteredTableForDownload
+            : grapherState.tableForDownload
     const hasOriginalTimeColumn = table.columnsAsArray.some(
         (column) => column.def.derivedFrom?.relationship === "originalTime"
     )
@@ -372,7 +362,7 @@ export function constructReadme(
     const readme = `# ${grapherState.effectiveTitle} - Data package
 
 This data package contains the data that powers the chart ["${grapherState.effectiveTitle}"](${urlWithFilters}) on the Our World in Data website.${downloadedOn}
-${[...activeFilterSettings(grapherState, searchParams, multiDimAvailableDimensions)].join("\n")}
+${[...activeFilterSettings(request.activeFilters)].join("\n")}
 ## CSV structure
 
 Each row is an observation for an entity (usually a country or region) at a timepoint.

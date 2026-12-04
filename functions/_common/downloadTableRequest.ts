@@ -7,8 +7,9 @@ import {
     parseGrapherQueryParams,
 } from "@ourworldindata/grapher"
 import { OwidTable } from "@ourworldindata/core-table"
-import { EntityName, TimeBounds } from "@ourworldindata/types"
+import { EntityName, Time } from "@ourworldindata/types"
 import {
+    findClosestTime,
     getTimeDomainFromQueryString,
     timeFromTimebounds,
 } from "@ourworldindata/utils"
@@ -16,7 +17,8 @@ import { StatusError } from "itty-router"
 import { getGrapherFilters } from "./urlTools.js"
 
 /**
- * Which rows a data download (CSV, ZIP) contains.
+ * Which rows a data download (CSV, ZIP, readme, metadata) describes, resolved
+ * once per request against the chart's data.
  *
  * - `full`: every entity and time point, ignoring the chart's state.
  * - `chartView`: what the chart displays for the given query params
@@ -29,37 +31,63 @@ import { getGrapherFilters } from "./urlTools.js"
  *   has a `country` or `time` param, since that's how scripts and agents
  *   naturally ask for a subset.
  */
-export type DownloadTableRequest =
+export type DownloadRows =
     | { type: "full" }
     | { type: "chartView" }
     | {
           type: "urlFilters"
-          country?: CountryFilter
-          /** The `time` param and the bounds it parses to */
-          time?: { param: string; bounds: TimeBounds }
+          entityNames?: EntityName[]
+          time?: { start: Time; end: Time }
       }
 
-interface CountryFilter {
-    /** The `country` param as given, for error messages */
-    raw: string
-    /** The entities it names, read the way Grapher reads it */
-    entityNames: EntityName[]
+export interface DownloadRequest {
+    rows: DownloadRows
     /**
-     * Without a `~`, Grapher reads the param in the legacy format, which
-     * splits it on spaces (`+`), so `country=United%20States` names "United"
-     * and "States". This is the whole value read as one name or code, used
-     * instead when the chart has that entity.
+     * The query params that shaped the download, as listed in its readme and
+     * metadata: only params that changed which rows were downloaded.
      */
-    wholeValue?: EntityName
+    activeFilters?: Record<string, string>
 }
 
-export function parseDownloadTableRequest(
-    searchParams: URLSearchParams
-): DownloadTableRequest {
+const COUNTRY_HINT =
+    'Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.'
+const TIME_HINT =
+    "Use a year (time=2020), a range (time=2000..2020), a date (time=2020-01-31), latest or earliest, e.g. time=2000..latest."
+
+/**
+ * Throws a 400 for a `country` or `time` param that can't be applied in the
+ * inferred (no `csvType`) case, since a header-only or unfiltered CSV would
+ * read as an answer.
+ */
+export function resolveDownloadRequest(
+    grapherState: GrapherState,
+    searchParams: URLSearchParams,
+    multiDimAvailableDimensions?: string[]
+): DownloadRequest {
     const csvType = searchParams.get("csvType")
-    if (csvType === "filtered") return { type: "chartView" }
+    const withFilters = (
+        rows: DownloadRows,
+        filters: Record<string, string> | undefined
+    ): DownloadRequest => ({
+        rows,
+        activeFilters: _.isEmpty(filters) ? undefined : filters,
+    })
+
+    // The chart's view depends on all of its params
+    if (csvType === "filtered")
+        return withFilters(
+            { type: "chartView" },
+            getGrapherFilters(searchParams, multiDimAvailableDimensions)
+        )
+
+    // A multi-dim's dimension params pick the view whose data is downloaded
+    const activeFilters: Record<string, string> = _.pick(
+        Object.fromEntries(searchParams),
+        multiDimAvailableDimensions ?? []
+    )
+
     // Any other explicit value (`full` or an unknown one) keeps the full data
-    if (csvType !== null) return { type: "full" }
+    if (csvType !== null) return withFilters({ type: "full" }, activeFilters)
 
     // Read country and time the way Grapher does, including legacy formats
     // (e.g. `year=` or `+`-delimited countries)
@@ -67,65 +95,107 @@ export function parseDownloadTableRequest(
         "?" + searchParams.toString()
     )
     const parsed = parseGrapherQueryParams(params)
-
-    const rawCountry = searchParams.get("country") ?? ""
-    const country =
+    const countryEntityNames =
         parsed.country.status === "valid" && parsed.country.value.length > 0
-            ? {
-                  raw: rawCountry,
-                  entityNames: parsed.country.value,
-                  wholeValue: rawCountry.includes("~")
-                      ? undefined
-                      : codeToEntityName(rawCountry.trim()),
-              }
+            ? parsed.country.value
             : undefined
-    const time =
-        parsed.time.status === "valid"
-            ? {
-                  param: parsed.time.value,
-                  bounds: getTimeDomainFromQueryString(parsed.time.value),
-              }
-            : undefined
-
-    if (!country && !time) return { type: "full" }
-    return { type: "urlFilters", country, time }
-}
-
-export function getTableForDownloadRequest(
-    grapherState: GrapherState,
-    request: DownloadTableRequest
-): OwidTable {
-    if (request.type === "full") return grapherState.tableForDownload
-    if (request.type === "chartView")
-        return grapherState.filteredTableForDownload
+    if (parsed.time.status === "invalid")
+        throw new StatusError(
+            400,
+            `time=${parsed.time.rawValue}: invalid time. ${TIME_HINT}`
+        )
+    const timeParam =
+        parsed.time.status === "valid" ? parsed.time.value : undefined
+    if (!countryEntityNames && timeParam === undefined)
+        return withFilters({ type: "full" }, activeFilters)
 
     let table = grapherState.tableForDownload
-    if (request.country) {
-        const entityNames = resolveCountryFilter(grapherState, request.country)
-        const available = new Set(table.availableEntityNames)
-        const unmatched = entityNames.filter((name) => !available.has(name))
-        // A partial match is an error too: rows that silently lack one of the
-        // requested countries read as "no data for that country"
-        if (unmatched.length > 0)
-            throw new StatusError(
-                400,
-                `country=${request.country.raw}: this chart has no data for ${unmatched
-                    .map((name) => `"${name}"`)
-                    .join(
-                        ", "
-                    )}. Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.`
-            )
+    let entityNames: EntityName[] | undefined
+    if (countryEntityNames) {
+        const rawCountry = searchParams.get("country") ?? ""
+        entityNames = resolveCountryParam(table, rawCountry, countryEntityNames)
         table = table.filterByEntityNames(entityNames)
+        activeFilters.country = generateSelectedEntityNamesParam(entityNames)
     }
-    const timeRange = table.timeRange
-    if (request.time && timeRange) {
-        // `earliest` and `latest` refer to the time range of the requested
-        // entities, so `country=~ISL&time=latest` gives Iceland's most recent
-        // year even if other countries have more recent data
-        const [minTime, maxTime] = timeRange
-        const [start, end] = request.time.bounds.map((bound) =>
-            timeFromTimebounds(bound, minTime, maxTime)
+
+    let time: { start: Time; end: Time } | undefined
+    if (timeParam !== undefined) {
+        time = resolveTimeParam(table, timeParam)
+        activeFilters.time = timeParam
+    }
+
+    return withFilters({ type: "urlFilters", entityNames, time }, activeFilters)
+}
+
+function resolveCountryParam(
+    table: OwidTable,
+    rawCountry: string,
+    parsedEntityNames: EntityName[]
+): EntityName[] {
+    const available = table.availableEntityNameSet
+
+    // A value without `~` is in Grapher's legacy format, where `+` separates
+    // entities. Re-encoding the decoded params ("?" + searchParams.toString())
+    // turns spaces into `+`, and clients like Python's requests send a
+    // literal `+`, so `country=United%20States` would name "United" and
+    // "States". Read the whole value as one name or code first.
+    if (!rawCountry.includes("~")) {
+        const wholeValue = codeToEntityName(rawCountry.trim())
+        if (available.has(wholeValue)) return [wholeValue]
+    }
+
+    // A partial match is an error too: rows that silently lack one of the
+    // requested countries read as "no data for that country"
+    const unmatched = parsedEntityNames.filter((name) => !available.has(name))
+    if (unmatched.length > 0)
+        throw new StatusError(
+            400,
+            `country=${rawCountry}: this chart has no data for ${unmatched
+                .map((name) => `"${name}"`)
+                .join(", ")}. ${COUNTRY_HINT}`
         )
+    return parsedEntityNames
+}
+
+/** Resolves a valid `time` param against the requested entities' data */
+function resolveTimeParam(
+    table: OwidTable,
+    timeParam: string
+): { start: Time; end: Time } | undefined {
+    const timeRange = table.timeRange
+    if (!timeRange) return undefined
+    const [minTime, maxTime] = timeRange
+    const [startBound, endBound] = getTimeDomainFromQueryString(timeParam)
+
+    // `earliest` and `latest` refer to the requested entities' data, so
+    // `country=~ISL&time=latest` gives Iceland's most recent year even if
+    // other countries have more recent data
+    const start = timeFromTimebounds(startBound, minTime, maxTime)
+    const end = timeFromTimebounds(endBound, minTime, maxTime)
+
+    // A single time snaps to the closest one with data, as Grapher does, so
+    // `time=2015` works for data recorded every other year. Ranges are exact.
+    if (start === end) {
+        const closest = findClosestTime(
+            _.sortBy(table.timeColumn.uniqValues as Time[]),
+            start
+        )
+        if (closest !== undefined) return { start: closest, end: closest }
+    }
+    return { start, end }
+}
+
+export function getTableForDownload(
+    grapherState: GrapherState,
+    rows: DownloadRows
+): OwidTable {
+    if (rows.type === "full") return grapherState.tableForDownload
+    if (rows.type === "chartView") return grapherState.filteredTableForDownload
+
+    let table = grapherState.tableForDownload
+    if (rows.entityNames) table = table.filterByEntityNames(rows.entityNames)
+    if (rows.time) {
+        const { start, end } = rows.time
         // Not filterByTimeRange, which re-sorts the rows by time
         table = table.columnFilter(
             table.timeColumn.slug,
@@ -134,47 +204,4 @@ export function getTableForDownloadRequest(
         )
     }
     return table
-}
-
-function resolveCountryFilter(
-    grapherState: GrapherState,
-    country: CountryFilter
-): EntityName[] {
-    const { wholeValue } = country
-    if (
-        wholeValue !== undefined &&
-        grapherState.tableForDownload.availableEntityNames.includes(wholeValue)
-    )
-        return [wholeValue]
-    return country.entityNames
-}
-
-/**
- * The query params that shaped a download, as listed in its readme and
- * metadata. Only params that changed which rows were downloaded are included.
- */
-export function getActiveDownloadFilters(
-    grapherState: GrapherState,
-    searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
-): Record<string, string> | undefined {
-    const request = parseDownloadTableRequest(searchParams)
-    // The chart's view depends on all of its params
-    if (request.type === "chartView")
-        return getGrapherFilters(searchParams, multiDimAvailableDimensions)
-
-    if (!searchParams.size) return undefined
-    // A multi-dim's dimension params pick the view whose data is downloaded
-    const filters: Record<string, string> = _.pick(
-        Object.fromEntries(searchParams),
-        multiDimAvailableDimensions ?? []
-    )
-    if (request.type === "urlFilters") {
-        if (request.country)
-            filters.country = generateSelectedEntityNamesParam(
-                resolveCountryFilter(grapherState, request.country)
-            )
-        if (request.time) filters.time = request.time.param
-    }
-    return filters
 }

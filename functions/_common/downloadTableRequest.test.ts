@@ -10,11 +10,9 @@ import {
     SynthesizeGDPTable,
 } from "@ourworldindata/core-table"
 import { assembleCsv } from "./downloadFunctions.js"
+import { assembleMetadata } from "./metadataTools.js"
 import { constructReadme } from "./readmeTools.js"
-import {
-    getActiveDownloadFilters,
-    parseDownloadTableRequest,
-} from "./downloadTableRequest.js"
+import { resolveDownloadRequest } from "./downloadTableRequest.js"
 
 // The image renderer imports font binaries that Vite can't load in tests
 vi.mock(import("./grapherRenderer.js"), () => ({}))
@@ -24,7 +22,8 @@ vi.mock(import("./grapherRenderer.js"), () => ({}))
  * the full data: the named dimension is restricted, the other one stays
  * complete, and the chart's own state (default selection, time range, tab,
  * stack mode) has no effect. Explicit `csvType=full` and `csvType=filtered`
- * keep their meaning.
+ * keep their meaning. A country or time that can't be applied is a 400,
+ * since a header-only or unfiltered CSV would read as an answer.
  *
  * The chart below is set up so that its view differs from the full data in
  * every dimension: it selects only France, starts in 2005 and opens on the
@@ -63,12 +62,17 @@ function makeChart(
     return grapherState
 }
 
-function downloadRows(queryStr: string, config = {}): string[][] {
-    const csv = assembleCsv(
-        makeChart(queryStr, config),
-        new URLSearchParams(queryStr)
+function download(grapherState: GrapherState, queryStr: string): string {
+    const searchParams = new URLSearchParams(queryStr)
+    return assembleCsv(
+        grapherState,
+        searchParams,
+        resolveDownloadRequest(grapherState, searchParams)
     )
-    return csv
+}
+
+function downloadRows(queryStr: string, config = {}): string[][] {
+    return download(makeChart(queryStr, config), queryStr)
         .trim()
         .split("\n")
         .slice(1)
@@ -128,8 +132,6 @@ describe("CSV download without csvType", () => {
         ["country=ISL", ["Iceland"]],
         ["country=~ISL~DEU", ["Germany", "Iceland"]],
         ["country=~Iceland", ["Iceland"]],
-        // Legacy `+`-delimited form
-        ["country=ISL+DEU", ["Germany", "Iceland"]],
     ])("reads %s like Grapher does", (country, entities) => {
         expect(entitiesAndYears(downloadRows(`?${country}`))).toEqual({
             entities,
@@ -144,13 +146,38 @@ describe("CSV download without csvType", () => {
             (row) => !(row.entityName === "Iceland" && Number(row.year) > 2006),
             "Drop Iceland's recent years"
         )
-        const csv = assembleCsv(
-            grapherState,
-            new URLSearchParams("?country=~ISL&time=latest")
-        )
+        const csv = download(grapherState, "?country=~ISL&time=latest")
         expect(csv.trim().split("\n").slice(1)).toEqual([
             expect.stringMatching(/^Iceland,ISL,2006,/),
         ])
+    })
+
+    describe("with data for every fourth year", () => {
+        const sparseChart = (queryStr: string): GrapherState => {
+            const grapherState = makeChart(queryStr)
+            grapherState.inputTable = grapherState.inputTable.rowFilter(
+                (row) => [2000, 2004, 2008].includes(Number(row.year)),
+                "Keep every fourth year"
+            )
+            return grapherState
+        }
+        const years = (queryStr: string): number[] =>
+            entitiesAndYears(
+                download(sparseChart(queryStr), queryStr)
+                    .trim()
+                    .split("\n")
+                    .slice(1)
+                    .map((line) => line.split(","))
+            ).years
+
+        it("snaps a single year to the closest one with data, as Grapher does", () => {
+            expect(years("?time=2005")).toEqual([2004])
+        })
+
+        it("keeps ranges exact", () => {
+            expect(years("?time=2001..2007")).toEqual([2004])
+            expect(years("?time=2005..2007")).toEqual([])
+        })
     })
 
     it("reads the legacy year param as time", () => {
@@ -195,13 +222,14 @@ describe("CSV download without csvType", () => {
     })
 
     it("still splits a value without ~ on spaces when that names the chart's entities", () => {
-        // Legacy `+`-delimited form, decoded to "ISL DEU"
+        // Legacy `+`-delimited form, decoded to "ISL DEU"; Grapher reads it the
+        // same way
         expect(
             entitiesAndYears(downloadRows("?country=ISL+DEU")).entities
         ).toEqual(["Germany", "Iceland"])
     })
 
-    it.each(["?country=", "?time=foo", "?tab=chart&stackMode=relative", ""])(
+    it.each(["?country=", "?time=", "?tab=chart&stackMode=relative", ""])(
         "returns the full data when there is no usable country or time filter (%s)",
         (queryStr) => {
             expect(entitiesAndYears(downloadRows(queryStr))).toEqual({
@@ -210,32 +238,23 @@ describe("CSV download without csvType", () => {
             })
         }
     )
-
-    it("ignores an invalid time but still applies the country", () => {
-        expect(
-            entitiesAndYears(downloadRows("?country=~ISL&time=foo"))
-        ).toEqual({ entities: ["Iceland"], years: ALL_YEARS })
-    })
 })
+
+const expectBadRequest = (queryStr: string, message: string): void => {
+    expect(() => downloadRows(queryStr)).toThrow(
+        expect.objectContaining({ status: 400, message })
+    )
+}
 
 describe("CSV download for a country the chart doesn't have", () => {
     // A header-only CSV reads as "this data doesn't exist", so a country that
     // matches nothing is a bad request, also when other countries match
-    const expectBadRequest = (queryStr: string, message: string): void => {
-        expect(() => downloadRows(queryStr)).toThrow(
-            expect.objectContaining({ status: 400, message })
-        )
-    }
     const HINT =
         'Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.'
 
     it.each([
         [
             "?country=~XYZ",
-            `country=~XYZ: this chart has no data for "XYZ". ${HINT}`,
-        ],
-        [
-            "?country=~XYZ&time=latest",
             `country=~XYZ: this chart has no data for "XYZ". ${HINT}`,
         ],
         [
@@ -253,6 +272,26 @@ describe("CSV download for a country the chart doesn't have", () => {
 
     it("still ignores unknown countries with an explicit csvType", () => {
         expect(downloadRows("?csvType=full&country=~XYZ")).toHaveLength(
+            ALL_ENTITIES.length * ALL_YEARS.length
+        )
+    })
+})
+
+describe("CSV download with an invalid time", () => {
+    // Returning the full file would read as data for the requested time
+    const HINT =
+        "Use a year (time=2020), a range (time=2000..2020), a date (time=2020-01-31), latest or earliest, e.g. time=2000..latest."
+
+    it.each(["?time=foo", "?country=~ISL&time=2000-2005"])(
+        "rejects %s",
+        (queryStr) => {
+            const time = new URLSearchParams(queryStr).get("time")
+            expectBadRequest(queryStr, `time=${time}: invalid time. ${HINT}`)
+        }
+    )
+
+    it("still ignores an invalid time with an explicit csvType", () => {
+        expect(downloadRows("?csvType=full&time=foo")).toHaveLength(
             ALL_ENTITIES.length * ALL_YEARS.length
         )
     })
@@ -279,57 +318,57 @@ describe("CSV download with an explicit csvType", () => {
     })
 })
 
-describe(parseDownloadTableRequest, () => {
-    it("reads country and time", () => {
-        expect(
-            parseDownloadTableRequest(
-                new URLSearchParams("country=~ISL~FRA&time=2000..latest")
+describe("activeFilters in the download's metadata", () => {
+    const activeFilters = (
+        queryStr: string,
+        multiDimDimensions?: string[]
+    ): Record<string, string> | undefined => {
+        const grapherState = makeChart(queryStr)
+        const searchParams = new URLSearchParams(queryStr)
+        return assembleMetadata(
+            grapherState,
+            searchParams,
+            resolveDownloadRequest(
+                grapherState,
+                searchParams,
+                multiDimDimensions
             )
-        ).toEqual({
-            type: "urlFilters",
-            country: {
-                raw: "~ISL~FRA",
-                entityNames: ["Iceland", "France"],
-                wholeValue: undefined,
-            },
-            time: { param: "2000..latest", bounds: [2000, Infinity] },
-        })
-    })
-})
-
-describe(getActiveDownloadFilters, () => {
-    const filters = (queryStr: string, multiDimDimensions?: string[]) =>
-        getActiveDownloadFilters(
-            makeChart(""),
-            new URLSearchParams(queryStr),
-            multiDimDimensions
-        )
+        ).activeFilters
+    }
 
     it("lists only country and time for an inferred filter", () => {
-        expect(filters("country=~ISL&tab=map&stackMode=relative")).toEqual({
-            country: "~ISL",
-        })
+        expect(
+            activeFilters("country=~ISL&tab=map&stackMode=relative")
+        ).toEqual({ country: "~ISL" })
     })
 
     it("lists every chart param for the chart's view", () => {
-        expect(filters("csvType=filtered&country=~ISL&tab=map")).toEqual({
+        expect(activeFilters("csvType=filtered&country=~ISL&tab=map")).toEqual({
             country: "~ISL",
             tab: "map",
         })
     })
 
-    it("lists no country or time for the full data", () => {
-        expect(filters("csvType=full&country=~ISL&time=2005")).toEqual({})
+    it("lists nothing for the full data", () => {
+        expect(
+            activeFilters("csvType=full&country=~ISL&time=2005")
+        ).toBeUndefined()
     })
 
     it("lists multi-dim view params, which pick the downloaded data", () => {
-        expect(filters("csvType=full&age=adults&tab=map", ["age"])).toEqual({
-            age: "adults",
-        })
-        expect(filters("time=2005&age=adults", ["age"])).toEqual({
+        expect(
+            activeFilters("csvType=full&age=adults&tab=map", ["age"])
+        ).toEqual({ age: "adults" })
+        expect(activeFilters("time=2005&age=adults", ["age"])).toEqual({
             age: "adults",
             time: "2005",
         })
+    })
+
+    it("rejects an unknown country like the CSV does", () => {
+        expect(() => activeFilters("country=~Atlantis")).toThrow(
+            expect.objectContaining({ status: 400 })
+        )
     })
 })
 
@@ -339,7 +378,7 @@ describe("readme of a download", () => {
         return constructReadme(
             grapherState,
             grapherState.tableForDownload.getColumns([SampleColumnSlugs.GDP]),
-            new URLSearchParams(queryStr)
+            resolveDownloadRequest(grapherState, new URLSearchParams(queryStr))
         )
     }
 

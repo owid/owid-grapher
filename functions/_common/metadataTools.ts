@@ -18,7 +18,7 @@ import {
     getIndicatorCitations,
     stripDetailOnDemandLinks,
 } from "@ourworldindata/utils"
-import { getActiveDownloadFilters } from "./downloadTableRequest.js"
+import type { DownloadRequest } from "./downloadTableRequest.js"
 
 type MetadataColumn = {
     titleShort: string
@@ -67,7 +67,7 @@ export const getColumnsForMetadata = (grapherState: GrapherState) => {
 export function assembleMetadata(
     grapherState: GrapherState,
     searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
+    request: DownloadRequest
 ) {
     const useShortNames = searchParams.get("useColumnShortNames") === "true"
 
@@ -160,11 +160,7 @@ export function assembleMetadata(
         columns: Object.fromEntries(columns),
         // date downloaded should be YYYY-MM-DD
         dateDownloaded: dateDownloaded.toISOString().split("T")[0],
-        activeFilters: getActiveDownloadFilters(
-            grapherState,
-            searchParams,
-            multiDimAvailableDimensions
-        ),
+        activeFilters: request.activeFilters,
     }
 
     return _.cloneDeepWith(fullMetadata, (value) =>
