@@ -234,15 +234,18 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
     private renderSource({
         column,
         title,
+        attribution,
         timespan,
     }: {
         column: CoreColumn
         title?: string
+        attribution?: string
         timespan?: string
     }): React.ReactElement {
         return (
             <Source
                 title={title}
+                titleFragments={attribution}
                 column={column}
                 timespan={timespan}
                 editBaseUrl={this.editBaseUrl}
@@ -441,6 +444,7 @@ interface SourceContent {
 interface SourceProps {
     column: CoreColumn
     title?: string
+    titleFragments?: string
     timespan?: string
     editBaseUrl?: string
     isEmbeddedInADataPage?: boolean
@@ -460,6 +464,10 @@ export class Source extends React.Component<SourceProps> {
 
     @computed private get title(): string {
         return this.props.title ?? this.content.title
+    }
+
+    @computed private get titleFragments(): string | undefined {
+        return this.props.titleFragments ?? this.content.titleFragments
     }
 
     @computed private get timespan(): string | undefined {
@@ -507,10 +515,10 @@ export class Source extends React.Component<SourceProps> {
         return (
             <h2>
                 <span className="title">{this.title}</span>{" "}
-                {this.content.titleFragments && (
+                {this.titleFragments && (
                     <>
                         <span className="title-fragments">
-                            {this.content.titleFragments}
+                            {this.titleFragments}
                         </span>{" "}
                     </>
                 )}
