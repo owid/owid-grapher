@@ -322,3 +322,21 @@ export function toPageRow(
 
 /** A row of either namespace, as the indexer handles it */
 export type IndexRow = ChartRow | PageRow
+
+/**
+ * Keeps one row per id, the last one, which is what Algolia ends up with,
+ * since turbopuffer rejects a write that holds an id twice. Two featured
+ * metrics whose URLs differ only in the order of their query parameters
+ * make the same record.
+ */
+export function uniqueById<T extends { id: string }>(
+    rows: T[]
+): { rows: T[]; duplicateIds: string[] } {
+    const byId = new Map<string, T>()
+    const duplicateIds: string[] = []
+    for (const row of rows) {
+        if (byId.has(row.id)) duplicateIds.push(row.id)
+        byId.set(row.id, row)
+    }
+    return { rows: [...byId.values()], duplicateIds }
+}
