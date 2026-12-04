@@ -3,6 +3,7 @@ import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCircleInfo } from "@fortawesome/free-solid-svg-icons"
 import { Tippy } from "@ourworldindata/utils"
+import { SwitchButton, SwitchField } from "react-aria-components"
 
 import { useTippyContainer } from "../../hooks/useTippyContainer.js"
 
@@ -26,7 +27,12 @@ export function DualLabeledSwitch({
     const rightId = useId()
 
     return (
-        <div className={cx("dual-labeled-switch", className)}>
+        <SwitchField
+            className={cx("dual-labeled-switch", className)}
+            isSelected={value}
+            onChange={onChange}
+            aria-labelledby={`${leftId} ${rightId}`}
+        >
             <span
                 id={leftId}
                 className={cx("dual-labeled-switch__label", {
@@ -36,18 +42,11 @@ export function DualLabeledSwitch({
             >
                 {leftLabel}
             </span>
-            <label className="dual-labeled-switch__control">
-                <input
-                    type="checkbox"
-                    role="switch"
-                    checked={value}
-                    onChange={() => onChange(!value)}
-                    aria-labelledby={`${leftId} ${rightId}`}
-                />
+            <SwitchButton className="dual-labeled-switch__control">
                 <div className="dual-labeled-switch__track">
                     <div className="dual-labeled-switch__knob" />
                 </div>
-            </label>
+            </SwitchButton>
             <span
                 id={rightId}
                 className={cx("dual-labeled-switch__label", {
@@ -58,7 +57,7 @@ export function DualLabeledSwitch({
                 {rightLabel}
             </span>
             {tooltip && <DualLabeledSwitchTooltip text={tooltip} />}
-        </div>
+        </SwitchField>
     )
 }
 
