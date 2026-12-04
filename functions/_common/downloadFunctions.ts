@@ -23,6 +23,11 @@ import {
     initGrapher,
 } from "./grapherTools.js"
 import { constructReadme } from "./readmeTools.js"
+import {
+    DownloadRequest,
+    getTableForDownload,
+    resolveDownloadRequest,
+} from "./downloadTableRequest.js"
 import { constructSearchResultDataTableContent } from "./search/constructSearchResultDataTableContent.js"
 import { match } from "ts-pattern"
 import {
@@ -56,11 +61,16 @@ export async function fetchMetadataForGrapher(
     })
     if (inputTable) grapher.grapherState.inputTable = inputTable
 
+    const effectiveSearchParams = searchParams ?? new URLSearchParams("")
     const fullMetadata = runInAction(() =>
         assembleMetadata(
             grapher.grapherState,
-            searchParams ?? new URLSearchParams(""),
-            multiDimAvailableDimensions
+            effectiveSearchParams,
+            resolveDownloadRequest(
+                grapher.grapherState,
+                effectiveSearchParams,
+                multiDimAvailableDimensions
+            )
         )
     )
 
@@ -88,11 +98,25 @@ export async function fetchZipForGrapher(
     if (inputTable) grapher.grapherState.inputTable = inputTable
     ensureDownloadOfDataAllowed(grapher.grapherState)
     const effectiveSearchParams = searchParams ?? new URLSearchParams("")
-    const { metadata, readme, csv } = runInAction(() => ({
-        metadata: assembleMetadata(grapher.grapherState, effectiveSearchParams),
-        readme: assembleReadme(grapher.grapherState, effectiveSearchParams),
-        csv: assembleCsv(grapher.grapherState, effectiveSearchParams),
-    }))
+    const { metadata, readme, csv } = runInAction(() => {
+        const request = resolveDownloadRequest(
+            grapher.grapherState,
+            effectiveSearchParams
+        )
+        return {
+            metadata: assembleMetadata(
+                grapher.grapherState,
+                effectiveSearchParams,
+                request
+            ),
+            readme: assembleReadme(grapher.grapherState, request),
+            csv: assembleCsv(
+                grapher.grapherState,
+                effectiveSearchParams,
+                request
+            ),
+        }
+    })
     console.log("Fetched the parts, creating zip file")
 
     // Use the slugified display title as filename for multi-dims
@@ -121,15 +145,12 @@ export async function fetchZipForGrapher(
 
 export function assembleCsv(
     grapherState: GrapherState,
-    searchParams: URLSearchParams
+    searchParams: URLSearchParams,
+    request: DownloadRequest
 ): string {
     const shouldUseShortNames =
         searchParams.get("useColumnShortNames") === "true"
-    const shouldUseFilteredTable = searchParams.get("csvType") === "filtered"
-
-    const table = shouldUseFilteredTable
-        ? grapherState.filteredTableForDownload
-        : grapherState.tableForDownload
+    const table = getTableForDownload(grapherState, request.rows)
 
     return table.toPrettyCsv({ useShortNames: shouldUseShortNames })
 }
@@ -154,9 +175,14 @@ export async function fetchCsvForGrapher(
     console.log("checking if download is allowed")
     ensureDownloadOfDataAllowed(grapher.grapherState)
     console.log("data download is allowed")
-    const csv = assembleCsv(
-        grapher.grapherState,
-        searchParams ?? new URLSearchParams("")
+    const effectiveSearchParams = searchParams ?? new URLSearchParams("")
+    // In one action, so the download table is built only once
+    const csv = runInAction(() =>
+        assembleCsv(
+            grapher.grapherState,
+            effectiveSearchParams,
+            resolveDownloadRequest(grapher.grapherState, effectiveSearchParams)
+        )
     )
     return new Response(csv, {
         headers: {
@@ -201,8 +227,11 @@ export async function fetchReadmeForGrapher(
     const readme = runInAction(() =>
         assembleReadme(
             grapher.grapherState,
-            searchParams ?? new URLSearchParams(""),
-            multiDimAvailableDimensions
+            resolveDownloadRequest(
+                grapher.grapherState,
+                searchParams ?? new URLSearchParams(""),
+                multiDimAvailableDimensions
+            )
         )
     )
     return new Response(readme, {
@@ -214,16 +243,10 @@ export async function fetchReadmeForGrapher(
 
 export function assembleReadme(
     grapherState: GrapherState,
-    searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
+    request: DownloadRequest
 ): string {
     const metadataCols = getColumnsForMetadata(grapherState)
-    return constructReadme(
-        grapherState,
-        metadataCols,
-        searchParams,
-        multiDimAvailableDimensions
-    )
+    return constructReadme(grapherState, metadataCols, request)
 }
 
 export async function fetchDataValuesForGrapher(

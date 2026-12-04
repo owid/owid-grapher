@@ -91,7 +91,11 @@ export {
 } from "./core/Grapher"
 export { GrapherState } from "./core/GrapherState"
 export { GrapherAnalytics, splitPathForGA4 } from "./core/GrapherAnalytics"
-export { legacyToCurrentGrapherUrl } from "./core/GrapherUrlMigrations"
+export {
+    legacyToCurrentGrapherUrl,
+    legacyToCurrentGrapherQueryParams,
+} from "./core/GrapherUrlMigrations"
+export { parseGrapherQueryParams } from "./core/GrapherQueryParamParser"
 export {
     appendSelectedEntityColors,
     legacyToOwidTableAndDimensions,

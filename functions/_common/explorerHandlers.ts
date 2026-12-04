@@ -35,6 +35,7 @@ import {
     prepareSearchParamsBeforeExtractingDataValues,
 } from "./downloadFunctions.js"
 import { assembleMetadata } from "./metadataTools.js"
+import { resolveDownloadRequest } from "./downloadTableRequest.js"
 import { checkCache } from "./reusableHandlers.js"
 
 async function initGrapherForExplorerView(
@@ -147,9 +148,13 @@ export async function fetchCsvForExplorerView(
     ensureDownloadOfDataAllowed(grapherState)
     console.log("data download is allowed")
 
-    const csv = assembleCsv(
-        grapherState,
-        searchParams ?? new URLSearchParams("")
+    // In one action, so the download table is built only once
+    const csv = runInAction(() =>
+        assembleCsv(
+            grapherState,
+            searchParams,
+            resolveDownloadRequest(grapherState, searchParams)
+        )
     )
     return new Response(csv, {
         headers: { "Content-Type": "text/csv" },
@@ -166,7 +171,11 @@ export async function fetchMetadataForExplorerView(
         DEFAULT_IMAGE_REQUEST
     )
     const metadata = runInAction(() =>
-        assembleMetadata(grapherState, searchParams)
+        assembleMetadata(
+            grapherState,
+            searchParams,
+            resolveDownloadRequest(grapherState, searchParams)
+        )
     )
     return Response.json(metadata)
 }
@@ -180,7 +189,12 @@ export async function fetchReadmeForExplorerView(
         explorerEnv,
         DEFAULT_IMAGE_REQUEST
     )
-    const readme = runInAction(() => assembleReadme(grapherState, searchParams))
+    const readme = runInAction(() =>
+        assembleReadme(
+            grapherState,
+            resolveDownloadRequest(grapherState, searchParams)
+        )
+    )
     return new Response(readme, {
         headers: { "Content-Type": "text/markdown; charset=utf-8" },
     })
@@ -197,11 +211,14 @@ export async function fetchZipForExplorerView(
     )
 
     ensureDownloadOfDataAllowed(grapherState)
-    const { metadata, readme, csv } = runInAction(() => ({
-        metadata: assembleMetadata(grapherState, searchParams),
-        readme: assembleReadme(grapherState, searchParams),
-        csv: assembleCsv(grapherState, searchParams),
-    }))
+    const { metadata, readme, csv } = runInAction(() => {
+        const request = resolveDownloadRequest(grapherState, searchParams)
+        return {
+            metadata: assembleMetadata(grapherState, searchParams, request),
+            readme: assembleReadme(grapherState, request),
+            csv: assembleCsv(grapherState, searchParams, request),
+        }
+    })
     console.log("Fetched the parts, creating zip file")
 
     const filename = slugify(grapherState.effectiveTitle)
