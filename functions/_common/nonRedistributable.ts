@@ -8,14 +8,16 @@
 // The data API applies the same rule to `.data.json`. Like there, this is
 // friction, not DRM: a script can send any `Origin` or `Referer` it likes.
 
-import type { GrapherState } from "@ourworldindata/grapher"
+import {
+    getNonRedistributableInfo,
+    type GrapherState,
+} from "@ourworldindata/grapher"
 import { error, StatusError } from "itty-router"
 import { checkCache } from "./reusableHandlers.js"
 
+// Same test as the download modal's, so the site and the endpoints can't disagree
 export function hasNonRedistributableData(grapherState: GrapherState): boolean {
-    return grapherState.inputTable.columnsAsArray.some(
-        (col) => col.def.nonRedistributable
-    )
+    return getNonRedistributableInfo(grapherState.inputTable).cols !== undefined
 }
 
 export function ensureDownloadOfDataAllowed(grapherState: GrapherState): void {
