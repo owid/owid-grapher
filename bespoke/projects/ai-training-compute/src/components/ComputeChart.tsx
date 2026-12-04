@@ -263,7 +263,7 @@ function layOutComputeChart({
         hasCutRange:
             showUncertainty && hasRangeAbove(visibleModels, yAxis.domain[1]),
     })
-    const { plot, xScale, yScale, yTicks } = plotLayout
+    const { plot, yTop, xScale, yScale, yTicks } = plotLayout
     const yMax = yAxis.domain[1]
 
     const arrows = isLog
@@ -278,7 +278,7 @@ function layOutComputeChart({
             x: xScale(model.year),
             y: yScale(model.trainingComputeFlop),
         }))
-        .filter(({ y }) => y >= plot.top - 1 && y <= plot.bottom + 1)
+        .filter(({ y }) => y >= yTop - 1 && y <= plot.bottom + 1)
 
     const labels = layoutModelLabels({
         models: interactiveDots
@@ -317,7 +317,7 @@ function layOutComputeChart({
             xScale,
             yScale,
             plot,
-            yTop: plotLayout.yTop,
+            yTop,
             colorBy,
             isLog,
             labeledDots,

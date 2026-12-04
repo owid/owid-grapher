@@ -33,9 +33,9 @@ export function ComputeChartDefs({
             <clipPath id="compute-chart-plot-clip">
                 <rect
                     x={plot.left - POINT_RADIUS - 2}
-                    y={plot.top - POINT_RADIUS - 2}
+                    y={yTop - POINT_RADIUS - 2}
                     width={plot.width + 2 * POINT_RADIUS + 4}
-                    height={plot.height + 2 * POINT_RADIUS + 4}
+                    height={plot.bottom - yTop + 2 * POINT_RADIUS + 4}
                 />
             </clipPath>
             {rangeGradients.map(({ id, color, peakPercent, peakOpacity }) => (
