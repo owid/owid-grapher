@@ -48,6 +48,8 @@ interface ComputeChartProps {
     /** Fixed ends of the y axis in FLOP; either may be left to the data */
     yBounds: { min?: number; max?: number }
     showUncertainty: boolean
+    /** Whether a click draws a range cut off at the plot in full, with a note in the tooltip */
+    canRevealRanges: boolean
     /** Model names to label, most important first */
     labeledModels: string[]
     /** A legend group to bring forward; the others fade */
@@ -64,6 +66,7 @@ export function ComputeChart(props: ComputeChartProps) {
         xDomain,
         yBounds: { min: yMin, max: yMax },
         showUncertainty,
+        canRevealRanges,
         labeledModels,
         focusedGroup,
     } = props
@@ -125,6 +128,7 @@ export function ComputeChart(props: ComputeChartProps) {
      * only on desktop, when its range runs past the plot
      */
     const isSelectable = (model: AiModel): boolean =>
+        canRevealRanges &&
         !isTouchDevice() &&
         showUncertainty &&
         getRangeEndsOutsidePlot(model, scales).length > 0
@@ -239,7 +243,7 @@ export function ComputeChart(props: ComputeChartProps) {
                     isPinned={isPinned}
                     colorBy={colorBy}
                     rangeTopMultiple={
-                        showUncertainty && !isLog
+                        canRevealRanges && showUncertainty && !isLog
                             ? getRangeTopMultiple(
                                   tooltipTarget.model,
                                   scales,
@@ -278,7 +282,7 @@ function layOutComputeChart({
     showUncertainty,
     labeledModels,
     focusedGroup,
-}: ComputeChartProps): ComputeChartLayout {
+}: Omit<ComputeChartProps, "canRevealRanges">): ComputeChartLayout {
     const isNarrow = width < NARROW_BREAKPOINT
     const isLog = yScaleType === "log"
     const [domainStart, domainEnd] = xDomain

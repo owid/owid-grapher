@@ -127,6 +127,12 @@ export const CONFIG_SPEC = {
         description:
             "Draw each estimate's 90% uncertainty range, from Epoch AI's confidence in it",
     },
+    disableRangeReveal: {
+        type: "boolean",
+        default: "false",
+        description:
+            "With showUncertainty, keep ranges cut off at the top of the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend",
+    },
     labeledModels: {
         type: "string",
         default:
