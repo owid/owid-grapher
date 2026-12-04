@@ -146,6 +146,10 @@
     overflow: visible;
 }
 
+.compute-chart .tooltip-container > .Tooltip {
+    z-index: 2;
+}
+
 .frame.ai-training-compute .Tooltip .frontmatter .title .annotation {
     display: block;
     font-size: 14px;
