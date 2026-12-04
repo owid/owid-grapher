@@ -433,7 +433,7 @@ export interface GrapherEntitySelectorParams {
 // Explorer Events
 
 export interface ExplorerViewParams {
-    /** Explorer path (e.g., '/explorers/migration') */
+    /** Explorer path (e.g., '/explorers/poverty-explorer') */
     explorerPath: string
     /** JSON string of the explorer view state */
     explorerView: string
