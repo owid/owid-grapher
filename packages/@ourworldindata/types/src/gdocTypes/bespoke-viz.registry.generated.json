@@ -127,6 +127,12 @@
           "default": "false"
         },
         {
+          "name": "disableRangeReveal",
+          "type": "boolean",
+          "description": "With showUncertainty, keep ranges cut off at the top of the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend",
+          "default": "false"
+        },
+        {
           "name": "labeledModels",
           "type": "string",
           "description": "Comma-separated model names (as in the data) to label on the chart, most important first",
