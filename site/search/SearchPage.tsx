@@ -20,7 +20,8 @@ export const SearchPage = (props: {
     topicTagGraph: TagGraphRoot
 }) => {
     const { baseUrl, topicTagGraph } = props
-    const agentSearchExample = `${baseUrl}/.well-known/search?q=fertility+rate`
+    const agentSearchUrl = `${baseUrl}/.well-known/search?q=`
+    const agentSearchExample = `${agentSearchUrl}fertility+rate`
 
     return (
         <Html>
@@ -51,8 +52,8 @@ export const SearchPage = (props: {
                     points them to the agent search API. */}
                     <p className="sr-only">
                         Search results on this page load with JavaScript. To
-                        search without it, append your query to {baseUrl}
-                        /.well-known/search?q= (for example{" "}
+                        search without it, append your query to {agentSearchUrl}{" "}
+                        (for example{" "}
                         <a href={agentSearchExample}>{agentSearchExample}</a>
                         ), which returns matching charts and articles as
                         Markdown.
