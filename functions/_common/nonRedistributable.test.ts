@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { GrapherState } from "@ourworldindata/grapher"
 import {
     isRequestFromOwidSite,
     NON_REDISTRIBUTABLE_HEADER,
     serveChartDataJson,
 } from "./nonRedistributable.js"
 
-const URL_ = "https://ourworldindata.org/grapher/some-chart.values.json"
+// The image renderer imports font binaries that Vite can't load in tests
+vi.mock(import("./grapherRenderer.js"), () => ({}))
+
+const VALUES_URL = "https://ourworldindata.org/grapher/some-chart.values.json"
 
 const OWID_ORIGIN = { Origin: "https://ourworldindata.org" }
 const OWID_REFERER = { Referer: "https://ourworldindata.org/search?q=deaths" }
@@ -14,9 +18,20 @@ const NO_HEADERS = {}
 
 function makeRequest(
     headers: Record<string, string>,
-    url: string = URL_
+    url: string = VALUES_URL
 ): Request {
     return new Request(url, { headers })
+}
+
+function grapherStateWithData({
+    nonRedistributable,
+}: {
+    nonRedistributable: boolean
+}): GrapherState {
+    const column = { def: { nonRedistributable } }
+    return {
+        inputTable: { columnsAsArray: [column] },
+    } as unknown as GrapherState
 }
 
 describe(isRequestFromOwidSite, () => {
@@ -28,7 +43,10 @@ describe(isRequestFromOwidSite, () => {
         ],
         ["a preview's Origin", { Origin: "https://branch.owid.pages.dev" }],
         ["a local dev server's Origin", { Origin: "http://localhost:3030" }],
-        ["a staging server", { Origin: "http://staging-site-some-branch" }],
+        [
+            "a staging server's Origin",
+            { Origin: "http://staging-site-some-branch" },
+        ],
         ["our site's Referer, without Origin", OWID_REFERER],
     ])("accepts %s", (_, headers) => {
         expect(isRequestFromOwidSite(makeRequest(headers))).toBe(true)
@@ -73,11 +91,9 @@ describe(isRequestFromOwidSite, () => {
  */
 describe(serveChartDataJson, () => {
     let cache: Map<string, Response>
-    let pending: Promise<unknown>[]
 
     beforeEach(() => {
         cache = new Map()
-        pending = []
         vi.stubGlobal("caches", {
             default: {
                 match: async (request: Request) =>
@@ -98,6 +114,7 @@ describe(serveChartDataJson, () => {
         options: { nonRedistributable: boolean; url?: string }
     ): Promise<{ response: Response; computed: boolean }> {
         const request = makeRequest(headers, options.url)
+        const pending: Promise<unknown>[] = []
         let computed = false
         const response = await serveChartDataJson(
             {
@@ -111,7 +128,7 @@ describe(serveChartDataJson, () => {
                 computed = true
                 return {
                     json: { value: 42 },
-                    nonRedistributable: options.nonRedistributable,
+                    grapherState: grapherStateWithData(options),
                 }
             }
         )
@@ -119,10 +136,18 @@ describe(serveChartDataJson, () => {
         return { response, computed }
     }
 
-    async function expectValues(response: Response): Promise<void> {
+    async function expectValues(
+        response: Response,
+        cacheControl: string
+    ): Promise<void> {
         expect(response.status).toBe(200)
+        expect(response.headers.get("Cache-Control")).toBe(cacheControl)
         expect(await response.json()).toEqual({ value: 42 })
     }
+
+    // Restricted values may stay in the browser's cache, but not in shared ones
+    const PRIVATE = "private, max-age=3600"
+    const PUBLIC = "max-age=3600"
 
     async function expectRefused(response: Response): Promise<void> {
         expect(response.status).toBe(403)
@@ -146,14 +171,14 @@ describe(serveChartDataJson, () => {
             it("on a cache miss", async () => {
                 const { response, computed } = await serve(headers, restricted)
                 expect(computed).toBe(true)
-                await expectValues(response)
+                await expectValues(response, PRIVATE)
             })
 
             it("on a cache hit", async () => {
                 await serve(OWID_REFERER, restricted)
                 const { response, computed } = await serve(headers, restricted)
                 expect(computed).toBe(false)
-                await expectValues(response)
+                await expectValues(response, PRIVATE)
             })
         })
 
@@ -168,7 +193,7 @@ describe(serveChartDataJson, () => {
 
                 const fromOwidSite = await serve(OWID_REFERER, restricted)
                 expect(fromOwidSite.computed).toBe(false)
-                await expectValues(fromOwidSite.response)
+                await expectValues(fromOwidSite.response, PRIVATE)
             })
 
             it("on a cache hit warmed by our site", async () => {
@@ -182,7 +207,7 @@ describe(serveChartDataJson, () => {
         it("refuses requests from elsewhere with nocache, which skips the cache", async () => {
             const { response, computed } = await serve(NO_HEADERS, {
                 ...restricted,
-                url: `${URL_}?nocache`,
+                url: `${VALUES_URL}?nocache`,
             })
             expect(computed).toBe(true)
             await expectRefused(response)
@@ -200,31 +225,31 @@ describe(serveChartDataJson, () => {
         ])("serves values to requests with %s", async (_, headers) => {
             const miss = await serve(headers, open)
             expect(miss.computed).toBe(true)
-            await expectValues(miss.response)
+            await expectValues(miss.response, PUBLIC)
 
             const hit = await serve(headers, open)
             expect(hit.computed).toBe(false)
-            await expectValues(hit.response)
+            await expectValues(hit.response, PUBLIC)
         })
     })
 
     it("recomputes a cached entry without the marker for requests from elsewhere", async () => {
         // An entry cached before this check existed
-        cache.set(URL_, Response.json({ value: 42 }))
+        cache.set(VALUES_URL, Response.json({ value: 42 }))
 
         const fromOwidSite = await serve(OWID_REFERER, {
             nonRedistributable: true,
         })
         expect(fromOwidSite.computed).toBe(false)
-        await expectValues(fromOwidSite.response)
+        expect(await fromOwidSite.response.json()).toEqual({ value: 42 })
 
         const fromElsewhere = await serve(NO_HEADERS, {
             nonRedistributable: true,
         })
         expect(fromElsewhere.computed).toBe(true)
         await expectRefused(fromElsewhere.response)
-        expect(cache.get(URL_)?.headers.get(NON_REDISTRIBUTABLE_HEADER)).toBe(
-            "1"
-        )
+        expect(
+            cache.get(VALUES_URL)?.headers.get(NON_REDISTRIBUTABLE_HEADER)
+        ).toBe("1")
     })
 })

@@ -38,7 +38,6 @@ import {
     RichDataVariant,
 } from "./search/constructSearchResultJson.js"
 import {
-    hasNonRedistributableData,
     ensureDownloadOfDataAllowed,
     serveChartDataJson,
 } from "./nonRedistributable.js"
@@ -282,7 +281,7 @@ export async function fetchDataValuesForGrapher(
         )
         return {
             json: dataValues,
-            nonRedistributable: hasNonRedistributableData(grapher.grapherState),
+            grapherState: grapher.grapherState,
         }
     })
 }
@@ -368,7 +367,7 @@ export async function fetchSearchResultDataForGrapher(
 
         return {
             json: searchResult,
-            nonRedistributable: hasNonRedistributableData(grapher.grapherState),
+            grapherState: grapher.grapherState,
         }
     })
 }

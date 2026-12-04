@@ -37,7 +37,6 @@ import { assembleMetadata } from "./metadataTools.js"
 import { resolveDownloadRequest } from "./downloadTableRequest.js"
 import {
     ensureDownloadOfDataAllowed,
-    hasNonRedistributableData,
     serveChartDataJson,
 } from "./nonRedistributable.js"
 
@@ -278,7 +277,7 @@ export async function fetchDataValuesForExplorerView(
         )
         return {
             json: dataValues,
-            nonRedistributable: hasNonRedistributableData(grapherState),
+            grapherState,
         }
     })
 }
@@ -341,7 +340,7 @@ export async function fetchSearchResultDataForExplorerView(
 
         return {
             json: searchResult,
-            nonRedistributable: hasNonRedistributableData(grapherState),
+            grapherState,
         }
     })
 }

@@ -5,16 +5,12 @@
 // only served to our own sites, which display them in search results and
 // related-chart cards.
 //
-// The values rule mirrors the one the data API worker applies to
-// `.data.json` (owid/cloudflare-workers, workers/owid-api/src/nonRedistributable.ts).
-// Like there, this is friction, not DRM: a script can send any `Origin` or
-// `Referer` it likes.
+// The data API applies the same rule to `.data.json`. Like there, this is
+// friction, not DRM: a script can send any `Origin` or `Referer` it likes.
 
 import type { GrapherState } from "@ourworldindata/grapher"
 import { error, StatusError } from "itty-router"
-
-const NON_REDISTRIBUTABLE_MESSAGE =
-    "This chart contains non-redistributable data that we are not allowed to re-share"
+import { checkCache } from "./reusableHandlers.js"
 
 export function hasNonRedistributableData(grapherState: GrapherState): boolean {
     return grapherState.inputTable.columnsAsArray.some(
@@ -26,7 +22,7 @@ export function ensureDownloadOfDataAllowed(grapherState: GrapherState): void {
     if (hasNonRedistributableData(grapherState)) {
         throw new StatusError(
             403,
-            `${NON_REDISTRIBUTABLE_MESSAGE} and it therefore cannot be downloaded as a CSV.`
+            "This chart contains non-redistributable data that we are not allowed to re-share, so it cannot be downloaded."
         )
     }
 }
@@ -39,7 +35,7 @@ const DEV_HOSTNAME_REGEX = /^(localhost|127\.0\.0\.1|staging-site-[a-z0-9-]+)$/
 
 /**
  * Whether a URL (an `Origin`, or a `Referer`) is on one of our sites. Same
- * rule as the data API worker's `isOwidOrigin`.
+ * domains as the data API's rule.
  */
 export function isOwidSiteUrl(urlString: string | null): boolean {
     if (!urlString) return false
@@ -94,10 +90,24 @@ export const NON_REDISTRIBUTABLE_HEADER = "x-owid-non-redistributable"
 function nonRedistributableValuesResponse(): Response {
     const response = error(
         403,
-        `${NON_REDISTRIBUTABLE_MESSAGE} and it therefore is only available in our charts on ourworldindata.org.`
+        "This chart contains non-redistributable data that we are not allowed to re-share, so it is only available in our charts on ourworldindata.org."
     )
     response.headers.set("Cache-Control", "no-store")
     return response
+}
+
+/**
+ * Restricted values may stay in the browser's own cache, but not in shared
+ * caches between it and us. Only the copy we return is private: the edge
+ * cache doesn't store private responses.
+ */
+function withPrivateCaching(response: Response): Response {
+    const copy = new Response(response.body, response)
+    copy.headers.set(
+        "Cache-Control",
+        `private, ${response.headers.get("Cache-Control")}`
+    )
+    return copy
 }
 
 /**
@@ -112,21 +122,26 @@ function nonRedistributableValuesResponse(): Response {
 export async function serveChartDataJson(
     ctx: { request: Request; waitUntil: (promise: Promise<unknown>) => void },
     searchParams: URLSearchParams,
-    compute: () => Promise<{ json: unknown; nonRedistributable: boolean }>
+    compute: () => Promise<{ json: unknown; grapherState: GrapherState }>
 ): Promise<Response> {
     const { request } = ctx
     const isFromOwidSite = isRequestFromOwidSite(request)
     const shouldCache = searchParams.get("nocache") === null
 
-    if (shouldCache) {
-        const cached = await caches.default.match(request)
-        const marker = cached?.headers.get(NON_REDISTRIBUTABLE_HEADER)
-        if (cached && (isFromOwidSite || marker === "0")) return cached
-        if (cached && marker === "1") return nonRedistributableValuesResponse()
-        // An unmarked entry predates this check: recompute it
+    const cached = await checkCache(request, shouldCache)
+    if (cached) {
+        const marker = cached.headers.get(NON_REDISTRIBUTABLE_HEADER)
+        if (marker === "0") return cached
+        if (marker === "1")
+            return isFromOwidSite
+                ? withPrivateCaching(cached)
+                : nonRedistributableValuesResponse()
+        // An unmarked entry predates this check, so only our site may reuse it
+        if (isFromOwidSite) return cached
     }
 
-    const { json, nonRedistributable } = await compute()
+    const { json, grapherState } = await compute()
+    const nonRedistributable = hasNonRedistributableData(grapherState)
     const response = Response.json(json, {
         headers: {
             "Cache-Control": shouldCache ? "max-age=3600" : "no-cache",
@@ -136,7 +151,8 @@ export async function serveChartDataJson(
     if (shouldCache)
         ctx.waitUntil(caches.default.put(request, response.clone()))
 
-    if (nonRedistributable && !isFromOwidSite)
-        return nonRedistributableValuesResponse()
-    return response
+    if (!nonRedistributable) return response
+    return isFromOwidSite
+        ? withPrivateCaching(response)
+        : nonRedistributableValuesResponse()
 }

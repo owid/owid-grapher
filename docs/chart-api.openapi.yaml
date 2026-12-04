@@ -500,11 +500,7 @@ paths:
                           formattedTime: "2023"
                     source: "Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024)"
         "403":
-          description: Chart contains non-redistributable data, whose values are only served to our own sites
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NonRedistributableValues"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -617,11 +613,7 @@ paths:
                     entityType: country or region
                     entityTypePlural: countries and regions
         "403":
-          description: Chart contains non-redistributable data, whose values are only served to our own sites
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/NonRedistributableValues"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1411,6 +1403,12 @@ components:
           example:
             status: 400
             error: 'country=~USA~Atlantis: this chart has no data for "Atlantis". Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.'
+    NonRedistributableValues:
+      description: The chart contains non-redistributable data, whose values are only served to pages on our own sites
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     NotFound:
       description: Chart not found
       content:
