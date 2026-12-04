@@ -6,6 +6,7 @@ import {
 } from "@ourworldindata/types"
 import { GrapherState } from "@ourworldindata/grapher"
 import {
+    ErrorValueTypes,
     SampleColumnSlugs,
     SynthesizeGDPTable,
 } from "@ourworldindata/core-table"
@@ -205,6 +206,32 @@ describe("CSV download without csvType", () => {
             expect(
                 entityYears("?country=~DEU~FRA&time=earliest..2001")
             ).toEqual(["France 2000", "France 2001"])
+        })
+
+        it("counts only rows with a value for the chart's y indicator", () => {
+            // Population as the x indicator (as on a Marimekko) has values
+            // every year, but France's GDP ends in 2007
+            const queryStr = "?country=~FRA~DEU&time=latest"
+            const grapherState = makeChart(queryStr, {
+                xSlug: SampleColumnSlugs.Population,
+            })
+            const table = grapherState.inputTable
+            const entityNames =
+                table.entityNameColumn.valuesIncludingErrorValues
+            const times = table.timeColumn.valuesIncludingErrorValues
+            grapherState.inputTable = table.replaceCells(
+                [SampleColumnSlugs.GDP],
+                (value, index) =>
+                    entityNames[index] === "France" &&
+                    (times[index] as number) > 2007
+                        ? ErrorValueTypes.MissingValuePlaceholder
+                        : value
+            )
+            expect(
+                csvRows(download(grapherState, queryStr)).map(
+                    ([entity, , year]) => `${entity} ${year}`
+                )
+            ).toEqual(["France 2007", "Germany 2009"])
         })
 
         it("snaps a single year among the requested countries together", () => {

@@ -6,7 +6,7 @@ import {
     legacyToCurrentGrapherQueryParams,
     parseGrapherQueryParams,
 } from "@ourworldindata/grapher"
-import { OwidTable } from "@ourworldindata/core-table"
+import { isNotErrorValue, OwidTable } from "@ourworldindata/core-table"
 import { EntityName, Time, TimeBound } from "@ourworldindata/types"
 import {
     findClosestTime,
@@ -31,7 +31,7 @@ import { getGrapherFilters } from "./urlTools.js"
  *   has a `country` or `time` param, since that's how scripts and agents
  *   naturally ask for a subset. An infinite time bound stands for `earliest`
  *   or `latest`, which apply per entity: `time=latest` gives each entity's
- *   most recent row.
+ *   most recent row with a value for one of the chart's y indicators.
  */
 export type DownloadRows =
     | { type: "full" }
@@ -184,12 +184,28 @@ function resolveTimeParam(
     return { start, end }
 }
 
-/** Each entity's earliest and latest time, collected in one pass */
-function timeRangeByEntity(table: OwidTable): Map<EntityName, [Time, Time]> {
+/**
+ * Each entity's earliest and latest time with a value in one of the given
+ * columns, collected in one pass. The download also has rows that only hold
+ * other indicators, e.g. a population column going back to 10,000 BCE, and
+ * those shouldn't count as the entity's latest data.
+ */
+function timeRangeByEntity(
+    table: OwidTable,
+    valueSlugs: string[]
+): Map<EntityName, [Time, Time]> {
     const entityNames = table.entityNameColumn.valuesIncludingErrorValues
     const times = table.timeColumn.valuesIncludingErrorValues
+    const valueColumns = valueSlugs
+        .filter((slug) => table.has(slug))
+        .map((slug) => table.get(slug).valuesIncludingErrorValues)
     const ranges = new Map<EntityName, [Time, Time]>()
     for (let i = 0; i < times.length; i++) {
+        if (
+            valueColumns.length > 0 &&
+            !valueColumns.some((values) => isNotErrorValue(values[i]))
+        )
+            continue
         const entityName = entityNames[i] as EntityName
         const time = times[i] as Time
         const range = ranges.get(entityName)
@@ -215,20 +231,25 @@ export function getTableForDownload(
         const { start, end } = rows.time
         // `earliest` and `latest` are each entity's own, so
         // `country=~USA~IND&time=latest` gives both countries' most recent
-        // rows even if their data ends in different years
+        // data even if it ends in different years
         const rangeByEntity =
             Number.isFinite(start) && Number.isFinite(end)
                 ? undefined
-                : timeRangeByEntity(table)
+                : timeRangeByEntity(table, grapherState.yColumnSlugs)
         const entityNames = table.entityNameColumn.valuesIncludingErrorValues
         // Not filterByTimeRange, which re-sorts the rows by time
         table = table.columnFilter(
             table.timeColumn.slug,
             (value, index) => {
                 const time = value as Time
-                const [minTime, maxTime] = rangeByEntity?.get(
+                if (!rangeByEntity) return time >= start && time <= end
+                // An entity without values for the y indicators has no
+                // earliest or latest time
+                const range = rangeByEntity.get(
                     entityNames[index] as EntityName
-                ) ?? [time, time]
+                )
+                if (!range) return false
+                const [minTime, maxTime] = range
                 return (
                     time >= timeFromTimebounds(start, minTime, maxTime) &&
                     time <= timeFromTimebounds(end, minTime, maxTime)
