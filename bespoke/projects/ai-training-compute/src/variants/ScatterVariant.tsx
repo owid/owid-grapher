@@ -43,7 +43,6 @@ import {
     getTimeDomain,
     getYearExtent,
 } from "../core/timeDomain.js"
-import { getChartHeight } from "../core/config.js"
 import type { AiTrainingComputeConfig } from "../index.js"
 
 /** Least space between the axis title and the scale switch on its line */
@@ -146,12 +145,7 @@ function CaptionedScatterVariant({
         [data.models, colorBy, xDomain]
     )
 
-    // With an aspect ratio, the chart area's height follows its width
     const { ref: chartAreaRef, width: chartAreaWidth } = useContainerWidth()
-    const chartAreaHeight =
-        config.aspectRatio && chartAreaWidth > 0
-            ? getChartHeight(chartAreaWidth, config.aspectRatio)
-            : undefined
 
     // Without the dropdown, the scale switch sits on the axis title's line,
     // as long as it keeps clear of the title. Measured against the longer log
@@ -228,10 +222,13 @@ function CaptionedScatterVariant({
                 )}
                 <div
                     ref={chartAreaRef}
-                    className="ai-training-compute__chart-area"
+                    className={cx("ai-training-compute__chart-area", {
+                        "ai-training-compute__chart-area--aspect-ratio":
+                            config.aspectRatio,
+                    })}
                     style={
-                        chartAreaHeight
-                            ? { height: chartAreaHeight }
+                        config.aspectRatio
+                            ? { aspectRatio: config.aspectRatio }
                             : undefined
                     }
                 >

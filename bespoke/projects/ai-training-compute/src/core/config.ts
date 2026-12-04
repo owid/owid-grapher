@@ -56,11 +56,3 @@ export function parseAspectRatio(value: string): number {
         )
     return ratio
 }
-
-/** The lowest the chart area gets with an aspect ratio, so phones stay usable */
-export const MIN_CHART_HEIGHT = 360
-
-/** The chart area's height for an aspect ratio and the width it gets */
-export function getChartHeight(width: number, aspectRatio: number): number {
-    return Math.max(MIN_CHART_HEIGHT, Math.round(width / aspectRatio))
-}

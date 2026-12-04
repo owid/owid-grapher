@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { parseFeed } from "./data.js"
-import {
-    getChartHeight,
-    MIN_CHART_HEIGHT,
-    parseAspectRatio,
-    parseFlopBound,
-} from "./config.js"
+import { parseAspectRatio, parseFlopBound } from "./config.js"
 import {
     getInitialYearRange,
     getTimeDomain,
@@ -285,12 +280,5 @@ describe(parseAspectRatio, () => {
     it("rejects anything else", () => {
         expect(() => parseAspectRatio("wide")).toThrow()
         expect(() => parseAspectRatio("16:0")).toThrow()
-    })
-})
-
-describe(getChartHeight, () => {
-    it("follows the width, but never below the minimum", () => {
-        expect(getChartHeight(1600, 16 / 9)).toBe(900)
-        expect(getChartHeight(340, 16 / 9)).toBe(MIN_CHART_HEIGHT)
     })
 })

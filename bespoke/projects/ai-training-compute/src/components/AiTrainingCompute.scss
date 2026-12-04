@@ -131,6 +131,15 @@
     }
 }
 
+// The height follows the width through an inline aspect-ratio, but stays
+// usable on phones
+.ai-training-compute__chart-area--aspect-ratio {
+    height: auto;
+    min-height: 360px;
+    // Without it, aspect-ratio turns min-height into a min-width
+    max-width: 100%;
+}
+
 // The scale switch on the y-axis title's line, centered on its text
 .ai-training-compute__inline-y-scale {
     position: absolute;
