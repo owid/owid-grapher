@@ -499,6 +499,12 @@ paths:
                           time: 2023
                           formattedTime: "2023"
                     source: "Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024)"
+        "403":
+          description: Chart contains non-redistributable data, whose values are only served to our own sites
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -610,6 +616,12 @@ paths:
                       numericEndTime: 2023
                     entityType: country or region
                     entityTypePlural: countries and regions
+        "403":
+          description: Chart contains non-redistributable data, whose values are only served to our own sites
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
 
