@@ -177,6 +177,7 @@ describe("CSV download without csvType", () => {
         it("keeps ranges exact", () => {
             expect(years("?time=2001..2007")).toEqual([2004])
             expect(years("?time=2005..2007")).toEqual([])
+            expect(years("?time=2005..2005")).toEqual([])
         })
     })
 

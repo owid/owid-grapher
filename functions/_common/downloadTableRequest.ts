@@ -177,8 +177,9 @@ function resolveTimeParam(
     const end = timeFromTimebounds(endBound, minTime, maxTime)
 
     // A single time snaps to the closest one with data, as Grapher does, so
-    // `time=2015` works for data recorded every other year. Ranges are exact.
-    if (start === end) {
+    // `time=2015` works for data recorded every other year. Ranges are exact,
+    // including a range whose ends are equal (`time=2015..2015`).
+    if (!timeParam.includes("..")) {
         const closest = findClosestTime(table.timeColumn.uniqTimesAsc, start)
         if (closest !== undefined) return { start: closest, end: closest }
     }
