@@ -174,8 +174,12 @@ describe("CSV download without csvType", () => {
         ).toEqual(fullIcelandRows)
     })
 
-    it("returns no rows for an entity the chart doesn't have", () => {
-        expect(downloadRows("?country=~XYZ")).toEqual([])
+    it.each([
+        "?country=~XYZ",
+        "?country=~XYZ&time=latest",
+        "?country=~XYZ&time=2003..2005",
+    ])("returns no rows for an entity the chart doesn't have (%s)", (query) => {
+        expect(downloadRows(query)).toEqual([])
     })
 
     it.each(["?country=", "?time=foo", "?tab=chart&stackMode=relative", ""])(
