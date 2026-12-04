@@ -89,16 +89,26 @@ const Y_HEADROOM = 32
 const RANGE_OVERFLOW_DASHES = "6 3 5 3 3.5 2.5 2 2 1"
 /** How far a cut-off range stays solid past the top gridline, before its dashes */
 const RANGE_SOLID_OVERHANG = 4
-/** Share of their opacity other dots and labels keep while a dot is hovered */
-const HOVER_MUTED_SHARE = 0.6
 /** Space between a range and the label at its end */
 const RANGE_END_LABEL_GAP = 4
 /** White outline around the label at a range's end, in px */
 const RANGE_END_LABEL_HALO_WIDTH = 1.5
 
+interface RangeGradient {
+    color: string
+    /** Where the estimate sits along the range, from its top, in % */
+    peakPercent: number
+    /** Opacity at the estimate */
+    peakOpacity: number
+}
+
 /** A gradient id that is valid for any color string */
-function rangeGradientId(color: string, peakPercent: number): string {
-    return `compute-chart-range-${color.replace(/[^a-zA-Z0-9]/g, "")}-${Math.round(peakPercent)}`
+function rangeGradientId({
+    color,
+    peakPercent,
+    peakOpacity,
+}: RangeGradient): string {
+    return `compute-chart-range-${color.replace(/[^a-zA-Z0-9]/g, "")}-${Math.round(peakPercent)}-${Math.round(peakOpacity * 100)}`
 }
 
 /**
@@ -113,12 +123,15 @@ function rangePeakPercent(isLog: boolean, confidence?: string): number {
 }
 
 /** A range's opacity `share` of the way down from its top end */
-function rangeOpacityAt(share: number, peakPercent: number): number {
+function rangeOpacityAt(
+    share: number,
+    { peakPercent, peakOpacity }: RangeGradient
+): number {
     const peak = peakPercent / 100
-    const span = POINT_OPACITY - RANGE_END_OPACITY
+    const span = peakOpacity - RANGE_END_OPACITY
     return share <= peak
         ? RANGE_END_OPACITY + (span * share) / peak
-        : POINT_OPACITY - (span * (share - peak)) / (1 - peak)
+        : peakOpacity - (span * (share - peak)) / (1 - peak)
 }
 
 export function ComputeChart({
@@ -378,23 +391,33 @@ export function ComputeChart({
             if (!model) setHover(undefined)
             return
         }
-        setSelection(model ? { model, position } : undefined)
+        setSelection(
+            model && isSelectable(model) ? { model, position } : undefined
+        )
     }
 
     const isActivatable = (model: AiModel): boolean =>
         visibleModels.includes(model) && isInFocus(model) && isInPlot(model)
-    const activeHover = [hover, selection].find(
-        (candidate) => candidate && isActivatable(candidate.model)
-    )
-    // A selected dot stays active, but only a hovered one shows its tooltip
+    /** Whether a click keeps the model active: only when its range runs past the plot */
+    const isSelectable = (model: AiModel): boolean =>
+        showUncertainty && getRangeEndsOutsidePlot(model).length > 0
+    const activeSelection =
+        selection &&
+        isActivatable(selection.model) &&
+        isSelectable(selection.model)
+            ? selection
+            : undefined
+    const activeHover =
+        hover && isActivatable(hover.model) ? hover : activeSelection
+    // A selected dot shows its range's end labels in place of a tooltip
     const tooltipTarget =
-        hover && isActivatable(hover.model) ? hover : undefined
+        activeHover?.model !== activeSelection?.model ? activeHover : undefined
 
-    // A clicked range that runs past the plot gets its ends marked and
-    // labeled there, while no other dot is hovered
+    // The selected range's ends beyond the plot are labeled there, while no
+    // other dot is hovered
     const selectedRangeEnds =
-        showUncertainty && selection && activeHover?.model === selection.model
-            ? getRangeEndsOutsidePlot(selection.model)
+        activeSelection && activeHover?.model === activeSelection.model
+            ? getRangeEndsOutsidePlot(activeSelection.model)
             : []
 
     const labeledDots = new Set(labels.map((label) => label.model))
@@ -409,19 +432,26 @@ export function ComputeChart({
         (m) => m.trainingComputeFlop
     )
 
+    const isActive = (model: AiModel): boolean => activeHover?.model === model
+
+    const getRangeGradient = (model: AiModel): RangeGradient => ({
+        color: getColor(colorBy, model),
+        peakPercent: rangePeakPercent(isLog, model.confidence),
+        peakOpacity: isActive(model) ? 1 : POINT_OPACITY,
+    })
+
     const getDotProps = (model: AiModel): React.SVGProps<SVGCircleElement> => {
         const opacity = !isInFocus(model)
             ? 0.12
-            : labeledDots.has(model)
+            : labeledDots.has(model) || isActive(model)
               ? 1
               : POINT_OPACITY
-        const isMuted = activeHover !== undefined && activeHover.model !== model
         return {
             cx: xScale(model.year),
             cy: yScale(model.trainingComputeFlop),
             r: labeledDots.has(model) ? LABELED_POINT_RADIUS : POINT_RADIUS,
             fill: getColor(colorBy, model),
-            fillOpacity: isMuted ? opacity * HOVER_MUTED_SHARE : opacity,
+            fillOpacity: opacity,
             stroke: BACKGROUND_COLOR,
             strokeWidth: 0.6,
         }
@@ -440,19 +470,13 @@ export function ComputeChart({
             y: yScale(range[1]),
             width: RANGE_WIDTH,
             height: Math.max(0, yScale(range[0]) - yScale(range[1])),
-            fill: `url(#${rangeGradientId(
-                getColor(colorBy, model),
-                rangePeakPercent(isLog, model.confidence)
-            )})`,
+            fill: `url(#${rangeGradientId(getRangeGradient(model))})`,
         }
     }
 
-    /** How much of its own opacity a range shows: faded out of focus or beside a hovered dot */
+    /** How much of its own opacity a range shows: faded out of focus */
     const getRangeShare = (model: AiModel): number =>
-        !isInFocus(model) ||
-        (activeHover !== undefined && activeHover.model !== model)
-            ? 0.15
-            : 1
+        isInFocus(model) ? 1 : 0.15
 
     /** The dashed continuation of a range cut off at the top of the plot */
     const getRangeOverflow = (
@@ -478,10 +502,7 @@ export function ComputeChart({
             stroke: getColor(colorBy, model),
             strokeWidth: RANGE_WIDTH,
             strokeDasharray: RANGE_OVERFLOW_DASHES,
-            strokeOpacity: rangeOpacityAt(
-                share,
-                rangePeakPercent(isLog, model.confidence)
-            ),
+            strokeOpacity: rangeOpacityAt(share, getRangeGradient(model)),
         }
     }
 
@@ -513,13 +534,8 @@ export function ComputeChart({
                       getComputeRange(m.trainingComputeFlop, m.confidence)
                   )
                   .map((m) => {
-                      const color = getColor(colorBy, m)
-                      const peakPercent = rangePeakPercent(isLog, m.confidence)
-                      return {
-                          id: rangeGradientId(color, peakPercent),
-                          color,
-                          peakPercent,
-                      }
+                      const gradient = getRangeGradient(m)
+                      return { id: rangeGradientId(gradient), ...gradient }
                   }),
               (g) => g.id
           )
@@ -537,7 +553,12 @@ export function ComputeChart({
                 onMouseLeave={() => {
                     if (!isTouchDevice()) setHover(undefined)
                 }}
-                style={{ cursor: hover ? "pointer" : undefined }}
+                style={{
+                    cursor:
+                        hover && isSelectable(hover.model)
+                            ? "pointer"
+                            : undefined,
+                }}
                 role="img"
                 aria-label={`Scatter plot of the computation used to train notable AI models over time, on a ${isLog ? "logarithmic" : "linear"} scale`}
             >
@@ -566,32 +587,34 @@ export function ComputeChart({
                     </clipPath>
                     {/* Uncertainty ranges fade from their estimate out to
                         their ends */}
-                    {rangeGradients.map(({ id, color, peakPercent }) => (
-                        <linearGradient
-                            key={id}
-                            id={id}
-                            x1={0}
-                            y1={0}
-                            x2={0}
-                            y2={1}
-                        >
-                            <stop
-                                offset="0%"
-                                stopColor={color}
-                                stopOpacity={RANGE_END_OPACITY}
-                            />
-                            <stop
-                                offset={`${peakPercent}%`}
-                                stopColor={color}
-                                stopOpacity={POINT_OPACITY}
-                            />
-                            <stop
-                                offset="100%"
-                                stopColor={color}
-                                stopOpacity={RANGE_END_OPACITY}
-                            />
-                        </linearGradient>
-                    ))}
+                    {rangeGradients.map(
+                        ({ id, color, peakPercent, peakOpacity }) => (
+                            <linearGradient
+                                key={id}
+                                id={id}
+                                x1={0}
+                                y1={0}
+                                x2={0}
+                                y2={1}
+                            >
+                                <stop
+                                    offset="0%"
+                                    stopColor={color}
+                                    stopOpacity={RANGE_END_OPACITY}
+                                />
+                                <stop
+                                    offset={`${peakPercent}%`}
+                                    stopColor={color}
+                                    stopOpacity={peakOpacity}
+                                />
+                                <stop
+                                    offset="100%"
+                                    stopColor={color}
+                                    stopOpacity={RANGE_END_OPACITY}
+                                />
+                            </linearGradient>
+                        )
+                    )}
                 </defs>
 
                 {/* Gridlines */}
@@ -670,7 +693,6 @@ export function ComputeChart({
                         </text>
                     </g>
                 ))}
-
                 <g clipPath="url(#compute-chart-range-clip)">
                     {showUncertainty &&
                         sortedModels.map((model) => {
@@ -717,11 +739,6 @@ export function ComputeChart({
                     <ModelLabel
                         key={`label-${label.model.model}`}
                         label={label}
-                        opacity={
-                            activeHover && activeHover.model !== label.model
-                                ? HOVER_MUTED_SHARE
-                                : 1
-                        }
                     />
                 ))}
 
@@ -796,18 +813,12 @@ interface RangeEnd {
     color: string
 }
 
-function ModelLabel({
-    label,
-    opacity,
-}: {
-    label: ModelLabelPlacement
-    opacity: number
-}) {
+function ModelLabel({ label }: { label: ModelLabelPlacement }) {
     const { box, textX, anchor, dotX, dotY, name } = label
     const textY = box.y + box.height / 2
     const arrow = getModelLabelArrow(box, anchor, { x: dotX, y: dotY })
     return (
-        <g pointerEvents="none" opacity={opacity}>
+        <g pointerEvents="none">
             <BezierArrow
                 {...arrow}
                 color={BACKGROUND_COLOR}
