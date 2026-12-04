@@ -203,9 +203,9 @@ export class TooltipCard extends React.Component<
                                         "multiple-lines": footer.length > 1,
                                     })}
                                 >
-                                    {footer?.map(({ icon, text }) => (
+                                    {footer?.map(({ icon, text }, index) => (
                                         <div
-                                            key={text}
+                                            key={index}
                                             className={classnames("line", {
                                                 "icon-sig":
                                                     icon ===

@@ -1,13 +1,11 @@
 import { useState } from "react"
 import cx from "clsx"
-import {
-    Slider,
-    SliderTrack,
-    SliderThumb,
-    SliderOutput,
-} from "react-aria-components"
+import { Slider, SliderTrack } from "react-aria-components"
 
 import { Time } from "@ourworldindata/types"
+
+import { TimeSliderEdgeButton } from "./TimeSliderEdgeButton.js"
+import { TimeSliderThumb } from "./TimeSliderThumb.js"
 
 export function TimeSlider({
     times,
@@ -41,13 +39,11 @@ export function TimeSlider({
             onMouseLeave={() => setIsHovering(false)}
         >
             {showEdgeLabels && (
-                <button
-                    className="time-slider__edge-button"
-                    type="button"
+                <TimeSliderEdgeButton
+                    label={formatTime(minTime)}
+                    aria-label={`Set the time to ${formatTime(minTime)}`}
                     onClick={() => onChange(minTime)}
-                >
-                    {formatTime(minTime)}
-                </button>
+                />
             )}
 
             <Slider
@@ -60,30 +56,21 @@ export function TimeSlider({
                 aria-label="Time"
             >
                 <SliderTrack className="time-slider__track">
-                    <SliderThumb
-                        className="time-slider__thumb"
-                        data-active={isHovering || undefined}
-                    >
-                        <div className="time-slider__knob" />
-                        {isHovering && (
-                            <SliderOutput className="time-slider__tooltip">
-                                {({ state }) =>
-                                    formatTime(times[state.values[0]])
-                                }
-                            </SliderOutput>
-                        )}
-                    </SliderThumb>
+                    <TimeSliderThumb
+                        index={0}
+                        times={times}
+                        formatTime={formatTime}
+                        isActive={isHovering}
+                    />
                 </SliderTrack>
             </Slider>
 
             {showEdgeLabels && (
-                <button
-                    className="time-slider__edge-button"
-                    type="button"
+                <TimeSliderEdgeButton
+                    label={formatTime(maxTime)}
+                    aria-label={`Set the time to ${formatTime(maxTime)}`}
                     onClick={() => onChange(maxTime)}
-                >
-                    {formatTime(maxTime)}
-                </button>
+                />
             )}
         </div>
     )

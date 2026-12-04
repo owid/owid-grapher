@@ -32,7 +32,7 @@ export enum TooltipFooterIcon {
 
 export interface FooterItem {
     icon: TooltipFooterIcon
-    text: string
+    text: React.ReactNode
 }
 
 export interface TooltipProps {
