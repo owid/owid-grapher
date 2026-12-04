@@ -51,8 +51,8 @@ export function TimeRangeSlider({
     const { moveProps } = useMove({
         onMoveStart() {
             const trackWidth =
-                spanRef.current?.parentElement?.getBoundingClientRect()
-                    .width ?? 0
+                spanRef.current?.parentElement?.getBoundingClientRect().width ??
+                0
             spanDrag.current = {
                 startIndices: [startIndex, endIndex] as [number, number],
                 deltaPx: 0,
