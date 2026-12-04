@@ -116,7 +116,7 @@ sequenceDiagram
 Each section fetches its results with a GET to `/api/search` (`SEARCH_API_URL`), the Cloudflare function in `functions/api/search`, which answers from turbopuffer (see `baker/turbopuffer/readme.md`) and caches each answer at the edge. In development that's the local functions server `make up.worktree` and `make up.full` start; with only `make up`, set `SEARCH_API_URL` to a staging site's.
 
 - **Filters**: countries, topics and dataset filters are sent as the same URL parameters the search page uses. Pages (articles, data insights, profiles) take countries too: profiles by the countries they cover, other pages only when their title or topics name the country.
-- **Highlights**: chart hits carry the query's words in their subtitle (`highlights.subtitle`), article hits their best-matching sentence (`snippet`), both rendered by `SearchHighlightedText`.
+- **Highlights**: chart hits carry the query's words in their subtitle (`highlights.subtitle`), article hits a 20-word snippet around the first match with "…" where it's cut, as Algolia's (`snippet`), both rendered by `SearchHighlightedText`.
 - **Search Analytics**: searches and result clicks (with the result's position) are logged through `SiteAnalytics`
 
 The search bar's suggestions (`Autocomplete.tsx`) come from `/api/search?type=autocomplete`: one request per query, after a 200 ms debounce, split into its profile, page, featured-viz and chart suggestions; the topic and country suggestions are computed in the browser. The featured viz above the Data results comes from `type=featured-viz`.

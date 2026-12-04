@@ -274,6 +274,62 @@ function highlightedFragment(
     }
 }
 
+/** The words in a page's snippet, as Algolia's `attributesToSnippet: ["content:20"]` */
+const SNIPPET_WORDS = 20
+const SNIPPET_ELLIPSIS = "…"
+
+/**
+ * A page chunk's snippet as Algolia cut it: SNIPPET_WORDS words around the
+ * first word the query matched, with the query's words in it and "…" where
+ * it cuts the text, or the chunk's first words when no word matched (a row
+ * the vector search found). Needs the content highlighted whole (`none`), so
+ * every match in the window comes back.
+ */
+function contentSnippet(row: Row): SearchSnippet | undefined {
+    // Only a search with a query asks for the highlight; without one, the
+    // page shows its excerpt, as Algolia's did
+    const [highlight] =
+        (row.content_highlight as TurbopufferHighlight[] | undefined) ?? []
+    if (!highlight) return undefined
+    const text = String(row.content ?? "")
+    const words = Array.from(text.matchAll(/\S+/g), (match) => ({
+        start: match.index,
+        end: match.index + match[0].length,
+    }))
+    if (words.length === 0) return undefined
+    const matches = highlight.match_ranges
+    const firstMatch = Math.min(...matches.map(([from]) => from))
+    const firstMatchedWord =
+        matches.length > 0
+            ? Math.max(
+                  0,
+                  words.findIndex((word) => word.end > firstMatch)
+              )
+            : 0
+    const first =
+        matches.length > 0
+            ? Math.max(
+                  0,
+                  Math.min(
+                      firstMatchedWord - Math.floor(SNIPPET_WORDS / 2),
+                      words.length - SNIPPET_WORDS
+                  )
+              )
+            : 0
+    const last = Math.min(words.length, first + SNIPPET_WORDS) - 1
+    const { start } = words[first]
+    const { end } = words[last]
+    const prefix = first > 0 ? `${SNIPPET_ELLIPSIS} ` : ""
+    const suffix = last < words.length - 1 ? ` ${SNIPPET_ELLIPSIS}` : ""
+    const shift = prefix.length - start
+    return {
+        text: prefix + text.slice(start, end) + suffix,
+        highlights: matches
+            .filter(([from, to]) => from >= start && to <= end)
+            .map(([from, to]): [number, number] => [from + shift, to + shift]),
+    }
+}
+
 /** A chart row as the API returns it, without highlights */
 function toChartHit(
     row: Row,
@@ -355,7 +411,7 @@ const toPageHits = (rows: Row[], baseUrl: string): EnrichedSearchPageHit[] =>
             EnrichedSearchPageHit,
             "url"
         >
-        const snippet = highlightedFragment(row, "content")
+        const snippet = contentSnippet(row)
         return {
             ...hit,
             url: pageHitUrl(hit, baseUrl),
@@ -365,8 +421,7 @@ const toPageHits = (rows: Row[], baseUrl: string): EnrichedSearchPageHit[] =>
 
 /**
  * Answers a type=pages search: one hit per page, its best-matching chunk as
- * `content`, and with a query, that chunk's best-matching sentence as
- * `snippet`
+ * `content`, and that chunk's snippet as Algolia cut it as `snippet`
  */
 export async function searchPagesTurbopuffer(
     request: TurbopufferRequest,
@@ -387,7 +442,7 @@ export async function searchPagesTurbopuffer(
         query,
         filters,
         limit: MAX_RANKED_RESULTS,
-        highlight: { content: "sentence" },
+        highlight: { content: "none" },
     }
     const { rows, nbHits } = await searchIndex(
         request,

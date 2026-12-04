@@ -41,7 +41,7 @@ export interface SearchAutocompleteResponse {
     charts: SearchAutocompleteChartHit[]
 }
 
-/** A page's best-matching sentence with the search's words in it, as /api/search returns it */
+/** A page's snippet with the search's words in it: about 20 words of its best-matching chunk, as /api/search returns it */
 export interface SearchSnippet {
     text: string
     highlights: SearchMatchRanges

@@ -389,24 +389,40 @@ describe("/api/search on turbopuffer", () => {
             ])
         })
 
-        it("returns the sentence that matches the query best, with its words highlighted relative to it", async () => {
+        it("cuts a 20-word snippet around the first match with its words highlighted, as Algolia did", async () => {
             pageRows = [
                 {
                     ...chunk,
-                    id: "a-c1",
+                    id: "a-c0",
                     content: "First. Vaccines saved lives.",
                     content_highlight: [
                         {
-                            text: "Vaccines saved lives.",
-                            fragment_range: [7, 28],
+                            text: "First. Vaccines saved lives.",
+                            fragment_range: [0, 28],
                             match_ranges: [[7, 15]],
+                        },
+                    ],
+                },
+                // Longer than the snippet, so cut with "…" where the text goes on
+                {
+                    ...chunk,
+                    id: "b-c0",
+                    slug: "polio",
+                    path: "/polio",
+                    content:
+                        "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 vaccines w26 w27 w28 w29",
+                    content_highlight: [
+                        {
+                            text: "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 vaccines w26 w27 w28 w29",
+                            fragment_range: [0, 114],
+                            match_ranges: [[90, 98]],
                         },
                     ],
                 },
                 // Found by the vector half alone, so no word matched
                 {
                     ...chunk,
-                    id: "b-c0",
+                    id: "c-c0",
                     slug: "immunization",
                     path: "/immunization",
                     content: "Shots prevent disease.",
@@ -427,13 +443,28 @@ describe("/api/search on turbopuffer", () => {
                 expect(half.compute_attributes.content_highlight).toEqual([
                     "Highlight",
                     "content",
-                    expect.objectContaining({ fragment_by: "sentence" }),
+                    expect.objectContaining({ fragment_by: "none" }),
                 ])
             expect(json.results[0].snippet).toEqual({
-                text: "Vaccines saved lives.",
-                highlights: [[0, 8]],
+                text: "First. Vaccines saved lives.",
+                highlights: [[7, 15]],
             })
-            expect(json.results[1]).not.toHaveProperty("snippet")
+            // Words 10–29: the match sits mid-window, and the text ends with the window
+            const window =
+                "… w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 vaccines w26 w27 w28 w29"
+            expect(json.results[1].snippet).toEqual({
+                text: window,
+                highlights: [
+                    [
+                        window.indexOf("vaccines"),
+                        window.indexOf("vaccines") + 8,
+                    ],
+                ],
+            })
+            expect(json.results[2].snippet).toEqual({
+                text: "Shots prevent disease.",
+                highlights: [],
+            })
         })
 
         it("starts at any offset of the ranked pages", async () => {
