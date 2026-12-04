@@ -11,9 +11,10 @@ import { PageInputChecksums } from "./bakeState.js"
 // data values its data callouts quote, the charts a chart page lists ("related
 // charts") and what a page links to or embeds. Inputs that aren't covered are
 // refreshed by the next full bake. Most change rarely: a data page's "related
-// research" (ordered by pageviews) and primary topic, what the data page
-// redesign experiment adds (related charts by coview, dataset owners), the
-// authors of an article, the tag hierarchy and tag names, replaced images
+// research" (ordered by pageviews) and primary topic, the related chart cards
+// a data page fills in by topic when it has too few coviews, its dataset
+// owners and their photos, the authors of an article, the tag hierarchy and
+// tag names, replaced images
 // behind featured images and static visualizations, the multi-dim behind an
 // /explorers/ link that redirects to one, donors, and the archive. One comes
 // from Algolia rather than the database, so it changes with the search index:
@@ -269,8 +270,8 @@ const getCalloutDataVersions = async (
  * Keyed by chart id. Besides the chart's own config and indicators, a chart
  * page lists other charts and the gdocs that embed it, so renaming a chart or
  * a gdoc re-renders the chart pages that list it:
- * - a data page lists the charts that use its indicator
- *   (getRelatedChartsForVariable);
+ * - a data page lists the charts readers of it go on to view
+ *   (getRelatedChartsForChart);
  * - a grapher page lists the charts tagged like the post in its originUrl
  *   (getPostRelatedCharts), and the gdocs that link to it
  *   (getGdocsPostReferencesByChartId).
@@ -351,21 +352,23 @@ export const getChartPageInputChecksums = async (
             ORDER BY chartId, variableId`
     )
     const dimensionsByChartId = _.groupBy(dimensions, (d) => d.chartId)
-    // In chart id order, since the dimensions are
-    const chartIdsByVariableId = _.mapValues(
-        _.groupBy(dimensions, (d) => d.variableId),
-        (dims) => _.uniq(dims.map((d) => d.chartId))
-    )
     const listingsByChartId = _.groupBy(chartListings, (l) => l.chartId)
-
-    // Only the y indicators of a chart are what its data page is about
-    const relatedChartsVersion = _.memoize((variableId: number): Version =>
-        checksum(
-            (chartIdsByVariableId[variableId] ?? []).flatMap(
-                (chartId) => listingsByChartId[chartId] ?? []
-            )
-        )
+    // Every coview, in ranking order, not just the few a page shows: one
+    // dropping out of the top brings the next one in
+    const coviews = await db.knexRaw<{
+        chartId: number
+        relatedChartId: number
+    }>(
+        knex,
+        `-- sql
+            SELECT chartId, relatedChartId
+            FROM related_charts
+            WHERE reviewer = 'production'
+                AND label = 'good'
+                AND relatedChartId != chartId
+            ORDER BY chartId, score DESC, relatedChartId`
     )
+    const coviewsByChartId = _.groupBy(coviews, (r) => r.chartId)
 
     return Object.fromEntries(
         charts.map((chart) => {
@@ -384,11 +387,9 @@ export const getChartPageInputChecksums = async (
                         dims.map((d) => d.variableId),
                         variableVersions
                     ),
-                    _.uniq(
-                        dims
-                            .filter((d) => d.property === "y")
-                            .map((d) => d.variableId)
-                    ).map(relatedChartsVersion),
+                    (coviewsByChartId[chart.id] ?? []).map(
+                        (r) => listingsByChartId[r.relatedChartId] ?? []
+                    ),
                     (originPostSlug
                         ? (tagIdsByPostSlug[originPostSlug] ?? [])
                         : []
