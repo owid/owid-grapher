@@ -27,7 +27,6 @@ import {
     assembleReadme,
     assembleSearchResultData,
     dropProjectionColumns,
-    ensureDownloadOfDataAllowed,
     findEntityForExtractingDataValues,
     parseNumDataTableRowsPerColumnParam,
     parseVariantParam,
@@ -36,7 +35,10 @@ import {
 } from "./downloadFunctions.js"
 import { assembleMetadata } from "./metadataTools.js"
 import { resolveDownloadRequest } from "./downloadTableRequest.js"
-import { checkCache } from "./reusableHandlers.js"
+import {
+    ensureDownloadOfDataAllowed,
+    serveChartDataJson,
+} from "./nonRedistributable.js"
 
 async function initGrapherForExplorerView(
     env: Env,
@@ -247,44 +249,37 @@ export async function fetchDataValuesForExplorerView(
     env: Env,
     ctx: EventContext<unknown, any, Record<string, unknown>>
 ) {
-    // Check cache
-    const shouldCache = searchParams.get("nocache") === null
-    const cachedResponse = await checkCache(ctx.request, shouldCache)
-    if (cachedResponse) return cachedResponse
+    return serveChartDataJson(ctx, searchParams, async () => {
+        const explorerEnv = stripUrlExtensionFromEnv(env, extensions.values)
+        const url = explorerEnv.url
 
-    const explorerEnv = stripUrlExtensionFromEnv(env, extensions.values)
-    const url = explorerEnv.url
+        const entityName = findEntityForExtractingDataValues(url.searchParams)
+        prepareSearchParamsBeforeExtractingDataValues(
+            url.searchParams,
+            entityName
+        )
 
-    const entityName = findEntityForExtractingDataValues(url.searchParams)
-    prepareSearchParamsBeforeExtractingDataValues(url.searchParams, entityName)
+        const { grapherState } = await initGrapherForExplorerView(
+            explorerEnv,
+            DEFAULT_IMAGE_REQUEST
+        )
 
-    const { grapherState } = await initGrapherForExplorerView(
-        explorerEnv,
-        DEFAULT_IMAGE_REQUEST
-    )
+        // Make sure the country query param is respected since Grapher ignores
+        // the country param if entity selection is disabled
+        const entityNames = getEntityNamesParam(
+            searchParams.get("country") ?? undefined
+        )
+        if (entityNames && entityNames.length > 0)
+            grapherState.selection.setSelectedEntities(entityNames)
 
-    // Make sure the country query param is respected since Grapher ignores
-    // the country param if entity selection is disabled
-    const entityNames = getEntityNamesParam(
-        searchParams.get("country") ?? undefined
-    )
-    if (entityNames && entityNames.length > 0)
-        grapherState.selection.setSelectedEntities(entityNames)
-
-    const dataValues = runInAction(() =>
-        assembleDataValues(grapherState, entityName)
-    )
-
-    const cacheControl = shouldCache ? "max-age=3600" : "no-cache"
-    const response = Response.json(dataValues, {
-        headers: { "Cache-Control": cacheControl },
+        const dataValues = runInAction(() =>
+            assembleDataValues(grapherState, entityName)
+        )
+        return {
+            json: dataValues,
+            grapherState,
+        }
     })
-
-    // Cache the response
-    if (shouldCache)
-        ctx.waitUntil(caches.default.put(ctx.request, response.clone()))
-
-    return response
 }
 
 export async function fetchSearchResultDataForExplorerView(
@@ -292,11 +287,6 @@ export async function fetchSearchResultDataForExplorerView(
     env: Env,
     ctx: EventContext<unknown, any, Record<string, unknown>>
 ) {
-    // Check cache
-    const shouldCache = searchParams.get("nocache") === null
-    const cachedResponse = await checkCache(ctx.request, shouldCache)
-    if (cachedResponse) return cachedResponse
-
     const supportedVersions = [1]
     const version = parseVersionParam(
         searchParams.get("version"),
@@ -323,37 +313,36 @@ export async function fetchSearchResultDataForExplorerView(
         searchParams.get("numDataTableRowsPerColumn")
     )
 
-    const explorerEnv = stripUrlExtensionFromEnv(env, extensions.searchResult)
-    const { grapherState } = await initGrapherForExplorerView(
-        explorerEnv,
-        DEFAULT_IMAGE_REQUEST
-    )
+    return serveChartDataJson(ctx, searchParams, async () => {
+        const explorerEnv = stripUrlExtensionFromEnv(
+            env,
+            extensions.searchResult
+        )
+        const { grapherState } = await initGrapherForExplorerView(
+            explorerEnv,
+            DEFAULT_IMAGE_REQUEST
+        )
 
-    // Optionally ignore projected data if requested
-    const shouldIgnoreProjections = searchParams.has("ignoreProjections")
-    if (shouldIgnoreProjections) dropProjectionColumns(grapherState)
+        // Optionally ignore projected data if requested
+        const shouldIgnoreProjections = searchParams.has("ignoreProjections")
+        if (shouldIgnoreProjections) dropProjectionColumns(grapherState)
 
-    const catalogUrl = env.CATALOG_URL
-    const searchResult = await assembleSearchResultData(grapherState, {
-        variant,
-        pickedEntities,
-        numDataTableRowsPerColumn,
-        catalogUrl,
+        const catalogUrl = env.CATALOG_URL
+        const searchResult = await assembleSearchResultData(grapherState, {
+            variant,
+            pickedEntities,
+            numDataTableRowsPerColumn,
+            catalogUrl,
+        })
+
+        if (searchResult === undefined)
+            throw new Error("Unable to generate search result data")
+
+        return {
+            json: searchResult,
+            grapherState,
+        }
     })
-
-    if (searchResult === undefined)
-        throw new Error("Unable to generate search result data")
-
-    const cacheControl = shouldCache ? "max-age=3600" : "no-cache"
-    const response = Response.json(searchResult, {
-        headers: { "Cache-Control": cacheControl },
-    })
-
-    // Cache the response
-    if (shouldCache)
-        ctx.waitUntil(caches.default.put(ctx.request, response.clone()))
-
-    return response
 }
 
 function stripUrlExtensionFromEnv(env: Env, extension: string): Env {
