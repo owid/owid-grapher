@@ -12,12 +12,20 @@
         position: relative;
         overflow: hidden;
         border-radius: 3px;
-        background: $gray-10;
 
-        img {
+        .screenshot-menu__image {
             display: block;
             width: 100%;
             height: 100%;
+            opacity: 0;
+        }
+    }
+
+    .screenshot-menu__thumbnail--loaded {
+        .screenshot-menu__image {
+            opacity: 1;
+            animation: screenshot-menu-fade-in var(--duration-popover)
+                var(--ease-out);
         }
 
         &:focus-within .screenshot-menu__overlay {
@@ -29,6 +37,15 @@
             &:hover .screenshot-menu__overlay {
                 opacity: 1;
                 pointer-events: auto;
+            }
+        }
+
+        @media (hover: none) {
+            .screenshot-menu__overlay {
+                opacity: 1;
+                pointer-events: auto;
+                animation: screenshot-menu-fade-in var(--duration-popover)
+                    var(--ease-out);
             }
         }
     }
@@ -44,11 +61,7 @@
         background: rgba(0, 0, 0, 0.4);
         opacity: 0;
         pointer-events: none;
-
-        @media (hover: none) {
-            opacity: 1;
-            pointer-events: auto;
-        }
+        transition: opacity var(--duration-hover) ease;
     }
 
     div.ActionButton.screenshot-menu__button {
@@ -61,7 +74,16 @@
         button,
         a {
             justify-content: center;
+            gap: 6px;
+            padding: 0 12px 0 8px;
             font-weight: 400;
+            white-space: nowrap;
         }
+    }
+}
+
+@keyframes screenshot-menu-fade-in {
+    from {
+        opacity: 0;
     }
 }

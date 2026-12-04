@@ -3737,7 +3737,6 @@ export class GrapherState
             document.documentElement.classList.remove("no-scroll")
         }
 
-        // Dismiss the share menu
         this.activeActionMenu = undefined
 
         this._isInFullScreenMode = newValue

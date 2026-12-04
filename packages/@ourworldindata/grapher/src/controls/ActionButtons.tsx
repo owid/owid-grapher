@@ -18,6 +18,7 @@ import {
     shareUsingShareApi,
     shouldShareUsingShareApi,
 } from "./ShareMenu.js"
+import { ScreenshotMenu, ScreenshotMenuManager } from "./ScreenshotMenu.js"
 import { Bounds, Tippy } from "@ourworldindata/utils"
 import classNames from "clsx"
 import {
@@ -27,7 +28,8 @@ import {
 } from "../core/GrapherConstants.js"
 import { DownloadModalTabName } from "../modal/DownloadModal.js"
 
-export interface ActionButtonsManager extends ShareMenuManager {
+export interface ActionButtonsManager
+    extends ShareMenuManager, ScreenshotMenuManager {
     isAdmin?: boolean
     activeActionMenu?: ActionMenu
     hideShareButton?: boolean
@@ -59,6 +61,8 @@ interface ActionButtonsProps {
 
 @observer
 export class ActionButtons extends React.Component<ActionButtonsProps> {
+    private readonly screenshotButtonRef = React.createRef<HTMLLIElement>()
+
     constructor(props: ActionButtonsProps) {
         super(props)
         makeObservable(this)
@@ -252,8 +256,17 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         this.manager.isInFullScreenMode = !this.manager.isInFullScreenMode
     }
 
-    @action.bound openScreenshotModal(): void {
-        this.manager.activeModal = GrapherModal.Screenshot
+    @action.bound toggleScreenshotMenu(): void {
+        if (this.manager.activeActionMenu === ActionMenu.Screenshot) {
+            this.manager.activeActionMenu = undefined
+            return
+        }
+        this.manager.activeActionMenu = ActionMenu.Screenshot
+    }
+
+    @action.bound private onScreenshotMenuOpenChange(isOpen: boolean): void {
+        if (isOpen) return
+        this.manager.activeActionMenu = undefined
     }
 
     @action.bound openDownloadModal(): void {
@@ -330,6 +343,8 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     override render(): React.ReactElement {
         const { manager } = this
         const isShareMenuOpen = manager.activeActionMenu === ActionMenu.Share
+        const isScreenshotMenuOpen =
+            manager.activeActionMenu === ActionMenu.Screenshot
 
         return (
             <div
@@ -352,16 +367,26 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                         </li>
                     )}
                     {this.hasScreenshotButton && (
-                        <li style={{ width: this.screenshotButtonWidth }}>
+                        <li
+                            ref={this.screenshotButtonRef}
+                            style={{ width: this.screenshotButtonWidth }}
+                        >
                             <ActionButton
                                 label="Screenshot"
                                 dataTrackNote="chart_click_screenshot"
                                 showLabel={this.showButtonLabels}
                                 icon={faCamera}
                                 onClick={action((e): void => {
-                                    this.openScreenshotModal()
+                                    this.toggleScreenshotMenu()
                                     e.stopPropagation()
                                 })}
+                                isActive={isScreenshotMenuOpen}
+                            />
+                            <ScreenshotMenu
+                                manager={manager}
+                                triggerRef={this.screenshotButtonRef}
+                                isOpen={isScreenshotMenuOpen}
+                                onOpenChange={this.onScreenshotMenuOpenChange}
                             />
                         </li>
                     )}

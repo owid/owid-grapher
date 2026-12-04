@@ -1,6 +1,7 @@
 import * as React from "react"
 import { observable, computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
+import classNames from "clsx"
 import {
     Bounds,
     canWriteToClipboard,
@@ -16,6 +17,7 @@ import {
 import {
     DEFAULT_GRAPHER_BOUNDS,
     DEFAULT_GRAPHER_BOUNDS_SQUARE,
+    GRAPHER_FRAME_PADDING_HORIZONTAL,
 } from "../core/GrapherConstants"
 import { Dialog } from "react-aria-components"
 import { PortaledPopover } from "./PortaledPopover"
@@ -50,16 +52,21 @@ export class ScreenshotPreview extends React.Component<ScreenshotPreviewProps> {
     private copiedTimeout: ReturnType<typeof setTimeout> | undefined = undefined
     private canCopyToClipboard = false
     private isCopied = false
+    private isThumbnailLoaded = false
 
     constructor(props: ScreenshotPreviewProps) {
         super(props)
         makeObservable<
             ScreenshotPreview,
-            "exportResult" | "canCopyToClipboard" | "isCopied"
+            | "exportResult"
+            | "canCopyToClipboard"
+            | "isCopied"
+            | "isThumbnailLoaded"
         >(this, {
             exportResult: observable.ref,
             canCopyToClipboard: observable,
             isCopied: observable,
+            isThumbnailLoaded: observable,
         })
     }
 
@@ -114,6 +121,10 @@ export class ScreenshotPreview extends React.Component<ScreenshotPreviewProps> {
         this.isCopied = value
     }
 
+    @action.bound private onThumbnailLoad(): void {
+        this.isThumbnailLoaded = true
+    }
+
     private onCopy(): void {
         if (!this.exportPromise) return
         // Safari requires clipboard.write to run synchronously within the
@@ -160,9 +171,20 @@ export class ScreenshotPreview extends React.Component<ScreenshotPreviewProps> {
     override render(): React.ReactElement {
         const { exportResult, thumbnailSize } = this
         return (
-            <div className="screenshot-menu__thumbnail" style={thumbnailSize}>
+            <div
+                className={classNames("screenshot-menu__thumbnail", {
+                    "screenshot-menu__thumbnail--loaded":
+                        this.isThumbnailLoaded,
+                })}
+                style={thumbnailSize}
+            >
                 {exportResult && (
-                    <img src={exportResult.url} alt="Screenshot of the chart" />
+                    <img
+                        className="screenshot-menu__image"
+                        src={exportResult.url}
+                        alt="Screenshot of the chart"
+                        onLoad={this.onThumbnailLoad}
+                    />
                 )}
                 <div className="screenshot-menu__overlay">
                     {this.canCopyToClipboard && (
@@ -212,7 +234,7 @@ export class ScreenshotMenu extends React.Component<ScreenshotMenuProps> {
                 onOpenChange={onOpenChange}
                 placement="top"
                 offset={4}
-                boundaryElement={base}
+                containerPadding={GRAPHER_FRAME_PADDING_HORIZONTAL}
                 shouldCloseOnInteractOutside={this.shouldCloseOnInteractOutside}
             >
                 <Dialog
