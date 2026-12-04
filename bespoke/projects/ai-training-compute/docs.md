@@ -48,4 +48,4 @@ Without an authored subtitle, the chart uses the multidim's subtitle for the cur
 
 A subtitle that names every color group, as the default ones do, shows those words in their colors. With `hideColorBy`, it also replaces the legend: readers click its colored words to bring those dots forward. With the “Color by” dropdown shown, the colored words aren't clickable and the legend appears under the controls.
 
-The uncertainty ranges come from Epoch AI's confidence in each estimate (within 3×, 10× or 31× either way, as 90% intervals). The chart fetches the confidence indicator (1366462) from the OWID API and joins it to training compute by model entity and publication day. A model without a confidence label has no range.
+The uncertainty ranges come from Epoch AI's confidence in each estimate (within 3×, 10× or 31× either way, as 90% intervals), which the chart's data feed carries for each model. A model without a confidence label has no range.
