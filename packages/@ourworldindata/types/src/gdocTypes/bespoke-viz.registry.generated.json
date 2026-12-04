@@ -5,8 +5,7 @@
       "entryFile": "bespoke/projects/ai-training-compute/src/index.tsx",
       "sidecarFile": "bespoke/projects/ai-training-compute/docs.md",
       "prose": {
-        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with Epoch AI's data on notable AI models. Reach for it in articles about the growth of AI training, where a narrower time range, fixed axis ends or the uncertainty of the estimates help make a point.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}\n```",
-        "notes": "The y-axis ends take a number of FLOP in any common notation: `1e24`, `10^24`, `10²⁴` or `3 × 10^24`. Note that `10e24` means 10 × 10²⁴, which is 10²⁵.\n\nWithout an authored subtitle, the chart uses the multidim's subtitle for the current color, which explains what the colors show, so it changes when a reader switches the color.\n\nA subtitle that names every color group, as the default ones do, shows those words in their colors. With `hideColorBy`, it also replaces the legend: readers click its colored words to bring those dots forward. With the “Color by” dropdown shown, the colored words aren't clickable and the legend appears under the controls.\n\nThe uncertainty ranges come from Epoch AI's confidence in each estimate (within 3×, 10× or 31× either way, as 90% intervals), which the chart's data feed carries for each model. A model without a confidence label has no range."
+        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with Epoch AI's data on notable AI models.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}\n```"
       },
       "examples": [
         {
@@ -46,7 +45,7 @@
         {
           "name": "subtitle",
           "type": "string",
-          "description": "Chart subtitle. Defaults to the multidim's subtitle for the current color, which explains what the colors show"
+          "description": "Chart subtitle. Defaults to one explaining the current colors, which changes with them"
         },
         {
           "name": "note",
@@ -57,46 +56,12 @@
         {
           "name": "startYear",
           "type": "integer",
-          "description": "First year shown at first. Defaults to the year of the earliest model; readers can widen it with the timeline"
+          "description": "First year shown first. Defaults to the year of the earliest model"
         },
         {
           "name": "endYear",
           "type": "integer",
-          "description": "Last year shown at first, included in full. Defaults to the year of the latest model"
-        },
-        {
-          "name": "yAxisMin",
-          "type": "custom",
-          "format": "A number of FLOP, such as `1e24`, `10^24` or `10²⁴`",
-          "description": "Bottom of the y axis. Defaults to fit the models in view, from 0 on a linear axis"
-        },
-        {
-          "name": "yAxisMax",
-          "type": "custom",
-          "format": "A number of FLOP, such as `1e27`, `10^27` or `10²⁷`",
-          "description": "Top of the y axis. Defaults to fit the models in view"
-        },
-        {
-          "name": "aspectRatio",
-          "type": "custom",
-          "format": "Width to height, such as `16:9`, `4:3` or `1.6`",
-          "description": "Shape of the chart area. It never gets shorter than 360px, so it stays usable on phones. Defaults to a fixed height (600px, 480px on phones)"
-        },
-        {
-          "name": "yScale",
-          "type": "enum",
-          "values": [
-            "log",
-            "linear"
-          ],
-          "description": "Whether the y axis starts logarithmic or linear",
-          "default": "log"
-        },
-        {
-          "name": "hideYScaleToggle",
-          "type": "boolean",
-          "description": "Hide the switch between a logarithmic and linear y axis",
-          "default": "false"
+          "description": "Last year shown first, included in full. Defaults to the year of the latest model"
         },
         {
           "name": "colorBy",
@@ -105,44 +70,73 @@
             "reporting",
             "developer"
           ],
-          "description": "What the dot colors show at first: whether the figure was reported by the developer or estimated by Epoch AI, or the developer",
+          "description": "Coloring shown first: whether the developer reported the figure or Epoch AI estimated it, or the developer",
           "default": "reporting"
         },
         {
-          "name": "hideColorBy",
-          "type": "boolean",
-          "description": "Hide the “Color by” dropdown",
-          "default": "false"
+          "name": "yScale",
+          "type": "enum",
+          "values": [
+            "log",
+            "linear"
+          ],
+          "description": "Y-axis scale shown first",
+          "default": "log"
         },
         {
-          "name": "hideTimeline",
-          "type": "boolean",
-          "description": "Hide the timeline under the chart, which narrows the time range",
-          "default": "false"
+          "name": "yAxisMin",
+          "type": "custom",
+          "format": "A number of FLOP, such as `1e24`, `10^24`, `10²⁴` or `3 × 10^24` (`10e24` is 10²⁵)",
+          "description": "Bottom of the y axis. Defaults to fit the models in view on a log axis, and to 0 on a linear one"
         },
         {
-          "name": "showUncertainty",
-          "type": "boolean",
-          "description": "Draw each estimate's 90% uncertainty range, from Epoch AI's confidence in it",
-          "default": "false"
+          "name": "yAxisMax",
+          "type": "custom",
+          "format": "A number of FLOP, such as `1e27`, `10^27`, `10²⁷` or `3 × 10^27` (`10e27` is 10²⁸)",
+          "description": "Top of the y axis. Defaults to fit the models in view"
         },
         {
-          "name": "disableRangeReveal",
-          "type": "boolean",
-          "description": "With showUncertainty, keep ranges cut off at the top of the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend",
-          "default": "false"
+          "name": "aspectRatio",
+          "type": "custom",
+          "format": "Width to height, such as `16:9`, `4:3` or `1.6`",
+          "description": "Shape of the chart area, at least 360px tall. Defaults to a fixed height of 600px, 480px on phones"
         },
         {
           "name": "labeledModels",
           "type": "string",
-          "description": "Comma-separated model names (as in the data) to label on the chart, most important first",
+          "description": "Comma-separated names of the models to label, as in the data, most important first. A label that doesn't fit is dropped",
           "default": "GPT-6 Astra, Llama 3.1-405B, GPT-4 (Mar 2023), GPT-3 175B (davinci), AlexNet, Perceptron Mark I, Theseus"
         },
         {
           "name": "linearLabeledModels",
           "type": "string",
-          "description": "Comma-separated model names (as in the data) to label only on the linear y-axis, after those in labeledModels",
+          "description": "Comma-separated names of the models to label on a linear y axis only, after those in labeledModels",
           "default": "Grok 4, GPT-4.5, Grok 3"
+        },
+        {
+          "name": "hideColorBy",
+          "type": "boolean",
+          "description": "Hide the “Color by” dropdown. With a color-keyed subtitle, that subtitle becomes the legend"
+        },
+        {
+          "name": "hideYScaleToggle",
+          "type": "boolean",
+          "description": "Hide the switch between a log and a linear y axis"
+        },
+        {
+          "name": "hideTimeline",
+          "type": "boolean",
+          "description": "Hide the time range slider under the chart"
+        },
+        {
+          "name": "showUncertainty",
+          "type": "boolean",
+          "description": "Show each estimate's 90% uncertainty range: within 3×, 10× or 31× either way, by Epoch AI's confidence in it. Models without a rating have none"
+        },
+        {
+          "name": "disableRangeReveal",
+          "type": "boolean",
+          "description": "Keep uncertainty ranges cut off by the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend. With showUncertainty only"
         }
       ]
     },

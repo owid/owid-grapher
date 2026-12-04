@@ -252,7 +252,9 @@ function CaptionedScatterVariant({
                                     min: config.yAxisMin,
                                     max: config.yAxisMax,
                                 }}
-                                showUncertainty={config.showUncertainty}
+                                showUncertainty={
+                                    config.showUncertainty ?? false
+                                }
                                 canRevealRanges={!config.disableRangeReveal}
                                 labeledModels={labeledModels}
                                 focusedGroup={focusedGroup}
