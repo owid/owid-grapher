@@ -161,6 +161,7 @@ export function assembleMetadata(
         // date downloaded should be YYYY-MM-DD
         dateDownloaded: dateDownloaded.toISOString().split("T")[0],
         activeFilters: getActiveDownloadFilters(
+            grapherState,
             searchParams,
             multiDimAvailableDimensions
         ),

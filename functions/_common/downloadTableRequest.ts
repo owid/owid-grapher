@@ -1,5 +1,7 @@
 import * as _ from "lodash-es"
 import {
+    codeToEntityName,
+    generateSelectedEntityNamesParam,
     GrapherState,
     legacyToCurrentGrapherQueryParams,
     parseGrapherQueryParams,
@@ -10,6 +12,7 @@ import {
     getTimeDomainFromQueryString,
     timeFromTimebounds,
 } from "@ourworldindata/utils"
+import { StatusError } from "itty-router"
 import { getGrapherFilters } from "./urlTools.js"
 
 /**
@@ -31,11 +34,24 @@ export type DownloadTableRequest =
     | { type: "chartView" }
     | {
           type: "urlFilters"
-          /** The migrated `country` param and the entities it names */
-          country?: { param: string; entityNames: EntityName[] }
+          country?: CountryFilter
           /** The `time` param and the bounds it parses to */
           time?: { param: string; bounds: TimeBounds }
       }
+
+interface CountryFilter {
+    /** The `country` param as given, for error messages */
+    raw: string
+    /** The entities it names, read the way Grapher reads it */
+    entityNames: EntityName[]
+    /**
+     * Without a `~`, Grapher reads the param in the legacy format, which
+     * splits it on spaces (`+`), so `country=United%20States` names "United"
+     * and "States". This is the whole value read as one name or code, used
+     * instead when the chart has that entity.
+     */
+    wholeValue?: EntityName
+}
 
 export function parseDownloadTableRequest(
     searchParams: URLSearchParams
@@ -52,11 +68,16 @@ export function parseDownloadTableRequest(
     )
     const parsed = parseGrapherQueryParams(params)
 
+    const rawCountry = searchParams.get("country") ?? ""
     const country =
-        parsed.country.status === "valid" &&
-        parsed.country.value.length > 0 &&
-        params.country
-            ? { param: params.country, entityNames: parsed.country.value }
+        parsed.country.status === "valid" && parsed.country.value.length > 0
+            ? {
+                  raw: rawCountry,
+                  entityNames: parsed.country.value,
+                  wholeValue: rawCountry.includes("~")
+                      ? undefined
+                      : codeToEntityName(rawCountry.trim()),
+              }
             : undefined
     const time =
         parsed.time.status === "valid"
@@ -79,8 +100,23 @@ export function getTableForDownloadRequest(
         return grapherState.filteredTableForDownload
 
     let table = grapherState.tableForDownload
-    if (request.country)
-        table = table.filterByEntityNames(request.country.entityNames)
+    if (request.country) {
+        const entityNames = resolveCountryFilter(grapherState, request.country)
+        const available = new Set(table.availableEntityNames)
+        const unmatched = entityNames.filter((name) => !available.has(name))
+        // A partial match is an error too: rows that silently lack one of the
+        // requested countries read as "no data for that country"
+        if (unmatched.length > 0)
+            throw new StatusError(
+                400,
+                `country=${request.country.raw}: this chart has no data for ${unmatched
+                    .map((name) => `"${name}"`)
+                    .join(
+                        ", "
+                    )}. Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.`
+            )
+        table = table.filterByEntityNames(entityNames)
+    }
     const timeRange = table.timeRange
     if (request.time && timeRange) {
         // `earliest` and `latest` refer to the time range of the requested
@@ -100,11 +136,25 @@ export function getTableForDownloadRequest(
     return table
 }
 
+function resolveCountryFilter(
+    grapherState: GrapherState,
+    country: CountryFilter
+): EntityName[] {
+    const { wholeValue } = country
+    if (
+        wholeValue !== undefined &&
+        grapherState.tableForDownload.availableEntityNames.includes(wholeValue)
+    )
+        return [wholeValue]
+    return country.entityNames
+}
+
 /**
  * The query params that shaped a download, as listed in its readme and
  * metadata. Only params that changed which rows were downloaded are included.
  */
 export function getActiveDownloadFilters(
+    grapherState: GrapherState,
     searchParams: URLSearchParams,
     multiDimAvailableDimensions?: string[]
 ): Record<string, string> | undefined {
@@ -120,7 +170,10 @@ export function getActiveDownloadFilters(
         multiDimAvailableDimensions ?? []
     )
     if (request.type === "urlFilters") {
-        if (request.country) filters.country = request.country.param
+        if (request.country)
+            filters.country = generateSelectedEntityNamesParam(
+                resolveCountryFilter(grapherState, request.country)
+            )
         if (request.time) filters.time = request.time.param
     }
     return filters

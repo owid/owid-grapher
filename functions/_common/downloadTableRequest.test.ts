@@ -28,10 +28,17 @@ vi.mock(import("./grapherRenderer.js"), () => ({}))
  *
  * The chart below is set up so that its view differs from the full data in
  * every dimension: it selects only France, starts in 2005 and opens on the
- * map tab, which shows a single year. Data covers four countries, 2000–2009.
+ * map tab, which shows a single year. Data covers six entities, 2000–2009.
  */
 
-const ALL_ENTITIES = ["France", "Germany", "Iceland", "Peru"]
+const ALL_ENTITIES = [
+    "England and Wales",
+    "France",
+    "Germany",
+    "Iceland",
+    "Peru",
+    "United States",
+]
 const ALL_YEARS = [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009]
 
 function makeChart(
@@ -175,11 +182,23 @@ describe("CSV download without csvType", () => {
     })
 
     it.each([
-        "?country=~XYZ",
-        "?country=~XYZ&time=latest",
-        "?country=~XYZ&time=2003..2005",
-    ])("returns no rows for an entity the chart doesn't have (%s)", (query) => {
-        expect(downloadRows(query)).toEqual([])
+        // Without a `~`, Grapher would split these on spaces
+        ["country=England%20and%20Wales", ["England and Wales"]],
+        ["country=United+States", ["United States"]],
+        ["country=USA", ["United States"]],
+        // With a `~`, names are taken as given
+        ["country=~England%20and%20Wales~FRA", ["England and Wales", "France"]],
+    ])("reads %s as one entity when the chart has it", (country, entities) => {
+        expect(entitiesAndYears(downloadRows(`?${country}`)).entities).toEqual(
+            entities
+        )
+    })
+
+    it("still splits a value without ~ on spaces when that names the chart's entities", () => {
+        // Legacy `+`-delimited form, decoded to "ISL DEU"
+        expect(
+            entitiesAndYears(downloadRows("?country=ISL+DEU")).entities
+        ).toEqual(["Germany", "Iceland"])
     })
 
     it.each(["?country=", "?time=foo", "?tab=chart&stackMode=relative", ""])(
@@ -199,6 +218,46 @@ describe("CSV download without csvType", () => {
     })
 })
 
+describe("CSV download for a country the chart doesn't have", () => {
+    // A header-only CSV reads as "this data doesn't exist", so a country that
+    // matches nothing is a bad request, also when other countries match
+    const expectBadRequest = (queryStr: string, message: string): void => {
+        expect(() => downloadRows(queryStr)).toThrow(
+            expect.objectContaining({ status: 400, message })
+        )
+    }
+    const HINT =
+        'Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.'
+
+    it.each([
+        [
+            "?country=~XYZ",
+            `country=~XYZ: this chart has no data for "XYZ". ${HINT}`,
+        ],
+        [
+            "?country=~XYZ&time=latest",
+            `country=~XYZ: this chart has no data for "XYZ". ${HINT}`,
+        ],
+        [
+            "?country=~ISL~Atlantis~XYZ&time=2003..2005",
+            `country=~ISL~Atlantis~XYZ: this chart has no data for "Atlantis", "XYZ". ${HINT}`,
+        ],
+        // Neither the whole value nor its words are entities
+        [
+            "?country=Scotland%20and%20Wales",
+            `country=Scotland and Wales: this chart has no data for "Scotland", "and", "Wales". ${HINT}`,
+        ],
+    ])("rejects %s", (queryStr, message) => {
+        expectBadRequest(queryStr, message)
+    })
+
+    it("still ignores unknown countries with an explicit csvType", () => {
+        expect(downloadRows("?csvType=full&country=~XYZ")).toHaveLength(
+            ALL_ENTITIES.length * ALL_YEARS.length
+        )
+    })
+})
+
 describe("CSV download with an explicit csvType", () => {
     it("csvType=full ignores country and time", () => {
         expect(
@@ -212,19 +271,27 @@ describe("CSV download with an explicit csvType", () => {
         // On the map tab: every country, but only the map's single year
         expect(
             entitiesAndYears(downloadRows("?csvType=filtered&country=~ISL"))
-        ).toEqual({ entities: ALL_ENTITIES, years: [2009] })
+        ).toEqual({
+            // England and Wales isn't on the map
+            entities: ["France", "Germany", "Iceland", "Peru", "United States"],
+            years: [2009],
+        })
     })
 })
 
 describe(parseDownloadTableRequest, () => {
-    it("keeps the params in their current form, for listing them in the readme", () => {
+    it("reads country and time", () => {
         expect(
             parseDownloadTableRequest(
                 new URLSearchParams("country=~ISL~FRA&time=2000..latest")
             )
         ).toEqual({
             type: "urlFilters",
-            country: { param: "ISL~FRA", entityNames: ["Iceland", "France"] },
+            country: {
+                raw: "~ISL~FRA",
+                entityNames: ["Iceland", "France"],
+                wholeValue: undefined,
+            },
             time: { param: "2000..latest", bounds: [2000, Infinity] },
         })
     })
@@ -233,6 +300,7 @@ describe(parseDownloadTableRequest, () => {
 describe(getActiveDownloadFilters, () => {
     const filters = (queryStr: string, multiDimDimensions?: string[]) =>
         getActiveDownloadFilters(
+            makeChart(""),
             new URLSearchParams(queryStr),
             multiDimDimensions
         )
@@ -278,6 +346,12 @@ describe("readme of a download", () => {
     it("lists the inferred filters as active", () => {
         expect(readme("?country=~ISL~DEU&tab=map")).toContain(
             "The following filters were applied:\n- country: ISL, DEU\n\n"
+        )
+    })
+
+    it("lists a country read from the whole value under its name", () => {
+        expect(readme("?country=England%20and%20Wales")).toContain(
+            "The following filters were applied:\n- country: England and Wales\n\n"
         )
     })
 

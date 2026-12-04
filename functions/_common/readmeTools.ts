@@ -292,10 +292,12 @@ function* columnReadmeText(col: CoreColumn) {
 }
 
 function* activeFilterSettings(
+    grapherState: GrapherState,
     searchParams: URLSearchParams,
     multiDimAvailableDimensions?: string[]
 ) {
     const filterSettings = getActiveDownloadFilters(
+        grapherState,
         searchParams,
         multiDimAvailableDimensions
     )
@@ -370,7 +372,7 @@ export function constructReadme(
     const readme = `# ${grapherState.effectiveTitle} - Data package
 
 This data package contains the data that powers the chart ["${grapherState.effectiveTitle}"](${urlWithFilters}) on the Our World in Data website.${downloadedOn}
-${[...activeFilterSettings(searchParams, multiDimAvailableDimensions)].join("\n")}
+${[...activeFilterSettings(grapherState, searchParams, multiDimAvailableDimensions)].join("\n")}
 ## CSV structure
 
 Each row is an observation for an entity (usually a country or region) at a timepoint.
