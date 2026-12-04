@@ -1,5 +1,10 @@
 import { useId } from "react"
 import cx from "clsx"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faCircleInfo } from "@fortawesome/free-solid-svg-icons"
+import { Tippy } from "@ourworldindata/utils"
+
+import { useTippyContainer } from "../../hooks/useTippyContainer.js"
 
 /** On/off switch between two labels, the right one meaning on */
 export function DualLabeledSwitch({
@@ -7,12 +12,14 @@ export function DualLabeledSwitch({
     rightLabel,
     value,
     onChange,
+    tooltip,
     className,
 }: {
     leftLabel: string
     rightLabel: string
     value: boolean
     onChange: (value: boolean) => void
+    tooltip?: string
     className?: string
 }): React.ReactElement {
     const leftId = useId()
@@ -50,6 +57,24 @@ export function DualLabeledSwitch({
             >
                 {rightLabel}
             </span>
+            {tooltip && <DualLabeledSwitchTooltip text={tooltip} />}
         </div>
+    )
+}
+
+/** Info icon that explains the setting on hover */
+function DualLabeledSwitchTooltip({
+    text,
+}: {
+    text: string
+}): React.ReactElement {
+    const { ref, getTippyContainer } = useTippyContainer<HTMLSpanElement>()
+
+    return (
+        <Tippy content={text} placement="top" appendTo={getTippyContainer}>
+            <span ref={ref} className="dual-labeled-switch__info-icon">
+                <FontAwesomeIcon icon={faCircleInfo} size="sm" />
+            </span>
+        </Tippy>
     )
 }

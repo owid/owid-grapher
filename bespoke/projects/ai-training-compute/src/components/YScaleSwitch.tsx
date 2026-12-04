@@ -9,6 +9,11 @@ const RIGHT_LABEL = "logarithmic"
 const FONT_SIZE = 12
 const GAP = 8
 const TRACK_WIDTH = 29
+/** The icon's 4px gap, then Font Awesome's 1.25em width at its 14/16 "sm" size */
+const INFO_ICON_WIDTH = 4 + 1.25 * (14 / 16) * FONT_SIZE
+
+const TOOLTIP =
+    "A linear scale evenly spaces values, where each increment represents a consistent change. A logarithmic scale uses multiples of the starting value, with each increment representing the same percentage increase."
 
 /** Width of the switch, from its labels and its DualLabeledSwitch.scss sizes */
 export function getYScaleSwitchWidth(): number {
@@ -19,7 +24,8 @@ export function getYScaleSwitchWidth(): number {
         GAP +
         TRACK_WIDTH +
         GAP +
-        labelWidth(RIGHT_LABEL)
+        labelWidth(RIGHT_LABEL) +
+        INFO_ICON_WIDTH
     )
 }
 
@@ -38,6 +44,7 @@ export function YScaleSwitch({
             rightLabel={RIGHT_LABEL}
             value={yScaleType === "log"}
             onChange={(isLog) => onChange(isLog ? "log" : "linear")}
+            tooltip={TOOLTIP}
         />
     )
 }
