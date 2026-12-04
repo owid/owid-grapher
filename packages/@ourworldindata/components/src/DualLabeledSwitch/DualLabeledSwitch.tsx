@@ -2,12 +2,9 @@ import * as React from "react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faInfoCircle } from "@fortawesome/free-solid-svg-icons"
 import cx from "clsx"
-import {
-    Button,
-    OverlayArrow,
-    Tooltip,
-    TooltipTrigger,
-} from "react-aria-components"
+import { SwitchButton, SwitchField } from "react-aria-components"
+import type { Props as TippyProps } from "tippy.js"
+import { Tippy } from "@ourworldindata/utils"
 
 interface DualLabeledSwitchProps {
     leftLabel: string
@@ -15,6 +12,8 @@ interface DualLabeledSwitchProps {
     value: boolean
     onChange: (value: boolean) => void
     tooltip?: string
+    tooltipTheme?: string
+    tooltipAppendTo?: TippyProps["appendTo"]
     tracking?: string
     className?: string
 }
@@ -25,6 +24,8 @@ export const DualLabeledSwitch = ({
     value,
     onChange,
     tooltip,
+    tooltipTheme = "grapher-explanation",
+    tooltipAppendTo,
     tracking,
     className,
 }: DualLabeledSwitchProps): React.ReactElement => {
@@ -32,7 +33,12 @@ export const DualLabeledSwitch = ({
     const rightId = React.useId()
 
     return (
-        <div className={cx("dual-labeled-switch", className)}>
+        <SwitchField
+            className={cx("dual-labeled-switch", className)}
+            isSelected={value}
+            onChange={onChange}
+            aria-labelledby={`${leftId} ${rightId}`}
+        >
             <span
                 id={leftId}
                 className={cx("dual-labeled-switch__label", {
@@ -43,19 +49,14 @@ export const DualLabeledSwitch = ({
             >
                 {leftLabel}
             </span>
-            <label className="dual-labeled-switch__control">
-                <input
-                    type="checkbox"
-                    role="switch"
-                    checked={value}
-                    onChange={() => onChange(!value)}
-                    aria-labelledby={`${leftId} ${rightId}`}
-                    data-track-note={tracking}
-                />
+            <SwitchButton
+                className="dual-labeled-switch__control"
+                data-track-note={tracking}
+            >
                 <div className="dual-labeled-switch__track">
                     <div className="dual-labeled-switch__knob" />
                 </div>
-            </label>
+            </SwitchButton>
             <span
                 id={rightId}
                 className={cx("dual-labeled-switch__label", {
@@ -67,27 +68,21 @@ export const DualLabeledSwitch = ({
                 {rightLabel}
             </span>
             {tooltip && (
-                <TooltipTrigger delay={0}>
-                    <Button
+                <Tippy
+                    content={tooltip}
+                    theme={tooltipTheme}
+                    placement="top"
+                    appendTo={tooltipAppendTo}
+                >
+                    <button
+                        type="button"
                         className="dual-labeled-switch__tooltip-trigger"
                         aria-label="More information about this setting"
                     >
                         <FontAwesomeIcon icon={faInfoCircle} />
-                    </Button>
-                    <Tooltip
-                        className="react-aria-tooltip"
-                        placement="top"
-                        offset={8}
-                    >
-                        <OverlayArrow className="react-aria-tooltip__overlay-arrow">
-                            <svg width={8} height={8} viewBox="0 0 8 8">
-                                <path d="M0 0 L4 4 L8 0" />
-                            </svg>
-                        </OverlayArrow>
-                        {tooltip}
-                    </Tooltip>
-                </TooltipTrigger>
+                    </button>
+                </Tippy>
             )}
-        </div>
+        </SwitchField>
     )
 }

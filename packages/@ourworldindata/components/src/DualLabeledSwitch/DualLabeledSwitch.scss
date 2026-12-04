@@ -25,11 +25,6 @@
         cursor: pointer;
     }
 
-    input {
-        position: absolute;
-        opacity: 0;
-    }
-
     .dual-labeled-switch__track {
         position: relative;
         width: 29px;
@@ -54,11 +49,12 @@
         background: color.adjust($blue-50, $lightness: -13%);
     }
 
-    input:checked + .dual-labeled-switch__track .dual-labeled-switch__knob {
+    .dual-labeled-switch__control[data-selected] .dual-labeled-switch__knob {
         transform: translate(13px, 0);
     }
 
-    input:focus-visible + .dual-labeled-switch__track {
+    .dual-labeled-switch__control[data-focus-visible]
+        .dual-labeled-switch__track {
         outline: 2px solid $controls-color;
     }
 
