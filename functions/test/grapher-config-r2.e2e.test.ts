@@ -141,6 +141,35 @@ describe("grapher config endpoint with local R2 bindings", () => {
         expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*")
     })
 
+    it("points a guessed data URL to the search API", async () => {
+        const response = await server.fetch("/grapher/fertility-rate.csv")
+        expect(response.status).toBe(404)
+        const body = (await response.json()) as Record<string, string>
+        expect(body.error).toBe("Not found")
+        expect(new URL(body.search).pathname).toBe("/.well-known/search")
+        expect(new URL(body.search).searchParams.get("q")).toBe(
+            "fertility rate"
+        )
+        expect(body.csvFilters).toContain("?country=~USA~FRA&time=1990..2023")
+    })
+
+    it("gives the same hint for an extension grapher doesn't serve", async () => {
+        const response = await server.fetch(
+            "/grapher/tax-revenues-vs-gdp-per-capita.data.json"
+        )
+        expect(response.status).toBe(404)
+        const body = (await response.json()) as Record<string, string>
+        expect(new URL(body.search).searchParams.get("q")).toBe(
+            "tax revenues vs gdp per capita"
+        )
+    })
+
+    it("keeps the site's 404 page for a missing chart page", async () => {
+        const response = await server.fetch("/grapher/fertility-rate")
+        expect(response.status).toBe(404)
+        expect(await response.text()).toBe("Not found")
+    })
+
     it("sets no-cache when nocache query param is present", async () => {
         const key = makeSlugKey("life-expectancy")
         await seedR2({
