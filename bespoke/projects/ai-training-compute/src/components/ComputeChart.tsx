@@ -674,6 +674,8 @@ export function ComputeChart({
                 <g clipPath="url(#compute-chart-range-clip)">
                     {showUncertainty &&
                         sortedModels.map((model) => {
+                            // The active range is drawn in full instead
+                            if (activeHover?.model === model) return null
                             const rangeProps = getRangeProps(model)
                             if (!rangeProps) return null
                             return (
@@ -688,7 +690,7 @@ export function ComputeChart({
                 {showUncertainty &&
                     sortedModels.map((model) => {
                         const overflow = getRangeOverflow(model)
-                        // The hovered range is drawn in full instead
+                        // The active range is drawn in full instead
                         if (!overflow || activeHover?.model === model)
                             return null
                         return (
