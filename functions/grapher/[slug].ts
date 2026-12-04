@@ -26,6 +26,7 @@ import {
 import { StatusError, error } from "itty-router"
 import { errorToResponse } from "../_common/errorHandling.js"
 import { createRouter } from "../_common/router.js"
+import { grapherNotFound } from "../_common/grapherNotFound.js"
 
 const router = createRouter<
     [URL, Env, Etag, EventContext<unknown, any, Record<string, unknown>>]
@@ -36,7 +37,7 @@ const router = createRouter<
         if (e instanceof StatusError && e.status === 404) {
             console.log("Handling 404 for", url.pathname)
             const redirect = await getRedirectForUrl(env, url)
-            return redirect || error(404, "Not found")
+            return redirect || grapherNotFound(url, e.message)
         }
         return errorToResponse(e)
     },
@@ -203,7 +204,13 @@ async function handleHtmlPageRequest(
 
     if (grapherPageResp.status === 404) {
         // grapherPageResp should be a static 404 HTML page.
-        return handlePageNotFound(env, grapherPageResp)
+        const notFound = await handlePageNotFound(env, grapherPageResp)
+        // A dot in the slug means a data URL with an extension grapher
+        // doesn't serve (/grapher/x.json), not a chart page: answer it like
+        // the other data URLs, with the hint, instead of the HTML 404 page.
+        if (notFound.status === 404 && slug.includes("."))
+            return grapherNotFound(url)
+        return notFound
     }
 
     // A non-200 status code is most likely a redirect (301 or 302), all of which we want to pass through as-is.
