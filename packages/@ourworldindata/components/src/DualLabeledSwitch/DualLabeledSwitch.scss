@@ -45,8 +45,10 @@
         transition: transform var(--duration-press) var(--ease-out);
     }
 
-    &:hover .dual-labeled-switch__knob {
-        background: color.adjust($blue-50, $lightness: -13%);
+    @media (hover: hover) and (pointer: fine) {
+        &:hover .dual-labeled-switch__knob {
+            background: color.adjust($blue-50, $lightness: -13%);
+        }
     }
 
     .dual-labeled-switch__control[data-selected] .dual-labeled-switch__knob {
