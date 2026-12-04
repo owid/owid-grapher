@@ -4,8 +4,46 @@ import {
     FilterType,
     OwidGdocType,
     PublicTagGraphArea,
+    PublicTagGraphTopic,
 } from "@ourworldindata/types"
 import type { AlgoliaConfig } from "./algoliaClient.js"
+
+interface LegacyTagGraphNode {
+    id: number
+    name: string
+    slug: string | null
+    isTopic: boolean
+    isSearchable: boolean
+    children: LegacyTagGraphNode[]
+}
+
+// TODO: production serves the legacy nested shape until the PublicTagGraphArea[]
+// format is deployed. Remove this conversion once it is.
+function toPublicAreas(
+    json: PublicTagGraphArea[] | { children: LegacyTagGraphNode[] }
+): PublicTagGraphArea[] {
+    if (Array.isArray(json)) return json
+    const collectTopics = (
+        nodes: LegacyTagGraphNode[]
+    ): PublicTagGraphTopic[] =>
+        nodes.flatMap((node) => [
+            ...(node.isSearchable
+                ? [
+                      {
+                          id: node.id,
+                          name: node.name,
+                          slug: node.isTopic ? node.slug : null,
+                      },
+                  ]
+                : []),
+            ...collectTopics(node.children),
+        ])
+    return json.children.map((area) => ({
+        id: area.id,
+        name: area.name,
+        topics: collectTopics(area.children),
+    }))
+}
 
 describe("searchCharts with real Algolia", () => {
     // Real Algolia credentials for testing
@@ -420,9 +458,9 @@ describe("searchTopicPages with real Algolia", () => {
         indexPrefix: undefined,
     }
     const fetchTagGraph = (): Promise<PublicTagGraphArea[]> =>
-        fetch("https://ourworldindata.org/topicTagGraph.json").then((r) =>
-            r.json()
-        )
+        fetch("https://ourworldindata.org/topicTagGraph.json")
+            .then((r) => r.json<Parameters<typeof toPublicAreas>[0]>())
+            .then(toPublicAreas)
 
     it("recommends the Economic Growth page for 'gdp'", async () => {
         const result = await searchTopicPages(
