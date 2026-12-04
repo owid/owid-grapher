@@ -1288,7 +1288,7 @@ function ThousandfoldArrows({ layout }: { layout: ThousandfoldArrowLayout }) {
                                 fontSize={SMALL_FONT_SIZE}
                                 fill={GRAY_70}
                             >
-                                {factor}×
+                                <tspan fontWeight={500}>{factor}×</tspan>
                                 {showsRest && (
                                     <tspan
                                         x={textCenterX}
