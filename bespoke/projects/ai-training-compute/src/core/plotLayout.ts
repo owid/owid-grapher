@@ -1,14 +1,18 @@
 import * as R from "remeda"
 import { scaleLinear, ScaleLinear, scaleLog } from "d3-scale"
 
+import { Box } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
 import { TextWrap } from "@ourworldindata/components"
 
 import { FONT_SIZE } from "./constants.js"
 import { getYearTicks } from "./axes.js"
-import { Box } from "./labelPlacement.js"
 import { formatYTickLabel, YAxis, YTick } from "./yAxis.js"
 
+/** Space between the y tick labels and the plot, in px */
+const Y_TICK_LABEL_GAP = 6
+/** Space left of the widest y tick label, in px */
+const Y_TICK_LABEL_INSET = 2
 /** Space between the y axis and the start of the time axis, in px */
 const X_AXIS_INSET = 16
 /** Distance from the plot's bottom edge to the year labels, in px */
@@ -28,6 +32,18 @@ const MIN_PLOT_TOP = FONT_SIZE + 18
  */
 const Y_HEADROOM = 32
 
+/** Where a y tick's label sits, in px */
+export interface YTickLabelSpan {
+    left: number
+    right: number
+    /** The middle of its power of ten, or of the whole label without one */
+    anchor: number
+}
+
+export interface PlacedYTick extends YTick {
+    labelSpan: YTickLabelSpan
+}
+
 export interface PlotLayout {
     plot: Bounds
     /** Where the y axis's top value sits, below any headroom */
@@ -38,7 +54,8 @@ export interface PlotLayout {
     hasZeroLine: boolean
     /** Distance from the plot's bottom edge to the year labels */
     xLabelGap: number
-    yTicks: YTick[]
+    yTicks: PlacedYTick[]
+    yGridValues: number[]
     yearTicks: number[]
 }
 
@@ -63,20 +80,18 @@ export function layOutPlot({
     /** Whether a range runs past the top of the y axis */
     hasCutRange: boolean
 }): PlotLayout {
-    const tickLabelWidth = Math.max(
-        0,
-        ...yAxis
-            .ticksFor(height)
-            .map((tick) => getTextWidth(formatYTickLabel(tick)))
-    )
-    const plotLeft = tickLabelWidth + 8
     const hasZeroLine = yAxis.domain[0] === 0
     const xLabelGap = hasZeroLine
         ? X_LABEL_GAP_BELOW_TICKS
         : X_LABEL_GAP_BELOW_GRIDLINE
     const plotBottom = height - (xLabelGap + FONT_SIZE + 8)
     const yHeadroom = hasCutRange ? Y_HEADROOM : 0
-    const plotTop = getPlotTop(yAxis, isLog, plotBottom, yHeadroom)
+    const { plotTop, ticks } = layOutYTicks(yAxis, isLog, plotBottom, yHeadroom)
+    const tickLabelWidth = Math.max(
+        0,
+        ...ticks.map((tick) => getTextWidth(formatYTickLabel(tick)))
+    )
+    const plotLeft = Y_TICK_LABEL_INSET + tickLabelWidth + Y_TICK_LABEL_GAP
     const plot = new Bounds(
         plotLeft,
         plotTop,
@@ -89,6 +104,7 @@ export function layOutPlot({
     const xScale = scaleLinear().domain(xDomain).range([xRangeLeft, plot.right])
     const yTop = plot.top + yHeadroom
     const yScale = makeYScale(yAxis.domain, isLog, [plot.bottom, yTop])
+    const yTicks = placeYTickLabels(ticks, plot.left - Y_TICK_LABEL_GAP)
 
     return {
         plot,
@@ -97,7 +113,8 @@ export function layOutPlot({
         yScale,
         hasZeroLine,
         xLabelGap,
-        yTicks: yAxis.ticksFor(plot.height),
+        yTicks,
+        yGridValues: yAxis.gridValues ?? yTicks.map((tick) => tick.value),
         yearTicks: getYearTicks(xDomain, plot.right - xRangeLeft),
     }
 }
@@ -118,6 +135,21 @@ export function getTextWidth(text: string): number {
     )
 }
 
+/** Tick labels right-aligned at `right` */
+function placeYTickLabels(ticks: YTick[], right: number): PlacedYTick[] {
+    return ticks.map((tick) => {
+        const anchored = tick.scientific ? `(${tick.scientific})` : tick.text
+        return {
+            ...tick,
+            labelSpan: {
+                left: right - getTextWidth(formatYTickLabel(tick)),
+                right,
+                anchor: right - getTextWidth(anchored) / 2,
+            },
+        }
+    })
+}
+
 function makeYScale(
     domain: [number, number],
     isLog: boolean,
@@ -127,25 +159,32 @@ function makeYScale(
 }
 
 /**
- * The plot's top edge: a line below the axis title, and lower when the top
- * tick's label would come within TICK_LABEL_TITLE_GAP of the title
+ * The plot's top edge and the y ticks drawn below it. The top edge sits a
+ * line below the axis title, and lower when the top tick's label would come
+ * within TICK_LABEL_TITLE_GAP of the title
  */
-function getPlotTop(
+function layOutYTicks(
     yAxis: YAxis,
     isLog: boolean,
     plotBottom: number,
     headroom: number
-): number {
-    const ticks = yAxis.ticksFor(plotBottom - MIN_PLOT_TOP)
-    const topTick = R.firstBy(ticks, [(tick) => tick.value, "desc"])
-    if (!topTick) return MIN_PLOT_TOP
-    const y = makeYScale(yAxis.domain, isLog, [
-        plotBottom,
-        MIN_PLOT_TOP + headroom,
-    ])(topTick.value)
-    const labelTop = y - FONT_SIZE / 2
-    const shortfall = AXIS_TITLE_BOTTOM + TICK_LABEL_TITLE_GAP - labelTop
-    return MIN_PLOT_TOP + Math.max(0, shortfall)
+): { plotTop: number; ticks: YTick[] } {
+    const plotTopFor = (ticks: YTick[]): number => {
+        const topTick = R.firstBy(ticks, [(tick) => tick.value, "desc"])
+        if (!topTick) return MIN_PLOT_TOP
+        const y = makeYScale(yAxis.domain, isLog, [
+            plotBottom,
+            MIN_PLOT_TOP + headroom,
+        ])(topTick.value)
+        const labelTop = y - FONT_SIZE / 2
+        const shortfall = AXIS_TITLE_BOTTOM + TICK_LABEL_TITLE_GAP - labelTop
+        return MIN_PLOT_TOP + Math.max(0, shortfall)
+    }
+    const estimatedTop = plotTopFor(yAxis.ticksFor(plotBottom - MIN_PLOT_TOP))
+    const ticks = yAxis.ticksFor(Math.max(0, plotBottom - estimatedTop))
+    // Fewer ticks at the lower top can end on a higher one. Lowering the top
+    // further only moves the ticks down, so these ticks stay clear of the title
+    return { plotTop: Math.max(estimatedTop, plotTopFor(ticks)), ticks }
 }
 
 /** Width of the y axis's title, with the log scale's suffix if isLog */

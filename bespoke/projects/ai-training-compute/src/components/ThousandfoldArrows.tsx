@@ -7,17 +7,17 @@ import {
     ARROW_HEAD_LENGTH,
     ARROW_LINE_HEIGHT,
     ARROW_TEXT_REST,
-    ThousandfoldArrowLayout,
+    ThousandfoldArrow,
 } from "../core/thousandfoldArrows.js"
 
 export function ThousandfoldArrows({
-    layout,
+    arrows,
 }: {
-    layout: ThousandfoldArrowLayout
+    arrows: ThousandfoldArrow[]
 }) {
     return (
         <g pointerEvents="none">
-            {layout.labels.map(
+            {arrows.map(
                 ({
                     low,
                     side,

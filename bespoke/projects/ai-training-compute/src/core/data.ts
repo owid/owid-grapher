@@ -72,7 +72,7 @@ export function parseFeed(feed: RawFeed): ChartData {
     return { models, metadata: parseBespokeMetadata(feed) }
 }
 
-export function toFractionalYear(date: Date): number {
+function toFractionalYear(date: Date): number {
     const year = date.getUTCFullYear()
     const start = Date.UTC(year, 0, 1)
     const end = Date.UTC(year + 1, 0, 1)

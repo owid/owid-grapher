@@ -1,3 +1,5 @@
+import { memo } from "react"
+
 import { AiModel, UNFOCUSED_OPACITY } from "../core/constants.js"
 import { ModelMarks } from "../core/modelMarks.js"
 
@@ -16,39 +18,35 @@ export function UncertaintyRanges({
     focusedModels,
     unfocusedModels,
     marks,
-    isMuted,
+    activeModels,
 }: {
     focusedModels: AiModel[]
     unfocusedModels: AiModel[]
     marks: ModelMarks
-    /** Whether a dot is active, which mutes the other ranges */
-    isMuted: boolean
+    /** The active models, which mute the other ranges */
+    activeModels: ReadonlySet<AiModel>
 }) {
     const renderRanges = (models: AiModel[]): React.ReactNode =>
-        models.map((model) => {
-            const rangeProps = marks.getRangeProps(model)
-            if (!rangeProps || marks.isActive(model)) return null
-            return (
-                <rect
-                    key={`range-${model.model}-${model.date.getTime()}`}
-                    {...rangeProps}
-                />
-            )
-        })
+        models.map((model) => (
+            <ModelRange
+                key={`range-${model.model}-${model.date.getTime()}`}
+                model={model}
+                marks={marks}
+                isActive={activeModels.has(model)}
+            />
+        ))
     const renderRangeOverflows = (models: AiModel[]): React.ReactNode =>
-        models.map((model) => {
-            const overflow = marks.getRangeOverflow(model)
-            if (!overflow || marks.isActive(model)) return null
-            return (
-                <line
-                    key={`range-overflow-${model.model}-${model.date.getTime()}`}
-                    {...overflow}
-                />
-            )
-        })
+        models.map((model) => (
+            <ModelRangeOverflow
+                key={`range-overflow-${model.model}-${model.date.getTime()}`}
+                model={model}
+                marks={marks}
+                isActive={activeModels.has(model)}
+            />
+        ))
 
     return (
-        <g opacity={isMuted ? HOVER_MUTED_RANGES_OPACITY : 1}>
+        <g opacity={activeModels.size > 0 ? HOVER_MUTED_RANGES_OPACITY : 1}>
             <g clipPath="url(#compute-chart-range-clip)">
                 <g opacity={UNFOCUSED_OPACITY}>
                     {renderRanges(unfocusedModels)}
@@ -62,3 +60,27 @@ export function UncertaintyRanges({
         </g>
     )
 }
+
+interface ModelMarkProps {
+    model: AiModel
+    marks: ModelMarks
+    isActive: boolean
+}
+
+const ModelRange = memo(function ModelRange({
+    model,
+    marks,
+    isActive,
+}: ModelMarkProps) {
+    const rangeProps = isActive ? undefined : marks.getRangeProps(model, false)
+    return rangeProps ? <rect {...rangeProps} /> : null
+})
+
+const ModelRangeOverflow = memo(function ModelRangeOverflow({
+    model,
+    marks,
+    isActive,
+}: ModelMarkProps) {
+    const overflow = isActive ? undefined : marks.getRangeOverflow(model)
+    return overflow ? <line {...overflow} /> : null
+})

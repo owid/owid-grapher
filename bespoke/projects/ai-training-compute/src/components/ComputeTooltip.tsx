@@ -31,7 +31,7 @@ export function ComputeTooltip({
     isPinned: boolean
     colorBy: ColorBy
 }) {
-    const range = getComputeRange(model.trainingComputeFlop, model.confidence)
+    const range = getComputeRange(model)
     const landmark = LANDMARKS[model.model]
     const reportingGroup = COLOR_SCHEMES.reporting.groups.find(
         (group) => group.name === model.reporting

@@ -82,6 +82,7 @@ export function ColorKeySubtitle({
                         )}
                         style={{ color: group.color }}
                         aria-pressed={isFocused}
+                        data-focus-toggle
                         onClick={() =>
                             onFocusChange(isFocused ? undefined : group.name)
                         }

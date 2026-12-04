@@ -14,12 +14,20 @@ export const CONFIDENCE_FACTORS: Record<string, number> = {
     Speculative: 31,
 }
 
-/** The 90% range for a model's compute, if its confidence label has one */
-export function getComputeRange(
-    trainingComputeFlop: number,
+function getConfidenceFactor(
     confidence: string | undefined
-): [number, number] | undefined {
-    const factor = confidence ? CONFIDENCE_FACTORS[confidence] : undefined
+): number | undefined {
+    return confidence ? CONFIDENCE_FACTORS[confidence] : undefined
+}
+
+/** The 90% range for a model's compute, if its confidence label has one */
+export function getComputeRange({
+    trainingComputeFlop,
+    confidence,
+}: Pick<AiModel, "trainingComputeFlop" | "confidence">):
+    | [number, number]
+    | undefined {
+    const factor = getConfidenceFactor(confidence)
     if (!factor) return undefined
     return [trainingComputeFlop / factor, trainingComputeFlop * factor]
 }
@@ -27,10 +35,7 @@ export function getComputeRange(
 /** Whether any model's range runs above `value` */
 export function hasRangeAbove(models: AiModel[], value: number): boolean {
     return models.some((model) => {
-        const range = getComputeRange(
-            model.trainingComputeFlop,
-            model.confidence
-        )
+        const range = getComputeRange(model)
         return range !== undefined && range[1] > value
     })
 }
@@ -61,7 +66,7 @@ export function rangeGradientId({
  */
 export function rangePeakPercent(isLog: boolean, confidence?: string): number {
     if (isLog) return 50
-    const factor = confidence ? CONFIDENCE_FACTORS[confidence] : undefined
+    const factor = getConfidenceFactor(confidence)
     return factor ? (factor / (factor + 1)) * 100 : 50
 }
 

@@ -162,7 +162,7 @@ describe(getYAxis, () => {
             isNarrow: false,
         })
         expect(axis.domain).toEqual([1e18, 1e27])
-        expect(axis.gridValues(500)).toEqual([1e18, 1e21, 1e24, 1e27])
+        expect(axis.gridValues).toEqual([1e18, 1e21, 1e24, 1e27])
     })
 
     it("starts a linear axis at zero with round ticks", () => {
@@ -175,6 +175,34 @@ describe(getYAxis, () => {
         expect(axis.domain[0]).toBe(0)
         expect(axis.domain[1]).toBeGreaterThanOrEqual(9.4e26)
         expect(formatYTickLabel(axis.ticksFor(500)[0])).toBe("0")
+    })
+
+    it("leaves headroom over the largest value on a linear axis", () => {
+        for (const max of [4.8e26, 9.6e25, 3.1e24]) {
+            const [, yMax] = getYAxis({
+                values: [1e20, max],
+                yScaleType: "linear",
+                yBounds: {},
+                isNarrow: false,
+            }).domain
+            expect(yMax).toBeGreaterThanOrEqual(max * 1.05)
+            expect(yMax).toBeLessThan(max * 1.5)
+        }
+    })
+
+    it("uses fewer linear ticks on short plots, within the domain", () => {
+        const axis = getYAxis({
+            values: [5.5e26],
+            yScaleType: "linear",
+            yBounds: {},
+            isNarrow: false,
+        })
+        expect(axis.ticksFor(400).at(-1)!.value).toBeLessThanOrEqual(
+            axis.domain[1]
+        )
+        expect(axis.ticksFor(120).length).toBeLessThan(
+            axis.ticksFor(600).length
+        )
     })
 
     it("keeps the domain ordered when yBounds exceed the data or invert", () => {

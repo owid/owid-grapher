@@ -1,3 +1,5 @@
+import { memo } from "react"
+
 import { AiModel, UNFOCUSED_OPACITY } from "../core/constants.js"
 import { ModelMarks } from "../core/modelMarks.js"
 
@@ -6,16 +8,20 @@ export function ModelDots({
     focusedModels,
     unfocusedModels,
     marks,
+    activeModels,
 }: {
     focusedModels: AiModel[]
     unfocusedModels: AiModel[]
     marks: ModelMarks
+    activeModels: ReadonlySet<AiModel>
 }) {
     const renderDots = (models: AiModel[]): React.ReactNode =>
         models.map((model) => (
-            <circle
+            <ModelDot
                 key={`${model.model}-${model.date.getTime()}`}
-                {...marks.getDotProps(model)}
+                model={model}
+                marks={marks}
+                isActive={activeModels.has(model)}
             />
         ))
 
@@ -26,3 +32,15 @@ export function ModelDots({
         </g>
     )
 }
+
+const ModelDot = memo(function ModelDot({
+    model,
+    marks,
+    isActive,
+}: {
+    model: AiModel
+    marks: ModelMarks
+    isActive: boolean
+}) {
+    return <circle {...marks.getDotProps(model, isActive)} />
+})

@@ -10,16 +10,12 @@ import {
     YScaleType,
 } from "../core/constants.js"
 import { COLOR_SCHEMES, REPORTED_BY_DEVELOPER } from "../core/colorSchemes.js"
-import { formatYTickLabel, getYAxis } from "../core/yAxis.js"
-import {
-    getAxisTitleBox,
-    getTextWidth,
-    layOutPlot,
-} from "../core/plotLayout.js"
+import { getYAxis } from "../core/yAxis.js"
+import { getAxisTitleBox, layOutPlot } from "../core/plotLayout.js"
 import { layoutModelLabels } from "../core/modelLabels.js"
 import { layoutThousandfoldArrows } from "../core/thousandfoldArrows.js"
 import { getRangeEndsOutsidePlot, makeModelMarks } from "../core/modelMarks.js"
-import { findModelAt } from "../core/findModelAt.js"
+import { findModelAt, ModelPosition } from "../core/findModelAt.js"
 import { useActiveModel } from "../core/useActiveModel.js"
 import { hasRangeAbove } from "../core/uncertainty.js"
 import { ActiveModel } from "./ActiveModel.js"
@@ -31,18 +27,7 @@ import { ModelDots } from "./ModelDots.js"
 import { ModelLabels } from "./ModelLabels.js"
 import { UncertaintyRanges } from "./UncertaintyRanges.js"
 
-export function ComputeChart({
-    width,
-    height,
-    models,
-    colorBy,
-    yScaleType,
-    xDomain,
-    yBounds,
-    showUncertainty,
-    labeledModels,
-    focusedGroup,
-}: {
+interface ComputeChartProps {
     width: number
     height: number
     models: AiModel[]
@@ -57,25 +42,44 @@ export function ComputeChart({
     labeledModels: string[]
     /** A legend group to bring forward; the others fade */
     focusedGroup?: string
-}) {
-    const isNarrow = width < NARROW_BREAKPOINT
-    const isSmallScreen = useMediaQuery(SMALL_SCREEN_MEDIA_QUERY)
-    const isLog = yScaleType === "log"
-    const [startYear, endYear] = xDomain
+}
 
-    const visibleModels = models.filter(
-        (m) => m.year >= startYear && m.year <= endYear
-    )
-    const isInFocus = (model: AiModel): boolean =>
-        !focusedGroup || COLOR_SCHEMES[colorBy].groupOf(model) === focusedGroup
-
-    const yAxis = getYAxis({
-        values: visibleModels.map((m) => m.trainingComputeFlop),
-        yScaleType,
-        yBounds,
-        isNarrow,
-    })
+export function ComputeChart(props: ComputeChartProps) {
     const {
+        width,
+        height,
+        models,
+        colorBy,
+        yScaleType,
+        xDomain,
+        yBounds,
+        showUncertainty,
+        labeledModels,
+        focusedGroup,
+    } = props
+    const isSmallScreen = useMediaQuery(SMALL_SCREEN_MEDIA_QUERY)
+
+    const layout = useMemo(
+        () => layOutComputeChart(props),
+        // yBounds is a new object on every render
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [
+            width,
+            height,
+            models,
+            colorBy,
+            yScaleType,
+            xDomain,
+            yBounds.min,
+            yBounds.max,
+            showUncertainty,
+            labeledModels,
+            focusedGroup,
+        ]
+    )
+    const {
+        isLog,
+        visibleModels,
         plot,
         yTop,
         xScale,
@@ -83,91 +87,18 @@ export function ComputeChart({
         hasZeroLine,
         xLabelGap,
         yTicks,
+        yGridValues,
         yearTicks,
-    } = layOutPlot({
-        width,
-        height,
-        yAxis,
-        isLog,
-        xDomain,
-        hasCutRange:
-            showUncertainty && hasRangeAbove(visibleModels, yAxis.domain[1]),
-    })
-    const [yMin, yMax] = yAxis.domain
+        arrows,
+        labels,
+        interactiveDots,
+        focusedModels,
+        unfocusedModels,
+        marks,
+    } = layout
 
-    const arrows = isLog
-        ? layoutThousandfoldArrows({
-              tickExponents: yTicks.map((t) => Math.round(Math.log10(t.value))),
-              yScale,
-              labelSpan: (value) => {
-                  const label = yAxis.labelFor(value)
-                  const right = plot.left - 6
-                  const anchored = label.scientific
-                      ? `(${label.scientific})`
-                      : label.text
-                  return {
-                      left: right - getTextWidth(formatYTickLabel(label)),
-                      right,
-                      anchor: right - getTextWidth(anchored) / 2,
-                  }
-              },
-          })
-        : undefined
-
-    const isInPlot = (model: AiModel): boolean => {
-        const y = yScale(model.trainingComputeFlop)
-        return y >= plot.top - 1 && y <= plot.bottom + 1
-    }
-
-    const labels = useMemo(
-        () =>
-            layoutModelLabels({
-                // On the linear axis most models sit on the baseline, where
-                // labels would only crowd each other
-                models: visibleModels.filter(
-                    (m) =>
-                        isInFocus(m) &&
-                        isInPlot(m) &&
-                        (isLog || m.trainingComputeFlop >= 0.03 * yMax)
-                ),
-                labeledModels,
-                dots: visibleModels
-                    .filter((m) => isInFocus(m) && isInPlot(m))
-                    .map((m) => ({
-                        x: xScale(m.year),
-                        y: yScale(m.trainingComputeFlop),
-                    })),
-                xScale,
-                yScale,
-                plot,
-                obstacles: [
-                    getAxisTitleBox(isLog),
-                    ...(arrows?.labels.map((label) => label.box) ?? []),
-                ],
-                // The linear axis has room to spare, so labels can sit
-                // further apart than on the crowded log axis
-                padding: isLog ? 2 : 6,
-            }),
-        // Everything here derives from these inputs
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [
-            models,
-            labeledModels,
-            startYear,
-            endYear,
-            width,
-            height,
-            colorBy,
-            yScaleType,
-            focusedGroup,
-            yMin,
-            yMax,
-        ]
-    )
-
-    const scales = { xScale, yScale, plot, colorBy }
-    const isActivatable = (model: AiModel): boolean =>
-        visibleModels.includes(model) && isInFocus(model) && isInPlot(model)
+    const interactiveModels = new Set(interactiveDots.map((dot) => dot.model))
+    const scales = { xScale, yScale, plot }
     /** Whether a click keeps the model active: only when its range runs past the plot */
     const isSelectable = (model: AiModel): boolean =>
         showUncertainty && getRangeEndsOutsidePlot(model, scales).length > 0
@@ -176,8 +107,7 @@ export function ComputeChart({
         containerRef,
         hover,
         isPinned,
-        activeSelection,
-        activeHover,
+        activeModels,
         tooltipTarget,
         onMouseMove,
         onClick,
@@ -185,49 +115,15 @@ export function ComputeChart({
     } = useActiveModel({
         findModelAt: (x, y) =>
             findModelAt(x, y, {
-                models: visibleModels.filter(
-                    (model) => isInFocus(model) && isInPlot(model)
-                ),
-                xScale,
+                dots: interactiveDots,
                 yScale,
                 plot,
                 showUncertainty,
             }),
-        isActivatable,
+        isActivatable: (model) => interactiveModels.has(model),
         isSelectable,
     })
-
-    // The selected range's ends beyond the plot are labeled there, while no
-    // other dot is hovered
-    const selectedRangeEnds =
-        activeSelection && activeHover?.model === activeSelection.model
-            ? getRangeEndsOutsidePlot(activeSelection.model, scales)
-            : []
-
-    const labeledDots = new Set(labels.map((label) => label.model))
-
-    // Labeled dots on top, then reported figures over estimates, then bigger
-    // runs on top
-    const sortedModels = R.sortBy(
-        visibleModels,
-        (m) => (labeledDots.has(m) ? 1 : 0),
-        (m) => (m.reporting === REPORTED_BY_DEVELOPER ? 1 : 0),
-        (m) => m.trainingComputeFlop
-    )
-    const unfocusedModels = sortedModels.filter((m) => !isInFocus(m))
-    const focusedModels = sortedModels.filter(isInFocus)
-
-    const marks = makeModelMarks({
-        ...scales,
-        yTop,
-        isLog,
-        activeModels: new Set(
-            [activeHover?.model, activeSelection?.model].filter(
-                (model) => model !== undefined
-            )
-        ),
-        labeledDots,
-    })
+    const activeModelSet = new Set(activeModels.map(({ model }) => model))
 
     return (
         <div ref={containerRef} className="compute-chart">
@@ -253,13 +149,16 @@ export function ComputeChart({
                     yTop={yTop}
                     rangeGradients={
                         showUncertainty
-                            ? marks.listRangeGradients(visibleModels)
+                            ? marks.listRangeGradients(
+                                  visibleModels,
+                                  activeModelSet
+                              )
                             : []
                     }
                 />
                 <ChartYAxis
-                    yAxis={yAxis}
                     ticks={yTicks}
+                    gridValues={yGridValues}
                     plot={plot}
                     yScale={yScale}
                     isLog={isLog}
@@ -277,34 +176,31 @@ export function ComputeChart({
                         focusedModels={focusedModels}
                         unfocusedModels={unfocusedModels}
                         marks={marks}
-                        isMuted={activeHover !== undefined}
+                        activeModels={activeModelSet}
                     />
                 )}
                 <ModelDots
                     focusedModels={focusedModels}
                     unfocusedModels={unfocusedModels}
                     marks={marks}
+                    activeModels={activeModelSet}
                 />
                 <ModelLabels labels={labels} />
-                {activeSelection &&
-                    activeSelection.model !== activeHover?.model && (
-                        <ActiveModel
-                            model={activeSelection.model}
-                            marks={marks}
-                            rangeEnds={[]}
-                            showRange={showUncertainty}
-                            isLeft={isSmallScreen}
-                        />
-                    )}
-                {activeHover && (
+                {activeModels.map(({ model, showsRangeEnds }) => (
                     <ActiveModel
-                        model={activeHover.model}
+                        key={`${model.model}-${model.date.getTime()}`}
+                        model={model}
                         marks={marks}
-                        rangeEnds={selectedRangeEnds}
+                        colorBy={colorBy}
+                        rangeEnds={
+                            showsRangeEnds
+                                ? getRangeEndsOutsidePlot(model, scales)
+                                : []
+                        }
                         showRange={showUncertainty}
                         isLeft={isSmallScreen}
                     />
-                )}
+                ))}
             </svg>
             {tooltipTarget && (
                 <ComputeTooltip
@@ -317,4 +213,110 @@ export function ComputeChart({
             )}
         </div>
     )
+}
+
+/** Everything about the chart that doesn't change as the pointer moves */
+function layOutComputeChart({
+    width,
+    height,
+    models,
+    colorBy,
+    yScaleType,
+    xDomain,
+    yBounds,
+    showUncertainty,
+    labeledModels,
+    focusedGroup,
+}: ComputeChartProps) {
+    const isNarrow = width < NARROW_BREAKPOINT
+    const isLog = yScaleType === "log"
+    const [startYear, endYear] = xDomain
+
+    const visibleModels = models.filter(
+        (m) => m.year >= startYear && m.year <= endYear
+    )
+    const isInFocus = (model: AiModel): boolean =>
+        !focusedGroup || COLOR_SCHEMES[colorBy].groupOf(model) === focusedGroup
+
+    const yAxis = getYAxis({
+        values: visibleModels.map((m) => m.trainingComputeFlop),
+        yScaleType,
+        yBounds,
+        isNarrow,
+    })
+    const plotLayout = layOutPlot({
+        width,
+        height,
+        yAxis,
+        isLog,
+        xDomain,
+        hasCutRange:
+            showUncertainty && hasRangeAbove(visibleModels, yAxis.domain[1]),
+    })
+    const { plot, xScale, yScale, yTicks } = plotLayout
+    const yMax = yAxis.domain[1]
+
+    const arrows = isLog
+        ? layoutThousandfoldArrows({ ticks: yTicks, yScale })
+        : []
+
+    /** The dots in focus and in the plot, which can be hovered */
+    const interactiveDots: ModelPosition[] = visibleModels
+        .filter(isInFocus)
+        .map((model) => ({
+            model,
+            x: xScale(model.year),
+            y: yScale(model.trainingComputeFlop),
+        }))
+        .filter(({ y }) => y >= plot.top - 1 && y <= plot.bottom + 1)
+
+    const labels = layoutModelLabels({
+        // On the linear axis most models sit on the baseline, where labels
+        // would only crowd each other
+        models: interactiveDots
+            .map(({ model }) => model)
+            .filter((m) => isLog || m.trainingComputeFlop >= 0.03 * yMax),
+        labeledModels,
+        dots: interactiveDots,
+        xScale,
+        yScale,
+        plot,
+        obstacles: [
+            getAxisTitleBox(isLog),
+            ...arrows.map((arrow) => arrow.box),
+        ],
+        // The linear axis has room to spare, so labels can sit further apart
+        // than on the crowded log axis
+        padding: isLog ? 2 : 6,
+    })
+    const labeledDots = new Set(labels.map((label) => label.model))
+
+    // Labeled dots on top, then reported figures over estimates, then bigger
+    // runs on top
+    const sortedModels = R.sortBy(
+        visibleModels,
+        (m) => (labeledDots.has(m) ? 1 : 0),
+        (m) => (m.reporting === REPORTED_BY_DEVELOPER ? 1 : 0),
+        (m) => m.trainingComputeFlop
+    )
+
+    return {
+        ...plotLayout,
+        isLog,
+        visibleModels,
+        arrows,
+        labels,
+        interactiveDots,
+        focusedModels: sortedModels.filter(isInFocus),
+        unfocusedModels: sortedModels.filter((m) => !isInFocus(m)),
+        marks: makeModelMarks({
+            xScale,
+            yScale,
+            plot,
+            yTop: plotLayout.yTop,
+            colorBy,
+            isLog,
+            labeledDots,
+        }),
+    }
 }

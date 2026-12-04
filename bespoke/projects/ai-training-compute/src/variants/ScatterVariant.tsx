@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import cx from "clsx"
 import * as R from "remeda"
 import { QueryClientProvider } from "@tanstack/react-query"
@@ -44,10 +44,16 @@ import {
     getTimeDomain,
     getYearExtent,
 } from "../core/timeDomain.js"
+import { useDismissOnOutsideClick } from "../core/useDismissOnOutsideClick.js"
 import type { AiTrainingComputeConfig } from "../index.js"
 
-/** The buttons that focus a color group, which toggle it themselves */
-const FOCUS_TOGGLE_SELECTOR = ".compute-legend__item, .color-key-phrase--button"
+/** Whether a click is on a button that focuses a color group, which toggles it itself */
+function isOnFocusToggle(path: EventTarget[]): boolean {
+    return path.some(
+        (node) =>
+            node instanceof Element && node.hasAttribute("data-focus-toggle")
+    )
+}
 
 /** Least space between the axis title and the scale switch on its line */
 const Y_SCALE_SWITCH_MIN_GAP = 16
@@ -106,23 +112,8 @@ function CaptionedScatterVariant({
     const focusedGroup = focus?.colorBy === colorBy ? focus.group : undefined
 
     // A click anywhere else on the page clears the focus
-    useEffect(() => {
-        if (!focus) return
-        const onDocumentClick = (event: MouseEvent): void => {
-            // The target is retargeted to the Shadow DOM host by the time the
-            // event reaches the document, so look along its path instead
-            const isOnToggle = event
-                .composedPath()
-                .some(
-                    (node) =>
-                        node instanceof Element &&
-                        node.matches(FOCUS_TOGGLE_SELECTOR)
-                )
-            if (!isOnToggle) setFocus(undefined)
-        }
-        document.addEventListener("click", onDocumentClick)
-        return () => document.removeEventListener("click", onDocumentClick)
-    }, [focus])
+    const clearFocus = useCallback((): void => setFocus(undefined), [])
+    useDismissOnOutsideClick(focus !== undefined, isOnFocusToggle, clearFocus)
 
     const labeledModels = useMemo(() => {
         const names =
@@ -163,8 +154,8 @@ function CaptionedScatterVariant({
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [yearRange[0], yearRange[1]]
     )
-    const counts = useMemo(
-        () => countGroups(data.models, colorBy, xDomain),
+    const groupsInView = useMemo(
+        () => getGroupsInView(data.models, colorBy, xDomain),
         [data.models, colorBy, xDomain]
     )
 
@@ -238,7 +229,7 @@ function CaptionedScatterVariant({
                 {!isSubtitleTheLegend && (
                     <Legend
                         colorBy={colorBy}
-                        counts={counts}
+                        groupsInView={groupsInView}
                         focusedGroup={focusedGroup}
                         onFocusChange={onFocusChange}
                     />
@@ -297,20 +288,17 @@ function CaptionedScatterVariant({
     )
 }
 
-/** Models per color group within the time axis, for the legend */
-function countGroups(
+/** The color groups with a model within the time axis, for the legend */
+function getGroupsInView(
     models: AiModel[],
     colorBy: ColorBy,
     [start, end]: [number, number]
-): ReadonlyMap<string, number> {
+): ReadonlySet<string> {
     const groupOf = COLOR_SCHEMES[colorBy].groupOf
-    const inView = models.filter((m) => m.year >= start && m.year <= end)
-    return new Map(
-        Object.entries(
-            R.countBy(
-                inView.filter((m) => groupOf(m)),
-                (m) => groupOf(m) ?? ""
-            )
-        )
+    return new Set(
+        models
+            .filter((m) => m.year >= start && m.year <= end)
+            .map(groupOf)
+            .filter((group) => group !== undefined)
     )
 }

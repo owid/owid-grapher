@@ -1,49 +1,47 @@
 import { Bounds } from "@ourworldindata/utils"
 import {
-    GRAY_30,
     GRAY_60,
     GRAY_70,
     GRAY_80,
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 
-import { FONT_SIZE } from "../core/constants.js"
+import { FONT_SIZE, GRIDLINE_STYLE } from "../core/constants.js"
 import {
     AXIS_TITLE,
     AXIS_TITLE_FONT_SIZE,
     LOG_SCALE_SUFFIX,
+    PlacedYTick,
 } from "../core/plotLayout.js"
-import { ThousandfoldArrowLayout } from "../core/thousandfoldArrows.js"
-import { YAxis, YTick } from "../core/yAxis.js"
+import { ThousandfoldArrow } from "../core/thousandfoldArrows.js"
 import { ThousandfoldArrows } from "./ThousandfoldArrows.js"
 
 /** Gridlines, the axis title above the plot, tick labels and 1,000× arrows */
 export function ChartYAxis({
-    yAxis,
     ticks,
+    gridValues,
     plot,
     yScale,
     isLog,
     arrows,
 }: {
-    yAxis: YAxis
-    ticks: YTick[]
+    ticks: PlacedYTick[]
+    gridValues: number[]
     plot: Bounds
     yScale: (value: number) => number
     isLog: boolean
-    arrows?: ThousandfoldArrowLayout
+    arrows: ThousandfoldArrow[]
 }) {
     return (
         <>
             {/* Gridlines */}
-            {yAxis.gridValues(plot.height).map((value) => (
+            {gridValues.map((value) => (
                 <line
                     key={`grid-${value}`}
                     x1={plot.left}
                     x2={plot.right}
                     y1={yScale(value)}
                     y2={yScale(value)}
-                    stroke={GRAY_30}
-                    strokeDasharray="3,3"
+                    {...GRIDLINE_STYLE}
                 />
             ))}
 
@@ -57,10 +55,10 @@ export function ChartYAxis({
                 <tspan fontWeight={700}>{AXIS_TITLE}</tspan>
                 {isLog && <tspan fill={GRAY_70}>{LOG_SCALE_SUFFIX}</tspan>}
             </text>
-            {ticks.map(({ value, text, scientific }) => (
+            {ticks.map(({ value, text, scientific, labelSpan }) => (
                 <text
                     key={`y-${value}`}
-                    x={plot.left - 6}
+                    x={labelSpan.right}
                     y={yScale(value)}
                     textAnchor="end"
                     dominantBaseline="middle"
@@ -73,7 +71,7 @@ export function ChartYAxis({
                     )}
                 </text>
             ))}
-            {arrows && <ThousandfoldArrows layout={arrows} />}
+            {arrows.length > 0 && <ThousandfoldArrows arrows={arrows} />}
         </>
     )
 }

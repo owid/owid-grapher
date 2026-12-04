@@ -9,20 +9,20 @@ import { COLOR_SCHEMES } from "../core/colorSchemes.js"
  */
 export function Legend({
     colorBy,
-    counts,
+    groupsInView,
     focusedGroup,
     onFocusChange,
 }: {
     colorBy: ColorBy
-    /** Models per group in view; groups without any are left out */
-    counts: ReadonlyMap<string, number>
+    /** Groups with a model in view; the others are left out */
+    groupsInView: ReadonlySet<string>
     focusedGroup?: string
     onFocusChange: (group: string | undefined) => void
 }) {
     return (
         <ul className="compute-legend">
             {COLOR_SCHEMES[colorBy].groups
-                .filter(({ name }) => counts.get(name))
+                .filter(({ name }) => groupsInView.has(name))
                 .map(({ name, color }) => {
                     const isFocused = name === focusedGroup
                     return (
@@ -35,6 +35,7 @@ export function Legend({
                                         !isFocused,
                                 })}
                                 aria-pressed={isFocused}
+                                data-focus-toggle
                                 onClick={() =>
                                     onFocusChange(isFocused ? undefined : name)
                                 }

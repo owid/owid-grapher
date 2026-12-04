@@ -1,13 +1,18 @@
 import { Bounds } from "@ourworldindata/utils"
-import { GRAY_80 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
+import {
+    GRAY_50,
+    GRAY_80,
+} from "@ourworldindata/grapher/src/color/ColorConstants.js"
 
 import {
     AiModel,
+    ColorBy,
     FONT_SIZE,
     LABELED_POINT_RADIUS,
     POINT_RADIUS,
     RANGE_WIDTH,
 } from "../core/constants.js"
+import { getGroup } from "../core/colorSchemes.js"
 import { ModelMarks, RangeEnd } from "../core/modelMarks.js"
 
 /** Padding of the box behind a range's end label */
@@ -24,26 +29,38 @@ const RANGE_END_LABEL_BOX_RADIUS = 2
 export function ActiveModel({
     model,
     marks,
+    colorBy,
     rangeEnds,
     showRange,
     isLeft,
 }: {
     model: AiModel
     marks: ModelMarks
+    colorBy: ColorBy
     /** The ends of its range that are labeled */
     rangeEnds: RangeEnd[]
     showRange: boolean
     /** Whether the end labels go on the range's left */
     isLeft: boolean
 }) {
-    const dotProps = marks.getDotProps(model)
+    const dotProps = marks.getDotProps(model, true)
+    const group = getGroup(colorBy, model)
     return (
         <>
             {showRange && (
-                <rect {...marks.getRangeProps(model)} pointerEvents="none" />
+                <rect
+                    {...marks.getRangeProps(model, true)}
+                    pointerEvents="none"
+                />
             )}
             {rangeEnds.map((end) => (
-                <RangeEndLabel key={end.key} end={end} isLeft={isLeft} />
+                <RangeEndLabel
+                    key={end.key}
+                    end={end}
+                    color={group?.color ?? GRAY_50}
+                    backgroundColor={group?.backgroundColor ?? "#fff"}
+                    isLeft={isLeft}
+                />
             ))}
             <circle
                 {...dotProps}
@@ -63,7 +80,17 @@ export function ActiveModel({
     )
 }
 
-function RangeEndLabel({ end, isLeft }: { end: RangeEnd; isLeft: boolean }) {
+function RangeEndLabel({
+    end,
+    color,
+    backgroundColor,
+    isLeft,
+}: {
+    end: RangeEnd
+    color: string
+    backgroundColor: string
+    isLeft: boolean
+}) {
     const padding = RANGE_END_LABEL_BOX_PADDING
     const textWidth = Bounds.forText(end.text, {
         fontSize: FONT_SIZE,
@@ -79,9 +106,7 @@ function RangeEndLabel({ end, isLeft }: { end: RangeEnd; isLeft: boolean }) {
     const boxY = end.isTop ? end.y : end.y - boxHeight
     // The hanging baseline at a top end, the alphabetic one, about 0.2 em
     // above the text's bottom, at a bottom end
-    const textY = end.isTop
-        ? boxY + padding
-        : boxY + padding + 0.8 * FONT_SIZE
+    const textY = end.isTop ? boxY + padding : boxY + padding + 0.8 * FONT_SIZE
     return (
         <g pointerEvents="none">
             {/* Legible over whatever the page has outside the chart */}
@@ -91,7 +116,7 @@ function RangeEndLabel({ end, isLeft }: { end: RangeEnd; isLeft: boolean }) {
                 width={boxWidth}
                 height={boxHeight}
                 rx={RANGE_END_LABEL_BOX_RADIUS}
-                fill={end.backgroundColor}
+                fill={backgroundColor}
             />
             <text
                 x={isLeft ? boxX + boxWidth - padding : boxX + padding}
@@ -100,7 +125,7 @@ function RangeEndLabel({ end, isLeft }: { end: RangeEnd; isLeft: boolean }) {
                 dominantBaseline={end.isTop ? "hanging" : "auto"}
                 fontSize={FONT_SIZE}
                 fontWeight={700}
-                fill={end.color}
+                fill={color}
             >
                 {end.text}
             </text>

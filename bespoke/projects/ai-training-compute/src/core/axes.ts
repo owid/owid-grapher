@@ -1,5 +1,4 @@
 import * as R from "remeda"
-import { scaleLinear } from "d3-scale"
 
 /**
  * Exponent range of the log y axis. The bottom snaps down to a multiple of
@@ -17,6 +16,19 @@ export function getYExponentDomain(values: number[]): [number, number] {
     return [minExp, Math.max(maxExp, minExp + 3)]
 }
 
+/** The whole exponents in [minExp, maxExp] that are multiples of `step` */
+export function getWholeExponents(
+    [minExp, maxExp]: [number, number],
+    step: number
+): number[] {
+    // The domain can be fractional mid-animation; label whole exponents in it
+    return R.range(
+        // + 0 turns -0 into 0
+        Math.ceil(minExp - 1e-9) + 0,
+        Math.floor(maxExp + 1e-9) + 1
+    ).filter((exp) => exp % step === 0)
+}
+
 /**
  * Exponents that get a gridline and label: every third (thousand, million,
  * …), or every sixth or ninth when space is tight. Always multiples of the
@@ -31,31 +43,7 @@ export function getYTickExponents(
     const step = [3, 6, 9].find(
         (candidate) => (plotHeight / decades) * candidate >= minSpacing
     )
-    // The domain can be fractional mid-animation; label whole exponents in it
-    return R.range(
-        // + 0 turns -0 into 0
-        Math.ceil(minExp - 1e-9) + 0,
-        Math.floor(maxExp + 1e-9) + 1
-    ).filter((exp) => exp % (step ?? 9) === 0)
-}
-
-/**
- * Upper end of the linear y axis, which always starts at zero: a little
- * headroom over the largest value, rounded to a nice number
- */
-export function getLinearYMax(values: number[]): number {
-    const max = Math.max(0, ...values)
-    if (max === 0) return 1
-    return scaleLinear()
-        .domain([0, max * 1.05])
-        .nice()
-        .domain()[1]
-}
-
-/** Round values for the linear y axis, spaced to leave room for each label */
-export function getLinearYTicks(yMax: number, plotHeight: number): number[] {
-    const count = Math.max(2, Math.floor(plotHeight / 50))
-    return scaleLinear().domain([0, yMax]).ticks(count)
+    return getWholeExponents([minExp, maxExp], step ?? 9)
 }
 
 /**

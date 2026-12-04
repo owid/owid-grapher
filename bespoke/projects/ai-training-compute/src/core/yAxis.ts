@@ -1,4 +1,3 @@
-import * as R from "remeda"
 import { scaleLinear } from "d3-scale"
 
 import { YScaleType } from "./constants.js"
@@ -9,8 +8,7 @@ import {
     formatScientific,
 } from "./formatFlop.js"
 import {
-    getLinearYMax,
-    getLinearYTicks,
+    getWholeExponents,
     getYExponentDomain,
     getYTickExponents,
 } from "./axes.js"
@@ -34,7 +32,8 @@ export function formatYTickLabel({ text, scientific }: YTickLabel): string {
 export interface YAxis {
     domain: [number, number]
     ticksFor: (plotHeight: number) => YTick[]
-    gridValues: (plotHeight: number) => number[]
+    /** Gridlines apart from the ticks; without them, one per tick */
+    gridValues?: number[]
     labelFor: (value: number) => YTickLabel
 }
 
@@ -81,22 +80,21 @@ export function getYAxis({
         return {
             domain,
             ticksFor,
-            gridValues: () =>
-                R.range(Math.ceil(minExp - 1e-9), Math.floor(maxExp + 1e-9) + 1)
-                    .filter((exp) => exp % 3 === 0)
-                    .map((exp) => 10 ** exp),
+            gridValues: getWholeExponents([minExp, maxExp], 3).map(
+                (exp) => 10 ** exp
+            ),
             labelFor,
         }
     }
 
     const min = yBounds.min ?? 0
+    // A little headroom over the largest value, rounded to a nice number, or 1
+    // without any value above zero
     const autoMax =
-        min === 0
-            ? getLinearYMax(values)
-            : scaleLinear()
-                  .domain([min, Math.max(min * 1.1, ...values) * 1.05])
-                  .nice()
-                  .domain()[1]
+        scaleLinear()
+            .domain([min, Math.max(min * 1.1, ...values) * 1.05])
+            .nice()
+            .domain()[1] || 1
     const max = yBounds.max && yBounds.max > min ? yBounds.max : autoMax
     const domain: [number, number] = [min, max]
     const labelFor = (
@@ -115,12 +113,10 @@ export function getYAxis({
         }
     }
     const ticksFor = (plotHeight: number): YTick[] => {
-        const values =
-            min === 0
-                ? getLinearYTicks(max, plotHeight)
-                : scaleLinear()
-                      .domain(domain)
-                      .ticks(Math.max(2, Math.floor(plotHeight / 50)))
+        // Spaced to leave room for each label
+        const values = scaleLinear()
+            .domain(domain)
+            .ticks(Math.max(2, Math.floor(plotHeight / 50)))
         // "1 × 10²⁶" where other ticks read "2 × 10²⁶", so the columns align
         const showUnitMantissa = values.some(
             (value) =>
@@ -132,10 +128,5 @@ export function getYAxis({
             ...labelFor(value, { showUnitMantissa }),
         }))
     }
-    return {
-        domain,
-        ticksFor,
-        gridValues: (plotHeight) => ticksFor(plotHeight).map((t) => t.value),
-        labelFor,
-    }
+    return { domain, ticksFor, labelFor }
 }

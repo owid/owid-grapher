@@ -56,20 +56,17 @@ export const COLOR_SCHEMES: Record<ColorBy, ColorScheme> = {
     },
 }
 
-export function getColor(colorBy: ColorBy, model: AiModel): string {
-    const group = COLOR_SCHEMES[colorBy].groupOf(model)
-    return (
-        COLOR_SCHEMES[colorBy].groups.find((g) => g.name === group)?.color ??
-        GRAY_50
-    )
-}
+type ColorGroup = ColorScheme["groups"][number]
 
-/** The light background for labels in the model's color, if its group has one */
-export function getBackgroundColor(
+/** The model's group in the current color scheme, if it has one */
+export function getGroup(
     colorBy: ColorBy,
     model: AiModel
-): string | undefined {
-    const group = COLOR_SCHEMES[colorBy].groupOf(model)
-    return COLOR_SCHEMES[colorBy].groups.find((g) => g.name === group)
-        ?.backgroundColor
+): ColorGroup | undefined {
+    const name = COLOR_SCHEMES[colorBy].groupOf(model)
+    return COLOR_SCHEMES[colorBy].groups.find((g) => g.name === name)
+}
+
+export function getColor(colorBy: ColorBy, model: AiModel): string {
+    return getGroup(colorBy, model)?.color ?? GRAY_50
 }

@@ -11,7 +11,7 @@ import {
     RANGE_SOLID_OVERHANG,
     RANGE_WIDTH,
 } from "./constants.js"
-import { getBackgroundColor, getColor } from "./colorSchemes.js"
+import { getColor } from "./colorSchemes.js"
 import { formatFlopInWords } from "./formatFlop.js"
 import {
     getComputeRange,
@@ -30,7 +30,6 @@ interface Scales {
     xScale: (year: number) => number
     yScale: (value: number) => number
     plot: Bounds
-    colorBy: ColorBy
 }
 
 export interface RangeEnd {
@@ -40,16 +39,14 @@ export interface RangeEnd {
     /** The range's upper end, as against its lower one */
     isTop: boolean
     text: string
-    color: string
-    backgroundColor: string
 }
 
 /** A range's ends that lie beyond the plot's top or bottom */
 export function getRangeEndsOutsidePlot(
     model: AiModel,
-    { xScale, yScale, plot, colorBy }: Scales
+    { xScale, yScale, plot }: Scales
 ): RangeEnd[] {
-    const range = getComputeRange(model.trainingComputeFlop, model.confidence)
+    const range = getComputeRange(model)
     if (!range) return []
     const x = xScale(model.year)
     return range
@@ -61,16 +58,21 @@ export function getRangeEndsOutsidePlot(
             y,
             isTop: value === range[1],
             text: `${formatFlopInWords(value)} FLOP`,
-            color: getColor(colorBy, model),
-            backgroundColor: getBackgroundColor(colorBy, model) ?? "#fff",
         }))
 }
 
+/**
+ * How each model's dot and range are drawn. An active model, hovered or
+ * selected, is drawn in full
+ */
 export interface ModelMarks {
-    isActive: (model: AiModel) => boolean
-    getDotProps: (model: AiModel) => React.SVGProps<SVGCircleElement>
+    getDotProps: (
+        model: AiModel,
+        isActive: boolean
+    ) => React.SVGProps<SVGCircleElement>
     getRangeProps: (
-        model: AiModel
+        model: AiModel,
+        isActive: boolean
     ) => React.SVGProps<SVGRectElement> | undefined
     /** The dashed continuation of a range cut off at the top of the plot */
     getRangeOverflow: (
@@ -80,11 +82,11 @@ export interface ModelMarks {
         | undefined
     /** The gradients the ranges of these models are filled with */
     listRangeGradients: (
-        models: AiModel[]
+        models: AiModel[],
+        activeModels: ReadonlySet<AiModel>
     ) => (RangeGradient & { id: string })[]
 }
 
-/** How each model's dot and range are drawn */
 export function makeModelMarks({
     xScale,
     yScale,
@@ -92,27 +94,28 @@ export function makeModelMarks({
     yTop,
     colorBy,
     isLog,
-    activeModels,
     labeledDots,
 }: Scales & {
     /** Where the y axis's top value sits, below any headroom */
     yTop: number
+    colorBy: ColorBy
     isLog: boolean
-    /** The hovered and the selected model, drawn in full on top of the others */
-    activeModels: ReadonlySet<AiModel>
     labeledDots: ReadonlySet<AiModel>
 }): ModelMarks {
-    const isActive = (model: AiModel): boolean => activeModels.has(model)
-
-    const getRangeGradient = (model: AiModel): RangeGradient => ({
+    const getRangeGradient = (
+        model: AiModel,
+        isActive: boolean
+    ): RangeGradient => ({
         color: getColor(colorBy, model),
         peakPercent: rangePeakPercent(isLog, model.confidence),
-        peakOpacity: isActive(model) ? 1 : POINT_OPACITY,
+        peakOpacity: isActive ? 1 : POINT_OPACITY,
     })
 
-    const getDotProps = (model: AiModel): React.SVGProps<SVGCircleElement> => {
-        const opacity =
-            labeledDots.has(model) || isActive(model) ? 1 : POINT_OPACITY
+    const getDotProps = (
+        model: AiModel,
+        isActive: boolean
+    ): React.SVGProps<SVGCircleElement> => {
+        const opacity = labeledDots.has(model) || isActive ? 1 : POINT_OPACITY
         return {
             cx: xScale(model.year),
             cy: yScale(model.trainingComputeFlop),
@@ -125,19 +128,17 @@ export function makeModelMarks({
     }
 
     const getRangeProps = (
-        model: AiModel
+        model: AiModel,
+        isActive: boolean
     ): React.SVGProps<SVGRectElement> | undefined => {
-        const range = getComputeRange(
-            model.trainingComputeFlop,
-            model.confidence
-        )
+        const range = getComputeRange(model)
         if (!range) return undefined
         return {
             x: xScale(model.year) - RANGE_WIDTH / 2,
             y: yScale(range[1]),
             width: RANGE_WIDTH,
             height: Math.max(0, yScale(range[0]) - yScale(range[1])),
-            fill: `url(#${rangeGradientId(getRangeGradient(model))})`,
+            fill: `url(#${rangeGradientId(getRangeGradient(model, isActive))})`,
         }
     }
 
@@ -146,10 +147,7 @@ export function makeModelMarks({
     ):
         | (React.SVGProps<SVGLineElement> & { strokeOpacity: number })
         | undefined => {
-        const range = getComputeRange(
-            model.trainingComputeFlop,
-            model.confidence
-        )
+        const range = getComputeRange(model)
         if (!range) return undefined
         const top = yScale(range[1])
         const dashStart = yTop - RANGE_SOLID_OVERHANG
@@ -164,30 +162,26 @@ export function makeModelMarks({
             stroke: getColor(colorBy, model),
             strokeWidth: RANGE_WIDTH,
             strokeDasharray: RANGE_OVERFLOW_DASHES,
-            strokeOpacity: rangeOpacityAt(share, getRangeGradient(model)),
+            strokeOpacity: rangeOpacityAt(
+                share,
+                getRangeGradient(model, false)
+            ),
         }
     }
 
     const listRangeGradients = (
-        models: AiModel[]
+        models: AiModel[],
+        activeModels: ReadonlySet<AiModel>
     ): (RangeGradient & { id: string })[] =>
         R.uniqueBy(
             models
-                .filter((m) =>
-                    getComputeRange(m.trainingComputeFlop, m.confidence)
-                )
+                .filter((m) => getComputeRange(m))
                 .map((m) => {
-                    const gradient = getRangeGradient(m)
+                    const gradient = getRangeGradient(m, activeModels.has(m))
                     return { id: rangeGradientId(gradient), ...gradient }
                 }),
             (g) => g.id
         )
 
-    return {
-        isActive,
-        getDotProps,
-        getRangeProps,
-        getRangeOverflow,
-        listRangeGradients,
-    }
+    return { getDotProps, getRangeProps, getRangeOverflow, listRangeGradients }
 }

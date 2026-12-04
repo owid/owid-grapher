@@ -1,10 +1,11 @@
 import * as R from "remeda"
 
+import { Box } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
 
 import { FONT_SIZE, SMALL_FONT_SIZE } from "./constants.js"
-import { formatFlopInWords } from "./formatFlop.js"
-import { Box } from "./labelPlacement.js"
+import { formatPowerOfTenTick } from "./formatFlop.js"
+import type { PlacedYTick } from "./plotLayout.js"
 
 const ARROW_TEXT_GAP = 4
 export const ARROW_HEAD_LENGTH = 4
@@ -37,20 +38,18 @@ const ARROW_MIN_LABEL_GAP = 6
  */
 const ARROW_TEXT_OVERHANG = 8
 
-export interface ThousandfoldArrowLayout {
-    labels: {
-        low: number
-        /** Which side of the arrow its text is on */
-        side: "left" | "right"
-        showsRest: boolean
-        textCenterX: number
-        arrowX: number
-        /** The arrow's tip; arrow and text center between the two ticks */
-        tipY: number
-        arrowLength: number
-        factor: string
-        box: Box
-    }[]
+export interface ThousandfoldArrow {
+    low: number
+    /** Which side of the arrow its text is on */
+    side: "left" | "right"
+    showsRest: boolean
+    textCenterX: number
+    arrowX: number
+    /** The arrow's tip; arrow and text center between the two ticks */
+    tipY: number
+    arrowLength: number
+    factor: string
+    box: Box
 }
 
 /**
@@ -65,35 +64,30 @@ export interface ThousandfoldArrowLayout {
  * shorter arrow has "1,000×" alone on its left, or on its right, in the plot.
  */
 export function layoutThousandfoldArrows({
-    tickExponents,
+    ticks,
     yScale,
-    labelSpan,
 }: {
-    tickExponents: number[]
+    /** The log axis's ticks, each a power of ten */
+    ticks: PlacedYTick[]
     yScale: (value: number) => number
-    /** A tick label's left and right edges, and the middle of its power of ten */
-    labelSpan: (value: number) => {
-        left: number
-        right: number
-        anchor: number
-    }
-}): ThousandfoldArrowLayout | undefined {
-    const steps = tickExponents
+}): ThousandfoldArrow[] {
+    const exponentOf = (tick: PlacedYTick): number =>
+        Math.round(Math.log10(tick.value))
+    const steps = ticks
         .slice(0, -1)
-        .map((exp, i) => [exp, tickExponents[i + 1]] as const)
-    const preferred = steps.filter(([low]) => low === 3 || low === 6)
+        .map((tick, i) => [tick, ticks[i + 1]] as const)
+    const preferred = steps.filter(([low]) => [3, 6].includes(exponentOf(low)))
     const pairs = (preferred.length === 2 ? preferred : steps).slice(0, 2)
-    if (pairs.length === 0) return undefined
 
     const widthOf = (text: string): number =>
         Bounds.forText(text, { fontSize: SMALL_FONT_SIZE }).width
-    const labels = pairs.map(([low, high]) => {
-        const factor = formatFlopInWords(10 ** (high - low), {
-            significantDigits: 1,
-        })
+    return pairs.map(([lowTick, highTick]) => {
+        const low = exponentOf(lowTick)
+        const high = exponentOf(highTick)
+        const factor = formatPowerOfTenTick(high - low)
         const factorWidth = widthOf(`${factor}×`)
         const stackedWidth = Math.max(factorWidth, widthOf(ARROW_TEXT_REST))
-        const span = labelSpan(10 ** high)
+        const span = highTick.labelSpan
         const inset = ARROW_HEAD_HALF_WIDTH + ARROW_LABEL_INSET
         const minX = span.left + inset
         const maxX = span.right - inset
@@ -154,5 +148,4 @@ export function layoutThousandfoldArrows({
             },
         }
     })
-    return { labels }
 }

@@ -1,5 +1,6 @@
 import * as R from "remeda"
 
+import { Box } from "@ourworldindata/types"
 import { Bounds, Point } from "@ourworldindata/utils"
 
 import {
@@ -9,7 +10,7 @@ import {
     LABEL_RING_WIDTH,
     POINT_RADIUS,
 } from "./constants.js"
-import { Box, placeLabels } from "./labelPlacement.js"
+import { PlacedLabel, placeLabels } from "./labelPlacement.js"
 import { LANDMARKS } from "./landmarks.js"
 
 /** Space between a label's arrowhead and the ring around its dot */
@@ -28,21 +29,6 @@ export type LabelArrow = {
     end: Point
     startHandle: Point
     endHandle: Point
-}
-
-export function getModelLabelArrow(
-    box: Box,
-    anchor: "start" | "end",
-    dot: Point
-): LabelArrow {
-    return getLabelArrow(
-        {
-            x: anchor === "end" ? box.x + box.width + 3 : box.x - 3,
-            y: box.y + box.height / 2,
-        },
-        dot,
-        LABEL_RING_RADIUS + LABEL_RING_WIDTH / 2 + LABEL_ARROW_GAP
-    )
 }
 
 /** Points along an arrow's curve, from start to end */
@@ -85,12 +71,21 @@ const LABEL_ARROW_START_HANDLE = 0.5
 const LABEL_ARROW_END_HANDLE = 0.25
 
 /**
- * A curved arrow from a label to its dot, stopping `gap` short of the dot's
- * center. It leaves the label turned away from the straight line, to whichever
- * side is nearer horizontal, bends near the label and runs straight into the
- * dot, heading for its center
+ * A curved arrow from a label to its dot, stopping short of the ring around
+ * the dot. It leaves the label turned away from the straight line, to
+ * whichever side is nearer horizontal, bends near the label and runs straight
+ * into the dot, heading for its center
  */
-function getLabelArrow(start: Point, dot: Point, gap: number): LabelArrow {
+export function getModelLabelArrow(
+    box: Box,
+    anchor: "start" | "end",
+    dot: Point
+): LabelArrow {
+    const start = {
+        x: anchor === "end" ? box.x + box.width + 3 : box.x - 3,
+        y: box.y + box.height / 2,
+    }
+    const gap = LABEL_RING_RADIUS + LABEL_RING_WIDTH / 2 + LABEL_ARROW_GAP
     const length = Math.hypot(dot.x - start.x, dot.y - start.y)
     if (length <= gap)
         return { start, end: start, startHandle: start, endHandle: start }
@@ -231,6 +226,35 @@ export function layoutModelLabels({
         return [{ model, label, x, y, positions }]
     })
 
+    const sampledArrows = new Map<number, Point[]>()
+    const sampleArrowOf = (
+        item: number,
+        optionIndex: number,
+        box: Box
+    ): Point[] => {
+        const candidate = candidates[item]
+        return sampleLabelArrow(
+            getModelLabelArrow(
+                box,
+                candidate.positions[optionIndex].anchor,
+                candidate
+            )
+        )
+    }
+    /** The arrow of a label already placed, which keeps its spot */
+    const placedArrowOf = ({
+        item,
+        optionIndex,
+        box,
+    }: PlacedLabel<number>): Point[] => {
+        let arrow = sampledArrows.get(item)
+        if (!arrow) {
+            arrow = sampleArrowOf(item, optionIndex, box)
+            sampledArrows.set(item, arrow)
+        }
+        return arrow
+    }
+
     const placed = placeLabels(
         candidates.map((candidate, i) => ({
             item: i,
@@ -249,29 +273,15 @@ export function layoutModelLabels({
                 if (isOverLabeledDot) return Infinity
 
                 const candidate = candidates[item]
-                const arrow = sampleLabelArrow(
-                    getModelLabelArrow(
-                        box,
-                        candidate.positions[optionIndex].anchor,
-                        candidate
-                    )
-                )
+                const arrow = sampleArrowOf(item, optionIndex, box)
                 const crossings =
-                    placedSoFar.filter((other) => {
-                        const placedCandidate = candidates[other.item]
-                        const placedArrow = sampleLabelArrow(
-                            getModelLabelArrow(
-                                other.box,
-                                placedCandidate.positions[other.optionIndex]
-                                    .anchor,
-                                placedCandidate
-                            )
-                        )
-                        return (
+                    placedSoFar.filter(
+                        (other) =>
                             arrow.some((point) => isInBox(point, other.box)) ||
-                            placedArrow.some((point) => isInBox(point, box))
-                        )
-                    }).length +
+                            placedArrowOf(other).some((point) =>
+                                isInBox(point, box)
+                            )
+                    ).length +
                     candidates.filter(
                         (other) =>
                             other !== candidate &&

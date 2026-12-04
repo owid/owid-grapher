@@ -1,3 +1,5 @@
+import * as R from "remeda"
+
 import { AiModel } from "./constants.js"
 
 /** The years of the earliest and latest model */
@@ -19,7 +21,7 @@ export function getInitialYearRange(
     { startYear, endYear }: { startYear?: number; endYear?: number }
 ): [number, number] {
     const clamp = (year: number): number =>
-        Math.min(extent[1], Math.max(extent[0], year))
+        R.clamp(year, { min: extent[0], max: extent[1] })
     const start = clamp(startYear ?? extent[0])
     const end = clamp(endYear ?? extent[1])
     return [Math.min(start, end), Math.max(start, end)]

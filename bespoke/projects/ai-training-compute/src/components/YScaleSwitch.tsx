@@ -2,11 +2,10 @@ import { TextWrap } from "@ourworldindata/components"
 
 import { DualLabeledSwitch } from "../../../../components/DualLabeledSwitch/DualLabeledSwitch.js"
 
-import { YScaleType } from "../core/constants.js"
+import { FONT_SIZE, YScaleType } from "../core/constants.js"
 
 const LEFT_LABEL = "Y axis: linear"
 const RIGHT_LABEL = "logarithmic"
-const FONT_SIZE = 12
 const GAP = 8
 const TRACK_WIDTH = 29
 /** The icon's 4px gap, then Font Awesome's 1.25em width at its 14/16 "sm" size */

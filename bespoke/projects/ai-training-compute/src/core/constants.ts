@@ -1,3 +1,5 @@
+import { GRAY_30 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
+
 export type VariantName = "scatter"
 
 /** What the dot colors show, matching the multidim's "Color by" choices */
@@ -45,3 +47,6 @@ export const RANGE_SOLID_OVERHANG = 4
  * each faded as a whole
  */
 export const UNFOCUSED_OPACITY = 0.3
+
+/** The dashed gridlines of both axes */
+export const GRIDLINE_STYLE = { stroke: GRAY_30, strokeDasharray: "3,3" }

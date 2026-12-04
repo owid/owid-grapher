@@ -10,15 +10,13 @@ import {
     LABEL_RING_RADIUS,
     LABEL_RING_WIDTH,
 } from "../core/constants.js"
-import {
-    getModelLabelArrow,
-    ModelLabelPlacement,
-} from "../core/modelLabels.js"
+import { getModelLabelArrow, ModelLabelPlacement } from "../core/modelLabels.js"
 
 /** Background-colored outline around a label's text, in px */
 const LABEL_HALO_WIDTH = 2.5
 /** Background-colored outline around a label's arrow, in px */
 const LABEL_ARROW_HALO_WIDTH = 1
+const LABEL_ARROW_HEAD_LENGTH = 4
 
 /** Name labels for the landmark models, each with an arrow to its dot */
 export function ModelLabels({ labels }: { labels: ModelLabelPlacement[] }) {
@@ -41,9 +39,14 @@ function ModelLabel({ label }: { label: ModelLabelPlacement }) {
                 {...arrow}
                 color={BACKGROUND_COLOR}
                 width={1 + 2 * LABEL_ARROW_HALO_WIDTH}
-                headLength={4}
+                headLength={LABEL_ARROW_HEAD_LENGTH}
             />
-            <BezierArrow {...arrow} color={GRAY_70} width={1} headLength={4} />
+            <BezierArrow
+                {...arrow}
+                color={GRAY_70}
+                width={1}
+                headLength={LABEL_ARROW_HEAD_LENGTH}
+            />
             {/* Picks the labeled dot out of the crowd around it */}
             <circle
                 cx={dotX}

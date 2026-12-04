@@ -1,11 +1,10 @@
 import { Bounds } from "@ourworldindata/utils"
 import {
-    GRAY_30,
     GRAY_60,
     GRAY_70,
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 
-import { FONT_SIZE } from "../core/constants.js"
+import { FONT_SIZE, GRIDLINE_STYLE } from "../core/constants.js"
 
 /**
  * A solid baseline only where the y axis starts at 0, otherwise a gridline,
@@ -32,9 +31,7 @@ export function ChartXAxis({
                 x2={plot.right}
                 y1={plot.bottom}
                 y2={plot.bottom}
-                {...(hasZeroLine
-                    ? { stroke: GRAY_60 }
-                    : { stroke: GRAY_30, strokeDasharray: "3,3" })}
+                {...(hasZeroLine ? { stroke: GRAY_60 } : GRIDLINE_STYLE)}
             />
             {years.map((year) => (
                 <g key={`x-${year}`}>

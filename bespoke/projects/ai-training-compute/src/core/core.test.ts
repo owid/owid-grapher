@@ -5,13 +5,7 @@ import {
     formatPowerOfTenTick,
     formatScientific,
 } from "./formatFlop.js"
-import {
-    getLinearYMax,
-    getLinearYTicks,
-    getYearTicks,
-    getYExponentDomain,
-    getYTickExponents,
-} from "./axes.js"
+import { getYearTicks, getYExponentDomain, getYTickExponents } from "./axes.js"
 import { placeLabels } from "./labelPlacement.js"
 import { getComputeRange } from "./uncertainty.js"
 
@@ -152,46 +146,39 @@ describe(getComputeRange, () => {
     it("spans the estimate divided and multiplied by Epoch's factor", () => {
         // Compare in orders of magnitude, clear of floating-point noise
         const log = (range?: [number, number]) => range?.map(Math.log10)
-        const [low, high] = log(getComputeRange(1e25, "Likely"))!
+        const [low, high] = log(
+            getComputeRange({ trainingComputeFlop: 1e25, confidence: "Likely" })
+        )!
         expect(low).toBeCloseTo(24)
         expect(high).toBeCloseTo(26)
-        const [cLow, cHigh] = log(getComputeRange(1e25, "Confident"))!
+        const [cLow, cHigh] = log(
+            getComputeRange({
+                trainingComputeFlop: 1e25,
+                confidence: "Confident",
+            })
+        )!
         expect(cHigh - cLow).toBeCloseTo(2 * Math.log10(3))
-        const [sLow, sHigh] = log(getComputeRange(1e25, "Speculative"))!
+        const [sLow, sHigh] = log(
+            getComputeRange({
+                trainingComputeFlop: 1e25,
+                confidence: "Speculative",
+            })
+        )!
         expect(sHigh - sLow).toBeCloseTo(2 * Math.log10(31))
     })
 
     it("has no range for labels without a stated interval", () => {
-        expect(getComputeRange(1e25, "Unknown")).toBeUndefined()
-        expect(getComputeRange(1e25, undefined)).toBeUndefined()
-    })
-})
-
-describe(getLinearYMax, () => {
-    it("leaves headroom over the largest value and rounds it", () => {
-        for (const max of [4.8e26, 9.6e25, 3.1e24]) {
-            const yMax = getLinearYMax([1e20, max])
-            expect(yMax).toBeGreaterThanOrEqual(max * 1.05)
-            expect(yMax).toBeLessThan(max * 1.5)
-        }
-    })
-
-    it("falls back to 1 without positive values", () => {
-        expect(getLinearYMax([])).toBe(1)
-    })
-})
-
-describe(getLinearYTicks, () => {
-    it("starts at zero and stays within the domain", () => {
-        const ticks = getLinearYTicks(6e26, 400)
-        expect(ticks[0]).toBe(0)
-        expect(ticks.at(-1)).toBeLessThanOrEqual(6e26)
-        expect(ticks.length).toBeGreaterThanOrEqual(3)
-    })
-
-    it("uses fewer ticks on short plots", () => {
-        expect(getLinearYTicks(6e26, 120).length).toBeLessThan(
-            getLinearYTicks(6e26, 600).length
-        )
+        expect(
+            getComputeRange({
+                trainingComputeFlop: 1e25,
+                confidence: "Unknown",
+            })
+        ).toBeUndefined()
+        expect(
+            getComputeRange({
+                trainingComputeFlop: 1e25,
+                confidence: undefined,
+            })
+        ).toBeUndefined()
     })
 })

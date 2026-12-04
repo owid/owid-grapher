@@ -1,13 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 
 import { getRelativeMouse, isTouchDevice } from "@ourworldindata/utils"
 
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 import { AiModel } from "./constants.js"
+import { useDismissOnOutsideClick } from "./useDismissOnOutsideClick.js"
 
 export interface ModelAtPosition {
     model: AiModel
     position: { x: number; y: number }
+}
+
+export interface ActiveModelState {
+    model: AiModel
+    /** Whether the ends of its range are labeled where they leave the plot */
+    showsRangeEnds: boolean
 }
 
 /**
@@ -29,8 +36,8 @@ export function useActiveModel({
     containerRef: React.RefObject<HTMLDivElement | null>
     hover: ModelAtPosition | undefined
     isPinned: boolean
-    activeSelection: ModelAtPosition | undefined
-    activeHover: ModelAtPosition | undefined
+    /** The selected model, then the hovered one, in drawing order */
+    activeModels: ActiveModelState[]
     tooltipTarget: ModelAtPosition | undefined
     onMouseMove: (event: React.MouseEvent<SVGSVGElement>) => void
     onClick: (event: React.MouseEvent<SVGSVGElement>) => void
@@ -47,18 +54,17 @@ export function useActiveModel({
     )
 
     // A click outside the chart dismisses the selection
-    useEffect(() => {
-        if (!selection) return
-        const onDocumentClick = (event: MouseEvent): void => {
-            // The event's target is retargeted to the Shadow DOM host by the
-            // time it reaches the document, so check its path instead
-            const container = containerRef.current
-            if (container && !event.composedPath().includes(container))
-                setSelection(undefined)
-        }
-        document.addEventListener("click", onDocumentClick)
-        return () => document.removeEventListener("click", onDocumentClick)
-    }, [selection, containerRef])
+    const isInsideChart = useCallback(
+        (path: EventTarget[]): boolean =>
+            !containerRef.current || path.includes(containerRef.current),
+        [containerRef]
+    )
+    const clearSelection = useCallback((): void => setSelection(undefined), [])
+    useDismissOnOutsideClick(
+        selection !== undefined,
+        isInsideChart,
+        clearSelection
+    )
 
     const onMouseMove = (event: React.MouseEvent<SVGSVGElement>): void => {
         if (!svgRef.current) return
@@ -84,20 +90,27 @@ export function useActiveModel({
         if (!isTouchDevice()) setHover(undefined)
     }
 
-    const activeSelection =
+    const selectedModel =
         selection &&
         isActivatable(selection.model) &&
         isSelectable(selection.model)
-            ? selection
+            ? selection.model
             : undefined
-    const activeHover =
-        hover && isActivatable(hover.model) ? hover : activeSelection
+    const hoveredModel =
+        hover && isActivatable(hover.model) ? hover.model : undefined
+    const activeModels: ActiveModelState[] = []
+    // The selected range's ends are labeled while no other dot is hovered
+    if (selectedModel)
+        activeModels.push({
+            model: selectedModel,
+            showsRangeEnds: !hoveredModel || hoveredModel === selectedModel,
+        })
+    if (hoveredModel && hoveredModel !== selectedModel)
+        activeModels.push({ model: hoveredModel, showsRangeEnds: false })
     // With a pointer, a selected dot shows its range's end labels in place of
     // a tooltip. A tap pins the tooltip alongside them
     const tooltipTarget =
-        hover &&
-        isActivatable(hover.model) &&
-        (isPinned || hover.model !== activeSelection?.model)
+        hover && hoveredModel && (isPinned || hoveredModel !== selectedModel)
             ? hover
             : undefined
 
@@ -106,8 +119,7 @@ export function useActiveModel({
         containerRef,
         hover,
         isPinned,
-        activeSelection,
-        activeHover,
+        activeModels,
         tooltipTarget,
         onMouseMove,
         onClick,
