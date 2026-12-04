@@ -371,19 +371,24 @@ export class TagGraphPage extends React.Component {
         this.hasUnsavedChanges = true
     }
 
-    @action.bound setChild(parentId: number, childId: number) {
-        if (!this.tagGraph) return
+    canAddEdge(parentId: number, childId: number): boolean {
+        if (!this.tagGraph) return false
         if (this.tagGraph.wouldCreateCycle(parentId, childId)) {
             void message.error("This operation would create a cycle")
-            return
+            return false
         }
         const alreadyExists = this.edges.some(
             (edge) => edge.parentId === parentId && edge.childId === childId
         )
         if (alreadyExists) {
             void message.error("This parent already has this child")
-            return
+            return false
         }
+        return true
+    }
+
+    @action.bound setChild(parentId: number, childId: number) {
+        if (!this.canAddEdge(parentId, childId)) return
         this.edges = [...this.edges, { parentId, childId, weight: 100 }]
         this.hasUnsavedChanges = true
     }
@@ -410,18 +415,7 @@ export class TagGraphPage extends React.Component {
 
         if (previousParentId === newParentId) return
 
-        if (this.tagGraph.wouldCreateCycle(newParentId, childId)) {
-            void message.error("This operation would create a cycle")
-            return
-        }
-
-        const isDuplicateSibling = this.edges.some(
-            (edge) => edge.parentId === newParentId && edge.childId === childId
-        )
-        if (isDuplicateSibling) {
-            void message.error("This parent already has this child")
-            return
-        }
+        if (!this.canAddEdge(newParentId, childId)) return
 
         this.edges = this.edges.map((edge) =>
             edge.parentId === previousParentId && edge.childId === childId
