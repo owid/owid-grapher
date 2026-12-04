@@ -40,14 +40,7 @@ function MetadataPanel({
     const panelRef = useRef<HTMLDivElement>(null)
 
     const { overlayProps, underlayProps } = useOverlay(
-        {
-            isOpen: true,
-            onClose: onDismiss,
-            isDismissable: true,
-            // Clicks elsewhere on the page leave it open
-            shouldCloseOnInteractOutside: (element) =>
-                element === scrimRef.current,
-        },
+        { isOpen: true, onClose: onDismiss, isDismissable: true },
         panelRef
     )
 
