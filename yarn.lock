@@ -2163,7 +2163,7 @@ __metadata:
     "@types/react-dom": "npm:^19.3.0"
     clsx: "npm:^2.1.1"
     lodash-es: "npm:^4.18.1"
-    mobx: "npm:^6.15.4"
+    mobx: "npm:^6.16.1"
     mobx-react: "npm:^7.6.0"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
@@ -2300,7 +2300,7 @@ __metadata:
     http-server: "npm:^14.1.1"
     indefinite: "npm:^2.5.2"
     lodash-es: "npm:^4.18.1"
-    mobx: "npm:^6.15.4"
+    mobx: "npm:^6.16.1"
     mobx-react: "npm:^7.6.0"
     publint: "npm:^0.3.23"
     react: "npm:^19.3.1"
@@ -2365,7 +2365,7 @@ __metadata:
     es-cookie: "npm:^1.5.0"
     fuzzysort: "npm:^3.1.0"
     lodash-es: "npm:^4.18.1"
-    mobx: "npm:^6.15.4"
+    mobx: "npm:^6.16.1"
     react: "npm:^19.3.1"
     remeda: "npm:^2.52.0"
     striptags: "npm:^3.2.0"
@@ -8753,7 +8753,7 @@ __metadata:
     lodash-es: "npm:^4.18.1"
     mdast-util-from-markdown: "npm:^2.1.0"
     minimist: "npm:^1.2.6"
-    mobx: "npm:^6.15.4"
+    mobx: "npm:^6.16.1"
     mobx-react: "npm:^7.6.0"
     multer: "npm:^2.5.0"
     mysql2: "npm:^3.24.6"
@@ -10586,10 +10586,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mobx@npm:^6.15.4":
-  version: 6.15.4
-  resolution: "mobx@npm:6.15.4"
-  checksum: 10/5c8dc30a9418359dc5aa0214fda105f878c34cefe47ecda72dfa0414c0c33e743bc4798fb4699ff5e2f6e34faabcdd326812198531a5b23e50a37fbbb507a78c
+"mobx@npm:^6.16.1":
+  version: 6.16.1
+  resolution: "mobx@npm:6.16.1"
+  checksum: 10/01753230a35d2f8a376d4f0e5b0096848141a6c1567f09f4a5e6f7a983814e971141eccb58288e737a7b259618312e4c963523100ccc13f5505881ead7066c80
   languageName: node
   linkType: hard
 
@@ -10997,7 +10997,7 @@ __metadata:
     itty-router: "npm:^5.0.23"
     littlezipper: "npm:^0.1.5"
     lodash-es: "npm:^4.18.1"
-    mobx: "npm:^6.15.4"
+    mobx: "npm:^6.16.1"
     postmark: "npm:^5.1.0"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"

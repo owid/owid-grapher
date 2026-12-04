@@ -142,7 +142,7 @@
         "lodash-es": "^4.18.1",
         "mdast-util-from-markdown": "^2.1.0",
         "minimist": "^1.2.6",
-        "mobx": "^6.15.4",
+        "mobx": "^6.16.1",
         "mobx-react": "^7.6.0",
         "multer": "^2.5.0",
         "mysql2": "^3.24.6",
