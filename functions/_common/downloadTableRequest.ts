@@ -109,18 +109,21 @@ export function resolveDownloadRequest(
     if (!countryEntityNames && timeParam === undefined)
         return withFilters({ type: "full" }, activeFilters)
 
-    let table = grapherState.tableForDownload
+    const table = grapherState.tableForDownload
     let entityNames: EntityName[] | undefined
     if (countryEntityNames) {
         const rawCountry = searchParams.get("country") ?? ""
         entityNames = resolveCountryParam(table, rawCountry, countryEntityNames)
-        table = table.filterByEntityNames(entityNames)
         activeFilters.country = generateSelectedEntityNamesParam(entityNames)
     }
 
     let time: { start: Time; end: Time } | undefined
     if (timeParam !== undefined) {
-        time = resolveTimeParam(table, timeParam)
+        // Time is resolved against the requested entities' data
+        const requestedTable = entityNames
+            ? table.filterByEntityNames(entityNames)
+            : table
+        time = resolveTimeParam(requestedTable, timeParam)
         activeFilters.time = timeParam
     }
 
@@ -176,10 +179,7 @@ function resolveTimeParam(
     // A single time snaps to the closest one with data, as Grapher does, so
     // `time=2015` works for data recorded every other year. Ranges are exact.
     if (start === end) {
-        const closest = findClosestTime(
-            _.sortBy(table.timeColumn.uniqValues as Time[]),
-            start
-        )
+        const closest = findClosestTime(table.timeColumn.uniqTimesAsc, start)
         if (closest !== undefined) return { start: closest, end: closest }
     }
     return { start, end }

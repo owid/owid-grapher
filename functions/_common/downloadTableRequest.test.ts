@@ -71,12 +71,17 @@ function download(grapherState: GrapherState, queryStr: string): string {
     )
 }
 
-function downloadRows(queryStr: string, config = {}): string[][] {
-    return download(makeChart(queryStr, config), queryStr)
+/** The CSV's data rows, split into cells */
+function csvRows(csv: string): string[][] {
+    return csv
         .trim()
         .split("\n")
         .slice(1)
         .map((line) => line.split(","))
+}
+
+function downloadRows(queryStr: string, config = {}): string[][] {
+    return csvRows(download(makeChart(queryStr, config), queryStr))
 }
 
 function entitiesAndYears(rows: string[][]): {
@@ -162,13 +167,8 @@ describe("CSV download without csvType", () => {
             return grapherState
         }
         const years = (queryStr: string): number[] =>
-            entitiesAndYears(
-                download(sparseChart(queryStr), queryStr)
-                    .trim()
-                    .split("\n")
-                    .slice(1)
-                    .map((line) => line.split(","))
-            ).years
+            entitiesAndYears(csvRows(download(sparseChart(queryStr), queryStr)))
+                .years
 
         it("snaps a single year to the closest one with data, as Grapher does", () => {
             expect(years("?time=2005")).toEqual([2004])

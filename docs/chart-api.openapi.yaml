@@ -223,11 +223,7 @@ paths:
                     United States,USA,2010,78.54
                     United States,USA,2020,77.28
         "400":
-          description: Without `csvType`, a requested `country` the chart has no data for, or an invalid `time`
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/BadDownloadFilter"
         "403":
           description: Data is non-redistributable
           content:
@@ -300,11 +296,7 @@ paths:
                         fullMetadata: https://api.ourworldindata.org/v1/indicators/815383.metadata.json
                     dateDownloaded: "2024-10-30"
         "400":
-          description: Without `csvType`, a requested `country` the chart has no data for, or an invalid `time` (see the CSV endpoint)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/BadDownloadFilter"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -366,11 +358,7 @@ paths:
                 type: string
                 format: binary
         "400":
-          description: Without `csvType`, a requested `country` the chart has no data for, or an invalid `time` (see the CSV endpoint)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/BadDownloadFilter"
         "403":
           description: Data is non-redistributable
           content:
@@ -1402,6 +1390,15 @@ components:
           example:
             status: 400
             error: "imPreset: not allowed with imVariant=simplified"
+    BadDownloadFilter:
+      description: Without `csvType`, a requested `country` the chart has no data for, or an invalid `time` (see `csvType` on the CSV endpoint). The error names the value and says how to fix it.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            status: 400
+            error: 'country=~USA~Atlantis: this chart has no data for "Atlantis". Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.'
     NotFound:
       description: Chart not found
       content:
