@@ -1,5 +1,10 @@
-import { JsonError, FlatTagGraph, TagGraphRoot } from "@ourworldindata/types"
+import {
+    JsonError,
+    FlatTagGraph,
+    PublicTagGraphArea,
+} from "@ourworldindata/types"
 import * as db from "../../db/db.js"
+import { loadTopicTagGraph } from "../../db/model/TagGraph.js"
 import * as R from "remeda"
 import { Request } from "../authentication.js"
 import { HandlerResponse } from "../FunctionalRouter.js"
@@ -18,8 +23,8 @@ export async function handleGetTopicTagGraph(
     req: Request,
     res: HandlerResponse,
     trx: db.KnexReadonlyTransaction
-): Promise<TagGraphRoot> {
-    return db.generateTopicTagGraph(trx)
+): Promise<PublicTagGraphArea[]> {
+    return loadTopicTagGraph(trx)
 }
 
 export async function handlePostTagGraph(

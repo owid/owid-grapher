@@ -7,7 +7,7 @@ import {
     GrapherTabName,
     GrapherTabQueryParam,
     OwidGdocType,
-    TagGraphRoot,
+    PublicTagGraphArea,
     TimeBounds,
     SearchIndexName,
     Filter,
@@ -30,7 +30,6 @@ import {
     countriesByName,
     FuzzySearch,
     FuzzySearchResult,
-    getAllChildrenOfArea,
     timeBoundToTimeBoundString,
     queryParamsToStr,
     type SearchFacetAttribute,
@@ -418,15 +417,13 @@ export {
 }
 
 export function getSelectableTopics(
-    tagGraph: TagGraphRoot,
+    tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
 ): Set<string> {
-    if (!selectedTopic)
-        return new Set(tagGraph.children.map((child) => child.name))
+    if (!selectedTopic) return new Set(tagGraph.map((area) => area.name))
 
-    const area = tagGraph.children.find((child) => child.name === selectedTopic)
-    if (area)
-        return new Set(getAllChildrenOfArea(area).map((node) => node.name))
+    const area = tagGraph.find((a) => a.name === selectedTopic)
+    if (area) return new Set(area.topics.map((topic) => topic.name))
 
     return new Set()
 }

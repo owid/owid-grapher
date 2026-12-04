@@ -5,6 +5,7 @@ import {
     MinimalTagWithMetadata,
     OwidGdocType,
     PostsGdocsTableName,
+    PublicTagGraphArea,
     TagGraphEdge,
     TagGraphRootName,
     TagGraphTableName,
@@ -90,6 +91,17 @@ export async function loadTagGraph(
         tags,
         edges,
     })
+}
+
+/**
+ * Loads the public shape of the tag graph (areas with their flattened topics),
+ * as served at `/topicTagGraph.json`.
+ */
+export async function loadTopicTagGraph(
+    trx: db.KnexReadonlyTransaction
+): Promise<PublicTagGraphArea[]> {
+    const tagGraph = await loadTagGraph(trx)
+    return tagGraph.toPublicAreas()
 }
 
 /**

@@ -5,7 +5,7 @@ import {
     ChartRecordType,
     SearchChartHit,
     OwidGdocType,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import {
@@ -309,7 +309,7 @@ export async function searchPages(
 export async function searchTopicPages(
     config: AlgoliaConfig,
     state: SearchState,
-    loadTagGraph: () => Promise<TagGraphRoot>,
+    loadTagGraph: () => Promise<PublicTagGraphArea[]>,
     offset: number = 0,
     length: number = 10,
     baseUrl: string = "https://ourworldindata.org"

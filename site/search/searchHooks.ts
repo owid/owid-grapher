@@ -10,7 +10,7 @@ import {
 } from "./searchUtils.js"
 import { DEFAULT_SEARCH_STATE } from "./searchState.js"
 import { useSearchContext } from "./SearchContext.js"
-import { fetchJson, flattenNonTopicNodes } from "@ourworldindata/utils"
+import { fetchJson } from "@ourworldindata/utils"
 import {
     useInfiniteQuery,
     useQuery,
@@ -25,7 +25,7 @@ import {
     useRef,
     useSyncExternalStore,
 } from "react"
-import type { TagGraphNode, TagGraphRoot } from "@ourworldindata/types"
+import type { PublicTagGraphArea } from "@ourworldindata/types"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 import * as R from "remeda"
 
@@ -43,28 +43,21 @@ export function useSelectedRegionNames() {
  * Extracts and memoizes area names and all searchable tags from the topic tag graph.
  * Searchable tags include both topics (tags with a topic page) and tags with searchableInAlgolia set.
  */
-export function useTagGraphTopics(topicTagGraph?: TagGraphRoot) {
+export function useTagGraphTopics(topicTagGraph?: PublicTagGraphArea[]) {
     const allAreas = useMemo(
-        () => topicTagGraph?.children.map((child) => child.name) || [],
+        () => topicTagGraph?.map((area) => area.name) || [],
         [topicTagGraph]
     )
 
     const allTopics = useMemo(() => {
         if (!topicTagGraph) return []
-
-        function getAllSearchableTopics(node: TagGraphNode) {
-            return node.children.reduce((acc, child) => {
-                if (child.isSearchable) {
-                    acc.add(child.name)
-                }
-                if (child.children.length) {
-                    const topics = getAllSearchableTopics(child)
-                    topics.forEach((topic) => acc.add(topic))
-                }
-                return acc
-            }, new Set<string>())
-        }
-        return [...getAllSearchableTopics(topicTagGraph)]
+        return [
+            ...new Set(
+                topicTagGraph.flatMap((area) =>
+                    area.topics.map((topic) => topic.name)
+                )
+            ),
+        ]
     }, [topicTagGraph])
 
     return { allAreas, allTopics }
@@ -298,8 +291,7 @@ export function useTopicTagGraph({ isPreviewing }: { isPreviewing: boolean }) {
             const url = isPreviewing
                 ? "/admin/api/topicTagGraph.json"
                 : "/topicTagGraph.json"
-            const tagGraph = await fetchJson<TagGraphRoot>(url)
-            return flattenNonTopicNodes(tagGraph)
+            return fetchJson<PublicTagGraphArea[]>(url)
         },
         staleTime: Infinity,
     })
