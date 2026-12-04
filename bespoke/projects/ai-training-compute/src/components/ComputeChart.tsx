@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import * as R from "remeda"
 import { scaleLinear, scaleLog } from "d3-scale"
 
@@ -143,14 +143,28 @@ export function ComputeChart({
     focusedGroup?: string
 }) {
     const svgRef = useRef<SVGSVGElement>(null)
-    const [hover, setHover] = useState<
-        { model: AiModel; position: { x: number; y: number } } | undefined
-    >()
+    const [hover, setHover] = useState<ModelAtPosition | undefined>()
+    /** A dot clicked to keep it active while the pointer moves elsewhere */
+    const [selection, setSelection] = useState<ModelAtPosition | undefined>()
     const clearHover = useCallback((): void => setHover(undefined), [])
     const { ref: containerRef, isPinned } = usePinnedTooltip<HTMLDivElement>(
         hover !== undefined,
         clearHover
     )
+
+    // A click outside the chart dismisses the selection
+    useEffect(() => {
+        if (!selection) return
+        const onDocumentClick = (event: MouseEvent): void => {
+            // The event's target is retargeted to the Shadow DOM host by the
+            // time it reaches the document, so check its path instead
+            const container = containerRef.current
+            if (container && !event.composedPath().includes(container))
+                setSelection(undefined)
+        }
+        document.addEventListener("click", onDocumentClick)
+        return () => document.removeEventListener("click", onDocumentClick)
+    }, [selection, containerRef])
 
     const isNarrow = width < NARROW_BREAKPOINT
     const isLog = yScaleType === "log"
@@ -327,18 +341,25 @@ export function ComputeChart({
     }
 
     const onClick = (event: React.MouseEvent<SVGSVGElement>): void => {
-        if (!isTouchDevice() || !svgRef.current) return
+        if (!svgRef.current) return
         const position = getRelativeMouse(svgRef.current, event.nativeEvent)
-        if (!findNearest(position.x, position.y)) setHover(undefined)
+        const model = findNearest(position.x, position.y)
+        // On touch devices a tap already keeps its dot active
+        if (isTouchDevice()) {
+            if (!model) setHover(undefined)
+            return
+        }
+        setSelection(model ? { model, position } : undefined)
     }
 
-    const activeHover =
-        hover &&
-        visibleModels.includes(hover.model) &&
-        isInFocus(hover.model) &&
-        isInPlot(hover.model)
-            ? hover
-            : undefined
+    const isActivatable = (model: AiModel): boolean =>
+        visibleModels.includes(model) && isInFocus(model) && isInPlot(model)
+    const activeHover = [hover, selection].find(
+        (candidate) => candidate && isActivatable(candidate.model)
+    )
+    // A selected dot stays active, but only a hovered one shows its tooltip
+    const tooltipTarget =
+        hover && isActivatable(hover.model) ? hover : undefined
 
     const labeledDots = new Set(labels.map((label) => label.model))
 
@@ -459,6 +480,7 @@ export function ComputeChart({
                 onMouseLeave={() => {
                     if (!isTouchDevice()) setHover(undefined)
                 }}
+                style={{ cursor: hover ? "pointer" : undefined }}
                 role="img"
                 aria-label={`Scatter plot of the computation used to train notable AI models over time, on a ${isLog ? "logarithmic" : "linear"} scale`}
             >
@@ -669,10 +691,10 @@ export function ComputeChart({
                     />
                 )}
             </svg>
-            {activeHover && (
+            {tooltipTarget && (
                 <ComputeTooltip
-                    model={activeHover.model}
-                    position={activeHover.position}
+                    model={tooltipTarget.model}
+                    position={tooltipTarget.position}
                     containerBounds={isPinned ? undefined : { width, height }}
                     isPinned={isPinned}
                     colorBy={colorBy}
@@ -680,6 +702,11 @@ export function ComputeChart({
             )}
         </div>
     )
+}
+
+interface ModelAtPosition {
+    model: AiModel
+    position: { x: number; y: number }
 }
 
 function ModelLabel({
