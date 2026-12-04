@@ -23,6 +23,10 @@ import {
     initGrapher,
 } from "./grapherTools.js"
 import { constructReadme } from "./readmeTools.js"
+import {
+    getTableForDownloadRequest,
+    parseDownloadTableRequest,
+} from "./downloadTableRequest.js"
 import { constructSearchResultDataTableContent } from "./search/constructSearchResultDataTableContent.js"
 import { match } from "ts-pattern"
 import {
@@ -125,11 +129,10 @@ export function assembleCsv(
 ): string {
     const shouldUseShortNames =
         searchParams.get("useColumnShortNames") === "true"
-    const shouldUseFilteredTable = searchParams.get("csvType") === "filtered"
-
-    const table = shouldUseFilteredTable
-        ? grapherState.filteredTableForDownload
-        : grapherState.tableForDownload
+    const table = getTableForDownloadRequest(
+        grapherState,
+        parseDownloadTableRequest(searchParams)
+    )
 
     return table.toPrettyCsv({ useShortNames: shouldUseShortNames })
 }
