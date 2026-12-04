@@ -490,3 +490,9 @@ export {
 } from "./QueryParamDecisionTree.js"
 
 export { SENTRY_DATA_COLLECTION } from "./sentry.js"
+
+export {
+    TagGraph,
+    validateTagGraphEdges,
+    type TagGraphValidationResult,
+} from "./tagGraph/TagGraph.js"

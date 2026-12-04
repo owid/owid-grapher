@@ -200,6 +200,14 @@ export {
     type TopicAreaName,
 } from "./domainTypes/ContentGraph.js"
 export {
+    type TagGraphTag,
+    type TagGraphEdge,
+    type NormalizedTagGraph,
+    type PublicTagGraphTopic,
+    type PublicTagGraphArea,
+    type AdminTagGraphNode,
+} from "./domainTypes/TagGraph.js"
+export {
     WP_PostType,
     type PostRestApi,
     type BlockGraphQlApi,
