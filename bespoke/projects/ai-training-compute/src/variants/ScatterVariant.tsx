@@ -18,7 +18,8 @@ import { useUrlState } from "../../../../hooks/useUrlState.js"
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 
 import { ColorByDropdown } from "../components/ColorByDropdown.js"
-import { ComputeChart, getAxisTitleWidth } from "../components/ComputeChart.js"
+import { ComputeChart } from "../components/ComputeChart.js"
+import { getAxisTitleWidth } from "../core/plotLayout.js"
 import { Legend } from "../components/Legend.js"
 import {
     canSubtitleKeyColors,
