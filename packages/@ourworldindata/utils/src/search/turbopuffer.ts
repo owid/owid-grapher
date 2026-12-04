@@ -11,6 +11,7 @@ import type {
     Row,
 } from "@turbopuffer/turbopuffer"
 import { OwidGdocType } from "@ourworldindata/types"
+import * as R from "remeda"
 import {
     findQuerySynonyms,
     findWordSynonyms,

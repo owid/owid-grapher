@@ -346,7 +346,7 @@ describe("Search API endpoint", () => {
             })
 
             const request = new Request(
-                "http://localhost/api/search?q=vaccines&type=pages&pageTypes=topic-page&datasetProducts=WHO"
+                "http://localhost/api/search?engine=turbopuffer&q=vaccines&type=pages&pageTypes=topic-page&datasetProducts=WHO"
             )
             const response = await onRequestGet({
                 request,

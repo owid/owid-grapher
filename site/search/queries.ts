@@ -463,7 +463,7 @@ export async function queryLatestPages(
 
 /** A few of each topic's articles and its topic pages, for browsing without a query */
 export async function queryWritingTopics(
-    tagGraph: TagGraphRoot,
+    tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
 ): Promise<
     {

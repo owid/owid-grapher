@@ -42,7 +42,7 @@ export const RelatedDataCharts = ({
         <SiteQueryClientProvider>
             <section className={cx("related-data-charts", className)} id={id}>
                 <ul className="related-data-charts__list">
-                    {visibleCharts.map((chart, index) => {
+                    {charts.map((chart, index) => {
                         const hit = relatedChartToSearchChartHit(chart)
                         return (
                             <li
