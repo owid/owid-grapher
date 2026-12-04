@@ -150,7 +150,7 @@ describe("grapher config endpoint with local R2 bindings", () => {
         expect(new URL(body.search).searchParams.get("q")).toBe(
             "fertility rate"
         )
-        expect(body.csvFilters).toContain("csvType=filtered")
+        expect(body.csvFilters).toContain("?country=~USA~FRA&time=1990..2023")
     })
 
     it("gives the same hint for an extension grapher doesn't serve", async () => {

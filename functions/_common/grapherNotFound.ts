@@ -19,6 +19,6 @@ export function grapherNotFound(url: URL, message?: string): Response {
         hint: "Chart URLs can't be derived from a topic name. Find the chart with the search API below, then add .csv (data), .metadata.json (sources and descriptions) or .zip (both) to its URL.",
         search: search.toString(),
         csvFilters:
-            "Add ?csvType=filtered&country=~USA~FRA&time=1990..2023 to a .csv URL to select countries (ISO 3166-1 alpha-3 codes, OWID_WRL for World) and a year or range. Without csvType=filtered, country= and time= are ignored and the whole dataset is returned.",
+            "Add ?country=~USA~FRA&time=1990..2023 to a .csv URL to get only those countries (ISO 3166-1 alpha-3 codes, OWID_WRL for World) and years. Leave either out to keep every country or every year; time=latest gives each country its own most recent year. Don't add csvType=filtered, which returns what the chart shows instead (on a map, every country for one year).",
     })
 }
