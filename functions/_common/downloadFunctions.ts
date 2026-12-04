@@ -9,7 +9,6 @@ import {
     DEFAULT_IMAGE_REQUEST,
     constructGrapherValuesJsonFromTable,
     prepareCalloutTable,
-    getNonRedistributableInfo,
 } from "@ourworldindata/grapher"
 import {
     GRAPHER_TAB_QUERY_PARAMS,
@@ -44,8 +43,10 @@ import {
 } from "./search/constructSearchResultJson.js"
 import {
     ensureDownloadOfDataAllowed,
+    hasNonRedistributableData,
     serveChartDataJson,
 } from "./nonRedistributable.js"
+import { checkCache } from "./reusableHandlers.js"
 import { reaction, runInAction } from "mobx"
 import { slugify } from "@ourworldindata/utils"
 
@@ -290,8 +291,7 @@ export async function fetchMarkdownForGrapher(
     // A chart whose data we may not redistribute still gets its text, sources and
     // a notice in place of the values (constructPageMarkdown decides that on the
     // same table), so there is no values block to build for it.
-    const isRedistributable =
-        getNonRedistributableInfo(grapherState.inputTable).cols === undefined
+    const isRedistributable = !hasNonRedistributableData(grapherState)
 
     // Grapher ignores the country param when entity selection is disabled, so read
     // it back explicitly; with no country param the chart's own default selection is

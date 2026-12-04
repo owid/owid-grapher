@@ -26,6 +26,7 @@ import {
     getSourcesSection,
     getTitle,
 } from "./readmeTools.js"
+import { hasNonRedistributableData } from "./nonRedistributable.js"
 
 /**
  * A scatter plot's x indicator is reported in `points.x`, not among `points.y`, so
@@ -298,6 +299,10 @@ function* getAllEntityValuesSection(
 
 const FULL_CSV_PARAMS = "v=1&csvType=full&useColumnShortNames=false"
 const FILTERED_CSV_PARAMS = "v=1&csvType=filtered&useColumnShortNames=false"
+// Without `csvType`, `country=` and `time=` restrict the full data. With
+// `csvType=filtered` they would select the chart's view instead, which on a map
+// is one year for every country whatever `country=` says.
+const CHOSEN_CSV_PARAMS = "v=1&useColumnShortNames=false"
 
 /**
  * The view's query params that Grapher doesn't own, ending in "&" when there are
@@ -332,7 +337,7 @@ function* getDataAccessSection(
     yield ""
     yield "Get the data as CSV (more options under Download below):"
     yield ""
-    yield `- Chosen entities and years: ${baseUrl}.csv?${choices}${FILTERED_CSV_PARAMS}&country=~USA~FRA&time=1990..2023 — \`country=\` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and \`time=\` a year or a range. Both apply only with \`csvType=filtered\`.`
+    yield `- Chosen entities and years: ${baseUrl}.csv?${choices}${CHOSEN_CSV_PARAMS}&country=~USA~FRA&time=1990..2023 — \`country=\` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and \`time=\` a year, a range or \`latest\`. Leave one out to keep every entity or every year; \`time=latest\` gives each entity its own most recent year.`
     yield `- Every entity and year: ${baseUrl}.csv?${choices}${FULL_CSV_PARAMS}`
 }
 
@@ -359,9 +364,8 @@ function* getNonRedistributableNotice(
  * The page's Download section, kept rather than compressed: the Data API URLs and
  * the code examples exist so that machines find the data, and an agent reading
  * the page benefits from them as much as a person does. What the page lacks is
- * the query grammar. An agent that guessed `country=Zimbabwe` got an empty file
- * and fell back to downloading everything; the codes and the meaning of
- * `csvType` are the part worth spelling out.
+ * the query grammar: the codes, `latest`, and what `csvType` changes are the part
+ * worth spelling out, or an agent guesses and falls back to downloading everything.
  */
 function* getDownloadSection(
     grapherState: GrapherState,
@@ -395,9 +399,9 @@ function* getDownloadSection(
     yield ""
     yield "#### Query parameters"
     yield ""
-    yield "- `country=` selects entities by code, tilde-separated: `country=~USA~FRA`. Codes are ISO 3166-1 alpha-3 (USA, FRA, ZWE); aggregates use OWID codes (OWID_WRL for World, OWID_EUR for Europe, OWID_AFR for Africa, OWID_ASI for Asia). Entity names are not accepted."
-    yield "- `time=` selects years: `time=2023` for one year or `time=1990..2023` for a range."
-    yield "- `csvType=filtered` returns the entities and years shown on the chart, or those `country=` and `time=` select. `csvType=full` returns every entity and year and ignores both parameters."
+    yield "- `country=` selects entities, tilde-separated: `country=~USA~FRA`. Codes are ISO 3166-1 alpha-3 (USA, FRA, ZWE); aggregates use OWID codes (OWID_WRL for World, OWID_EUR for Europe, OWID_AFR for Africa, OWID_ASI for Asia). Entity names as they appear in the chart work too."
+    yield "- `time=` selects years: `time=2023` for one year (the closest year with data), `time=1990..2023` for a range, `time=latest` or `time=earliest`. Without `csvType`, `latest` and `earliest` apply per entity: `country=~USA~FRA&time=latest` gives each country its own most recent year, and `time=2000..latest` runs to each entity's latest year."
+    yield "- Without `csvType`, `country=` and `time=` restrict the full data, and the one you leave out stays complete: `country=~FRA` gives every year for France. A country the chart has no data for, or an invalid time, gets a 400 error that names it. `csvType=filtered` instead returns what the chart shows for the view's parameters (on a map, one year for every country). `csvType=full` returns every entity and year and ignores both parameters."
     yield "- `useColumnShortNames=true` names columns by their stable machine-readable identifiers."
 
     const table = grapherState.tableForDownload
@@ -489,10 +493,11 @@ export function constructPageMarkdown(
 
     // Decided on the input table, as `ensureDownloadOfDataAllowed` does for the
     // CSV and ZIP, so this document never shows values those endpoints refuse.
-    const { cols: nonRedistributableColumns, sourceLinks } =
-        getNonRedistributableInfo(grapherState.inputTable)
-    const isRedistributable = nonRedistributableColumns === undefined
+    const isRedistributable = !hasNonRedistributableData(grapherState)
     if (!isRedistributable) {
+        const { sourceLinks } = getNonRedistributableInfo(
+            grapherState.inputTable
+        )
         lines.push(
             ...getNonRedistributableNotice(
                 `${baseUrl}${search}`,

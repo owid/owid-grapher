@@ -1,4 +1,4 @@
-import { expect, it, describe } from "vitest"
+import { expect, it, describe, vi } from "vitest"
 
 import {
     OwidTable,
@@ -25,6 +25,9 @@ import {
     formatValueForQuoting,
     prefersMarkdown,
 } from "./pageMarkdownTools.js"
+
+// The image renderer imports font binaries that Vite can't load in tests
+vi.mock(import("./grapherRenderer.js"), () => ({}))
 
 function makeGrapherState(overrides: Record<string, unknown> = {}) {
     const table = SynthesizeNonCountryTable({
@@ -246,6 +249,14 @@ describe(constructPageMarkdown, () => {
         expect(markdown).toContain("#### Data API")
         expect(markdown).toContain("#### Query parameters")
         expect(markdown).toContain("ISO 3166-1 alpha-3")
+        // The CSV endpoint's rule: without csvType, country= and time= filter
+        // the full data, and latest/earliest resolve per entity.
+        expect(markdown).toContain(
+            "Without `csvType`, `country=` and `time=` restrict the full data"
+        )
+        expect(markdown).toContain(
+            "Without `csvType`, `latest` and `earliest` apply per entity"
+        )
         expect(markdown).toContain("#### Code examples")
         expect(markdown).toContain("##### Python with Pandas")
         expect(markdown).toContain(
@@ -722,7 +733,7 @@ describe("the data-access lines", () => {
         )
 
         const template =
-            "- Chosen entities and years: https://ourworldindata.org/grapher/prod-cons-co2-per-capita.csv?v=1&csvType=filtered&useColumnShortNames=false&country=~USA~FRA&time=1990..2023 — `country=` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and `time=` a year or a range. Both apply only with `csvType=filtered`."
+            "- Chosen entities and years: https://ourworldindata.org/grapher/prod-cons-co2-per-capita.csv?v=1&useColumnShortNames=false&country=~USA~FRA&time=1990..2023 — `country=` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and `time=` a year, a range or `latest`. Leave one out to keep every entity or every year; `time=latest` gives each entity its own most recent year."
         expect(markdown).toContain(template)
         expect(markdown).toContain(
             "- Every entity and year: https://ourworldindata.org/grapher/prod-cons-co2-per-capita.csv?v=1&csvType=full&useColumnShortNames=false"
@@ -745,7 +756,7 @@ describe("the data-access lines", () => {
             "https://ourworldindata.org/grapher/prod-cons-co2-per-capita"
         // Without sex=girls these fetch the default view's data.
         expect(markdown).toContain(
-            `- Chosen entities and years: ${base}.csv?sex=girls&v=1&csvType=filtered&useColumnShortNames=false&country=~USA~FRA&time=1990..2023`
+            `- Chosen entities and years: ${base}.csv?sex=girls&v=1&useColumnShortNames=false&country=~USA~FRA&time=1990..2023`
         )
         expect(markdown).toContain(
             `- Every entity and year: ${base}.csv?sex=girls&v=1&csvType=full&useColumnShortNames=false`
