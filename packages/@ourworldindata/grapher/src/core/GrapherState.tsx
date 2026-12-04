@@ -242,6 +242,7 @@ import { DiscreteBarChartManager } from "../barCharts/DiscreteBarChartConstants.
 import { ShareMenuManager } from "../controls/ShareMenu.js"
 import { EmbedModalManager } from "../modal/EmbedModal.js"
 import { ScreenshotModalManager } from "../modal/ScreenshotModal.js"
+import { ScreenshotMenuManager } from "../controls/ScreenshotMenu.js"
 import { ScatterPlotManager } from "../scatterCharts/ScatterPlotChartConstants.js"
 import { MarimekkoChartManager } from "../marimekko/MarimekkoChartConstants.js"
 import { FacetChartManager } from "../facet/FacetChartConstants.js"
@@ -281,6 +282,7 @@ export class GrapherState
         SourcesModalManager,
         EmbedModalManager,
         ScreenshotModalManager,
+        ScreenshotMenuManager,
         ShareMenuManager,
         LegacyDimensionsManager
 {
