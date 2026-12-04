@@ -77,6 +77,11 @@ $active-fill: $blue-20;
     box-sizing: content-box !important;
     background-clip: content-box !important;
 
+    &[data-dragging],
+    &[data-focused] {
+        z-index: 2;
+    }
+
     &[data-active],
     &[data-dragging],
     &[data-focus-visible] {
@@ -124,5 +129,26 @@ $active-fill: $blue-20;
         border-left: 4px solid transparent;
         border-right: 4px solid transparent;
         border-top: 4px solid $gray-90;
+    }
+}
+
+.time-slider__span {
+    position: absolute;
+    top: 50%;
+    height: 2px;
+    padding: 10px 0;
+    box-sizing: content-box;
+    background: $blue-30;
+    background-clip: content-box;
+    transform: translateY(-50%);
+    cursor: grab;
+    touch-action: none;
+
+    &:hover {
+        height: 3px;
+    }
+
+    &[data-dragging] {
+        cursor: grabbing;
     }
 }
