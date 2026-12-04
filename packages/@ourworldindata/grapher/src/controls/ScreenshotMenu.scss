@@ -1,0 +1,89 @@
+.screenshot-menu {
+    background: #fff;
+    padding: 8px;
+    border-radius: 4px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+
+    .screenshot-menu__dialog {
+        outline: none;
+    }
+
+    .screenshot-menu__thumbnail {
+        position: relative;
+        overflow: hidden;
+        border-radius: 3px;
+
+        .screenshot-menu__image {
+            display: block;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+        }
+    }
+
+    .screenshot-menu__thumbnail--loaded {
+        .screenshot-menu__image {
+            opacity: 1;
+            animation: screenshot-menu-fade-in var(--duration-popover)
+                var(--ease-out);
+        }
+
+        &:focus-within .screenshot-menu__overlay {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        @media (hover: hover) {
+            &:hover .screenshot-menu__overlay {
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
+
+        @media (hover: none) {
+            .screenshot-menu__overlay {
+                opacity: 1;
+                pointer-events: auto;
+                animation: screenshot-menu-fade-in var(--duration-popover)
+                    var(--ease-out);
+            }
+        }
+    }
+
+    .screenshot-menu__overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: rgba(0, 0, 0, 0.4);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--duration-hover) ease;
+    }
+
+    div.ActionButton.screenshot-menu__button {
+        --text-color: #5b5b5b;
+
+        flex: 0 0 auto;
+        width: 156px;
+        height: 32px;
+
+        button,
+        a {
+            justify-content: center;
+            gap: 6px;
+            padding: 0 12px 0 8px;
+            font-weight: 400;
+            white-space: nowrap;
+        }
+    }
+}
+
+@keyframes screenshot-menu-fade-in {
+    from {
+        opacity: 0;
+    }
+}

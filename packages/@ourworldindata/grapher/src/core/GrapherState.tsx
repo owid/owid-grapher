@@ -214,6 +214,7 @@ import {
     GRAPHER_FRAME_PADDING_HORIZONTAL,
     GRAPHER_FRAME_PADDING_VERTICAL,
     DEFAULT_GRAPHER_BOUNDS,
+    ActionMenu,
     GrapherModal,
     GRAPHER_PROD_URL,
     DEFAULT_GRAPHER_WIDTH,
@@ -240,6 +241,7 @@ import { SourcesModalManager } from "../modal/SourcesModal.js"
 import { DiscreteBarChartManager } from "../barCharts/DiscreteBarChartConstants.js"
 import { ShareMenuManager } from "../controls/ShareMenu.js"
 import { EmbedModalManager } from "../modal/EmbedModal.js"
+import { ScreenshotMenuManager } from "../controls/ScreenshotMenu.js"
 import { ScatterPlotManager } from "../scatterCharts/ScatterPlotChartConstants.js"
 import { MarimekkoChartManager } from "../marimekko/MarimekkoChartConstants.js"
 import { FacetChartManager } from "../facet/FacetChartConstants.js"
@@ -278,6 +280,7 @@ export class GrapherState
         DownloadModalManager,
         SourcesModalManager,
         EmbedModalManager,
+        ScreenshotMenuManager,
         ShareMenuManager,
         LegacyDimensionsManager
 {
@@ -593,7 +596,7 @@ export class GrapherState
     isEntitySelectorModalOrDrawerOpen = false
     activeModal?: GrapherModal
     activeDownloadModalTab: DownloadModalTabName = DownloadModalTabName.Vis
-    isShareMenuActive = false
+    activeActionMenu?: ActionMenu
     isCommandPaletteOpen = false
 
     isTimelineAnimationPlaying = false
@@ -616,6 +619,7 @@ export class GrapherState
     hideOriginUrl = false
     hideFullscreenButton = false
     hideDownloadButton = false
+    hideScreenshotButton = false
     hideEntityControls = false
     hideShareButton = false
     hideDonateButton = false
@@ -777,7 +781,7 @@ export class GrapherState
             shouldIncludeDetailsInStaticExport: observable,
             _externalBounds: observable,
             slideShow: observable,
-            isShareMenuActive: observable,
+            activeActionMenu: observable.ref,
             isCommandPaletteOpen: observable,
             hideTitle: observable,
             hideSubtitle: observable,
@@ -785,6 +789,7 @@ export class GrapherState
             hideOriginUrl: observable,
             hideFullscreenButton: observable,
             hideDownloadButton: observable,
+            hideScreenshotButton: observable,
             hideEntityControls: observable,
             hideControlsRow: observable,
             enableMapSelection: observable,
@@ -3183,14 +3188,16 @@ export class GrapherState
         return new Bounds(0, 0, this.staticBounds.width, height)
     }
 
-    rasterize: GrapherRasterizeFn = async ({ includeDetails }) => {
+    rasterize: GrapherRasterizeFn = async ({ includeDetails, bounds }) => {
         const _shouldIncludeDetailsInStaticExport =
             this.shouldIncludeDetailsInStaticExport
+        const _staticBounds = this.staticBounds
         this.shouldIncludeDetailsInStaticExport = includeDetails
-
-        const { width, height } = this.staticBoundsWithDetails
+        if (bounds) this.staticBounds = bounds
 
         try {
+            const { width, height } = this.staticBoundsWithDetails
+
             // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
             const staticSVG = await this.generateStaticSvg(
                 reactRenderToStringClientOnly
@@ -3199,6 +3206,7 @@ export class GrapherState
         } finally {
             this.shouldIncludeDetailsInStaticExport =
                 _shouldIncludeDetailsInStaticExport
+            if (bounds) this.staticBounds = _staticBounds
         }
     }
 
@@ -3727,8 +3735,7 @@ export class GrapherState
             document.documentElement.classList.remove("no-scroll")
         }
 
-        // Dismiss the share menu
-        this.isShareMenuActive = false
+        this.activeActionMenu = undefined
 
         this._isInFullScreenMode = newValue
     }
