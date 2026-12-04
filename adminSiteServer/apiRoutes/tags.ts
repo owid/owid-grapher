@@ -167,8 +167,8 @@ async function assertNotTopicArea(
     tagId: number,
     action: string
 ): Promise<void> {
-    const { areaTagIds } = await db.getTopicAreaTagIds(trx)
-    if (areaTagIds.has(tagId))
+    const tagGraph = await loadTagGraph(trx)
+    if (tagGraph.getRole(tagId) === "area")
         throw new JsonError(
             `This tag is a top-level topic area and can't be ${action} here. ${TOPIC_AREA_CHANGE_MESSAGE}`,
             400

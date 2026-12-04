@@ -1342,8 +1342,7 @@ export const bakeMultiDimDataPageForArchival = async (
 
     await bakeSingleMultiDimDataPageForArchival(dir, slug, config, trx, {
         imageMetadataDictionary,
-        tagHierarchiesByChildName:
-            topicAreaAssignments.tagHierarchiesByChildName,
+        tagGraph: topicAreaAssignments.tagGraph,
         manifest,
         archiveInfo,
     })
