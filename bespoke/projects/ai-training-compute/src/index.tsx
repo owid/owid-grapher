@@ -54,7 +54,7 @@ export const CONFIG_SPEC = {
     subtitle: {
         type: "string",
         description:
-            "Chart subtitle. Defaults to the multidim's subtitle for the current color, which explains what the colors show",
+            "Chart subtitle. Defaults to one explaining the current colors, which changes with them",
     },
     note: {
         type: "string",
@@ -65,23 +65,36 @@ export const CONFIG_SPEC = {
     startYear: {
         type: "integer",
         description:
-            "First year shown at first. Defaults to the year of the earliest model; readers can widen it with the timeline",
+            "First year shown first. Defaults to the year of the earliest model",
     },
     endYear: {
         type: "integer",
         description:
-            "Last year shown at first, included in full. Defaults to the year of the latest model",
+            "Last year shown first, included in full. Defaults to the year of the latest model",
+    },
+    colorBy: {
+        type: "enum",
+        values: COLOR_BY_OPTIONS,
+        default: "reporting",
+        description:
+            "Coloring shown first: whether the developer reported the figure or Epoch AI estimated it, or the developer",
+    },
+    yScale: {
+        type: "enum",
+        values: Y_SCALE_TYPES,
+        default: "log",
+        description: "Y-axis scale shown first",
     },
     yAxisMin: {
         type: "custom",
-        format: "A number of FLOP, such as `1e24`, `10^24` or `10²⁴`",
+        format: "A number of FLOP, such as `1e24`, `10^24`, `10²⁴` or `3 × 10^24` (`10e24` is 10²⁵)",
         parse: parseFlopBound,
         description:
-            "Bottom of the y axis. Defaults to fit the models in view, from 0 on a linear axis",
+            "Bottom of the y axis. Defaults to fit the models in view on a log axis, and to 0 on a linear one",
     },
     yAxisMax: {
         type: "custom",
-        format: "A number of FLOP, such as `1e27`, `10^27` or `10²⁷`",
+        format: "A number of FLOP, such as `1e27`, `10^27`, `10²⁷` or `3 × 10^27` (`10e27` is 10²⁸)",
         parse: parseFlopBound,
         description: "Top of the y axis. Defaults to fit the models in view",
     },
@@ -90,61 +103,43 @@ export const CONFIG_SPEC = {
         format: "Width to height, such as `16:9`, `4:3` or `1.6`",
         parse: parseAspectRatio,
         description:
-            "Shape of the chart area. It never gets shorter than 360px, so it stays usable on phones. Defaults to a fixed height (600px, 480px on phones)",
-    },
-    yScale: {
-        type: "enum",
-        values: Y_SCALE_TYPES,
-        default: "log",
-        description: "Whether the y axis starts logarithmic or linear",
-    },
-    hideYScaleToggle: {
-        type: "boolean",
-        default: "false",
-        description: "Hide the switch between a logarithmic and linear y axis",
-    },
-    colorBy: {
-        type: "enum",
-        values: COLOR_BY_OPTIONS,
-        default: "reporting",
-        description:
-            "What the dot colors show at first: whether the figure was reported by the developer or estimated by Epoch AI, or the developer",
-    },
-    hideColorBy: {
-        type: "boolean",
-        default: "false",
-        description: "Hide the “Color by” dropdown",
-    },
-    hideTimeline: {
-        type: "boolean",
-        default: "false",
-        description:
-            "Hide the timeline under the chart, which narrows the time range",
-    },
-    showUncertainty: {
-        type: "boolean",
-        default: "false",
-        description:
-            "Draw each estimate's 90% uncertainty range, from Epoch AI's confidence in it",
-    },
-    disableRangeReveal: {
-        type: "boolean",
-        default: "false",
-        description:
-            "With showUncertainty, keep ranges cut off at the top of the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend",
+            "Shape of the chart area, at least 360px tall. Defaults to a fixed height of 600px, 480px on phones",
     },
     labeledModels: {
         type: "string",
         default:
             "GPT-6 Astra, Llama 3.1-405B, GPT-4 (Mar 2023), GPT-3 175B (davinci), AlexNet, Perceptron Mark I, Theseus",
         description:
-            "Comma-separated model names (as in the data) to label on the chart, most important first",
+            "Comma-separated names of the models to label, as in the data, most important first. A label that doesn't fit is dropped",
     },
     linearLabeledModels: {
         type: "string",
         default: "Grok 4, GPT-4.5, Grok 3",
         description:
-            "Comma-separated model names (as in the data) to label only on the linear y-axis, after those in labeledModels",
+            "Comma-separated names of the models to label on a linear y axis only, after those in labeledModels",
+    },
+    hideColorBy: {
+        type: "boolean",
+        description:
+            "Hide the “Color by” dropdown. With a color-keyed subtitle, that subtitle becomes the legend",
+    },
+    hideYScaleToggle: {
+        type: "boolean",
+        description: "Hide the switch between a log and a linear y axis",
+    },
+    hideTimeline: {
+        type: "boolean",
+        description: "Hide the time range slider under the chart",
+    },
+    showUncertainty: {
+        type: "boolean",
+        description:
+            "Show each estimate's 90% uncertainty range: within 3×, 10× or 31× either way, by Epoch AI's confidence in it. Models without a rating have none",
+    },
+    disableRangeReveal: {
+        type: "boolean",
+        description:
+            "Keep uncertainty ranges cut off by the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend. With showUncertainty only",
     },
 } as const satisfies BespokeConfigSpec
 
