@@ -49,7 +49,6 @@ import { observer } from "mobx-react"
 import { SourcesModal } from "../modal/SourcesModal"
 import { Command, CommandPalette } from "../controls/CommandPalette"
 import { EmbedModal } from "../modal/EmbedModal"
-import { ScreenshotModal } from "../modal/ScreenshotModal"
 import { SelectionArray } from "../selection/SelectionArray"
 import classnames from "clsx"
 import { SidePanel } from "../sidePanel/SidePanel"
@@ -581,10 +580,6 @@ export class Grapher extends React.Component<GrapherProps> {
                 {this.grapherState.activeModal === GrapherModal.Embed &&
                     this.grapherState.isReady && (
                         <EmbedModal manager={this.grapherState} />
-                    )}
-                {this.grapherState.activeModal === GrapherModal.Screenshot &&
-                    this.grapherState.isReady && (
-                        <ScreenshotModal manager={this.grapherState} />
                     )}
                 {this.grapherState.isEntitySelectorModalOpen && (
                     <EntitySelectorModal manager={this.grapherState} />

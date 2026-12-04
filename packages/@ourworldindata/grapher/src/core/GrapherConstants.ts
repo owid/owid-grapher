@@ -178,7 +178,6 @@ export enum GrapherModal {
     Sources = "sources",
     Download = "download",
     Embed = "embed",
-    Screenshot = "screenshot",
 }
 
 export enum ActionMenu {
