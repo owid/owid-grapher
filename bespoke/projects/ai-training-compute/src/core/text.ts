@@ -11,3 +11,11 @@ export const DEFAULT_SUBTITLES: Record<ColorBy, string> = {
     developer:
         "Each dot is a notable AI model, marking its publication date and the computation used to train it. Colors show the company that developed it. About half of notable models have no compute figure and are not shown.",
 }
+
+/**
+ * Words in a color-keyed subtitle that are colored but not clickable,
+ * because no dots belong to them (models without a compute figure)
+ */
+export const HIGHLIGHTED_PHRASES: { phrase: string; color: string }[] = [
+    { phrase: "no compute figure", color: "#883039" },
+]
