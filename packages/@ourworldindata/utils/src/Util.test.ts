@@ -35,10 +35,8 @@ import {
     formatInlineList,
     formatAuthors,
     formatAuthorsForBibtex,
-    flattenNonTopicNodes,
     imemo,
     normaliseToSingleDigitNumber,
-    getUniqueNamesFromTagHierarchies,
     stripOuterParentheses,
     groupTocIntoSections,
     snapToIntervalStart,
@@ -57,7 +55,6 @@ import {
     OwidEnrichedGdocBlock,
     OwidGdocType,
     SortOrder,
-    TagGraphRoot,
     TocHeadingWithSupertitle,
     TimeInterval,
 } from "@ourworldindata/types"
@@ -1126,95 +1123,6 @@ describe(cartesian, () => {
     })
 })
 
-describe(flattenNonTopicNodes, () => {
-    it("Removes sub-areas from the TagGraphRoot", () => {
-        const root: TagGraphRoot = {
-            children: [
-                {
-                    children: [
-                        {
-                            children: [
-                                {
-                                    children: [],
-                                    id: 4,
-                                    isTopic: true,
-                                    isSearchable: true,
-                                    name: "Life Expectancy",
-                                    path: [1, 2, 3, 4],
-                                    slug: "life-expectancy",
-                                    weight: 0,
-                                },
-                            ],
-                            id: 3,
-                            isTopic: false,
-                            isSearchable: false,
-                            name: "Life & Death",
-                            path: [1, 2, 3],
-                            slug: null,
-                            weight: 0,
-                        },
-                    ],
-                    id: 2,
-                    isTopic: false,
-                    isSearchable: false,
-                    name: "Health",
-                    path: [1, 2],
-                    slug: null,
-                    weight: 0,
-                },
-            ],
-            id: 1,
-            isTopic: false,
-            isSearchable: false,
-            name: "tag-graph-root",
-            path: [1],
-            slug: null,
-            weight: 0,
-        }
-        const flattened = flattenNonTopicNodes(root)
-        expect(flattened.children[0].children[0].slug).toEqual(
-            "life-expectancy"
-        )
-    })
-
-    it("Removes non-area non-searchable nodes that don't have children", () => {
-        const root: TagGraphRoot = {
-            id: 1,
-            name: "tag-graph-root",
-            slug: null,
-            weight: 0,
-            isTopic: false,
-            isSearchable: false,
-            path: [1],
-            children: [
-                {
-                    id: 2,
-                    name: "Health",
-                    slug: null,
-                    weight: 0,
-                    isTopic: false,
-                    isSearchable: false,
-                    children: [
-                        {
-                            id: 3,
-                            name: "Unused sub-area",
-                            slug: null,
-                            weight: 0,
-                            isTopic: false,
-                            isSearchable: false,
-                            children: [],
-                            path: [1, 2, 3],
-                        },
-                    ],
-                    path: [1, 2],
-                },
-            ],
-        }
-        const flattened = flattenNonTopicNodes(root)
-        expect(flattened.children[0].children.length).toEqual(0)
-    })
-})
-
 describe(formatInlineList, () => {
     it("returns an empty string when no items are given", () => {
         expect(formatInlineList([])).toEqual("")
@@ -1337,102 +1245,6 @@ describe(imemo, () => {
             }
             return PrivateIMemoTest
         }).toThrow("@imemo can't decorate the private getter #value")
-    })
-})
-
-describe(getUniqueNamesFromTagHierarchies, () => {
-    it("returns empty array when given empty tag names", () => {
-        const topicHierarchiesByChildName = {}
-        expect(
-            getUniqueNamesFromTagHierarchies([], topicHierarchiesByChildName)
-        ).toEqual([])
-    })
-
-    it("returns empty array when tag names have no hierarchies", () => {
-        const tagNames = ["Not A Topic"]
-        const topicHierarchiesByChildName = {}
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual([])
-    })
-
-    it("returns unique names from multiple hierarchies for same tag", () => {
-        const tagNames = ["Child Mortality"]
-        const topicHierarchiesByChildName = {
-            "Child Mortality": [
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    { id: 2, name: "Life Expectancy", slug: "life-expectancy" },
-                    { id: 3, name: "Child Mortality", slug: "child-mortality" },
-                ],
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    {
-                        id: 4,
-                        name: "Infant Mortality",
-                        slug: "infant-mortality",
-                    },
-                    { id: 5, name: "Child Mortality", slug: "child-mortality" },
-                ],
-            ],
-        }
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual([
-            "Health",
-            "Life Expectancy",
-            "Child Mortality",
-            "Infant Mortality",
-        ])
-    })
-
-    it("removes duplicates when multiple tags share hierarchies", () => {
-        const tagNames = ["COVID-19", "Air Pollution"]
-        const topicHierarchiesByChildName = {
-            "COVID-19": [
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    { id: 2, name: "COVID-19", slug: "covid-19" },
-                ],
-            ],
-            "Air Pollution": [
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    { id: 3, name: "Air Pollution", slug: "air-pollution" },
-                ],
-            ],
-        }
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual(["Health", "COVID-19", "Air Pollution"])
-    })
-
-    it("handles mix of tags with and without hierarchies", () => {
-        const tagNames = ["Water Topic", "Biodiversity"]
-        const topicHierarchiesByChildName = {
-            "Water Topic": [
-                [
-                    { id: 1, name: "Environment", slug: "environment" },
-                    { id: 2, name: "Water Topic", slug: "water-topic" },
-                ],
-            ],
-            // "Biodiversity" intentionally missing
-        }
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual(["Environment", "Water Topic"])
     })
 })
 
