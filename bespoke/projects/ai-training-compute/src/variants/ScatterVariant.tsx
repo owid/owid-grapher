@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import cx from "clsx"
 import * as R from "remeda"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { NuqsAdapter } from "nuqs/adapters/react"
@@ -17,19 +18,21 @@ import { useUrlState } from "../../../../hooks/useUrlState.js"
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 
 import { ColorByDropdown } from "../components/ColorByDropdown.js"
-import { ComputeChart } from "../components/ComputeChart.js"
+import { ComputeChart, getAxisTitleWidth } from "../components/ComputeChart.js"
 import { Legend } from "../components/Legend.js"
 import {
     canSubtitleKeyColors,
     ColorKeySubtitle,
 } from "../components/ColorKeySubtitle.js"
 import { TimeRangeSlider } from "../../../../components/TimeSlider/TimeRangeSlider.js"
-import { YScaleSwitch } from "../components/YScaleSwitch.js"
+import {
+    getYScaleSwitchWidth,
+    YScaleSwitch,
+} from "../components/YScaleSwitch.js"
 import {
     AiModel,
     COLOR_BY_OPTIONS,
     ColorBy,
-    NARROW_BREAKPOINT,
     Y_SCALE_TYPES,
 } from "../core/constants.js"
 import { COLOR_SCHEMES } from "../core/colorSchemes.js"
@@ -42,6 +45,9 @@ import {
 } from "../core/timeDomain.js"
 import { getChartHeight } from "../core/config.js"
 import type { AiTrainingComputeConfig } from "../index.js"
+
+/** Least space between the axis title and the scale switch on its line */
+const Y_SCALE_SWITCH_MIN_GAP = 16
 
 export function ScatterVariant({
     config,
@@ -147,12 +153,17 @@ function CaptionedScatterVariant({
             ? getChartHeight(chartAreaWidth, config.aspectRatio)
             : undefined
 
-    // Without the dropdown, the scale switch moves up onto the axis title's
-    // line instead of taking a row of its own, where there's room for both
+    // Without the dropdown, the scale switch sits on the axis title's line,
+    // as long as it keeps clear of the title. Measured against the longer log
+    // title, so switching the scale doesn't move the switch
     const isYScaleSwitchInline =
         config.hideColorBy &&
         !config.hideYScaleToggle &&
-        chartAreaWidth >= NARROW_BREAKPOINT
+        chartAreaWidth > 0 &&
+        getAxisTitleWidth(true) +
+            Y_SCALE_SWITCH_MIN_GAP +
+            getYScaleSwitchWidth() <=
+            chartAreaWidth
     const showControls =
         (!config.hideColorBy || !config.hideYScaleToggle) &&
         !isYScaleSwitchInline
@@ -192,7 +203,12 @@ function CaptionedScatterVariant({
                     }
                 />
                 {showControls && (
-                    <div className="ai-training-compute__controls">
+                    <div
+                        className={cx("ai-training-compute__controls", {
+                            "ai-training-compute__controls--y-scale-only":
+                                config.hideColorBy,
+                        })}
+                    >
                         {!config.hideColorBy && (
                             <ColorByDropdown
                                 colorBy={colorBy}

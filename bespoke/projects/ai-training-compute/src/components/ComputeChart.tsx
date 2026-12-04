@@ -9,6 +9,7 @@ import {
     Point,
 } from "@ourworldindata/utils"
 import { BezierArrow } from "@ourworldindata/grapher"
+import { TextWrap } from "@ourworldindata/components"
 import {
     GRAY_30,
     GRAY_60,
@@ -1059,19 +1060,29 @@ function getPlotTop(
 
 const OPTIONS_PER_DISTANCE = 4
 
-function getAxisTitleBox(isLog: boolean): Box {
-    const titleWidth = Bounds.forText(AXIS_TITLE, {
+/** Width of the y axis's title, with the log scale's suffix if isLog */
+export function getAxisTitleWidth(isLog: boolean): number {
+    const titleWidth = new TextWrap({
+        text: AXIS_TITLE,
+        maxWidth: Infinity,
         fontSize: AXIS_TITLE_FONT_SIZE,
         fontWeight: 700,
     }).width
     const suffixWidth = isLog
-        ? Bounds.forText(LOG_SCALE_SUFFIX, { fontSize: AXIS_TITLE_FONT_SIZE })
-              .width
+        ? new TextWrap({
+              text: LOG_SCALE_SUFFIX,
+              maxWidth: Infinity,
+              fontSize: AXIS_TITLE_FONT_SIZE,
+          }).width
         : 0
+    return titleWidth + suffixWidth
+}
+
+function getAxisTitleBox(isLog: boolean): Box {
     return {
         x: 0,
         y: 0,
-        width: titleWidth + suffixWidth,
+        width: getAxisTitleWidth(isLog),
         height: FONT_SIZE + 4,
     }
 }

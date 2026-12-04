@@ -113,6 +113,15 @@
     margin-left: auto;
 }
 
+// Dropped above the axis title, the switch lines up with it on the left
+.ai-training-compute__controls--y-scale-only {
+    margin-bottom: 10px;
+}
+
+.ai-training-compute__controls--y-scale-only .y-scale-switch {
+    margin-left: 0;
+}
+
 .ai-training-compute__chart-area {
     position: relative;
     height: 600px;
