@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import * as R from "remeda"
 import { scaleLinear, scaleLog } from "d3-scale"
+import { useMediaQuery } from "usehooks-ts"
 
 import {
     Bounds,
@@ -23,11 +24,13 @@ import {
     ColorBy,
     BACKGROUND_COLOR,
     NARROW_BREAKPOINT,
+    SMALL_SCREEN_MEDIA_QUERY,
     YScaleType,
 } from "../core/constants.js"
 import {
-    getColor,
     COLOR_SCHEMES,
+    getBackgroundColor,
+    getColor,
     REPORTED_BY_DEVELOPER,
 } from "../core/colorSchemes.js"
 import { formatFlopInWords } from "../core/formatFlop.js"
@@ -97,10 +100,12 @@ const HOVER_MUTED_RANGES_OPACITY = 0.5
  * each faded as a whole
  */
 const UNFOCUSED_OPACITY = 0.3
-/** Space between a range and the label at its end */
-const RANGE_END_LABEL_GAP = 4
-/** White outline around the label at a range's end, in px */
-const RANGE_END_LABEL_HALO_WIDTH = 1.5
+/** Padding of the box behind a range's end label */
+const RANGE_END_LABEL_BOX_PADDING = 2
+/** Gap between a range's line and its end label's box */
+const RANGE_END_LABEL_BOX_GAP = 2
+/** Radius of the corners of the box behind a range's end label */
+const RANGE_END_LABEL_BOX_RADIUS = 2
 
 interface RangeGradient {
     color: string
@@ -194,6 +199,7 @@ export function ComputeChart({
     }, [selection, containerRef])
 
     const isNarrow = width < NARROW_BREAKPOINT
+    const isSmallScreen = useMediaQuery(SMALL_SCREEN_MEDIA_QUERY)
     const isLog = yScaleType === "log"
     const [startYear, endYear] = xDomain
 
@@ -379,11 +385,9 @@ export function ComputeChart({
         if (!svgRef.current) return
         const position = getRelativeMouse(svgRef.current, event.nativeEvent)
         const model = findNearest(position.x, position.y)
-        // On touch devices a tap already keeps its dot active
-        if (isTouchDevice()) {
-            if (!model) setHover(undefined)
-            return
-        }
+        // On touch devices a tap also hovers, and the tooltip it pins
+        // dismisses itself
+        if (isTouchDevice() && !model) setHover(undefined)
         setSelection(
             model && isSelectable(model) ? { model, position } : undefined
         )
@@ -402,9 +406,14 @@ export function ComputeChart({
             : undefined
     const activeHover =
         hover && isActivatable(hover.model) ? hover : activeSelection
-    // A selected dot shows its range's end labels in place of a tooltip
+    // With a pointer, a selected dot shows its range's end labels in place of
+    // a tooltip. A tap pins the tooltip alongside them
     const tooltipTarget =
-        activeHover?.model !== activeSelection?.model ? activeHover : undefined
+        hover &&
+        isActivatable(hover.model) &&
+        (isPinned || hover.model !== activeSelection?.model)
+            ? hover
+            : undefined
 
     // The selected range's ends beyond the plot are labeled there, while no
     // other dot is hovered
@@ -509,6 +518,7 @@ export function ComputeChart({
                 isTop: value === range[1],
                 text: `${formatFlopInWords(value)} FLOP`,
                 color: getColor(colorBy, model),
+                backgroundColor: getBackgroundColor(colorBy, model) ?? "#fff",
             }))
     }
 
@@ -746,24 +756,61 @@ export function ComputeChart({
                         pointerEvents="none"
                     />
                 )}
-                {selectedRangeEnds.map((end) => (
-                    <text
-                        key={end.key}
-                        pointerEvents="none"
-                        x={end.x + RANGE_END_LABEL_GAP}
-                        y={end.y}
-                        dominantBaseline={end.isTop ? "hanging" : "auto"}
-                        fontSize={FONT_SIZE}
-                        fontWeight={700}
-                        fill={end.color}
-                        stroke="#fff"
-                        strokeWidth={2 * RANGE_END_LABEL_HALO_WIDTH}
-                        strokeLinejoin="round"
-                        paintOrder="stroke"
-                    >
-                        {end.text}
-                    </text>
-                ))}
+                {selectedRangeEnds.map((end) => {
+                    const padding = RANGE_END_LABEL_BOX_PADDING
+                    const textWidth = Bounds.forText(end.text, {
+                        fontSize: FONT_SIZE,
+                        fontWeight: 700,
+                    }).width
+                    const boxWidth = textWidth + 2 * padding
+                    const boxHeight = FONT_SIZE + 2 * padding
+                    // A box beside the line: on its left on small screens,
+                    // where the newest models' labels would run off the
+                    // right, otherwise on its right. Its top edge lines up
+                    // with a top end, its bottom edge with a bottom end
+                    const isLeft = isSmallScreen
+                    const lineOffset = RANGE_WIDTH / 2 + RANGE_END_LABEL_BOX_GAP
+                    const boxX = isLeft
+                        ? end.x - lineOffset - boxWidth
+                        : end.x + lineOffset
+                    const boxY = end.isTop ? end.y : end.y - boxHeight
+                    // The hanging baseline at a top end, the alphabetic one,
+                    // about 0.2 em above the text's bottom, at a bottom end
+                    const textY = end.isTop
+                        ? boxY + padding
+                        : boxY + padding + 0.8 * FONT_SIZE
+                    return (
+                        <g key={end.key} pointerEvents="none">
+                            {/* Legible over whatever the page has outside
+                                the chart */}
+                            <rect
+                                x={boxX}
+                                y={boxY}
+                                width={boxWidth}
+                                height={boxHeight}
+                                rx={RANGE_END_LABEL_BOX_RADIUS}
+                                fill={end.backgroundColor}
+                            />
+                            <text
+                                x={
+                                    isLeft
+                                        ? boxX + boxWidth - padding
+                                        : boxX + padding
+                                }
+                                textAnchor={isLeft ? "end" : "start"}
+                                y={textY}
+                                dominantBaseline={
+                                    end.isTop ? "hanging" : "auto"
+                                }
+                                fontSize={FONT_SIZE}
+                                fontWeight={700}
+                                fill={end.color}
+                            >
+                                {end.text}
+                            </text>
+                        </g>
+                    )
+                })}
                 {activeHover && (
                     <circle
                         {...getDotProps(activeHover.model)}
@@ -809,6 +856,7 @@ interface RangeEnd {
     isTop: boolean
     text: string
     color: string
+    backgroundColor: string
 }
 
 function ModelLabel({ label }: { label: ModelLabelPlacement }) {

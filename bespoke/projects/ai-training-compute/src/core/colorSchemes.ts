@@ -9,6 +9,8 @@ interface ColorScheme {
     groups: {
         name: string
         color: string
+        /** A light background for labels in this group's color */
+        backgroundColor?: string
         /**
          * The words in the default subtitle that describe this group; a
          * subtitle with every group's phrase colors them in place of a legend
@@ -28,11 +30,13 @@ export const COLOR_SCHEMES: Record<ColorBy, ColorScheme> = {
             {
                 name: REPORTED_BY_DEVELOPER,
                 color: "#4C6A9C",
+                backgroundColor: "#eaedf3", // the color at 12% on white
                 phrase: "directly reported by the developer",
             },
             {
                 name: "Estimated by Epoch AI",
                 color: "#996D36",
+                backgroundColor: "#f3ede7", // the color at 12% on white
                 phrase: "indirectly estimated by Epoch AI",
             },
         ],
@@ -58,4 +62,14 @@ export function getColor(colorBy: ColorBy, model: AiModel): string {
         COLOR_SCHEMES[colorBy].groups.find((g) => g.name === group)?.color ??
         GRAY_50
     )
+}
+
+/** The light background for labels in the model's color, if its group has one */
+export function getBackgroundColor(
+    colorBy: ColorBy,
+    model: AiModel
+): string | undefined {
+    const group = COLOR_SCHEMES[colorBy].groupOf(model)
+    return COLOR_SCHEMES[colorBy].groups.find((g) => g.name === group)
+        ?.backgroundColor
 }
