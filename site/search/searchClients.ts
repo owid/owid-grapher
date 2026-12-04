@@ -18,8 +18,7 @@ import {
 } from "../../settings/clientSettings.mjs"
 
 // Multi-query search requests where every query string is empty (the
-// "browse" requests issued by default states: the search landing page,
-// /latest, featured metrics, ...) don't depend on
+// "browse" requests of /latest and the all-charts block) don't depend on
 // user input, so instead of hitting Algolia directly we send them to a
 // Cloudflare function of ours that proxies Algolia and caches the results
 // aggressively (functions/api/search/cached-queries.ts). Everything else
