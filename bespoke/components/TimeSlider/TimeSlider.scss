@@ -76,6 +76,12 @@
         box-sizing: content-box !important;
         background-clip: content-box !important;
 
+        // Lifts this thumb's tooltip above the other thumb's
+        &[data-dragging],
+        &[data-focused] {
+            z-index: 2;
+        }
+
         &[data-active],
         &[data-dragging],
         &[data-focus-visible] {
