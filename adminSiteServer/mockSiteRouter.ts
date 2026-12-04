@@ -31,7 +31,7 @@ import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 import { expectInt, renderToHtmlPage } from "../serverUtils/serverUtil.js"
 import { makeSitemap } from "../baker/sitemap.js"
 import { getChartConfigBySlug } from "../db/model/Chart.js"
-import { loadTagGraph } from "../db/model/TagGraph.js"
+import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { getChartConfigByUuid } from "../db/model/ChartConfigs.js"
 import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
 import { getVariableData, getVariableMetadata } from "../db/model/Variable.js"
@@ -549,8 +549,7 @@ getPlainRouteWithROTransaction(
     mockSiteRouter,
     "/topicTagGraph.json",
     async (req, res, trx) => {
-        const tagGraph = await loadTagGraph(trx)
-        res.send(tagGraph.toPublicAreas())
+        res.send(await loadTopicTagGraph(trx))
     }
 )
 

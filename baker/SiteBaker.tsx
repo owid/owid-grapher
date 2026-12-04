@@ -86,7 +86,11 @@ import {
 import { getBakePath } from "@ourworldindata/components"
 import { GdocAuthor, getMinimalAuthors } from "../db/model/Gdoc/GdocAuthor.js"
 import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
-import { getBestBreadcrumbs, loadTagGraph } from "../db/model/TagGraph.js"
+import {
+    getBestBreadcrumbs,
+    loadTagGraph,
+    loadTopicTagGraph,
+} from "../db/model/TagGraph.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import {
     makeExplorerLinkedChart,
@@ -1458,9 +1462,7 @@ export class SiteBaker {
 
             await fs.writeFile(
                 `${this.bakedSiteDir}/topicTagGraph.json`,
-                await loadTagGraph(trx).then((tagGraph) =>
-                    JSON.stringify(tagGraph.toPublicAreas())
-                )
+                JSON.stringify(await loadTopicTagGraph(trx))
             )
 
             // The subscribe form offers, and the API accepts, a hardcoded list

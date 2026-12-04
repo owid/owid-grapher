@@ -4,7 +4,7 @@ import {
     PublicTagGraphArea,
 } from "@ourworldindata/types"
 import * as db from "../../db/db.js"
-import { loadTagGraph } from "../../db/model/TagGraph.js"
+import { loadTopicTagGraph } from "../../db/model/TagGraph.js"
 import * as R from "remeda"
 import { Request } from "../authentication.js"
 import { HandlerResponse } from "../FunctionalRouter.js"
@@ -24,8 +24,7 @@ export async function handleGetTopicTagGraph(
     res: HandlerResponse,
     trx: db.KnexReadonlyTransaction
 ): Promise<PublicTagGraphArea[]> {
-    const tagGraph = await loadTagGraph(trx)
-    return tagGraph.toPublicAreas()
+    return loadTopicTagGraph(trx)
 }
 
 export async function handlePostTagGraph(

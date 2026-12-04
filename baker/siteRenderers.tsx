@@ -59,7 +59,7 @@ import {
     getHomepageId,
     getPublishedExplorersBySlug,
 } from "../db/db.js"
-import { loadTagGraph } from "../db/model/TagGraph.js"
+import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { ProminentLink } from "../site/blocks/ProminentLink.js"
 import { formatUrls } from "../site/formatting.js"
 
@@ -107,9 +107,7 @@ export const renderToHtmlPage = (element: any) =>
     `<!doctype html>${ReactDOMServer.renderToString(element)}`
 
 export const renderSearchPage = async (knex: KnexReadonlyTransaction) => {
-    const topicTagGraph = await loadTagGraph(knex).then((g) =>
-        g.toPublicAreas()
-    )
+    const topicTagGraph = await loadTopicTagGraph(knex)
     return renderToHtmlPage(
         <SearchPage baseUrl={BAKED_BASE_URL} topicTagGraph={topicTagGraph} />
     )
@@ -201,9 +199,7 @@ export const renderThankYouPage = async () => {
 }
 
 export const renderLatestPage = async (knex: KnexReadonlyTransaction) => {
-    const topicTagGraph = await loadTagGraph(knex).then((g) =>
-        g.toPublicAreas()
-    )
+    const topicTagGraph = await loadTopicTagGraph(knex)
     return renderToHtmlPage(
         <LatestPage baseUrl={BAKED_BASE_URL} topicTagGraph={topicTagGraph} />
     )

@@ -13,7 +13,7 @@ import {
     OwidGdocHomepageMetadata,
 } from "@ourworldindata/types"
 import { getLatestDataInsights } from "./GdocFactory.js"
-import { loadTagGraph } from "../TagGraph.js"
+import { loadTopicTagGraph } from "../TagGraph.js"
 
 export class GdocHomepage
     extends GdocBase
@@ -87,7 +87,7 @@ export class GdocHomepage
             topicCount: await db.getUniqueTopicCount(knex),
             explorerCount,
             articleCount: await db.getPublishedArticleCount(knex),
-            tagGraph: await loadTagGraph(knex).then((g) => g.toPublicAreas()),
+            tagGraph: await loadTopicTagGraph(knex),
             announcements: await db.getHomepageAnnouncements(knex),
         }
 
