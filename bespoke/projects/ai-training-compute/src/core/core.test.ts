@@ -55,9 +55,14 @@ describe(formatScientific, () => {
 describe(getYExponentDomain, () => {
     it("starts at 1 for the full history and snaps to labeled gridlines when zoomed", () => {
         // Theseus (40 FLOP) to GPT-6 Astra (9.4 × 10²⁶)
-        expect(getYExponentDomain([40, 9.4e26])).toEqual([0, 28])
+        expect(getYExponentDomain([40, 9.4e26])[0]).toBe(0)
         // Zoomed into the deep learning era
-        expect(getYExponentDomain([5e15, 9.4e26])).toEqual([15, 28])
+        expect(getYExponentDomain([5e15, 9.4e26])[0]).toBe(15)
+    })
+
+    it("ends just above the largest value, not at the next power of ten", () => {
+        const [, maxExp] = getYExponentDomain([40, 9.4e26])
+        expect(maxExp).toBeCloseTo(Math.log10(9.4e26) + 0.15)
     })
 })
 

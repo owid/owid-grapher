@@ -4,7 +4,7 @@ import { scaleLinear } from "d3-scale"
 /**
  * Exponent range of the log y axis. The bottom snaps down to a multiple of
  * three, so the lowest gridline is always a labeled "1", "1,000", "1
- * million" …; the top gets a little headroom over the largest value.
+ * million" …; the top sits a little above the largest value.
  */
 export function getYExponentDomain(values: number[]): [number, number] {
     const positive = values.filter((value) => value > 0)
@@ -13,7 +13,7 @@ export function getYExponentDomain(values: number[]): [number, number] {
         0,
         Math.floor(Math.log10(Math.min(...positive)) / 3) * 3
     )
-    const maxExp = Math.ceil(Math.log10(Math.max(...positive)) + 0.15)
+    const maxExp = Math.log10(Math.max(...positive)) + 0.15
     return [minExp, Math.max(maxExp, minExp + 3)]
 }
 
