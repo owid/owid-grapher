@@ -311,6 +311,9 @@ paths:
         Dimension and entity query parameters select the view, as they do for
         the .csv endpoint. The same document is returned by /grapher/{slug} itself
         when the request's Accept header prefers text/markdown over text/html.
+        For a chart whose data is published under a license that doesn't allow
+        redistribution, the document keeps the text and sources but carries a
+        notice in place of the values and the data links.
       operationId: getChartMarkdown
       tags:
         - Metadata

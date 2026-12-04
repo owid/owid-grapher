@@ -143,9 +143,8 @@ router
                         )
                     )
                 } catch (e) {
-                    // The markdown carries data values, so charts with
-                    // non-redistributable data refuse it (403). The page itself is
-                    // still fine to serve; only a missing chart (404) should fall
+                    // If the markdown can't be built, the page itself is still
+                    // fine to serve; only a missing chart (404) should fall
                     // through to the redirect handling.
                     if (!(e instanceof StatusError) || e.status === 404) throw e
                 }

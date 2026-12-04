@@ -9,6 +9,7 @@ import {
     DEFAULT_IMAGE_REQUEST,
     constructGrapherValuesJsonFromTable,
     prepareCalloutTable,
+    getNonRedistributableInfo,
 } from "@ourworldindata/grapher"
 import {
     GRAPHER_TAB_QUERY_PARAMS,
@@ -286,9 +287,11 @@ export async function fetchMarkdownForGrapher(
         dataApiUrl: getDataApiUrl(env),
     })
     if (inputTable) grapherState.inputTable = inputTable
-    // The per-entity table below is a full data extract, so it falls under the same
-    // licensing restriction as the CSV and zip downloads.
-    ensureDownloadOfDataAllowed(grapherState)
+    // A chart whose data we may not redistribute still gets its text, sources and
+    // a notice in place of the values (constructPageMarkdown decides that on the
+    // same table), so there is no values block to build for it.
+    const isRedistributable =
+        getNonRedistributableInfo(grapherState.inputTable).cols === undefined
 
     // Grapher ignores the country param when entity selection is disabled, so read
     // it back explicitly; with no country param the chart's own default selection is
@@ -321,9 +324,10 @@ export async function fetchMarkdownForGrapher(
     // an exact lookup and blank out every cell on a series that has no
     // observation in precisely that year.
     let valuesByEntity: GrapherValuesJson[]
-    if (entityNames.length === 0) {
+    if (!isRedistributable || entityNames.length === 0) {
         // A chart with no entity selected — a scatter plot, typically — has no
-        // values block to build, and preparing a table for it is pure cost.
+        // values block to build, and preparing a table for it is pure cost. Nor
+        // does one whose data can't be redistributed.
         valuesByEntity = []
     } else if (grapherState.isRelativeMode) {
         valuesByEntity = entityNames.map((entityName) =>

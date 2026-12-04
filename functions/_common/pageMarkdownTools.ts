@@ -6,13 +6,17 @@ import {
     stripDetailOnDemandLinks,
 } from "@ourworldindata/utils"
 import type { CoreColumn } from "@ourworldindata/core-table"
-import type {
-    GrapherValuesJson,
-    GrapherValuesJsonDataPoint,
-    GrapherValuesJsonDataPoints,
-    Time,
+import {
+    OwidVariableRoundingMode,
+    type GrapherValuesJson,
+    type GrapherValuesJsonDataPoint,
+    type GrapherValuesJsonDataPoints,
+    type Time,
 } from "@ourworldindata/types"
-import { GrapherState } from "@ourworldindata/grapher"
+import {
+    GrapherState,
+    getNonRedistributableInfo,
+} from "@ourworldindata/grapher"
 import {
     getCitationLines,
     getDataProcessingLines,
@@ -36,6 +40,68 @@ function findPoint(
     return points.x?.columnSlug === columnSlug ? points.x : undefined
 }
 
+/** Fewer significant figures than this and a value stops being worth quoting. */
+const MIN_SIGNIFICANT_FIGURES = 3
+
+/**
+ * A value as an agent should quote it. The chart's own formatting is tuned for a
+ * reader who also sees the line: an indicator configured with no decimals shows the
+ * UK's 7.15 t as "7" and India's 0.68 t as "<1", in the tooltip as much as on the
+ * axis, because the shape of the chart carries the rest. Quoted on its own, "7" is
+ * off by 2% and "<1" is not a number at all. So every value keeps at least three
+ * significant figures, never fewer decimals than the chart shows, and is written out
+ * in full ("8,091,734,930", not "8.09 billion") with no "<" shorthand. The column's
+ * own formatter still runs, so percent and currency columns keep their symbols.
+ */
+export function formatValueForQuoting(
+    column: CoreColumn,
+    value: unknown
+): string {
+    if (typeof value !== "number" || !Number.isFinite(value))
+        return column.formatValue(value)
+
+    const significantFigures = column.roundsToSignificantFigures
+        ? Math.max(column.numSignificantFigures, MIN_SIGNIFICANT_FIGURES)
+        : MIN_SIGNIFICANT_FIGURES
+    const magnitude = value === 0 ? 0 : Math.floor(Math.log10(Math.abs(value)))
+    const decimalsForSignificantFigures = Math.max(
+        0,
+        significantFigures - 1 - magnitude
+    )
+    const chartDecimals = column.roundsToFixedDecimals
+        ? column.numDecimalPlaces
+        : 0
+    return column.formatValue(value, {
+        // Fixed decimals with no abbreviation is the one combination for which
+        // formatValue never substitutes a "<0.01"-style bound for the value.
+        roundingMode: OwidVariableRoundingMode.decimalPlaces,
+        numDecimalPlaces: Math.max(
+            decimalsForSignificantFigures,
+            chartDecimals
+        ),
+        numberAbbreviation: false,
+        trailingZeroes: false,
+    })
+}
+
+/**
+ * The line above every value table, naming the indicator it holds. A chart with
+ * several indicators otherwise leaves an agent to guess which table is which. The
+ * name is the one the chart's legend uses, followed by the indicator's title as the
+ * About section headings it, when the two differ ("Territorial emissions" is
+ * "CO₂ emissions per capita").
+ */
+function getIndicatorLabel(
+    column: CoreColumn,
+    unit: string | undefined
+): string {
+    const name = column.nonEmptyDisplayName
+    const title = getTitle(column)
+    const titlePart = title && title !== name ? ` (${title})` : ""
+    const unitPart = unit ? `, in ${unit}` : ""
+    return `**${name}**${titlePart}${unitPart}.`
+}
+
 /**
  * The values block is the reason this endpoint exists. A chart page describes its
  * indicator well but never states a number, so a client that doesn't run JavaScript
@@ -44,6 +110,7 @@ function findPoint(
  * for the entities it has selected.
  */
 function* getValuesSection(
+    grapherState: GrapherState,
     valuesByEntity: GrapherValuesJson[]
 ): Generator<string, void, undefined> {
     const withData = valuesByEntity.filter(
@@ -55,7 +122,14 @@ function* getValuesSection(
     // bounds are shared; take them from the first that has them.
     const first = withData[0]
     const columns = first.columns ?? {}
-    const columnSlugs = Object.keys(columns)
+    // In the chart's own order: the values JSON keys its columns by slug, and
+    // object keys that look like integers (variable ids) iterate in ascending
+    // numeric order, which put a chart's second indicator first.
+    const columnSlugs = _.uniq([
+        ...grapherState.yColumnSlugs,
+        ...(grapherState.xColumnSlug ? [grapherState.xColumnSlug] : []),
+        ...Object.keys(columns),
+    ]).filter((slug) => columns[slug] !== undefined)
     if (columnSlugs.length === 0) return
 
     yield ""
@@ -64,10 +138,15 @@ function* getValuesSection(
     yield "Values at the years the chart starts and ends on. A year in brackets means that entity's data begins or ends there instead, and the value is from that year."
 
     for (const slug of columnSlugs) {
-        const column = columns[slug]
-        const unit = column.unit ? `, in ${column.unit}` : ""
+        // The values JSON describes the column the chart transformed (its unit is
+        // a percentage in relative mode); the input column carries the chart's
+        // names for it and the display settings the values are formatted from.
+        const column = grapherState.inputTable.get(slug)
+        const unit = columns[slug].unit
         yield ""
-        yield `**${column.name}**${unit}.`
+        yield column.isMissing
+            ? `**${columns[slug].name}**${unit ? `, in ${unit}` : ""}.`
+            : getIndicatorLabel(column, unit)
 
         // Times are formatted by the point that carries them: on a daily or
         // quarterly chart the raw Time is a day offset from the epoch, which would
@@ -99,6 +178,10 @@ function* getValuesSection(
                     bound === "start" ? values.startValues : values.endValues
                 const point = findPoint(points, slug)
                 if (!point) return ""
+                const formattedValue =
+                    point.value !== undefined && !column.isMissing
+                        ? formatValueForQuoting(column, point.value)
+                        : (point.formattedValue ?? "")
                 // An entity whose series starts later or ends earlier than the
                 // chart reports its own first or last value. Without the year it
                 // came from, the heading's year gets attributed to it (Oceania's
@@ -106,8 +189,8 @@ function* getValuesSection(
                 const ownTime =
                     bound === "start" ? values.startTime : values.endTime
                 return ownTime !== undefined && ownTime !== time
-                    ? `${point.formattedValue} (${point.formattedTime ?? ownTime})`
-                    : point.formattedValue
+                    ? `${formattedValue} (${point.formattedTime ?? ownTime})`
+                    : formattedValue
             })
             yield `| ${values.entityName ?? ""} | ${cells.join(" | ")} |`
         }
@@ -148,7 +231,7 @@ function* getAllEntityValuesSection(
             {
                 entityName,
                 time: row.time,
-                value: column.formatValueShort(row.value),
+                value: formatValueForQuoting(column, row.value),
             },
         ]
     })
@@ -165,12 +248,14 @@ function* getAllEntityValuesSection(
         : `All entities in ${column.formatTime(times[0])}.`
     if (slugs.length > 1) {
         yield ""
-        yield `This chart plots ${slugs.length} indicators; only **${column.displayName}** is tabulated here. The others are in the CSV linked below.`
+        yield `This chart plots ${slugs.length} indicators; only **${column.nonEmptyDisplayName}** is tabulated here. The others are in the CSV (see Download).`
     }
+    yield ""
+    yield getIndicatorLabel(column, column.unit)
 
     const headings = showTimeColumn
-        ? ["Entity", column.displayName, "Time"]
-        : ["Entity", column.displayName]
+        ? ["Entity", column.nonEmptyDisplayName, "Time"]
+        : ["Entity", column.nonEmptyDisplayName]
 
     yield ""
     yield `| ${headings.join(" | ")} |`
@@ -195,6 +280,46 @@ function* getAllEntityValuesSection(
  * and fell back to downloading everything; the codes and the meaning of
  * `csvType` are the part worth spelling out.
  */
+const FULL_CSV_PARAMS = "v=1&csvType=full&useColumnShortNames=false"
+const FILTERED_CSV_PARAMS = "v=1&csvType=filtered&useColumnShortNames=false"
+
+/**
+ * The few lines an agent needs to fetch any slice of the data, placed above the
+ * 200-odd-row table so a reader who stops early still has them. The Download
+ * section further down keeps the full set of links and the query grammar.
+ *
+ * The template is built from the query-free base URL, not the view's own query:
+ * appending `country=` to a view that already has one would print a URL with two.
+ */
+function* getDataAccessSection(
+    baseUrl: string
+): Generator<string, void, undefined> {
+    yield ""
+    yield "Get the data as CSV (more options under Download below):"
+    yield ""
+    yield `- Chosen entities and years: ${baseUrl}.csv?${FILTERED_CSV_PARAMS}&country=~USA~FRA&time=1990..2023 — \`country=\` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and \`time=\` a year or a range. Both apply only with \`csvType=filtered\`.`
+    yield `- Every entity and year: ${baseUrl}.csv?${FULL_CSV_PARAMS}`
+}
+
+/**
+ * Takes the place of the values and the data links on a chart whose data we may not
+ * redistribute. The HTML page explains the restriction in its download section; an
+ * agent reading this document would otherwise find no numbers and go on to try the
+ * CSV, the ZIP and the indicator API one after another. Saying up front that there
+ * is no text or download version, and where the values can be seen, ends that.
+ */
+function* getNonRedistributableNotice(
+    interactiveChartUrl: string,
+    sourceLinks: string[]
+): Generator<string, void, undefined> {
+    yield ""
+    yield `**This chart's values can't be shown as text or downloaded.** The data is published under a license that doesn't allow us to redistribute it, so this document contains no values and the chart's CSV and ZIP downloads are refused. The interactive chart is the only way to see the values: ${interactiveChartUrl}`
+    if (sourceLinks.length > 0) {
+        yield ""
+        yield `For the data itself, see the ${sourceLinks.length > 1 ? "data publishers' websites" : "data publisher's website"}: ${sourceLinks.join(", ")}`
+    }
+}
+
 function* getDownloadSection(
     grapherState: GrapherState,
     baseUrl: string,
@@ -202,8 +327,8 @@ function* getDownloadSection(
 ): Generator<string, void, undefined> {
     const withDefaults = (params: string): string =>
         `${search ? `${search}&` : "?"}${params}`
-    const fullCsvUrl = `${baseUrl}.csv?v=1&csvType=full&useColumnShortNames=false`
-    const displayedCsvUrl = `${baseUrl}.csv${withDefaults("v=1&csvType=filtered&useColumnShortNames=false")}`
+    const fullCsvUrl = `${baseUrl}.csv?${FULL_CSV_PARAMS}`
+    const displayedCsvUrl = `${baseUrl}.csv${withDefaults(FILTERED_CSV_PARAMS)}`
     const metadataUrl = `${baseUrl}.metadata.json?v=1&csvType=full&useColumnShortNames=false`
 
     yield ""
@@ -318,6 +443,20 @@ export function constructPageMarkdown(
         lines.push("", grapherState.effectiveSubtitle)
     }
 
+    // Decided on the input table, as `ensureDownloadOfDataAllowed` does for the
+    // CSV and ZIP, so this document never shows values those endpoints refuse.
+    const { cols: nonRedistributableColumns, sourceLinks } =
+        getNonRedistributableInfo(grapherState.inputTable)
+    const isRedistributable = nonRedistributableColumns === undefined
+    if (!isRedistributable) {
+        lines.push(
+            ...getNonRedistributableNotice(
+                `${baseUrl}${search}`,
+                sourceLinks ?? []
+            )
+        )
+    }
+
     // Last updated, next expected update, date range and unit, as the page's
     // metadata box shows them. The update date is what lets a reader judge how
     // fresh a quoted value is.
@@ -327,9 +466,12 @@ export function constructPageMarkdown(
         if (keyData.length > 0) lines.push("", ...keyData)
     }
 
-    lines.push(...getValuesSection(valuesByEntity))
-    lines.push(...getAllEntityValuesSection(grapherState))
-    lines.push(...getDownloadSection(grapherState, baseUrl, search))
+    if (isRedistributable) {
+        lines.push(...getDataAccessSection(baseUrl))
+        lines.push(...getValuesSection(grapherState, valuesByEntity))
+        lines.push(...getAllEntityValuesSection(grapherState))
+        lines.push(...getDownloadSection(grapherState, baseUrl, search))
+    }
 
     const about = [...getAboutSection(columnsWithSources)]
     if (about.length > 0) {

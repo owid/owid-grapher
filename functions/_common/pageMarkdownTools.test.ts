@@ -1,11 +1,29 @@
 import { expect, it, describe } from "vitest"
 
-import { SynthesizeNonCountryTable } from "@ourworldindata/core-table"
-import { GrapherState } from "@ourworldindata/grapher"
-import { ColumnTypeNames, type GrapherValuesJson } from "@ourworldindata/types"
+import {
+    OwidTable,
+    SynthesizeNonCountryTable,
+} from "@ourworldindata/core-table"
+import {
+    GrapherState,
+    constructGrapherValuesJsonFromTable,
+    prepareCalloutTable,
+} from "@ourworldindata/grapher"
+import {
+    ColumnTypeNames,
+    DimensionProperty,
+    OwidTableSlugs,
+    OwidVariableRoundingMode,
+    type CoreColumnDef,
+    type GrapherValuesJson,
+} from "@ourworldindata/types"
 import { getRandomNumberGenerator } from "@ourworldindata/utils"
 import { extensions } from "./env.js"
-import { constructPageMarkdown, prefersMarkdown } from "./pageMarkdownTools.js"
+import {
+    constructPageMarkdown,
+    formatValueForQuoting,
+    prefersMarkdown,
+} from "./pageMarkdownTools.js"
 
 function makeGrapherState(overrides: Record<string, unknown> = {}) {
     const table = SynthesizeNonCountryTable({
@@ -330,6 +348,282 @@ describe(constructPageMarkdown, () => {
 
         expect(markdown).not.toContain("## Values shown in this view")
         expect(markdown).toContain("## Download")
+    })
+})
+
+describe(formatValueForQuoting, () => {
+    // The chart's own formatting rounds to what reads well next to the line; an
+    // agent quoting a value has no line, so it needs enough digits to be right
+    // and never a "<1"-style bound instead of a number.
+    const columnWith = (def: Partial<CoreColumnDef>) =>
+        new OwidTable(
+            [
+                [OwidTableSlugs.EntityName, OwidTableSlugs.Year, "value"],
+                ["World", 2000, 1],
+            ],
+            [{ slug: "value", type: ColumnTypeNames.Numeric, ...def }]
+        ).get("value")
+
+    const noDecimals = columnWith({ display: { numDecimalPlaces: 0 } })
+    const twoDecimals = columnWith({ display: { numDecimalPlaces: 2 } })
+    const fourSigFigs = columnWith({
+        display: {
+            roundingMode: OwidVariableRoundingMode.significantFigures,
+            numSignificantFigures: 4,
+        },
+    })
+    const threeSigFigs = columnWith({
+        display: {
+            roundingMode: OwidVariableRoundingMode.significantFigures,
+            numSignificantFigures: 3,
+            numDecimalPlaces: 2,
+        },
+    })
+    const percent = columnWith({ type: ColumnTypeNames.Percentage })
+
+    it.each([
+        // A chart configured with no decimals still yields three significant figures.
+        ["no decimals, UK consumption emissions", noDecimals, 7.1483, "7.15"],
+        [
+            "no decimals, below 1 (the chart says <1)",
+            noDecimals,
+            0.6812,
+            "0.681",
+        ],
+        ["no decimals, far below 1", noDecimals, 0.004, "0.004"],
+        ["no decimals, zero", noDecimals, 0, "0"],
+        ["no decimals, negative", noDecimals, -3.4567, "-3.46"],
+        ["no decimals, thousands", noDecimals, 1234.567, "1,235"],
+        // Written out, not "8.09 billion".
+        ["no decimals, billions", noDecimals, 8091734930, "8,091,734,930"],
+        // The chart's own decimals are a floor, not replaced by 3 sig figs.
+        ["two decimals, kept", twoDecimals, 12.3456, "12.35"],
+        ["two decimals, trailing zero trimmed", twoDecimals, 4.6012, "4.6"],
+        // A sig-fig column keeps its own count when that's more than three.
+        ["four sig figs", fourSigFigs, 7.14839, "7.148"],
+        ["four sig figs, small", fourSigFigs, 0.00123456, "0.001235"],
+        ["four sig figs, large", fourSigFigs, 123456.7, "123,457"],
+        // formatValue caps sig-fig values below 1 at numDecimalPlaces and then
+        // prints "<0.01"; quoting must not.
+        ["sig figs capped at two decimals", threeSigFigs, 0.004, "0.004"],
+        // The column's own formatter still adds its symbol.
+        ["percent", percent, 45.678, "45.68%"],
+    ])("%s: %s", (_name, column, value, expected) => {
+        expect(formatValueForQuoting(column, value)).toBe(expected)
+    })
+
+    it("leaves non-numeric values to the column", () => {
+        expect(formatValueForQuoting(noDecimals, "High")).toBe(
+            noDecimals.formatValue("High")
+        )
+    })
+})
+
+/**
+ * A two-indicator chart modelled on prod-cons-co2-per-capita. Its slugs are
+ * variable ids that sort the other way round from the chart's order, its second
+ * indicator is configured with no decimals, and the first one's legend name
+ * ("Territorial emissions") differs from its title.
+ */
+function makeEmissionsChart(overrides: Partial<CoreColumnDef> = {}) {
+    const common = {
+        type: ColumnTypeNames.Numeric,
+        unit: "tonnes per person",
+        shortUnit: "t",
+        sourceName: "Global Carbon Project",
+        ...overrides,
+    }
+    const table = new OwidTable(
+        [
+            [
+                OwidTableSlugs.EntityName,
+                OwidTableSlugs.EntityCode,
+                OwidTableSlugs.Year,
+                "1356786",
+                "1356730",
+            ],
+            ["United Kingdom", "GBR", 1990, 10.4912, 12.2381],
+            ["United Kingdom", "GBR", 2024, 4.6012, 7.1483],
+            ["India", "IND", 1990, 0.6812, 0.5794],
+            ["India", "IND", 2024, 2.1934, 1.8722],
+        ],
+        [
+            {
+                ...common,
+                slug: "1356786",
+                name: "Annual CO₂ emissions (per capita)",
+                display: { name: "Territorial emissions", numDecimalPlaces: 2 },
+                presentation: { titlePublic: "CO₂ emissions per capita" },
+            },
+            {
+                ...common,
+                slug: "1356730",
+                name: "Per capita consumption-based CO₂ emissions",
+                display: {
+                    name: "Consumption-based emissions",
+                    numDecimalPlaces: 0,
+                },
+            },
+        ]
+    )
+    return new GrapherState({
+        table,
+        // Dimensions rather than ySlugs: prepareCalloutTable rebuilds the chart
+        // from its config, which is where the handler reads the y columns from.
+        dimensions: [
+            { property: DimensionProperty.y, variableId: 1356786 },
+            { property: DimensionProperty.y, variableId: 1356730 },
+        ],
+        selectedEntityNames: ["United Kingdom", "India"],
+        title: "Territorial vs. consumption-based CO₂ emissions per capita",
+        manager: {
+            baseUrl:
+                "https://ourworldindata.org/grapher/prod-cons-co2-per-capita",
+        },
+    })
+}
+
+/** The selected-entity values, built the way fetchMarkdownForGrapher builds them. */
+function valuesFor(grapherState: GrapherState): GrapherValuesJson[] {
+    const prepared = prepareCalloutTable(grapherState.inputTable, {
+        ...grapherState.object,
+        minTime: grapherState.startTime,
+        maxTime: grapherState.endTime,
+    })
+    return grapherState.selection.selectedEntityNames.map((entityName) =>
+        constructGrapherValuesJsonFromTable(prepared, entityName)
+    )
+}
+
+function sectionOf(markdown: string, heading: string): string {
+    const start = markdown.indexOf(heading)
+    const end = markdown.indexOf("\n## ", start + heading.length)
+    return markdown.slice(start, end === -1 ? undefined : end).trim()
+}
+
+describe("a chart with several indicators", () => {
+    const grapherState = makeEmissionsChart()
+    const markdown = constructPageMarkdown(
+        grapherState,
+        grapherState.inputTable.getColumns(["1356786", "1356730"]),
+        valuesFor(grapherState),
+        ""
+    )
+
+    it("labels each selected-values table with its indicator, in the chart's order, at quotable precision", () => {
+        expect(sectionOf(markdown, "## Values shown in this view")).toBe(
+            [
+                "## Values shown in this view",
+                "",
+                "Values at the years the chart starts and ends on. A year in brackets means that entity's data begins or ends there instead, and the value is from that year.",
+                "",
+                "**Territorial emissions** (CO₂ emissions per capita), in tonnes per person.",
+                "",
+                "| Entity | 1990 | 2024 |",
+                "| --- | ---: | ---: |",
+                "| United Kingdom | 10.49 | 4.6 |",
+                "| India | 0.681 | 2.19 |",
+                "",
+                "**Consumption-based emissions**, in tonnes per person.",
+                "",
+                "| Entity | 1990 | 2024 |",
+                "| --- | ---: | ---: |",
+                // The chart shows these as 12, 7, <1 and 2.
+                "| United Kingdom | 12.2 | 7.15 |",
+                "| India | 0.579 | 1.87 |",
+            ].join("\n")
+        )
+    })
+
+    it("labels the latest-value table with the same name", () => {
+        const section = sectionOf(markdown, "## Latest value for every entity")
+        expect(section).toContain(
+            "only **Territorial emissions** is tabulated here"
+        )
+        expect(section).toContain(
+            [
+                "**Territorial emissions** (CO₂ emissions per capita), in tonnes per person.",
+                "",
+                "| Entity | Territorial emissions |",
+                "| --- | ---: |",
+                "| India | 2.19 |",
+                "| United Kingdom | 4.6 |",
+            ].join("\n")
+        )
+    })
+})
+
+describe("the data-access lines", () => {
+    it("sit above the value tables and give a CSV template with exactly one country= and time=", () => {
+        const grapherState = makeEmissionsChart()
+        const markdown = constructPageMarkdown(
+            grapherState,
+            grapherState.inputTable.getColumns(["1356786"]),
+            valuesFor(grapherState),
+            // A view that already selects countries must not leak into the
+            // template, or the URL would carry two country= parameters.
+            "?country=~GBR~IND"
+        )
+
+        const template =
+            "- Chosen entities and years: https://ourworldindata.org/grapher/prod-cons-co2-per-capita.csv?v=1&csvType=filtered&useColumnShortNames=false&country=~USA~FRA&time=1990..2023 — `country=` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and `time=` a year or a range. Both apply only with `csvType=filtered`."
+        expect(markdown).toContain(template)
+        expect(markdown).toContain(
+            "- Every entity and year: https://ourworldindata.org/grapher/prod-cons-co2-per-capita.csv?v=1&csvType=full&useColumnShortNames=false"
+        )
+        expect(markdown.indexOf(template)).toBeLessThan(
+            markdown.indexOf("## Values shown in this view")
+        )
+    })
+})
+
+describe("a chart whose data can't be redistributed", () => {
+    const grapherState = makeEmissionsChart({
+        nonRedistributable: true,
+        sourceLink: "https://vizhub.healthdata.org/gbd-results/",
+    })
+    const markdown = constructPageMarkdown(
+        grapherState,
+        grapherState.inputTable.getColumns(["1356786", "1356730"]),
+        // Even if handed values, the document must not print them.
+        valuesFor(grapherState),
+        "?country=~GBR"
+    )
+
+    it("says so before any section, and points at the interactive chart", () => {
+        const notice = markdown.indexOf(
+            "**This chart's values can't be shown as text or downloaded.**"
+        )
+        expect(notice).toBeGreaterThan(-1)
+        expect(notice).toBeLessThan(markdown.indexOf("\n## "))
+        expect(markdown).toContain(
+            "The interactive chart is the only way to see the values: https://ourworldindata.org/grapher/prod-cons-co2-per-capita?country=~GBR"
+        )
+        expect(markdown).toContain(
+            "For the data itself, see the data publisher's website: https://vizhub.healthdata.org/gbd-results/"
+        )
+    })
+
+    it("carries no values and no data links", () => {
+        expect(markdown).not.toMatch(/^\|/m)
+        for (const value of ["10.49", "4.6", "7.15", "2.19"])
+            expect(markdown).not.toContain(value)
+        for (const endpoint of [
+            ".csv",
+            ".zip",
+            ".values.json",
+            ".metadata.json",
+        ])
+            expect(markdown).not.toContain(endpoint)
+        expect(markdown).not.toContain("## Download")
+    })
+
+    it("keeps the chart's text and sources", () => {
+        expect(markdown).toMatch(
+            /^# Territorial vs\. consumption-based CO₂ emissions per capita\n/
+        )
+        expect(markdown).toContain("## About this data")
+        expect(markdown).toContain("Global Carbon Project")
     })
 })
 
