@@ -36,6 +36,7 @@ import {
     PAGES_SCHEMA,
     toChartRow,
     toPageRow,
+    uniqueById,
     withOwnViews,
 } from "./namespaces.js"
 
@@ -131,7 +132,6 @@ function describeRows(rows: IndexRow[], distinctBy: string): void {
     const lines = {
         rows: rows.length,
         byType: _.countBy(rows, "type"),
-        uniqueIds: new Set(rows.map((r) => r.id)).size,
         [`distinct ${distinctBy}`]: new Set(
             rows.map((r) => (r as Record<string, unknown>)[distinctBy])
         ).size,
@@ -277,6 +277,12 @@ const indexToTurbopuffer = async (): Promise<void> => {
             `Built ${rows.length} rows in ${((Date.now() - started) / 1000).toFixed(0)} s`
         )
     }
+    const unique = uniqueById(rows)
+    if (unique.duplicateIds.length > 0)
+        console.warn(
+            `Kept the last row of each duplicated id: ${unique.duplicateIds.join(", ")}`
+        )
+    rows = unique.rows
     describeRows(rows, source.index.distinctBy)
 
     if (values["dry-run"]) {

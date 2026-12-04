@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest"
 import { ChartRecord, ChartRecordType } from "@ourworldindata/types"
-import { withOwnViews } from "./namespaces.js"
+import { uniqueById, withOwnViews } from "./namespaces.js"
+
+describe(uniqueById, () => {
+    it("keeps the last row of a duplicated id, in the first one's place", () => {
+        const { rows, duplicateIds } = uniqueById([
+            { id: "a", rank: 1 },
+            { id: "b", rank: 2 },
+            { id: "a", rank: 3 },
+        ])
+        expect(rows).toEqual([
+            { id: "a", rank: 3 },
+            { id: "b", rank: 2 },
+        ])
+        expect(duplicateIds).toEqual(["a"])
+    })
+})
 
 const record = (
     type: ChartRecordType,
