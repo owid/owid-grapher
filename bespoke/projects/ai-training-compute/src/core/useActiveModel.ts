@@ -48,7 +48,17 @@ export function useActiveModel({
     const svgRef = useRef<SVGSVGElement>(null)
     const [hover, setHover] = useState<ModelAtPosition | undefined>()
     /** A dot clicked to keep it active while the pointer moves elsewhere */
-    const [selection, setSelection] = useState<ModelAtPosition | undefined>()
+    const [selection, setSelection] = useState<
+        | (ModelAtPosition & {
+              /** Whether the pointer has left the dot since the click */
+              hasPointerLeft: boolean
+          })
+        | undefined
+    >()
+    const markPointerLeftSelection = (): void => {
+        if (selection && !selection.hasPointerLeft)
+            setSelection({ ...selection, hasPointerLeft: true })
+    }
     const clearHover = useCallback((): void => setHover(undefined), [])
     const { ref: containerRef, isPinned } = usePinnedTooltip<HTMLDivElement>(
         hover !== undefined,
@@ -71,6 +81,7 @@ export function useActiveModel({
         if (!svgRef.current) return
         const position = getRelativeMouse(svgRef.current, event.nativeEvent)
         const model = findModelAt(position.x, position.y)
+        if (model !== selection?.model) markPointerLeftSelection()
         if (model) setHover({ model, position })
         else if (!isTouchDevice()) setHover(undefined)
     }
@@ -81,11 +92,14 @@ export function useActiveModel({
         const model = findModelAt(position.x, position.y)
         if (isTouchDevice() && !model) setHover(undefined)
         setSelection(
-            model && isSelectable(model) ? { model, position } : undefined
+            model && isSelectable(model)
+                ? { model, position, hasPointerLeft: false }
+                : undefined
         )
     }
 
     const onMouseLeave = (): void => {
+        markPointerLeftSelection()
         if (!isTouchDevice()) setHover(undefined)
     }
 
@@ -111,7 +125,11 @@ export function useActiveModel({
             showsRangeEnds: false,
         })
     const tooltipTarget =
-        hover && hoveredModel && (isPinned || hoveredModel !== selectedModel)
+        hover &&
+        hoveredModel &&
+        (isPinned ||
+            hoveredModel !== selectedModel ||
+            selection?.hasPointerLeft)
             ? hover
             : undefined
 

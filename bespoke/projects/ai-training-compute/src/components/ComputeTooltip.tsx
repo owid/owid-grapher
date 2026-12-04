@@ -34,6 +34,7 @@ export function ComputeTooltip({
     containerBounds,
     isPinned,
     colorBy,
+    isRangeRevealed,
     rangeTopMultiple,
 }: {
     model: AiModel
@@ -41,6 +42,8 @@ export function ComputeTooltip({
     containerBounds?: { width: number; height: number }
     isPinned: boolean
     colorBy: ColorBy
+    /** Whether a click has drawn the range in full */
+    isRangeRevealed: boolean
     /** The range's upper bound over the y axis's top value, if it runs past the plot on a linear scale */
     rangeTopMultiple?: number
 }) {
@@ -144,7 +147,9 @@ export function ComputeTooltip({
                     />
                     The upper bound is {formatMultiple(rangeTopMultiple)}×
                     larger than the highest value on this chart.
-                    {!isPinned && " Click to reveal the full range."}
+                    {!isPinned &&
+                        !isRangeRevealed &&
+                        " Click to reveal the full range."}
                 </p>
             )}
         </TooltipCard>

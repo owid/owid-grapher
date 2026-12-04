@@ -242,6 +242,10 @@ export function ComputeChart(props: ComputeChartProps) {
                     containerBounds={isPinned ? undefined : { width, height }}
                     isPinned={isPinned}
                     colorBy={colorBy}
+                    isRangeRevealed={activeModels.some(
+                        ({ model, showsFullRange }) =>
+                            model === tooltipTarget.model && showsFullRange
+                    )}
                     rangeTopMultiple={
                         canRevealRanges && showUncertainty && !isLog
                             ? getRangeTopMultiple(
