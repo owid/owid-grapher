@@ -40,6 +40,35 @@ export interface RangeEnd {
     text: string
 }
 
+export interface Rect {
+    x: number
+    y: number
+    width: number
+    height: number
+}
+
+/** The area ranges are clipped to unless drawn in full */
+export function getRangeClipRect(plot: Bounds, yTop: number): Rect {
+    return {
+        x: plot.left - POINT_RADIUS - 2,
+        y: yTop - RANGE_SOLID_OVERHANG,
+        width: plot.width + 2 * POINT_RADIUS + 4,
+        height: plot.bottom - yTop + RANGE_SOLID_OVERHANG + POINT_RADIUS + 2,
+    }
+}
+
+/** A range's upper bound over the y axis's top value, if it runs past the plot's top */
+export function getRangeTopMultiple(
+    model: AiModel,
+    { yScale, plot }: Pick<Scales, "yScale" | "plot">,
+    yAxisMax: number
+): number | undefined {
+    const range = getComputeRange(model)
+    return range && yScale(range[1]) < plot.top
+        ? range[1] / yAxisMax
+        : undefined
+}
+
 /** A range's ends that lie beyond the plot's top or bottom */
 export function getRangeEndsOutsidePlot(
     model: AiModel,
@@ -60,10 +89,7 @@ export function getRangeEndsOutsidePlot(
         }))
 }
 
-/**
- * How each model's dot and range are drawn. An active model, hovered or
- * selected, is drawn in full
- */
+/** How each model's dot and range are drawn */
 export interface ModelMarks {
     getDotProps: (
         model: AiModel,
@@ -72,13 +98,16 @@ export interface ModelMarks {
     getRangeProps: (
         model: AiModel,
         isActive: boolean
-    ) => React.SVGProps<SVGRectElement> | undefined
+    ) => (Rect & { fill: string }) | undefined
     /** The dashed continuation of a range cut off at the top of the plot */
     getRangeOverflow: (
-        model: AiModel
+        model: AiModel,
+        isActive: boolean
     ) =>
         | (React.SVGProps<SVGLineElement> & { strokeOpacity: number })
         | undefined
+    /** The area ranges are clipped to unless drawn in full */
+    rangeClipRect: Rect
     /** The gradients the ranges of these models are filled with */
     listRangeGradients: (
         models: AiModel[],
@@ -129,7 +158,7 @@ export function makeModelMarks({
     const getRangeProps = (
         model: AiModel,
         isActive: boolean
-    ): React.SVGProps<SVGRectElement> | undefined => {
+    ): (Rect & { fill: string }) | undefined => {
         const range = getComputeRange(model)
         if (!range) return undefined
         return {
@@ -142,7 +171,8 @@ export function makeModelMarks({
     }
 
     const getRangeOverflow = (
-        model: AiModel
+        model: AiModel,
+        isActive: boolean
     ):
         | (React.SVGProps<SVGLineElement> & { strokeOpacity: number })
         | undefined => {
@@ -163,7 +193,7 @@ export function makeModelMarks({
             strokeDasharray: RANGE_OVERFLOW_DASHES,
             strokeOpacity: rangeOpacityAt(
                 share,
-                getRangeGradient(model, false)
+                getRangeGradient(model, isActive)
             ),
         }
     }
@@ -182,5 +212,11 @@ export function makeModelMarks({
             (g) => g.id
         )
 
-    return { getDotProps, getRangeProps, getRangeOverflow, listRangeGradients }
+    return {
+        getDotProps,
+        getRangeProps,
+        getRangeOverflow,
+        rangeClipRect: getRangeClipRect(plot, yTop),
+        listRangeGradients,
+    }
 }

@@ -1,6 +1,7 @@
 import { Bounds } from "@ourworldindata/utils"
 
-import { POINT_RADIUS, RANGE_SOLID_OVERHANG } from "../core/constants.js"
+import { POINT_RADIUS } from "../core/constants.js"
+import { getRangeClipRect } from "../core/modelMarks.js"
 import { RANGE_END_OPACITY, RangeGradient } from "../core/uncertainty.js"
 
 /** The clip paths for ranges and dots, and the ranges' gradients */
@@ -17,18 +18,7 @@ export function ComputeChartDefs({
     return (
         <defs>
             <clipPath id="compute-chart-range-clip">
-                <rect
-                    x={plot.left - POINT_RADIUS - 2}
-                    y={yTop - RANGE_SOLID_OVERHANG}
-                    width={plot.width + 2 * POINT_RADIUS + 4}
-                    height={
-                        plot.bottom -
-                        yTop +
-                        RANGE_SOLID_OVERHANG +
-                        POINT_RADIUS +
-                        2
-                    }
-                />
+                <rect {...getRangeClipRect(plot, yTop)} />
             </clipPath>
             <clipPath id="compute-chart-plot-clip">
                 <rect

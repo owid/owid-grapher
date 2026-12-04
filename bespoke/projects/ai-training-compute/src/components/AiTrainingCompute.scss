@@ -179,6 +179,38 @@
     color: $gray-70;
 }
 
+.frame.ai-training-compute
+    .tooltip-container.fixed-bottom
+    > #ai-training-compute-tooltip
+    .content-and-endmatter {
+    max-height: none;
+}
+
+.frame.ai-training-compute .Tooltip .content > .compute-tooltip__range-note {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid $gray-30;
+    position: relative;
+    padding-left: 18px;
+    font-size: 12px;
+    line-height: 15px;
+    color: $gray-80;
+
+    .compute-tooltip__info-icon {
+        position: absolute;
+        top: 10px;
+        left: 0;
+        margin: 0;
+    }
+}
+
+.frame.ai-training-compute .compute-tooltip__info-icon {
+    font-size: 11px;
+    margin-left: 2px;
+    vertical-align: text-top;
+    color: $gray-60;
+}
+
 .frame.ai-training-compute {
     background: $beige;
 

@@ -12,7 +12,7 @@ const HOVER_MUTED_RANGES_OPACITY = 0.5
 /**
  * Each model's uncertainty range, those outside a focused group faded, and
  * the dashed continuation of ranges cut off at the top. The active ranges are
- * drawn in full on top instead
+ * drawn on top instead
  */
 export function UncertaintyRanges({
     focusedModels,
@@ -81,6 +81,6 @@ const ModelRangeOverflow = memo(function ModelRangeOverflow({
     marks,
     isActive,
 }: ModelMarkProps) {
-    const overflow = isActive ? undefined : marks.getRangeOverflow(model)
+    const overflow = isActive ? undefined : marks.getRangeOverflow(model, false)
     return overflow ? <line {...overflow} /> : null
 })

@@ -13,6 +13,8 @@ export interface ModelAtPosition {
 
 export interface ActiveModelState {
     model: AiModel
+    /** Whether its range is drawn past the plot, as against clipped like the others */
+    showsFullRange: boolean
     /** Whether the ends of its range are labeled where they leave the plot */
     showsRangeEnds: boolean
 }
@@ -99,10 +101,15 @@ export function useActiveModel({
     if (selectedModel)
         activeModels.push({
             model: selectedModel,
+            showsFullRange: true,
             showsRangeEnds: !hoveredModel || hoveredModel === selectedModel,
         })
     if (hoveredModel && hoveredModel !== selectedModel)
-        activeModels.push({ model: hoveredModel, showsRangeEnds: false })
+        activeModels.push({
+            model: hoveredModel,
+            showsFullRange: false,
+            showsRangeEnds: false,
+        })
     const tooltipTarget =
         hover && hoveredModel && (isPinned || hoveredModel !== selectedModel)
             ? hover

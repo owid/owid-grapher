@@ -1,3 +1,6 @@
+import { useEffect, useId, useRef, useState } from "react"
+import { useMediaQuery } from "usehooks-ts"
+
 import { Bounds } from "@ourworldindata/utils"
 import {
     GRAY_50,
@@ -13,7 +16,7 @@ import {
     RANGE_WIDTH,
 } from "../core/constants.js"
 import { getGroup } from "../core/colorSchemes.js"
-import { ModelMarks, RangeEnd } from "../core/modelMarks.js"
+import { ModelMarks, RangeEnd, Rect } from "../core/modelMarks.js"
 
 /** Padding of the box behind a range's end label */
 const RANGE_END_LABEL_BOX_PADDING = 2
@@ -22,9 +25,13 @@ const RANGE_END_LABEL_BOX_GAP = 2
 /** Radius of the corners of the box behind a range's end label */
 const RANGE_END_LABEL_BOX_RADIUS = 2
 
+const RANGE_GROWTH_DURATION_MS = 700
+const REDUCED_MOTION_MEDIA_QUERY = "(prefers-reduced-motion: reduce)"
+
 /**
- * The active model on top of the others: its range in full, the labels at the
- * ends of a selected range, and its dot with a ring around it
+ * The active model on top of the others: its range, clipped like the others
+ * or growing to its full length, the labels at the ends of a selected range,
+ * and its dot with a ring around it
  */
 export function ActiveModel({
     model,
@@ -32,36 +39,51 @@ export function ActiveModel({
     colorBy,
     rangeEnds,
     showRange,
+    showFullRange,
     isLeft,
 }: {
     model: AiModel
     marks: ModelMarks
     colorBy: ColorBy
-    /** The ends of its range that are labeled */
+    /** The ends of its range that are labeled once it has grown */
     rangeEnds: RangeEnd[]
     showRange: boolean
+    showFullRange: boolean
     /** Whether the end labels go on the range's left */
     isLeft: boolean
 }) {
     const dotProps = marks.getDotProps(model, true)
     const group = getGroup(colorBy, model)
+    const rangeProps = showRange ? marks.getRangeProps(model, true) : undefined
+    const overflow = showRange ? marks.getRangeOverflow(model, true) : undefined
+    const endLabels = rangeEnds.map((end) => (
+        <RangeEndLabel
+            key={end.key}
+            end={end}
+            color={group?.color ?? GRAY_50}
+            backgroundColor={group?.backgroundColor ?? "#fff"}
+            isLeft={isLeft}
+        />
+    ))
     return (
         <>
-            {showRange && (
-                <rect
-                    {...marks.getRangeProps(model, true)}
-                    pointerEvents="none"
-                />
-            )}
-            {rangeEnds.map((end) => (
-                <RangeEndLabel
-                    key={end.key}
-                    end={end}
-                    color={group?.color ?? GRAY_50}
-                    backgroundColor={group?.backgroundColor ?? "#fff"}
-                    isLeft={isLeft}
-                />
-            ))}
+            {rangeProps &&
+                (showFullRange ? (
+                    <GrowingRange
+                        rangeProps={rangeProps}
+                        startClipRect={marks.rangeClipRect}
+                    >
+                        {endLabels}
+                    </GrowingRange>
+                ) : (
+                    <g pointerEvents="none">
+                        <rect
+                            {...rangeProps}
+                            clipPath="url(#compute-chart-range-clip)"
+                        />
+                        {overflow && <line {...overflow} />}
+                    </g>
+                ))}
             <circle
                 {...dotProps}
                 r={LABELED_POINT_RADIUS}
@@ -74,6 +96,84 @@ export function ActiveModel({
                 fill="none"
                 stroke={GRAY_80}
                 strokeWidth={1.5}
+                pointerEvents="none"
+            />
+        </>
+    )
+}
+
+/**
+ * A range revealed from the clip area outwards, then its end labels. The
+ * grown distance rises exponentially, so the part near the plot grows slowly
+ * enough to see before the rest speeds off the page
+ */
+function GrowingRange({
+    rangeProps,
+    startClipRect,
+    children,
+}: {
+    rangeProps: Rect & { fill: string }
+    startClipRect: Rect
+    /** Drawn once the range has grown */
+    children: React.ReactNode
+}) {
+    const prefersReducedMotion = useMediaQuery(REDUCED_MOTION_MEDIA_QUERY)
+    const [hasFinishedGrowing, setHasFinishedGrowing] = useState(false)
+    const hasGrown = hasFinishedGrowing || prefersReducedMotion
+    const clipRectRef = useRef<SVGRectElement>(null)
+    const clipId = `compute-chart-range-growth-${useId().replace(/[^a-zA-Z0-9]/g, "")}`
+
+    const growthUp = Math.max(0, startClipRect.y - rangeProps.y)
+    const growthDown = Math.max(
+        0,
+        rangeProps.y +
+            rangeProps.height -
+            (startClipRect.y + startClipRect.height)
+    )
+
+    useEffect(() => {
+        const clipRect = clipRectRef.current
+        if (hasGrown || !clipRect) return
+        const grownAt = (distance: number, progress: number): number =>
+            (distance + 1) ** progress - 1
+        let frame = 0
+        const start = performance.now()
+        const step = (now: number): void => {
+            const progress = Math.min(
+                1,
+                (now - start) / RANGE_GROWTH_DURATION_MS
+            )
+            const up = grownAt(growthUp, progress)
+            const down = grownAt(growthDown, progress)
+            clipRect.setAttribute("y", String(startClipRect.y - up))
+            clipRect.setAttribute(
+                "height",
+                String(startClipRect.height + up + down)
+            )
+            if (progress < 1) frame = requestAnimationFrame(step)
+            else setHasFinishedGrowing(true)
+        }
+        frame = requestAnimationFrame(step)
+        return () => cancelAnimationFrame(frame)
+    }, [hasGrown, growthUp, growthDown, startClipRect])
+
+    if (hasGrown)
+        return (
+            <>
+                <rect {...rangeProps} pointerEvents="none" />
+                {children}
+            </>
+        )
+    return (
+        <>
+            <defs>
+                <clipPath id={clipId}>
+                    <rect ref={clipRectRef} {...startClipRect} />
+                </clipPath>
+            </defs>
+            <rect
+                {...rangeProps}
+                clipPath={`url(#${clipId})`}
                 pointerEvents="none"
             />
         </>

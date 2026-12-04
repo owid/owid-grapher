@@ -1,3 +1,6 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faInfoCircle } from "@fortawesome/free-solid-svg-icons"
+
 import { GrapherTooltipAnchor } from "@ourworldindata/types"
 import { TooltipFooterIcon } from "@ourworldindata/grapher/src/tooltip/TooltipProps.js"
 import { TooltipCard } from "@ourworldindata/grapher/src/tooltip/TooltipCard.js"
@@ -18,18 +21,28 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
 })
 
+/** A multiple with one decimal below 10, as a whole number above */
+function formatMultiple(multiple: number): string {
+    return multiple.toLocaleString("en-US", {
+        maximumFractionDigits: multiple < 10 ? 1 : 0,
+    })
+}
+
 export function ComputeTooltip({
     model,
     position,
     containerBounds,
     isPinned,
     colorBy,
+    rangeTopMultiple,
 }: {
     model: AiModel
     position: { x: number; y: number }
     containerBounds?: { width: number; height: number }
     isPinned: boolean
     colorBy: ColorBy
+    /** The range's upper bound over the y axis's top value, if it runs past the plot on a linear scale */
+    rangeTopMultiple?: number
 }) {
     const range = getComputeRange(model)
     const landmark = LANDMARKS[model.model]
@@ -105,9 +118,34 @@ export function ComputeTooltip({
                 <TooltipValue
                     color={GRAY_80}
                     label="90% uncertainty range"
-                    value={`${formatFlopInWords(range[0])} – ${formatFlopInWords(range[1])} FLOP`}
+                    value={
+                        <>
+                            {formatFlopInWords(range[0])} –{" "}
+                            {formatFlopInWords(range[1])} FLOP
+                            {rangeTopMultiple !== undefined && (
+                                <>
+                                    {" "}
+                                    <FontAwesomeIcon
+                                        className="compute-tooltip__info-icon"
+                                        icon={faInfoCircle}
+                                    />
+                                </>
+                            )}
+                        </>
+                    }
                     detail={`Epoch AI rates the estimate “${model.confidence.toLowerCase()}” (±${CONFIDENCE_FACTORS[model.confidence]}×)`}
                 />
+            )}
+            {rangeTopMultiple !== undefined && (
+                <p className="compute-tooltip__range-note">
+                    <FontAwesomeIcon
+                        className="compute-tooltip__info-icon"
+                        icon={faInfoCircle}
+                    />
+                    The upper bound is {formatMultiple(rangeTopMultiple)}×
+                    larger than the highest value on this chart.
+                    {!isPinned && " Click to reveal the full range."}
+                </p>
             )}
         </TooltipCard>
     )

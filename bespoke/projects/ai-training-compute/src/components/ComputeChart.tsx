@@ -2,6 +2,8 @@ import { useMemo } from "react"
 import * as R from "remeda"
 import { useMediaQuery } from "usehooks-ts"
 
+import { isTouchDevice } from "@ourworldindata/utils"
+
 import {
     AiModel,
     ColorBy,
@@ -19,6 +21,7 @@ import {
 } from "../core/thousandfoldArrows.js"
 import {
     getRangeEndsOutsidePlot,
+    getRangeTopMultiple,
     makeModelMarks,
     ModelMarks,
 } from "../core/modelMarks.js"
@@ -106,6 +109,7 @@ export function ComputeChart(props: ComputeChartProps) {
         yTicks,
         yGridValues,
         yearTicks,
+        yAxisMax,
         arrows,
         labels,
         interactiveDots,
@@ -116,9 +120,14 @@ export function ComputeChart(props: ComputeChartProps) {
 
     const interactiveModels = new Set(interactiveDots.map((dot) => dot.model))
     const scales = { xScale, yScale, plot }
-    /** Whether a click keeps the model active: only when its range runs past the plot */
+    /**
+     * Whether a click keeps the model active and draws its range in full:
+     * only on desktop, when its range runs past the plot
+     */
     const isSelectable = (model: AiModel): boolean =>
-        showUncertainty && getRangeEndsOutsidePlot(model, scales).length > 0
+        !isTouchDevice() &&
+        showUncertainty &&
+        getRangeEndsOutsidePlot(model, scales).length > 0
     const {
         svgRef,
         containerRef,
@@ -203,21 +212,24 @@ export function ComputeChart(props: ComputeChartProps) {
                     activeModels={activeModelSet}
                 />
                 <ModelLabels labels={labels} />
-                {activeModels.map(({ model, showsRangeEnds }) => (
-                    <ActiveModel
-                        key={`${model.model}-${model.date.getTime()}`}
-                        model={model}
-                        marks={marks}
-                        colorBy={colorBy}
-                        rangeEnds={
-                            showsRangeEnds
-                                ? getRangeEndsOutsidePlot(model, scales)
-                                : []
-                        }
-                        showRange={showUncertainty}
-                        isLeft={isSmallScreen}
-                    />
-                ))}
+                {activeModels.map(
+                    ({ model, showsFullRange, showsRangeEnds }) => (
+                        <ActiveModel
+                            key={`${model.model}-${model.date.getTime()}`}
+                            model={model}
+                            marks={marks}
+                            colorBy={colorBy}
+                            rangeEnds={
+                                showsRangeEnds
+                                    ? getRangeEndsOutsidePlot(model, scales)
+                                    : []
+                            }
+                            showRange={showUncertainty}
+                            showFullRange={showsFullRange}
+                            isLeft={isSmallScreen}
+                        />
+                    )
+                )}
             </svg>
             {tooltipTarget && (
                 <ComputeTooltip
@@ -226,6 +238,15 @@ export function ComputeChart(props: ComputeChartProps) {
                     containerBounds={isPinned ? undefined : { width, height }}
                     isPinned={isPinned}
                     colorBy={colorBy}
+                    rangeTopMultiple={
+                        showUncertainty && !isLog
+                            ? getRangeTopMultiple(
+                                  tooltipTarget.model,
+                                  scales,
+                                  yAxisMax
+                              )
+                            : undefined
+                    }
                 />
             )}
         </div>
@@ -234,6 +255,8 @@ export function ComputeChart(props: ComputeChartProps) {
 
 interface ComputeChartLayout extends PlotLayout {
     isLog: boolean
+    /** The y axis's top value */
+    yAxisMax: number
     visibleModels: AiModel[]
     arrows: ThousandfoldArrow[]
     labels: ModelLabelPlacement[]
@@ -324,6 +347,7 @@ function layOutComputeChart({
     return {
         ...plotLayout,
         isLog,
+        yAxisMax: yMax,
         visibleModels,
         arrows,
         labels,
