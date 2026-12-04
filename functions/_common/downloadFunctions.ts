@@ -295,12 +295,13 @@ export async function fetchMarkdownForGrapher(
 
     // Grapher ignores the country param when entity selection is disabled, so read
     // it back explicitly; with no country param the chart's own default selection is
-    // what a reader arriving at this URL sees.
+    // what a reader arriving at this URL sees. An empty `country=` clears the
+    // selection, as it does in Grapher.
     const requestedEntities = getEntityNamesParam(
         params.get("country") ?? undefined
     )
     const entityNames = (
-        requestedEntities?.length
+        requestedEntities !== undefined
             ? requestedEntities
             : // Snapshot: assembleDataValues reassigns the selection per entity.
               [...grapherState.selection.selectedEntityNames]

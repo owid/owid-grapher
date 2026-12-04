@@ -108,14 +108,92 @@ describe(constructPageMarkdown, () => {
             ""
         )
 
-        // Headings come from the first entity; the other entity says which years
-        // its values are really from, so a reader never attributes 1950 to it.
+        // Headings are the chart's years; an entity whose values are from other
+        // years says so, so a reader never attributes 1950 to it.
         expect(markdown).toContain("| Entity | 1950 | 2023 |")
         expect(markdown).toContain("| World | 2.5 billion | 8 billion |")
         expect(markdown).toContain(
             "| Oceania | 12 million (1970) | 45 million (2021) |"
         )
         expect(markdown).toContain("A year in brackets")
+    })
+
+    it("keeps both columns when the first entity's start and end are one observation", () => {
+        const grapherState = makeGrapherState()
+        const columns = grapherState.tableForDownload.getColumns(["population"])
+        const point = (formattedValue: string, time: number) => ({
+            columnSlug: "population",
+            formattedValue,
+            time,
+            formattedTime: String(time),
+        })
+        const sparse: GrapherValuesJson = {
+            ...makeValues("Tuvalu", "", ""),
+            startTime: 2000,
+            endTime: 2020,
+            startValues: { y: [point("9.6 thousand", 2010)] },
+            endValues: { y: [point("9.6 thousand", 2010)] },
+        }
+        const complete: GrapherValuesJson = {
+            ...makeValues("World", "", ""),
+            startTime: 2000,
+            endTime: 2020,
+            startValues: { y: [point("6.1 billion", 2000)] },
+            endValues: { y: [point("7.8 billion", 2020)] },
+        }
+
+        const markdown = constructPageMarkdown(
+            grapherState,
+            columns,
+            [sparse, complete],
+            ""
+        )
+
+        // The headings are the chart's bounds, not the first entity's
+        // observation, so World's 2020 value isn't dropped with a merged column.
+        expect(markdown).toContain("| Entity | 2000 | 2020 |")
+        expect(markdown).toContain(
+            "| Tuvalu | 9.6 thousand (2010) | 9.6 thousand (2010) |"
+        )
+        expect(markdown).toContain("| World | 6.1 billion | 7.8 billion |")
+    })
+
+    it("prints relative-mode values as the chart formats them, with their sign and %", () => {
+        const grapherState = makeGrapherState({ stackMode: "relative" })
+        expect(grapherState.isRelativeMode).toBe(true)
+        const columns = grapherState.tableForDownload.getColumns(["population"])
+        const values: GrapherValuesJson = {
+            ...makeValues("World", "", ""),
+            startValues: {
+                y: [
+                    {
+                        columnSlug: "population",
+                        value: 0,
+                        formattedValue: "0%",
+                    },
+                ],
+            },
+            endValues: {
+                y: [
+                    {
+                        columnSlug: "population",
+                        value: 25.3,
+                        formattedValue: "+25.3%",
+                    },
+                ],
+            },
+        }
+
+        const markdown = constructPageMarkdown(
+            grapherState,
+            columns,
+            [values],
+            ""
+        )
+
+        // Formatted with the input column, a 25.3% change would read as 25.3
+        // people.
+        expect(markdown).toContain("| World | 0% | +25.3% |")
     })
 
     it("puts the extension before the query, exactly once", () => {
@@ -293,23 +371,42 @@ describe(constructPageMarkdown, () => {
         expect(markdown).toContain("| World | $10 trillion | $100 trillion |")
     })
 
-    it("uses the datapoint's formatted time for subannual charts", () => {
-        const grapherState = makeGrapherState()
+    it("formats the time headings of subannual charts as dates", () => {
+        const table = new OwidTable(
+            [
+                ["entityName", "entityCode", "entityId", "day", "population"],
+                ["World", "OWID_WRL", 1, 1000, 1],
+                ["World", "OWID_WRL", 1, 1007, 2],
+            ],
+            [
+                { slug: "day", type: ColumnTypeNames.Day },
+                {
+                    slug: "population",
+                    type: ColumnTypeNames.Numeric,
+                    sourceName: "Test source",
+                },
+            ]
+        )
+        const grapherState = new GrapherState({
+            table,
+            ySlugs: "population",
+            title: "Population",
+        })
         const columns = grapherState.tableForDownload.getColumns(["population"])
 
         // On a daily chart Time is a day offset from the epoch, so joining the raw
-        // numbers produced headings like "18262" instead of a date.
+        // numbers produced headings like "1000" instead of a date.
         const values: GrapherValuesJson = {
             entityName: "World",
-            startTime: 18262,
-            endTime: 19000,
+            startTime: 1000,
+            endTime: 1007,
             columns: { population: { name: "Population", unit: "people" } },
             startValues: {
                 y: [
                     {
                         columnSlug: "population",
                         formattedValue: "1",
-                        formattedTime: "Jan 1, 2020",
+                        formattedTime: "Oct 17, 2022",
                     },
                 ],
             },
@@ -318,7 +415,7 @@ describe(constructPageMarkdown, () => {
                     {
                         columnSlug: "population",
                         formattedValue: "2",
-                        formattedTime: "Jan 8, 2022",
+                        formattedTime: "Oct 24, 2022",
                     },
                 ],
             },
@@ -332,8 +429,8 @@ describe(constructPageMarkdown, () => {
             ""
         )
 
-        expect(markdown).toContain("| Entity | Jan 1, 2020 | Jan 8, 2022 |")
-        expect(markdown).not.toContain("18262")
+        expect(markdown).toContain("| Entity | Oct 17, 2022 | Oct 24, 2022 |")
+        expect(markdown).not.toContain("| 1000 |")
     })
 
     it("omits the values section rather than emitting an empty table", () => {
@@ -381,6 +478,12 @@ describe(formatValueForQuoting, () => {
         },
     })
     const percent = columnWith({ type: ColumnTypeNames.Percentage })
+    const percentShortUnit = columnWith({ shortUnit: "%" })
+    const dollarShortUnit = columnWith({
+        shortUnit: "$",
+        display: { numDecimalPlaces: 0 },
+    })
+    const tonnesShortUnit = columnWith({ shortUnit: "t" })
 
     it.each([
         // A chart configured with no decimals still yields three significant figures.
@@ -409,6 +512,11 @@ describe(formatValueForQuoting, () => {
         ["sig figs capped at two decimals", threeSigFigs, 0.004, "0.004"],
         // The column's own formatter still adds its symbol.
         ["percent", percent, 45.678, "45.68%"],
+        // Indicators are numeric columns with a short unit; one short enough to
+        // be part of the number stays on it, a longer one is left to the label.
+        ["percent short unit", percentShortUnit, 45.2, "45.2%"],
+        ["dollar short unit", dollarShortUnit, 15234.4, "$15,234"],
+        ["other short unit", tonnesShortUnit, 7.1483, "7.15"],
     ])("%s: %s", (_name, column, value, expected) => {
         expect(formatValueForQuoting(column, value)).toBe(expected)
     })
@@ -621,6 +729,35 @@ describe("the data-access lines", () => {
         )
         expect(markdown.indexOf(template)).toBeLessThan(
             markdown.indexOf("## Values shown in this view")
+        )
+    })
+
+    it("keep a multi-dimensional view's choices, which pick the data", () => {
+        const grapherState = makeEmissionsChart()
+        const markdown = constructPageMarkdown(
+            grapherState,
+            grapherState.inputTable.getColumns(["1356786"]),
+            valuesFor(grapherState),
+            "?sex=girls&country=~GBR~IND"
+        )
+
+        const base =
+            "https://ourworldindata.org/grapher/prod-cons-co2-per-capita"
+        // Without sex=girls these fetch the default view's data.
+        expect(markdown).toContain(
+            `- Chosen entities and years: ${base}.csv?sex=girls&v=1&csvType=filtered&useColumnShortNames=false&country=~USA~FRA&time=1990..2023`
+        )
+        expect(markdown).toContain(
+            `- Every entity and year: ${base}.csv?sex=girls&v=1&csvType=full&useColumnShortNames=false`
+        )
+        expect(markdown).toContain(
+            `- Full data, every entity and year: ${base}.zip?sex=girls&v=1&csvType=full`
+        )
+        expect(markdown).toContain(
+            `- Metadata URL (JSON format): ${base}.metadata.json?sex=girls&v=1`
+        )
+        expect(markdown).not.toContain(
+            "csvType=full&useColumnShortNames=false&country"
         )
     })
 })

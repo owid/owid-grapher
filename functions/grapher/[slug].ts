@@ -146,7 +146,8 @@ router
                     // If the markdown can't be built, the page itself is still
                     // fine to serve; only a missing chart (404) should fall
                     // through to the redirect handling.
-                    if (!(e instanceof StatusError) || e.status === 404) throw e
+                    if (e instanceof StatusError && e.status === 404) throw e
+                    console.error("Falling back to the HTML page", e)
                 }
             }
             return withVaryAccept(
@@ -173,8 +174,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 function withVaryAccept(response: Response): Response {
     const copy = new Response(response.body, response)
     const vary = copy.headers.get("vary")
+    // Compare whole field names: "Accept-Encoding" is not "Accept".
+    const varyFields = (vary ?? "")
+        .split(",")
+        .map((field) => field.trim().toLowerCase())
     if (!vary) copy.headers.set("vary", "Accept")
-    else if (!/\bAccept\b/i.test(vary))
+    else if (!varyFields.includes("accept") && !varyFields.includes("*"))
         copy.headers.set("vary", `${vary}, Accept`)
     return copy
 }

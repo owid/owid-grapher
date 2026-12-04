@@ -2,16 +2,17 @@ import * as _ from "lodash-es"
 import {
     OwidColumnDef,
     SERVER_SIDE_DOWNLOAD_HELP_TEXT,
+    checkIsVeryShortUnit,
     makeDownloadCodeExamples,
     stripDetailOnDemandLinks,
 } from "@ourworldindata/utils"
 import type { CoreColumn } from "@ourworldindata/core-table"
 import {
+    GRAPHER_QUERY_PARAM_KEYS,
     OwidVariableRoundingMode,
     type GrapherValuesJson,
     type GrapherValuesJsonDataPoint,
     type GrapherValuesJsonDataPoints,
-    type Time,
 } from "@ourworldindata/types"
 import {
     GrapherState,
@@ -50,8 +51,9 @@ const MIN_SIGNIFICANT_FIGURES = 3
  * axis, because the shape of the chart carries the rest. Quoted on its own, "7" is
  * off by 2% and "<1" is not a number at all. So every value keeps at least three
  * significant figures, never fewer decimals than the chart shows, and is written out
- * in full ("8,091,734,930", not "8.09 billion") with no "<" shorthand. The column's
- * own formatter still runs, so percent and currency columns keep their symbols.
+ * in full ("8,091,734,930", not "8.09 billion") with no "<" shorthand. A unit
+ * short enough to be part of the number (%, $, £) stays on it, as on the chart;
+ * longer ones are left to the label above the table.
  */
 export function formatValueForQuoting(
     column: CoreColumn,
@@ -71,7 +73,11 @@ export function formatValueForQuoting(
     const chartDecimals = column.roundsToFixedDecimals
         ? column.numDecimalPlaces
         : 0
+    const { shortUnit } = column
     return column.formatValue(value, {
+        ...(shortUnit && checkIsVeryShortUnit(shortUnit)
+            ? { unit: shortUnit }
+            : {}),
         // Fixed decimals with no abbreviation is the one combination for which
         // formatValue never substitutes a "<0.01"-style bound for the value.
         roundingMode: OwidVariableRoundingMode.decimalPlaces,
@@ -138,39 +144,43 @@ function* getValuesSection(
     yield "Values at the years the chart starts and ends on. A year in brackets means that entity's data begins or ends there instead, and the value is from that year."
 
     for (const slug of columnSlugs) {
-        // The values JSON describes the column the chart transformed (its unit is
-        // a percentage in relative mode); the input column carries the chart's
-        // names for it and the display settings the values are formatted from.
+        // The input column carries the chart's names for the indicator and the
+        // display settings its values are formatted from. In relative mode the
+        // values are the transformed column's percentages instead, which only
+        // that column's own formatting (its "%" and "+" sign) identifies as such.
         const column = grapherState.inputTable.get(slug)
+        const formatsOwnValues =
+            !column.isMissing && !grapherState.isRelativeMode
         const unit = columns[slug].unit
         yield ""
         yield column.isMissing
             ? `**${columns[slug].name}**${unit ? `, in ${unit}` : ""}.`
             : getIndicatorLabel(column, unit)
 
-        // Times are formatted by the point that carries them: on a daily or
+        // The headings are the chart's own bounds, which every entity shares;
+        // an entity whose value comes from another time says so in its cell. The
+        // values JSON leaves out a start time equal to the end time, so the two
+        // never repeat. Times are formatted by the column: on a daily or
         // quarterly chart the raw Time is a day offset from the epoch, which would
         // print as "18262" rather than a date.
-        const bounds = (
+        const headings = (
             [
-                ["start", first.startTime, first.startValues],
-                ["end", first.endTime, first.endValues],
+                ["start", first.startTime],
+                ["end", first.endTime],
             ] as const
+        ).flatMap(([bound, time]) =>
+            time === undefined
+                ? []
+                : [
+                      {
+                          bound,
+                          time,
+                          heading: column.isMissing
+                              ? String(time)
+                              : column.formatTime(time),
+                      },
+                  ]
         )
-            .filter(([, time, points]) => time !== undefined && points)
-            .map(([bound, time, points]) => {
-                const point = findPoint(points, slug)
-                return {
-                    bound,
-                    // The year the heading names, which is the year of the first
-                    // entity's own value where it has one.
-                    time: point?.time ?? (time as Time),
-                    heading: point?.formattedTime ?? String(time),
-                }
-            })
-        // A chart whose start and end resolve to the same time would otherwise
-        // print the same column twice under two identical headings.
-        const headings = _.uniqBy(bounds, (bound) => bound.time)
         if (headings.length === 0) continue
 
         yield ""
@@ -188,16 +198,17 @@ function* getValuesSection(
                 )
                     return ""
                 const formattedValue =
-                    point.value !== undefined && !column.isMissing
+                    point.value !== undefined && formatsOwnValues
                         ? formatValueForQuoting(column, point.value)
                         : (point.formattedValue ?? "")
                 // An entity whose series starts later or ends earlier than the
                 // chart reports its own first or last value. Without the year it
                 // came from, the heading's year gets attributed to it (Oceania's
-                // 1870 value under "1770"). The point's own time is the one to
-                // compare: the batch values path reports the chart's resolved
-                // bounds as every entity's start and end time, so only the point
-                // says which year the value is really from.
+                // 1870 value under "1770"), and so does a value a map or bar
+                // chart carries forward within its tolerance. The point's own
+                // time is the one to compare: the batch values path reports the
+                // chart's resolved bounds as every entity's start and end time,
+                // so only the point says which year the value is really from.
                 const ownTime =
                     point.time ??
                     (bound === "start" ? values.startTime : values.endTime)
@@ -285,16 +296,24 @@ function* getAllEntityValuesSection(
     }
 }
 
-/**
- * The page's Download section, kept rather than compressed: the Data API URLs and
- * the code examples exist so that machines find the data, and an agent reading
- * the page benefits from them as much as a person does. What the page lacks is
- * the query grammar. An agent that guessed `country=Zimbabwe` got an empty file
- * and fell back to downloading everything; the codes and the meaning of
- * `csvType` are the part worth spelling out.
- */
 const FULL_CSV_PARAMS = "v=1&csvType=full&useColumnShortNames=false"
 const FILTERED_CSV_PARAMS = "v=1&csvType=filtered&useColumnShortNames=false"
+
+/**
+ * The view's query params that Grapher doesn't own, ending in "&" when there are
+ * any: on a multi-dimensional page, the choices (`sex=girls`) that pick which chart
+ * the URL is. Links that otherwise drop the view's query still need them, or they
+ * fetch the default view's data; the page's own download links keep them too.
+ */
+function getViewChoiceParams(search: string): string {
+    const grapherKeys: readonly string[] = GRAPHER_QUERY_PARAM_KEYS
+    const params = new URLSearchParams(
+        Array.from(new URLSearchParams(search)).filter(
+            ([key]) => !grapherKeys.includes(key)
+        )
+    )
+    return params.size > 0 ? `${params.toString()}&` : ""
+}
 
 /**
  * The few lines an agent needs to fetch any slice of the data, placed above the
@@ -303,15 +322,18 @@ const FILTERED_CSV_PARAMS = "v=1&csvType=filtered&useColumnShortNames=false"
  *
  * The template is built from the query-free base URL, not the view's own query:
  * appending `country=` to a view that already has one would print a URL with two.
+ * Only a multi-dimensional view's choices are carried over, since they pick the data.
  */
 function* getDataAccessSection(
-    baseUrl: string
+    baseUrl: string,
+    search: string
 ): Generator<string, void, undefined> {
+    const choices = getViewChoiceParams(search)
     yield ""
     yield "Get the data as CSV (more options under Download below):"
     yield ""
-    yield `- Chosen entities and years: ${baseUrl}.csv?${FILTERED_CSV_PARAMS}&country=~USA~FRA&time=1990..2023 — \`country=\` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and \`time=\` a year or a range. Both apply only with \`csvType=filtered\`.`
-    yield `- Every entity and year: ${baseUrl}.csv?${FULL_CSV_PARAMS}`
+    yield `- Chosen entities and years: ${baseUrl}.csv?${choices}${FILTERED_CSV_PARAMS}&country=~USA~FRA&time=1990..2023 — \`country=\` takes tilde-separated ISO 3166-1 alpha-3 codes (OWID_WRL for World) and \`time=\` a year or a range. Both apply only with \`csvType=filtered\`.`
+    yield `- Every entity and year: ${baseUrl}.csv?${choices}${FULL_CSV_PARAMS}`
 }
 
 /**
@@ -333,6 +355,14 @@ function* getNonRedistributableNotice(
     }
 }
 
+/**
+ * The page's Download section, kept rather than compressed: the Data API URLs and
+ * the code examples exist so that machines find the data, and an agent reading
+ * the page benefits from them as much as a person does. What the page lacks is
+ * the query grammar. An agent that guessed `country=Zimbabwe` got an empty file
+ * and fell back to downloading everything; the codes and the meaning of
+ * `csvType` are the part worth spelling out.
+ */
 function* getDownloadSection(
     grapherState: GrapherState,
     baseUrl: string,
@@ -340,16 +370,17 @@ function* getDownloadSection(
 ): Generator<string, void, undefined> {
     const withDefaults = (params: string): string =>
         `${search ? `${search}&` : "?"}${params}`
-    const fullCsvUrl = `${baseUrl}.csv?${FULL_CSV_PARAMS}`
+    const choices = getViewChoiceParams(search)
+    const fullCsvUrl = `${baseUrl}.csv?${choices}${FULL_CSV_PARAMS}`
     const displayedCsvUrl = `${baseUrl}.csv${withDefaults(FILTERED_CSV_PARAMS)}`
-    const metadataUrl = `${baseUrl}.metadata.json?v=1&csvType=full&useColumnShortNames=false`
+    const metadataUrl = `${baseUrl}.metadata.json?${choices}v=1&csvType=full&useColumnShortNames=false`
 
     yield ""
     yield "## Download"
     yield ""
     yield SERVER_SIDE_DOWNLOAD_HELP_TEXT
     yield ""
-    yield `- Full data, every entity and year: ${baseUrl}.zip?v=1&csvType=full&useColumnShortNames=false`
+    yield `- Full data, every entity and year: ${baseUrl}.zip?${choices}v=1&csvType=full&useColumnShortNames=false`
     yield `- Displayed data, the entities and years shown in this view: ${baseUrl}.zip${withDefaults("v=1&csvType=filtered&useColumnShortNames=false")}`
     yield ""
     yield "#### Data API"
@@ -357,7 +388,7 @@ function* getDownloadSection(
     yield `- Data URL (CSV format), full data: ${fullCsvUrl}`
     yield `- Data URL (CSV format), displayed data: ${displayedCsvUrl}`
     yield `- Metadata URL (JSON format): ${metadataUrl}`
-    yield `- Latest value for one entity (JSON): ${baseUrl}.values.json?country=~USA`
+    yield `- Latest value for one entity (JSON): ${baseUrl}.values.json?${choices}country=~USA`
     yield `- Chart image: ${baseUrl}.png${search}`
     yield `- Interactive chart: ${baseUrl}${search}`
 
@@ -480,7 +511,7 @@ export function constructPageMarkdown(
     }
 
     if (isRedistributable) {
-        lines.push(...getDataAccessSection(baseUrl))
+        lines.push(...getDataAccessSection(baseUrl, search))
         lines.push(...getValuesSection(grapherState, valuesByEntity))
         lines.push(...getAllEntityValuesSection(grapherState))
         lines.push(...getDownloadSection(grapherState, baseUrl, search))
