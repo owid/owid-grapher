@@ -11,10 +11,17 @@ import {
 } from "../core/constants.js"
 import { COLOR_SCHEMES, REPORTED_BY_DEVELOPER } from "../core/colorSchemes.js"
 import { getYAxis } from "../core/yAxis.js"
-import { getAxisTitleBox, layOutPlot } from "../core/plotLayout.js"
-import { layoutModelLabels } from "../core/modelLabels.js"
-import { layoutThousandfoldArrows } from "../core/thousandfoldArrows.js"
-import { getRangeEndsOutsidePlot, makeModelMarks } from "../core/modelMarks.js"
+import { getAxisTitleBox, layOutPlot, PlotLayout } from "../core/plotLayout.js"
+import { layoutModelLabels, ModelLabelPlacement } from "../core/modelLabels.js"
+import {
+    layoutThousandfoldArrows,
+    ThousandfoldArrow,
+} from "../core/thousandfoldArrows.js"
+import {
+    getRangeEndsOutsidePlot,
+    makeModelMarks,
+    ModelMarks,
+} from "../core/modelMarks.js"
 import { findModelAt, ModelPosition } from "../core/findModelAt.js"
 import { useActiveModel } from "../core/useActiveModel.js"
 import { hasRangeAbove } from "../core/uncertainty.js"
@@ -225,6 +232,17 @@ export function ComputeChart(props: ComputeChartProps) {
     )
 }
 
+interface ComputeChartLayout extends PlotLayout {
+    isLog: boolean
+    visibleModels: AiModel[]
+    arrows: ThousandfoldArrow[]
+    labels: ModelLabelPlacement[]
+    interactiveDots: ModelPosition[]
+    focusedModels: AiModel[]
+    unfocusedModels: AiModel[]
+    marks: ModelMarks
+}
+
 /** Everything about the chart that doesn't change as the pointer moves */
 function layOutComputeChart({
     width,
@@ -237,7 +255,7 @@ function layOutComputeChart({
     showUncertainty,
     labeledModels,
     focusedGroup,
-}: ComputeChartProps) {
+}: ComputeChartProps): ComputeChartLayout {
     const isNarrow = width < NARROW_BREAKPOINT
     const isLog = yScaleType === "log"
     const [domainStart, domainEnd] = xDomain
@@ -270,7 +288,6 @@ function layOutComputeChart({
         ? layoutThousandfoldArrows({ ticks: yTicks, yScale })
         : []
 
-    /** The dots in focus and in the plot, which can be hovered */
     const interactiveDots: ModelPosition[] = visibleModels
         .filter(isInFocus)
         .map((model) => ({
