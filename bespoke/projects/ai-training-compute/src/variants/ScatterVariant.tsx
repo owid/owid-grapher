@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import cx from "clsx"
 import * as R from "remeda"
 import { QueryClientProvider } from "@tanstack/react-query"
@@ -44,6 +44,9 @@ import {
     getYearExtent,
 } from "../core/timeDomain.js"
 import type { AiTrainingComputeConfig } from "../index.js"
+
+/** The buttons that focus a color group, which toggle it themselves */
+const FOCUS_TOGGLE_SELECTOR = ".compute-legend__item, .color-key-phrase--button"
 
 /** Least space between the axis title and the scale switch on its line */
 const Y_SCALE_SWITCH_MIN_GAP = 16
@@ -100,6 +103,25 @@ function CaptionedScatterVariant({
     // A focused legend group belongs to one color
     const [focus, setFocus] = useState<{ colorBy: ColorBy; group: string }>()
     const focusedGroup = focus?.colorBy === colorBy ? focus.group : undefined
+
+    // A click anywhere else on the page clears the focus
+    useEffect(() => {
+        if (!focus) return
+        const onDocumentClick = (event: MouseEvent): void => {
+            // The target is retargeted to the Shadow DOM host by the time the
+            // event reaches the document, so look along its path instead
+            const isOnToggle = event
+                .composedPath()
+                .some(
+                    (node) =>
+                        node instanceof Element &&
+                        node.matches(FOCUS_TOGGLE_SELECTOR)
+                )
+            if (!isOnToggle) setFocus(undefined)
+        }
+        document.addEventListener("click", onDocumentClick)
+        return () => document.removeEventListener("click", onDocumentClick)
+    }, [focus])
 
     const labeledModels = useMemo(() => {
         const names =
