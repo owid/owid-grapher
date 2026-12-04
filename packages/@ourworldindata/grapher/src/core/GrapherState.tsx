@@ -214,6 +214,7 @@ import {
     GRAPHER_FRAME_PADDING_HORIZONTAL,
     GRAPHER_FRAME_PADDING_VERTICAL,
     DEFAULT_GRAPHER_BOUNDS,
+    ActionMenu,
     GrapherModal,
     GRAPHER_PROD_URL,
     DEFAULT_GRAPHER_WIDTH,
@@ -594,7 +595,7 @@ export class GrapherState
     isEntitySelectorModalOrDrawerOpen = false
     activeModal?: GrapherModal
     activeDownloadModalTab: DownloadModalTabName = DownloadModalTabName.Vis
-    isShareMenuActive = false
+    activeActionMenu?: ActionMenu
     isCommandPaletteOpen = false
 
     isTimelineAnimationPlaying = false
@@ -778,7 +779,7 @@ export class GrapherState
             shouldIncludeDetailsInStaticExport: observable,
             _externalBounds: observable,
             slideShow: observable,
-            isShareMenuActive: observable,
+            activeActionMenu: observable.ref,
             isCommandPaletteOpen: observable,
             hideTitle: observable,
             hideSubtitle: observable,
@@ -3738,7 +3739,7 @@ export class GrapherState
         }
 
         // Dismiss the share menu
-        this.isShareMenuActive = false
+        this.activeActionMenu = undefined
 
         this._isInFullScreenMode = newValue
     }

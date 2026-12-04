@@ -21,13 +21,14 @@ import { Bounds, Tippy } from "@ourworldindata/utils"
 import classNames from "clsx"
 import {
     DEFAULT_GRAPHER_BOUNDS,
+    ActionMenu,
     GrapherModal,
 } from "../core/GrapherConstants.js"
 import { DownloadModalTabName } from "../modal/DownloadModal.js"
 
 export interface ActionButtonsManager extends ShareMenuManager {
     isAdmin?: boolean
-    isShareMenuActive?: boolean
+    activeActionMenu?: ActionMenu
     hideShareButton?: boolean
     hideDonateButton?: boolean
     hideExploreTheDataButton?: boolean
@@ -218,7 +219,11 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
             void shareUsingShareApi(this.manager)
             return
         }
-        this.manager.isShareMenuActive = !this.manager.isShareMenuActive
+        if (this.manager.activeActionMenu === ActionMenu.Share) {
+            this.manager.activeActionMenu = undefined
+            return
+        }
+        this.manager.activeActionMenu = ActionMenu.Share
     }
 
     @action.bound toggleFullScreenMode(): void {
@@ -293,7 +298,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
 
     override render(): React.ReactElement {
         const { manager } = this
-        const { isShareMenuActive } = manager
+        const isShareMenuOpen = manager.activeActionMenu === ActionMenu.Share
 
         return (
             <div
@@ -326,9 +331,9 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                     this.toggleShareMenu()
                                     e.stopPropagation()
                                 })}
-                                isActive={this.manager.isShareMenuActive}
+                                isActive={isShareMenuOpen}
                             />
-                            {isShareMenuActive && this.renderShareMenu()}
+                            {isShareMenuOpen && this.renderShareMenu()}
                         </li>
                     )}
                     {this.hasFullScreenButton && (
