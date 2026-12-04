@@ -8,13 +8,14 @@ import {
 } from "@ourworldindata/types"
 import {
     checkIsLatestFeedGdoc,
-    getUniqueNamesFromTagHierarchies,
     spansToUnformattedPlainText,
+    TagGraph,
 } from "@ourworldindata/utils"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import { deriveLatestType } from "../../site/latest/latestUtils.js"
 import * as db from "../../db/db.js"
 import { gdocFromJSON } from "../../db/model/Gdoc/GdocFactory.js"
+import { loadTagGraph } from "../../db/model/TagGraph.js"
 import { GdocPost } from "../../db/model/Gdoc/GdocPost.js"
 import { GdocDataInsight } from "../../db/model/Gdoc/GdocDataInsight.js"
 import { GdocAnnouncement } from "../../db/model/Gdoc/GdocAnnouncement.js"
@@ -55,9 +56,7 @@ function getFirstTextBlockPlainText(gdoc: LatestFeedGdocInstance): string {
 
 function buildNotificationItem(
     gdoc: LatestFeedGdocInstance,
-    topicHierarchiesByChildName: Awaited<
-        ReturnType<typeof db.getTopicHierarchiesByChildName>
-    >,
+    tagGraph: TagGraph,
     cloudflareImagesByFilename: Awaited<
         ReturnType<typeof db.getCloudflareImagesByFilename>
     >
@@ -65,10 +64,7 @@ function buildNotificationItem(
     const originalTagNames = gdoc.tags?.map((tag) => tag.name) ?? []
     const originalTagNamesPlusParents = R.unique([
         ...originalTagNames,
-        ...getUniqueNamesFromTagHierarchies(
-            originalTagNames,
-            topicHierarchiesByChildName
-        ),
+        ...tagGraph.expandToSearchableTagNames(originalTagNames),
     ])
     // Announcement gdocs split into latest types via their kicker.
     const latestType = deriveLatestType(gdoc)
@@ -144,8 +140,7 @@ export async function buildNotificationItems(
     )
     if (recentGdocs.length === 0) return []
 
-    const topicHierarchiesByChildName =
-        await db.getTopicHierarchiesByChildName(knex)
+    const tagGraph = await loadTagGraph(knex)
     const cloudflareImagesByFilename =
         await db.getCloudflareImagesByFilename(knex)
 
@@ -162,11 +157,7 @@ export async function buildNotificationItems(
 
     return recentGdocs
         .map((gdoc) =>
-            buildNotificationItem(
-                gdoc,
-                topicHierarchiesByChildName,
-                cloudflareImagesByFilename
-            )
+            buildNotificationItem(gdoc, tagGraph, cloudflareImagesByFilename)
         )
         .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
 }

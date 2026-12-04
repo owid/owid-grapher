@@ -28,10 +28,12 @@ import {
     merge,
     MultiDimDataPageConfig,
     multiDimDimensionsToViewQueryStr,
+    TagGraph,
 } from "@ourworldindata/utils"
 import { GrapherState } from "@ourworldindata/grapher"
 import * as db from "../db/db.js"
 import { getImagesByFilenames } from "../db/model/Image.js"
+import { loadTagGraph } from "../db/model/TagGraph.js"
 import { getRelatedResearchAndWritingForVariables } from "../db/model/Post.js"
 import { renderToHtmlPage } from "./siteRenderers.js"
 import { MultiDimDataPage } from "../site/multiDim/MultiDimDataPage.js"
@@ -209,7 +211,7 @@ export async function renderMultiDimDataPageFromConfig({
     slug,
     config,
     imageMetadataDictionary,
-    tagHierarchiesByChildName,
+    tagGraph,
     isPreviewing = false,
     archiveContext,
 }: {
@@ -217,7 +219,7 @@ export async function renderMultiDimDataPageFromConfig({
     slug: string | null
     config: MultiDimDataPageConfigEnriched
     imageMetadataDictionary?: Record<string, ImageMetadata>
-    tagHierarchiesByChildName?: db.TagHierarchiesByChildName
+    tagGraph?: TagGraph
     isPreviewing?: boolean
     archiveContext?: ArchiveContext
 }) {
@@ -255,11 +257,9 @@ export async function renderMultiDimDataPageFromConfig({
     // PRIMARY TOPIC
     const primaryTopic = await getPrimaryTopic(knex, config.topicTags)
 
-    const topicArea = db.getTopicAreaNameForTagNames(
-        config.topicTags ?? [],
-        tagHierarchiesByChildName ??
-            (await db.getTagHierarchiesByChildName(knex))
-    )
+    const topicArea = (
+        tagGraph ?? (await loadTagGraph(knex))
+    ).getTopicAreaNameForTagNames(config.topicTags ?? [])
 
     let relatedResearchCandidates: DataPageRelatedResearch[] = []
     let imageMetadata: Record<string, ImageMetadata> = {}
@@ -376,14 +376,14 @@ export const bakeMultiDimDataPage = async (
     config: MultiDimDataPageConfigEnriched,
     imageMetadata: Record<string, ImageMetadata>,
     archivedVersion?: ArchiveContext,
-    tagHierarchiesByChildName?: db.TagHierarchiesByChildName
+    tagGraph?: TagGraph
 ) => {
     const renderedHtml = await renderMultiDimDataPageFromConfig({
         knex,
         slug,
         config,
         imageMetadataDictionary: imageMetadata,
-        tagHierarchiesByChildName,
+        tagGraph,
         archiveContext: archivedVersion,
     })
     const outPath = path.join(bakedSiteDir, `grapher/${slug}.html`)
@@ -429,8 +429,7 @@ export const bakeAllMultiDimDataPages = async (
             return { multiDimsBySlug, archivedVersions }
         }
     )
-    const tagHierarchiesByChildName =
-        await db.getTagHierarchiesByChildName(knex)
+    const tagGraph = await loadTagGraph(knex)
 
     const multiDimsToBake = multiDimsBySlug
         .entries()
@@ -477,7 +476,7 @@ export const bakeAllMultiDimDataPages = async (
                     row.config,
                     imageMetadata,
                     archivedVersions[row.id],
-                    tagHierarchiesByChildName
+                    tagGraph
                 )
                 progressBar.tick({ name: slug })
             },
@@ -501,12 +500,12 @@ export const bakeSingleMultiDimDataPageForArchival = async (
     knex: db.KnexReadonlyTransaction,
     {
         imageMetadataDictionary,
-        tagHierarchiesByChildName,
+        tagGraph,
         archiveInfo,
         manifest,
     }: {
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
-        tagHierarchiesByChildName?: db.TagHierarchiesByChildName
+        tagGraph?: TagGraph
         archiveInfo: ArchiveMetaInformation
         manifest: MultiDimArchivalManifest
     }
@@ -519,7 +518,7 @@ export const bakeSingleMultiDimDataPageForArchival = async (
             slug,
             config,
             imageMetadataDictionary,
-            tagHierarchiesByChildName,
+            tagGraph,
             isPreviewing: false,
             archiveContext: archiveInfo,
         })

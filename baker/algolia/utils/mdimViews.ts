@@ -1,7 +1,6 @@
 import * as _ from "lodash-es"
 import {
     DbEnrichedMultiDimDataPage,
-    getUniqueNamesFromTagHierarchies,
     merge,
     dimensionsToViewId,
     MultiDimDataPageConfig,
@@ -205,7 +204,7 @@ async function getRecords(
 
 async function getMultiDimDataPagesWithInheritedTags(
     trx: db.KnexReadonlyTransaction,
-    topicHierarchies: IndexingContext["topicHierarchies"]
+    expandToSearchableTagNames: IndexingContext["expandToSearchableTagNames"]
 ) {
     const multiDims = await getAllPublishedMultiDimDataPages(trx)
 
@@ -229,10 +228,7 @@ async function getMultiDimDataPagesWithInheritedTags(
             )
         }
 
-        const topicTags = getUniqueNamesFromTagHierarchies(
-            tags,
-            topicHierarchies
-        )
+        const topicTags = expandToSearchableTagNames(tags)
 
         result.push({ multiDim: multiDimWithSlug, tags: topicTags })
     }
@@ -256,7 +252,7 @@ export async function getMultiDimViewRecords(
     const multiDimsWithTags = (
         await getMultiDimDataPagesWithInheritedTags(
             trx,
-            context.topicHierarchies
+            context.expandToSearchableTagNames
         )
     ).filter((m) => id === undefined || m.multiDim.id === id)
 

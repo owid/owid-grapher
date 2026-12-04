@@ -17,6 +17,11 @@ import { Request } from "../authentication.js"
 import { HandlerResponse } from "../FunctionalRouter.js"
 import * as R from "remeda"
 import { getGdocIndexItemsByTagId } from "../../db/model/Gdoc/GdocFactory.js"
+import {
+    getMinimalTagsWithMetadata,
+    loadTagGraph,
+    TOPIC_PAGE_GDOC_TYPES,
+} from "../../db/model/TagGraph.js"
 
 export async function getTagById(
     req: Request,
@@ -144,28 +149,12 @@ export async function getTagById(
     tag.gdocs = await getGdocIndexItemsByTagId(trx, tagId, uncategorized)
 
     // Subcategories (children in tag_graph)
-    const children = await db.knexRaw<{ id: number; name: string }>(
-        trx,
-        `-- sql
-        SELECT t.id, t.name FROM tags t
-        JOIN tag_graph tg ON tg.childId = t.id
-        WHERE tg.parentId = ?
-    `,
-        [tag.id]
-    )
-    const tagGraphRolesById = new Map(
-        (await db.getMinimalTagsWithMetadata(trx)).map((tag) => [
-            tag.id,
-            tag.tagGraphRole,
-        ])
-    )
-    tag.children = children.map((child) => {
-        const tagGraphRole = tagGraphRolesById.get(child.id)
-        if (!tagGraphRole) {
-            throw new Error(`Tag graph role not found for tag ${child.id}`)
-        }
-        return { ...child, tagGraphRole }
-    })
+    const tagGraph = await loadTagGraph(trx)
+    tag.children = tagGraph.getChildren(tag.id).map((child) => ({
+        id: child.id,
+        name: child.name,
+        tagGraphRole: tagGraph.getRole(child.id),
+    }))
 
     return { tag }
 }
@@ -178,8 +167,8 @@ async function assertNotTopicArea(
     tagId: number,
     action: string
 ): Promise<void> {
-    const { areaTagIds } = await db.getTopicAreaTagIds(trx)
-    if (areaTagIds.has(tagId))
+    const tagGraph = await loadTagGraph(trx)
+    if (tagGraph.getRole(tagId) === "area")
         throw new JsonError(
             `This tag is a top-level topic area and can't be ${action} here. ${TOPIC_AREA_CHANGE_MESSAGE}`,
             400
@@ -213,19 +202,14 @@ export async function updateTag(
     )
     let tagUpdateWarning: string | undefined
     if (tag.slug) {
-        // See if there's a published gdoc with a matching slug.
-        // We're not enforcing that the gdoc be a topic page, as there are cases like /human-development-index,
-        // where the page for the topic is just an article.
         const gdoc = await db.knexRaw<Pick<DbRawPostGdoc, "slug">>(
             trx,
             `-- sql
                 SELECT slug FROM posts_gdocs pg
-                WHERE EXISTS (
-                        SELECT 1
-                        FROM posts_gdocs_x_tags gt
-                        WHERE pg.id = gt.gdocId AND gt.tagId = ?
-                ) AND pg.published = TRUE AND pg.slug = ? AND pg.type IN ('topic-page', 'linear-topic-page')`,
-            [tagId, tag.slug]
+                WHERE pg.published = TRUE
+                  AND pg.slug = :slug
+                  AND pg.type IN (:topicPageTypes)`,
+            { slug: tag.slug, topicPageTypes: TOPIC_PAGE_GDOC_TYPES }
         )
         if (!gdoc.length) {
             tagUpdateWarning = `The tag's slug has been updated, but there isn't a published topic page with the same slug. Are you sure you haven't made a typo?
@@ -287,7 +271,7 @@ export async function getAllTags(
     _res: HandlerResponse,
     trx: db.KnexReadonlyTransaction
 ) {
-    return { tags: await db.getMinimalTagsWithMetadata(trx) }
+    return { tags: await getMinimalTagsWithMetadata(trx) }
 }
 
 export async function deleteTag(

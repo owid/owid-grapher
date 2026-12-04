@@ -11,7 +11,7 @@ import {
 import { IS_ARCHIVE } from "../settings/clientSettings.mjs"
 import { PROD_URL } from "../site/SiteConstants.js"
 import { registerExitHandler } from "./cleanup.js"
-import { createTagGraph, Url } from "@ourworldindata/utils"
+import { createTagGraph, TagGraph, Url } from "@ourworldindata/utils"
 import {
     ImageMetadata,
     MinimalDataInsightInterface,
@@ -57,6 +57,11 @@ import {
 import { gdocFromJSON } from "./model/Gdoc/GdocFactory.js"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import { rawGdocToMinimalPost } from "./model/Gdoc/GdocBase.js"
+import {
+    getAreaAndSearchableTagNames,
+    loadTagGraph,
+    TOPIC_PAGE_GDOC_TYPES,
+} from "./model/TagGraph.js"
 
 /**
  * TEMPORARY: Transaction-scoped caching helper for baking performance
@@ -805,16 +810,14 @@ export async function getTopicAreaTagIds(
 
 /** The top-level areas of the tag graph, in `weight DESC, name ASC` order. */
 export async function getTopicAreaNames(
-    trx: KnexReadonlyTransaction,
-    flatTagGraphWithRootId?: FlatTagGraph & { __rootId: number }
+    trx: KnexReadonlyTransaction
 ): Promise<string[]> {
-    const { __rootId, ...flatTagGraph } =
-        flatTagGraphWithRootId ?? (await getFlatTagGraph(trx))
-    return (flatTagGraph[__rootId] ?? []).map(({ name }) => name)
+    const tagGraph = await loadTagGraph(trx)
+    return tagGraph.getAreas().map((area) => area.name)
 }
 
 export interface TopicAreaAssignments {
-    tagHierarchiesByChildName: TagHierarchiesByChildName
+    tagGraph: TagGraph
     /** chart id -> area name; see getTopicAreaNamesByChartId */
     byChartId: Record<number, string>
 }
@@ -835,28 +838,26 @@ export async function getTopicAreaAssignments(
         `SELECT id FROM tags WHERE name = :name`,
         { name: TagGraphRootName }
     )
-    if (!tagGraphRoot) return { tagHierarchiesByChildName: {}, byChartId: {} }
+    if (!tagGraphRoot) {
+        const emptyTagGraph = new TagGraph({ rootId: 0, tags: [], edges: [] })
+        return { tagGraph: emptyTagGraph, byChartId: {} }
+    }
 
-    const tagHierarchiesByChildName = await getTagHierarchiesByChildName(trx)
-    const byChartId = await getTopicAreaNamesByChartId(
-        trx,
-        tagHierarchiesByChildName,
-        chartIds
-    )
-    return { tagHierarchiesByChildName, byChartId }
+    const tagGraph = await loadTagGraph(trx)
+    const byChartId = await getTopicAreaNamesByChartId(trx, tagGraph, chartIds)
+    return { tagGraph, byChartId }
 }
 
 /**
  * Rank all tags of the first y indicator (by dimension order, then dimension id).
  * If none resolves to an area, rank the chart's own tags; do not try later y
- * indicators. Both groups use getBestTagHierarchy's specificity and leaf-id rule.
+ * indicators. Both groups use TagGraph.getBestPath's specificity and leaf-id rule.
  */
 export async function getTopicAreaNamesByChartId(
     trx: KnexReadonlyTransaction,
-    hierarchies: TagHierarchiesByChildName,
+    tagGraph: TagGraph,
     chartIds?: number[]
 ): Promise<Record<number, string>> {
-    if (_.isEmpty(hierarchies)) return {}
     if (chartIds && chartIds.length === 0) return {}
     const chartFilter = chartIds ? "AND chartId IN (:chartIds)" : ""
     const params = chartIds ? { chartIds } : {}
@@ -882,7 +883,7 @@ export async function getTopicAreaNamesByChartId(
         const tagNames = rows
             .filter((row) => row.variableId === first.variableId)
             .flatMap((row) => (row.tagName ? [row.tagName] : []))
-        const areaName = getTopicAreaNameForTagNames(tagNames, hierarchies)
+        const areaName = tagGraph.getTopicAreaNameForTagNames(tagNames)
         if (areaName) areaNamesByChartId[first.chartId] = areaName
     }
 
@@ -899,9 +900,8 @@ export async function getTopicAreaNamesByChartId(
     for (const rows of Object.values(_.groupBy(chartTagRows, "chartId"))) {
         const chartId = rows[0].chartId
         if (areaNamesByChartId[chartId]) continue
-        const areaName = getTopicAreaNameForTagNames(
-            rows.map((row) => row.tagName),
-            hierarchies
+        const areaName = tagGraph.getTopicAreaNameForTagNames(
+            rows.map((row) => row.tagName)
         )
         if (areaName) areaNamesByChartId[chartId] = areaName
     }
@@ -1576,7 +1576,7 @@ const getAllAreaAndTopicTagNames = async (
 export const getFeaturedMetricsByParentTagName = async (
     trx: KnexReadonlyTransaction
 ): Promise<FeaturedMetricByParentTagNameDictionary> => {
-    const areaAndTopicTags = await getAllAreaAndTopicTagNames(trx)
+    const areaAndTopicTags = await getAreaAndSearchableTagNames(trx)
 
     // Prepopulate a dictionary with every topic tag and area
     const blankFeaturedMetricsByParentTagName = Object.fromEntries(
@@ -1671,13 +1671,7 @@ export const getUniqueTopicCount = async (
         LEFT JOIN posts_gdocs p ON t.slug = p.slug
         WHERE t.slug IS NOT NULL AND p.published IS true
         AND p.type IN (:types)`,
-        {
-            types: [
-                OwidGdocType.TopicPage,
-                OwidGdocType.LinearTopicPage,
-                OwidGdocType.Article,
-            ],
-        }
+        { types: TOPIC_PAGE_GDOC_TYPES }
     )
         .then((res) => (res ? res.count : 0))
         .catch((e) => {
