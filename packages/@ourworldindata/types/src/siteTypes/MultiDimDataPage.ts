@@ -81,6 +81,11 @@ export interface DimensionPresentation {
     // automatically, based on the number of choices and whether they are
     // grouped.
     type?: DimensionPresentationType
+    // Explains why the dimension doesn't apply to the views where it's
+    // `null`, e.g. "Only fish and crustaceans are estimated as a range." It's
+    // shown as the tooltip of the disabled control. When omitted, a generic
+    // explanation is shown.
+    notApplicableDescription?: string
 }
 
 export interface Dimension {
@@ -134,7 +139,13 @@ export interface ViewEnriched extends View<IndicatorsAfterPreProcessing> {
     fullConfigId: string
 }
 
-export type MultiDimDimensionChoices = Record<string, string> // Keys: dimension slugs, values: choice slugs
+/**
+ * Keys: dimension slugs, values: choice slugs. `null` means the dimension
+ * doesn't apply to the view: its control is disabled and the dimension is
+ * left out of the view's URL. Only the dimensions to the left of a dimension
+ * decide whether it applies (see validateMultiDimViewDimensions).
+ */
+export type MultiDimDimensionChoices = Record<string, string | null>
 
 // The resolved target of an explorer→multi-dim redirect, stored in the leaves of
 // the baked explorer redirect decision trees (see baker/redirectsFromDb.ts). A

@@ -160,6 +160,7 @@ export {
     getDisplayUnit,
     stripOuterParentheses,
     dimensionsToViewId,
+    omitNotApplicableDimensions,
     type Pair,
 } from "./Util.js"
 
@@ -391,6 +392,9 @@ export {
     MultiDimViewNotFoundError,
     resolveDimensionPresentationType,
     searchParamsToMultiDimView,
+    restorePreviousChoices,
+    updatePreviousChoices,
+    validateMultiDimViewDimensions,
 } from "./MultiDimDataPageConfig.js"
 
 export { FuzzySearch, type FuzzySearchResult } from "./FuzzySearch.js"

@@ -24,6 +24,10 @@ import {
     MultiDimDataPageConfig,
     MultiDimDimensionChoices,
 } from "@ourworldindata/utils"
+import {
+    useResolveMultiDimChoices,
+    withDimensionChoices,
+} from "./multiDimSettings.js"
 import { ArchiveContext } from "@ourworldindata/types"
 import { cachedGetGrapherConfigByUuid } from "./api.js"
 import MultiDimEmbedSettingsPanel from "./MultiDimEmbedSettingsPanel.js"
@@ -126,13 +130,12 @@ export default function MultiDim({
     })
     const [viewParams, setViewParams] = useState<ViewParams>({ source: "url" })
 
+    const resolveChoices = useResolveMultiDimChoices(config, settings)
     const handleBaseSettingsChange = useCallback(
         (settings: MultiDimDimensionChoices) => {
-            const { selectedChoices } =
-                config.filterToAvailableChoices(settings)
-            setSettings(selectedChoices)
+            setSettings(resolveChoices(settings))
         },
-        [config]
+        [resolveChoices]
     )
 
     const handleSettingsChange = useCallback(
@@ -208,12 +211,12 @@ export default function MultiDim({
         if (isPublished)
             manager.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${newView.fullConfigId}`
 
-        const newGrapherParams: GrapherQueryParams = {
-            ...(viewParams.source === "url"
+        const newGrapherParams: GrapherQueryParams = withDimensionChoices(
+            viewParams.source === "url"
                 ? Object.fromEntries(searchParams.entries())
-                : viewParams.params),
-            ...settings,
-        }
+                : viewParams.params,
+            settings
+        )
         // We want to preserve the grapher tab when switching between views,
         // except when the switch happens via a guided chart link.
         if (viewParams.source !== "guidedChart") {

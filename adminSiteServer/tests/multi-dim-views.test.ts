@@ -179,6 +179,75 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         expect(await env.getCount(MultiDimDataPagesTableName)).toBe(0)
     })
 
+    describe("dimensions that don't apply to a view", () => {
+        // Per capita doesn't apply to the share of energy from renewables
+        const dimensions = [
+            {
+                name: "Metric",
+                slug: "metric",
+                choices: [
+                    { name: "Energy use", slug: "use" },
+                    { name: "Share from renewables", slug: "renewables" },
+                ],
+            },
+            {
+                name: "Per capita",
+                slug: "per_capita",
+                choices: [
+                    { name: "Total", slug: "total" },
+                    { name: "Per person", slug: "per_person" },
+                ],
+            },
+        ]
+        const views: View<IndicatorsBeforePreProcessing>[] = [
+            {
+                dimensions: { metric: "use", per_capita: "total" },
+                indicators: { y: variableId },
+            },
+            {
+                dimensions: { metric: "use", per_capita: "per_person" },
+                indicators: { y: otherVariableId },
+            },
+            {
+                dimensions: { metric: "renewables", per_capita: null },
+                indicators: { y: variableId },
+            },
+        ]
+
+        it("accepts null and leaves it out of the view id", async () => {
+            await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: { ...multiDimConfig(views), dimensions },
+                }),
+            })
+            expect(Object.keys(await getViewConfigIds()).sort()).toEqual([
+                "metric=renewables",
+                "metric=use__per_capita=per_person",
+                "metric=use__per_capita=total",
+            ])
+        })
+
+        it("rejects null that isn't decided by the dimensions to its left", async () => {
+            const response = await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: {
+                        ...multiDimConfig(views),
+                        dimensions: [...dimensions].reverse(),
+                    },
+                }),
+                expectStatus: 400,
+            })
+            expect(response.error.message).toContain(
+                'Dimension "per_capita" is null in only some of the views'
+            )
+            expect(await env.getCount(MultiDimDataPagesTableName)).toBe(0)
+        })
+    })
+
     it("drops the config row of a removed view and keeps the rest", async () => {
         await upsertMultiDim([totalView, perCapitaView])
         const before = await getViewConfigIds()
