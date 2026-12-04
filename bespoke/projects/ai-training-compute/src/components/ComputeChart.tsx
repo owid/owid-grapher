@@ -92,6 +92,11 @@ const RANGE_SOLID_OVERHANG = 4
  * as a whole: stacked ranges fade as much as single ones
  */
 const HOVER_MUTED_RANGES_OPACITY = 0.5
+/**
+ * Opacity of the layers of dots and of ranges outside a focused color group,
+ * each faded as a whole
+ */
+const UNFOCUSED_OPACITY = 0.3
 /** Space between a range and the label at its end */
 const RANGE_END_LABEL_GAP = 4
 /** White outline around the label at a range's end, in px */
@@ -410,11 +415,10 @@ export function ComputeChart({
 
     const labeledDots = new Set(labels.map((label) => label.model))
 
-    // Focused group on top, then labeled dots, then reported figures over
-    // estimates, then bigger runs on top
+    // Labeled dots on top, then reported figures over estimates, then bigger
+    // runs on top
     const sortedModels = R.sortBy(
         visibleModels,
-        (m) => (focusedGroup && isInFocus(m) ? 1 : 0),
         (m) => (labeledDots.has(m) ? 1 : 0),
         (m) => (m.reporting === REPORTED_BY_DEVELOPER ? 1 : 0),
         (m) => m.trainingComputeFlop
@@ -429,11 +433,8 @@ export function ComputeChart({
     })
 
     const getDotProps = (model: AiModel): React.SVGProps<SVGCircleElement> => {
-        const opacity = !isInFocus(model)
-            ? 0.12
-            : labeledDots.has(model) || isActive(model)
-              ? 1
-              : POINT_OPACITY
+        const opacity =
+            labeledDots.has(model) || isActive(model) ? 1 : POINT_OPACITY
         return {
             cx: xScale(model.year),
             cy: yScale(model.trainingComputeFlop),
@@ -461,10 +462,6 @@ export function ComputeChart({
             fill: `url(#${rangeGradientId(getRangeGradient(model))})`,
         }
     }
-
-    /** How much of its own opacity a range shows: faded out of focus */
-    const getRangeShare = (model: AiModel): number =>
-        isInFocus(model) ? 1 : 0.15
 
     /** The dashed continuation of a range cut off at the top of the plot */
     const getRangeOverflow = (
@@ -514,6 +511,40 @@ export function ComputeChart({
                 color: getColor(colorBy, model),
             }))
     }
+
+    const unfocusedModels = sortedModels.filter((m) => !isInFocus(m))
+    const focusedModels = sortedModels.filter(isInFocus)
+
+    // The active range is drawn in full on top instead
+    const renderRanges = (models: AiModel[]): React.ReactNode =>
+        models.map((model) => {
+            const rangeProps = getRangeProps(model)
+            if (!rangeProps || isActive(model)) return null
+            return (
+                <rect
+                    key={`range-${model.model}-${model.date.getTime()}`}
+                    {...rangeProps}
+                />
+            )
+        })
+    const renderRangeOverflows = (models: AiModel[]): React.ReactNode =>
+        models.map((model) => {
+            const overflow = getRangeOverflow(model)
+            if (!overflow || isActive(model)) return null
+            return (
+                <line
+                    key={`range-overflow-${model.model}-${model.date.getTime()}`}
+                    {...overflow}
+                />
+            )
+        })
+    const renderDots = (models: AiModel[]): React.ReactNode =>
+        models.map((model) => (
+            <circle
+                key={`${model.model}-${model.date.getTime()}`}
+                {...getDotProps(model)}
+            />
+        ))
 
     const rangeGradients = showUncertainty
         ? R.uniqueBy(
@@ -681,48 +712,25 @@ export function ComputeChart({
                         </text>
                     </g>
                 ))}
-                <g opacity={activeHover ? HOVER_MUTED_RANGES_OPACITY : 1}>
-                    <g clipPath="url(#compute-chart-range-clip)">
-                        {showUncertainty &&
-                            sortedModels.map((model) => {
-                                // The active range is drawn in full instead
-                                if (activeHover?.model === model) return null
-                                const rangeProps = getRangeProps(model)
-                                if (!rangeProps) return null
-                                return (
-                                    <rect
-                                        key={`range-${model.model}-${model.date.getTime()}`}
-                                        {...rangeProps}
-                                        fillOpacity={getRangeShare(model)}
-                                    />
-                                )
-                            })}
+                {showUncertainty && (
+                    <g opacity={activeHover ? HOVER_MUTED_RANGES_OPACITY : 1}>
+                        <g clipPath="url(#compute-chart-range-clip)">
+                            <g opacity={UNFOCUSED_OPACITY}>
+                                {renderRanges(unfocusedModels)}
+                            </g>
+                            {renderRanges(focusedModels)}
+                        </g>
+                        <g opacity={UNFOCUSED_OPACITY}>
+                            {renderRangeOverflows(unfocusedModels)}
+                        </g>
+                        {renderRangeOverflows(focusedModels)}
                     </g>
-                    {showUncertainty &&
-                        sortedModels.map((model) => {
-                            const overflow = getRangeOverflow(model)
-                            // The active range is drawn in full instead
-                            if (!overflow || activeHover?.model === model)
-                                return null
-                            return (
-                                <line
-                                    key={`range-overflow-${model.model}-${model.date.getTime()}`}
-                                    {...overflow}
-                                    strokeOpacity={
-                                        overflow.strokeOpacity *
-                                        getRangeShare(model)
-                                    }
-                                />
-                            )
-                        })}
-                </g>
+                )}
                 <g clipPath="url(#compute-chart-plot-clip)">
-                    {sortedModels.map((model) => (
-                        <circle
-                            key={`${model.model}-${model.date.getTime()}`}
-                            {...getDotProps(model)}
-                        />
-                    ))}
+                    <g opacity={UNFOCUSED_OPACITY}>
+                        {renderDots(unfocusedModels)}
+                    </g>
+                    {renderDots(focusedModels)}
                 </g>
 
                 {labels.map((label) => (
