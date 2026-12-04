@@ -22,7 +22,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { hydrateRoot } from "react-dom/client"
 import { renderToString } from "react-dom/server"
-import { useHasHydrated } from "./hooks.js"
 import { useSearchParams, useWindowQueryParams } from "./useSearchParams.js"
 
 describe("useSearchParams and useWindowQueryParams", () => {
@@ -40,8 +39,8 @@ describe("useSearchParams and useWindowQueryParams", () => {
         const { result, rerender } = renderHook(() => useSearchParams())
 
         const [initialParams, initialSetter] = result.current
-        expect(initialParams.get("q")).toBe("energy")
-        expect(initialParams.get("type")).toBe("data")
+        expect(initialParams?.get("q")).toBe("energy")
+        expect(initialParams?.get("type")).toBe("data")
 
         rerender()
         expect(result.current[0]).toBe(initialParams)
@@ -68,7 +67,7 @@ describe("useSearchParams and useWindowQueryParams", () => {
             "",
             "/grapher/co2?country=FRA#sources"
         )
-        expect(result.current[0].toString()).toBe("country=FRA")
+        expect(result.current[0]?.toString()).toBe("country=FRA")
 
         // No-op write should not touch history or replace the URLSearchParams ref.
         const stableParams = result.current[0]
@@ -97,7 +96,7 @@ describe("useSearchParams and useWindowQueryParams", () => {
             "",
             "/grapher/co2?country=DEU#sources"
         )
-        expect(result.current[0].toString()).toBe("country=DEU")
+        expect(result.current[0]?.toString()).toBe("country=DEU")
 
         // Clearing all params should omit "?" while preserving pathname and hash.
         act(() => {
@@ -106,21 +105,21 @@ describe("useSearchParams and useWindowQueryParams", () => {
         expect(window.location.pathname).toBe("/grapher/co2")
         expect(window.location.search).toBe("")
         expect(window.location.hash).toBe("#sources")
-        expect(result.current[0].toString()).toBe("")
+        expect(result.current[0]?.toString()).toBe("")
     })
 
     it("synchronizes updates across separate useSearchParams consumers", () => {
         const writer = renderHook(() => useSearchParams())
         const reader = renderHook(() => useSearchParams())
 
-        expect(reader.result.current[0].toString()).toBe("")
+        expect(reader.result.current[0]?.toString()).toBe("")
 
         act(() => {
             writer.result.current[1](new URLSearchParams({ tab: "map" }), {
                 replace: true,
             })
         })
-        expect(reader.result.current[0].get("tab")).toBe("map")
+        expect(reader.result.current[0]?.get("tab")).toBe("map")
     })
 
     it("reacts synchronously to popstate navigation", () => {
@@ -132,7 +131,7 @@ describe("useSearchParams and useWindowQueryParams", () => {
             window.dispatchEvent(new PopStateEvent("popstate"))
         })
 
-        expect(result.current[0].get("topics")).toBe("Energy")
+        expect(result.current[0]?.get("topics")).toBe("Energy")
     })
 
     it("uses window.navigation without starting a polling timer when Navigation API is available", () => {
@@ -192,34 +191,30 @@ describe("useSearchParams and useWindowQueryParams", () => {
         }
     })
 
-    it("renders safely during SSR and hydrates without mismatch before exposing client query params", () => {
-        const renderedStates: Array<{
-            hasHydrated: boolean
-            params: string
-        }> = []
+    it("returns null during SSR and hydration before exposing client query params without mismatch", () => {
+        const renderedParams: Array<string | null> = []
         const observedOnClient: string[] = []
         function HydratedComponent() {
             const [searchParams] = useSearchParams()
             const queryStr = useWindowQueryParams()
-            const hasHydrated = useHasHydrated()
 
-            renderedStates.push({
-                hasHydrated,
-                params: searchParams.toString(),
-            })
+            renderedParams.push(searchParams ? searchParams.toString() : null)
 
             useEffect(() => {
-                if (hasHydrated) {
+                if (searchParams) {
                     observedOnClient.push(searchParams.toString())
                 }
-            }, [hasHydrated, searchParams])
+            }, [searchParams])
 
-            return <div>{`${searchParams.toString()}|${queryStr}`}</div>
+            return (
+                <div>{`${searchParams ? searchParams.toString() : "null"}|${queryStr}`}</div>
+            )
         }
 
         const serverHtml = renderToString(<HydratedComponent />)
-        expect(serverHtml).toBe("<div>|</div>")
-        renderedStates.length = 0
+        expect(serverHtml).toBe("<div>null|</div>")
+        expect(renderedParams).toEqual([null])
+        renderedParams.length = 0
 
         window.history.replaceState(
             null,
@@ -245,14 +240,12 @@ describe("useSearchParams and useWindowQueryParams", () => {
             expect(container.innerHTML).toBe(
                 "<div>metric=per-capita&amp;country=FRA|?metric=per-capita&amp;country=FRA</div>"
             )
-            // Every render has `hasHydrated` and `searchParams` in lockstep (no
-            // intermediate render with real params while `hasHydrated` is false).
+            // Hydration pass sees `null`, never an empty URLSearchParams that
+            // could be mistaken for a URL with no query parameters.
+            expect(renderedParams).toContain(null)
             expect(
-                renderedStates.every(
-                    (s) =>
-                        (s.hasHydrated &&
-                            s.params === "metric=per-capita&country=FRA") ||
-                        (!s.hasHydrated && s.params === "")
+                renderedParams.every(
+                    (p) => p === null || p === "metric=per-capita&country=FRA"
                 )
             ).toBe(true)
             expect(observedOnClient.length).toBeGreaterThan(0)

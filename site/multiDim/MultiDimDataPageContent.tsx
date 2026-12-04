@@ -38,7 +38,7 @@ import AboutThisData from "../AboutThisData.js"
 import MetadataSection from "../MetadataSection.js"
 import DownloadSection from "../DownloadSection.js"
 import GrapherImage from "../GrapherImage.js"
-import { useHasHydrated, useMobxStateToReactState } from "../hooks.js"
+import { useMobxStateToReactState } from "../hooks.js"
 import { useSearchParams } from "../useSearchParams.js"
 import { MultiDimSettingsPanel } from "./MultiDimDataPageSettingsPanel.js"
 import { getDatapageDataV2, processRelatedResearch } from "../dataPage.js"
@@ -149,7 +149,6 @@ export function DataPageContent({
             initialViewDimensions &&
             config.findViewByDimensions(initialViewDimensions)?.fullConfigId
     )
-    const hasHydrated = useHasHydrated()
 
     // Workaround to prevent a race condition when switching between views.
     // https://github.com/owid/owid-grapher/issues/5727
@@ -174,6 +173,7 @@ export function DataPageContent({
     const baseGrapherConfig = useBaseGrapherConfig(additionalConfig)
 
     const settings = useMemo(() => {
+        if (!searchParams) return null
         const choices = extractMultiDimChoicesFromSearchParams(
             searchParams,
             config
@@ -181,12 +181,17 @@ export function DataPageContent({
         return config.filterToAvailableChoices(choices).selectedChoices
     }, [searchParams, config])
 
-    const displayedSettings = hasHydrated
-        ? settings
-        : (initialViewDimensions ?? settings)
-    const displayedSearchParams = hasHydrated
-        ? searchParams
-        : new URLSearchParams(initialViewDimensions)
+    const displayedSettings = useMemo(
+        () =>
+            settings ??
+            initialViewDimensions ??
+            config.filterToAvailableChoices({}).selectedChoices,
+        [settings, initialViewDimensions, config]
+    )
+    const displayedSearchParams = useMemo(
+        () => searchParams ?? new URLSearchParams(initialViewDimensions),
+        [searchParams, initialViewDimensions]
+    )
     const fallbackQueryString = initialViewDimensions
         ? `?${new URLSearchParams(initialViewDimensions).toString()}`
         : ""
@@ -332,13 +337,13 @@ export function DataPageContent({
         [config, setSearchParams, updateGrapher]
     )
 
-    useMultiDimAnalytics(hasHydrated ? slug : null, config, settings)
+    useMultiDimAnalytics(settings ? slug : null, config, displayedSettings)
 
-    // Set state from query params on page load. Wait for `hasHydrated` so we
-    // run after hydration once `useSearchParams` has read
-    // `window.location.search` rather than its empty server snapshot.
+    // Set state from query params on page load once `useSearchParams` has
+    // hydrated and read `window.location.search`.
+    const hasSearchParams = searchParams !== null
     useEffect(() => {
-        if (!hasHydrated) return
+        if (!searchParams || !settings) return
         const grapher = grapherStateRef.current
         if (!grapher) return
         const queryParams = {
@@ -358,7 +363,7 @@ export function DataPageContent({
         // when we decouple Grapher state from the Grapher components. Adding
         // deps properly to the dep array leads to an infinite loop.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hasHydrated])
+    }, [hasSearchParams])
 
     // De-mobx grapher.changedParams by transforming it into React state
     const grapherChangedParams = useMobxStateToReactState(
@@ -371,7 +376,7 @@ export function DataPageContent({
     )
 
     useEffect(() => {
-        if (hasHydrated && isGrapherConfigReady && grapherChangedParams) {
+        if (settings && isGrapherConfigReady && grapherChangedParams) {
             setSearchParams(
                 new URLSearchParams(
                     omitUndefinedValues({
@@ -382,13 +387,7 @@ export function DataPageContent({
                 { replace: true }
             )
         }
-    }, [
-        hasHydrated,
-        isGrapherConfigReady,
-        grapherChangedParams,
-        settings,
-        setSearchParams,
-    ])
+    }, [isGrapherConfigReady, grapherChangedParams, settings, setSearchParams])
 
     const grapherCurrentTitle = useMobxStateToReactState(
         useCallback(() => grapherStateRef.current?.fullTitle, []),
@@ -461,7 +460,7 @@ export function DataPageContent({
             tableForDownload={tableForDownload}
             filteredTableForDownload={filteredTableForDownload}
             yColumns={yColumns}
-            hideRowCounts={!hasHydrated}
+            hideRowCounts={!searchParams}
             archivedChartInfo={archiveContext}
         />
     ) : undefined

@@ -57,6 +57,7 @@ function getWindowQuerySnapshot(): string {
 }
 
 const getServerQuerySnapshot = (): string => ""
+const getNullServerSnapshot = (): null => null
 
 const setSearchParams: SetSearchParams = (nextParams, options) => {
     if (typeof window === "undefined") return
@@ -90,27 +91,28 @@ export const useWindowQueryParams = (): string =>
 
 /**
  * Read/write hook for URL query parameters, returning a memoized `URLSearchParams`
- * instance and a setter.
+ * instance (or `null` during SSR and the initial hydration render) and a setter.
  *
  * Unlike `useWindowQueryParams`, this does not listen to the Navigation API or
  * poll; it only updates synchronously on `setSearchParams` calls and browser
  * `popstate` events. Use this when React owns the query parameter state.
  *
- * Returns an empty `URLSearchParams` during SSR and the initial hydration
- * render to avoid hydration mismatches; hydrated components with mount-only
- * effects or initial analytics should gate on `useHasHydrated()`.
+ * Returning `null` until hydration completes makes the pre-hydration state
+ * explicit so hydrated components don't mistake "not hydrated yet" for an empty
+ * query string in effects or analytics. Components mounted via `createRoot`
+ * receive a `URLSearchParams` instance on the first render.
  */
 export const useSearchParams = (): readonly [
-    URLSearchParams,
+    URLSearchParams | null,
     SetSearchParams,
 ] => {
     const queryStr = useSyncExternalStore(
         subscribeToSearchParams,
         getWindowQuerySnapshot,
-        getServerQuerySnapshot
+        getNullServerSnapshot
     )
     const searchParams = useMemo(
-        () => new URLSearchParams(queryStr),
+        () => (queryStr === null ? null : new URLSearchParams(queryStr)),
         [queryStr]
     )
     return [searchParams, setSearchParams] as const

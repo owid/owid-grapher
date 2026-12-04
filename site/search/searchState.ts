@@ -58,7 +58,7 @@ export function useSearchParamsState(
     // This ensures state consistency when URLs are manually edited.
     const state = useMemo(() => {
         const rawState = searchParamsToState(
-            searchParams,
+            searchParams ?? new URLSearchParams(),
             eligibleRegionNames,
             eligibleTopicsAndAreas
         )
@@ -70,7 +70,7 @@ export function useSearchParamsState(
     // - query params are invalid (e.g. "countryes=France")
     // - query params contain invalid values (e.g. "countries=Franc")
     useEffect(() => {
-        if (urlNeedsSanitization(searchParams, state)) {
+        if (searchParams && urlNeedsSanitization(searchParams, state)) {
             // replace current entry in browser history to keep it clean.
             setSearchParams(stateToSearchParams(state), { replace: true })
         }

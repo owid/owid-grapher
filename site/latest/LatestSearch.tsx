@@ -81,7 +81,11 @@ export const LatestSearch = ({
     )
 
     const state = useMemo(
-        () => searchParamsToState(searchParams, allAreas),
+        () =>
+            searchParamsToState(
+                searchParams ?? new URLSearchParams(),
+                allAreas
+            ),
         [searchParams, allAreas]
     )
     const { topics, latestType } = state
@@ -110,7 +114,7 @@ export const LatestSearch = ({
     // /data-insights links), invalid topic names, and invalid `type` values.
     // Mirrors /search behavior in site/search/searchState.ts.
     useEffect(() => {
-        if (urlNeedsSanitization(searchParams, state)) {
+        if (searchParams && urlNeedsSanitization(searchParams, state)) {
             setSearchParams(stateToSearchParams(state), { replace: true })
         }
     }, [searchParams, state, setSearchParams])
