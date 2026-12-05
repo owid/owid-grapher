@@ -13,7 +13,17 @@ import {
     MapRegionDropdown,
     MapRegionDropdownManager,
 } from "../MapRegionDropdown"
-import { SettingsMenu, SettingsMenuManager } from "../SettingsMenu"
+import {
+    SettingsMenu,
+    SettingsMenuManager,
+    buildSettingsContext,
+    readDrawerState,
+} from "../SettingsMenu"
+import {
+    PromotableSettingId,
+    findPromotedSetting,
+} from "../SettingsMenuHelpers"
+import { PromotedSetting } from "./PromotedSetting"
 import { GRAPHER_FRAME_PADDING_HORIZONTAL } from "../../core/GrapherConstants"
 import { MapResetButton, MapResetButtonManager } from "../MapResetButton"
 import {
@@ -47,6 +57,7 @@ export interface ControlsRowManager
         DataTableFilterDropdownManager,
         DataTableSearchFieldManager {
     sidePanelBounds?: Bounds
+    isSemiNarrow?: boolean
 }
 
 interface ControlsRowProps {
@@ -83,11 +94,35 @@ export class ControlsRow extends Component<ControlsRowProps> {
         return this.props.manager
     }
 
+    @computed private get promotedSetting(): PromotableSettingId | undefined {
+        return findRowPromotedSetting(this.manager)
+    }
+
     @computed private get layout(): ControlsRowLayout {
         return findControlsRowLayout(
             (layout) => ControlsRow.measureWidth(this.manager, layout),
             this.props.maxWidth,
-            this.manager.availableTabs?.length ?? 0
+            this.manager.availableTabs?.length ?? 0,
+            this.promotedSetting !== undefined
+        )
+    }
+
+    private renderSettings(): React.ReactElement {
+        if (this.layout.showPromotedSetting && this.promotedSetting) {
+            return (
+                <PromotedSetting
+                    manager={this.manager}
+                    settingId={this.promotedSetting}
+                />
+            )
+        }
+        return (
+            <SettingsMenu
+                manager={this.manager}
+                labelMode={this.layout.settingsLabel}
+                popoverMaxWidth={this.props.popoverMaxWidth}
+                popoverMaxHeight={this.props.popoverMaxHeight}
+            />
         )
     }
 
@@ -98,12 +133,7 @@ export class ControlsRow extends Component<ControlsRowProps> {
                     manager={this.manager}
                     labelMode={this.layout.entityLabel}
                 />
-                <SettingsMenu
-                    manager={this.manager}
-                    labelMode={this.layout.settingsLabel}
-                    popoverMaxWidth={this.props.popoverMaxWidth}
-                    popoverMaxHeight={this.props.popoverMaxHeight}
-                />
+                {this.renderSettings()}
             </div>
         )
     }
@@ -249,8 +279,31 @@ function measureControlWidths(
 
     return [
         EntitySelectionToggle.measureWidth(manager, layout.entityLabel),
-        SettingsMenu.measureWidth(manager, layout.settingsLabel),
+        measureSettingsWidth(manager, layout),
     ]
+}
+
+function measureSettingsWidth(
+    manager: ControlsRowManager,
+    layout: ControlsRowLayout
+): number | undefined {
+    if (!layout.showPromotedSetting)
+        return SettingsMenu.measureWidth(manager, layout.settingsLabel)
+    const promotedSetting = findRowPromotedSetting(manager)
+    if (!promotedSetting)
+        return SettingsMenu.measureWidth(manager, layout.settingsLabel)
+    return PromotedSetting.measureWidth(manager, promotedSetting)
+}
+
+function findRowPromotedSetting(
+    manager: ControlsRowManager
+): PromotableSettingId | undefined {
+    if (manager.isSemiNarrow) return undefined
+    if (EntitySelectionToggle.shouldShow(manager)) return undefined
+    return findPromotedSetting(
+        buildSettingsContext(manager),
+        readDrawerState(manager)
+    )
 }
 
 function measureControlsRowWidth(

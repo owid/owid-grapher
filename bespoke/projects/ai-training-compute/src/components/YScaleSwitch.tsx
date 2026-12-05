@@ -1,6 +1,6 @@
-import { TextWrap } from "@ourworldindata/components"
+import { DualLabeledSwitch, TextWrap } from "@ourworldindata/components"
 
-import { DualLabeledSwitch } from "../../../../components/DualLabeledSwitch/DualLabeledSwitch.js"
+import { useTippyContainer } from "../../../../hooks/useTippyContainer.js"
 
 import { FONT_SIZE, YScaleType } from "../core/constants.js"
 
@@ -8,8 +8,8 @@ const LEFT_LABEL = "Y axis: linear"
 const RIGHT_LABEL = "logarithmic"
 const GAP = 8
 const TRACK_WIDTH = 29
-/** The icon's 4px gap, then Font Awesome's 1.25em width at its 14/16 "sm" size */
-const INFO_ICON_WIDTH = 4 + 1.25 * (14 / 16) * FONT_SIZE
+/** Font Awesome's 1.25em width plus 0.333em padding on each side, at 0.875em */
+const INFO_ICON_WIDTH = (1.25 + 2 * 0.333) * 0.875 * FONT_SIZE
 
 const TOOLTIP =
     "A linear scale evenly spaces values, where each increment represents a consistent change. A logarithmic scale uses multiples of the starting value, with each increment representing the same percentage increase."
@@ -36,14 +36,19 @@ export function YScaleSwitch({
     yScaleType: YScaleType
     onChange: (type: YScaleType) => void
 }) {
+    const { ref, getTippyContainer } = useTippyContainer<HTMLDivElement>()
+
     return (
-        <DualLabeledSwitch
-            className="y-scale-switch"
-            leftLabel={LEFT_LABEL}
-            rightLabel={RIGHT_LABEL}
-            value={yScaleType === "log"}
-            onChange={(isLog) => onChange(isLog ? "log" : "linear")}
-            tooltip={TOOLTIP}
-        />
+        <div ref={ref} className="y-scale-switch">
+            <DualLabeledSwitch
+                leftLabel={LEFT_LABEL}
+                rightLabel={RIGHT_LABEL}
+                value={yScaleType === "log"}
+                onChange={(isLog) => onChange(isLog ? "log" : "linear")}
+                tooltip={TOOLTIP}
+                tooltipTheme="light"
+                tooltipAppendTo={getTippyContainer}
+            />
+        </div>
     )
 }

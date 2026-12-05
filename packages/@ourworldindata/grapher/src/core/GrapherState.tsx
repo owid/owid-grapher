@@ -245,6 +245,7 @@ import { MarimekkoChartManager } from "../marimekko/MarimekkoChartConstants.js"
 import { FacetChartManager } from "../facet/FacetChartConstants.js"
 import { EntitySelectorModalManager } from "../modal/EntitySelectorModal.js"
 import { SettingsMenuManager } from "../controls/SettingsMenu.js"
+import { isRelativeModeBlockedByScale } from "../controls/SettingsMenuHelpers.js"
 import { SlopeChartManager } from "../slopeCharts/SlopeChartConstants.js"
 import {
     findPeerTargetTimeForGrapher,
@@ -3224,22 +3225,24 @@ export class GrapherState
     }
 
     @computed get canToggleRelativeMode(): boolean {
+        return (
+            this.isRelativeModeAllowedByChart &&
+            !isRelativeModeBlockedByScale(this.activeChartType, this.yScaleType)
+        )
+    }
+
+    @computed get isRelativeModeAllowedByChart(): boolean {
         const {
             isOnLineChartTab,
             isOnSlopeChartTab,
             hideRelativeToggle,
             areHandlesOnSameTime,
-            yScaleType,
             xColumnSlug,
             isOnMarimekkoTab,
         } = this
 
         if (isOnLineChartTab || isOnSlopeChartTab)
-            return (
-                !hideRelativeToggle &&
-                !areHandlesOnSameTime &&
-                yScaleType !== ScaleType.log
-            )
+            return !hideRelativeToggle && !areHandlesOnSameTime
 
         // Exclude relative mode with just one metric or entity
         if (
