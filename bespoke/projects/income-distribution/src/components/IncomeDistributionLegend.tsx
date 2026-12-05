@@ -182,13 +182,25 @@ export function IncomeDistributionLegend({
 
     // A mouse highlights an entry while over it; a tap (touch screens have
     // no hover) highlights it until it's tapped again or another one is.
-    // A swipe that scrolls ends in pointercancel, not pointerup
+    // A swipe that scrolls ends in pointercancel, not pointerup. The tap's
+    // touchend is cancelled, so Chrome on Android doesn't also take it for a
+    // tap on nearby text and open its search panel ("Touch to Search") on
+    // some word outside the legend; a button in the entry (the ×) keeps its
+    // tap
     const pointerHandlers = (
         key: string
     ): Pick<
         React.HTMLAttributes<HTMLElement>,
-        "onPointerEnter" | "onPointerLeave" | "onPointerUp"
+        "onPointerEnter" | "onPointerLeave" | "onPointerUp" | "onTouchEnd"
     > => ({
+        onTouchEnd: (event) => {
+            if (
+                event.target instanceof Element &&
+                event.target.closest("button")
+            )
+                return
+            if (event.cancelable) event.preventDefault()
+        },
         onPointerEnter: (event) => {
             if (event.pointerType === "mouse") onHoverEntity(key)
         },
