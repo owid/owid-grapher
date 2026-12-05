@@ -8,7 +8,9 @@ import type { BespokeComponentDataUrls } from "owid-bespoke-types"
 import {
     decodeCitations,
     decodeDescriptions,
+    createUnspreadPositions,
     decodeMetadata,
+    decodeStackOffsets,
     decodeValues,
     type DescriptionsByScientificName,
     type LivingPlanetCitationsFile,
@@ -16,6 +18,8 @@ import {
     type LivingPlanetMetadata,
     type LivingPlanetMetadataFile,
     type LivingPlanetValuesFile,
+    type SpreadPositions,
+    type StackOffsetsFile,
     type ValuesByYearOffset,
 } from "./livingPlanetDataHelpers.js"
 
@@ -34,6 +38,7 @@ const queryKeys = {
 export interface LivingPlanetData {
     metadata: LivingPlanetMetadata
     provenance: BespokeMetadata | undefined
+    spreadPositions: SpreadPositions
 }
 
 export type LivingPlanetDataState =
@@ -55,10 +60,11 @@ export function useLivingPlanetData({
     const valuesUrl = `${dataUrl}/living-planet-database.values.json`
     const citationsUrl = `${dataUrl}/living-planet-database.citations.json`
     const descriptionsUrl = `${dataUrl}/living-planet-database.descriptions.json`
+    const stackOffsetsUrl = `${dataUrl}/living-planet-database.stack-offsets.json`
 
     const metadataQuery = useQuery({
         queryKey: queryKeys.metadata(metadataUrl),
-        queryFn: () => fetchMetadata(metadataUrl),
+        queryFn: () => fetchMetadata(metadataUrl, stackOffsetsUrl),
         staleTime: Infinity,
     })
 
@@ -117,10 +123,31 @@ export function useLivingPlanetData({
     }
 }
 
-async function fetchMetadata(metadataUrl: string): Promise<LivingPlanetData> {
-    const rawMetadata = await fetchJson<LivingPlanetMetadataFile>(metadataUrl)
+async function fetchMetadata(
+    metadataUrl: string,
+    stackOffsetsUrl: string
+): Promise<LivingPlanetData> {
+    const [rawMetadata, rawStackOffsets] = await Promise.all([
+        fetchJson<LivingPlanetMetadataFile>(metadataUrl),
+        fetchJson<StackOffsetsFile>(stackOffsetsUrl).catch(() => undefined),
+    ])
+    const metadata = decodeMetadata(rawMetadata)
     return {
-        metadata: decodeMetadata(rawMetadata),
+        metadata,
         provenance: parseBespokeMetadata(rawMetadata),
+        spreadPositions: decodeSpreadPositions(rawStackOffsets, metadata),
+    }
+}
+
+function decodeSpreadPositions(
+    rawStackOffsets: StackOffsetsFile | undefined,
+    metadata: LivingPlanetMetadata
+): SpreadPositions {
+    const { populations } = metadata
+    if (!rawStackOffsets) return createUnspreadPositions(populations)
+    try {
+        return decodeStackOffsets(rawStackOffsets, populations)
+    } catch {
+        return createUnspreadPositions(populations)
     }
 }

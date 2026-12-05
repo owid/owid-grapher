@@ -8,7 +8,10 @@ import type {
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import { MAP_TREND_COLORS } from "../core/constants.js"
 import type { HoveredRow } from "../core/hoveredRowHelpers.js"
-import type { Population } from "../core/livingPlanetDataHelpers.js"
+import type {
+    Population,
+    SpreadPositions,
+} from "../core/livingPlanetDataHelpers.js"
 import type { OpenSpecies } from "../core/livingPlanetReducer.js"
 import { getTrendClass, type TrendClass } from "../core/populationHelpers.js"
 
@@ -112,16 +115,19 @@ export function orderPopulationsForDrawing(
 
 export function placeDots(
     populations: readonly Population[],
+    spreadPositions: SpreadPositions,
     fittedLayout: WorldMapLayout
 ): PlacedDot[] {
     return orderPopulationsForDrawing(populations).map((populationIndex) => {
-        const { lon, lat, annual } = populations[populationIndex]
-        const [fittedX, fittedY] = fittedLayout.projectToContainer(lon, lat)
+        const [fittedX, fittedY] = fittedLayout.projectToContainer(
+            spreadPositions.lonByPopulationIndex[populationIndex],
+            spreadPositions.latByPopulationIndex[populationIndex]
+        )
         return {
             populationIndex,
             fittedX,
             fittedY,
-            trend: getTrendClass(annual),
+            trend: getTrendClass(populations[populationIndex].annual),
         }
     })
 }
@@ -139,22 +145,6 @@ export function orderDotsByHighlight(
         else fadedDots.push({ ...dot, isHighlighted })
     }
     return [...fadedDots, ...highlightedDots]
-}
-
-export function dropCoveredDots<T extends PlacedDot>(dots: readonly T[]): T[] {
-    const lastRankByYByX = new Map<number, Map<number, number>>()
-    dots.forEach((dot, rank) => {
-        let lastRankByY = lastRankByYByX.get(dot.fittedX)
-        if (!lastRankByY) {
-            lastRankByY = new Map()
-            lastRankByYByX.set(dot.fittedX, lastRankByY)
-        }
-        lastRankByY.set(dot.fittedY, rank)
-    })
-    return dots.filter(
-        (dot, rank) =>
-            lastRankByYByX.get(dot.fittedX)?.get(dot.fittedY) === rank
-    )
 }
 
 export function buildDotQuadtree(
