@@ -374,3 +374,58 @@
     justify-content: flex-end;
     margin-top: 8px;
 }
+
+// On narrow charts with a poverty line: a card across the bottom of the plot,
+// the bars right-aligned against the names and scaled to the largest value
+.income-distribution-legend--sheet {
+    overflow: hidden;
+    border: none;
+    border-radius: 8px;
+    background: $white;
+    box-shadow: 0 0 21px rgba(0, 0, 0, 0.14);
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__header {
+    white-space: normal;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__rows {
+    // Pinned to the screen, the card leaves most of the plot in view; the
+    // rest of the rows scroll
+    max-height: max(120px, 28vh);
+    overflow-y: auto;
+    // The names take what they need, up to half the row; the bars the rest
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__mark {
+    --value-room: 38px; // "100%" or "<2%" and the gap
+
+    width: auto;
+    min-width: 0;
+}
+
+.income-distribution-legend--sheet.income-distribution-legend--people
+    .income-distribution-legend__mark {
+    --value-room: 78px; // "820 million" and the gap
+
+    width: auto;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__swatch {
+    width: max(2px, calc((100% - var(--value-room)) * var(--bar-fraction, 0)));
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__value {
+    font-weight: 700;
+    color: $dark-text;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__label-line {
+    display: inline;
+}

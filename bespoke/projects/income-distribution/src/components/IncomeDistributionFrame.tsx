@@ -217,15 +217,15 @@ export function IncomeDistributionFrame({
     // The swatch legend leaves the line out of the legend altogether
     const legendPovertyLine = legend === "swatches" ? null : povertyLine
     // The swatch legend lists what's drawn: World only for its line
+    const drawnLegendEntries = drawsWorldLine
+        ? [...model.legend, WORLD_LEGEND_ENTRY]
+        : model.legend
     const shownLegendEntries =
-        legend === "swatches"
-            ? drawsWorldLine
-                ? [...model.legend, WORLD_LEGEND_ENTRY]
-                : model.legend
-            : legendEntries
+        legend === "swatches" ? drawnLegendEntries : legendEntries
     const {
         showOverlayLegend,
         showInlineLegend,
+        showSheetLegend,
         showEditCountries,
         showOverlayEditCountries,
         showLegendEditCountries,
@@ -236,6 +236,7 @@ export function IncomeDistributionFrame({
         view,
         isNarrow,
         hasNoCountries,
+        hasPovertyLine: povertyLine !== null,
     })
     // Leaving the countries view takes "Edit countries" away; coming back
     // shouldn't reopen its list
@@ -285,6 +286,25 @@ export function IncomeDistributionFrame({
         <NoteWithDods segments={noteSegments} />
     )
 
+    const inlineLegend = (
+        <IncomeDistributionLegend
+            // Swatches while the card shows the shares
+            entries={showSheetLegend ? drawnLegendEntries : shownLegendEntries}
+            hasWorldLine={drawsWorldLine}
+            hoveredEntity={hoveredEntity}
+            onHoverEntity={setHoveredEntity}
+            sharesBelowLine={sharesBelowLine}
+            measure={legendMeasure}
+            onMeasureChange={setLegendMeasure}
+            peopleBelowLine={peopleBelowLine}
+            povertyLine={showSheetLegend ? null : legendPovertyLine}
+            currency={currency}
+            timeInterval={timeInterval}
+            onClearPovertyLine={onClearPovertyLine}
+            isNarrow={isNarrow}
+        />
+    )
+
     return (
         <BespokeMetadataProvider metadata={metadata.bespokeMetadata}>
             <Frame
@@ -293,23 +313,7 @@ export function IncomeDistributionFrame({
                 {header}
                 {showToolbar && (
                     <div className="income-distribution-captioned-chart__toolbar">
-                        {showInlineLegend && (
-                            <IncomeDistributionLegend
-                                entries={shownLegendEntries}
-                                hasWorldLine={drawsWorldLine}
-                                hoveredEntity={hoveredEntity}
-                                onHoverEntity={setHoveredEntity}
-                                sharesBelowLine={sharesBelowLine}
-                                measure={legendMeasure}
-                                onMeasureChange={setLegendMeasure}
-                                peopleBelowLine={peopleBelowLine}
-                                povertyLine={legendPovertyLine}
-                                currency={currency}
-                                timeInterval={timeInterval}
-                                onClearPovertyLine={onClearPovertyLine}
-                                isNarrow={isNarrow}
-                            />
-                        )}
+                        {showInlineLegend && inlineLegend}
                         {showEditCountries && (
                             <div className="income-distribution-captioned-chart__edit-countries">
                                 {editCountriesControl("button")}
@@ -400,6 +404,26 @@ export function IncomeDistributionFrame({
                     )}
                     {chartAreaOverlay}
                 </div>
+                {/* After the chart area, so it can stick to the bottom of
+                    the screen while the chart is in view */}
+                {showSheetLegend && (
+                    <div className="income-distribution-captioned-chart__sheet">
+                        <IncomeDistributionLegend
+                            layout="sheet"
+                            entries={legendEntries}
+                            hoveredEntity={hoveredEntity}
+                            onHoverEntity={setHoveredEntity}
+                            sharesBelowLine={sharesBelowLine}
+                            measure={legendMeasure}
+                            onMeasureChange={setLegendMeasure}
+                            peopleBelowLine={peopleBelowLine}
+                            povertyLine={povertyLine}
+                            currency={currency}
+                            timeInterval={timeInterval}
+                            onClearPovertyLine={onClearPovertyLine}
+                        />
+                    </div>
+                )}
                 {footer ?? <ChartFooter source={metadata.source} note={note} />}
             </Frame>
         </BespokeMetadataProvider>

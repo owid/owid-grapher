@@ -8,6 +8,8 @@ export interface FrameLayoutInput {
     isNarrow: boolean
     /** Countries view with nothing to draw */
     hasNoCountries: boolean
+    /** A poverty line is set, so the legend can show the shares below it */
+    hasPovertyLine: boolean
 }
 
 export interface FrameLayout {
@@ -15,6 +17,11 @@ export interface FrameLayout {
     showOverlayLegend: boolean
     /** The legend in the row above the plot (narrow charts) */
     showInlineLegend: boolean
+    /**
+     * The shares below the poverty line on a card across the bottom of the
+     * plot (narrow charts); the inline legend then stays a row of swatches
+     */
+    showSheetLegend: boolean
     /** "Edit countries" anywhere at all */
     showEditCountries: boolean
     /** "Edit countries" as a button over the plot's corner (wide charts) */
@@ -30,7 +37,8 @@ export interface FrameLayout {
  * and state. On wide charts the legend floats over the plot's top-right
  * corner and turns into the share bars when a poverty line is set, so setting
  * a line never pushes the plot down; narrow charts keep it above the plot,
- * where it doesn't cover the mountains. "Edit countries" sits at the overlay
+ * where it doesn't cover the mountains, and with a poverty line the shares
+ * below it go on a card under the plot. "Edit countries" sits at the overlay
  * legend's foot; with no legend there (no countries picked) it's a button
  * over the plot's corner, and on narrow charts a button in the row above the
  * plot.
@@ -41,6 +49,7 @@ export function resolveFrameLayout({
     view,
     isNarrow,
     hasNoCountries,
+    hasPovertyLine,
 }: FrameLayoutInput): FrameLayout {
     const showEditCountries = view === "countries" && editCountries !== "hidden"
     const hasLegend = !hasNoCountries && legend !== "hidden"
@@ -50,6 +59,8 @@ export function resolveFrameLayout({
     return {
         showOverlayLegend,
         showInlineLegend,
+        showSheetLegend:
+            showInlineLegend && hasPovertyLine && legend !== "swatches",
         showEditCountries,
         showOverlayEditCountries:
             showEditCountries &&

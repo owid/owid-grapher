@@ -8,11 +8,32 @@ const base: FrameLayoutInput = {
     view: "global",
     isNarrow: false,
     hasNoCountries: false,
+    hasPovertyLine: false,
 }
 const layout = (overrides: Partial<FrameLayoutInput>) =>
     resolveFrameLayout({ ...base, ...overrides })
 
 describe(resolveFrameLayout, () => {
+    it("puts the shares below a poverty line on a card over a narrow plot", () => {
+        // The wide chart's legend turns into the bars where it floats
+        expect(layout({ hasPovertyLine: true })).toMatchObject({
+            showOverlayLegend: true,
+            showSheetLegend: false,
+        })
+        // A narrow one keeps its swatches above the plot and adds the card
+        expect(layout({ isNarrow: true, hasPovertyLine: true })).toMatchObject({
+            showInlineLegend: true,
+            showSheetLegend: true,
+        })
+        expect(layout({ isNarrow: true })).toMatchObject({
+            showSheetLegend: false,
+        })
+        // A swatch legend leaves the line's shares out altogether
+        expect(
+            layout({ isNarrow: true, hasPovertyLine: true, legend: "swatches" })
+        ).toMatchObject({ showSheetLegend: false })
+    })
+
     it("floats the legend over a wide chart, and puts it above a narrow one", () => {
         expect(layout({})).toMatchObject({
             showOverlayLegend: true,

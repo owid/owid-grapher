@@ -68,9 +68,12 @@ export interface IncomeDistributionLegendProps {
      * "inline" sits above the plot and turns into a list of share bars when
      * a poverty line is set. "overlay" floats over the plot's top-right
      * corner, where each colour square grows into a bar of the share below
-     * the line, and an × replaces the "Clear" link
+     * the line, and an × replaces the "Clear" link. "sheet" is the overlay's
+     * bars on a card across the bottom of a narrow plot, as wide as the plot
+     * and with the bars scaled to the largest value; the frame shows it only
+     * while a poverty line is set
      */
-    layout?: "inline" | "overlay"
+    layout?: "inline" | "overlay" | "sheet"
     /** Inline layout only: the share bars stack their label and bar */
     isNarrow?: boolean
     /** Overlay layout only: below the rows, e.g. a link to edit the entries */
@@ -137,6 +140,20 @@ export function IncomeDistributionLegend({
                 : 1,
         [showPeople, entries, peopleBelowLine]
     )
+    // The sheet's bars fill its width, so they're scaled to the largest
+    // value shown rather than to 100%
+    const maxShare = useMemo(
+        () =>
+            Math.max(
+                ...entries.map((entry) => shares?.get(entry.key) ?? 0),
+                Number.EPSILON
+            ),
+        [entries, shares]
+    )
+    const sheetBarFraction = (key: string): number =>
+        showPeople
+            ? barFraction(key)
+            : R.clamp((shares?.get(key) ?? 0) / maxShare, { min: 0, max: 1 })
     /** An entry's bar length as a fraction (0–1) of the longest possible one */
     const barFraction = (key: string): number =>
         R.clamp(
@@ -229,7 +246,8 @@ export function IncomeDistributionLegend({
         </>
     )
 
-    if (layout === "overlay") {
+    if (layout === "overlay" || layout === "sheet") {
+        const isSheet = layout === "sheet"
         const showShares = shares !== undefined && povertyLine !== null
         return (
             <div
@@ -239,6 +257,7 @@ export function IncomeDistributionLegend({
                     {
                         "income-distribution-legend--overlay-shares":
                             showShares,
+                        "income-distribution-legend--sheet": isSheet,
                         "income-distribution-legend--people": showPeople,
                     }
                 )}
@@ -306,15 +325,25 @@ export function IncomeDistributionLegend({
                                                     ? undefined
                                                     : entry.color,
                                             borderColor: entry.color,
-                                            width: showShares
-                                                ? Math.max(
-                                                      barFraction(entry.key) *
-                                                          (showPeople
-                                                              ? OVERLAY_PEOPLE_BAR_MAX_WIDTH
-                                                              : OVERLAY_BAR_MAX_WIDTH),
-                                                      OVERLAY_BAR_MIN_WIDTH
-                                                  )
-                                                : undefined,
+                                            // The sheet sizes its bars in CSS,
+                                            // as a part of the row's width
+                                            ["--bar-fraction" as string]:
+                                                isSheet
+                                                    ? sheetBarFraction(
+                                                          entry.key
+                                                      )
+                                                    : undefined,
+                                            width: isSheet
+                                                ? undefined
+                                                : showShares
+                                                  ? Math.max(
+                                                        barFraction(entry.key) *
+                                                            (showPeople
+                                                                ? OVERLAY_PEOPLE_BAR_MAX_WIDTH
+                                                                : OVERLAY_BAR_MAX_WIDTH),
+                                                        OVERLAY_BAR_MIN_WIDTH
+                                                    )
+                                                  : undefined,
                                         }}
                                     />
                                 </span>

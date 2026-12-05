@@ -89,3 +89,14 @@
 .income-distribution-captioned-chart__edit-countries {
     margin-left: auto;
 }
+
+// Narrow charts with a poverty line: the shares below it on a card under the
+// plot's axis. While the chart is in
+// view the card sticks to the bottom of the screen, as Grapher's tooltips do
+// on phones, and it rests in place once the reader scrolls past
+// (see showSheetLegend in frameLayout.ts)
+.income-distribution-captioned-chart__sheet {
+    position: sticky;
+    bottom: 4px;
+    z-index: 2;
+}
