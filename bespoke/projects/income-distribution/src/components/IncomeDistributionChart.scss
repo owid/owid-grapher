@@ -13,6 +13,10 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+.income-distribution-chart__below-plot {
+    cursor: default;
+}
+
 .income-distribution-chart__areas--highlight {
     pointer-events: none;
 }

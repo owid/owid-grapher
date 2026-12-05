@@ -411,12 +411,21 @@ function IncomeDistributionChartContent({
         return keys.size > 0 ? keys : undefined
     }, [model.series, hoveredEntity, isWorldTarget, countriesAtPointer])
 
+    // The plot only: below it, over the axis, there's no hover line or
+    // tooltip (nor the crosshair, see .income-distribution-chart__below-plot)
+    const plotPointerFromEvent = useCallback(
+        (event: { clientX: number; clientY: number }): PointerState | null => {
+            const state = pointerStateFromEvent(event)
+            return state && state.position.y <= plotBottom ? state : null
+        },
+        [pointerStateFromEvent, plotBottom]
+    )
     const handlePointerMove = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
             if (event.pointerType !== "mouse" || isDraggingRef.current) return
-            setPointer(pointerStateFromEvent(event))
+            setPointer(plotPointerFromEvent(event))
         },
-        [pointerStateFromEvent, isDraggingRef]
+        [plotPointerFromEvent, isDraggingRef]
     )
     const handlePointerLeave = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
@@ -428,9 +437,9 @@ function IncomeDistributionChartContent({
     const handlePointerDown = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
             if (event.pointerType !== "mouse")
-                setPointer(pointerStateFromEvent(event))
+                setPointer(plotPointerFromEvent(event))
         },
-        [pointerStateFromEvent]
+        [plotPointerFromEvent]
     )
 
     // Entity hover, delegated from the area paths via their data-key
@@ -534,6 +543,18 @@ function IncomeDistributionChartContent({
                         />
                     </clipPath>
                 </defs>
+
+                {/* The crosshair is for the plot: under it, over the tick
+                    labels and the axis label (which let the pointer through),
+                    the cursor is the default one */}
+                <rect
+                    className="income-distribution-chart__below-plot"
+                    x={0}
+                    y={plotBottom}
+                    width={Math.max(width, 0)}
+                    height={Math.max(height - plotBottom, 0)}
+                    fill="transparent"
+                />
 
                 <XAxis
                     ticks={ticks}
