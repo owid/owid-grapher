@@ -28,6 +28,12 @@ export interface FrameLayout {
     showOverlayEditCountries: boolean
     /** "Edit countries" as a link at the overlay legend's foot */
     showLegendEditCountries: boolean
+    /**
+     * The inline legend goes below the plot's axis rather than above the
+     * plot: in the global view on narrow charts, where nothing else shares
+     * its row
+     */
+    showLegendBelowPlot: boolean
     /** The row above the plot holding the inline legend and the button (narrow charts) */
     showToolbar: boolean
 }
@@ -37,8 +43,8 @@ export interface FrameLayout {
  * and state. On wide charts the legend floats over the plot's top-right
  * corner and turns into the share bars when a poverty line is set, so setting
  * a line never pushes the plot down; narrow charts keep it above the plot,
- * where it doesn't cover the mountains, and with a poverty line the shares
- * below it go on a card under the plot. "Edit countries" sits at the overlay
+ * where it doesn't cover the mountains (the global view's below the axis),
+ * and with a poverty line the shares below it go on a card under the plot. "Edit countries" sits at the overlay
  * legend's foot; with no legend there (no countries picked) it's a button
  * over the plot's corner, and on narrow charts a button in the row above the
  * plot.
@@ -56,6 +62,7 @@ export function resolveFrameLayout({
     const showOverlayLegend = !isNarrow && hasLegend
     const showInlineLegend = isNarrow && hasLegend
     const showLegendEditCountries = showEditCountries && showOverlayLegend
+    const showLegendBelowPlot = showInlineLegend && view === "global"
     return {
         showOverlayLegend,
         showInlineLegend,
@@ -68,6 +75,9 @@ export function resolveFrameLayout({
             editCountries === "auto" &&
             !showLegendEditCountries,
         showLegendEditCountries,
-        showToolbar: isNarrow && (showInlineLegend || showEditCountries),
+        showLegendBelowPlot,
+        showToolbar:
+            isNarrow &&
+            ((showInlineLegend && !showLegendBelowPlot) || showEditCountries),
     }
 }

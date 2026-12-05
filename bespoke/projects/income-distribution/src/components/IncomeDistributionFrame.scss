@@ -90,6 +90,16 @@
     margin-left: auto;
 }
 
+// Narrow charts, global view: the legend under the axis
+.income-distribution-captioned-chart__legend-below {
+    margin-top: 12px;
+}
+
+.income-distribution-captioned-chart__legend-below
+    + .income-distribution-captioned-chart__sheet {
+    margin-top: 12px;
+}
+
 // Narrow charts with a poverty line: the shares below it on a card under the
 // plot's axis. While the chart is in
 // view the card sticks to the bottom of the screen, as Grapher's tooltips do

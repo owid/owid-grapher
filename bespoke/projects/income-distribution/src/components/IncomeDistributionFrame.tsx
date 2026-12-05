@@ -229,6 +229,7 @@ export function IncomeDistributionFrame({
         showEditCountries,
         showOverlayEditCountries,
         showLegendEditCountries,
+        showLegendBelowPlot,
         showToolbar,
     } = resolveFrameLayout({
         legend,
@@ -313,7 +314,9 @@ export function IncomeDistributionFrame({
                 {header}
                 {showToolbar && (
                     <div className="income-distribution-captioned-chart__toolbar">
-                        {showInlineLegend && inlineLegend}
+                        {showInlineLegend &&
+                            !showLegendBelowPlot &&
+                            inlineLegend}
                         {showEditCountries && (
                             <div className="income-distribution-captioned-chart__edit-countries">
                                 {editCountriesControl("button")}
@@ -404,6 +407,11 @@ export function IncomeDistributionFrame({
                     )}
                     {chartAreaOverlay}
                 </div>
+                {showLegendBelowPlot && (
+                    <div className="income-distribution-captioned-chart__legend-below">
+                        {inlineLegend}
+                    </div>
+                )}
                 {/* After the chart area, so it can stick to the bottom of
                     the screen while the chart is in view */}
                 {showSheetLegend && (
