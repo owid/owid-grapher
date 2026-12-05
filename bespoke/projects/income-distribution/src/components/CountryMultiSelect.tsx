@@ -26,7 +26,7 @@ import {
     GRAY_30,
     GRAY_70,
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
-import { Tippy } from "@ourworldindata/utils"
+import { isTouchDevice, Tippy } from "@ourworldindata/utils"
 
 import { useUserCountryInformation } from "../../../../hooks/useUserCountryInformation.js"
 import { MAX_SELECTED_COUNTRIES } from "../core/constants.js"
@@ -208,7 +208,9 @@ function CountryListBox({
             <SearchField
                 className="grapher-dropdown-search"
                 aria-label="Search countries"
-                autoFocus
+                // Not on touch screens, where focusing the field would open
+                // the on-screen keyboard over the list
+                autoFocus={!isTouchDevice()}
             >
                 <span className="grapher-dropdown-search-icon" />
                 <Input
