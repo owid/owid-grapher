@@ -32,6 +32,7 @@ import type {
     FrameLegendMode,
 } from "../core/presentation.js"
 import { IncomeDistributionChart } from "./IncomeDistributionChart.js"
+import { useToolbarBesideSubtitle } from "./useToolbarBesideSubtitle.js"
 import { NoteWithDods } from "./WelfareDetails.js"
 import {
     IncomeDistributionLegend,
@@ -162,6 +163,11 @@ export function IncomeDistributionFrame({
         useState<HTMLDivElement | null>(null)
     const [cornerSettingsNode, setCornerSettingsNode] =
         useState<HTMLDivElement | null>(null)
+    // Narrow charts: the buttons move up beside the subtitle's last line when
+    // they fit there
+    const [headerNode, setHeaderNode] = useState<HTMLDivElement | null>(null)
+    const [toolbarNode, setToolbarNode] = useState<HTMLDivElement | null>(null)
+    const toolbarPull = useToolbarBesideSubtitle(headerNode, toolbarNode)
     const editCountriesBox = useBoxWithin(chartArea, editCountriesNode)
     const overlayLegendBox = useBoxWithin(chartArea, overlayLegendNode)
     const plotOverlayBox = useBoxWithin(chartArea, plotOverlayNode)
@@ -355,13 +361,28 @@ export function IncomeDistributionFrame({
             >
                 {/* Clicking the title brings the whole chart into view */}
                 <div
-                    className="income-distribution-captioned-chart__header"
+                    ref={setHeaderNode}
+                    className={cx(
+                        "income-distribution-captioned-chart__header",
+                        {
+                            "income-distribution-captioned-chart__header--with-toolbar":
+                                showToolbar,
+                        }
+                    )}
                     onClick={scrollFrameIntoViewOnTitleClick}
                 >
                     {header}
                 </div>
                 {showToolbar && (
-                    <div className="income-distribution-captioned-chart__toolbar">
+                    <div
+                        ref={setToolbarNode}
+                        className="income-distribution-captioned-chart__toolbar"
+                        style={
+                            toolbarPull > 0
+                                ? { marginTop: -toolbarPull }
+                                : undefined
+                        }
+                    >
                         {(showEditCountries || settingsControl) && (
                             <div className="income-distribution-captioned-chart__toolbar-actions">
                                 {showEditCountries &&

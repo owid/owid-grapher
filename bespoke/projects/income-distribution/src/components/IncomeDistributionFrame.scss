@@ -117,3 +117,9 @@
 .income-distribution-captioned-chart__header .chart-header__title {
     cursor: pointer;
 }
+
+// Narrow charts: less room under the subtitle when the row of buttons follows
+.income-distribution-captioned-chart__header--with-toolbar
+    .chart-header__subtitle {
+    margin-bottom: 10px;
+}
