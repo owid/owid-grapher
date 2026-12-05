@@ -429,3 +429,45 @@
 .income-distribution-legend--sheet .income-distribution-legend__label-line {
     display: inline;
 }
+
+// Removable entries (the countries view's countries): a small × in a third
+// column that takes the rest of the box's width, so the ×s line up at its
+// right edge whatever sets the width (the names, or the poverty line's
+// heading). It shows while the row is hovered or the × has focus
+.income-distribution-legend--removable .income-distribution-legend__rows {
+    grid-template-columns:
+        max-content minmax(0, max-content)
+        minmax(16px, 1fr);
+}
+
+.income-distribution-legend__remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: end;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    border-radius: 2px;
+    background: none;
+    color: $gray-70;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0;
+
+    &:hover {
+        background: $gray-10;
+        color: $gray-100;
+    }
+
+    &:focus-visible {
+        @include income-distribution-focus-ring(0);
+
+        opacity: 1;
+    }
+}
+
+.income-distribution-legend__entry:hover .income-distribution-legend__remove {
+    opacity: 1;
+}

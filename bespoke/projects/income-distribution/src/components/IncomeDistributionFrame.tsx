@@ -243,6 +243,11 @@ export function IncomeDistributionFrame({
     // shouldn't reopen its list
     if (!showEditCountries && isEditCountriesOpen) setIsEditCountriesOpen(false)
 
+    const removeCountry = (name: string): void =>
+        onSelectedCountriesChange(
+            selectedCountries.filter((country) => country !== name)
+        )
+
     const welfareTypeOf = welfareTypeLookup(yearData)
     const editCountriesControl = (
         appearance: "button" | "link"
@@ -357,6 +362,11 @@ export function IncomeDistributionFrame({
                                     <IncomeDistributionLegend
                                         layout="overlay"
                                         entries={shownLegendEntries}
+                                        onRemoveEntry={
+                                            showLegendEditCountries
+                                                ? removeCountry
+                                                : undefined
+                                        }
                                         hasWorldLine={drawsWorldLine}
                                         hoveredEntity={hoveredEntity}
                                         onHoverEntity={setHoveredEntity}

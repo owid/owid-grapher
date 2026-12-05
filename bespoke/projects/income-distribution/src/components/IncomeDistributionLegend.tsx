@@ -79,6 +79,11 @@ export interface IncomeDistributionLegendProps {
     /** Overlay layout only: below the rows, e.g. a link to edit the entries */
     footer?: React.ReactNode
     /**
+     * Overlay layout only: each entry but World gets a small × after its
+     * name, shown on hover, that removes it (e.g. a selected country)
+     */
+    onRemoveEntry?: (key: string) => void
+    /**
      * Whether the chart draws World as a line (along the top of the global
      * stack): World's square is then hollow
      */
@@ -100,6 +105,7 @@ export function IncomeDistributionLegend({
     layout = "inline",
     isNarrow = false,
     footer,
+    onRemoveEntry,
     hasWorldLine = false,
 }: IncomeDistributionLegendProps): React.ReactElement {
     // World, drawn as a line along the top of the stack, gets a hollow
@@ -258,6 +264,8 @@ export function IncomeDistributionLegend({
                         "income-distribution-legend--overlay-shares":
                             showShares,
                         "income-distribution-legend--sheet": isSheet,
+                        "income-distribution-legend--removable":
+                            !isSheet && !!onRemoveEntry,
                         "income-distribution-legend--people": showPeople,
                     }
                 )}
@@ -364,6 +372,23 @@ export function IncomeDistributionLegend({
                                         </span>
                                     ))}
                                 </span>
+                                {!isSheet &&
+                                    onRemoveEntry &&
+                                    entry.key !== WORLD_ENTITY_NAME && (
+                                        <button
+                                            type="button"
+                                            className="income-distribution-legend__remove"
+                                            aria-label={`Remove ${entry.key}`}
+                                            onClick={() =>
+                                                onRemoveEntry(entry.key)
+                                            }
+                                        >
+                                            <FontAwesomeIcon
+                                                icon={faXmark}
+                                                aria-hidden
+                                            />
+                                        </button>
+                                    )}
                             </li>
                         )
                     })}
