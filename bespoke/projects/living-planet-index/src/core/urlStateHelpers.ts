@@ -8,8 +8,10 @@ import {
 import {
     GROUPS,
     type Group,
+    type LivingPlanetMetadata,
     type Population,
 } from "./livingPlanetDataHelpers.js"
+import type { OpenSpecies } from "./livingPlanetReducer.js"
 import {
     DEFAULT_TABLE_SORT,
     getDefaultSortOrder,
@@ -22,6 +24,7 @@ export interface UrlState {
     view?: WorldMapView
     filters: Filters
     sort: TableSort
+    openSpecies: OpenSpecies | null
 }
 
 export type UrlQuery = {
@@ -31,26 +34,33 @@ export type UrlQuery = {
     group: string | null
     sort: string | null
     order: string | null
+    species: string | null
+    population: string | null
 }
 
 export function parseUrlState(
     query: UrlQuery,
-    populations: readonly Pick<Population, "country" | "region">[]
+    metadata: LivingPlanetMetadata
 ): UrlState {
     const view = parseWorldMapView(query.view)
     const filters: Filters = {
         text: normalizeSearchText(query.q ?? ""),
-        place: parsePlace(query.place, populations),
+        place: parsePlace(query.place, metadata.populations),
         group: parseGroup(query.group),
     }
     const sort = parseSort(query.sort, query.order)
-    if (view) return { view, filters, sort }
-    return { filters, sort }
+    const openSpecies = parseOpenSpecies(query, metadata)
+    if (view) return { view, filters, sort, openSpecies }
+    return { filters, sort, openSpecies }
 }
 
-export function serializeUrlState(state: UrlState): UrlQuery {
-    const { filters, sort } = state
+export function serializeUrlState(
+    state: UrlState,
+    metadata: LivingPlanetMetadata
+): UrlQuery {
+    const { filters, sort, openSpecies } = state
     const { place } = filters
+    const openPopulation = findOpenPopulation(openSpecies, metadata)
     return {
         view: serializeWorldMapView(state.view),
         q: filters.text === "" ? null : filters.text,
@@ -59,7 +69,52 @@ export function serializeUrlState(state: UrlState): UrlQuery {
         sort: sort.column === DEFAULT_TABLE_SORT.column ? null : sort.column,
         order:
             sort.order === getDefaultSortOrder(sort.column) ? null : sort.order,
+        species:
+            openSpecies?.openedBy === "reader" && !openPopulation
+                ? metadata.species[openSpecies.speciesIndex].scientificName
+                : null,
+        population: openPopulation ? String(openPopulation.id) : null,
     }
+}
+
+function findOpenPopulation(
+    openSpecies: OpenSpecies | null,
+    metadata: LivingPlanetMetadata
+): Population | null {
+    if (!openSpecies || openSpecies.populationIndex === null) return null
+    return metadata.populations[openSpecies.populationIndex]
+}
+
+function parseOpenSpecies(
+    query: UrlQuery,
+    metadata: LivingPlanetMetadata
+): OpenSpecies | null {
+    const { populations, species } = metadata
+    const populationIndex = findPopulationIndex(query.population, populations)
+    if (populationIndex !== null)
+        return {
+            speciesIndex: populations[populationIndex].speciesIndex,
+            populationIndex,
+            openedBy: "reader",
+        }
+    if (!query.species) return null
+    const speciesIndex = species.findIndex(
+        (candidate) => candidate.scientificName === query.species
+    )
+    if (speciesIndex === -1) return null
+    return { speciesIndex, populationIndex: null, openedBy: "reader" }
+}
+
+function findPopulationIndex(
+    id: string | null,
+    populations: readonly Population[]
+): number | null {
+    if (!id) return null
+    const index = populations.findIndex(
+        (population) => population.id === Number(id)
+    )
+    if (index === -1) return null
+    return index
 }
 
 function parsePlace(

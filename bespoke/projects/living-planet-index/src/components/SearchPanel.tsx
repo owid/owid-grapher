@@ -63,7 +63,11 @@ export function SearchPanel({
 
     function chooseSuggestion(suggestion: Suggestion): void {
         if (suggestion.kind === "place") choosePlace(suggestion.place)
-        else dispatch({ type: "setSearchInput", searchInput: "" })
+        else
+            dispatch({
+                type: "chooseSpeciesSuggestion",
+                speciesIndex: suggestion.speciesIndex,
+            })
         setHighlightedIndex(null)
         setIsListOpen(false)
     }

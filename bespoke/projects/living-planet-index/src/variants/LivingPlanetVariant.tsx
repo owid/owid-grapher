@@ -19,6 +19,10 @@ import type {
 import type { LivingPlanetIndexConfig } from "../index.js"
 import { LivingPlanetChart } from "../components/LivingPlanetChart.js"
 import { TREND_COLORS } from "../core/constants.js"
+import type {
+    DescriptionsByScientificName,
+    ValuesByYearOffset,
+} from "../core/livingPlanetDataHelpers.js"
 import { STACKING_BREAKPOINT_PX } from "../core/chartLayoutHelpers.js"
 import {
     queryClient,
@@ -75,15 +79,27 @@ function FetchingLivingPlanetVariant({
         return <ChartError className="living-planet-index-chart-box" />
     }
     return (
-        <CaptionedLivingPlanetVariant data={state.data} isStacked={isStacked} />
+        <CaptionedLivingPlanetVariant
+            data={state.data}
+            descriptions={state.descriptions}
+            values={state.values}
+            citations={state.citations}
+            isStacked={isStacked}
+        />
     )
 }
 
 function CaptionedLivingPlanetVariant({
     data,
+    descriptions,
+    values,
+    citations,
     isStacked,
 }: {
     data: LivingPlanetData
+    descriptions: DescriptionsByScientificName | undefined
+    values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
     isStacked: boolean
 }): React.ReactElement {
     const shares = useMemo(
@@ -98,7 +114,13 @@ function CaptionedLivingPlanetVariant({
                     title={TITLE}
                     subtitle={<Intro shares={shares} />}
                 />
-                <LivingPlanetChart data={data} isStacked={isStacked} />
+                <LivingPlanetChart
+                    data={data}
+                    descriptions={descriptions}
+                    values={values}
+                    citations={citations}
+                    isStacked={isStacked}
+                />
                 <ChartFooter note={<FooterNote />} />
             </Frame>
         </BespokeMetadataProvider>
@@ -123,9 +145,12 @@ function Intro({ shares }: { shares: TrendShares }): React.ReactElement {
 function FooterNote(): React.ReactElement {
     return (
         <>
-            (TODO) A population counts as declining or increasing if it changed
-            by more than 1% a year on average, and as little change otherwise.
-            Species descriptions are adapted from Wikipedia (
+            (TODO) Change/yr is the average change per year, calculated the same
+            way as in the Living Planet Report: from the first to the last count
+            for short series, and along a smoothed trend for longer ones. A
+            population counts as declining or increasing if it changed by more
+            than 1% a year, and as little change otherwise. Species descriptions
+            are adapted from Wikipedia (
             <a
                 href="https://creativecommons.org/licenses/by-sa/4.0/"
                 target="_blank"
