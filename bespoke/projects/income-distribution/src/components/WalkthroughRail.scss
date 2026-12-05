@@ -1,0 +1,230 @@
+// The walkthroughs' cards left of a wide chart (WalkthroughRail.tsx)
+.income-distribution-tutorial-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.income-distribution-tutorial-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    padding: 7px;
+    border: 1px solid transparent;
+    background: none;
+    color: $blue-90;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background-color 150ms,
+        border-color 150ms;
+
+    &:hover {
+        border-color: $blue-20;
+        background: $blue-5;
+    }
+
+    &:focus-visible {
+        @include income-distribution-focus-ring;
+    }
+}
+
+.income-distribution-tutorial-card--active,
+.income-distribution-tutorial-card--active:hover {
+    border-color: $blue-20;
+    background: $blue-20;
+}
+
+// A watched walkthrough fades back, as in the design, until pointed at
+.income-distribution-tutorial-card--watched {
+    opacity: 0.5;
+    transition: opacity 150ms;
+
+    &:hover,
+    &:focus-visible {
+        opacity: 1;
+    }
+}
+
+.income-distribution-tutorial-card__thumbnail {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 177 / 99;
+    overflow: hidden;
+    background: $blue-20;
+}
+
+.income-distribution-tutorial-thumbnail {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+// Shown on hover: play, or stop while it plays
+.income-distribution-tutorial-card__play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: $blue-90;
+    color: $white;
+    font-size: 18px;
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    transition: opacity 150ms;
+
+    svg {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+.income-distribution-tutorial-card:hover
+    .income-distribution-tutorial-card__play,
+.income-distribution-tutorial-card:focus-visible
+    .income-distribution-tutorial-card__play {
+    opacity: 1;
+}
+
+.income-distribution-tutorial-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.income-distribution-tutorial-card__category {
+    color: $blue-50;
+}
+
+.income-distribution-tutorial-card__title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.income-distribution-tutorial-card__status {
+    font-size: 14px;
+    line-height: 1.2;
+}
+
+// Narrow charts: the walkthroughs as buttons (after "Exit tutorial" while one
+// plays), in a row that scrolls sideways
+.income-distribution-tutorial-pills {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    // As tall as the walkthroughs' buttons beside it
+    .income-distribution-exit-tutorial {
+        flex-shrink: 0;
+        height: auto;
+        white-space: nowrap;
+    }
+}
+
+// The leading button stays put while the pills scroll under it; its padding
+// covers the gap to the first pill
+.income-distribution-tutorial-pills__leading {
+    display: flex;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    flex-shrink: 0;
+    margin-right: -8px;
+    padding-right: 8px;
+    background: $white;
+}
+
+// A walkthrough's button: its miniature beside two lines, the category and
+// the title
+.income-distribution-tutorial-pill {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 5px;
+    border: 1px solid $blue-20;
+    border-radius: 4px;
+    background: $white;
+    color: $blue-90;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: $blue-5;
+    }
+
+    &:focus-visible {
+        @include income-distribution-focus-ring;
+    }
+}
+
+.income-distribution-tutorial-pill--active,
+.income-distribution-tutorial-pill--active:hover {
+    border-color: $blue-20;
+    background: $blue-20;
+}
+
+.income-distribution-tutorial-pill__thumbnail {
+    display: block;
+    flex-shrink: 0;
+    width: 64px;
+    aspect-ratio: 177 / 99;
+    overflow: hidden;
+    background: $blue-20;
+}
+
+.income-distribution-tutorial-pill__body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.income-distribution-tutorial-pill__category {
+    color: $blue-50;
+}
+
+.income-distribution-tutorial-pill__title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+// The way out of a walkthrough on narrow charts (TutorialVariant.tsx), in
+// front of the pills, in grey so it reads as leaving rather than doing
+.income-distribution-exit-tutorial {
+    @include income-distribution-pill-button;
+
+    border: none;
+    background: $gray-80;
+    color: $white;
+
+    &:hover {
+        background: $gray-90;
+    }
+
+    &:focus-visible {
+        @include income-distribution-focus-ring;
+    }
+}
+
+.income-distribution-exit-tutorial__icon {
+    width: 16px;
+    height: 16px;
+}
