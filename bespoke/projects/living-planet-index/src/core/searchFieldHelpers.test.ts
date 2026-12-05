@@ -22,6 +22,15 @@ describe(selectChips, () => {
         ])
     })
 
+    it("adds a chip naming the species filter", () => {
+        expect(
+            selectChips(
+                { ...NO_FILTERS, species: { speciesIndex: 0, name: "Tiger" } },
+                []
+            )
+        ).toEqual([{ kind: "species", name: "Tiger" }])
+    })
+
     it("makes the last-added chip the last kind, which Backspace removes", () => {
         const chipOrder = addChipKind(["text", "place"], "text")
         expect(selectChips(BOTH_CHIPS, chipOrder).at(-1)?.kind).toBe("text")

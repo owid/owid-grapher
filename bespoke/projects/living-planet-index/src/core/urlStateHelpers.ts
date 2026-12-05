@@ -4,13 +4,18 @@ import {
     normalizeSearchText,
     type Filters,
     type Place,
+    type SpeciesFilter,
+    type StatusFilter,
 } from "./filterHelpers.js"
 import {
     GROUPS,
+    RED_LIST_CATEGORIES,
     type Group,
     type LivingPlanetMetadata,
     type Population,
+    type Species,
 } from "./livingPlanetDataHelpers.js"
+import { getSpeciesName } from "./populationHelpers.js"
 import type { OpenSpecies } from "./livingPlanetReducer.js"
 import {
     DEFAULT_TABLE_SORT,
@@ -32,6 +37,7 @@ export type UrlQuery = {
     q: string | null
     place: string | null
     group: string | null
+    status: string | null
     sort: string | null
     order: string | null
     species: string | null
@@ -45,11 +51,13 @@ export function parseUrlState(
     const view = parseWorldMapView(query.view)
     const filters: Filters = {
         text: normalizeSearchText(query.q ?? ""),
+        species: parseSpecies(query.species, metadata.species),
         place: parsePlace(query.place, metadata.populations),
         group: parseGroup(query.group),
+        status: parseStatus(query.status),
     }
     const sort = parseSort(query.sort, query.order)
-    const openSpecies = parseOpenSpecies(query, metadata)
+    const openSpecies = parseOpenPopulation(query.population, metadata)
     if (view) return { view, filters, sort, openSpecies }
     return { filters, sort, openSpecies }
 }
@@ -66,13 +74,13 @@ export function serializeUrlState(
         q: filters.text === "" ? null : filters.text,
         place: place?.name ?? null,
         group: filters.group ? filters.group.toLowerCase() : null,
+        status: filters.status ? filters.status.toLowerCase() : null,
         sort: sort.column === DEFAULT_TABLE_SORT.column ? null : sort.column,
         order:
             sort.order === getDefaultSortOrder(sort.column) ? null : sort.order,
-        species:
-            openSpecies?.openedBy === "reader" && !openPopulation
-                ? metadata.species[openSpecies.speciesIndex].scientificName
-                : null,
+        species: filters.species
+            ? metadata.species[filters.species.speciesIndex].scientificName
+            : null,
         population: openPopulation ? String(openPopulation.id) : null,
     }
 }
@@ -85,24 +93,31 @@ function findOpenPopulation(
     return metadata.populations[openSpecies.populationIndex]
 }
 
-function parseOpenSpecies(
-    query: UrlQuery,
+function parseOpenPopulation(
+    id: string | null,
     metadata: LivingPlanetMetadata
 ): OpenSpecies | null {
-    const { populations, species } = metadata
-    const populationIndex = findPopulationIndex(query.population, populations)
-    if (populationIndex !== null)
-        return {
-            speciesIndex: populations[populationIndex].speciesIndex,
-            populationIndex,
-            openedBy: "reader",
-        }
-    if (!query.species) return null
+    const { populations } = metadata
+    const populationIndex = findPopulationIndex(id, populations)
+    if (populationIndex === null) return null
+    return {
+        speciesIndex: populations[populationIndex].speciesIndex,
+        populationIndex,
+        openedBy: "reader",
+    }
+}
+
+function parseSpecies(
+    scientificName: string | null,
+    species: readonly Species[]
+): SpeciesFilter | null {
+    if (!scientificName) return null
+    const lowercased = scientificName.toLowerCase()
     const speciesIndex = species.findIndex(
-        (candidate) => candidate.scientificName === query.species
+        (candidate) => candidate.scientificName.toLowerCase() === lowercased
     )
     if (speciesIndex === -1) return null
-    return { speciesIndex, populationIndex: null, openedBy: "reader" }
+    return { speciesIndex, name: getSpeciesName(species[speciesIndex]) }
 }
 
 function findPopulationIndex(
@@ -122,10 +137,15 @@ function parsePlace(
     populations: readonly Pick<Population, "country" | "region">[]
 ): Place | null {
     if (!name) return null
-    if (populations.some((population) => population.region === name))
-        return { kind: "region", name }
-    if (populations.some((population) => population.country === name))
-        return { kind: "country", name }
+    const lowercased = name.toLowerCase()
+    const region = populations.find(
+        (population) => population.region.toLowerCase() === lowercased
+    )?.region
+    if (region) return { kind: "region", name: region }
+    const country = populations.find(
+        (population) => population.country.toLowerCase() === lowercased
+    )?.country
+    if (country) return { kind: "country", name: country }
     return null
 }
 
@@ -133,6 +153,13 @@ function parseGroup(value: string | null): Group | null {
     if (!value) return null
     const lowercased = value.toLowerCase()
     return GROUPS.find((group) => group.toLowerCase() === lowercased) ?? null
+}
+
+function parseStatus(value: string | null): StatusFilter | null {
+    if (!value) return null
+    if (value.toLowerCase() === "threatened") return "threatened"
+    const code = value.toUpperCase()
+    return RED_LIST_CATEGORIES.find((category) => category === code) ?? null
 }
 
 function parseSort(column: string | null, order: string | null): TableSort {

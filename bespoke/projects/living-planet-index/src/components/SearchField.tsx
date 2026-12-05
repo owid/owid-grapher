@@ -6,8 +6,9 @@ import {
 } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
-import type { ChipKind, Place } from "../core/filterHelpers.js"
-import { getFlagUrl, type Chip } from "../core/searchFieldHelpers.js"
+import { formatStatusLabel, type ChipKind } from "../core/filterHelpers.js"
+import type { Chip } from "../core/searchFieldHelpers.js"
+import { PlaceFlag, StatusCodes } from "./SearchIcons.js"
 
 export function SearchField({
     chips,
@@ -18,8 +19,7 @@ export function SearchField({
     onArrowUp,
     onFocus,
     onChipRemove,
-    onEscape,
-    onReset,
+    onClear,
     suggestionListId,
     isSuggestionListOpen,
     activeSuggestionId,
@@ -32,8 +32,7 @@ export function SearchField({
     onArrowUp: () => void
     onFocus: () => void
     onChipRemove: (kind: ChipKind) => void
-    onEscape: () => void
-    onReset: () => void
+    onClear: () => void
     suggestionListId: string
     isSuggestionListOpen: boolean
     activeSuggestionId: string | undefined
@@ -56,7 +55,7 @@ export function SearchField({
             onChipRemove(chips[chips.length - 1].kind)
         } else if (event.key === "Escape" && (input !== "" || hasChips)) {
             event.stopPropagation()
-            onEscape()
+            onClear()
         }
     }
 
@@ -82,7 +81,10 @@ export function SearchField({
                     >
                         <span className="living-planet-index-search__chip-name">
                             {chip.kind === "place" && (
-                                <ChipFlag place={chip.place} />
+                                <PlaceFlag place={chip.place} />
+                            )}
+                            {chip.kind === "status" && (
+                                <StatusCodes status={chip.status} />
                             )}
                             <span className="living-planet-index-search__chip-label">
                                 {label}
@@ -124,7 +126,7 @@ export function SearchField({
                     aria-label="Clear search"
                     title="Clear search"
                     onClick={() => {
-                        onReset()
+                        onClear()
                         inputRef.current?.focus()
                     }}
                 >
@@ -135,23 +137,15 @@ export function SearchField({
     )
 }
 
-function ChipFlag({ place }: { place: Place }): React.ReactElement | null {
-    const flagUrl = getFlagUrl(place)
-    if (!flagUrl) return null
-    return (
-        <img
-            src={flagUrl}
-            alt=""
-            className="living-planet-index-search__chip-flag"
-        />
-    )
-}
-
 function getChipLabel(chip: Chip): string {
     switch (chip.kind) {
         case "text":
             return `“${chip.text}”`
         case "place":
             return chip.place.name
+        case "status":
+            return formatStatusLabel(chip.status)
+        case "species":
+            return chip.name
     }
 }

@@ -66,10 +66,32 @@
         min-width: 0;
     }
 
-    .living-planet-index-search__chip-flag {
+    .living-planet-index-search__flag {
         flex: none;
         width: 14px;
         height: 10.5px;
+    }
+
+    .living-planet-index-search__codes {
+        display: flex;
+        flex: none;
+
+        .red-list-badge {
+            position: relative;
+        }
+
+        .red-list-badge + .red-list-badge {
+            margin-left: -6px;
+        }
+
+        // The most severe category sits on top
+        .red-list-badge:nth-child(1) {
+            z-index: 3;
+        }
+
+        .red-list-badge:nth-child(2) {
+            z-index: 2;
+        }
     }
 
     .living-planet-index-search__chip-label {
@@ -152,9 +174,11 @@
     }
 
     .living-planet-index-search__suggestion-label {
-        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
         white-space: nowrap;
-        text-overflow: ellipsis;
         font-size: 13px;
         font-weight: 400;
         letter-spacing: 0.13px;
@@ -163,6 +187,24 @@
         strong {
             font-weight: 700;
         }
+    }
+
+    .living-planet-index-search__suggestion-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .living-planet-index-search__suggestion-group {
+        flex: none;
+        font-size: 12px;
+        color: $gray-60;
+    }
+
+    .living-planet-index-search__suggestion-scientific-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 12px;
+        color: $gray-60;
     }
 
     .living-planet-index-search__suggestion-kind {
@@ -204,12 +246,6 @@
         &:focus-visible {
             outline: 2px solid $blue-50;
             outline-offset: 1px;
-        }
-
-        &:disabled {
-            color: $gray-50;
-            background: none;
-            cursor: default;
         }
     }
 

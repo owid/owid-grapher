@@ -1,5 +1,10 @@
 import cx from "clsx"
-import { Tippy } from "@ourworldindata/utils"
+import {
+    CHART_LICENSES,
+    DEFAULT_CHART_LICENSE,
+    LicenseOption,
+    Tippy,
+} from "@ourworldindata/utils"
 import { useTippyContainer } from "../../hooks/useTippyContainer.js"
 import { useBespokeMetadataContext } from "../MetadataModal/BespokeMetadataContext.js"
 import { getBespokeSourceLine } from "../MetadataModal/bespokeMetadata.js"
@@ -10,11 +15,16 @@ const CC_BY_TOOLTIP =
 export function ChartFooter({
     source,
     note,
+    license: licenseOverride,
+    showLicense = true,
     className,
 }: {
     /** Overrides the line built from the viz's metadata */
     source?: React.ReactNode
     note?: React.ReactNode
+    /** Overrides the license from the viz's metadata */
+    license?: LicenseOption
+    showLicense?: boolean
     className?: string
 }) {
     const { ref: footerRef, getTippyContainer } =
@@ -25,6 +35,10 @@ export function ChartFooter({
         (metadataContext?.metadata
             ? getBespokeSourceLine(metadataContext.metadata)
             : undefined)
+    const license =
+        licenseOverride ??
+        metadataContext?.metadata?.license ??
+        DEFAULT_CHART_LICENSE
 
     const learnMore = metadataContext?.hasModal ? (
         <>
@@ -39,29 +53,36 @@ export function ChartFooter({
         </>
     ) : null
 
-    const ccBy = (
-        <Tippy
-            content={CC_BY_TOOLTIP}
-            appendTo={getTippyContainer}
-            arrow={false}
+    const licenseAnchor = (
+        <a
+            className="chart-footer__cc"
+            href={CHART_LICENSES[license].url}
+            target="_blank"
+            rel="noopener noreferrer"
         >
-            <a
-                className="chart-footer__cc"
-                href="https://creativecommons.org/licenses/by/4.0/"
-                target="_blank"
-                rel="noopener noreferrer"
-            >
-                CC BY
-            </a>
-        </Tippy>
+            {CHART_LICENSES[license].name}
+        </a>
     )
 
-    const ccBySlot = (
+    const licenseLink =
+        license === DEFAULT_CHART_LICENSE ? (
+            <Tippy
+                content={CC_BY_TOOLTIP}
+                appendTo={getTippyContainer}
+                arrow={false}
+            >
+                {licenseAnchor}
+            </Tippy>
+        ) : (
+            licenseAnchor
+        )
+
+    const licenseSlot = (
         <>
             <span className="chart-footer__cc-space" aria-hidden="true">
-                CC BY
+                {CHART_LICENSES[license].name}
             </span>
-            {ccBy}
+            {licenseLink}
         </>
     )
 
@@ -70,12 +91,12 @@ export function ChartFooter({
             <div className="chart-footer__source">
                 <strong>Data source:</strong> {sourceLine}
                 {learnMore}
-                {!note && ccBySlot}
+                {!note && showLicense && licenseSlot}
             </div>
             {note && (
                 <div className="chart-footer__note">
                     <strong>Note:</strong> {note}
-                    {ccBySlot}
+                    {showLicense && licenseSlot}
                 </div>
             )}
         </footer>

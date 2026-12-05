@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import type { AutoZoom } from "../core/livingPlanetChartReducer.js"
 import type { HoveredRow } from "../core/hoveredRowHelpers.js"
 import type { OpenSpecies } from "../core/livingPlanetReducer.js"
 import {
@@ -193,10 +192,6 @@ describe(shouldShowOffscreenMarkers, () => {
         populationIndex: null,
         openedBy: "reader",
     }
-    const speciesAutoZoom: AutoZoom = {
-        owner: { kind: "species", speciesIndex: 7 },
-        viewBefore: { longitude: 0, latitude: 0, zoom: 1 },
-    }
     const hoveredOtherSpecies: HoveredRow = {
         speciesIndex: 3,
         populationIndex: null,
@@ -205,7 +200,7 @@ describe(shouldShowOffscreenMarkers, () => {
         zoomScale: 4,
         hoveredRow: null,
         openSpecies: null,
-        autoZoom: null,
+        hasPlaceFilter: false,
         isMapMoving: false,
     }
 
@@ -234,7 +229,6 @@ describe(shouldShowOffscreenMarkers, () => {
             overrides: {
                 hoveredRow: { speciesIndex: 7, populationIndex: null },
                 openSpecies,
-                autoZoom: speciesAutoZoom,
             },
             expected: false,
         },
@@ -243,38 +237,37 @@ describe(shouldShowOffscreenMarkers, () => {
             overrides: {
                 hoveredRow: { speciesIndex: 7, populationIndex: 12 },
                 openSpecies,
-                autoZoom: speciesAutoZoom,
             },
             expected: false,
         },
         {
-            name: "the map resting at the open species' automatic zoom",
-            overrides: { openSpecies, autoZoom: speciesAutoZoom },
+            name: "an open species on a zoomed-in map at rest, whoever zoomed it",
+            overrides: { openSpecies },
             expected: true,
         },
         {
-            name: "the map flying to the open species' automatic zoom",
-            overrides: {
-                openSpecies,
-                autoZoom: speciesAutoZoom,
-                isMapMoving: true,
-            },
+            name: "an open species while the map is moving",
+            overrides: { openSpecies, isMapMoving: true },
             expected: false,
         },
         {
-            name: "an open species inside a text search's automatic zoom",
-            overrides: {
-                openSpecies,
-                autoZoom: {
-                    ...speciesAutoZoom,
-                    owner: { kind: "text" },
-                },
-            },
+            name: "a place filter on a zoomed-in map at rest",
+            overrides: { hasPlaceFilter: true },
+            expected: true,
+        },
+        {
+            name: "a place filter while the map is moving",
+            overrides: { hasPlaceFilter: true, isMapMoving: true },
             expected: false,
         },
         {
-            name: "an open species on a map the reader zoomed",
-            overrides: { openSpecies },
+            name: "a zoomed-in map at rest with neither a species nor a place",
+            overrides: {},
+            expected: false,
+        },
+        {
+            name: "an open species at the world view",
+            overrides: { openSpecies, zoomScale: 1.01 },
             expected: false,
         },
     ])("$name: $expected", ({ overrides, expected }) => {

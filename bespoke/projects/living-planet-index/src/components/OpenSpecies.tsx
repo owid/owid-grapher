@@ -43,6 +43,7 @@ export function OpenSpecies({
     descriptions,
     values,
     citations,
+    hasLoadError,
     isStuck,
     rowIndex,
     widthPx,
@@ -60,6 +61,7 @@ export function OpenSpecies({
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
     citations: string[] | undefined
+    hasLoadError: boolean
     isStuck: boolean
     rowIndex: number
     widthPx: number
@@ -141,6 +143,7 @@ export function OpenSpecies({
                                 <SpeciesBlock
                                     species={species}
                                     descriptions={descriptions}
+                                    hasLoadError={hasLoadError}
                                     widthPx={widthPx}
                                 />
                             </td>
@@ -183,10 +186,12 @@ export function OpenSpecies({
 function SpeciesBlock({
     species,
     descriptions,
+    hasLoadError,
     widthPx,
 }: {
     species: Species
     descriptions: DescriptionsByScientificName | undefined
+    hasLoadError: boolean
     widthPx: number
 }): React.ReactElement {
     const { photo } = species
@@ -210,6 +215,12 @@ function SpeciesBlock({
                 </div>
             )}
             <div className="open-species__text">
+                {hasLoadError && (
+                    <p className="open-species__load-error">
+                        Some data for this species couldn't load. Reload the
+                        page to try again.
+                    </p>
+                )}
                 <Description
                     state={getDescriptionState(
                         descriptions,
@@ -253,7 +264,7 @@ function Description({
     if (state.status === "missing") {
         return (
             <p className="open-species__description">
-                No description found for this species.
+                No description available for this species.
             </p>
         )
     }

@@ -84,6 +84,7 @@ function FetchingLivingPlanetVariant({
             descriptions={state.descriptions}
             values={state.values}
             citations={state.citations}
+            hasLoadError={state.hasLoadError}
             isStacked={isStacked}
         />
     )
@@ -94,12 +95,14 @@ function CaptionedLivingPlanetVariant({
     descriptions,
     values,
     citations,
+    hasLoadError,
     isStacked,
 }: {
     data: LivingPlanetData
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
     citations: string[] | undefined
+    hasLoadError: boolean
     isStacked: boolean
 }): React.ReactElement {
     const shares = useMemo(
@@ -119,9 +122,10 @@ function CaptionedLivingPlanetVariant({
                     descriptions={descriptions}
                     values={values}
                     citations={citations}
+                    hasLoadError={hasLoadError}
                     isStacked={isStacked}
                 />
-                <ChartFooter note={<FooterNote />} />
+                <ChartFooter note={<FooterNote />} showLicense={false} />
             </Frame>
         </BespokeMetadataProvider>
     )
@@ -145,22 +149,36 @@ function Intro({ shares }: { shares: TrendShares }): React.ReactElement {
 function FooterNote(): React.ReactElement {
     return (
         <>
-            Change per year is the average change per year, calculated the same
-            way as in the Living Planet Report: from the first to the last count
-            for short series, and along a smoothed trend for longer ones.
+            Change per year is the average annual change, calculated the same
+            way as the Living Planet Index: from the first to the last count for
+            short series, and along a smoothed trend for longer ones.
             Populations that changed by more than 1% a year are shown as
-            declining or increasing. Species descriptions are adapted from
-            Wikipedia (
-            <a
-                href="https://creativecommons.org/licenses/by-sa/4.0/"
-                target="_blank"
-                rel="noopener noreferrer"
-            >
+            declining or increasing. Data Visualization by Our World in Data (
+            <LicenseLink href="https://creativecommons.org/licenses/by/4.0/">
+                CC BY
+            </LicenseLink>
+            ). Photos are licensed individually, as credited. Species
+            descriptions are adapted from Wikipedia (
+            <LicenseLink href="https://creativecommons.org/licenses/by-sa/4.0/">
                 CC BY-SA 4.0
-            </a>
+            </LicenseLink>
             ). Conservation status is from the IUCN Red List, via Wikipedia and
-            Wikidata. Each photo is cropped and shows its own licence.
+            Wikidata.
         </>
+    )
+}
+
+function LicenseLink({
+    href,
+    children,
+}: {
+    href: string
+    children: React.ReactNode
+}): React.ReactElement {
+    return (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+            {children}
+        </a>
     )
 }
 

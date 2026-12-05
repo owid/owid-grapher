@@ -1,4 +1,6 @@
 import type { Suggestion } from "../core/suggestionHelpers.js"
+import { GroupIcon } from "./GroupIcon.js"
+import { PlaceFlag, StatusCodes } from "./SearchIcons.js"
 
 export function getSuggestionOptionId(listId: string, index: number): string {
     return `${listId}-option-${index}`
@@ -36,7 +38,16 @@ export function SuggestionList({
                     onClick={() => onChoose(suggestion)}
                 >
                     <span className="living-planet-index-search__suggestion-label">
-                        {renderLabel(suggestion)}
+                        <span className="living-planet-index-search__suggestion-name">
+                            {renderLabel(suggestion)}
+                        </span>
+                        <SuggestionIcon suggestion={suggestion} />
+                        {suggestion.kind === "species" &&
+                            suggestion.scientificName && (
+                                <span className="living-planet-index-search__suggestion-scientific-name">
+                                    {suggestion.scientificName}
+                                </span>
+                            )}
                     </span>
                     <span className="living-planet-index-search__suggestion-kind">
                         {getKindLabel(suggestion)}
@@ -47,15 +58,45 @@ export function SuggestionList({
     )
 }
 
+function SuggestionIcon({
+    suggestion,
+}: {
+    suggestion: Suggestion
+}): React.ReactElement | null {
+    switch (suggestion.kind) {
+        case "species":
+            return (
+                <span className="living-planet-index-search__suggestion-group">
+                    <GroupIcon group={suggestion.group} />
+                </span>
+            )
+        case "place":
+            return <PlaceFlag place={suggestion.place} />
+        case "status":
+            return <StatusCodes status={suggestion.status} />
+    }
+}
+
 function getSuggestionKey(suggestion: Suggestion): string {
-    return suggestion.kind === "species"
-        ? `species-${suggestion.speciesIndex}`
-        : `${suggestion.place.kind}-${suggestion.place.name}`
+    switch (suggestion.kind) {
+        case "species":
+            return `species-${suggestion.speciesIndex}`
+        case "place":
+            return `${suggestion.place.kind}-${suggestion.place.name}`
+        case "status":
+            return `status-${suggestion.status}`
+    }
 }
 
 function getKindLabel(suggestion: Suggestion): string {
-    if (suggestion.kind === "species") return "Species"
-    return suggestion.place.kind === "country" ? "Country" : "Region"
+    switch (suggestion.kind) {
+        case "species":
+            return "Species"
+        case "place":
+            return suggestion.place.kind === "country" ? "Country" : "Region"
+        case "status":
+            return "Conservation status"
+    }
 }
 
 function renderLabel({

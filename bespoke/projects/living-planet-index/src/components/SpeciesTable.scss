@@ -3,6 +3,12 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    overflow-anchor: none;
+
+    // Focusable only so Escape reaches the table after a click; Tab never lands here
+    &:focus {
+        outline: none;
+    }
 
     .species-table__table {
         width: 100%;

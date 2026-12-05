@@ -10,8 +10,7 @@ import type { Population } from "./livingPlanetDataHelpers.js"
 const MIDDLE_LOWER_QUANTILE = 0.02
 const MIDDLE_UPPER_QUANTILE = 0.98
 const MIN_POPULATIONS_FOR_QUANTILES = 20
-const MIN_BOX_WIDTH_PX = 120
-const MIN_BOX_HEIGHT_PX = 80
+const MIN_BOX_SIZE: BoxSize = { width: 120, height: 80 }
 const FILL_RATIO = 0.85
 const MAX_FIT_SCALE = 12
 const PAN_MARGIN_PX = 24
@@ -22,11 +21,14 @@ export interface MapCamera {
     restingZoomTransform: WorldMapZoomTransform
 }
 
-interface Box {
-    centerX: number
-    centerY: number
+interface BoxSize {
     width: number
     height: number
+}
+
+interface Box extends BoxSize {
+    centerX: number
+    centerY: number
 }
 
 interface FitArea {
@@ -39,20 +41,17 @@ export function fitPopulations(
     fittedLayout: WorldMapLayout,
     populations: readonly Population[]
 ): WorldMapZoomTransform {
-    const box = findBox(fittedLayout, populations)
-    const area = findFitArea(fittedLayout)
-    const areaHeight = area.bottom - area.top
-    const scale = clamp(
-        FILL_RATIO * Math.min(area.width / box.width, areaHeight / box.height),
-        1,
-        MAX_FIT_SCALE
-    )
-    return centerZoomTransform(
-        fittedLayout,
-        [box.centerX, box.centerY],
-        scale,
-        [area.width / 2, (area.top + area.bottom) / 2]
-    )
+    const box = findBox(fittedLayout, populations, MIN_BOX_SIZE)
+    return fitBox(fittedLayout, box, MAX_FIT_SCALE)
+}
+
+export function fitPopulationsWithoutZoomingIn(
+    camera: MapCamera,
+    populations: readonly Population[]
+): WorldMapZoomTransform {
+    const { fittedLayout, restingZoomTransform } = camera
+    const box = findBox(fittedLayout, populations, { width: 0, height: 0 })
+    return fitBox(fittedLayout, box, restingZoomTransform.scale)
 }
 
 export function isLocalFit(fit: WorldMapZoomTransform): boolean {
@@ -110,9 +109,30 @@ function findFitArea(fittedLayout: WorldMapLayout): FitArea {
     return { top, bottom, width }
 }
 
+function fitBox(
+    fittedLayout: WorldMapLayout,
+    box: Box,
+    maxScale: number
+): WorldMapZoomTransform {
+    const area = findFitArea(fittedLayout)
+    const areaHeight = area.bottom - area.top
+    const scale = clamp(
+        FILL_RATIO * Math.min(area.width / box.width, areaHeight / box.height),
+        1,
+        maxScale
+    )
+    return centerZoomTransform(
+        fittedLayout,
+        [box.centerX, box.centerY],
+        scale,
+        [area.width / 2, (area.top + area.bottom) / 2]
+    )
+}
+
 function findBox(
     fittedLayout: WorldMapLayout,
-    populations: readonly Population[]
+    populations: readonly Population[],
+    minSize: BoxSize
 ): Box {
     const projected = populations.map(({ lon, lat }) =>
         fittedLayout.projectToContainer(lon, lat)
@@ -124,8 +144,8 @@ function findBox(
     return {
         centerX: (minX + maxX) / 2,
         centerY: (minY + maxY) / 2,
-        width: Math.max(maxX - minX, MIN_BOX_WIDTH_PX),
-        height: Math.max(maxY - minY, MIN_BOX_HEIGHT_PX),
+        width: Math.max(maxX - minX, minSize.width),
+        height: Math.max(maxY - minY, minSize.height),
     }
 }
 

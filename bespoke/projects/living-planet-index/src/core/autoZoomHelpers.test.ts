@@ -8,6 +8,7 @@ import {
 import {
     findPopulationPan,
     fitPopulations,
+    fitPopulationsWithoutZoomingIn,
     isLocalFit,
     type MapCamera,
 } from "./autoZoomHelpers.js"
@@ -38,6 +39,29 @@ describe(fitPopulations, () => {
         expect(
             fitPopulations(FITTED_LAYOUT, [...cluster, at(-40, 170)]).scale
         ).toBeLessThan(2)
+    })
+})
+
+describe(fitPopulationsWithoutZoomingIn, () => {
+    const MUNICH = at(48.1, 11.6)
+    const zoomedOnMunich = cameraWith(MUNICH, [500, 350])
+
+    it("pans to a single off-screen spot at the same zoom", () => {
+        const azores = at(37.8, -27.18)
+        const fit = fitPopulationsWithoutZoomingIn(zoomedOnMunich, [azores])
+        expect(fit.scale).toBe(4)
+        expect(isInFitArea(fit, azores)).toBe(true)
+    })
+
+    it("zooms out just enough when the spots don't fit at the current zoom", () => {
+        const tokyo = at(35.7, 139.7)
+        const fit = fitPopulationsWithoutZoomingIn(zoomedOnMunich, [
+            MUNICH,
+            tokyo,
+        ])
+        expect(fit.scale).toBeLessThan(4)
+        expect(isInFitArea(fit, MUNICH)).toBe(true)
+        expect(isInFitArea(fit, tokyo)).toBe(true)
     })
 })
 

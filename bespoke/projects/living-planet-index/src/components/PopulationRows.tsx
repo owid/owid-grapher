@@ -4,7 +4,7 @@ import { Tippy } from "@ourworldindata/utils"
 
 import { useTippyContainer } from "../../../../hooks/useTippyContainer.js"
 
-import { DETAIL_TREND_COLORS, TREND_COLORS } from "../core/constants.js"
+import { TREND_COLORS } from "../core/constants.js"
 import type {
     Population,
     ValuesByYearOffset,
@@ -61,6 +61,9 @@ export function PopulationRows({
     const decadeLabels = getDecadeLabels(decadeSpans)
     const shadedDecadeSpans = getShadedDecadeSpans(decadeSpans)
     const leftCount = rowCount - shownPopulationIndexes.length
+    const isOnlyShownRowOpen =
+        shownPopulationIndexes.length === 1 &&
+        shownPopulationIndexes[0] === openPopulationIndex
     return (
         <table className="population-rows" ref={tableRef}>
             <colgroup>
@@ -98,20 +101,22 @@ export function PopulationRows({
                         className="population-rows__header-cell population-rows__header-cell--sparkline"
                     >
                         <span className="sr-only">Trend over time</span>
-                        <span
-                            className="population-rows__decades"
-                            aria-hidden="true"
-                        >
-                            {decadeLabels.map((label) => (
-                                <span
-                                    key={label.text}
-                                    className="population-rows__decade"
-                                    style={{ left: label.centerXPx }}
-                                >
-                                    {label.text}
-                                </span>
-                            ))}
-                        </span>
+                        {!isOnlyShownRowOpen && (
+                            <span
+                                className="population-rows__decades"
+                                aria-hidden="true"
+                            >
+                                {decadeLabels.map((label) => (
+                                    <span
+                                        key={label.text}
+                                        className="population-rows__decade"
+                                        style={{ left: label.centerXPx }}
+                                    >
+                                        {label.text}
+                                    </span>
+                                ))}
+                            </span>
+                        )}
                     </th>
                 </tr>
             </thead>
@@ -255,9 +260,7 @@ function PopulationDetailRow({
                         widthPx: chartWidthPx,
                     })}
                     chartWidthPx={chartWidthPx}
-                    color={
-                        DETAIL_TREND_COLORS[getTrendClass(population.annual)]
-                    }
+                    color={TREND_COLORS[getTrendClass(population.annual)]}
                 />
             </td>
         </tr>

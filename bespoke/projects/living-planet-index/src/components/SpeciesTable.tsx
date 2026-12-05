@@ -1,4 +1,5 @@
 import {
+    memo,
     useCallback,
     useEffectEvent,
     useLayoutEffect,
@@ -80,7 +81,7 @@ const SORT_ICON_BY_ORDER: Record<SortOrder, IconDefinition> = {
     desc: faArrowUpLong,
 }
 
-export function SpeciesTable({
+export const SpeciesTable = memo(function SpeciesTable({
     rows,
     species,
     sort,
@@ -89,6 +90,7 @@ export function SpeciesTable({
     descriptions,
     values,
     citations,
+    hasLoadError,
     populations,
     isShownByPopulationIndex,
     sortedPopulationIndexesBySpecies,
@@ -113,6 +115,7 @@ export function SpeciesTable({
     descriptions: DescriptionsByScientificName | undefined
     values: ValuesByYearOffset[] | undefined
     citations: string[] | undefined
+    hasLoadError: boolean
     populations: readonly Population[]
     isShownByPopulationIndex: readonly boolean[]
     sortedPopulationIndexesBySpecies: readonly (readonly number[])[]
@@ -257,6 +260,7 @@ export function SpeciesTable({
         <div
             ref={setScrollBoxRef}
             className="species-table"
+            tabIndex={-1}
             onScroll={(event) => {
                 const { scrollTop } = event.currentTarget
                 // Renders the new row window before the browser paints the scroll
@@ -344,6 +348,7 @@ export function SpeciesTable({
                                     descriptions={descriptions}
                                     values={values}
                                     citations={citations}
+                                    hasLoadError={hasLoadError}
                                     isStuck={isOpenItemStuck}
                                     rowIndex={index + 2}
                                     widthPx={viewportWidthPx}
@@ -403,7 +408,7 @@ export function SpeciesTable({
             </table>
         </div>
     )
-}
+})
 
 function getOpenDetailHeightPx({
     populationIndex,

@@ -90,7 +90,9 @@ export function formatIntroShare(percent: number): string {
     return percent === 50 ? "half" : `${percent}%`
 }
 
-export function getSpeciesName(species: Species): string {
+export function getSpeciesName(
+    species: Pick<Species, "commonName" | "scientificName">
+): string {
     return species.commonName || species.scientificName
 }
 
