@@ -91,6 +91,30 @@ const WORLD_LEGEND_ENTRY: LegendEntry = {
  * put around and into it.
  */
 
+/**
+ * A click on the chart's title scrolls the chart's frame into view: centred
+ * on the screen when it fits, else with its top at the screen's top
+ */
+function scrollFrameIntoViewOnTitleClick(
+    event: React.MouseEvent<HTMLElement>
+): void {
+    if (!(event.target instanceof Element)) return
+    if (!event.target.closest(".chart-header__title")) return
+    const frame = event.currentTarget.closest(".frame")
+    if (!frame) return
+    const rect = frame.getBoundingClientRect()
+    const viewportHeight = window.innerHeight
+    const offset =
+        rect.height <= viewportHeight ? (viewportHeight - rect.height) / 2 : 0
+    const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches
+    window.scrollTo({
+        top: window.scrollY + rect.top - offset,
+        behavior: reduceMotion ? "auto" : "smooth",
+    })
+}
+
 export function IncomeDistributionFrame({
     metadata,
     yearData,
@@ -329,7 +353,13 @@ export function IncomeDistributionFrame({
             <Frame
                 className={cx("income-distribution-captioned-chart", className)}
             >
-                {header}
+                {/* Clicking the title brings the whole chart into view */}
+                <div
+                    className="income-distribution-captioned-chart__header"
+                    onClick={scrollFrameIntoViewOnTitleClick}
+                >
+                    {header}
+                </div>
                 {showToolbar && (
                     <div className="income-distribution-captioned-chart__toolbar">
                         {(showEditCountries || settingsControl) && (

@@ -109,3 +109,9 @@
     bottom: 4px;
     z-index: 2;
 }
+
+// The title scrolls the chart into view when clicked (see
+// scrollFrameIntoViewOnTitleClick)
+.income-distribution-captioned-chart__header .chart-header__title {
+    cursor: pointer;
+}
