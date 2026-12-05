@@ -349,7 +349,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             !!this.indicatorId && this.isInheritanceEnabled
         return new URLSearchParams({
             inheritance: shouldEnableInheritance ? "enable" : "disable",
-            forceDatapage: String(this.forceDatapage),
         })
     }
 
@@ -394,6 +393,46 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         return json.savedPatch
     }
 
+    private async setPublished(
+        editor: ConfigEditor,
+        published: boolean
+    ): Promise<void> {
+        const { grapherState } = editor
+        // requestJSON has already shown the error
+        const isPatched = await this.admin
+            .requestJSON(
+                `/api/charts/${grapherState.id}`,
+                { published },
+                "PATCH"
+            )
+            .then(
+                () => true,
+                () => false
+            )
+        if (!isPatched) return
+        runInAction(() => {
+            grapherState.isPublished = published || undefined
+            grapherState.version += 1
+            const savedPatch: GrapherInterface = published
+                ? { ...editor.savedPatchConfig, isPublished: true }
+                : _.omit(editor.savedPatchConfig, "isPublished")
+            editor.markAsSaved(savedPatch)
+            this.savedPatchConfig = savedPatch
+        })
+        void this.fetchLogs()
+    }
+
+    @action.bound async onForceDatapageChange(
+        forceDatapage: boolean
+    ): Promise<void> {
+        await this.admin.requestJSON(
+            `/api/charts/${this.props.grapherId}`,
+            { forceDatapage },
+            "PATCH"
+        )
+        runInAction(() => (this.forceDatapage = forceDatapage))
+    }
+
     private saveActions(editor: ConfigEditor): ChartSaveActions {
         return {
             saveAsNew: async () => {
@@ -411,30 +450,37 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                     chartJson,
                     "POST"
                 )
-                if (json.success)
+                if (json.success) {
+                    if (this.forceDatapage)
+                        await this.admin.requestJSON(
+                            `/api/charts/${json.chartId}`,
+                            { forceDatapage: true },
+                            "PATCH"
+                        )
                     w.location.assign(
                         this.admin.url(`charts/${json.chartId}/edit`)
                     )
+                }
             },
 
-            togglePublished: () => {
+            togglePublished: async () => {
                 const { grapherState } = editor
-                const wasPublished = grapherState.isPublished
-                const rollBack = action(
-                    () => (grapherState.isPublished = wasPublished)
-                )
-                if (wasPublished) {
+                if (grapherState.isPublished) {
                     const message = makeUnpublishConfirmMessage(this.references)
                     if (!window.confirm(message)) return
-                    runInAction(() => (grapherState.isPublished = undefined))
-                    void editor.saveGrapher({ onError: rollBack })
+                    await this.setPublished(editor, false)
                 } else {
                     const message = makePublishConfirmMessage(
                         grapherState.displaySlug
                     )
                     if (!window.confirm(message)) return
-                    runInAction(() => (grapherState.isPublished = true))
-                    void editor.saveGrapher({ onError: rollBack })
+                    if (!grapherState.slug)
+                        runInAction(
+                            () => (grapherState.slug = grapherState.displaySlug)
+                        )
+                    if (editor.isModified && !(await editor.saveGrapher()))
+                        return
+                    await this.setPublished(editor, true)
                 }
             },
 
@@ -537,10 +583,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                             availableTags={this.availableTags}
                             onSaveTags={this.saveTags}
                             forceDatapage={this.forceDatapage}
-                            onForceDatapageChange={action(
-                                (forceDatapage: boolean) =>
-                                    (this.forceDatapage = forceDatapage)
-                            )}
+                            onForceDatapageChange={this.onForceDatapageChange}
                         />
                     </>
                 ),

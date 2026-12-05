@@ -7,7 +7,7 @@ import { NarrativeChartNameModal } from "./NarrativeChartNameModal.js"
 
 export interface ChartSaveActions {
     saveAsNew: () => Promise<void>
-    togglePublished: () => void
+    togglePublished: () => Promise<void>
     delete: () => Promise<void>
     saveAsNarrativeChart: (
         name: string

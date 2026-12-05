@@ -706,20 +706,7 @@ export class ChartList extends React.Component<ChartListProps> {
             : makeUnpublishConfirmMessage(await this.fetchRefs(chart.id))
         if (!window.confirm(message)) return
 
-        const patch: GrapherInterface = await admin.getJSON(
-            `/api/charts/${chart.id}.patchConfig.json`
-        )
-        await admin.requestJSON(
-            `/api/charts/${chart.id}`,
-            shouldPublish
-                ? {
-                      ...patch,
-                      isPublished: true,
-                      slug: patch.slug || slug,
-                  }
-                : lodash.omit(patch, "isPublished"),
-            "PUT"
-        )
+        if (!(await this.trySetPublished(chart, shouldPublish, slug))) return
 
         const now = new Date().toISOString()
         const updatedChart: ChartListItem = {
@@ -741,6 +728,32 @@ export class ChartList extends React.Component<ChartListProps> {
                 const index = charts.findIndex((c) => c.id === chart.id)
                 if (index !== -1) charts[index] = updatedChart
             })
+    }
+
+    private async trySetPublished(
+        chart: ChartListItem,
+        published: boolean,
+        slug: string
+    ): Promise<boolean> {
+        const { admin } = this.context
+        const path = `/api/charts/${chart.id}`
+        try {
+            if (published && !chart.slug) {
+                const patch: GrapherInterface = await admin.getJSON(
+                    `${path}.patchConfig.json`
+                )
+                if (!patch.slug)
+                    await admin.requestJSON(path, { ...patch, slug }, "PUT", {
+                        onFailure: "show",
+                    })
+            }
+            await admin.requestJSON(path, { published }, "PATCH", {
+                onFailure: "show",
+            })
+            return true
+        } catch {
+            return false
+        }
     }
 
     @bind async getTags() {

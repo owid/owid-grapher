@@ -362,16 +362,14 @@ export class ConfigEditor {
         await this.commitDimensionsAndReloadData()
     }
 
-    async saveGrapher({
-        onError,
-    }: { onError?: () => void } = {}): Promise<void> {
+    /** Resolves to false when the host rejected the save */
+    async saveGrapher(): Promise<boolean> {
         const { patchConfig } = this
         let saved: GrapherInterface | void
         try {
             saved = await this.manager.onSave(patchConfig, this)
         } catch {
-            onError?.()
-            return
+            return false
         }
         runInAction(() => {
             const savedPatch = saved ?? patchConfig
@@ -405,6 +403,7 @@ export class ConfigEditor {
             }
             this.markAsSaved(savedPatch)
         })
+        return true
     }
 }
 
