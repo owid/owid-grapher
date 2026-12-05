@@ -80,6 +80,14 @@
     margin-left: auto;
 }
 
+// Wider charts without the rail of walkthroughs: "Configure" lines up with
+// the legend's box below it, which keeps the plot's right margin
+// (.income-distribution-captioned-chart__overlays)
+.income-distribution:not(.income-distribution--narrow)
+    .income-distribution-captioned-chart__toolbar-actions {
+    margin-right: 16px;
+}
+
 // Narrow charts: the legend under the axis
 .income-distribution-captioned-chart__legend-below {
     margin-top: 12px;

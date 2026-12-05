@@ -378,9 +378,12 @@ export function IncomeDistributionFrame({
                                 : undefined
                         }
                     >
-                        {(showEditCountries || settingsControl) && (
+                        {/* "Edit countries" only where the layout puts it in
+                            this row (narrow charts); wider ones have it in
+                            the legend, with only the settings button here */}
+                        {(showLayoutToolbar || settingsControl) && (
                             <div className="income-distribution-captioned-chart__toolbar-actions">
-                                {showEditCountries &&
+                                {showLayoutToolbar &&
                                     editCountriesControl("button")}
                                 {settingsControl}
                             </div>
