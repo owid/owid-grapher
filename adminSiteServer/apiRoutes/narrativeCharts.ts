@@ -21,8 +21,13 @@ import {
     DbPlainMultiDimXChartConfig,
     MultiDimXChartConfigsTableName,
     DbInsertChartConfig,
+    MultiDimDimensionChoices,
 } from "@ourworldindata/types"
-import { diffGrapherConfigs, mergeGrapherConfigs } from "@ourworldindata/utils"
+import {
+    diffGrapherConfigs,
+    mergeGrapherConfigs,
+    omitNotApplicableDimensions,
+} from "@ourworldindata/utils"
 import * as z from "zod"
 import {
     ApiNarrativeChartOverview,
@@ -142,6 +147,21 @@ async function getChartConfigByMultiDimXChartConfigId(
         )
     }
     return parseAndMigrateChartConfig(row.config)
+}
+
+/**
+ * The parent multi-dim's query params: the given ones with the view's
+ * dimensions set. Dimensions that don't apply to the view are removed.
+ */
+function withViewDimensions(
+    queryParams: Record<string, unknown> | undefined,
+    viewDimensions: MultiDimDimensionChoices | undefined
+): Record<string, unknown> {
+    if (!viewDimensions) return { ...queryParams }
+    return {
+        ..._.omit(queryParams, Object.keys(viewDimensions)),
+        ...omitNotApplicableDimensions(viewDimensions),
+    }
 }
 
 async function getViewDimensions(
@@ -426,10 +446,9 @@ async function createNarrativeChartFromMultiDimView(
         parentMultiDimXChartConfigId: multiDimXChartConfig.id,
         chartConfigId,
         patchConfigId,
-        queryParamsForParentChart: JSON.stringify({
-            ...queryParams,
-            ...viewDimensions,
-        }),
+        queryParamsForParentChart: JSON.stringify(
+            withViewDimensions(queryParams, viewDimensions)
+        ),
     })
     return { narrativeChartId, success: true }
 }
@@ -568,10 +587,9 @@ export async function updateNarrativeChart(
         .update({
             updatedAt: new Date(),
             lastEditedByUserId: user.id,
-            queryParamsForParentChart: JSON.stringify({
-                ...queryParams,
-                ...viewDimensions,
-            }),
+            queryParamsForParentChart: JSON.stringify(
+                withViewDimensions(queryParams, viewDimensions)
+            ),
         })
 
     const references = await getPublishedLinksTo(

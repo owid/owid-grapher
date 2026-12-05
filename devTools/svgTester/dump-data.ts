@@ -21,7 +21,10 @@ import {
     SVG_TESTER_SUITES,
     type SvgTesterSuite,
 } from "@ourworldindata/types"
-import { queryParamsToStr } from "@ourworldindata/utils"
+import {
+    omitNotApplicableDimensions,
+    queryParamsToStr,
+} from "@ourworldindata/utils"
 
 import fs from "fs-extra"
 
@@ -151,7 +154,9 @@ async function getAllPublishedMultiDimViews(
             const config = chartConfigsById.get(view.fullConfigId)
             if (!config) continue
 
-            const queryStr = queryParamsToStr(view.dimensions)
+            const queryStr = queryParamsToStr(
+                omitNotApplicableDimensions(view.dimensions)
+            )
             const id = `${multiDim.slug}${queryStr}`
 
             chartConfigs.push({ id, config })

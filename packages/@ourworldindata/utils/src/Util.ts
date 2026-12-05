@@ -62,6 +62,7 @@ import {
     TimeInterval,
     type SubYearlyTimeInterval,
     type OwidVariableDisplayConfigInterface,
+    MultiDimDimensionChoices,
 } from "@ourworldindata/types"
 import { Point, PointVector } from "./PointVector.js"
 import * as React from "react"
@@ -2624,10 +2625,23 @@ export function getDisplayUnit(
     return strippedUnit
 }
 
+/**
+ * The dimension choices without the dimensions that don't apply (`null`),
+ * which are left out of a multi-dim view's URL and id.
+ */
+export function omitNotApplicableDimensions(
+    dimensions: MultiDimDimensionChoices
+): Record<string, string> {
+    return _.pickBy(
+        dimensions,
+        (choice): choice is string => choice !== null && choice !== undefined
+    )
+}
+
 export function dimensionsToViewId(
-    dimensions: Record<string, string> // Keys: dimension slugs, values: choice slugs
+    dimensions: MultiDimDimensionChoices
 ): string {
-    return Object.entries(dimensions)
+    return Object.entries(omitNotApplicableDimensions(dimensions))
         .sort(([keyA], [keyB]) => keyA.localeCompare(keyB))
         .map(([key, value]) => `${slugify(key)}=${slugify(value)}`)
         .join("__")

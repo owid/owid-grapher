@@ -10,9 +10,9 @@ import {
 import { DimensionEnriched } from "@ourworldindata/types"
 import DimensionLabel from "./DimensionLabel.js"
 import DisabledReasonTooltip, {
-    DISABLED_CONTROL_REASON,
     UNAVAILABLE_OPTION_REASON,
 } from "./DisabledReasonTooltip.js"
+import { getDisabledControlReason } from "./multiDimSettings.js"
 
 // A segmented toggle group, exposed to assistive technology as a radio group.
 // It's a React Aria ToggleButtonGroup in single selection mode rather than a
@@ -28,7 +28,8 @@ export default function DimensionToggleButtons({
     className?: string
     dimension: DimensionEnriched
     availableChoiceSlugs: Set<string>
-    value: string
+    // `null` when the dimension doesn't apply to the current view
+    value: string | null
     onChange: (value: string) => void
     readOnly?: boolean
 }) {
@@ -38,8 +39,10 @@ export default function DimensionToggleButtons({
         availableChoiceSlugs.has(choice.slug)
     ).length
     // With at most one selectable option there's nothing to switch between,
-    // so disable the whole control.
-    const isDisabled = availableCount <= 1
+    // so disable the whole control. A dimension that doesn't apply has no
+    // selectable option and nothing selected.
+    const isNotApplicable = value === null
+    const isDisabled = isNotApplicable || availableCount <= 1
     return (
         <div
             className={cx(
@@ -58,13 +61,17 @@ export default function DimensionToggleButtons({
                 />
             </LabelContext.Provider>
             <DisabledReasonTooltip
-                reason={isDisabled ? DISABLED_CONTROL_REASON : undefined}
+                reason={getDisabledControlReason({
+                    dimension,
+                    isNotApplicable,
+                    isDisabled,
+                })}
             >
                 <ToggleButtonOptions
                     dimension={dimension}
                     aria-labelledby={labelId}
                     availableChoiceSlugs={availableChoiceSlugs}
-                    value={value}
+                    value={value ?? undefined}
                     onChange={(newValue) => {
                         // While a view is loading, ignore changes rather than
                         // disabling the group: disabling would make the focused
