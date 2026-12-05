@@ -7,6 +7,7 @@ import type {
     WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import { MAP_TREND_COLORS } from "../core/constants.js"
+import type { Filters } from "../core/filterHelpers.js"
 import type { Population } from "../core/livingPlanetDataHelpers.js"
 import { getTrendClass, type TrendClass } from "../core/populationHelpers.js"
 
@@ -16,6 +17,11 @@ const MAX_DOT_ZOOM_GROWTH = 2
 const DRAW_ORDER_SEED = 42
 const NEAREST_DOT_MAX_DISTANCE_PX = 8
 const DOT_OUTLINE_WIDTH_PX = 0.29
+const FADED_DOT_COLOR_SHARE = 0.3
+export const FADED_DOT_SCALE = 0.7
+const PICKED_DOT_SCALE = 1.6
+const PICKED_DOT_FULL_UP_TO = 100
+const PICKED_DOT_NONE_FROM = 500
 
 /** Index into the drawn dots, which are in draw order */
 export type DotRank = number
@@ -27,18 +33,51 @@ export interface PlacedDot {
     trend: TrendClass
 }
 
+export interface DrawnDot extends PlacedDot {
+    isShown: boolean
+}
+
 export const DOT_FILL_COLORS: Record<TrendClass, string> = {
     declining: mixWithWhite(MAP_TREND_COLORS.declining, DOT_OPACITY),
     littleChange: mixWithWhite(MAP_TREND_COLORS.littleChange, DOT_OPACITY),
     increasing: mixWithWhite(MAP_TREND_COLORS.increasing, DOT_OPACITY),
 }
 
-export function getDotCoreRadiusPx(zoomScale: number): number {
-    return DOT_RADIUS_PX * Math.min(zoomScale ** 0.25, MAX_DOT_ZOOM_GROWTH)
+export const FADED_DOT_FILL_COLORS: Record<TrendClass, string> = {
+    declining: mixWithWhite(MAP_TREND_COLORS.declining, FADED_DOT_COLOR_SHARE),
+    littleChange: mixWithWhite(
+        MAP_TREND_COLORS.littleChange,
+        FADED_DOT_COLOR_SHARE
+    ),
+    increasing: "#cbe0de",
 }
 
-export function getDotOutlineRadiusPx(zoomScale: number): number {
-    return getDotCoreRadiusPx(zoomScale) + DOT_OUTLINE_WIDTH_PX
+export function getDotCoreRadiusPx(
+    zoomScale: number,
+    dotScale: number
+): number {
+    return (
+        DOT_RADIUS_PX *
+        Math.min(zoomScale ** 0.25, MAX_DOT_ZOOM_GROWTH) *
+        dotScale
+    )
+}
+
+export function getDotOutlineRadiusPx(
+    zoomScale: number,
+    dotScale: number
+): number {
+    return getDotCoreRadiusPx(zoomScale, dotScale) + DOT_OUTLINE_WIDTH_PX
+}
+
+export function getShownDotScale(filters: Filters, shownCount: number): number {
+    if (!filters.text && !filters.place) return 1
+    if (shownCount <= PICKED_DOT_FULL_UP_TO) return PICKED_DOT_SCALE
+    if (shownCount >= PICKED_DOT_NONE_FROM) return 1
+    const rampShare =
+        (shownCount - PICKED_DOT_FULL_UP_TO) /
+        (PICKED_DOT_NONE_FROM - PICKED_DOT_FULL_UP_TO)
+    return PICKED_DOT_SCALE - rampShare * (PICKED_DOT_SCALE - 1)
 }
 
 export function orderPopulationsForDrawing(
@@ -65,7 +104,21 @@ export function placeDots(
     })
 }
 
-export function dropCoveredDots(dots: readonly PlacedDot[]): PlacedDot[] {
+export function orderDotsByShown(
+    dotsInDrawOrder: readonly PlacedDot[],
+    isShownByPopulationIndex: readonly boolean[]
+): DrawnDot[] {
+    const fadedDots: DrawnDot[] = []
+    const shownDots: DrawnDot[] = []
+    for (const dot of dotsInDrawOrder) {
+        const isShown = isShownByPopulationIndex[dot.populationIndex]
+        if (isShown) shownDots.push({ ...dot, isShown })
+        else fadedDots.push({ ...dot, isShown })
+    }
+    return [...fadedDots, ...shownDots]
+}
+
+export function dropCoveredDots<T extends PlacedDot>(dots: readonly T[]): T[] {
     const lastRankByPosition = new Map<string, number>()
     dots.forEach((dot, rank) => {
         lastRankByPosition.set(`${dot.fittedX},${dot.fittedY}`, rank)
@@ -77,24 +130,29 @@ export function dropCoveredDots(dots: readonly PlacedDot[]): PlacedDot[] {
 }
 
 export function buildDotQuadtree(
-    drawnDots: readonly PlacedDot[]
+    drawnDots: readonly DrawnDot[]
 ): Quadtree<DotRank> {
+    const shownRanks: DotRank[] = []
+    drawnDots.forEach((dot, rank) => {
+        if (dot.isShown) shownRanks.push(rank)
+    })
     return quadtree<DotRank>()
         .x((rank) => drawnDots[rank].fittedX)
         .y((rank) => drawnDots[rank].fittedY)
-        .addAll(drawnDots.map((_, rank) => rank))
+        .addAll(shownRanks)
 }
 
 export function findDotAtPointer(
     dotQuadtree: Quadtree<DotRank>,
-    drawnDots: readonly PlacedDot[],
+    drawnDots: readonly DrawnDot[],
     pointer: { x: number; y: number },
-    zoomTransform: WorldMapZoomTransform
-): PlacedDot | undefined {
+    zoomTransform: WorldMapZoomTransform,
+    shownDotScale: number
+): DrawnDot | undefined {
     const { scale, x, y } = zoomTransform
     const fittedX = (pointer.x - x) / scale
     const fittedY = (pointer.y - y) / scale
-    const hitRadius = getDotOutlineRadiusPx(scale) / scale
+    const hitRadius = getDotOutlineRadiusPx(scale, shownDotScale) / scale
 
     let topRank = -1
     dotQuadtree.visit((node, x0, y0, x1, y1) => {

@@ -3,11 +3,14 @@ import { memo, useLayoutEffect, useRef } from "react"
 import type { WorldMapZoomTransform } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import {
     DOT_FILL_COLORS,
+    FADED_DOT_FILL_COLORS,
+    FADED_DOT_SCALE,
     getDotOutlineRadiusPx,
     getDotCoreRadiusPx,
     getVisibleFittedBounds,
-    type PlacedDot,
+    type DrawnDot,
 } from "./dotLayerHelpers.js"
+import type { TrendClass } from "../core/populationHelpers.js"
 
 const OUTLINE_COLOR = "#fff"
 
@@ -15,11 +18,13 @@ export const DotLayer = memo(function DotLayer({
     width,
     height,
     drawnDots,
+    shownDotScale,
     zoomTransform,
 }: {
     width: number
     height: number
-    drawnDots: readonly PlacedDot[]
+    drawnDots: readonly DrawnDot[]
+    shownDotScale: number
     zoomTransform: WorldMapZoomTransform
 }): React.ReactElement {
     const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -27,8 +32,11 @@ export const DotLayer = memo(function DotLayer({
     useLayoutEffect(() => {
         const canvas = canvasRef.current
         if (!canvas) return
-        drawDots(canvas, drawnDots, zoomTransform, { width, height })
-    }, [drawnDots, zoomTransform, width, height])
+        drawDots(canvas, drawnDots, shownDotScale, zoomTransform, {
+            width,
+            height,
+        })
+    }, [drawnDots, shownDotScale, zoomTransform, width, height])
 
     return (
         <canvas
@@ -42,7 +50,8 @@ export const DotLayer = memo(function DotLayer({
 
 function drawDots(
     canvas: HTMLCanvasElement,
-    dots: readonly PlacedDot[],
+    dots: readonly DrawnDot[],
+    shownDotScale: number,
     zoomTransform: WorldMapZoomTransform,
     size: { width: number; height: number }
 ): void {
@@ -70,11 +79,21 @@ function drawDots(
         pixelRatio * y
     )
 
-    const coreRadiusPx = getDotCoreRadiusPx(scale)
-    const outlineRadiusPx = getDotOutlineRadiusPx(scale)
-    const coreRadius = coreRadiusPx / scale
-    const outlineRadius = outlineRadiusPx / scale
-    const bounds = getVisibleFittedBounds(zoomTransform, size, outlineRadiusPx)
+    const largestOutlineRadiusPx = getDotOutlineRadiusPx(
+        scale,
+        Math.max(shownDotScale, FADED_DOT_SCALE)
+    )
+    const bounds = getVisibleFittedBounds(
+        zoomTransform,
+        size,
+        largestOutlineRadiusPx
+    )
+    const fadedStyle = getDotStyle(
+        scale,
+        FADED_DOT_SCALE,
+        FADED_DOT_FILL_COLORS
+    )
+    const shownStyle = getDotStyle(scale, shownDotScale, DOT_FILL_COLORS)
 
     for (const dot of dots) {
         if (
@@ -84,13 +103,45 @@ function drawDots(
             dot.fittedY > bounds.maxY
         )
             continue
+        const { coreRadius, outlineRadius, fillColors } = pickDotStyle(
+            dot,
+            shownStyle,
+            fadedStyle
+        )
         context.fillStyle = OUTLINE_COLOR
         context.beginPath()
         context.arc(dot.fittedX, dot.fittedY, outlineRadius, 0, 2 * Math.PI)
         context.fill()
-        context.fillStyle = DOT_FILL_COLORS[dot.trend]
+        context.fillStyle = fillColors[dot.trend]
         context.beginPath()
         context.arc(dot.fittedX, dot.fittedY, coreRadius, 0, 2 * Math.PI)
         context.fill()
     }
+}
+
+interface DotStyle {
+    coreRadius: number
+    outlineRadius: number
+    fillColors: Record<TrendClass, string>
+}
+
+function getDotStyle(
+    zoomScale: number,
+    dotScale: number,
+    fillColors: Record<TrendClass, string>
+): DotStyle {
+    return {
+        coreRadius: getDotCoreRadiusPx(zoomScale, dotScale) / zoomScale,
+        outlineRadius: getDotOutlineRadiusPx(zoomScale, dotScale) / zoomScale,
+        fillColors,
+    }
+}
+
+function pickDotStyle(
+    dot: DrawnDot,
+    shownStyle: DotStyle,
+    fadedStyle: DotStyle
+): DotStyle {
+    if (dot.isShown) return shownStyle
+    return fadedStyle
 }

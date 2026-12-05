@@ -5,20 +5,24 @@ import {
     dropCoveredDots,
     findDotAtPointer,
     getDotCoreRadiusPx,
+    getShownDotScale,
     getVisibleFittedBounds,
+    orderDotsByShown,
     orderPopulationsForDrawing,
+    type DrawnDot,
     type PlacedDot,
 } from "./dotLayerHelpers.js"
+import { NO_FILTERS } from "../core/filterHelpers.js"
 
 describe(getDotCoreRadiusPx, () => {
     it("grows with the fourth root of the zoom", () => {
-        expect(getDotCoreRadiusPx(1)).toBeCloseTo(1.5)
-        expect(getDotCoreRadiusPx(4)).toBeCloseTo(1.5 * Math.SQRT2)
+        expect(getDotCoreRadiusPx(1, 1)).toBeCloseTo(1.5)
+        expect(getDotCoreRadiusPx(4, 1)).toBeCloseTo(1.5 * Math.SQRT2)
     })
 
     it("stops growing at twice the base radius", () => {
-        expect(getDotCoreRadiusPx(16)).toBeCloseTo(3)
-        expect(getDotCoreRadiusPx(24)).toBeCloseTo(3)
+        expect(getDotCoreRadiusPx(16, 1)).toBeCloseTo(3)
+        expect(getDotCoreRadiusPx(24, 1)).toBeCloseTo(3)
     })
 })
 
@@ -98,11 +102,64 @@ describe(dropCoveredDots, () => {
     })
 })
 
+describe(getShownDotScale, () => {
+    const withText = { ...NO_FILTERS, text: "eagle" }
+    const withPlace = {
+        ...NO_FILTERS,
+        place: { kind: "country" as const, name: "Germany" },
+    }
+
+    it("enlarges shown dots 1.6× up to 100, shrinking linearly to 1× at 500", () => {
+        expect(getShownDotScale(withText, 40)).toBe(1.6)
+        expect(getShownDotScale(withText, 100)).toBe(1.6)
+        expect(getShownDotScale(withText, 300)).toBeCloseTo(1.3)
+        expect(getShownDotScale(withPlace, 400)).toBeCloseTo(1.15)
+        expect(getShownDotScale(withPlace, 500)).toBe(1)
+        expect(getShownDotScale(withPlace, 3000)).toBe(1)
+    })
+
+    it("keeps shown dots at 1× without a text or place filter", () => {
+        expect(getShownDotScale(NO_FILTERS, 40)).toBe(1)
+        expect(getShownDotScale({ ...NO_FILTERS, group: "Birds" }, 40)).toBe(1)
+    })
+})
+
+describe(orderDotsByShown, () => {
+    const dots: PlacedDot[] = [
+        { populationIndex: 0, fittedX: 10, fittedY: 20, trend: "declining" },
+        { populationIndex: 1, fittedX: 30, fittedY: 40, trend: "increasing" },
+        { populationIndex: 2, fittedX: 10, fittedY: 20, trend: "increasing" },
+        { populationIndex: 3, fittedX: 50, fittedY: 60, trend: "declining" },
+    ]
+
+    it("draws faded dots first, each part in draw order", () => {
+        expect(
+            orderDotsByShown(dots, [true, false, false, true]).map((dot) => [
+                dot.populationIndex,
+                dot.isShown,
+            ])
+        ).toEqual([
+            [1, false],
+            [2, false],
+            [0, true],
+            [3, true],
+        ])
+    })
+
+    it("lets a shown dot cover a faded dot drawn later at its position", () => {
+        expect(
+            dropCoveredDots(
+                orderDotsByShown(dots, [true, false, false, true])
+            ).map((dot) => dot.populationIndex)
+        ).toEqual([1, 0, 3])
+    })
+})
+
 describe(findDotAtPointer, () => {
     const IDENTITY = { scale: 1, x: 0, y: 0 }
 
     function findPopulationAt(
-        drawnDots: PlacedDot[],
+        drawnDots: DrawnDot[],
         pointer: { x: number; y: number },
         zoomTransform = IDENTITY
     ): number | undefined {
@@ -110,12 +167,19 @@ describe(findDotAtPointer, () => {
             buildDotQuadtree(drawnDots),
             drawnDots,
             pointer,
-            zoomTransform
+            zoomTransform,
+            1
         )?.populationIndex
     }
 
-    function dotAt(populationIndex: number, x: number, y: number): PlacedDot {
-        return { populationIndex, fittedX: x, fittedY: y, trend: "declining" }
+    function dotAt(populationIndex: number, x: number, y: number): DrawnDot {
+        return {
+            populationIndex,
+            fittedX: x,
+            fittedY: y,
+            trend: "declining",
+            isShown: true,
+        }
     }
 
     it("picks the dot drawn last among those under the pointer, not the nearest", () => {
@@ -136,6 +200,12 @@ describe(findDotAtPointer, () => {
     it("picks nothing beyond 8px", () => {
         const drawnDots = [dotAt(0, 108.5, 100)]
         expect(findPopulationAt(drawnDots, { x: 100, y: 100 })).toBeUndefined()
+    })
+
+    it("never picks a faded dot, even right under the pointer", () => {
+        const fadedDot = { ...dotAt(0, 100, 100), isShown: false }
+        const drawnDots = [fadedDot, dotAt(1, 106, 100)]
+        expect(findPopulationAt(drawnDots, { x: 100, y: 100 })).toBe(1)
     })
 
     it("measures the distances in screen pixels when zoomed", () => {

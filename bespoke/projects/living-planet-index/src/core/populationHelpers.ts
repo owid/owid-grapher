@@ -1,4 +1,8 @@
-import { formatValue, getRegionByName } from "@ourworldindata/utils"
+import {
+    checkHasDefiniteArticle,
+    formatValue,
+    getRegionByName,
+} from "@ourworldindata/utils"
 import type { Population, Species } from "./livingPlanetDataHelpers.js"
 
 export type TrendClass = "declining" | "littleChange" | "increasing"
@@ -29,6 +33,19 @@ const SHORT_COUNTRY_NAMES: Record<string, string> = {
     "British Indian Ocean Territory": "British Indian Ocean Terr.",
     "French Southern Territories": "French Southern Terr.",
 }
+
+/** Feed places missing from Grapher's list of names that take "the" */
+const PLACES_WITH_ARTICLES = new Set([
+    "Antarctic",
+    "United States Minor Outlying Islands",
+])
+
+/** Short names that drop the "the" their full name takes */
+const SHORT_NAMES_WITHOUT_ARTICLES = new Set([
+    "DR Congo",
+    "Heard Island",
+    "South Georgia",
+])
 
 export function getTrendClass(annual: number | null): TrendClass {
     if (annual === null) return "littleChange"
@@ -85,6 +102,17 @@ export function getShortCountryName(country: string): string {
         SHORT_COUNTRY_NAMES[country] ??
         country
     )
+}
+
+export function formatPlaceInSentence(
+    place: string,
+    form: "short" | "full"
+): string {
+    const name = form === "short" ? getShortCountryName(place) : place
+    const takesArticle =
+        (checkHasDefiniteArticle(place) || PLACES_WITH_ARTICLES.has(place)) &&
+        !SHORT_NAMES_WITHOUT_ARTICLES.has(name)
+    return takesArticle ? `the ${name}` : name
 }
 
 export function formatRate(annual: number | null): string {
