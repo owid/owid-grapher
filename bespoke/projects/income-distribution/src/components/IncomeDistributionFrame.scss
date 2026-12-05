@@ -106,7 +106,9 @@
 // (see showSheetLegend in frameLayout.ts)
 .income-distribution-captioned-chart__sheet {
     position: sticky;
-    bottom: 4px;
+    // Above Android's gesture bar, which Chrome lets the page reach once its
+    // bottom bar ("the chin") slides away on scroll; the inset follows it
+    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
     z-index: 2;
 }
 
