@@ -95,7 +95,7 @@
 
     // The × floats in the corner, so the control below the text can take the
     // header's full width, where its labels have room on small screens; the
-    // view's options split it by their labels' widths
+    // switchers' options split it by their labels' widths
     .income-distribution-tutorial-slide-header {
         position: relative;
     }
@@ -123,7 +123,8 @@
             width: 100%;
         }
 
-        .income-distribution-controls__view .switcher__item {
+        .income-distribution-controls__view .switcher__item,
+        .income-distribution-controls__poverty-line .switcher__item {
             flex: 1 1 auto;
         }
     }
