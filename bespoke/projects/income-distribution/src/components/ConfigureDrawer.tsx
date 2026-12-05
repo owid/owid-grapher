@@ -19,8 +19,18 @@ const TITLE = "Configure the data"
  */
 export function ConfigureDrawer({
     container,
+    isOpen,
+    onOpenChange,
     children,
 }: {
+    /**
+     * Whether the sheet is open, kept by the caller: the button moves within
+     * the chart's frame as the view changes (into the plot's corner or the
+     * row above it), which mounts it anew, and the sheet stays open across
+     * the move. Uncontrolled when left out
+     */
+    isOpen?: boolean
+    onOpenChange?: (isOpen: boolean) => void
     /**
      * Where the sheet mounts: an element inside the shadow root, so the
      * bundle's styles reach it
@@ -29,7 +39,7 @@ export function ConfigureDrawer({
     children: React.ReactNode
 }): React.ReactElement {
     return (
-        <DialogTrigger>
+        <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
             <Button className="income-distribution-configure-cog">
                 <FontAwesomeIcon icon={faGear} aria-hidden />
                 Configure

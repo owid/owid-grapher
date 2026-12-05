@@ -10,6 +10,7 @@ import {
     FetchingIncomeDistributionVariant,
     hidesControls,
     ReaderFrame,
+    useConfigureDrawerState,
     VariantControls,
     type CaptionedVariantProps,
 } from "../components/VariantScaffold.js"
@@ -32,6 +33,7 @@ function CaptionedDistributionVariant(
     const { width, node, ref } = useContainerWidth()
     const isNarrow = width > 0 && width < NARROW_BREAKPOINT
 
+    const drawerState = useConfigureDrawerState()
     const controlsProps = useIncomeDistributionControlsProps({
         chartState: state.chartState,
         setters: state.setters,
@@ -65,6 +67,7 @@ function CaptionedDistributionVariant(
                             layout="drawer"
                             container={node}
                             controlsProps={controlsProps}
+                            drawerState={drawerState}
                         />
                     ) : undefined
                 }

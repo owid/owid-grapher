@@ -16,6 +16,7 @@ import {
     FetchingIncomeDistributionVariant,
     hidesControls,
     ReaderFrame,
+    useConfigureDrawerState,
     VariantControls,
     type CaptionedVariantProps,
 } from "../components/VariantScaffold.js"
@@ -99,6 +100,7 @@ function CaptionedTutorialVariant(
         yearData,
     })
 
+    const drawerState = useConfigureDrawerState()
     const controlsProps = useIncomeDistributionControlsProps({
         chartState: readerState,
         setters,
@@ -215,6 +217,7 @@ function CaptionedTutorialVariant(
                                     layout="drawer"
                                     container={node}
                                     controlsProps={controlsProps}
+                                    drawerState={drawerState}
                                 />
                             ) : undefined
                         }
