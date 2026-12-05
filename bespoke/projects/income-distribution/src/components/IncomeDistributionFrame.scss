@@ -80,15 +80,6 @@
     margin-left: auto;
 }
 
-// "Configure" over the plot's top-right corner, when there's no row
-// above the plot to hold it
-.income-distribution-captioned-chart__corner-settings {
-    position: absolute;
-    top: 0;
-    right: 0;
-    z-index: 2;
-}
-
 // Narrow charts: the legend under the axis
 .income-distribution-captioned-chart__legend-below {
     margin-top: 12px;

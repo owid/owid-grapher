@@ -65,8 +65,7 @@ export interface IncomeDistributionFrameProps {
     plotOverlay?: React.ReactNode
     /**
      * Narrow charts: a "Configure" button (opening the controls), at the end of
-     * the row above the plot, or over the plot's top-right corner when that
-     * row has nothing else
+     * the row above the plot in every view
      */
     settingsControl?: React.ReactNode
     /** Anything else positioned absolutely over the chart area, unmeasured */
@@ -161,8 +160,6 @@ export function IncomeDistributionFrame({
         useState<HTMLDivElement | null>(null)
     const [plotOverlayNode, setPlotOverlayNode] =
         useState<HTMLDivElement | null>(null)
-    const [cornerSettingsNode, setCornerSettingsNode] =
-        useState<HTMLDivElement | null>(null)
     // Narrow charts: the buttons move up beside the subtitle's last line when
     // they fit there
     const [headerNode, setHeaderNode] = useState<HTMLDivElement | null>(null)
@@ -171,15 +168,10 @@ export function IncomeDistributionFrame({
     const editCountriesBox = useBoxWithin(chartArea, editCountriesNode)
     const overlayLegendBox = useBoxWithin(chartArea, overlayLegendNode)
     const plotOverlayBox = useBoxWithin(chartArea, plotOverlayNode)
-    const cornerSettingsBox = useBoxWithin(chartArea, cornerSettingsNode)
     const chartObstacles = useMemo(() => {
-        const boxes = [
-            editCountriesBox,
-            plotOverlayBox,
-            cornerSettingsBox,
-        ].filter(R.isDefined)
+        const boxes = [editCountriesBox, plotOverlayBox].filter(R.isDefined)
         return boxes.length > 0 ? boxes : undefined
-    }, [editCountriesBox, plotOverlayBox, cornerSettingsBox])
+    }, [editCountriesBox, plotOverlayBox])
 
     const year = yearData.year
 
@@ -273,7 +265,7 @@ export function IncomeDistributionFrame({
         showEditCountries,
         showOverlayEditCountries,
         showLegendEditCountries,
-        showToolbar,
+        showToolbar: showLayoutToolbar,
     } = resolveFrameLayout({
         legend,
         editCountries,
@@ -282,6 +274,9 @@ export function IncomeDistributionFrame({
         hasNoCountries,
         hasPovertyLine: povertyLine !== null,
     })
+    // The settings button (narrow charts) always sits in the row above the
+    // plot, in every view, so it doesn't move as the view changes
+    const showToolbar = showLayoutToolbar || !!settingsControl
     // Leaving the countries view takes "Edit countries" away; coming back
     // shouldn't reopen its list
     if (!showEditCountries && isEditCountriesOpen) setIsEditCountriesOpen(false)
@@ -397,14 +392,6 @@ export function IncomeDistributionFrame({
                     className="income-distribution-captioned-chart__chart-area"
                 >
                     {isLoading && <Spinner />}
-                    {!showToolbar && settingsControl && (
-                        <div
-                            ref={setCornerSettingsNode}
-                            className="income-distribution-captioned-chart__corner-settings"
-                        >
-                            {settingsControl}
-                        </div>
-                    )}
                     {plotOverlay && (
                         <div
                             ref={setPlotOverlayNode}
