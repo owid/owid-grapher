@@ -25,34 +25,37 @@ describe(chartTitle, () => {
         )
     })
 
-    it("names up to four countries as they read in a sentence", () => {
+    it("names up to three countries as they read in a sentence", () => {
         expect(chartTitle("countries", ["China"])).toBe(
             "How is income distributed in China?"
         )
         expect(
-            chartTitle("countries", [
-                "China",
-                "United States",
-                "India",
-                "Nigeria",
-            ])
+            chartTitle("countries", ["China", "United States", "India"])
         ).toBe(
-            "How is income distributed in China, the United States, India, and Nigeria?"
+            "How is income distributed in China, the United States, and India?"
         )
     })
 
-    it("stops naming them past four, and asks generally with none", () => {
+    it("stops naming them past three, and asks generally with none", () => {
         expect(
             chartTitle("countries", [
                 "China",
                 "United States",
                 "India",
                 "Nigeria",
-                "Brazil",
             ])
-        ).toBe("How is income distributed across different countries?")
+        ).toBe("How is income distributed in different countries?")
         expect(chartTitle("countries", [])).toBe(
             "How is income distributed in the selected countries?"
+        )
+    })
+
+    it("doesn't name the countries on narrow charts", () => {
+        expect(chartTitle("countries", ["China"], { isNarrow: true })).toBe(
+            "How is income distributed in different countries?"
+        )
+        expect(chartTitle("global", [], { isNarrow: true })).toBe(
+            "How is income distributed across the world’s population?"
         )
     })
 })

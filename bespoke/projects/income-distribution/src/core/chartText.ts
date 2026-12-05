@@ -5,16 +5,24 @@ import type { Currency, TimeInterval, View } from "./types.js"
 import type { NoteSegment } from "./dods.js"
 
 /** More selected countries than this and the title stops naming them */
-const MAX_COUNTRIES_IN_TITLE = 4
+const MAX_COUNTRIES_IN_TITLE = 3
 
-export function chartTitle(view: View, selectedCountries: string[]): string {
+/**
+ * The chart's title. Narrow charts don't name the countries: a list of them
+ * would take several lines above the plot, and the legend names them anyway
+ */
+export function chartTitle(
+    view: View,
+    selectedCountries: string[],
+    { isNarrow = false }: { isNarrow?: boolean } = {}
+): string {
     if (view === "global")
         return "How is income distributed across the world’s population?"
     if (selectedCountries.length === 0)
         return "How is income distributed in the selected countries?"
     // Naming three of seven countries would read as an arbitrary pick
-    if (selectedCountries.length > MAX_COUNTRIES_IN_TITLE)
-        return "How is income distributed across different countries?"
+    if (isNarrow || selectedCountries.length > MAX_COUNTRIES_IN_TITLE)
+        return "How is income distributed in different countries?"
     return `How is income distributed in ${formatCountryList(selectedCountries)}?`
 }
 

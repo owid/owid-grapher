@@ -131,13 +131,15 @@ export function ReaderFrame({
             editCountries={hideControls ? "hidden" : "auto"}
             isLoading={state.isLoading}
             isNarrow={isNarrow}
+            settingsControl={settingsControl}
             header={
                 <ChartHeader
                     title={
                         config.title ??
                         chartTitle(
                             chartState.view,
-                            chartState.selectedCountries
+                            chartState.selectedCountries,
+                            { isNarrow }
                         )
                     }
                     subtitle={
