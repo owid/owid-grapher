@@ -1,0 +1,37 @@
+.example-interactive-world-map {
+    max-width: 800px;
+
+    .world-map,
+    .example-interactive-world-map__cities {
+        position: absolute;
+        top: 0;
+        left: 0;
+    }
+
+    .example-interactive-world-map__zoom {
+        width: 100%;
+        overflow: hidden;
+    }
+
+    .example-interactive-world-map__regions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 8px;
+    }
+
+    .example-interactive-world-map__region-button {
+        padding: 6px 8px;
+        border: 1px solid #e7e7e7;
+        border-radius: 4px;
+        background: white;
+        color: #5b5b5b;
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+
+        &:hover {
+            background: #f2f2f2;
+        }
+    }
+}

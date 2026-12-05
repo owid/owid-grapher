@@ -11,25 +11,15 @@ import {
     fitWorldMap,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 
-import type { ExampleConfig } from "../index.js"
+import { WORLD_MAP_DEMO_CITIES } from "../core/constants.js"
 
 import "./WorldMapDemo.scss"
 
-const CITIES = [
-    { name: "Nairobi", longitude: 36.82, latitude: -1.29 },
-    { name: "Singapore", longitude: 103.82, latitude: 1.35 },
-    { name: "São Paulo", longitude: -46.63, latitude: -23.55 },
-    { name: "Reykjavík", longitude: -21.94, latitude: 64.15 },
-    { name: "Wellington", longitude: 174.78, latitude: -41.29 },
-    { name: "Los Angeles", longitude: -118.24, latitude: 34.05 },
-    { name: "Frankfurt am Main", longitude: 8.68, latitude: 50.11 },
-]
-
-export function WorldMapDemo({ config }: { config: ExampleConfig }) {
+export function WorldMapDemo() {
     return (
         <Frame className="example-world-map">
             <ChartHeader
-                title={config.title}
+                title="World map"
                 subtitle="This shows the shared WorldMap with a few projected cities."
             />
             <div
@@ -61,7 +51,7 @@ function WorldMapWithCities({
                 width={layout.width}
                 height={layout.height}
             >
-                {CITIES.map((city) => {
+                {WORLD_MAP_DEMO_CITIES.map((city) => {
                     const [x, y] = layout.projectToContainer(
                         city.longitude,
                         city.latitude
