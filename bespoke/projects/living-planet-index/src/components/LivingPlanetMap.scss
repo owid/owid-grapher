@@ -1,0 +1,11 @@
+.living-planet-index-map__dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.living-planet-index-map {
+    &.living-planet-index-map--dot-hovered {
+        cursor: pointer;
+    }
+}

@@ -1,0 +1,111 @@
+#living-planet-index-population-tooltip {
+    border: none;
+    box-shadow:
+        0 0 0 0 rgba(49, 37, 2, 0.03),
+        0 6px 13px 0 rgba(49, 37, 2, 0.03),
+        0 93px 37px 0 rgba(49, 37, 2, 0.01),
+        0 145px 41px 0 rgba(49, 37, 2, 0);
+
+    .content {
+        padding: 0;
+    }
+}
+
+.living-planet-index-population-tooltip {
+    display: flex;
+    gap: 16px;
+    padding: 4px;
+
+    .living-planet-index-population-tooltip__photo,
+    .living-planet-index-population-tooltip__photo-placeholder {
+        flex: none;
+        width: 142px;
+        height: 142px;
+        border-radius: 4px;
+    }
+
+    .living-planet-index-population-tooltip__photo {
+        object-fit: cover;
+        background: $gray-5;
+    }
+
+    .living-planet-index-population-tooltip__photo-placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: $gray-5;
+        color: $gray-70;
+        font-size: 40px;
+    }
+
+    .living-planet-index-population-tooltip__text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 4px 8px 4px 0;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 14px;
+    }
+
+    .living-planet-index-population-tooltip__name {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 17px;
+        color: $gray-100;
+    }
+
+    .living-planet-index-population-tooltip__name-end {
+        white-space: nowrap;
+    }
+
+    .living-planet-index-population-tooltip__group-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 12px;
+        margin-left: 4px;
+        height: 12px;
+        font-size: 11px;
+        color: $gray-70;
+    }
+
+    .living-planet-index-population-tooltip__location {
+        margin-top: 2px;
+        color: $gray-100;
+    }
+
+    .living-planet-index-population-tooltip__change {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .living-planet-index-population-tooltip__label {
+        font-weight: 700;
+        color: $gray-80;
+    }
+
+    .living-planet-index-population-tooltip__rate-row {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+        white-space: nowrap;
+    }
+
+    .living-planet-index-population-tooltip__rate {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 22px;
+    }
+
+    .living-planet-index-population-tooltip__years {
+        color: $gray-80;
+    }
+
+    .living-planet-index-population-tooltip__observations {
+        color: $gray-80;
+    }
+}

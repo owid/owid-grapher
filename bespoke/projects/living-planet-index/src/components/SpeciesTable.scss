@@ -1,0 +1,168 @@
+.species-table {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    .species-table__table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .species-table__col-studies {
+        width: 79px;
+    }
+
+    .species-table__col-declining {
+        width: 91px;
+    }
+
+    .species-table__col-increasing {
+        width: 95px;
+    }
+
+    .species-table__header-cell {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        box-sizing: border-box;
+        height: 40px;
+        padding: 0;
+        background: $gray-5;
+        border-bottom: 1px solid $gray-10;
+        font-size: 13px;
+        font-weight: 400;
+        color: $gray-80;
+    }
+
+    .species-table__header-cell--name {
+        padding-left: 10px;
+        padding-right: 16px;
+        letter-spacing: 0.13px;
+        text-align: left;
+    }
+
+    .species-table__header-cell--number {
+        padding: 0 8px;
+        text-align: right;
+    }
+
+    .species-table__header-count {
+        font-weight: 500;
+    }
+
+    .species-table__sort-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        max-width: 100%;
+        vertical-align: middle;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        text-align: inherit;
+    }
+
+    button.species-table__sort-label {
+        cursor: pointer;
+    }
+
+    .species-table__sort-text {
+        white-space: nowrap;
+    }
+
+    .species-table__header-cell--name .species-table__sort-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .species-table__sort-icon {
+        flex: none;
+        width: 16px;
+        font-size: 12px;
+        color: $gray-50;
+    }
+
+    .species-table__sort-icon--active {
+        color: $gray-80;
+    }
+
+    .species-table__spacer td {
+        padding: 0;
+        border: 0;
+    }
+
+    .species-table__name-cell,
+    .species-table__count-cell,
+    .species-table__share-cell {
+        box-sizing: border-box;
+        height: 40px;
+        padding-top: 8px;
+        padding-bottom: 7px;
+        border-bottom: 1px solid $gray-10;
+        vertical-align: middle;
+    }
+
+    .species-table__row:hover > * {
+        background: $gray-5;
+    }
+
+    .species-table__name-cell {
+        padding-left: 10px;
+        padding-right: 0;
+        text-align: left;
+    }
+
+    .species-table__name-content {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .species-table__row-icon {
+        flex: none;
+        width: 9px;
+        font-size: 12px;
+        color: $gray-50;
+    }
+
+    .species-table__group-icon {
+        display: flex;
+        flex: none;
+        font-size: 11px;
+        color: $gray-70;
+    }
+
+    .species-table__name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 700;
+        color: $gray-80;
+    }
+
+    .species-table__count-cell {
+        padding-left: 0;
+        padding-right: 8px;
+        text-align: right;
+        font-size: 13px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: $gray-80;
+    }
+
+    .species-table__share-cell {
+        padding-left: 15px;
+        padding-right: 9px;
+    }
+}

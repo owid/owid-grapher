@@ -1,0 +1,227 @@
+import { describe, it, expect } from "vitest"
+import {
+    decodeCitations,
+    decodeDescriptions,
+    decodeMetadata,
+    decodeValues,
+    type LivingPlanetMetadataFile,
+} from "./livingPlanetDataHelpers.js"
+
+const FIELDS = [
+    "id",
+    "species",
+    "group",
+    "country",
+    "region",
+    "place",
+    "detail",
+    "lat",
+    "lon",
+    "annual",
+    "n",
+    "y0",
+    "y1",
+    "units",
+    "unote",
+    "sub",
+]
+
+const DICTS = {
+    group: ["Amphibians", "Birds", "Fishes", "Mammals", "Reptiles"],
+    country: ["Chile", "Kenya"],
+    region: ["South America", "Africa"],
+    place: ["Lake A", "Savanna B"],
+    detail: ["", "adults only"],
+    units: ["", "Individuals", "Individuals per km"],
+    unote: ["", "Encounter rate"],
+    species: [
+        ["Abramis brama", "Freshwater bream", [170747213, "Someone", "pd"]],
+        [
+            "Agalychnis annae",
+            "Blue-sided treefrog",
+            ["c8079de2", "Charles", "cc-by-sa-4.0", "commons", "Frog.jpg"],
+        ],
+        ["Barbus ablabes", "", null],
+    ],
+}
+
+const ROWS_IN_FIELDS_ORDER: unknown[][] = [
+    [4, 0, 2, 0, 0, 0, 0, -4.5, 55.9, -5.1, 14, 1976, 2019, 1, 0, "x"],
+    [9, 1, 0, 1, 1, 1, 1, 1.25, 36.8, null, 3, 1990, 1994, 2, 1, "y"],
+    [12, 2, 3, 0, 0, 1, 0, -33, -70, 0.5, 8, 2001, 2001, 0, 0, "z"],
+]
+
+function buildFile(
+    fields: string[] = FIELDS,
+    rows: unknown[][] = ROWS_IN_FIELDS_ORDER
+): LivingPlanetMetadataFile {
+    const order = fields.map((name) => FIELDS.indexOf(name))
+    return {
+        fields,
+        dicts: DICTS,
+        rows: rows.map((row) => order.map((index) => row[index])),
+    }
+}
+
+describe(decodeMetadata, () => {
+    it("resolves dict indices to names", () => {
+        const { populations } = decodeMetadata(buildFile())
+        expect(populations[0]).toMatchObject({
+            id: 4,
+            group: "Fishes",
+            country: "Chile",
+            place: "Lake A",
+            detail: "",
+            units: "Individuals",
+            unitNote: "",
+            firstYear: 1976,
+            lastYear: 2019,
+        })
+        expect(populations[1]).toMatchObject({
+            group: "Amphibians",
+            country: "Kenya",
+            place: "Savanna B",
+            detail: "adults only",
+            units: "Individuals per km",
+            unitNote: "Encounter rate",
+        })
+    })
+
+    it("decodes the same populations when columns are reordered", () => {
+        const reordered = [...FIELDS].reverse()
+        expect(decodeMetadata(buildFile(reordered))).toEqual(
+            decodeMetadata(buildFile())
+        )
+    })
+
+    it("decodes iNaturalist, Commons and missing photos", () => {
+        const { species } = decodeMetadata(buildFile())
+        expect(species[0].photo).toEqual({
+            source: "inaturalist",
+            id: 170747213,
+            photographer: "Someone",
+            licence: "pd",
+        })
+        expect(species[1].photo).toEqual({
+            source: "commons",
+            id: "c8079de2",
+            photographer: "Charles",
+            licence: "cc-by-sa-4.0",
+            fileName: "Frog.jpg",
+        })
+        expect(species[2].photo).toBeNull()
+    })
+
+    it("gives each species the group of its populations", () => {
+        const { species } = decodeMetadata(buildFile())
+        expect(species.map((entry) => entry.group)).toEqual([
+            "Fishes",
+            "Amphibians",
+            "Mammals",
+        ])
+    })
+
+    it("throws naming a species without populations", () => {
+        const rows = ROWS_IN_FIELDS_ORDER.slice(0, 2)
+        expect(() => decodeMetadata(buildFile(FIELDS, rows))).toThrow(
+            /Barbus ablabes.*no populations/
+        )
+    })
+
+    it("keeps a null trend null", () => {
+        const { populations } = decodeMetadata(buildFile())
+        expect(populations[1].annual).toBeNull()
+        expect(populations[0].annual).toBe(-5.1)
+    })
+
+    it("throws naming a missing column", () => {
+        const fields = FIELDS.filter((name) => name !== "lat")
+        expect(() => decodeMetadata(buildFile(fields))).toThrow(
+            'Missing column "lat"'
+        )
+    })
+
+    it("throws when a dict index is out of range", () => {
+        const rows = ROWS_IN_FIELDS_ORDER.map((row) => [...row])
+        rows[0][3] = 99
+        expect(() => decodeMetadata(buildFile(FIELDS, rows))).toThrow(
+            /"country"/
+        )
+    })
+
+    it("throws when a species index is out of range", () => {
+        const rows = ROWS_IN_FIELDS_ORDER.map((row) => [...row])
+        rows[0][1] = 3
+        expect(() => decodeMetadata(buildFile(FIELDS, rows))).toThrow(
+            /"species"/
+        )
+    })
+})
+
+describe(decodeValues, () => {
+    it("returns arrays in row order so values[i] belongs to populations[i]", () => {
+        const values = decodeValues({ v: [[1, null, 3], [null], [7, 8]] }, 3)
+        expect(values).toEqual([[1, null, 3], [null], [7, 8]])
+    })
+
+    it("throws when the number of rows differs from the population count", () => {
+        expect(() => decodeValues({ v: [[1], [2]] }, 3)).toThrow()
+    })
+
+    it("throws on a cell that is neither a number nor null", () => {
+        expect(() => decodeValues({ v: [[1, "2"]] }, 1)).toThrow()
+    })
+})
+
+describe(decodeCitations, () => {
+    it("resolves each population's citation index, in row order", () => {
+        const citations = decodeCitations(
+            { cite: ["Smith (2001)", "TSX (2023)"], rows: [1, 0, 1] },
+            3
+        )
+        expect(citations).toEqual(["TSX (2023)", "Smith (2001)", "TSX (2023)"])
+    })
+
+    it("throws when the number of rows differs from the population count", () => {
+        expect(() =>
+            decodeCitations({ cite: ["Smith (2001)"], rows: [0, 0] }, 3)
+        ).toThrow()
+    })
+
+    it("throws on an index outside the citation list", () => {
+        expect(() =>
+            decodeCitations({ cite: ["Smith (2001)"], rows: [1] }, 1)
+        ).toThrow("index out of range")
+    })
+})
+
+describe(decodeDescriptions, () => {
+    it("keys each paragraph and article title by scientific name", () => {
+        const descriptions = decodeDescriptions({
+            "Abramis brama": ["The common bream is a fish.", "Common bream"],
+        })
+        expect([...descriptions]).toEqual([
+            [
+                "Abramis brama",
+                {
+                    firstParagraph: "The common bream is a fish.",
+                    articleTitle: "Common bream",
+                },
+            ],
+        ])
+    })
+
+    it.each([
+        ["not an array", "The common bream is a fish."],
+        [
+            "three elements",
+            ["The common bream is a fish.", "Common bream", "Bream"],
+        ],
+        ["a non-string paragraph", [null, "Common bream"]],
+        ["a non-string title", ["The common bream is a fish.", 7]],
+    ])("throws naming the species for an entry with %s", (_case, entry) => {
+        expect(() => decodeDescriptions({ "Abramis brama": entry })).toThrow(
+            "Abramis brama"
+        )
+    })
+})
