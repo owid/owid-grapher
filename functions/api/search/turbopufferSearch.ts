@@ -5,23 +5,20 @@ import {
     SearchAutocompletePageHit,
     SearchAutocompleteResponse,
     SearchTitleHighlights,
-    TagGraphRoot,
 } from "@ourworldindata/types"
 import * as R from "remeda"
 import {
     chartFilters,
     countTurbopuffer,
     getFilterNamesOfType,
-    getPrefixedGdocPath,
     normalizePinnedSearch,
     pageFilters,
     prefixedIndex,
     queryTurbopuffer,
-    rankTopicsOfChartHits,
     TOPIC_PAGE_TYPES,
-    TOPIC_VOTING_CHART_HITS,
     TURBOPUFFER_CHARTS_INDEX,
     TURBOPUFFER_PAGES_INDEX,
+    TURBOPUFFER_TOPIC_PAGES_INDEX,
     type TurbopufferHighlight,
     type TurbopufferIndex,
     type TurbopufferQuery,
@@ -71,6 +68,8 @@ const SEARCH_TUNING = {
     // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
     // and the vector half already finds typos
     pages: { rerank: true, poolSize: 20 },
+    // Topic pages are few (about 130), so a smaller pool finds them
+    topics: { rerank: true, poolSize: 10 },
 } as const satisfies Record<string, Partial<TurbopufferQuery>>
 
 /**
@@ -350,67 +349,41 @@ export async function searchPagesTurbopuffer(
 }
 
 /**
- * The topic pages to recommend for a search. With a query, the best-ranked
- * charts vote for their topics (see rankTopicsOfChartHits), reusing the chart
- * search's own ranked rows. Without a query, or when no chart has a topic
- * with a page, topic pages are searched by their own text.
+ * The topic pages to recommend for a search: topic pages searched like any
+ * other pages (a text match and a vector search, reranked), on their title,
+ * excerpt, tags and the titles of their topic's top charts. Topic pages are
+ * mostly charts whose text isn't indexed, so their own text often lacks the
+ * words a search for them uses ("gdp" for Economic Growth); the indexer gives
+ * each topic page's rows its charts' titles for that (see `chartTitles` in
+ * baker/turbopuffer/readme.md). Countries don't filter topic pages.
  */
 export async function recommendTopicPagesTurbopuffer(
     request: TurbopufferRequest,
     state: SearchState,
-    loadTagGraph: () => Promise<TagGraphRoot>,
     offset: number,
     length: number,
     baseUrl: string
 ): Promise<SearchPagesApiResponse> {
     const [topic] = getFilterNamesOfType(state.filters, FilterType.TOPIC)
-    const searchTopicPages = (): Promise<SearchPagesApiResponse> =>
-        searchPagesTurbopuffer(
-            request,
-            { query: state.query, pageTypes: TOPIC_PAGE_TYPES, topic },
-            offset,
-            length,
-            baseUrl
-        )
-    if (!state.query.trim()) return searchTopicPages()
-
-    const params = chartsQuery(state)
-    const charts = await rankedRows(request, TURBOPUFFER_CHARTS_INDEX, params)
-    if (charts.rows.length === 0) return searchTopicPages()
-    const rankedTopics = rankTopicsOfChartHits(
-        charts.rows
-            .slice(0, TOPIC_VOTING_CHART_HITS)
-            .map((row) => ({ tags: row.tags as string[] | undefined })),
-        await loadTagGraph()
-    )
-    if (rankedTopics.length === 0) return searchTopicPages()
-
-    // Both layouts of topic page bake to the same path
-    const paths = rankedTopics.map((topic) =>
-        getPrefixedGdocPath("", {
-            slug: topic.slug,
-            content: { type: OwidGdocType.TopicPage },
-        })
-    )
-    const pages = await queryIndex(request, TURBOPUFFER_PAGES_INDEX, {
-        query: "",
-        filters: [
-            ...pageFilters({ pageTypes: TOPIC_PAGE_TYPES }),
-            ["path", "In", paths],
-        ],
-        limit: rankedTopics.length,
-    })
-    const rowBySlug = new Map(pages.rows.map((row) => [row.slug, row]))
-    const orderedRows = rankedTopics.flatMap(
-        (topic) => rowBySlug.get(topic.slug) ?? []
+    const query = state.query.trim() ? state.query : ""
+    const filters = pageFilters({ pageTypes: TOPIC_PAGE_TYPES, topic })
+    const { rows, nbHits } = await searchIndex(
+        request,
+        TURBOPUFFER_TOPIC_PAGES_INDEX,
+        {
+            ...SEARCH_TUNING.topics,
+            query,
+            filters,
+            limit: MAX_RANKED_RESULTS,
+        },
+        offset,
+        length,
+        { filters, distinct: true }
     )
     return {
         query: state.query,
-        results: toPageHits(
-            orderedRows.slice(offset, offset + length),
-            baseUrl
-        ),
-        nbHits: orderedRows.length,
+        results: toPageHits(rows, baseUrl),
+        nbHits,
         offset,
         length,
     }

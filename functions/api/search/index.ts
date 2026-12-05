@@ -99,8 +99,9 @@ const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
     ["userCountry", ["autocomplete"]],
 ])
 
-// type=topics filters by country only when charts match a query, so never
-// without one.
+// type=topics doesn't filter by country: turbopuffer searches topic pages
+// directly, and Algolia only filters the charts that pick them when a query
+// matches some.
 const CHART_ONLY_PARAMS = new Set<string>([
     SearchUrlParam.COUNTRY,
     SearchUrlParam.REQUIRE_ALL_COUNTRIES,
@@ -185,7 +186,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             url.searchParams.get(SearchUrlParam.QUERY) ?? ""
         ).trim()
         const queryOnlyParams =
-            searchType === "topics" && queryless
+            searchType === "topics" && (queryless || engine === "turbopuffer")
                 ? sentParams.filter(
                       (param) =>
                           url.searchParams.get(param) &&
@@ -211,9 +212,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         .map((type) => `type=${type}`)
                         .join(" and ")}.`
             ),
-            ...queryOnlyParams.map(
-                (param) =>
-                    `Ignored parameter "${param}": type=topics filters by country only when charts match a query.`
+            ...queryOnlyParams.map((param) =>
+                engine === "turbopuffer"
+                    ? `Ignored parameter "${param}": type=topics does not filter by country.`
+                    : `Ignored parameter "${param}": type=topics filters by country only when charts match a query.`
             ),
         ]
         const warnings = warningList.length > 0 ? warningList : undefined
@@ -394,7 +396,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     return recommendTopicPagesTurbopuffer(
                         tpuf,
                         searchState,
-                        loadTagGraph,
                         page * hitsPerPage, // Convert page to offset
                         hitsPerPage,
                         baseUrl
