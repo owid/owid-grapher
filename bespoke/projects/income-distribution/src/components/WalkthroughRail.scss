@@ -115,8 +115,8 @@
     line-height: 1.2;
 }
 
-// Narrow charts: the walkthroughs as pills after "Configure the data", in a
-// row that scrolls sideways
+// Narrow charts: the walkthroughs as pills (after "Exit tutorial" while one
+// plays), in a row that scrolls sideways
 .income-distribution-tutorial-pills {
     display: flex;
     gap: 8px;
@@ -128,9 +128,8 @@
         display: none;
     }
 
-    .income-distribution-configure-button {
+    .income-distribution-exit-tutorial {
         flex-shrink: 0;
-        margin-bottom: 0;
         white-space: nowrap;
     }
 }
@@ -175,4 +174,27 @@
 .income-distribution-tutorial-pill__icon {
     width: 12px;
     height: 14px;
+}
+
+// The way out of a walkthrough on narrow charts (TutorialVariant.tsx), in
+// front of the pills, in grey so it reads as leaving rather than doing
+.income-distribution-exit-tutorial {
+    @include income-distribution-pill-button;
+
+    border: none;
+    background: $gray-80;
+    color: $white;
+
+    &:hover {
+        background: $gray-90;
+    }
+
+    &:focus-visible {
+        @include income-distribution-focus-ring;
+    }
+}
+
+.income-distribution-exit-tutorial__icon {
+    width: 16px;
+    height: 16px;
 }

@@ -1,40 +1,40 @@
 $configure-drawer-duration: 200ms;
 
-// Narrow charts: takes the controls card's place above the chart
-.income-distribution-configure-button {
-    @include income-distribution-pill-button;
+// Narrow charts: "Configure" with its cog in the chart's frame, in place of
+// the controls card; the same button as "Edit countries" beside it
+.income-distribution-configure-cog {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 7px;
+    border: 1px solid $gray-20;
+    border-radius: 4px;
+    background: $white;
+    color: $dark-text;
+    font: 400 13px/16px $sans-serif-font-stack;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    cursor: pointer;
 
-    margin-bottom: 16px;
-    border: none;
-    background: $blue-70;
-    color: $white;
+    svg {
+        height: 12px;
+    }
 
     &[data-hovered] {
-        background: $blue-60;
+        background: $gray-10;
+    }
+
+    &[data-pressed] {
+        border-color: $blue-20;
+        background: $blue-20;
+        color: $active-text;
     }
 
     &[data-focus-visible] {
-        @include income-distribution-focus-ring;
+        @include income-distribution-focus-ring(1px);
     }
-}
-
-// The way out of a walkthrough (TutorialVariant.tsx), a plain button rather
-// than react-aria's, in grey so it reads as leaving rather than doing
-.income-distribution-configure-button--exit {
-    background: $gray-80;
-
-    &:hover {
-        background: $gray-90;
-    }
-
-    &:focus-visible {
-        @include income-distribution-focus-ring;
-    }
-}
-
-.income-distribution-configure-button__icon {
-    width: 16px;
-    height: 16px;
 }
 
 // The scrim, covering the viewport; the sheet sits at its bottom

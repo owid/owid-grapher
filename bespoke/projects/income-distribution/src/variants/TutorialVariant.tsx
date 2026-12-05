@@ -116,28 +116,20 @@ function CaptionedTutorialVariant(
 
     const hideControls = hidesControls(config)
 
-    // Narrow charts: in front of the pills, the drawer's button, or, while a
-    // walkthrough plays, the way out of it
-    const leadingButton = walkthrough ? (
+    // Narrow charts: while a walkthrough plays, the way out of it, in front
+    // of the pills (otherwise the controls are behind the chart's cog)
+    const leadingButton = walkthrough && (
         <button
             type="button"
-            className="income-distribution-configure-button income-distribution-configure-button--exit"
+            className="income-distribution-exit-tutorial"
             onClick={close}
         >
             <FontAwesomeIcon
                 icon={faArrowRightFromBracket}
-                className="income-distribution-configure-button__icon"
+                className="income-distribution-exit-tutorial__icon"
             />
             Exit tutorial &amp; explore
         </button>
-    ) : (
-        !hideControls && (
-            <VariantControls
-                layout="drawer"
-                container={node}
-                controlsProps={controlsProps}
-            />
-        )
     )
 
     return (
@@ -213,7 +205,19 @@ function CaptionedTutorialVariant(
                         onClose={close}
                     />
                 ) : (
-                    <ReaderFrame {...props} isNarrow={isNarrow} />
+                    <ReaderFrame
+                        {...props}
+                        isNarrow={isNarrow}
+                        settingsControl={
+                            !hasRail && !hideControls ? (
+                                <VariantControls
+                                    layout="drawer"
+                                    container={node}
+                                    controlsProps={controlsProps}
+                                />
+                            ) : undefined
+                        }
+                    />
                 )}
             </div>
         </div>

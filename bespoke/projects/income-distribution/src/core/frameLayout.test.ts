@@ -41,16 +41,15 @@ describe(resolveFrameLayout, () => {
             showToolbar: false,
             showEditCountries: false,
         })
-        // The global view's goes below the axis, so no row above the plot
+        // Below the axis, so no row above the plot unless there's "Edit
+        // countries" to hold
         expect(layout({ isNarrow: true })).toMatchObject({
             showOverlayLegend: false,
             showInlineLegend: true,
-            showLegendBelowPlot: true,
             showToolbar: false,
         })
         expect(layout({ isNarrow: true, view: "countries" })).toMatchObject({
             showInlineLegend: true,
-            showLegendBelowPlot: false,
             showToolbar: true,
         })
         // The countries view always lists its countries too

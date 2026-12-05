@@ -82,8 +82,8 @@ export function hidesControls(config: IncomeDistributionConfig): boolean {
 
 /**
  * The controls as a card above the chart, or, on narrow charts, behind a
- * "Configure the data" button that opens them in a sheet mounted at
- * `container` (inside the shadow root, so the styles reach it)
+ * "Configure" button (in the chart's frame) that opens them in a sheet
+ * mounted at `container` (inside the shadow root, so the styles reach it)
  */
 export function VariantControls({
     layout,
@@ -117,7 +117,12 @@ export function ReaderFrame({
     metadata,
     yearData,
     isNarrow,
-}: CaptionedVariantProps & { isNarrow: boolean }): React.ReactElement {
+    settingsControl,
+}: CaptionedVariantProps & {
+    isNarrow: boolean
+    /** Narrow charts: the "Configure" button, in the chart's frame */
+    settingsControl?: React.ReactNode
+}): React.ReactElement {
     const { chartState, setters } = state
     const hideControls = hidesControls(config)
     return (

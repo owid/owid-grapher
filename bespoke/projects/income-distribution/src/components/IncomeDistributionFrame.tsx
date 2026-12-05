@@ -62,6 +62,12 @@ export interface IncomeDistributionFrameProps {
      * chart's labels keep clear of it.
      */
     plotOverlay?: React.ReactNode
+    /**
+     * Narrow charts: a "Configure" button (opening the controls), at the end of
+     * the row above the plot, or over the plot's top-right corner when that
+     * row has nothing else
+     */
+    settingsControl?: React.ReactNode
     /** Anything else positioned absolutely over the chart area, unmeasured */
     chartAreaOverlay?: React.ReactNode
     className?: string
@@ -101,6 +107,7 @@ export function IncomeDistributionFrame({
     presentation,
     plotOverlay,
     chartAreaOverlay,
+    settingsControl,
     className,
     hoveredEntity: controlledHoveredEntity,
     onHoverEntity,
@@ -129,13 +136,20 @@ export function IncomeDistributionFrame({
         useState<HTMLDivElement | null>(null)
     const [plotOverlayNode, setPlotOverlayNode] =
         useState<HTMLDivElement | null>(null)
+    const [cornerSettingsNode, setCornerSettingsNode] =
+        useState<HTMLDivElement | null>(null)
     const editCountriesBox = useBoxWithin(chartArea, editCountriesNode)
     const overlayLegendBox = useBoxWithin(chartArea, overlayLegendNode)
     const plotOverlayBox = useBoxWithin(chartArea, plotOverlayNode)
+    const cornerSettingsBox = useBoxWithin(chartArea, cornerSettingsNode)
     const chartObstacles = useMemo(() => {
-        const boxes = [editCountriesBox, plotOverlayBox].filter(R.isDefined)
+        const boxes = [
+            editCountriesBox,
+            plotOverlayBox,
+            cornerSettingsBox,
+        ].filter(R.isDefined)
         return boxes.length > 0 ? boxes : undefined
-    }, [editCountriesBox, plotOverlayBox])
+    }, [editCountriesBox, plotOverlayBox, cornerSettingsBox])
 
     const year = yearData.year
 
@@ -229,7 +243,6 @@ export function IncomeDistributionFrame({
         showEditCountries,
         showOverlayEditCountries,
         showLegendEditCountries,
-        showLegendBelowPlot,
         showToolbar,
     } = resolveFrameLayout({
         legend,
@@ -319,12 +332,11 @@ export function IncomeDistributionFrame({
                 {header}
                 {showToolbar && (
                     <div className="income-distribution-captioned-chart__toolbar">
-                        {showInlineLegend &&
-                            !showLegendBelowPlot &&
-                            inlineLegend}
-                        {showEditCountries && (
-                            <div className="income-distribution-captioned-chart__edit-countries">
-                                {editCountriesControl("button")}
+                        {(showEditCountries || settingsControl) && (
+                            <div className="income-distribution-captioned-chart__toolbar-actions">
+                                {showEditCountries &&
+                                    editCountriesControl("button")}
+                                {settingsControl}
                             </div>
                         )}
                     </div>
@@ -334,6 +346,14 @@ export function IncomeDistributionFrame({
                     className="income-distribution-captioned-chart__chart-area"
                 >
                     {isLoading && <Spinner />}
+                    {!showToolbar && settingsControl && (
+                        <div
+                            ref={setCornerSettingsNode}
+                            className="income-distribution-captioned-chart__corner-settings"
+                        >
+                            {settingsControl}
+                        </div>
+                    )}
                     {plotOverlay && (
                         <div
                             ref={setPlotOverlayNode}
@@ -417,7 +437,7 @@ export function IncomeDistributionFrame({
                     )}
                     {chartAreaOverlay}
                 </div>
-                {showLegendBelowPlot && (
+                {showInlineLegend && (
                     <div className="income-distribution-captioned-chart__legend-below">
                         {inlineLegend}
                     </div>

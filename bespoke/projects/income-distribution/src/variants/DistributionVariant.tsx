@@ -47,16 +47,28 @@ function CaptionedDistributionVariant(
                 "income-distribution--narrow": isNarrow,
             })}
         >
-            {!hidesControls(config) && (
-                // Narrow charts keep the controls in a bottom sheet, behind
-                // a button
+            {!hidesControls(config) && !isNarrow && (
                 <VariantControls
-                    layout={isNarrow ? "drawer" : "card"}
+                    layout="card"
                     container={node}
                     controlsProps={controlsProps}
                 />
             )}
-            <ReaderFrame {...props} isNarrow={isNarrow} />
+            <ReaderFrame
+                {...props}
+                isNarrow={isNarrow}
+                // Narrow charts keep the controls in a bottom sheet, behind
+                // a cog in the chart's frame
+                settingsControl={
+                    isNarrow && !hidesControls(config) ? (
+                        <VariantControls
+                            layout="drawer"
+                            container={node}
+                            controlsProps={controlsProps}
+                        />
+                    ) : undefined
+                }
+            />
         </div>
     )
 }

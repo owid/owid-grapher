@@ -6,15 +6,16 @@ import {
     Modal,
     ModalOverlay,
 } from "react-aria-components"
-import { faPen, faXmark } from "@fortawesome/free-solid-svg-icons"
+import { faGear, faXmark } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 const TITLE = "Configure the data"
 
 /**
- * Narrow charts only: a button in place of the controls card, opening the
- * controls in a sheet at the bottom of the screen. Changes apply as they're
- * made, so the sheet stays open until dismissed.
+ * Narrow charts only: a "Configure" button with a cog in the chart's frame,
+ * in place of the controls card, opening the controls in a sheet at the
+ * bottom of the screen. Changes apply as they're made, so the sheet stays
+ * open until dismissed.
  */
 export function ConfigureDrawer({
     container,
@@ -29,12 +30,9 @@ export function ConfigureDrawer({
 }): React.ReactElement {
     return (
         <DialogTrigger>
-            <Button className="income-distribution-configure-button">
-                <FontAwesomeIcon
-                    icon={faPen}
-                    className="income-distribution-configure-button__icon"
-                />
-                {TITLE}
+            <Button className="income-distribution-configure-cog">
+                <FontAwesomeIcon icon={faGear} aria-hidden />
+                Configure
             </Button>
             <UNSAFE_PortalProvider getContainer={() => container}>
                 <ModalOverlay

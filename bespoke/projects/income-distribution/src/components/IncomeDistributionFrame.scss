@@ -62,8 +62,8 @@
     top: 0;
 }
 
-// Narrow charts only: under the header, the legend on the left and the
-// "Edit countries" button on the right
+// Narrow charts only: under the header, "Edit countries" and "Configure",
+// right-aligned
 .income-distribution-captioned-chart__toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -73,24 +73,23 @@
     margin-bottom: 8px;
 }
 
-// The colour swatches share the row with the button; the share bars get a
-// row of their own, with the button wrapping below them
-.income-distribution-captioned-chart__toolbar
-    > .income-distribution-legend--swatches {
-    flex: 1 1 0;
-    min-width: 0;
-}
-
-.income-distribution-captioned-chart__toolbar
-    > .income-distribution-legend--shares {
-    flex: 1 1 100%;
-}
-
-.income-distribution-captioned-chart__edit-countries {
+// "Edit countries" and "Configure", at the end of their line
+.income-distribution-captioned-chart__toolbar-actions {
+    display: flex;
+    gap: 8px;
     margin-left: auto;
 }
 
-// Narrow charts, global view: the legend under the axis
+// "Configure" over the plot's top-right corner, when there's no row
+// above the plot to hold it
+.income-distribution-captioned-chart__corner-settings {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+}
+
+// Narrow charts: the legend under the axis
 .income-distribution-captioned-chart__legend-below {
     margin-top: 12px;
 }

@@ -121,7 +121,7 @@ export function WalkthroughRail({
 
 /**
  * Narrow charts: one pill per walkthrough in a row that scrolls sideways,
- * after `leading` (the "Configure the data" or "Exit tutorial" button, which
+ * after `leading` (e.g. the "Exit tutorial" button, which
  * stays in view while the pills scroll under it). The playing one is
  * filled and kept in view.
  */
