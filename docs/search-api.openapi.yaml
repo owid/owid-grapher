@@ -61,13 +61,13 @@ paths:
           description: |
             Type of content to search. `charts` and `pages` are text searches.
 
-            `topics` recommends topic pages: with a query, they are the topics of
-            the best-ranked charts matching it, weighted by rank, so `q=gdp`
-            leads with the Economic Growth page. `countries`, `topics` and
-            `requireAllCountries` apply to that chart search. Without a query,
-            or when no chart matches, topic pages are searched by their own
-            text, filtered by `topics`; `countries` and
-            `requireAllCountries` don't apply there. Topic pages come in two layouts (a
+            `topics` recommends topic pages: they are searched like pages, on
+            their title, excerpt, tags and the titles of their topic's top
+            charts, so `q=gdp` leads with the Economic Growth page. `topics`
+            filters them; `countries` and `requireAllCountries` don't apply
+            (with `engine=algolia`, topic pages are the topics of the
+            best-ranked charts matching the query, and the country filters
+            apply to that chart search). Topic pages come in two layouts (a
             result's `type` is `topic-page` or `linear-topic-page`), and both
             are returned.
           required: false
@@ -107,7 +107,7 @@ paths:
           in: query
           description: |
             Country names separated by `~` (tilde). Only applicable when `type=charts`
-            or `type=topics`. A country's name matches in any case, as do its
+            (and `type=topics` with `engine=algolia`). A country's name matches in any case, as do its
             variant names (`Czech Republic` for Czechia).
             At most 50 countries, each at most 200 characters; more is a 400.
           required: false
@@ -118,8 +118,8 @@ paths:
         - name: topics
           in: query
           description: |
-            Topic name for filtering charts. Only applicable when `type=charts`
-            or `type=topics`.
+            Topic name for filtering charts, or the topic pages `type=topics`
+            recommends. Only applicable when `type=charts` or `type=topics`.
 
             Takes topic tag names, e.g. `CO2 & Greenhouse Gas Emissions`. A
             request naming a topic that doesn't exist returns an error listing

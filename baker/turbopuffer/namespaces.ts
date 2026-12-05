@@ -264,7 +264,9 @@ export type PageRow = {
     availableEntities: string[]
     /** Featured viz: the normalized searches the page is pinned for */
     pinnedForSearches: string[]
-    /** Title, excerpt and this chunk: embedded, fuzzy-matched, and the text the rerank model scores */
+    /** Topic pages: the titles of the topic's top charts (see topChartTitlesByTopic) */
+    chartTitles: string[]
+    /** Title, excerpt, this chunk and a topic page's chart titles: embedded, fuzzy-matched, and the text the rerank model scores */
     search_text: string
     /** The record score (1,000 × importance + 7-day views), log-scaled to 0–1 like charts' views */
     popularity: number
@@ -290,6 +292,7 @@ export const PAGES_SCHEMA: RowSchema<PageRow> = {
     excerptLong: { type: "[]string", filterable: false },
     availableEntities: "[]string",
     pinnedForSearches: "[]string",
+    chartTitles: { type: "[]string", full_text_search: STEMMED },
     search_text: {
         type: "string",
         embed: EMBEDDING_MODEL,
@@ -306,13 +309,20 @@ export function toPageRow(
     {
         indexedAt,
         maxScore,
+        chartTitles = [],
     }: {
         indexedAt: number
         /** The highest record score in the index */
         maxScore: number
+        /** A topic page's top chart titles (see topChartTitlesByTopic) */
+        chartTitles?: string[]
     }
 ): PageRow {
     const excerpt = record.excerpt ?? ""
+    const text = [record.title, excerpt, record.content]
+        .filter(Boolean)
+        .map((part) => part.trim().replace(/\.$/, ""))
+        .join(". ")
     return {
         id: rowId(record.objectID),
         path: record.path,
@@ -329,13 +339,51 @@ export function toPageRow(
         excerptLong: record.excerptLong ?? [],
         availableEntities: record.availableEntities ?? [],
         pinnedForSearches: record.pinnedForSearches ?? [],
-        search_text: [record.title, excerpt, record.content]
-            .filter(Boolean)
-            .map((part) => part.trim().replace(/\.$/, ""))
-            .join(". "),
+        chartTitles,
+        search_text:
+            chartTitles.length > 0
+                ? `${text}. Charts: ${chartTitles.join("; ")}`
+                : text,
         popularity: logScaledPopularity(record.score, maxScore),
         indexed_at: indexedAt,
     }
+}
+
+/** How many chart titles a topic page's rows carry */
+export const CHART_TITLES_PER_TOPIC = 10
+
+/**
+ * The titles of each topic's top charts, by topic (tag) name: its featured
+ * metrics in their order, then its most popular charts, each title once.
+ *
+ * Topic pages are mostly charts and key indicators whose text isn't indexed,
+ * so their own text often lacks the words a search for them uses: "gdp"
+ * appears nowhere in the Economic Growth page's text. Their charts' titles
+ * ("GDP per capita") say what a topic page covers, so its rows carry them,
+ * for the text match, the vector search and the rerank alike.
+ */
+export function topChartTitlesByTopic(
+    rows: Pick<ChartRow, "title" | "tags" | "isFM" | "fmRank" | "popularity">[]
+): Map<string, string[]> {
+    // An FM copy's only tag is the topic it's featured in, and its rank is
+    // its rank there; other rows count for each of their tags
+    const ordered = [
+        ...rows.filter((row) => row.isFM).sort((a, b) => a.fmRank - b.fmRank),
+        ...rows
+            .filter((row) => !row.isFM)
+            .sort((a, b) => b.popularity - a.popularity),
+    ]
+    const titlesByTopic = new Map<string, Set<string>>()
+    for (const row of ordered) {
+        for (const tag of row.tags) {
+            const titles = titlesByTopic.get(tag) ?? new Set<string>()
+            if (titles.size < CHART_TITLES_PER_TOPIC) titles.add(row.title)
+            titlesByTopic.set(tag, titles)
+        }
+    }
+    return new Map(
+        [...titlesByTopic].map(([topic, titles]) => [topic, [...titles]])
+    )
 }
 
 /** A row of either namespace, as the indexer handles it */
