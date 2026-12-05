@@ -13,6 +13,7 @@
 
 .living-planet-index-population-tooltip {
     display: flex;
+    align-items: center;
     gap: 16px;
     padding: 4px;
 
@@ -40,10 +41,12 @@
 
     .living-planet-index-population-tooltip__text {
         flex: 1;
+        align-self: stretch;
         min-width: 0;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
+        gap: 8px;
         padding: 4px 8px 4px 0;
         font-size: 12px;
         font-weight: 500;
@@ -74,6 +77,12 @@
 
     .living-planet-index-population-tooltip__location {
         margin-top: 2px;
+        color: $gray-100;
+    }
+
+    .living-planet-index-population-tooltip__red-list {
+        display: flex;
+        margin-top: 4px;
         color: $gray-100;
     }
 

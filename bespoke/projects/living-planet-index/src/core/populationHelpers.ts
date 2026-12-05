@@ -3,7 +3,11 @@ import {
     formatValue,
     getRegionByName,
 } from "@ourworldindata/utils"
-import type { Population, Species } from "./livingPlanetDataHelpers.js"
+import type {
+    Population,
+    RedListCategory,
+    Species,
+} from "./livingPlanetDataHelpers.js"
 
 export type TrendClass = "declining" | "littleChange" | "increasing"
 
@@ -15,6 +19,17 @@ export interface TrendShares {
 export interface PopulationLocation {
     placeLabel: string
     country: string | null
+}
+
+export const RED_LIST_CATEGORY_LABELS: Record<RedListCategory, string> = {
+    EX: "Extinct",
+    EW: "Extinct in the Wild",
+    CR: "Critically Endangered",
+    EN: "Endangered",
+    VU: "Vulnerable",
+    NT: "Near Threatened",
+    LC: "Least Concern",
+    DD: "Data Deficient",
 }
 
 const MAX_FORMATTED_RATE = 100

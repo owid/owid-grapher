@@ -1,12 +1,22 @@
 .living-planet-index-captioned-chart {
-    height: 700px;
+    height: 790px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
 }
 
 .living-planet-index-chart-box {
-    height: 700px;
+    height: 790px;
+}
+
+.living-planet-index {
+    .chart-footer .chart-footer__note a {
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
 }
 
 .living-planet-index.living-planet-index--stacked {
