@@ -10,59 +10,89 @@ import {
 } from "./ControlsRowHelpers"
 import { listCompactionSteps } from "./ControlsRowTestHelpers"
 
+const TAB_COUNT = 4
+
 const FULL_LAYOUT: ControlsRowLayout = {
-    tabs: { labelMode: "label", paddingPx: 16 },
+    tabs: { labelMode: "label", visibleTabCount: TAB_COUNT },
     entityLabel: "full",
     settingsLabel: "label",
     showTableFilter: true,
+    fieldWidth: "full",
 }
 
 const MOST_COMPACT_LAYOUT: ControlsRowLayout = {
-    tabs: { labelMode: "icon", paddingPx: 8 },
+    tabs: { labelMode: "icon", visibleTabCount: 3 },
     entityLabel: "actionOnly",
     settingsLabel: "icon",
     showTableFilter: false,
+    fieldWidth: "compact",
 }
 
 describe(findControlsRowLayout, () => {
     it("returns the full layout when everything fits", () => {
-        expect(findControlsRowLayout(() => 1000, Infinity)).toEqual(FULL_LAYOUT)
+        expect(findControlsRowLayout(() => 1000, Infinity, TAB_COUNT)).toEqual(
+            FULL_LAYOUT
+        )
     })
 
     it("returns a layout whose width equals the maximum", () => {
-        expect(findControlsRowLayout(() => 1000, 1000)).toEqual(FULL_LAYOUT)
+        expect(findControlsRowLayout(() => 1000, 1000, TAB_COUNT)).toEqual(
+            FULL_LAYOUT
+        )
     })
 
     it("returns the first layout that fits, not a narrower one", () => {
         expect(
             findControlsRowLayout(
                 (layout) => (layout.settingsLabel === "icon" ? 500 : 501),
-                500
+                500,
+                TAB_COUNT
             )
         ).toEqual({
-            tabs: { labelMode: "label", paddingPx: 12 },
+            tabs: { labelMode: "label", visibleTabCount: 4 },
             entityLabel: "short",
             settingsLabel: "icon",
             showTableFilter: true,
+            fieldWidth: "full",
         })
     })
 
     it("returns the most compact layout when nothing fits", () => {
-        expect(findControlsRowLayout(() => 1, 0)).toEqual(MOST_COMPACT_LAYOUT)
+        expect(findControlsRowLayout(() => 1, 0, TAB_COUNT)).toEqual(
+            MOST_COMPACT_LAYOUT
+        )
     })
 
-    it("compacts one control per step, in a fixed order", () => {
-        expect(listCompactionSteps().map((step) => step.changedFields)).toEqual(
-            [
-                "tabs.paddingPx: 12",
-                "entityLabel: short",
-                "settingsLabel: icon",
-                "showTableFilter: false",
-                "tabs.labelMode: icon",
-                "entityLabel: actionOnly",
-                "tabs.paddingPx: 8",
-            ]
-        )
+    it("compacts in a fixed order", () => {
+        expect(
+            listCompactionSteps(TAB_COUNT).map((step) => step.changedFields)
+        ).toEqual([
+            "entityLabel: short",
+            "settingsLabel: icon",
+            "fieldWidth: compact",
+            "tabs.visibleTabCount: 3",
+            "tabs.labelMode: icon, tabs.visibleTabCount: 4",
+            "tabs.visibleTabCount: 3",
+            "tabs.labelMode: label, tabs.visibleTabCount: 4, showTableFilter: false",
+            "tabs.visibleTabCount: 3",
+            "tabs.labelMode: icon, tabs.visibleTabCount: 4",
+            "tabs.visibleTabCount: 3",
+            "entityLabel: actionOnly",
+        ])
+    })
+
+    it.each([1, 2, 3])("hides no tab for a chart with %s tabs", (tabCount) => {
+        expect(
+            listCompactionSteps(tabCount).map((step) => step.changedFields)
+        ).toEqual([
+            "entityLabel: short",
+            "settingsLabel: icon",
+            "fieldWidth: compact",
+            "tabs.labelMode: icon",
+            "tabs.labelMode: label, showTableFilter: false",
+            "tabs.labelMode: icon",
+            "entityLabel: actionOnly",
+        ])
     })
 })
 
@@ -93,6 +123,20 @@ describe(resolveEntityLabel, () => {
         expect(
             resolveAllModes({ action: "Edit", entity: "provinces" })
         ).toEqual({ full: "Edit provinces", short: "Edit", actionOnly: "Edit" })
+    })
+
+    it("never drops an entity name it has to keep", () => {
+        expect(
+            resolveAllModes({
+                action: "Select",
+                entity: "countries",
+                shouldKeepEntity: true,
+            })
+        ).toEqual({
+            full: "Select countries",
+            short: "Select countries",
+            actionOnly: "Select countries",
+        })
     })
 })
 

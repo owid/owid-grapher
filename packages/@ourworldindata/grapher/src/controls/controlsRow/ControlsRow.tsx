@@ -29,11 +29,7 @@ import {
     MapZoomToSelectionButtonManager,
 } from "../MapZoomToSelectionButton"
 import { MapZoomDropdown, MapZoomDropdownManager } from "../MapZoomDropdown"
-import {
-    ControlsRowLayout,
-    countVisibleTabs,
-    findControlsRowLayout,
-} from "./ControlsRowHelpers"
+import { ControlsRowLayout, findControlsRowLayout } from "./ControlsRowHelpers"
 
 // Keep in sync with CaptionedChart.scss and Controls.scss
 const ROW_SIDES_GAP_PX = 16
@@ -78,11 +74,7 @@ export class ControlsRow extends Component<ControlsRowProps> {
         layout: ControlsRowLayout
     ): number {
         return measureControlsRowWidth(
-            ContentSwitchers.measureWidth(
-                manager,
-                layout.tabs,
-                countVisibleTabs(manager.availableTabs?.length ?? 0)
-            ),
+            ContentSwitchers.measureWidth(manager, layout.tabs),
             measureControlWidths(manager, layout)
         )
     }
@@ -94,7 +86,8 @@ export class ControlsRow extends Component<ControlsRowProps> {
     @computed private get layout(): ControlsRowLayout {
         return findControlsRowLayout(
             (layout) => ControlsRow.measureWidth(this.manager, layout),
-            this.props.maxWidth
+            this.props.maxWidth,
+            this.manager.availableTabs?.length ?? 0
         )
     }
 
@@ -119,9 +112,15 @@ export class ControlsRow extends Component<ControlsRowProps> {
         return (
             <div className="controls table-controls">
                 {this.layout.showTableFilter && (
-                    <DataTableFilterDropdown manager={this.manager} />
+                    <DataTableFilterDropdown
+                        manager={this.manager}
+                        fieldWidth={this.layout.fieldWidth}
+                    />
                 )}
-                <DataTableSearchField manager={this.manager} />
+                <DataTableSearchField
+                    manager={this.manager}
+                    fieldWidth={this.layout.fieldWidth}
+                />
             </div>
         )
     }
@@ -142,7 +141,10 @@ export class ControlsRow extends Component<ControlsRowProps> {
                 <MapResetButton manager={this.manager} action="resetZoom" />
                 <MapZoomToSelectionButton manager={this.manager} />
                 <MapResetButton manager={this.manager} action="resetView" />
-                <MapRegionDropdown manager={this.manager} />
+                <MapRegionDropdown
+                    manager={this.manager}
+                    fieldWidth={this.layout.fieldWidth}
+                />
                 <EntitySelectionToggle
                     manager={this.manager}
                     labelMode={this.layout.entityLabel}
@@ -161,9 +163,15 @@ export class ControlsRow extends Component<ControlsRowProps> {
             return <MapResetButton manager={this.manager} action="resetZoom" />
 
         return this.manager.isFaceted ? (
-            <MapRegionDropdown manager={this.manager} />
+            <MapRegionDropdown
+                manager={this.manager}
+                fieldWidth={this.layout.fieldWidth}
+            />
         ) : (
-            <MapZoomDropdown manager={this.manager} />
+            <MapZoomDropdown
+                manager={this.manager}
+                fieldWidth={this.layout.fieldWidth}
+            />
         )
     }
 
@@ -177,9 +185,6 @@ export class ControlsRow extends Component<ControlsRowProps> {
                     <ContentSwitchers
                         manager={this.manager}
                         layout={this.layout.tabs}
-                        visibleTabCount={countVisibleTabs(
-                            this.manager.availableTabs?.length ?? 0
-                        )}
                     />
                 </div>
                 <div className="controls">
@@ -221,23 +226,25 @@ function measureControlWidths(
                 MapResetButton.measureWidth(manager, "resetZoom"),
                 MapZoomToSelectionButton.measureWidth(manager),
                 MapResetButton.measureWidth(manager, "resetView"),
-                MapRegionDropdown.measureWidth(manager),
+                MapRegionDropdown.measureWidth(manager, layout.fieldWidth),
                 EntitySelectionToggle.measureWidth(manager, layout.entityLabel),
             ]
 
         const resetZoomWidth = MapResetButton.measureWidth(manager, "resetZoom")
         if (resetZoomWidth !== undefined) return [resetZoomWidth]
-        if (manager.isFaceted) return [MapRegionDropdown.measureWidth(manager)]
-        return [MapZoomDropdown.measureWidth(manager)]
+        if (manager.isFaceted)
+            return [MapRegionDropdown.measureWidth(manager, layout.fieldWidth)]
+        return [MapZoomDropdown.measureWidth(manager, layout.fieldWidth)]
     }
 
     if (manager.isOnTableTab)
         return [
             DataTableFilterDropdown.measureWidth(
                 manager,
-                layout.showTableFilter
+                layout.showTableFilter,
+                layout.fieldWidth
             ),
-            DataTableSearchField.measureWidth(manager),
+            DataTableSearchField.measureWidth(manager, layout.fieldWidth),
         ]
 
     return [

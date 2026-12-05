@@ -8,7 +8,11 @@ import {
 import { LifeExpectancyGrapher } from "../../testData/OwidTestData.sample"
 import { GrapherState } from "../../core/GrapherState"
 import { GrapherProgrammaticInterface } from "../../core/Grapher"
-import { ControlsRowLayout, countVisibleTabs } from "./ControlsRowHelpers"
+import {
+    ControlsRowLayout,
+    findControlsRowLayout,
+    pickVisibleTabs,
+} from "./ControlsRowHelpers"
 import { EntitySelectionToggle } from "../EntitySelectionToggle"
 import { SettingsMenu } from "../SettingsMenu"
 import { DataTableFilterDropdown } from "../DataTableFilterDropdown"
@@ -18,7 +22,7 @@ import { MapZoomDropdown } from "../MapZoomDropdown"
 import { MapResetButton } from "../MapResetButton"
 import { MapZoomToSelectionButton } from "../MapZoomToSelectionButton"
 import { ControlsRow } from "./ControlsRow"
-import { listCompactionSteps } from "./ControlsRowTestHelpers"
+import { CompactionStep, listCompactionSteps } from "./ControlsRowTestHelpers"
 import { ContentSwitchers } from "../ContentSwitchers"
 
 const makeFiveTabGrapher = (
@@ -40,15 +44,18 @@ const makeFiveTabGrapher = (
 
 const describeWidthChangeByStep = (
     grapherState: GrapherState
-): Record<string, WidthChange> =>
-    Object.fromEntries(
-        listCompactionSteps().map(({ changedFields, before, after }) => {
+): [string, WidthChange][] =>
+    listCompactionSteps(grapherState.availableTabs.length)
+        .filter((step) => !isTabHidingStep(step))
+        .map(({ changedFields, before, after }) => {
             const widthChange =
                 ControlsRow.measureWidth(grapherState, after) -
                 ControlsRow.measureWidth(grapherState, before)
             return [changedFields, describeWidthChange(widthChange)]
         })
-    )
+
+const isTabHidingStep = ({ changedFields }: CompactionStep): boolean =>
+    changedFields.startsWith("tabs.visibleTabCount")
 
 type WidthChange = "narrower" | "unchanged" | "wider"
 
@@ -58,70 +65,92 @@ function describeWidthChange(widthChange: number): WidthChange {
     return "unchanged"
 }
 
+const SWITCH_TO_ICONS = "tabs.labelMode: icon, tabs.visibleTabCount: 5"
+const HIDE_TABLE_FILTER =
+    "tabs.labelMode: label, tabs.visibleTabCount: 5, showTableFilter: false"
+
 describe(ControlsRow.measureWidth, () => {
-    it("narrows the chart tab's row at every step but the table filter's", () => {
+    it("narrows the chart tab's row at every step but the compact fields and the table filter's", () => {
         expect(
             describeWidthChangeByStep(
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.chart)
             )
-        ).toEqual({
-            "tabs.paddingPx: 12": "narrower",
-            "entityLabel: short": "narrower",
-            "settingsLabel: icon": "narrower",
-            "showTableFilter: false": "unchanged",
-            "tabs.labelMode: icon": "narrower",
-            "entityLabel: actionOnly": "narrower",
-            "tabs.paddingPx: 8": "narrower",
-        })
+        ).toEqual([
+            ["entityLabel: short", "narrower"],
+            ["settingsLabel: icon", "narrower"],
+            ["fieldWidth: compact", "unchanged"],
+            [SWITCH_TO_ICONS, "narrower"],
+            [HIDE_TABLE_FILTER, "wider"],
+            [SWITCH_TO_ICONS, "narrower"],
+            ["entityLabel: actionOnly", "narrower"],
+        ])
     })
 
-    it("narrows the map tab's row at the tab steps and the short entity label only", () => {
+    it("narrows the map tab's row at the tab steps and the compact fields only", () => {
         expect(
             describeWidthChangeByStep(
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
             )
-        ).toEqual({
-            "tabs.paddingPx: 12": "narrower",
-            "entityLabel: short": "narrower",
-            "settingsLabel: icon": "unchanged",
-            "showTableFilter: false": "unchanged",
-            "tabs.labelMode: icon": "narrower",
-            "entityLabel: actionOnly": "unchanged",
-            "tabs.paddingPx: 8": "narrower",
-        })
+        ).toEqual([
+            ["entityLabel: short", "unchanged"],
+            ["settingsLabel: icon", "unchanged"],
+            ["fieldWidth: compact", "narrower"],
+            [SWITCH_TO_ICONS, "narrower"],
+            [HIDE_TABLE_FILTER, "wider"],
+            [SWITCH_TO_ICONS, "narrower"],
+            ["entityLabel: actionOnly", "unchanged"],
+        ])
     })
 
-    it("narrows the table tab's row at the tab steps and the table filter only", () => {
+    it("narrows the table tab's row at the tab steps and the compact fields only", () => {
         expect(
             describeWidthChangeByStep(
                 makeFiveTabGrapher(GRAPHER_TAB_CONFIG_OPTIONS.table)
             )
-        ).toEqual({
-            "tabs.paddingPx: 12": "narrower",
-            "entityLabel: short": "unchanged",
-            "settingsLabel: icon": "unchanged",
-            "showTableFilter: false": "narrower",
-            "tabs.labelMode: icon": "narrower",
-            "entityLabel: actionOnly": "unchanged",
-            "tabs.paddingPx: 8": "narrower",
-        })
+        ).toEqual([
+            ["entityLabel: short", "unchanged"],
+            ["settingsLabel: icon", "unchanged"],
+            ["fieldWidth: compact", "narrower"],
+            [SWITCH_TO_ICONS, "narrower"],
+            [HIDE_TABLE_FILTER, "wider"],
+            [SWITCH_TO_ICONS, "narrower"],
+            ["entityLabel: actionOnly", "unchanged"],
+        ])
     })
 
-    const FULL_LAYOUT: ControlsRowLayout = {
-        tabs: { labelMode: "label", paddingPx: 16 },
+    it("narrows the row with every tab hidden into the +N menu", () => {
+        const grapherState = makeFiveTabGrapher(
+            GRAPHER_TAB_CONFIG_OPTIONS.chart
+        )
+        const tabHidingSteps = listCompactionSteps(
+            grapherState.availableTabs.length
+        ).filter(isTabHidingStep)
+        expect(tabHidingSteps).toHaveLength(8)
+        for (const { before, after } of tabHidingSteps) {
+            expect(ControlsRow.measureWidth(grapherState, after)).toBeLessThan(
+                ControlsRow.measureWidth(grapherState, before)
+            )
+        }
+    })
+
+    const makeFullLayout = (grapherState: GrapherState): ControlsRowLayout => ({
+        tabs: {
+            labelMode: "label",
+            visibleTabCount: grapherState.availableTabs.length,
+        },
         entityLabel: "full",
         settingsLabel: "label",
         showTableFilter: true,
-    }
+        fieldWidth: "full",
+    })
     const SIDES_GAP = 16
     const CONTROLS_GAP = 8
 
     const measureControlsSide = (grapherState: GrapherState): number =>
-        ControlsRow.measureWidth(grapherState, FULL_LAYOUT) -
+        ControlsRow.measureWidth(grapherState, makeFullLayout(grapherState)) -
         ContentSwitchers.measureWidth(
             grapherState,
-            FULL_LAYOUT.tabs,
-            countVisibleTabs(grapherState.availableTabs.length)
+            makeFullLayout(grapherState).tabs
         )
 
     it("is only the gap between its sides when it shows nothing", () => {
@@ -131,9 +160,9 @@ describe(ControlsRow.measureWidth, () => {
             hasTableTab: false,
             hideEntityControls: true,
         })
-        expect(ControlsRow.measureWidth(grapherState, FULL_LAYOUT)).toBe(
-            SIDES_GAP
-        )
+        expect(
+            ControlsRow.measureWidth(grapherState, makeFullLayout(grapherState))
+        ).toBe(SIDES_GAP)
     })
 
     it("counts the region dropdown on the map tab while a continent is shown", () => {
@@ -142,8 +171,8 @@ describe(ControlsRow.measureWidth, () => {
             map: { region: MapRegionName.World },
         })
         expect(
-            ControlsRow.measureWidth(continent, FULL_LAYOUT) -
-                ControlsRow.measureWidth(world, FULL_LAYOUT)
+            ControlsRow.measureWidth(continent, makeFullLayout(continent)) -
+                ControlsRow.measureWidth(world, makeFullLayout(world))
         ).toBe(155 + CONTROLS_GAP)
     })
 
@@ -235,5 +264,107 @@ describe("measuring a hidden control", () => {
         ],
     ])("measures nothing for the %s", (_, measureWidth) => {
         expect(measureWidth()).toBe(undefined)
+    })
+})
+
+describe("choosing how many tabs to show", () => {
+    const makeSevenTabGrapher = (): GrapherState =>
+        LifeExpectancyGrapher({
+            chartTypes: [
+                GRAPHER_CHART_TYPES.LineChart,
+                GRAPHER_CHART_TYPES.DiscreteBar,
+                GRAPHER_CHART_TYPES.Marimekko,
+                GRAPHER_CHART_TYPES.SlopeChart,
+                GRAPHER_CHART_TYPES.ScatterPlot,
+            ],
+            hasMapTab: true,
+            tab: GRAPHER_TAB_CONFIG_OPTIONS.chart,
+        })
+
+    const makeCompactLayout = (
+        labelMode: "label" | "icon",
+        visibleTabCount: number
+    ): ControlsRowLayout => ({
+        tabs: { labelMode, visibleTabCount },
+        entityLabel: "short",
+        settingsLabel: "icon",
+        showTableFilter: false,
+        fieldWidth: "compact",
+    })
+
+    const findLayout = (
+        grapherState: GrapherState,
+        maxWidth: number
+    ): ControlsRowLayout =>
+        findControlsRowLayout(
+            (layout) => ControlsRow.measureWidth(grapherState, layout),
+            maxWidth,
+            grapherState.availableTabs.length
+        )
+
+    const SWEPT_WIDTHS_PX = Array.from({ length: 201 }, (_, i) => i * 5)
+
+    it("shows every tab of a seven-tab chart and no +N menu when they fit", () => {
+        const grapherState = makeSevenTabGrapher()
+        const fullLayout: ControlsRowLayout = {
+            tabs: { labelMode: "label", visibleTabCount: 7 },
+            entityLabel: "full",
+            settingsLabel: "label",
+            showTableFilter: true,
+            fieldWidth: "full",
+        }
+        const layout = findLayout(
+            grapherState,
+            ControlsRow.measureWidth(grapherState, fullLayout)
+        )
+        expect(layout).toEqual(fullLayout)
+        expect(
+            pickVisibleTabs(
+                grapherState.availableTabs,
+                grapherState.activeTab,
+                layout.tabs.visibleTabCount
+            ).hidden
+        ).toEqual([])
+    })
+
+    it("shows as many tabs as fit, and drops labels only when three labelled tabs don't fit", () => {
+        const grapherState = makeSevenTabGrapher()
+        const fits = (layout: ControlsRowLayout, maxWidth: number): boolean =>
+            ControlsRow.measureWidth(grapherState, layout) <= maxWidth
+
+        const shownLabelledCounts = new Set<number>()
+        let isIconModeShown = false
+        for (const maxWidth of SWEPT_WIDTHS_PX) {
+            const { labelMode, visibleTabCount } = findLayout(
+                grapherState,
+                maxWidth
+            ).tabs
+
+            if (visibleTabCount < 7)
+                expect(
+                    fits(
+                        makeCompactLayout(labelMode, visibleTabCount + 1),
+                        maxWidth
+                    )
+                ).toBe(false)
+
+            if (labelMode === "label") {
+                expect(visibleTabCount).toBeGreaterThanOrEqual(3)
+                shownLabelledCounts.add(visibleTabCount)
+            } else {
+                expect(fits(makeCompactLayout("label", 3), maxWidth)).toBe(
+                    false
+                )
+                isIconModeShown = true
+            }
+        }
+        expect([...shownLabelledCounts].toSorted()).toEqual([3, 4, 5, 6, 7])
+        expect(isIconModeShown).toBe(true)
+    })
+
+    it("shows more than three tabs of a seven-tab chart at 600px, where a fixed three tabs plus +N used to show", () => {
+        const grapherState = makeSevenTabGrapher()
+        const { tabs } = findLayout(grapherState, 600)
+        expect(tabs.visibleTabCount).toBeGreaterThan(3)
     })
 })

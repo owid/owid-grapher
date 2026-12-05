@@ -2,6 +2,7 @@ import * as _ from "lodash-es"
 import * as React from "react"
 import { computed, action, observable, makeObservable } from "mobx"
 import { observer } from "mobx-react"
+import cx from "clsx"
 import { MapConfig } from "../mapCharts/MapConfig"
 import {
     EntityName,
@@ -16,6 +17,7 @@ import {
     regions,
 } from "@ourworldindata/utils"
 import { GlobeController } from "../mapCharts/GlobeController"
+import { FieldWidth } from "./controlsRow/ControlsRowHelpers"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faLocationArrow } from "@fortawesome/free-solid-svg-icons"
 import {
@@ -28,7 +30,9 @@ import { MAP_REGION_LABELS } from "../mapCharts/MapChartConstants"
 import { match } from "ts-pattern"
 import * as R from "remeda"
 
-const ZOOM_DROPDOWN_WIDTH_PX = 202 // keep in sync with the flex-basis in MapZoomDropdown.scss
+// Keep in sync with MapZoomDropdown.scss
+const ZOOM_DROPDOWN_WIDTH_PX = 202
+const COMPACT_ZOOM_DROPDOWN_WIDTH_PX = 120
 
 export interface MapZoomDropdownManager {
     mapConfig?: MapConfig
@@ -54,14 +58,17 @@ function isGroupedOption(
     return (item as GroupedDropdownOption).options !== undefined
 }
 
-@observer
-export class MapZoomDropdown extends React.Component<{
+interface MapZoomDropdownProps {
     manager: MapZoomDropdownManager
-}> {
+    fieldWidth?: FieldWidth
+}
+
+@observer
+export class MapZoomDropdown extends React.Component<MapZoomDropdownProps> {
     private searchInput = ""
     private localEntityNames: EntityName[] | undefined = undefined
 
-    constructor(props: { manager: MapZoomDropdownManager }) {
+    constructor(props: MapZoomDropdownProps) {
         super(props)
 
         makeObservable<MapZoomDropdown, "searchInput" | "localEntityNames">(
@@ -75,9 +82,14 @@ export class MapZoomDropdown extends React.Component<{
         return menu.showMenu
     }
 
-    static measureWidth(manager: MapZoomDropdownManager): number | undefined {
+    static measureWidth(
+        manager: MapZoomDropdownManager,
+        fieldWidth: FieldWidth = "full"
+    ): number | undefined {
         if (!MapZoomDropdown.shouldShow(manager)) return undefined
-        return ZOOM_DROPDOWN_WIDTH_PX
+        return fieldWidth === "compact"
+            ? COMPACT_ZOOM_DROPDOWN_WIDTH_PX
+            : ZOOM_DROPDOWN_WIDTH_PX
     }
 
     @computed private get showMenu(): boolean {
@@ -245,11 +257,17 @@ export class MapZoomDropdown extends React.Component<{
 
     override render(): React.ReactElement | null {
         return this.showMenu ? (
-            <div className="map-zoom-dropdown">
+            <div
+                className={cx("map-zoom-dropdown", {
+                    "map-zoom-dropdown--compact":
+                        this.props.fieldWidth === "compact",
+                })}
+            >
                 <Dropdown
                     options={
                         this.searchInput ? this.filteredOptions : this.options
                     }
+                    menuClassName="map-zoom-dropdown-menu"
                     onChange={this.onChange}
                     value={this.value}
                     inputValue={this.searchInput}

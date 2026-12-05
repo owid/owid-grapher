@@ -1,6 +1,7 @@
 import * as React from "react"
 import { computed, makeObservable } from "mobx"
 import { observer } from "mobx-react"
+import cx from "clsx"
 import a from "indefinite"
 import {
     DataTableConfig,
@@ -10,8 +11,11 @@ import { SearchField } from "./SearchField"
 import { DEFAULT_GRAPHER_ENTITY_TYPE } from "../core/GrapherConstants"
 import { isAnyRegionPublisher } from "../core/RegionGroups"
 import { match } from "ts-pattern"
+import { FieldWidth } from "./controlsRow/ControlsRowHelpers"
 
-const SEARCH_FIELD_WIDTH_PX = 208 // keep in sync with the flex-basis in DataTableSearchField.scss
+// Keep in sync with DataTableSearchField.scss
+const SEARCH_FIELD_WIDTH_PX = 208
+const COMPACT_SEARCH_FIELD_WIDTH_PX = 120
 
 export interface DataTableSearchFieldManager {
     dataTableConfig: DataTableConfig
@@ -20,11 +24,14 @@ export interface DataTableSearchFieldManager {
     entityType?: string
 }
 
-@observer
-export class DataTableSearchField extends React.Component<{
+interface DataTableSearchFieldProps {
     manager: DataTableSearchFieldManager
-}> {
-    constructor(props: { manager: DataTableSearchFieldManager }) {
+    fieldWidth?: FieldWidth
+}
+
+@observer
+export class DataTableSearchField extends React.Component<DataTableSearchFieldProps> {
+    constructor(props: DataTableSearchFieldProps) {
         super(props)
         makeObservable(this)
     }
@@ -35,10 +42,13 @@ export class DataTableSearchField extends React.Component<{
     }
 
     static measureWidth(
-        manager: DataTableSearchFieldManager
+        manager: DataTableSearchFieldManager,
+        fieldWidth: FieldWidth = "full"
     ): number | undefined {
         if (!DataTableSearchField.shouldShow(manager)) return undefined
-        return SEARCH_FIELD_WIDTH_PX
+        return fieldWidth === "compact"
+            ? COMPACT_SEARCH_FIELD_WIDTH_PX
+            : SEARCH_FIELD_WIDTH_PX
     }
 
     @computed private get manager(): DataTableSearchFieldManager {
@@ -72,7 +82,10 @@ export class DataTableSearchField extends React.Component<{
 
         return (
             <SearchField
-                className="data-table-search-field"
+                className={cx("data-table-search-field", {
+                    "data-table-search-field--compact":
+                        this.props.fieldWidth === "compact",
+                })}
                 value={this.manager.dataTableConfig.search}
                 onChange={(value) => {
                     // Reset filter to "all" when user starts typing
@@ -84,7 +97,11 @@ export class DataTableSearchField extends React.Component<{
                 }}
                 onClear={() => (this.manager.dataTableConfig.search = "")}
                 trackNote="data_table_search"
-                placeholder={`Search for ${a(this.placeholderEntityType)}`}
+                placeholder={
+                    this.props.fieldWidth === "compact"
+                        ? "Search…"
+                        : `Search for ${a(this.placeholderEntityType)}`
+                }
             />
         )
     }

@@ -45,12 +45,8 @@ $active-icon: $blue-50;
     }
 
     .Tabs.ContentSwitchers {
-        &.ContentSwitchers--tab-padding-12 .Tabs__Tab {
+        .Tabs__Tab {
             --tab-padding: 12px;
-        }
-
-        &.ContentSwitchers--tab-padding-8 .Tabs__Tab {
-            --tab-padding: 8px;
         }
 
         &.ContentSwitchers--icon-only .ContentSwitchers__TabContent {
@@ -114,8 +110,8 @@ $active-icon: $blue-50;
         }
 
         // Hide the separator line when interacted with
-        &[data-hovered]:not([data-open])::before,
-        &[data-pressed]:not([data-open])::before {
+        &[data-hovered]:not([aria-expanded="true"])::before,
+        &[data-pressed]:not([aria-expanded="true"])::before {
             display: none;
         }
     }

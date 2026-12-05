@@ -32,6 +32,7 @@ export interface ContentSwitchersManager {
 // Keep in sync with Tabs.scss and ContentSwitchers.scss
 const TAB_FONT_SIZE_PX = 13
 const TAB_LIST_PADDING_PX = 2
+const TAB_PADDING_PX = 12
 const TAB_ICON_PX = 13
 const TAB_ICON_GAP_PX = 6
 const OVERFLOW_BUTTON_PADDING_PX = 8
@@ -46,7 +47,6 @@ function shouldShowContentSwitchers(manager: ContentSwitchersManager): boolean {
 interface ContentSwitchersProps {
     manager: ContentSwitchersManager
     layout: ControlsRowLayout["tabs"]
-    visibleTabCount: number
 }
 
 @observer
@@ -57,14 +57,9 @@ export class ContentSwitchers extends React.Component<ContentSwitchersProps> {
 
     static measureWidth(
         manager: ContentSwitchersManager,
-        tabsLayout: ControlsRowLayout["tabs"],
-        visibleTabCount: number
+        tabsLayout: ControlsRowLayout["tabs"]
     ): number {
-        const switchers = new ContentSwitchers({
-            manager,
-            layout: tabsLayout,
-            visibleTabCount,
-        })
+        const switchers = new ContentSwitchers({ manager, layout: tabsLayout })
         if (!switchers.shouldShow) return 0
         const { visible, hidden } = switchers.tabPartition
         return measureTabGroupWidth(
@@ -90,7 +85,7 @@ export class ContentSwitchers extends React.Component<ContentSwitchersProps> {
         return pickVisibleTabs(
             this.availableTabs,
             this.activeTab,
-            this.props.visibleTabCount
+            this.props.layout.visibleTabCount
         )
     }
 
@@ -126,15 +121,13 @@ export class ContentSwitchers extends React.Component<ContentSwitchersProps> {
     override render(): React.ReactElement | null {
         if (!this.shouldShow) return null
 
-        const { labelMode, paddingPx } = this.props.layout
+        const { labelMode } = this.props.layout
         const { hidden } = this.tabPartition
         return (
             <div className="ContentSwitchers__Container">
                 <Tabs
                     variant="slim"
                     className={cx("ContentSwitchers", {
-                        "ContentSwitchers--tab-padding-12": paddingPx === 12,
-                        "ContentSwitchers--tab-padding-8": paddingPx === 8,
                         "ContentSwitchers--icon-only": labelMode === "icon",
                     })}
                     items={this.tabItems}
@@ -227,11 +220,11 @@ function measureTabGroupWidth(
 
 function measureTabWidth(
     label: string,
-    { labelMode, paddingPx }: ControlsRowLayout["tabs"]
+    { labelMode }: ControlsRowLayout["tabs"]
 ): number {
-    if (labelMode === "icon") return 2 * paddingPx + TAB_ICON_PX
+    if (labelMode === "icon") return 2 * TAB_PADDING_PX + TAB_ICON_PX
     return (
-        2 * paddingPx +
+        2 * TAB_PADDING_PX +
         TAB_ICON_PX +
         TAB_ICON_GAP_PX +
         measureTabTextWidth(label)
