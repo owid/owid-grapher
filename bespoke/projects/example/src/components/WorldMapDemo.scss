@@ -1,0 +1,16 @@
+.example-world-map {
+    max-width: 800px;
+}
+
+.example-world-map__area {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+}
+
+.example-world-map .world-map,
+.example-world-map__cities {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
