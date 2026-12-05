@@ -327,6 +327,22 @@ function WelfareTypeLabel({
             // card's styles still apply: the popover's <style> is in the
             // light DOM, so it covers the whole document
             placement="left"
+            // On phones the popover takes the screen's width, leaving no room
+            // beside it: the card goes above or below the row instead, kept
+            // on screen and no wider than it
+            maxWidth="min(320px, calc(100vw - 16px))"
+            popperOptions={{
+                modifiers: [
+                    {
+                        name: "flip",
+                        options: { fallbackPlacements: ["top", "bottom"] },
+                    },
+                    {
+                        name: "preventOverflow",
+                        options: { altAxis: true, padding: 8 },
+                    },
+                ],
+            }}
             // Above react-aria's popover, which sits at z-index 100000
             zIndex={100001}
             content={<DodCard dod={welfareType} />}
