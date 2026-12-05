@@ -180,17 +180,24 @@ export function IncomeDistributionLegend({
         hoveredEntity !== null &&
         entries.some((entry) => entry.key === hoveredEntity)
 
+    // A mouse highlights an entry while over it; a tap (touch screens have
+    // no hover) highlights it until it's tapped again or another one is.
+    // A swipe that scrolls ends in pointercancel, not pointerup
     const pointerHandlers = (
         key: string
     ): Pick<
         React.HTMLAttributes<HTMLElement>,
-        "onPointerEnter" | "onPointerLeave"
+        "onPointerEnter" | "onPointerLeave" | "onPointerUp"
     > => ({
         onPointerEnter: (event) => {
             if (event.pointerType === "mouse") onHoverEntity(key)
         },
         onPointerLeave: (event) => {
             if (event.pointerType === "mouse") onHoverEntity(null)
+        },
+        onPointerUp: (event) => {
+            if (event.pointerType !== "mouse")
+                onHoverEntity(hoveredEntity === key ? null : key)
         },
     })
 
