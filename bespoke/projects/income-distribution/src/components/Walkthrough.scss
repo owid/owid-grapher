@@ -358,8 +358,14 @@
 
 // A country, region or World named in a slide's text (RichText.tsx): bold,
 // and hovering it highlights it on the chart
+// A name in a walkthrough's text that highlights its entity in the chart;
+// on touch screens, tapping it mustn't select it or open the long-press menu
 .income-distribution-tutorial__entity {
     font-weight: 700;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
 // Annotations over the plot let the pointer through to the chart, all but
