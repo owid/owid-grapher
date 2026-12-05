@@ -175,6 +175,7 @@ function CaptionedTutorialVariant(
             ) : (
                 <WalkthroughPills
                     walkthroughs={WALKTHROUGHS}
+                    yearData={yearData}
                     progress={progress}
                     // Tapping the playing one leaves it playing: the "Exit
                     // tutorial" button in front of the pills is the way out

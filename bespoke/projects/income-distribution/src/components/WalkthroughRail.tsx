@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef } from "react"
 import cx from "clsx"
-import { faLightbulb, faPlay, faStop } from "@fortawesome/free-solid-svg-icons"
+import { faPlay, faStop } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 import {
@@ -120,19 +120,21 @@ export function WalkthroughRail({
 }
 
 /**
- * Narrow charts: one pill per walkthrough in a row that scrolls sideways,
- * after `leading` (e.g. the "Exit tutorial" button, which
- * stays in view while the pills scroll under it). The playing one is
- * filled and kept in view.
+ * Narrow charts: one button per walkthrough in a row that scrolls sideways,
+ * each a small miniature beside two lines, "Tip" or "Insight" and the title,
+ * after `leading` (e.g. the "Exit tutorial" button, which stays in view while
+ * the buttons scroll under it). The playing one is filled and kept in view.
  */
 export function WalkthroughPills({
     walkthroughs,
     progress,
+    yearData,
     onSelect,
     leading,
 }: {
     walkthroughs: Walkthrough[]
     progress: WalkthroughProgress
+    yearData: IncomeDistributionYear
     /** Opens a walkthrough; the playing one stays open */
     onSelect: (id: string) => void
     leading?: React.ReactNode
@@ -182,12 +184,20 @@ export function WalkthroughPills({
                             if (!isActive) onSelect(walkthrough.id)
                         }}
                     >
-                        <FontAwesomeIcon
-                            icon={faLightbulb}
-                            className="income-distribution-tutorial-pill__icon"
-                            aria-hidden
-                        />
-                        {walkthrough.title}
+                        <span className="income-distribution-tutorial-pill__thumbnail">
+                            <WalkthroughThumbnail
+                                walkthrough={walkthrough}
+                                yearData={yearData}
+                            />
+                        </span>
+                        <span className="income-distribution-tutorial-pill__body">
+                            <WalkthroughLabel className="income-distribution-tutorial-pill__category">
+                                {CATEGORY_LABELS[walkthrough.category]}
+                            </WalkthroughLabel>
+                            <span className="income-distribution-tutorial-pill__title">
+                                {walkthrough.title}
+                            </span>
+                        </span>
                     </button>
                 )
             })}
