@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react"
+import {
+    useEffect,
+    useEffectEvent,
+    useMemo,
+    useReducer,
+    useRef,
+    useState,
+} from "react"
 import { useParentSize } from "@visx/responsive"
 
 import {
-    IDENTITY_ZOOM_TRANSFORM,
     fitWorldMap,
     worldMapViewToZoomTransform,
     zoomTransformToWorldMapView,
-    type WorldMapLayout,
+    type WorldMapView,
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
@@ -22,27 +28,26 @@ import {
     STACKED_GLOBE_INSETS,
 } from "../core/constants.js"
 import { useLivingPlanetUrlState } from "../core/useLivingPlanetUrlState.js"
-import type { UrlState } from "../core/urlStateHelpers.js"
-import { zoomTransformForPlace } from "../core/placeZoomHelpers.js"
 import type {
     DescriptionsByScientificName,
     ValuesByYearOffset,
-    Population,
 } from "../core/livingPlanetDataHelpers.js"
 import {
     selectShownPopulationMask,
     selectAvailableGroups,
 } from "../core/filterHelpers.js"
 import {
-    createInitialLivingPlanetState,
-    createLivingPlanetReducer,
-    isInitialState,
-} from "../core/livingPlanetReducer.js"
+    createInitialLivingPlanetChartState,
+    createLivingPlanetChartReducer,
+    type LivingPlanetChartAction,
+} from "../core/livingPlanetChartReducer.js"
+import { isInitialState } from "../core/livingPlanetReducer.js"
 import {
     aggregateSpecies,
     sortSpeciesRows,
 } from "../core/speciesTableHelpers.js"
 import { groupSortedPopulationIndexesBySpecies } from "../core/populationRowsHelpers.js"
+import { shouldShowOffscreenMarkers } from "./offscreenMarkerHelpers.js"
 import { buildSuggestionIndex } from "../core/suggestionHelpers.js"
 import {
     areHoveredRowsEqual,
@@ -112,12 +117,29 @@ function LivingPlanetChartContent({
         data.metadata
     )
     const reducer = useMemo(
-        () => createLivingPlanetReducer(data.metadata),
+        () => createLivingPlanetChartReducer(data.metadata),
         [data.metadata]
     )
-    const [state, dispatch] = useReducer(reducer, undefined, () =>
-        createInitialLivingPlanetState(initialUrlState, data.metadata)
+    const globeInsets = isStacked
+        ? STACKED_GLOBE_INSETS
+        : SIDE_BY_SIDE_GLOBE_INSETS
+    const fittedLayout = useMemo(
+        () => fitWorldMap(layout.mapWidth, layout.mapHeight, globeInsets),
+        [layout.mapWidth, layout.mapHeight, globeInsets]
     )
+    const [initial] = useState(() =>
+        createInitialLivingPlanetChartState(
+            initialUrlState,
+            data.metadata,
+            fittedLayout
+        )
+    )
+    const [state, dispatch] = useReducer(reducer, initial.state)
+    const [zoomTransform, setZoomTransform] = useState<WorldMapZoomTransform>(
+        initial.zoomTransform
+    )
+    const flightTargetRef = useRef<WorldMapZoomTransform | null>(null)
+    const lastFlownRequestIdRef = useRef(0)
     const { filters, sort, searchInput, openSpecies } = state
     const isShownByPopulationIndex = useMemo(
         () => selectShownPopulationMask(populations, species, filters),
@@ -176,22 +198,41 @@ function LivingPlanetChartContent({
         [data.metadata]
     )
 
-    const globeInsets = isStacked
-        ? STACKED_GLOBE_INSETS
-        : SIDE_BY_SIDE_GLOBE_INSETS
-    const fittedLayout = useMemo(
-        () => fitWorldMap(layout.mapWidth, layout.mapHeight, globeInsets),
-        [layout.mapWidth, layout.mapHeight, globeInsets]
-    )
-    const [zoomTransform, setZoomTransform] = useState<WorldMapZoomTransform>(
-        () =>
-            findInitialZoomTransform(fittedLayout, initialUrlState, populations)
-    )
+    function dispatchAction(action: LivingPlanetChartAction): void {
+        dispatch({
+            action,
+            camera: {
+                fittedLayout,
+                restingZoomTransform: flightTargetRef.current ?? zoomTransform,
+            },
+        })
+    }
+
     const zoom = useWorldMapZoom(fittedLayout, {
         maxScale: MAX_MAP_ZOOM,
         zoomTransform,
         onZoomTransformChange: setZoomTransform,
+        onReaderMove: () => dispatchAction({ type: "moveMap" }),
     })
+    const { mapFlightRequest } = state
+    const flyToRequest = useEffectEvent((view: WorldMapView): void => {
+        const target = worldMapViewToZoomTransform(
+            fittedLayout,
+            view,
+            MAX_MAP_ZOOM
+        )
+        flightTargetRef.current = target
+        void zoom.flyTo(target).then(() => {
+            if (flightTargetRef.current === target)
+                flightTargetRef.current = null
+        })
+    })
+    useEffect(() => {
+        if (!mapFlightRequest) return
+        if (mapFlightRequest.id <= lastFlownRequestIdRef.current) return
+        lastFlownRequestIdRef.current = mapFlightRequest.id
+        flyToRequest(mapFlightRequest.view)
+    }, [mapFlightRequest])
     useEffect(() => {
         writeUrlState({
             view: zoomTransformToWorldMapView(fittedLayout, zoomTransform),
@@ -203,11 +244,11 @@ function LivingPlanetChartContent({
     const tableScrollBoxRef = useRef<HTMLDivElement | null>(null)
 
     function onEscape(event: React.KeyboardEvent): void {
-        if (event.key === "Escape") dispatch({ type: "closeInnermost" })
+        if (event.key === "Escape") dispatchAction({ type: "closeInnermost" })
     }
 
     function reset(): void {
-        dispatch({ type: "reset" })
+        dispatchAction({ type: "reset" })
         zoom.reset()
         tableScrollBoxRef.current?.scrollTo({ top: 0 })
     }
@@ -239,9 +280,16 @@ function LivingPlanetChartContent({
                     hoveredPopulationIndex={hoveredPopulationIndex}
                     ringedPopulationIndex={ringedPopulationIndex}
                     isInitialState={isInitialState(state)}
+                    shouldShowOffscreenMarkers={shouldShowOffscreenMarkers({
+                        zoomScale: zoomTransform.scale,
+                        hoveredRow,
+                        openSpecies,
+                        autoZoom: state.autoZoom,
+                        isMapMoving: zoom.isInteracting,
+                    })}
                     onDotHover={setHoveredPopulationIndex}
                     onDotClick={(populationIndex) =>
-                        dispatch({ type: "clickDot", populationIndex })
+                        dispatchAction({ type: "clickDot", populationIndex })
                     }
                     onReset={reset}
                 />
@@ -250,7 +298,7 @@ function LivingPlanetChartContent({
                     input={searchInput}
                     availableGroups={availableGroups}
                     suggestionIndex={suggestionIndex}
-                    dispatch={dispatch}
+                    dispatch={dispatchAction}
                     onReset={reset}
                 />
             </div>
@@ -284,18 +332,20 @@ function LivingPlanetChartContent({
                         )
                     }
                     onSortColumnSelect={(column) =>
-                        dispatch({ type: "selectSortColumn", column })
+                        dispatchAction({ type: "selectSortColumn", column })
                     }
                     onSpeciesOpen={(speciesIndex) =>
-                        dispatch({ type: "openSpecies", speciesIndex })
+                        dispatchAction({ type: "openSpecies", speciesIndex })
                     }
-                    onSpeciesClose={() => dispatch({ type: "closeSpecies" })}
+                    onSpeciesClose={() =>
+                        dispatchAction({ type: "closeSpecies" })
+                    }
                     onShowMorePopulations={(
                         speciesIndex,
                         shownCount,
                         rowCount
                     ) =>
-                        dispatch({
+                        dispatchAction({
                             type: "showMorePopulations",
                             speciesIndex,
                             shownCount,
@@ -303,10 +353,13 @@ function LivingPlanetChartContent({
                         })
                     }
                     onPopulationOpen={(populationIndex) =>
-                        dispatch({ type: "openPopulation", populationIndex })
+                        dispatchAction({
+                            type: "openPopulation",
+                            populationIndex,
+                        })
                     }
                     onPopulationClose={() =>
-                        dispatch({ type: "closePopulation" })
+                        dispatchAction({ type: "closePopulation" })
                     }
                     scrollBoxRef={tableScrollBoxRef}
                     onReset={reset}
@@ -314,25 +367,4 @@ function LivingPlanetChartContent({
             </div>
         </>
     )
-}
-
-function findInitialZoomTransform(
-    fittedLayout: WorldMapLayout,
-    urlState: UrlState,
-    populations: readonly Population[]
-): WorldMapZoomTransform {
-    if (urlState.view)
-        return worldMapViewToZoomTransform(
-            fittedLayout,
-            urlState.view,
-            MAX_MAP_ZOOM
-        )
-    if (urlState.filters.place)
-        return zoomTransformForPlace(
-            fittedLayout,
-            urlState.filters.place,
-            populations,
-            MAX_MAP_ZOOM
-        )
-    return IDENTITY_ZOOM_TRANSFORM
 }
