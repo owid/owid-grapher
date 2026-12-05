@@ -420,12 +420,40 @@ function IncomeDistributionChartContent({
         },
         [pointerStateFromEvent, plotBottom]
     )
+    // Touch: a finger put down on the plot drags the hover line along with
+    // it (the SVG lets horizontal drags through, see touch-action in
+    // IncomeDistributionChart.scss), staying on the plot if it strays below
+    const scrubbingPointerIdRef = useRef<number | null>(null)
+    const scrubPointerFromEvent = useCallback(
+        (event: { clientX: number; clientY: number }): PointerState | null => {
+            const state = pointerStateFromEvent(event)
+            if (!state) return null
+            return {
+                ...state,
+                position: {
+                    ...state.position,
+                    y: Math.min(state.position.y, plotBottom),
+                },
+            }
+        },
+        [pointerStateFromEvent, plotBottom]
+    )
     const handlePointerMove = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
-            if (event.pointerType !== "mouse" || isDraggingRef.current) return
-            setPointer(plotPointerFromEvent(event))
+            if (isDraggingRef.current) return
+            if (event.pointerType === "mouse")
+                setPointer(plotPointerFromEvent(event))
+            else if (scrubbingPointerIdRef.current === event.pointerId)
+                setPointer(scrubPointerFromEvent(event))
         },
-        [plotPointerFromEvent, isDraggingRef]
+        [plotPointerFromEvent, scrubPointerFromEvent, isDraggingRef]
+    )
+    const handlePointerUp = useCallback(
+        (event: React.PointerEvent<SVGSVGElement>) => {
+            if (scrubbingPointerIdRef.current === event.pointerId)
+                scrubbingPointerIdRef.current = null
+        },
+        []
     )
     const handlePointerLeave = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
@@ -436,8 +464,13 @@ function IncomeDistributionChartContent({
     )
     const handlePointerDown = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
-            if (event.pointerType !== "mouse")
-                setPointer(plotPointerFromEvent(event))
+            if (event.pointerType === "mouse") return
+            const state = plotPointerFromEvent(event)
+            setPointer(state)
+            if (state) {
+                scrubbingPointerIdRef.current = event.pointerId
+                event.currentTarget.setPointerCapture(event.pointerId)
+            }
         },
         [plotPointerFromEvent]
     )
@@ -522,6 +555,8 @@ function IncomeDistributionChartContent({
                 onPointerMove={isInteractive ? handlePointerMove : undefined}
                 onPointerLeave={isInteractive ? handlePointerLeave : undefined}
                 onPointerDown={isInteractive ? handlePointerDown : undefined}
+                onPointerUp={isInteractive ? handlePointerUp : undefined}
+                onPointerCancel={isInteractive ? handlePointerUp : undefined}
                 style={isInteractive ? undefined : { cursor: "default" }}
             >
                 <defs>

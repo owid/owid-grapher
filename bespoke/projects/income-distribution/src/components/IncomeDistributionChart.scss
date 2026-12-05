@@ -9,7 +9,13 @@
     display: block;
     overflow: visible;
     cursor: crosshair;
+    // Horizontal drags move the hover line or the poverty line; vertical
+    // ones still scroll the page. (Browsers ignore touch-action on the
+    // elements inside an SVG, so it's set here, on the SVG itself)
+    touch-action: pan-y;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -52,6 +58,16 @@
     // Dragging the line on touch screens mustn't scroll the page
     touch-action: none;
     outline: none;
+}
+
+// The invisible line that makes the dashed one easy to grab: wider for a
+// finger than for a mouse
+.income-distribution-chart__poverty-line-grab {
+    stroke-width: 16px;
+
+    @media (pointer: coarse) {
+        stroke-width: 36px;
+    }
 }
 
 .income-distribution-chart__poverty-line--fixed {

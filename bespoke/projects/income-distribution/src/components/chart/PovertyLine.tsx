@@ -289,14 +289,15 @@ export function PovertyLine({
                           onKeyDown: handlers.onKeyDown,
                       })}
             >
-                {/* A wide invisible line, so the dashed one is easy to grab */}
+                {/* A wide invisible line, so the dashed one is easy to grab
+                    (its width is in IncomeDistributionChart.scss) */}
                 <line
+                    className="income-distribution-chart__poverty-line-grab"
                     x1={x}
                     x2={x}
                     y1={plotTop}
                     y2={plotBottom}
                     stroke="transparent"
-                    strokeWidth={16}
                 />
                 <line
                     x1={x}
