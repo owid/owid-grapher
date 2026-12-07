@@ -1,5 +1,10 @@
 import cx from "clsx"
-import { RadioButton, RadioField, RadioGroup } from "react-aria-components"
+import {
+    RadioButton,
+    RadioField,
+    RadioGroup,
+    Text,
+} from "react-aria-components"
 
 export interface SwitcherItem<Key extends string = string> {
     key: Key
@@ -46,9 +51,11 @@ export function Switcher<Key extends string = string>({
                         {item.element}
                     </RadioButton>
                     {item.hint && (
-                        <span className="switcher__hint" aria-hidden>
+                        // The field's description slot, so screen readers
+                        // announce it with the option too
+                        <Text slot="description" className="switcher__hint">
                             {item.hint}
-                        </span>
+                        </Text>
                     )}
                 </RadioField>
             ))}
