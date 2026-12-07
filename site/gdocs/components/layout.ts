@@ -5,7 +5,7 @@ const DEFAULT_COLUMNS =
 
 // no line-wrapping for easier alphabetisation
 // oxfmt-ignore
-const layouts = {
+export const layouts = {
     ["default"]: {
         ["additional-charts"]: DEFAULT_COLUMNS,
         ["align"]: DEFAULT_COLUMNS,

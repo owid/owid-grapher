@@ -7,7 +7,9 @@ import { DonatePage } from "../site/DonatePage.js"
 import { ExplorerIndexPage } from "../site/ExplorerIndexPage.js"
 import { ExplorerIndexItem } from "../site/ExplorerIndex.js"
 import { getAllPublishedMultiDimDataPages } from "../db/model/MultiDimDataPage.js"
-import { SubscribePage } from "../site/SubscribePage.js"
+import { SubscribePage } from "../site/Newsletter/SubscribePage.js"
+import { OldSubscribePage } from "../site/Newsletter/OldSubscribePage.js"
+import { EmailNotificationsPreferencesPage } from "../site/Newsletter/EmailNotificationsPreferencesPage.js"
 import { ThankYouPage } from "../site/ThankYouPage.js"
 import TombstonePage from "../site/TombstonePage.js"
 import OwidGdocPage from "../site/gdocs/OwidGdocPage.js"
@@ -24,6 +26,8 @@ import {
     EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
     CLOUDFLARE_IMAGES_URL,
+    FEATURE_FLAGS,
+    Features,
 } from "../settings/clientSettings.mjs"
 import { FeedbackPage } from "../site/FeedbackPage.js"
 import {
@@ -31,7 +35,6 @@ import {
     OwidGdocType,
     OwidGdoc,
     TombstonePageData,
-    flattenNonTopicNodes,
     isMultiDimDataExplorer,
 } from "@ourworldindata/utils"
 import {
@@ -55,8 +58,8 @@ import {
     KnexReadonlyTransaction,
     getHomepageId,
     getPublishedExplorersBySlug,
-    generateTopicTagGraph,
 } from "../db/db.js"
+import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { ProminentLink } from "../site/blocks/ProminentLink.js"
 import { formatUrls } from "../site/formatting.js"
 
@@ -104,13 +107,9 @@ export const renderToHtmlPage = (element: any) =>
     `<!doctype html>${ReactDOMServer.renderToString(element)}`
 
 export const renderSearchPage = async (knex: KnexReadonlyTransaction) => {
-    const topicTagGraph = await generateTopicTagGraph(knex)
-    const flattenedTopicTagGraph = flattenNonTopicNodes(topicTagGraph) // no need for sub-areas
+    const topicTagGraph = await loadTopicTagGraph(knex)
     return renderToHtmlPage(
-        <SearchPage
-            baseUrl={BAKED_BASE_URL}
-            topicTagGraph={flattenedTopicTagGraph}
-        />
+        <SearchPage baseUrl={BAKED_BASE_URL} topicTagGraph={topicTagGraph} />
     )
 }
 
@@ -200,13 +199,9 @@ export const renderThankYouPage = async () => {
 }
 
 export const renderLatestPage = async (knex: KnexReadonlyTransaction) => {
-    const topicTagGraph = await generateTopicTagGraph(knex)
-    const flattenedTopicTagGraph = flattenNonTopicNodes(topicTagGraph)
+    const topicTagGraph = await loadTopicTagGraph(knex)
     return renderToHtmlPage(
-        <LatestPage
-            baseUrl={BAKED_BASE_URL}
-            topicTagGraph={flattenedTopicTagGraph}
-        />
+        <LatestPage baseUrl={BAKED_BASE_URL} topicTagGraph={topicTagGraph} />
     )
 }
 
@@ -542,9 +537,17 @@ export const renderExplorerIndexPage = async (
     )
 }
 
-export const renderSubscribePage = async (): Promise<string> => {
+export const renderSubscribePage = (): string => {
+    if (!FEATURE_FLAGS.includes(Features.EmailNotifications)) {
+        return renderToHtmlPage(<OldSubscribePage baseUrl={BAKED_BASE_URL} />)
+    }
     return renderToHtmlPage(<SubscribePage baseUrl={BAKED_BASE_URL} />)
 }
+
+export const renderEmailNotificationsPreferencesPage = (): string =>
+    renderToHtmlPage(
+        <EmailNotificationsPreferencesPage baseUrl={BAKED_BASE_URL} />
+    )
 
 interface ExplorerRenderOpts {
     urlMigrationSpec?: ExplorerPageUrlMigrationSpec

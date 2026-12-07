@@ -1,7 +1,7 @@
 import { Component, createRef } from "react"
 import { observer } from "mobx-react"
 import { observable, action, computed, runInAction, makeObservable } from "mobx"
-import { RouteComponentProps } from "react-router-dom"
+import { NavigateFunction, useNavigate, useParams } from "react-router"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faChevronRight,
@@ -96,10 +96,19 @@ const NAV_GROUPS: { kind: NavGroupKind; title: string }[] = [
     { kind: "components", title: "Components" },
 ]
 
+interface GdocsReferencePageContentProps {
+    params: ReferenceRouteParams
+    navigate: NavigateFunction
+}
+
+export function GdocsReferencePage(): React.ReactElement {
+    const params = useParams<keyof ReferenceRouteParams>()
+    const navigate = useNavigate()
+    return <GdocsReferencePageContent params={params} navigate={navigate} />
+}
+
 @observer
-export class GdocsReferencePage extends Component<
-    RouteComponentProps<ReferenceRouteParams>
-> {
+class GdocsReferencePageContent extends Component<GdocsReferencePageContentProps> {
     static override contextType = AdminAppContext
     declare context: AdminAppContextType
 
@@ -138,7 +147,7 @@ export class GdocsReferencePage extends Component<
     // highlighted index actually changes, not on every render.
     private lastScrolledHighlightIndex: number | undefined = undefined
 
-    constructor(props: RouteComponentProps<ReferenceRouteParams>) {
+    constructor(props: GdocsReferencePageContentProps) {
         super(props)
         makeObservable(this, {
             components: observable,
@@ -154,7 +163,7 @@ export class GdocsReferencePage extends Component<
     }
 
     @computed private get selection(): Selection | undefined {
-        return selectionFromParams(this.props.match.params)
+        return selectionFromParams(this.props.params)
     }
 
     @computed private get selectedComponent(): ComponentReference | undefined {
@@ -406,7 +415,7 @@ export class GdocsReferencePage extends Component<
         if (event.key === "Enter") {
             const target = this.highlightedItem ?? this.bestMatch
             if (target)
-                this.props.history.push(
+                void this.props.navigate(
                     `/gdocs-reference/${target.kind}/${target.id}`
                 )
         }
@@ -1010,7 +1019,7 @@ export class GdocsReferencePage extends Component<
                                 <>
                                     <span className="gdocs-ref__related-chip-kind">
                                         {
-                                            GdocsReferencePage
+                                            GdocsReferencePageContent
                                                 .SEE_ALSO_KIND_LABEL[ref.kind]
                                         }
                                     </span>
@@ -1426,10 +1435,10 @@ export class GdocsReferencePage extends Component<
     }
 
     override componentDidUpdate(
-        prevProps: RouteComponentProps<ReferenceRouteParams>
+        prevProps: GdocsReferencePageContentProps
     ): void {
-        const prev = prevProps.match.params
-        const current = this.props.match.params
+        const prev = prevProps.params
+        const current = this.props.params
         if (
             prev.kind !== current.kind ||
             prev.id !== current.id ||

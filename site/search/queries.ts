@@ -3,7 +3,7 @@ import {
     EntityName,
     LATEST_FEED_TYPE_VALUES,
     OwidGdocType,
-    TagGraphRoot,
+    PublicTagGraphArea,
     SearchState,
     SearchChartHit,
     type AllChartsBlockHit,
@@ -125,7 +125,7 @@ export const chartHitQueryKeys = {
 export async function queryDataTopics(
     liteSearchClient: LiteClient,
     state: SearchState,
-    tagGraph: TagGraphRoot,
+    tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
 ) {
     const dataTopics = [...getSelectableTopics(tagGraph, selectedTopic)]
@@ -329,7 +329,7 @@ const TOPIC_PAGE_ATTRIBUTES = [
 export async function queryTopicPages(
     liteSearchClient: LiteClient,
     state: SearchState,
-    tagGraph: TagGraphRoot,
+    tagGraph: PublicTagGraphArea[],
     offset: number = 0,
     length: number
 ): Promise<SearchResponse<TopicPageHit>> {
@@ -552,7 +552,7 @@ export async function queryLatestPages(
 
 export async function queryWritingTopics(
     liteSearchClient: LiteClient,
-    tagGraph: TagGraphRoot,
+    tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
 ) {
     const writingTopics = [...getSelectableTopics(tagGraph, selectedTopic)]

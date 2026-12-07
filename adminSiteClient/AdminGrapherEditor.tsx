@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Prompt } from "react-router-dom"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 import { CATALOG_URL } from "../settings/clientSettings.mjs"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { GrapherEditor, GrapherEditorProps } from "./GrapherEditor.js"
@@ -26,10 +26,7 @@ export function AdminGrapherEditor(
     const [isModified, setIsModified] = React.useState(false)
     return (
         <>
-            <Prompt
-                when={isModified}
-                message="Are you sure you want to leave? Unsaved changes will be lost."
-            />
+            <UnsavedChangesPrompt when={isModified} />
             <GrapherEditor
                 {...props}
                 store={store}

@@ -18,7 +18,7 @@ import {
     SearchUrlParam,
     ALL_GDOC_TYPES,
     SearchAutocompleteResponse,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import {
     getRegionByNameOrVariantName,
@@ -127,7 +127,10 @@ const PARAM_HINTS = new Map<string, string>([
  * to serve it from, so in development production's stands in, as it does for
  * thumbnails.
  */
-async function fetchTagGraph(env: Env, baseUrl: string): Promise<TagGraphRoot> {
+async function fetchTagGraph(
+    env: Env,
+    baseUrl: string
+): Promise<PublicTagGraphArea[]> {
     const path = "/topicTagGraph.json"
     let response = await env.ASSETS.fetch(new URL(path, baseUrl))
     if (response.status === 404 && env.ENV === "development")

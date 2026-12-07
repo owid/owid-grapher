@@ -1,69 +1,64 @@
-import { JsonError, FlatTagGraph, TagGraphRoot } from "@ourworldindata/types"
+import {
+    JsonError,
+    NormalizedTagGraph,
+    PublicTagGraphArea,
+} from "@ourworldindata/types"
 import * as db from "../../db/db.js"
-import * as R from "remeda"
+import {
+    loadTagGraph,
+    loadTopicTagGraph,
+    saveTagGraphEdges,
+} from "../../db/model/TagGraph.js"
 import { Request } from "../authentication.js"
 import { HandlerResponse } from "../FunctionalRouter.js"
+import { TOPIC_AREA_CHANGE_MESSAGE } from "./tags.js"
 
-export async function handleGetFlatTagGraph(
-    req: Request,
-    res: HandlerResponse,
+export async function handleGetTagGraph(
+    _req: Request,
+    _res: HandlerResponse,
     trx: db.KnexReadonlyTransaction
-) {
-    const flatTagGraph = await db.getFlatTagGraph(trx)
-    return flatTagGraph
+): Promise<NormalizedTagGraph> {
+    const tagGraph = await loadTagGraph(trx)
+    return tagGraph.toNormalized()
 }
 
 export async function handleGetTopicTagGraph(
-    req: Request,
-    res: HandlerResponse,
+    _req: Request,
+    _res: HandlerResponse,
     trx: db.KnexReadonlyTransaction
-): Promise<TagGraphRoot> {
-    return db.generateTopicTagGraph(trx)
+): Promise<PublicTagGraphArea[]> {
+    return loadTopicTagGraph(trx)
+}
+
+async function loadAreaTagIds(
+    trx: db.KnexReadonlyTransaction
+): Promise<Set<number>> {
+    const tagGraph = await loadTagGraph(trx)
+    return new Set(tagGraph.getAreas().map((area) => area.id))
 }
 
 export async function handlePostTagGraph(
     req: Request,
-    res: HandlerResponse,
+    _res: HandlerResponse,
     trx: db.KnexReadWriteTransaction
-) {
-    const tagGraph = req.body?.tagGraph as unknown
-    if (!tagGraph) {
-        throw new JsonError("No tagGraph provided", 400)
+): Promise<{ success: true }> {
+    const edges = req.body?.edges as unknown
+    if (edges === undefined) {
+        throw new JsonError("No edges provided", 400)
     }
 
-    function validateFlatTagGraph(
-        tagGraph: Record<any, any>
-    ): tagGraph is FlatTagGraph {
-        if (R.isObjectType(tagGraph)) {
-            for (const [key, value] of Object.entries(tagGraph)) {
-                if (!R.isString(key) && isNaN(Number(key))) {
-                    return false
-                }
-                if (!Array.isArray(value)) {
-                    return false
-                }
-                for (const tag of value) {
-                    if (
-                        !(
-                            R.isPlainObject(tag) &&
-                            R.isNumber(tag.weight) &&
-                            R.isNumber(tag.parentId) &&
-                            R.isNumber(tag.childId)
-                        )
-                    ) {
-                        return false
-                    }
-                }
-            }
-        }
+    const areaTagIds = await loadAreaTagIds(trx)
+    await saveTagGraphEdges(trx, edges)
+    const newAreaTagIds = await loadAreaTagIds(trx)
 
-        return true
+    // Reordering areas is fine; adding or removing one is not. Throwing here
+    // rolls back the save.
+    if (newAreaTagIds.symmetricDifference(areaTagIds).size > 0) {
+        throw new JsonError(
+            `This change adds or removes a top-level topic area. ${TOPIC_AREA_CHANGE_MESSAGE}`,
+            400
+        )
     }
 
-    const isValid = validateFlatTagGraph(tagGraph)
-    if (!isValid) {
-        throw new JsonError("Invalid tag graph provided", 400)
-    }
-    await db.updateTagGraph(trx, tagGraph)
     return { success: true }
 }

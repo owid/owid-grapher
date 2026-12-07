@@ -19,6 +19,7 @@ import {
     DodsTableName,
     EntitiesTableName,
     NamespacesTableName,
+    TagGraphRootName,
     TagsTableName,
     VariablesTableName,
 } from "@ourworldindata/types"
@@ -104,7 +105,10 @@ async function seedFixture(knex: Knex, userId: number): Promise<void> {
         })
     }
 
-    await knex(TagsTableName).insert(tags)
+    await knex(TagsTableName).insert([
+        ...tags,
+        { id: tags.length + 1, name: TagGraphRootName },
+    ])
     await knex(DodsTableName)
         .insert(dods.map((dod) => ({ ...dod, lastUpdatedUserId: userId })))
         .onConflict("id")

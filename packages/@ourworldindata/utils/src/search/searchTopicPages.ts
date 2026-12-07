@@ -1,8 +1,8 @@
 import {
     FilterType,
+    PublicTagGraphArea,
     SearchFacetFilters,
     SearchState,
-    TagGraphRoot,
 } from "@ourworldindata/types"
 import { type SearchResponse } from "algoliasearch"
 import { type LiteClient } from "algoliasearch/lite"
@@ -43,7 +43,7 @@ export async function searchTopicPagesOfMatchingCharts<
         query: string
         chartsFacetFilters: SearchFacetFilters
         /** Only called once a chart has matched. */
-        loadTagGraph: () => Promise<TagGraphRoot>
+        loadTagGraph: () => Promise<PublicTagGraphArea[]>
         attributesToRetrieve: string[]
         offset: number
         length: number
@@ -130,7 +130,7 @@ export async function recommendTopicPages<THit extends { slug: string }>(
         pagesIndexName: string
         state: Pick<SearchState, "query" | "filters" | "requireAllCountries">
         /** Only called once a chart has matched the query. */
-        loadTagGraph: () => Promise<TagGraphRoot>
+        loadTagGraph: () => Promise<PublicTagGraphArea[]>
         attributesToRetrieve: string[]
         offset: number
         length: number

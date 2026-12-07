@@ -29,10 +29,7 @@ import {
 
 import * as db from "../../../db/db.js"
 import { DATA_API_URL } from "../../../settings/serverSettings.js"
-import {
-    dimensionsToViewId,
-    getUniqueNamesFromTagHierarchies,
-} from "@ourworldindata/utils"
+import { dimensionsToViewId } from "@ourworldindata/utils"
 import { createExplorersIndexingContext } from "./context.js"
 import { getExplorerViewConfigIds } from "./pageviews.js"
 import {
@@ -771,7 +768,7 @@ export const getExplorerViewRecordsForExplorer = async (
 
 async function getExplorersWithInheritedTags(
     trx: db.KnexReadonlyTransaction,
-    topicHierarchies: IndexingContext["topicHierarchies"]
+    expandToSearchableTagNames: IndexingContext["expandToSearchableTagNames"]
 ) {
     const explorersBySlug = await db.getPublishedExplorersBySlug(trx)
     const publishedExplorersWithTags = []
@@ -787,10 +784,7 @@ async function getExplorersWithInheritedTags(
             // We don't index unlisted explorers
             continue
         }
-        const topicTags = getUniqueNamesFromTagHierarchies(
-            explorer.tags,
-            topicHierarchies
-        )
+        const topicTags = expandToSearchableTagNames(explorer.tags)
 
         publishedExplorersWithTags.push({
             ...explorer,
@@ -821,7 +815,10 @@ export const getExplorerViewRecords = async (
     const explorerViewConfigIds = await getExplorerViewConfigIds(trx)
 
     const publishedExplorersWithTags = (
-        await getExplorersWithInheritedTags(trx, context.topicHierarchies)
+        await getExplorersWithInheritedTags(
+            trx,
+            context.expandToSearchableTagNames
+        )
     ).filter((e) => slug === undefined || e.slug === slug)
 
     const explorerAdminServer = new ExplorerAdminServer()

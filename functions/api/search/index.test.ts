@@ -467,7 +467,7 @@ describe("Search API endpoint", () => {
     })
 
     describe("topic page recommendations", () => {
-        const tagGraph = { name: "tag-graph-root", children: [] }
+        const tagGraph = [{ id: 1, name: "Health", topics: [] }]
         const envWithAssets = {
             ...mockEnv,
             ASSETS: {
