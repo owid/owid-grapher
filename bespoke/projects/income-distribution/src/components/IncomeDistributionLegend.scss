@@ -263,13 +263,16 @@
 
 // With the bars, the mark column is as wide as the longest possible value
 // plus a full-length bar, so the names don't shift as the line moves
-.income-distribution-legend--overlay-shares .income-distribution-legend__mark {
-    width: 140px; // "100%" + gap + 100px bar
+.income-distribution-legend--overlay-shares {
+    --legend-mark-width: 140px; // "100%" + gap + 100px bar
 }
 
-.income-distribution-legend--overlay-shares.income-distribution-legend--people
-    .income-distribution-legend__mark {
-    width: 152px; // "820 million" + gap + 72px bar
+.income-distribution-legend--overlay-shares.income-distribution-legend--people {
+    --legend-mark-width: 152px; // "820 million" + gap + 72px bar
+}
+
+.income-distribution-legend--overlay-shares .income-distribution-legend__mark {
+    width: var(--legend-mark-width);
 }
 
 .income-distribution-legend--overlay .income-distribution-legend__swatch {
@@ -307,6 +310,19 @@
     display: flex;
     justify-content: flex-start;
     margin-top: 8px;
+}
+
+// With the bars, "Edit countries" lines up with the rows: its icon ends where
+// the bars do, its text starts where the names do (the rows' column gap)
+.income-distribution-legend--overlay-shares
+    .income-distribution-legend__footer
+    .income-distribution-edit-countries {
+    gap: 6px;
+    margin-left: calc(var(--legend-mark-width) - 10px);
+
+    svg {
+        width: 10px;
+    }
 }
 
 // On narrow charts with a poverty line: a card across the bottom of the plot,
