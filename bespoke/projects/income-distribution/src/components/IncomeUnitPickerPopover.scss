@@ -23,6 +23,15 @@
     width: 290px;
 }
 
+// Phones, wherever the picker sits (the Configure sheet or a slide's
+// header): as wide as the dropdown it opens from (react-aria sets
+// --trigger-width to the button's width)
+@media (max-width: 600px) {
+    .grapher-dropdown-menu.income-distribution-unit-picker__popover {
+        width: var(--trigger-width);
+    }
+}
+
 // Typography follows Grapher's own small-UI scale (grapher_label-2-* and the
 // dropdown's options: Lato 13px on a 16px line for labels and options, 12px
 // for notes, -text for secondary copy), written out rather than
