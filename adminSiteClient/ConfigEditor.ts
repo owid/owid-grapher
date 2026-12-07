@@ -292,6 +292,8 @@ export class ConfigEditor {
     @computed get invalidSelectedEntityNames(): SeriesName[] {
         const { grapherState } = this
 
+        if (!grapherState.isReady) return []
+
         const { availableEntityNames } = grapherState
         const selectedEntityNames =
             grapherState.selection.selectedEntityNamesIncludingUnavailable
