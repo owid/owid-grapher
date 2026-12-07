@@ -33,7 +33,7 @@ export interface SpeciesRow {
     increasing: number
 }
 
-const NAME_COLLATOR = new Intl.Collator("en")
+export const NAME_COLLATOR = new Intl.Collator("en")
 
 const FIRST_ORDER_BY_COLUMN: Record<SortColumn, SortOrder> = {
     name: "asc",

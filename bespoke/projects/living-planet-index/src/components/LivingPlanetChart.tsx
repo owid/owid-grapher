@@ -24,31 +24,50 @@ import {
 import { useLivingPlanetUrlState } from "../core/useLivingPlanetUrlState.js"
 import type { UrlState } from "../core/urlStateHelpers.js"
 import { zoomTransformForPlace } from "../core/placeZoomHelpers.js"
-import type { Population } from "../core/livingPlanetDataHelpers.js"
+import type {
+    DescriptionsByScientificName,
+    ValuesByYearOffset,
+    Population,
+} from "../core/livingPlanetDataHelpers.js"
 import {
     selectShownPopulationMask,
     selectAvailableGroups,
 } from "../core/filterHelpers.js"
 import {
-    INITIAL_LIVING_PLANET_STATE,
+    createInitialLivingPlanetState,
+    createLivingPlanetReducer,
     isInitialState,
-    livingPlanetReducer,
 } from "../core/livingPlanetReducer.js"
 import {
     aggregateSpecies,
     sortSpeciesRows,
 } from "../core/speciesTableHelpers.js"
+import { groupSortedPopulationIndexesBySpecies } from "../core/populationRowsHelpers.js"
 import { buildSuggestionIndex } from "../core/suggestionHelpers.js"
-import { getShownDotScale } from "./dotLayerHelpers.js"
+import {
+    areHoveredRowsEqual,
+    type HoveredRow,
+} from "../core/hoveredRowHelpers.js"
+import {
+    getHighlightedDotScale,
+    selectHighlightedPopulationMask,
+    selectRingedPopulationIndex,
+} from "./dotLayerHelpers.js"
 import { LivingPlanetMap } from "./LivingPlanetMap.js"
 import { SearchPanel } from "./SearchPanel.js"
 import { SpeciesTable } from "./SpeciesTable.js"
 
 export function LivingPlanetChart({
     data,
+    descriptions,
+    values,
+    citations,
     isStacked,
 }: {
     data: LivingPlanetData
+    descriptions: DescriptionsByScientificName | undefined
+    values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
     isStacked: boolean
 }): React.ReactElement {
     const { parentRef, width, height } = useParentSize({ debounceTime: 0 })
@@ -62,6 +81,9 @@ export function LivingPlanetChart({
             {width > 0 && height > 0 && (
                 <LivingPlanetChartContent
                     data={data}
+                    descriptions={descriptions}
+                    values={values}
+                    citations={citations}
                     isStacked={isStacked}
                     layout={layout}
                 />
@@ -72,26 +94,31 @@ export function LivingPlanetChart({
 
 function LivingPlanetChartContent({
     data,
+    descriptions,
+    values,
+    citations,
     isStacked,
     layout,
 }: {
     data: LivingPlanetData
+    descriptions: DescriptionsByScientificName | undefined
+    values: ValuesByYearOffset[] | undefined
+    citations: string[] | undefined
     isStacked: boolean
     layout: ChartLayout
 }): React.ReactElement {
     const { populations, species } = data.metadata
-    const { initialUrlState, writeUrlState } =
-        useLivingPlanetUrlState(populations)
-    const [state, dispatch] = useReducer(
-        livingPlanetReducer,
-        undefined,
-        () => ({
-            ...INITIAL_LIVING_PLANET_STATE,
-            filters: initialUrlState.filters,
-            sort: initialUrlState.sort,
-        })
+    const { initialUrlState, writeUrlState } = useLivingPlanetUrlState(
+        data.metadata
     )
-    const { filters, sort, searchInput } = state
+    const reducer = useMemo(
+        () => createLivingPlanetReducer(data.metadata),
+        [data.metadata]
+    )
+    const [state, dispatch] = useReducer(reducer, undefined, () =>
+        createInitialLivingPlanetState(initialUrlState, data.metadata)
+    )
+    const { filters, sort, searchInput, openSpecies } = state
     const isShownByPopulationIndex = useMemo(
         () => selectShownPopulationMask(populations, species, filters),
         [populations, species, filters]
@@ -100,7 +127,30 @@ function LivingPlanetChartContent({
         () => populations.filter((_, index) => isShownByPopulationIndex[index]),
         [populations, isShownByPopulationIndex]
     )
-    const shownDotScale = getShownDotScale(filters, shownPopulations.length)
+    const [hoveredRow, setHoveredRow] = useState<HoveredRow | null>(null)
+    const [hoveredPopulationIndex, setHoveredPopulationIndex] = useState<
+        number | null
+    >(null)
+    const highlightedSpeciesIndex =
+        hoveredRow?.speciesIndex ?? openSpecies?.speciesIndex ?? null
+    const isHighlightedByPopulationIndex = useMemo(
+        () =>
+            selectHighlightedPopulationMask({
+                populations,
+                isShownByPopulationIndex,
+                highlightedSpeciesIndex,
+            }),
+        [populations, isShownByPopulationIndex, highlightedSpeciesIndex]
+    )
+    const highlightedDotScale = getHighlightedDotScale(
+        filters.text !== "" ||
+            filters.place !== null ||
+            highlightedSpeciesIndex !== null
+    )
+    const ringedPopulationIndex = selectRingedPopulationIndex(
+        hoveredRow,
+        openSpecies
+    )
     const aggregatedRows = useMemo(
         () => aggregateSpecies(shownPopulations),
         [shownPopulations]
@@ -108,6 +158,12 @@ function LivingPlanetChartContent({
     const sortedRows = useMemo(
         () => sortSpeciesRows(aggregatedRows, sort, species),
         [aggregatedRows, sort, species]
+    )
+
+    const sortedPopulationIndexesBySpecies = useMemo(
+        () =>
+            groupSortedPopulationIndexesBySpecies(populations, species.length),
+        [populations, species]
     )
 
     const availableGroups = useMemo(
@@ -141,9 +197,14 @@ function LivingPlanetChartContent({
             view: zoomTransformToWorldMapView(fittedLayout, zoomTransform),
             filters,
             sort,
+            openSpecies,
         })
-    }, [writeUrlState, fittedLayout, zoomTransform, filters, sort])
+    }, [writeUrlState, fittedLayout, zoomTransform, filters, sort, openSpecies])
     const tableScrollBoxRef = useRef<HTMLDivElement | null>(null)
+
+    function onEscape(event: React.KeyboardEvent): void {
+        if (event.key === "Escape") dispatch({ type: "closeInnermost" })
+    }
 
     function reset(): void {
         dispatch({ type: "reset" })
@@ -159,6 +220,7 @@ function LivingPlanetChartContent({
                     width: layout.mapWidth,
                     height: layout.mapHeight,
                 }}
+                onKeyDown={onEscape}
             >
                 <LivingPlanetMap
                     width={layout.mapWidth}
@@ -169,9 +231,18 @@ function LivingPlanetChartContent({
                     populations={populations}
                     species={species}
                     place={filters.place}
-                    isShownByPopulationIndex={isShownByPopulationIndex}
-                    shownDotScale={shownDotScale}
+                    isHighlightedByPopulationIndex={
+                        isHighlightedByPopulationIndex
+                    }
+                    highlightedDotScale={highlightedDotScale}
+                    areHighlightedDotsOpaque={openSpecies !== null}
+                    hoveredPopulationIndex={hoveredPopulationIndex}
+                    ringedPopulationIndex={ringedPopulationIndex}
                     isInitialState={isInitialState(state)}
+                    onDotHover={setHoveredPopulationIndex}
+                    onDotClick={(populationIndex) =>
+                        dispatch({ type: "clickDot", populationIndex })
+                    }
                     onReset={reset}
                 />
                 <SearchPanel
@@ -186,14 +257,56 @@ function LivingPlanetChartContent({
             <div
                 className="living-planet-index-chart__table"
                 style={{ height: layout.tableHeight }}
+                onKeyDown={onEscape}
             >
                 <SpeciesTable
                     rows={sortedRows}
                     species={species}
                     sort={sort}
                     filters={filters}
+                    openSpecies={openSpecies}
+                    descriptions={descriptions}
+                    values={values}
+                    citations={citations}
+                    populations={populations}
+                    isShownByPopulationIndex={isShownByPopulationIndex}
+                    sortedPopulationIndexesBySpecies={
+                        sortedPopulationIndexesBySpecies
+                    }
+                    populationPaging={state.populationPaging}
+                    openSpeciesScrollRequestCount={
+                        state.openSpeciesScrollRequestCount
+                    }
+                    mapHoveredPopulationIndex={hoveredPopulationIndex}
+                    onRowHover={(next) =>
+                        setHoveredRow((current) =>
+                            areHoveredRowsEqual(current, next) ? current : next
+                        )
+                    }
                     onSortColumnSelect={(column) =>
                         dispatch({ type: "selectSortColumn", column })
+                    }
+                    onSpeciesOpen={(speciesIndex) =>
+                        dispatch({ type: "openSpecies", speciesIndex })
+                    }
+                    onSpeciesClose={() => dispatch({ type: "closeSpecies" })}
+                    onShowMorePopulations={(
+                        speciesIndex,
+                        shownCount,
+                        rowCount
+                    ) =>
+                        dispatch({
+                            type: "showMorePopulations",
+                            speciesIndex,
+                            shownCount,
+                            rowCount,
+                        })
+                    }
+                    onPopulationOpen={(populationIndex) =>
+                        dispatch({ type: "openPopulation", populationIndex })
+                    }
+                    onPopulationClose={() =>
+                        dispatch({ type: "closePopulation" })
                     }
                     scrollBoxRef={tableScrollBoxRef}
                     onReset={reset}

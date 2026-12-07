@@ -5,14 +5,15 @@ import {
     dropCoveredDots,
     findDotAtPointer,
     getDotCoreRadiusPx,
-    getShownDotScale,
     getVisibleFittedBounds,
-    orderDotsByShown,
+    orderDotsByHighlight,
     orderPopulationsForDrawing,
+    selectHighlightedPopulationMask,
+    selectRingedPopulationIndex,
     type DrawnDot,
     type PlacedDot,
 } from "./dotLayerHelpers.js"
-import { NO_FILTERS } from "../core/filterHelpers.js"
+import type { OpenSpecies } from "../core/livingPlanetReducer.js"
 
 describe(getDotCoreRadiusPx, () => {
     it("grows with the fourth root of the zoom", () => {
@@ -100,31 +101,120 @@ describe(dropCoveredDots, () => {
             [1, 2, 3]
         )
     })
+
+    it("keeps dots that share only one coordinate", () => {
+        const dots: PlacedDot[] = [
+            {
+                populationIndex: 0,
+                fittedX: 10,
+                fittedY: 20,
+                trend: "declining",
+            },
+            {
+                populationIndex: 1,
+                fittedX: 10,
+                fittedY: 40,
+                trend: "declining",
+            },
+            {
+                populationIndex: 2,
+                fittedX: 30,
+                fittedY: 20,
+                trend: "declining",
+            },
+        ]
+        expect(dropCoveredDots(dots).map((dot) => dot.populationIndex)).toEqual(
+            [0, 1, 2]
+        )
+    })
 })
 
-describe(getShownDotScale, () => {
-    const withText = { ...NO_FILTERS, text: "eagle" }
-    const withPlace = {
-        ...NO_FILTERS,
-        place: { kind: "country" as const, name: "Germany" },
+describe(selectHighlightedPopulationMask, () => {
+    const populations = [
+        { speciesIndex: 0 },
+        { speciesIndex: 1 },
+        { speciesIndex: 1 },
+        { speciesIndex: 2 },
+    ]
+    const isShownByPopulationIndex = [true, true, false, true]
+
+    it("highlights every shown population without a highlighted species", () => {
+        expect(
+            selectHighlightedPopulationMask({
+                populations,
+                isShownByPopulationIndex,
+                highlightedSpeciesIndex: null,
+            })
+        ).toBe(isShownByPopulationIndex)
+    })
+
+    it("highlights only the shown populations of the highlighted species", () => {
+        expect(
+            selectHighlightedPopulationMask({
+                populations,
+                isShownByPopulationIndex,
+                highlightedSpeciesIndex: 1,
+            })
+        ).toEqual([false, true, false, false])
+    })
+})
+
+describe(selectRingedPopulationIndex, () => {
+    const openPopulation: OpenSpecies = {
+        speciesIndex: 1,
+        populationIndex: 7,
+        openedBy: "reader",
     }
 
-    it("enlarges shown dots 1.6× up to 100, shrinking linearly to 1× at 500", () => {
-        expect(getShownDotScale(withText, 40)).toBe(1.6)
-        expect(getShownDotScale(withText, 100)).toBe(1.6)
-        expect(getShownDotScale(withText, 300)).toBeCloseTo(1.3)
-        expect(getShownDotScale(withPlace, 400)).toBeCloseTo(1.15)
-        expect(getShownDotScale(withPlace, 500)).toBe(1)
-        expect(getShownDotScale(withPlace, 3000)).toBe(1)
+    it("rings a hovered population row in place of the open one", () => {
+        expect(
+            selectRingedPopulationIndex(
+                { speciesIndex: 1, populationIndex: 9 },
+                openPopulation
+            )
+        ).toBe(9)
     })
 
-    it("keeps shown dots at 1× without a text or place filter", () => {
-        expect(getShownDotScale(NO_FILTERS, 40)).toBe(1)
-        expect(getShownDotScale({ ...NO_FILTERS, group: "Birds" }, 40)).toBe(1)
+    it("steps the open ring aside while another species is hovered", () => {
+        expect(
+            selectRingedPopulationIndex(
+                { speciesIndex: 2, populationIndex: null },
+                openPopulation
+            )
+        ).toBeNull()
+    })
+
+    it("keeps the open ring while a row of the open species is hovered", () => {
+        expect(
+            selectRingedPopulationIndex(
+                { speciesIndex: 1, populationIndex: null },
+                openPopulation
+            )
+        ).toBe(7)
+    })
+
+    it("rings the open population when nothing is hovered", () => {
+        expect(selectRingedPopulationIndex(null, openPopulation)).toBe(7)
+    })
+
+    it("has no ring without a hovered or open population", () => {
+        expect(selectRingedPopulationIndex(null, null)).toBeNull()
+        expect(
+            selectRingedPopulationIndex(null, {
+                ...openPopulation,
+                populationIndex: null,
+            })
+        ).toBeNull()
+        expect(
+            selectRingedPopulationIndex(
+                { speciesIndex: 2, populationIndex: null },
+                null
+            )
+        ).toBeNull()
     })
 })
 
-describe(orderDotsByShown, () => {
+describe(orderDotsByHighlight, () => {
     const dots: PlacedDot[] = [
         { populationIndex: 0, fittedX: 10, fittedY: 20, trend: "declining" },
         { populationIndex: 1, fittedX: 30, fittedY: 40, trend: "increasing" },
@@ -134,10 +224,9 @@ describe(orderDotsByShown, () => {
 
     it("draws faded dots first, each part in draw order", () => {
         expect(
-            orderDotsByShown(dots, [true, false, false, true]).map((dot) => [
-                dot.populationIndex,
-                dot.isShown,
-            ])
+            orderDotsByHighlight(dots, [true, false, false, true]).map(
+                (dot) => [dot.populationIndex, dot.isHighlighted]
+            )
         ).toEqual([
             [1, false],
             [2, false],
@@ -146,10 +235,10 @@ describe(orderDotsByShown, () => {
         ])
     })
 
-    it("lets a shown dot cover a faded dot drawn later at its position", () => {
+    it("lets a highlighted dot cover a faded dot drawn later at its position", () => {
         expect(
             dropCoveredDots(
-                orderDotsByShown(dots, [true, false, false, true])
+                orderDotsByHighlight(dots, [true, false, false, true])
             ).map((dot) => dot.populationIndex)
         ).toEqual([1, 0, 3])
     })
@@ -178,7 +267,7 @@ describe(findDotAtPointer, () => {
             fittedX: x,
             fittedY: y,
             trend: "declining",
-            isShown: true,
+            isHighlighted: true,
         }
     }
 
@@ -203,7 +292,7 @@ describe(findDotAtPointer, () => {
     })
 
     it("never picks a faded dot, even right under the pointer", () => {
-        const fadedDot = { ...dotAt(0, 100, 100), isShown: false }
+        const fadedDot = { ...dotAt(0, 100, 100), isHighlighted: false }
         const drawnDots = [fadedDot, dotAt(1, 106, 100)]
         expect(findPopulationAt(drawnDots, { x: 100, y: 100 })).toBe(1)
     })

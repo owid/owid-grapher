@@ -35,7 +35,7 @@ export function matchesFilters(
     filters: Filters
 ): boolean {
     return (
-        matchesText(species, filters.text) &&
+        matchesSpeciesText(species, filters.text) &&
         matchesPlace(population, filters.place) &&
         matchesGroup(population, filters.group)
     )
@@ -49,6 +49,26 @@ export function selectShownPopulationMask(
     return populations.map((population) =>
         matchesFilters(population, species[population.speciesIndex], filters)
     )
+}
+
+export function selectShownSpeciesIndexes(
+    populations: readonly Population[],
+    species: readonly Species[],
+    filters: Filters
+): Set<number> {
+    const shownSpeciesIndexes = new Set<number>()
+    for (const population of populations) {
+        if (shownSpeciesIndexes.has(population.speciesIndex)) continue
+        if (
+            matchesFilters(
+                population,
+                species[population.speciesIndex],
+                filters
+            )
+        )
+            shownSpeciesIndexes.add(population.speciesIndex)
+    }
+    return shownSpeciesIndexes
 }
 
 export function selectAvailableGroups(
@@ -112,7 +132,7 @@ export function normalizeSearchText(text: string): string {
     return text.trim().toLowerCase().replace(/\s+/g, " ")
 }
 
-function matchesText(
+export function matchesSpeciesText(
     species: Pick<Species, "commonName">,
     text: string
 ): boolean {

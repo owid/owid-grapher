@@ -2,7 +2,7 @@ import type { Point } from "@ourworldindata/utils"
 import { GrapherTooltipAnchor } from "@ourworldindata/utils"
 import { TooltipCard } from "@ourworldindata/grapher/src/tooltip/TooltipCard.js"
 
-import { SPECIES_PHOTOS_URL, TREND_COLORS } from "../core/constants.js"
+import { TREND_COLORS } from "../core/constants.js"
 import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
 import {
     formatRate,
@@ -10,6 +10,7 @@ import {
     getSpeciesName,
     getTrendClass,
 } from "../core/populationHelpers.js"
+import { getSpeciesPhotoUrl } from "../core/openSpeciesHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
 
 const POINTER_OFFSET_PX = 14
@@ -94,7 +95,7 @@ function PopulationTooltipContent({
                                 color: TREND_COLORS[getTrendClass(annual)],
                             }}
                         >
-                            {formatRate(annual)}
+                            {annual === null ? "No trend" : formatRate(annual)}
                         </span>
                         <span className="living-planet-index-population-tooltip__years">
                             ({years})
@@ -127,7 +128,7 @@ function PopulationPhoto({
     return (
         <img
             className="living-planet-index-population-tooltip__photo"
-            src={`${SPECIES_PHOTOS_URL}/${species.photo.id}.webp`}
+            src={getSpeciesPhotoUrl(species.photo)}
             alt=""
         />
     )

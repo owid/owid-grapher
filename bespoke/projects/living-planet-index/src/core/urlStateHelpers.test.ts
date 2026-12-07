@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest"
 import { NO_FILTERS } from "./filterHelpers.js"
+import type {
+    LivingPlanetMetadata,
+    Population,
+    PopulationId,
+    Species,
+} from "./livingPlanetDataHelpers.js"
 import { DEFAULT_TABLE_SORT } from "./speciesTableHelpers.js"
 import {
     parseUrlState,
@@ -8,15 +14,19 @@ import {
     type UrlState,
 } from "./urlStateHelpers.js"
 
-const POPULATIONS = [
-    { country: "France", region: "Europe" },
-    { country: "Falkland Islands", region: "South America" },
-    { country: "International Waters", region: "International Waters" },
-]
+const METADATA: LivingPlanetMetadata = {
+    species: [makeSpecies("Kiwi", "Apteryx mantelli")],
+    populations: [
+        makePopulation(1, "France", "Europe"),
+        makePopulation(2, "Falkland Islands", "South America"),
+        makePopulation(3, "International Waters", "International Waters"),
+    ],
+}
 
 const DEFAULT_URL_STATE: UrlState = {
     filters: NO_FILTERS,
     sort: DEFAULT_TABLE_SORT,
+    openSpecies: null,
 }
 
 const EMPTY_QUERY: UrlQuery = {
@@ -26,10 +36,12 @@ const EMPTY_QUERY: UrlQuery = {
     group: null,
     sort: null,
     order: null,
+    species: null,
+    population: null,
 }
 
 function parseView(view: string | null): UrlState {
-    return parseUrlState({ ...EMPTY_QUERY, view }, POPULATIONS)
+    return parseUrlState({ ...EMPTY_QUERY, view }, METADATA)
 }
 
 describe(parseUrlState, () => {
@@ -68,36 +80,51 @@ describe(parseUrlState, () => {
 
 describe(serializeUrlState, () => {
     it("writes no view for the world fit", () => {
-        expect(serializeUrlState(DEFAULT_URL_STATE)).toEqual(EMPTY_QUERY)
+        expect(serializeUrlState(DEFAULT_URL_STATE, METADATA)).toEqual(
+            EMPTY_QUERY
+        )
         expect(
-            serializeUrlState({
-                ...DEFAULT_URL_STATE,
-                view: { longitude: 12, latitude: 30, zoom: 1 },
-            })
+            serializeUrlState(
+                {
+                    ...DEFAULT_URL_STATE,
+                    view: { longitude: 12, latitude: 30, zoom: 1 },
+                },
+                METADATA
+            )
         ).toEqual(EMPTY_QUERY)
     })
 
     it("rounds the center to 3 decimals and the zoom to 2", () => {
         expect(
-            serializeUrlState({
-                ...DEFAULT_URL_STATE,
-                view: { longitude: 12.34567, latitude: -3.5004, zoom: 2.256 },
-            })
+            serializeUrlState(
+                {
+                    ...DEFAULT_URL_STATE,
+                    view: {
+                        longitude: 12.34567,
+                        latitude: -3.5004,
+                        zoom: 2.256,
+                    },
+                },
+                METADATA
+            )
         ).toEqual({ ...EMPTY_QUERY, view: "12.346,-3.5,2.26" })
         expect(
-            serializeUrlState({
-                ...DEFAULT_URL_STATE,
-                view: { longitude: 0.5, latitude: -3.5678, zoom: 2 },
-            })
+            serializeUrlState(
+                {
+                    ...DEFAULT_URL_STATE,
+                    view: { longitude: 0.5, latitude: -3.5678, zoom: 2 },
+                },
+                METADATA
+            )
         ).toEqual({ ...EMPTY_QUERY, view: "0.5,-3.568,2" })
     })
 
     it("reads back the view it writes", () => {
         const view = { longitude: 174.886, latitude: -41.29, zoom: 12.5 }
         const state = { ...DEFAULT_URL_STATE, view }
-        expect(parseUrlState(serializeUrlState(state), POPULATIONS)).toEqual(
-            state
-        )
+        expect(
+            parseUrlState(serializeUrlState(state, METADATA), METADATA)
+        ).toEqual(state)
     })
 })
 
@@ -174,9 +201,9 @@ describe("filters and sort in the URL", () => {
             query: { sort: "declining" },
         },
     ])("round-trips $name", ({ state, query }) => {
-        const serialized = serializeUrlState(state)
+        const serialized = serializeUrlState(state, METADATA)
         expect(serialized).toEqual({ ...EMPTY_QUERY, ...query })
-        expect(parseUrlState(serialized, POPULATIONS)).toEqual(state)
+        expect(parseUrlState(serialized, METADATA)).toEqual(state)
     })
 
     it.each<{ name: string; query: Partial<UrlQuery>; state: UrlState }>([
@@ -203,6 +230,7 @@ describe("filters and sort in the URL", () => {
             name: "an unknown sort column",
             query: { sort: "population", order: "asc", q: "kiwi" },
             state: {
+                ...DEFAULT_URL_STATE,
                 filters: { ...NO_FILTERS, text: "kiwi" },
                 sort: { column: "studies", order: "asc" },
             },
@@ -216,33 +244,126 @@ describe("filters and sort in the URL", () => {
             },
         },
     ])("drops $name and keeps the rest", ({ query, state }) => {
-        expect(
-            parseUrlState({ ...EMPTY_QUERY, ...query }, POPULATIONS)
-        ).toEqual(state)
+        expect(parseUrlState({ ...EMPTY_QUERY, ...query }, METADATA)).toEqual(
+            state
+        )
     })
 
     it("reads a name that is both a region and a country as the region", () => {
         expect(
             parseUrlState(
                 { ...EMPTY_QUERY, place: "International Waters" },
-                POPULATIONS
+                METADATA
             ).filters.place
         ).toEqual({ kind: "region", name: "International Waters" })
     })
 
     it("reads a group in any case", () => {
         expect(
-            parseUrlState({ ...EMPTY_QUERY, group: "BIRDS" }, POPULATIONS)
-                .filters.group
+            parseUrlState({ ...EMPTY_QUERY, group: "BIRDS" }, METADATA).filters
+                .group
         ).toBe("Birds")
     })
 
     it("normalizes the text like a committed chip", () => {
         expect(
-            parseUrlState(
-                { ...EMPTY_QUERY, q: "  Snow   Leopard " },
-                POPULATIONS
-            ).filters.text
+            parseUrlState({ ...EMPTY_QUERY, q: "  Snow   Leopard " }, METADATA)
+                .filters.text
         ).toBe("snow leopard")
     })
 })
+
+describe("the open species in the URL", () => {
+    it("writes a species the reader opened as its scientific name and reads it back", () => {
+        const state: UrlState = {
+            ...DEFAULT_URL_STATE,
+            openSpecies: {
+                speciesIndex: 0,
+                populationIndex: null,
+                openedBy: "reader",
+            },
+        }
+        const query = serializeUrlState(state, METADATA)
+        expect(query).toMatchObject({
+            species: "Apteryx mantelli",
+            population: null,
+        })
+        expect(parseUrlState(query, METADATA)).toEqual(state)
+    })
+
+    it("writes an open population as its id alone and reads it back", () => {
+        const state: UrlState = {
+            ...DEFAULT_URL_STATE,
+            openSpecies: {
+                speciesIndex: 0,
+                populationIndex: 1,
+                openedBy: "reader",
+            },
+        }
+        const query = serializeUrlState(state, METADATA)
+        expect(query).toMatchObject({ species: null, population: "2" })
+        expect(parseUrlState(query, METADATA)).toEqual(state)
+    })
+
+    it("writes nothing for a species the only-species rule opened", () => {
+        const query = serializeUrlState(
+            {
+                ...DEFAULT_URL_STATE,
+                openSpecies: {
+                    speciesIndex: 0,
+                    populationIndex: null,
+                    openedBy: "onlySpecies",
+                },
+            },
+            METADATA
+        )
+        expect(query).toMatchObject({ species: null, population: null })
+    })
+
+    it.each([
+        {
+            reason: "an unknown species",
+            species: "Apteryx owenii",
+            population: null,
+        },
+        { reason: "an unknown population", species: null, population: "99" },
+        {
+            reason: "a population id that isn't a whole number",
+            species: null,
+            population: "2.5",
+        },
+    ])("opens nothing for $reason", ({ species, population }) => {
+        expect(
+            parseUrlState({ ...EMPTY_QUERY, species, population }, METADATA)
+                .openSpecies
+        ).toBeNull()
+    })
+})
+
+function makeSpecies(commonName: string, scientificName: string): Species {
+    return { commonName, scientificName, photo: null, group: "Mammals" }
+}
+
+function makePopulation(
+    id: number,
+    country: string,
+    region: string
+): Population {
+    return {
+        id: id as PopulationId,
+        speciesIndex: 0,
+        group: "Mammals",
+        country,
+        region,
+        place: "",
+        detail: "",
+        lat: 0,
+        lon: 0,
+        annual: null,
+        n: 2,
+        firstYear: 2000,
+        lastYear: 2010,
+        units: "",
+        unitNote: "",
+    }
+}

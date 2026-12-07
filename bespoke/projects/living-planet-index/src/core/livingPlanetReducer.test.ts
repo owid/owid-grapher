@@ -1,14 +1,29 @@
 import { describe, expect, it } from "vitest"
 
+import type { Filters } from "./filterHelpers.js"
+import type {
+    Group,
+    LivingPlanetMetadata,
+    Population,
+    PopulationId,
+    Species,
+} from "./livingPlanetDataHelpers.js"
 import { DEFAULT_TABLE_SORT } from "./speciesTableHelpers.js"
 import {
     INITIAL_LIVING_PLANET_STATE,
     isInitialState,
-    livingPlanetReducer,
+    createInitialLivingPlanetState,
+    createLivingPlanetReducer,
+    type LivingPlanetAction,
     type LivingPlanetState,
 } from "./livingPlanetReducer.js"
 
-describe(livingPlanetReducer, () => {
+const livingPlanetReducer = createLivingPlanetReducer({
+    populations: [],
+    species: [],
+})
+
+describe(createLivingPlanetReducer, () => {
     it("stores the text filter trimmed, lowercased and with single spaces", () => {
         const state = livingPlanetReducer(INITIAL_LIVING_PLANET_STATE, {
             type: "setTextFilter",
@@ -105,10 +120,48 @@ describe(livingPlanetReducer, () => {
                 searchInput: "eag",
                 filters: { text: "eagle", place: null, group: "Birds" },
                 sort: { column: "name", order: "asc" },
+                populationPaging: new Map([
+                    [0, { loadedCount: 72, showMoreClickCount: 1 }],
+                ]),
             },
             { type: "reset" }
         )
         expect(state).toEqual(INITIAL_LIVING_PLANET_STATE)
+    })
+})
+
+describe("showing more populations", () => {
+    it("remembers each species' count through closing and reopening", () => {
+        const states = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            {
+                type: "showMorePopulations",
+                speciesIndex: GOLDEN_EAGLE,
+                shownCount: 24,
+                rowCount: 200,
+            },
+            { type: "closeSpecies" },
+            { type: "openSpecies", speciesIndex: BALD_EAGLE },
+            {
+                type: "showMorePopulations",
+                speciesIndex: BALD_EAGLE,
+                shownCount: 24,
+                rowCount: 200,
+            },
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            {
+                type: "showMorePopulations",
+                speciesIndex: GOLDEN_EAGLE,
+                shownCount: 72,
+                rowCount: 200,
+            },
+        ])
+        expect(states.at(-1)?.populationPaging).toEqual(
+            new Map([
+                [GOLDEN_EAGLE, { loadedCount: 168, showMoreClickCount: 2 }],
+                [BALD_EAGLE, { loadedCount: 72, showMoreClickCount: 1 }],
+            ])
+        )
     })
 })
 
@@ -152,3 +205,378 @@ describe(isInitialState, () => {
         ).toBe(true)
     })
 })
+
+const BALD_EAGLE = 0
+const GOLDEN_EAGLE = 1
+const RED_FOX = 2
+
+const BALD_EAGLE_IN_US = 0
+const GOLDEN_EAGLE_IN_ITALY = 2
+const GOLDEN_EAGLE_IN_US = 3
+const RED_FOX_IN_ITALY = 4
+
+const METADATA: LivingPlanetMetadata = {
+    species: [
+        makeSpecies("Bald eagle", "Birds"),
+        makeSpecies("Golden eagle", "Birds"),
+        makeSpecies("Red fox", "Mammals"),
+    ],
+    populations: [
+        makePopulation(BALD_EAGLE, "Birds", "United States", "North America"),
+        makePopulation(BALD_EAGLE, "Birds", "Canada", "North America"),
+        makePopulation(GOLDEN_EAGLE, "Birds", "Italy", "Europe"),
+        makePopulation(GOLDEN_EAGLE, "Birds", "United States", "North America"),
+        makePopulation(RED_FOX, "Mammals", "Italy", "Europe"),
+    ],
+}
+
+const ITALY = { kind: "country", name: "Italy" } as const
+const UNITED_STATES = { kind: "country", name: "United States" } as const
+
+const reduce = createLivingPlanetReducer(METADATA)
+
+describe("the open species", () => {
+    it("stays open when a filter still shows it and closes when not", () => {
+        const goldenEagleOpen = reduce(INITIAL_LIVING_PLANET_STATE, {
+            type: "openSpecies",
+            speciesIndex: GOLDEN_EAGLE,
+        })
+        expect(
+            reduce(goldenEagleOpen, { type: "setPlaceFilter", place: ITALY })
+                .openSpecies
+        ).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: null,
+            openedBy: "reader",
+        })
+
+        const baldEagleOpen = reduce(INITIAL_LIVING_PLANET_STATE, {
+            type: "openSpecies",
+            speciesIndex: BALD_EAGLE,
+        })
+        expect(
+            reduce(baldEagleOpen, { type: "setPlaceFilter", place: ITALY })
+                .openSpecies
+        ).toBeNull()
+    })
+
+    it("drops the text chip and group that leave out a chosen suggestion, and keeps the place", () => {
+        const state = withFilters({
+            text: "fox",
+            place: UNITED_STATES,
+            group: "Mammals",
+        })
+        expect(
+            reduce(
+                { ...state, searchInput: "bald" },
+                { type: "chooseSpeciesSuggestion", speciesIndex: BALD_EAGLE }
+            )
+        ).toEqual({
+            ...state,
+            openSpeciesScrollRequestCount: 1,
+            filters: { text: "", place: UNITED_STATES, group: null },
+            openSpecies: {
+                speciesIndex: BALD_EAGLE,
+                populationIndex: null,
+                openedBy: "reader",
+            },
+        })
+    })
+
+    it("keeps the text chip and group when the chosen suggestion fits them", () => {
+        const filters: Filters = { text: "eagle", place: null, group: "Birds" }
+        expect(
+            reduce(withFilters(filters), {
+                type: "chooseSpeciesSuggestion",
+                speciesIndex: GOLDEN_EAGLE,
+            }).filters
+        ).toEqual(filters)
+    })
+
+    it("opens the only species left and closes it when a filter shows more", () => {
+        const onlyBaldEagle = reduce(INITIAL_LIVING_PLANET_STATE, {
+            type: "setTextFilter",
+            text: "bald",
+        })
+        expect(onlyBaldEagle.openSpecies).toEqual({
+            speciesIndex: BALD_EAGLE,
+            populationIndex: null,
+            openedBy: "onlySpecies",
+        })
+        expect(
+            reduce(onlyBaldEagle, { type: "setTextFilter", text: "eagle" })
+                .openSpecies
+        ).toBeNull()
+    })
+
+    it("keeps the only species open through a wider filter once one of its populations is open", () => {
+        const [withPopulation, widened] = runActions([
+            { type: "setTextFilter", text: "bald" },
+            { type: "openPopulation", populationIndex: BALD_EAGLE_IN_US },
+            { type: "setTextFilter", text: "eagle" },
+        ]).slice(1)
+        const expected = {
+            speciesIndex: BALD_EAGLE,
+            populationIndex: BALD_EAGLE_IN_US,
+            openedBy: "reader",
+        }
+        expect(withPopulation.openSpecies).toEqual(expected)
+        expect(widened.openSpecies).toEqual(expected)
+    })
+
+    it("keeps a reader's close until the filters change", () => {
+        const [closed, sameText, withGroup] = runActions([
+            { type: "setTextFilter", text: "bald" },
+            { type: "closeSpecies" },
+            { type: "setTextFilter", text: "bald" },
+            { type: "setGroupFilter", group: "Birds" },
+        ]).slice(1)
+        expect(closed.openSpecies).toBeNull()
+        expect(sameText.openSpecies).toBeNull()
+        expect(withGroup.openSpecies).toEqual({
+            speciesIndex: BALD_EAGLE,
+            populationIndex: null,
+            openedBy: "onlySpecies",
+        })
+    })
+
+    it("treats a filtered-out population as empty map", () => {
+        const state = withFilters({ text: "", place: ITALY, group: null })
+        expect(
+            reduce(state, {
+                type: "openPopulation",
+                populationIndex: GOLDEN_EAGLE_IN_US,
+            })
+        ).toBe(state)
+    })
+
+    it("closes the open species on a click on another species' population", () => {
+        const baldEagleOpen = reduce(INITIAL_LIVING_PLANET_STATE, {
+            type: "openSpecies",
+            speciesIndex: BALD_EAGLE,
+        })
+        expect(
+            reduce(baldEagleOpen, {
+                type: "openPopulation",
+                populationIndex: RED_FOX_IN_ITALY,
+            }).openSpecies
+        ).toBeNull()
+    })
+
+    it("opens a population of the open species that lies outside the place", () => {
+        const goldenEagleOpen = reduce(
+            withFilters({ text: "", place: ITALY, group: null }),
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE }
+        )
+        expect(
+            reduce(goldenEagleOpen, {
+                type: "openPopulation",
+                populationIndex: GOLDEN_EAGLE_IN_US,
+            }).openSpecies
+        ).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: GOLDEN_EAGLE_IN_US,
+            openedBy: "reader",
+        })
+    })
+
+    it("closes the population and keeps its species", () => {
+        const withPopulation = reduce(INITIAL_LIVING_PLANET_STATE, {
+            type: "openPopulation",
+            populationIndex: GOLDEN_EAGLE_IN_ITALY,
+        })
+        expect(
+            reduce(withPopulation, { type: "closePopulation" }).openSpecies
+        ).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: null,
+            openedBy: "reader",
+        })
+    })
+})
+
+describe("clicking a dot", () => {
+    it("opens the population and its species and requests a scroll", () => {
+        const state = reduce(INITIAL_LIVING_PLANET_STATE, {
+            type: "clickDot",
+            populationIndex: GOLDEN_EAGLE_IN_US,
+        })
+        expect(state.openSpecies).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: GOLDEN_EAGLE_IN_US,
+            openedBy: "reader",
+        })
+        expect(state.openSpeciesScrollRequestCount).toBe(1)
+    })
+
+    it("closes only the population when it is the open one", () => {
+        const [opened, closed] = runActions([
+            { type: "clickDot", populationIndex: GOLDEN_EAGLE_IN_US },
+            { type: "clickDot", populationIndex: GOLDEN_EAGLE_IN_US },
+        ])
+        expect(closed.openSpecies).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: null,
+            openedBy: "reader",
+        })
+        expect(closed.openSpeciesScrollRequestCount).toBe(
+            opened.openSpeciesScrollRequestCount
+        )
+    })
+
+    it("closes the species on empty map", () => {
+        const [, closed] = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            { type: "clickDot", populationIndex: null },
+        ])
+        expect(closed.openSpecies).toBeNull()
+    })
+
+    it("closes the species on a faded population", () => {
+        const [, closed] = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            { type: "clickDot", populationIndex: RED_FOX_IN_ITALY },
+        ])
+        expect(closed.openSpecies).toBeNull()
+        expect(closed.openSpeciesScrollRequestCount).toBe(0)
+    })
+})
+
+describe("closing the innermost", () => {
+    it("closes the population first, then the species, then does nothing", () => {
+        const [, population, species, none] = runActions([
+            { type: "clickDot", populationIndex: GOLDEN_EAGLE_IN_US },
+            { type: "closeInnermost" },
+            { type: "closeInnermost" },
+            { type: "closeInnermost" },
+        ])
+        expect(population.openSpecies).toEqual({
+            speciesIndex: GOLDEN_EAGLE,
+            populationIndex: null,
+            openedBy: "reader",
+        })
+        expect(species.openSpecies).toBeNull()
+        expect(none).toBe(species)
+    })
+})
+
+describe("the open species scroll request", () => {
+    it("grows when a filter change keeps the species open", () => {
+        const [opened, filtered] = runActions([
+            { type: "openSpecies", speciesIndex: GOLDEN_EAGLE },
+            { type: "setPlaceFilter", place: ITALY },
+        ])
+        expect(opened.openSpeciesScrollRequestCount).toBe(0)
+        expect(filtered.openSpeciesScrollRequestCount).toBe(1)
+    })
+
+    it("does not grow when a filter change closes the species", () => {
+        const [, filtered] = runActions([
+            { type: "openSpecies", speciesIndex: BALD_EAGLE },
+            { type: "setPlaceFilter", place: ITALY },
+        ])
+        expect(filtered.openSpecies).toBeNull()
+        expect(filtered.openSpeciesScrollRequestCount).toBe(0)
+    })
+
+    it("does not grow when a species row is clicked", () => {
+        expect(
+            reduce(INITIAL_LIVING_PLANET_STATE, {
+                type: "openSpecies",
+                speciesIndex: GOLDEN_EAGLE,
+            }).openSpeciesScrollRequestCount
+        ).toBe(0)
+    })
+
+    it("starts at 1 when the URL opens a species", () => {
+        expect(
+            createInitialLivingPlanetState(
+                {
+                    filters: { text: "fox", place: null, group: null },
+                    sort: DEFAULT_TABLE_SORT,
+                    openSpecies: null,
+                },
+                METADATA
+            ).openSpeciesScrollRequestCount
+        ).toBe(1)
+    })
+})
+
+describe(createInitialLivingPlanetState, () => {
+    it("drops a species from the URL that its filters leave out", () => {
+        expect(
+            createInitialLivingPlanetState(
+                {
+                    filters: { text: "", place: ITALY, group: null },
+                    sort: DEFAULT_TABLE_SORT,
+                    openSpecies: {
+                        speciesIndex: BALD_EAGLE,
+                        populationIndex: null,
+                        openedBy: "reader",
+                    },
+                },
+                METADATA
+            ).openSpecies
+        ).toBeNull()
+    })
+
+    it("opens the only species the URL's filters leave", () => {
+        expect(
+            createInitialLivingPlanetState(
+                {
+                    filters: { text: "fox", place: null, group: null },
+                    sort: DEFAULT_TABLE_SORT,
+                    openSpecies: null,
+                },
+                METADATA
+            ).openSpecies
+        ).toEqual({
+            speciesIndex: RED_FOX,
+            populationIndex: null,
+            openedBy: "onlySpecies",
+        })
+    })
+})
+
+function withFilters(filters: Filters): LivingPlanetState {
+    return { ...INITIAL_LIVING_PLANET_STATE, filters }
+}
+
+function runActions(actions: LivingPlanetAction[]): LivingPlanetState[] {
+    const states: LivingPlanetState[] = []
+    let state = INITIAL_LIVING_PLANET_STATE
+    for (const action of actions) {
+        state = reduce(state, action)
+        states.push(state)
+    }
+    return states
+}
+
+function makeSpecies(commonName: string, group: Group): Species {
+    return { commonName, scientificName: commonName, photo: null, group }
+}
+
+function makePopulation(
+    speciesIndex: number,
+    group: Group,
+    country: string,
+    region: string
+): Population {
+    return {
+        id: 0 as PopulationId,
+        speciesIndex,
+        group,
+        country,
+        region,
+        place: "",
+        detail: "",
+        lat: 0,
+        lon: 0,
+        annual: null,
+        n: 2,
+        firstYear: 2000,
+        lastYear: 2010,
+        units: "",
+        unitNote: "",
+    }
+}
