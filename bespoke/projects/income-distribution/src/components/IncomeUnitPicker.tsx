@@ -164,6 +164,7 @@ export function IncomeUnitPicker({
                                 {DODS.conversion.term}
                             </span>
                         </Tippy>
+                        :
                     </p>
                     <div
                         role="radiogroup"
