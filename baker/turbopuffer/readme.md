@@ -12,7 +12,7 @@ Charts and pages indexes in [turbopuffer](https://turbopuffer.com), built from t
 # needs TURBOPUFFER_API_KEY in .env; STAGING=<branch> reads that staging server's database
 STAGING=master yarn indexToTurbopuffer --index pages --dry-run   # rows + stats to tmp/, no upload
 yarn indexToTurbopuffer --index pages --from-file tmp/owid-pages-v1.json --namespace owid-pages-test --batches 1 --regions aws-eu-central-1
-TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the production namespace, every region
+TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the production namespace, every region in TURBOPUFFER_REGIONS
 ```
 
 Every reader shares one set of namespaces, so writing the index's own namespace takes `TURBOPUFFER_INDEXING=true`, which only the scheduled indexer sets (like `ALGOLIA_INDEXING`); anything else writes another namespace with `--namespace`.
@@ -27,7 +27,12 @@ A schema change gets a new namespace (bump the `-v1` suffix in `turbopuffer.ts`)
 
 ## Regions
 
-Each namespace exists in Frankfurt (`aws-eu-central-1`) and N. Virginia (`aws-us-east-1`). turbopuffer has no cross-region replication, so the indexer writes both. Readers query N. Virginia for readers Cloudflare places in North or South America (`request.cf.continent`) and Frankfurt for everyone else, as long as that region is listed in `LOADED_REGIONS`. A second region doubles the storage and write cost but not the query cost, since each search goes to one region.
+turbopuffer has no cross-region replication or geo-routing: each region is its own endpoint (`https://<region>.turbopuffer.com`) with its own copy of every namespace. `TURBOPUFFER_REGIONS` lists the regions in use, comma-separated, out of Frankfurt (`aws-eu-central-1`) and N. Virginia (`aws-us-east-1`); unset, it's Frankfurt alone (`parseTurbopufferRegions` in `turbopuffer.ts`).
+
+- The indexer writes the same rows to every listed region, one after the other (`--regions` overrides the list for one run).
+- `/api/search` tries the listed region nearer the reader first: N. Virginia for readers Cloudflare places in North or South America (`request.cf.continent`), Frankfurt for everyone else. If that region fails (no response within 2 s, a missing namespace, a 429 or a 5xx), the query goes to the next listed region (`postQuery`).
+
+To add a region, load it first (`TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index <name> --regions aws-us-east-1` for both indexes), then add it to `TURBOPUFFER_REGIONS` for the scheduled indexer and for the Cloudflare Pages project. A second region doubles the storage and write cost but not the query cost, since each search goes to one region unless it fails over.
 
 ## Rows
 
