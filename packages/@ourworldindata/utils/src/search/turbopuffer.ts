@@ -479,7 +479,8 @@ export const TURBOPUFFER_REGION_TIMEOUT_MS = 2000
 const isRegionFailure = (status: number): boolean =>
     status === 404 || status === 408 || status === 429 || status >= 500
 
-class TurbopufferQueryError extends Error {
+/** A query turbopuffer answered with an error status, in the last region tried */
+export class TurbopufferQueryError extends Error {
     constructor(
         readonly region: TurbopufferRegion,
         readonly status: number,

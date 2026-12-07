@@ -487,6 +487,7 @@ export {
     pageFilters,
     queryTurbopuffer,
     countTurbopuffer,
+    TurbopufferQueryError,
 } from "./search/turbopuffer.js"
 export {
     type AlgoliaHostOption,
