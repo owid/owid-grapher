@@ -166,7 +166,7 @@ export const AdminSidebar = (): React.ReactElement => (
             </li>
             <li className="header">SETTINGS</li>
             <li>
-                <Link to="/users/">
+                <Link to="/users">
                     <FontAwesomeIcon icon={faUser} className="fa-fw" /> Users
                 </Link>
             </li>
