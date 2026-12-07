@@ -18,6 +18,7 @@ import {
     renderGdocTombstone,
     renderExplorerIndexPage,
     renderSubscribePage,
+    renderEmailNotificationsPreferencesPage,
     renderGdoc,
     renderSlideshowPage,
 } from "../baker/siteRenderers.js"
@@ -25,10 +26,12 @@ import {
     BASE_DIR,
     LEGACY_WORDPRESS_IMAGE_URL,
 } from "../settings/serverSettings.js"
+import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 
 import { expectInt, renderToHtmlPage } from "../serverUtils/serverUtil.js"
 import { makeSitemap } from "../baker/sitemap.js"
 import { getChartConfigBySlug } from "../db/model/Chart.js"
+import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { getChartConfigByUuid } from "../db/model/ChartConfigs.js"
 import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
 import { getVariableData, getVariableMetadata } from "../db/model/Variable.js"
@@ -58,7 +61,6 @@ import {
     renderDataPageV2,
 } from "../baker/GrapherBaker.js"
 import { getTombstoneBySlug } from "../db/model/GdocTombstone.js"
-import * as db from "../db/db.js"
 import {
     getPlainRouteNonIdempotentWithRWTransaction,
     getPlainRouteWithROTransaction,
@@ -343,9 +345,15 @@ mockSiteRouter.get("/thank-you", async (req, res) =>
     res.send(await renderThankYouPage())
 )
 
-mockSiteRouter.get("/subscribe", async (req, res) =>
-    res.send(await renderSubscribePage())
-)
+mockSiteRouter.get("/subscribe", (_, res) => res.send(renderSubscribePage()))
+
+mockSiteRouter.get("/preferences", (_, res) => {
+    if (!FEATURE_FLAGS.includes(Features.EmailNotifications)) {
+        res.status(404).send("Not found")
+        return
+    }
+    res.send(renderEmailNotificationsPreferencesPage())
+})
 
 getPlainRouteWithROTransaction(
     mockSiteRouter,
@@ -541,8 +549,7 @@ getPlainRouteWithROTransaction(
     mockSiteRouter,
     "/topicTagGraph.json",
     async (req, res, trx) => {
-        const headerMenu = await db.generateTopicTagGraph(trx)
-        res.send(headerMenu)
+        res.send(await loadTopicTagGraph(trx))
     }
 )
 

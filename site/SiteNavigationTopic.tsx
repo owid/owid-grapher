@@ -1,6 +1,10 @@
-import { TagGraphNode } from "@ourworldindata/utils"
+import { PublicTagGraphTopic } from "@ourworldindata/types"
 
-export const SiteNavigationTopic = ({ topic }: { topic: TagGraphNode }) => {
+export const SiteNavigationTopic = ({
+    topic,
+}: {
+    topic: PublicTagGraphTopic
+}) => {
     return (
         <li className="SiteNavigationTopic">
             <a href={`/${topic.slug}`} data-track-note="header_navigation">

@@ -1,63 +1,19 @@
-import { DbPlainTag } from "../dbTypes/Tags.js"
 import { OwidGdocType } from "../gdocTypes/Gdoc.js"
 
-export interface EntryMeta {
-    slug: string
-    title: string
-}
+export const TOPIC_AREA_NAMES = [
+    "Population and Demographic Change",
+    "Health",
+    "Energy and Environment",
+    "Food and Agriculture",
+    "Poverty and Economic Development",
+    "Education and Knowledge",
+    "Innovation and Technological Change",
+    "Living Conditions, Community and Wellbeing",
+    "Human Rights and Democracy",
+    "Violence and War",
+] as const
 
-export interface CategoryWithEntries {
-    name: string
-    slug: string
-    entries: EntryMeta[]
-    subcategories?: CategoryWithEntries[]
-}
-
-export const TagGraphTableName = "tag_graph"
-
-export type DbInsertTagGraphNode = {
-    parentId: number
-    childId: number
-    weight?: number
-    updatedAt?: string
-}
-
-export type DbPlainTagGraphNode = Required<DbInsertTagGraphNode>
-
-export const TagGraphRootName = "tag-graph-root" as const
-
-export type FlatTagGraphNode = Pick<DbPlainTag, "name" | "slug"> & {
-    weight: number
-    isTopic: boolean
-    isSearchable: boolean
-    parentId: number
-    childId: number
-    slug: string | null
-}
-
-export type FlatTagGraph = Record<number, FlatTagGraphNode[]>
-
-export interface TagGraphNode {
-    children: TagGraphNode[]
-    id: number
-    isTopic: boolean
-    isSearchable: boolean
-    name: string
-    path: number[]
-    slug: string | null
-    weight: number
-}
-
-export type TagGraphRoot = TagGraphNode & {
-    children: TagGraphNode[]
-    id: number
-    isTopic: false
-    isSearchable: false
-    name: typeof TagGraphRootName
-    path: [number]
-    slug: null
-    weight: 0
-}
+export type TopicAreaName = (typeof TOPIC_AREA_NAMES)[number]
 
 export interface PostReference {
     id: string

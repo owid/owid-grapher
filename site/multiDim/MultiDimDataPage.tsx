@@ -1,5 +1,4 @@
 import urljoin from "url-join"
-import { StaticRouter } from "react-router-dom-v5-compat"
 
 import { Head } from "../Head.js"
 import { IFrameDetector } from "../IframeDetector.js"
@@ -30,6 +29,7 @@ export function MultiDimDataPage({
     initialViewDimensions,
     faqEntries,
     primaryTopic,
+    topicArea,
     relatedResearchCandidates,
     imageMetadata,
     isPreviewing,
@@ -49,6 +49,7 @@ export function MultiDimDataPage({
         initialViewDimensions,
         faqEntries,
         primaryTopic,
+        topicArea,
         relatedResearchCandidates,
         imageMetadata,
         isPreviewing,
@@ -121,28 +122,24 @@ export function MultiDimDataPage({
                     />
                     <div id={OWID_DATAPAGE_CONTENT_ROOT_ID}>
                         <DebugProvider debug={isPreviewing}>
-                            {/* Location is mandatory, but we don't really need it. */}
-                            <StaticRouter location="/">
-                                <MultiDimDataPageContent
-                                    slug={slug}
-                                    canonicalUrl={canonicalUrl}
-                                    config={MultiDimDataPageConfig.fromObject(
-                                        configObj
-                                    )}
-                                    initialViewData={initialViewData}
-                                    initialViewDimensions={
-                                        initialViewDimensions
-                                    }
-                                    isPreviewing={isPreviewing}
-                                    faqEntries={faqEntries}
-                                    primaryTopic={primaryTopic}
-                                    relatedResearchCandidates={
-                                        relatedResearchCandidates
-                                    }
-                                    imageMetadata={imageMetadata}
-                                    archiveContext={archiveContext}
-                                />
-                            </StaticRouter>
+                            <MultiDimDataPageContent
+                                slug={slug}
+                                canonicalUrl={canonicalUrl}
+                                config={MultiDimDataPageConfig.fromObject(
+                                    configObj
+                                )}
+                                initialViewData={initialViewData}
+                                initialViewDimensions={initialViewDimensions}
+                                isPreviewing={isPreviewing}
+                                faqEntries={faqEntries}
+                                primaryTopic={primaryTopic}
+                                topicArea={topicArea}
+                                relatedResearchCandidates={
+                                    relatedResearchCandidates
+                                }
+                                imageMetadata={imageMetadata}
+                                archiveContext={archiveContext}
+                            />
                         </DebugProvider>
                     </div>
                 </main>

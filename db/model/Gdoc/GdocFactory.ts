@@ -49,9 +49,8 @@ import {
     KnexReadWriteTransaction,
     getImageMetadataByFilenames,
     getPublishedGdocsWithTags,
-    getTagHierarchiesByChildName,
-    getBestBreadcrumbs,
 } from "../../db.js"
+import { getBestBreadcrumbs, loadTagGraph } from "../TagGraph.js"
 import { GdocAbout } from "./GdocAbout.js"
 import { GdocAuthor } from "./GdocAuthor.js"
 import {
@@ -224,29 +223,33 @@ export async function getGdocBaseObjectById(
         ...enrichedRow,
         tags: null,
     } satisfies OwidGdocBaseInterface
-    if (fetchLinkedTags) {
-        const tags = await knexRaw<DbPlainTag>(
-            knex,
-            `-- sql
-                SELECT tags.*
-                FROM tags
-                JOIN posts_gdocs_x_tags gt ON gt.tagId = tags.id
-                WHERE gt.gdocId = ?`,
-            [id]
-        )
-        gdoc.tags = tags
-
-        if (tags.length) {
-            const tagHierarchiesByChildName =
-                await getTagHierarchiesByChildName(knex)
-            gdoc.breadcrumbs = getBestBreadcrumbs(
-                gdoc.tags,
-                tagHierarchiesByChildName
-            )
-        }
-    }
+    if (fetchLinkedTags) await loadTagsAndTagDerivedFields(knex, gdoc)
 
     return gdoc
+}
+
+/** Loads a gdoc's tags and what derives from them (breadcrumbs, topic area). */
+async function loadTagsAndTagDerivedFields(
+    knex: KnexReadonlyTransaction,
+    gdoc: OwidGdocBaseInterface
+): Promise<void> {
+    const tags = await knexRaw<DbPlainTag>(
+        knex,
+        `-- sql
+            SELECT tags.*
+            FROM tags
+            JOIN posts_gdocs_x_tags gt ON gt.tagId = tags.id
+            WHERE gt.gdocId = ?`,
+        [gdoc.id]
+    )
+    gdoc.tags = tags
+    if (!tags.length) return
+
+    const tagGraph = await loadTagGraph(knex)
+    gdoc.breadcrumbs = getBestBreadcrumbs(tags, tagGraph)
+    gdoc.topicArea = tagGraph.getTopicAreaNameForTagNames(
+        tags.map((tag) => tag.name)
+    )
 }
 
 export async function getMinimalGdocBaseObjects(
@@ -336,26 +339,7 @@ export async function getPublishedGdocBaseObjectBySlug(
         ...enrichedRow,
         tags: null,
     } satisfies OwidGdocBaseInterface
-    if (fetchLinkedTags) {
-        const tags = await knexRaw<DbPlainTag>(
-            knex,
-            `-- sql
-                SELECT tags.*
-                FROM tags
-                JOIN posts_gdocs_x_tags gt ON gt.tagId = tags.id
-                WHERE gt.gdocId = ?`,
-            [gdoc.id]
-        )
-        gdoc.tags = tags
-        if (tags.length) {
-            const tagHierarchiesByChildName =
-                await getTagHierarchiesByChildName(knex)
-            gdoc.breadcrumbs = getBestBreadcrumbs(
-                gdoc.tags,
-                tagHierarchiesByChildName
-            )
-        }
-    }
+    if (fetchLinkedTags) await loadTagsAndTagDerivedFields(knex, gdoc)
     return gdoc
 }
 

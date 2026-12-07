@@ -1,4 +1,4 @@
-import { OwidGdocType, TagGraphNode, TagGraphRoot } from "@ourworldindata/types"
+import { OwidGdocType, PublicTagGraphArea } from "@ourworldindata/types"
 
 // Which topic pages a search recommends, independent of the search engine.
 
@@ -35,18 +35,17 @@ export const TOPIC_VOTING_CHART_HITS = 50
  */
 export function rankTopicsOfChartHits(
     hits: { tags?: string[] }[],
-    tagGraph: TagGraphRoot
+    tagGraph: PublicTagGraphArea[]
 ): { name: string; slug: string }[] {
-    const areaNames = new Set(tagGraph.children.map((area) => area.name))
+    const areaNames = new Set(tagGraph.map((area) => area.name))
     const slugByTopicName = new Map<string, string>()
-    const collectTopics = (node: TagGraphNode): void => {
-        for (const child of node.children) {
-            if (child.isTopic && child.slug && !areaNames.has(child.name))
-                slugByTopicName.set(child.name, child.slug)
-            collectTopics(child)
+    for (const area of tagGraph) {
+        for (const topic of area.topics) {
+            if (topic.slug && !areaNames.has(topic.name)) {
+                slugByTopicName.set(topic.name, topic.slug)
+            }
         }
     }
-    collectTopics(tagGraph)
 
     // Map insertion order is first appearance, which breaks ties in favour
     // of the topic seen higher up.

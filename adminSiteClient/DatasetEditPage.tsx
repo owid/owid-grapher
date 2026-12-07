@@ -2,7 +2,7 @@ import { Component } from "react"
 import { observer } from "mobx-react"
 import { observable, computed, runInAction, action, makeObservable } from "mobx"
 import * as lodash from "lodash-es"
-import { Prompt } from "react-router-dom"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 
 import { OwidSource, DbChartTagJoin, OwidOrigin } from "@ourworldindata/utils"
 
@@ -891,10 +891,7 @@ class DatasetEditor extends Component<DatasetEditorProps> {
 
         return (
             <main className="DatasetEditPage">
-                <Prompt
-                    when={this.isModified}
-                    message="Are you sure you want to leave? Unsaved changes will be lost."
-                />
+                <UnsavedChangesPrompt when={this.isModified} />
 
                 {/* HEADER */}
                 <section>
