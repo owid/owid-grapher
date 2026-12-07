@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { Bounds } from "@ourworldindata/utils"
 import { GrapherState } from "./GrapherState"
-import { DEFAULT_GRAPHER_BOUNDS_SQUARE } from "./GrapherConstants.js"
+import {
+    DEFAULT_GRAPHER_BOUNDS,
+    DEFAULT_GRAPHER_BOUNDS_SQUARE,
+} from "./GrapherConstants.js"
 import {
     GrapherExport,
     StaticChartRasterizer,
@@ -12,10 +15,13 @@ vi.mock(import("../captionedChart/StaticChartRasterizer.js"), () => ({
 }))
 
 describe("GrapherState.rasterize", () => {
-    let resolveRender: (exported: GrapherExport) => void
+    let pendingRenders: ((exported: GrapherExport) => void)[] = []
+    const resolveRenders = (): void =>
+        pendingRenders.forEach((resolve) => resolve({} as GrapherExport))
     const rasterizeOptions = { includeDetails: false }
 
     beforeEach(() => {
+        pendingRenders = []
         vi.mocked(StaticChartRasterizer).mockReset()
         vi.mocked(StaticChartRasterizer).mockImplementation(function (): Pick<
             StaticChartRasterizer,
@@ -24,7 +30,7 @@ describe("GrapherState.rasterize", () => {
             return {
                 render: () =>
                     new Promise<GrapherExport>((resolve) => {
-                        resolveRender = resolve
+                        pendingRenders.push(resolve)
                     }),
             }
         })
@@ -34,7 +40,7 @@ describe("GrapherState.rasterize", () => {
         const grapher = new GrapherState({})
         const originalBounds = grapher.staticBounds
         const boundsSeenBySvg: Bounds[] = []
-        vi.spyOn(grapher, "generateStaticSvg").mockImplementation(async () => {
+        vi.spyOn(grapher, "renderStaticSvg").mockImplementation(() => {
             boundsSeenBySvg.push(grapher.staticBounds)
             return "<svg/>"
         })
@@ -49,13 +55,13 @@ describe("GrapherState.rasterize", () => {
         expect(StaticChartRasterizer).toHaveBeenCalledWith("<svg/>", 540, 540)
         expect(grapher.staticBounds).toBe(originalBounds)
 
-        resolveRender({} as GrapherExport)
+        resolveRenders()
         await done
     })
 
     it("leaves a staticBounds change made during the export alone when no bounds are passed", async () => {
         const grapher = new GrapherState({})
-        vi.spyOn(grapher, "generateStaticSvg").mockImplementation(async () => {
+        vi.spyOn(grapher, "renderStaticSvg").mockImplementation(() => {
             grapher.staticBounds = DEFAULT_GRAPHER_BOUNDS_SQUARE
             return "<svg/>"
         })
@@ -63,7 +69,7 @@ describe("GrapherState.rasterize", () => {
         const done = grapher.rasterize(rasterizeOptions)
         await vi.waitFor(() => expect(StaticChartRasterizer).toHaveBeenCalled())
 
-        resolveRender({} as GrapherExport)
+        resolveRenders()
         await done
 
         expect(grapher.staticBounds).toBe(DEFAULT_GRAPHER_BOUNDS_SQUARE)
@@ -72,9 +78,9 @@ describe("GrapherState.rasterize", () => {
     it("restores staticBounds when SVG generation throws", async () => {
         const grapher = new GrapherState({})
         const originalBounds = grapher.staticBounds
-        vi.spyOn(grapher, "generateStaticSvg").mockRejectedValue(
-            new Error("render failed")
-        )
+        vi.spyOn(grapher, "renderStaticSvg").mockImplementation(() => {
+            throw new Error("render failed")
+        })
 
         await expect(
             grapher.rasterize({
@@ -85,5 +91,57 @@ describe("GrapherState.rasterize", () => {
 
         expect(grapher.staticBounds).toBe(originalBounds)
         expect(StaticChartRasterizer).not.toHaveBeenCalled()
+    })
+
+    it("renders overlapping exports at their own bounds and restores staticBounds when both wait for peer countries", async () => {
+        const grapher = new GrapherState({})
+        const originalBounds = new Bounds(0, 0, 1000, 700)
+        grapher.staticBounds = originalBounds
+        let resolvePeerCountries = (): void => undefined
+        const peerCountriesApplied = new Promise<void>((resolve) => {
+            resolvePeerCountries = resolve
+        })
+        vi.spyOn(grapher, "waitForPeerCountries").mockReturnValue(
+            peerCountriesApplied
+        )
+        const boundsSeenBySvg: Bounds[] = []
+        vi.spyOn(grapher, "renderStaticSvg").mockImplementation(() => {
+            boundsSeenBySvg.push(grapher.staticBounds)
+            return "<svg/>"
+        })
+
+        const squareExport = grapher.rasterize({
+            ...rasterizeOptions,
+            bounds: DEFAULT_GRAPHER_BOUNDS_SQUARE,
+        })
+        const landscapeExport = grapher.rasterize({
+            ...rasterizeOptions,
+            bounds: DEFAULT_GRAPHER_BOUNDS,
+        })
+        resolvePeerCountries()
+        await vi.waitFor(() =>
+            expect(StaticChartRasterizer).toHaveBeenCalledTimes(2)
+        )
+
+        expect(boundsSeenBySvg).toEqual([
+            DEFAULT_GRAPHER_BOUNDS_SQUARE,
+            DEFAULT_GRAPHER_BOUNDS,
+        ])
+        expect(StaticChartRasterizer).toHaveBeenNthCalledWith(
+            1,
+            "<svg/>",
+            DEFAULT_GRAPHER_BOUNDS_SQUARE.width,
+            DEFAULT_GRAPHER_BOUNDS_SQUARE.height
+        )
+        expect(StaticChartRasterizer).toHaveBeenNthCalledWith(
+            2,
+            "<svg/>",
+            DEFAULT_GRAPHER_BOUNDS.width,
+            DEFAULT_GRAPHER_BOUNDS.height
+        )
+        expect(grapher.staticBounds).toBe(originalBounds)
+
+        resolveRenders()
+        await Promise.all([squareExport, landscapeExport])
     })
 })

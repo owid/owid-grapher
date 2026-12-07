@@ -10,10 +10,14 @@ export interface GrapherExport {
     svgBlob: Blob
 }
 
-export type GrapherRasterizeFn = (options: {
+export interface GrapherRasterizeOptions {
     includeDetails: boolean
     bounds?: Bounds
-}) => Promise<GrapherExport>
+}
+
+export type GrapherRasterizeFn = (
+    options: GrapherRasterizeOptions
+) => Promise<GrapherExport>
 
 export class StaticChartRasterizer {
     svg: string

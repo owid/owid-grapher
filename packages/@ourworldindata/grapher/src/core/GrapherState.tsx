@@ -120,6 +120,7 @@ import { match } from "ts-pattern"
 import { AxisConfig, AxisManager } from "../axis/AxisConfig.js"
 import {
     GrapherRasterizeFn,
+    GrapherRasterizeOptions,
     StaticChartRasterizer,
 } from "../captionedChart/StaticChartRasterizer.js"
 import { Chart } from "../chart/Chart.js"
@@ -3153,10 +3154,19 @@ export class GrapherState
     async generateStaticSvg(
         renderToHtmlString: (element: React.ReactElement) => string
     ): Promise<string> {
-        // Wait for peer country application if requested but not yet applied
+        await this.waitForPeerCountries()
+        return this.renderStaticSvg(renderToHtmlString)
+    }
+
+    /** Waits for peer countries that were requested but not yet applied */
+    async waitForPeerCountries(): Promise<void> {
         if (this.shouldApplyPeerCountries)
             await this.applyPeerCountriesIfNeeded()
+    }
 
+    renderStaticSvg(
+        renderToHtmlString: (element: React.ReactElement) => string
+    ): string {
         this.removeInvalidFocusedSeriesNames()
 
         // Temporarily set isExportingToSvgOrPng to true
@@ -3189,7 +3199,20 @@ export class GrapherState
         return new Bounds(0, 0, this.staticBounds.width, height)
     }
 
-    rasterize: GrapherRasterizeFn = async ({ includeDetails, bounds }) => {
+    rasterize: GrapherRasterizeFn = async (options) => {
+        await this.waitForPeerCountries()
+        const { svg, width, height } = this.renderStaticSvgForRaster(options)
+        return new StaticChartRasterizer(svg, width, height).render()
+    }
+
+    private renderStaticSvgForRaster({
+        includeDetails,
+        bounds,
+    }: GrapherRasterizeOptions): {
+        svg: string
+        width: number
+        height: number
+    } {
         const _shouldIncludeDetailsInStaticExport =
             this.shouldIncludeDetailsInStaticExport
         const _staticBounds = this.staticBounds
@@ -3200,12 +3223,9 @@ export class GrapherState
 
         try {
             const { width, height } = this.staticBoundsWithDetails
-
             // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
-            const staticSVG = await this.generateStaticSvg(
-                reactRenderToStringClientOnly
-            )
-            return new StaticChartRasterizer(staticSVG, width, height).render()
+            const svg = this.renderStaticSvg(reactRenderToStringClientOnly)
+            return { svg, width, height }
         } finally {
             runInAction(() => {
                 this.shouldIncludeDetailsInStaticExport =
