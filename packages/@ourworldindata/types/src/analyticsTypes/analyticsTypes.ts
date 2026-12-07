@@ -580,7 +580,7 @@ export type TrackNote =
     | "timeline_pause"
     // Explorer
     | "explorer_customize_chart_mobile"
-    | ExplorerControlTrackNote
+    // (explorer controls also send ExplorerControlTrackNote, see below)
     // Multi-dimensional data page
     | "multi-dim-choice-dropdown"
     | "multi-dim-choice-toggle"
@@ -661,11 +661,11 @@ export type TrackNote =
 
 /**
  * Explorer controls send `<explorer slug>_click_<control title, lowercased>`.
- * Both parts come from content, so this stays a loose pattern. As a result,
- * any value containing `_click_` compiles, including a misspelled fixed note
- * like `chart_click_sourcse`. Explorers are being retired: when they go,
- * remove this, and its line in `TrackNote`, together with
- * `ExplorerControls.tsx`.
+ * Both parts come from content, so they can't be listed in `TrackNote`:
+ * `ExplorerControls.tsx` checks its value against this pattern, then casts it.
+ * Sent as `owid.site_click`, because the controls sit outside the chart's
+ * root element. Explorers are being retired: when they go, remove this, its
+ * pointer in `TrackNote` and the cast.
  */
 export type ExplorerControlTrackNote = `${string}_click_${string}`
 
