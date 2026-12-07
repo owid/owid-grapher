@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 
 /**
  * A stroked SVG path that draws itself in from its start over `durationMs`
@@ -12,7 +12,8 @@ export function DrawnPath({
     durationMs: number
 }): React.ReactElement {
     const ref = useRef<SVGPathElement>(null)
-    useEffect(() => {
+    // Before paint, so the full path never flashes up before it draws in
+    useLayoutEffect(() => {
         const element = ref.current
         if (
             !element ||
