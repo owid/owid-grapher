@@ -38,3 +38,26 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
+
+// Touch screens: the × in the pinned tooltip's corner, which closes it and the
+// hover line (IncomeDistributionTooltip.tsx); a finger-sized target
+.income-distribution-tooltip__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin: -6px -8px -6px 0;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: $gray-70;
+    font-size: 16px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:active {
+        background: $gray-20;
+    }
+}

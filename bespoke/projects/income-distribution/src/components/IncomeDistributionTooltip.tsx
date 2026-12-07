@@ -1,5 +1,7 @@
 import { useMemo } from "react"
 import * as R from "remeda"
+import { faXmark } from "@fortawesome/free-solid-svg-icons"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 import { Bounds } from "@ourworldindata/utils"
 import { GrapherTooltipAnchor } from "@ourworldindata/types"
@@ -23,6 +25,11 @@ export interface IncomeDistributionTooltipProps {
     containerBounds: Bounds
     /** Pinned to the bottom of the viewport on touch devices */
     isPinned: boolean
+    /**
+     * Pinned only: closes the tooltip and the hover line with it, from an ×
+     * in the card's corner (touch screens have no pointer to move away)
+     */
+    onDismiss?: () => void
     /** The income under the cursor, which shares are computed against (the tooltip only shows while no poverty line is set) */
     line: number
     /**
@@ -46,6 +53,7 @@ export function IncomeDistributionTooltip({
     position,
     containerBounds,
     isPinned,
+    onDismiss,
     line,
     entities,
     asList = false,
@@ -79,6 +87,17 @@ export function IncomeDistributionTooltip({
         style: { maxWidth: 280 },
         containerBounds: isPinned ? undefined : containerBounds,
         anchor: isPinned ? GrapherTooltipAnchor.Bottom : undefined,
+        headerAside:
+            isPinned && onDismiss ? (
+                <button
+                    type="button"
+                    className="income-distribution-tooltip__close"
+                    aria-label="Close"
+                    onClick={onDismiss}
+                >
+                    <FontAwesomeIcon icon={faXmark} aria-hidden />
+                </button>
+            ) : undefined,
     }
 
     if (asList) {

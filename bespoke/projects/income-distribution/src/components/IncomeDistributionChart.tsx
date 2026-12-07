@@ -844,6 +844,7 @@ function IncomeDistributionChartContent({
                     position={pointer.position}
                     containerBounds={containerBounds}
                     isPinned={isPinned}
+                    onDismiss={dismissPointer}
                     line={pointer.income}
                     entities={tooltipEntities}
                     asList={!isStacked}
