@@ -14,6 +14,8 @@ import type { CurveLabelLayout } from "../../core/curveLabels.js"
 export const COUNTRY_LABEL_FONT_WEIGHT = 700
 /** Series and labels other than the hovered entity's */
 export const DIMMED_OPACITY = 0.3
+/** A country's area in the compare-countries view (under its full-strength outline) */
+export const COUNTRY_AREA_OPACITY = 0.5
 
 /**
  * The series' areas, each a path carrying its key for the delegated hover
@@ -170,7 +172,7 @@ export const AreaLayer = memo(function AreaLayer({
                                         ? isHighlighted
                                             ? GRAPHER_AREA_OPACITY_HIGHLIGHTED
                                             : GRAPHER_AREA_OPACITY_DEFAULT
-                                        : 0.5
+                                        : COUNTRY_AREA_OPACITY
                                 }
                                 stroke={isStacked ? "none" : s.color}
                                 strokeWidth={

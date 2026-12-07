@@ -81,6 +81,11 @@ export interface IncomeDistributionLegendProps {
     layout?: "inline" | "overlay" | "sheet"
     /** Inline layout only: the share bars stack their label and bar */
     isNarrow?: boolean
+    /**
+     * The squares' and bars' opacity, matching the chart's areas (a
+     * highlighted entry's are at full strength, as its area is)
+     */
+    swatchOpacity?: number
     /** Overlay layout only: below the rows, e.g. a link to edit the entries */
     footer?: React.ReactNode
     /**
@@ -112,6 +117,7 @@ export function IncomeDistributionLegend({
     isNarrow = false,
     footer,
     onRemoveEntry,
+    swatchOpacity = 1,
     hasWorldLine = false,
 }: IncomeDistributionLegendProps): React.ReactElement {
     // World, drawn as a line along the top of the stack, gets a hollow
@@ -187,6 +193,12 @@ export function IncomeDistributionLegend({
             ? highlightedKeys.has(key)
             : key === hoveredEntity
     const hasHoveredEntry = entries.some((entry) => isHighlighted(entry.key))
+    const opacityOf = (entry: LegendEntry): number | undefined =>
+        isOutlined(entry) ||
+        (hasHoveredEntry && isHighlighted(entry.key)) ||
+        swatchOpacity === 1
+            ? undefined
+            : swatchOpacity
 
     // A mouse highlights an entry while over it; a tap (touch screens have
     // no hover) highlights it until it's tapped again or another one is.
@@ -360,6 +372,7 @@ export function IncomeDistributionLegend({
                                                     ? undefined
                                                     : entry.color,
                                             borderColor: entry.color,
+                                            opacity: opacityOf(entry),
                                             // The sheet sizes its bars in CSS,
                                             // as a part of the row's width
                                             ["--bar-fraction" as string]:
@@ -458,6 +471,7 @@ export function IncomeDistributionLegend({
                                     ? undefined
                                     : entry.color,
                                 borderColor: entry.color,
+                                opacity: opacityOf(entry),
                             }}
                         />
                         <span className="income-distribution-legend__label">
@@ -510,6 +524,7 @@ export function IncomeDistributionLegend({
                                         className="income-distribution-legend__bar"
                                         style={{
                                             backgroundColor: entry.color,
+                                            opacity: opacityOf(entry),
                                             width: `${barFraction(entry.key) * 100}%`,
                                         }}
                                     />

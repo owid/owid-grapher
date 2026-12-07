@@ -31,6 +31,7 @@ import type {
     FrameEditCountriesMode,
     FrameLegendMode,
 } from "../core/presentation.js"
+import { GRAPHER_AREA_OPACITY_DEFAULT } from "@ourworldindata/grapher/src/core/GrapherConstants.js"
 import { IncomeDistributionChart } from "./IncomeDistributionChart.js"
 import { useToolbarBesideSubtitle } from "./useToolbarBesideSubtitle.js"
 import { NoteWithDods } from "./WelfareDetails.js"
@@ -150,6 +151,10 @@ export function IncomeDistributionFrame({
     // Compare-countries view: every country under the chart's pointer, all
     // highlighted in the legend as in the chart
     const [countriesAtPointer, setCountriesAtPointer] = useState<string[]>([])
+    // The legend's squares at the strength of Grapher's areas, in both views
+    // (the countries' areas are lighter, but their outlines are at full
+    // strength, so the squares sit between the two)
+    const legendSwatchOpacity = GRAPHER_AREA_OPACITY_DEFAULT
     const legendHighlightedKeys = useMemo(
         () =>
             countriesAtPointer.length > 0
@@ -347,6 +352,7 @@ export function IncomeDistributionFrame({
             hasWorldLine={drawsWorldLine}
             hoveredEntity={hoveredEntity}
             highlightedKeys={legendHighlightedKeys}
+            swatchOpacity={legendSwatchOpacity}
             onHoverEntity={setHoveredEntity}
             sharesBelowLine={sharesBelowLine}
             measure={legendMeasure}
@@ -442,6 +448,7 @@ export function IncomeDistributionFrame({
                                         hasWorldLine={drawsWorldLine}
                                         hoveredEntity={hoveredEntity}
                                         highlightedKeys={legendHighlightedKeys}
+                                        swatchOpacity={legendSwatchOpacity}
                                         onHoverEntity={setHoveredEntity}
                                         sharesBelowLine={sharesBelowLine}
                                         measure={legendMeasure}
@@ -505,6 +512,7 @@ export function IncomeDistributionFrame({
                             entries={legendEntries}
                             hoveredEntity={hoveredEntity}
                             highlightedKeys={legendHighlightedKeys}
+                            swatchOpacity={legendSwatchOpacity}
                             onHoverEntity={setHoveredEntity}
                             sharesBelowLine={sharesBelowLine}
                             measure={legendMeasure}
