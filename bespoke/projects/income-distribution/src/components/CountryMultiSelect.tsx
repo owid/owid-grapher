@@ -114,8 +114,14 @@ export function CountryMultiSelect({
             <Popover
                 className="grapher-dropdown-menu"
                 placement="bottom end"
-                // Wider with the welfare type, so long names keep to one line
-                style={{ minWidth: welfareTypeOf ? 320 : 240 }}
+                // Wider with the welfare type, so long names keep to one line.
+                // Narrow charts (phones): the screen's full width, less
+                // react-aria's 12px margin from its edges
+                style={
+                    isNarrow
+                        ? { width: "calc(100vw - 24px)" }
+                        : { minWidth: welfareTypeOf ? 320 : 240 }
+                }
             >
                 {welfareTypeOf && <style>{popoverCss}</style>}
                 <CountryListBox
