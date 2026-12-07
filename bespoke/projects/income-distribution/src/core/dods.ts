@@ -27,10 +27,11 @@ export const DODS: Record<WelfareType | "nowcast" | "conversion", DodDetails> =
             ],
         },
         conversion: {
-            term: "a single currency",
+            term: "this currency",
             title: "Comparing incomes across countries",
             description: [
-                "To compare incomes across countries, we convert them to a single currency, adjusting for price differences.",
+                "To allow for comparisons between countries, we display all data in the same currency and adjust them for the cost of living in different countries.",
+                "When you choose a different country, selecting the correct country also matters: Even though they both use the Euro, a single Euro can buy a different amount of goods in Spain than it can in Luxembourg.",
             ],
         },
     }

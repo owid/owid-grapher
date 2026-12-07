@@ -148,7 +148,7 @@ export function IncomeUnitPicker({
                         id={introId}
                         className="income-distribution-unit-picker__intro"
                     >
-                        Convert to{" "}
+                        Display values in{" "}
                         <Tippy
                             {...POPOVER_DOD_TIPPY_PROPS}
                             // Over the popover's top, where it covers none of
@@ -164,7 +164,6 @@ export function IncomeUnitPicker({
                                 {DODS.conversion.term}
                             </span>
                         </Tippy>
-                        :
                     </p>
                     <div
                         role="radiogroup"
