@@ -1,12 +1,16 @@
-$switcher-height: 30px;
+// As Grapher's slim tabs (Tabs.scss): 32px tall, options 2px in from the edge
+$switcher-height: 32px;
 $switcher-active-fill: $blue-20;
-$switcher-visual-gap: 1px;
+$switcher-visual-gap: 2px;
 
 .switcher {
     display: flex;
     align-items: center;
+    // Explicit, so it's the same size in a shadow root (content-box by
+    // default) and in a light-DOM popover on the site (border-box)
+    box-sizing: border-box;
     height: $switcher-height;
-    padding: $switcher-visual-gap 2 * $switcher-visual-gap;
+    padding: $switcher-visual-gap;
     box-shadow: inset 0 0 0 1px $gray-20;
     border-radius: 4px;
     background: white;
