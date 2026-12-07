@@ -4,6 +4,7 @@ import {
     AnalyticsGrapherViewsTableName,
     ContentGraphLinkType,
     ImagesTableName,
+    MultiDimDataPagesTableName,
     MultiDimRedirectsTableName,
     MultiDimXChartConfigsTableName,
     PostsGdocsLinksTableName,
@@ -23,25 +24,31 @@ const env = getAdminTestEnv()
 
 const SLUG = "energy-use"
 
-async function createMultiDim(): Promise<number> {
-    const config = {
-        ...multiDimConfig([
-            {
-                dimensions: { metric: "total" },
-                indicators: { y: variableId },
-            },
-            {
-                dimensions: { metric: "per_capita" },
-                indicators: { y: otherVariableId },
-            },
-        ]),
-        topicTags: ["Energy", "Climate Change"],
-    }
+const ENERGY_USE_CONFIG = {
+    ...multiDimConfig([
+        {
+            dimensions: { metric: "total" },
+            indicators: { y: variableId },
+        },
+        {
+            dimensions: { metric: "per_capita" },
+            indicators: { y: otherVariableId },
+        },
+    ]),
+    topicTags: ["Energy", "Climate Change"],
+}
+
+async function pushEnergyUseConfig(): Promise<number> {
     const { id } = await env.request({
         method: "PUT",
         path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
-        body: JSON.stringify({ config }),
+        body: JSON.stringify({ config: ENERGY_USE_CONFIG }),
     })
+    return id
+}
+
+async function createMultiDim(): Promise<number> {
+    const id = await pushEnergyUseConfig()
     await env.request({
         method: "PATCH",
         path: `/multi-dims/${id}`,
@@ -140,6 +147,28 @@ describe("Listing multi-dims", { timeout: 20000 }, () => {
         })
     })
 
+    it("credits who last changed and published it", async () => {
+        const id = await createMultiDim()
+
+        expect(await listedMultiDim(id)).toMatchObject({
+            lastEditedBy: "Admin",
+            publishedBy: "Admin",
+            publishedAt: expect.any(String),
+        })
+    })
+
+    it("doesn't credit pushing an unchanged config", async () => {
+        const id = await createMultiDim()
+        await env
+            .testKnex(MultiDimDataPagesTableName)
+            .where({ id })
+            .update({ lastEditedByUserId: null })
+
+        await pushEnergyUseConfig()
+
+        expect(await listedMultiDim(id)).toMatchObject({ lastEditedBy: null })
+    })
+
     it("flags one presented as a data explorer", async () => {
         const { id } = await env.request({
             method: "PUT",
@@ -229,6 +258,8 @@ describe("Listing multi-dims", { timeout: 20000 }, () => {
         expect(await listedMultiDim(id)).toMatchObject({
             slug: null,
             published: false,
+            publishedAt: null,
+            publishedBy: null,
             tags: [],
             viewsPerDay: 0,
             narrativeChartsCount: 0,

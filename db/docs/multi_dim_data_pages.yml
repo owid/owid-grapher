@@ -20,3 +20,9 @@ fields:
     description: Timestamp when the data page was created
   updatedAt:
     description: Timestamp when the data page was last updated
+  lastEditedByUserId:
+    description: Foreign key to users table. Who last changed the page, either by pushing a changed config from the ETL or by changing its slug or publication status in the admin. NULL for pages not edited since this column was added.
+  publishedAt:
+    description: Timestamp when the page was last published, i.e. last went from unpublished to published. Kept on unpublishing. NULL if not published since this column was added.
+  publishedByUserId:
+    description: Foreign key to users table. Who last published the page.
