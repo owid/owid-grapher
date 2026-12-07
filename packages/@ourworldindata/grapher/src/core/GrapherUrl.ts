@@ -123,7 +123,7 @@ export const grapherObjectToQueryParams = (
         showNoDataArea: grapher.showNoDataArea ? "1" : "0",
         country: grapher.areSelectedEntitiesDifferentThanAuthors
             ? generateSelectedEntityNamesParam(
-                  grapher.selection.selectedEntityNames
+                  grapher.selection.rawSelectedEntityNames
               )
             : undefined,
         focus: grapher.areFocusedSeriesNamesDifferentThanAuthors

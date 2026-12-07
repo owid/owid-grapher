@@ -293,7 +293,8 @@ export class ConfigEditor {
         const { grapherState } = this
 
         const { availableEntityNames } = grapherState
-        const selectedEntityNames = grapherState.selection.selectedEntityNames
+        const selectedEntityNames =
+            grapherState.selection.rawSelectedEntityNames
         return _.difference(selectedEntityNames, availableEntityNames)
     }
 

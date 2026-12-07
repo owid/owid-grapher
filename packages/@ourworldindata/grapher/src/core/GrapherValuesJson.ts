@@ -42,7 +42,7 @@ export function constructGrapherValuesJson(
         grapherState.selection.numSelectedEntities !== 1 ||
         grapherState.selection.selectedEntityNames[0] !== entityName
     ) {
-        originalSelection = grapherState.selection.selectedEntityNames
+        originalSelection = grapherState.selection.rawSelectedEntityNames
         grapherState.selection.setSelectedEntities([entityName])
         selectionWasModified = true
     }

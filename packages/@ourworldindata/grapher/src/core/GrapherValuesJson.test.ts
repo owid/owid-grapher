@@ -205,6 +205,17 @@ describe(constructGrapherValuesJson, () => {
         )
     })
 
+    it("keeps selected names the data lacks when restoring the selection", () => {
+        const grapherState = makeGrapherState({
+            selectedEntityNames: [...selectedEntityNames, "Narnia"],
+        })
+        constructGrapherValuesJson(grapherState, "Benin")
+        expect(grapherState.selection.rawSelectedEntityNames).toEqual([
+            ...selectedEntityNames,
+            "Narnia",
+        ])
+    })
+
     it("includes one y data point per y-column", () => {
         const grapherState = makeGrapherState({
             selectedEntityNames: ["Philippines"],

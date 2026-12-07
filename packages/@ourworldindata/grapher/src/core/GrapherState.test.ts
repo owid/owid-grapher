@@ -3291,3 +3291,141 @@ it("clears the peer params along with the other query params", () => {
     expect(grapher.peerCountryStrategy).toBeUndefined()
     expect(grapher.peerCount).toBeUndefined()
 })
+
+describe("selected entities that aren't in the data", () => {
+    const makeTable = (entityNames: string[]): OwidTable =>
+        SynthesizeGDPTable({ entityNames, timeRange: [2000, 2010] }, 1)
+
+    const makeGrapher = (
+        config: GrapherProgrammaticInterface = {}
+    ): GrapherState =>
+        new GrapherState({
+            table: makeTable(["France", "Spain"]),
+            title: "GDP",
+            chartTypes: [GRAPHER_CHART_TYPES.LineChart],
+            selectedEntityNames: ["France"],
+            dimensions: [
+                { slug: SampleColumnSlugs.GDP, property: DimensionProperty.y },
+            ],
+            ...config,
+        })
+
+    const queryParamsForCountries = (
+        entityNames: string[]
+    ): GrapherQueryParams =>
+        setSelectedEntityNamesParam(Url.fromQueryParams({}), entityNames)
+            .queryParams
+
+    it("draws a single-entity chart as if the unknown name weren't there", () => {
+        const config = { addCountryMode: EntitySelectionMode.SingleEntity }
+        const grapher = makeGrapher(config)
+        grapher.populateFromQueryParams(
+            queryParamsForCountries(["France", "Narnia"])
+        )
+        const franceOnly = makeGrapher(config)
+        franceOnly.populateFromQueryParams(queryParamsForCountries(["France"]))
+
+        expect(grapher.selection.selectedEntityNames).toEqual(["France"])
+        expect(grapher.facetStrategy).toEqual(FacetStrategy.none)
+        expect(grapher.fullTitle).toEqual(franceOnly.fullTitle)
+    })
+
+    it("keeps unknown names in the saved config and the URL", () => {
+        const grapher = makeGrapher()
+        grapher.populateFromQueryParams(
+            queryParamsForCountries(["France", "Narnia"])
+        )
+
+        expect(grapher.toObject().selectedEntityNames).toEqual([
+            "France",
+            "Narnia",
+        ])
+        expect(grapher.changedParams.country).toEqual("FRA~Narnia")
+    })
+
+    it("shows a name again once a table that has it is loaded", () => {
+        const grapher = makeGrapher()
+        grapher.populateFromQueryParams(
+            queryParamsForCountries(["France", "Narnia"])
+        )
+        expect(grapher.selection.selectedEntityNames).toEqual(["France"])
+
+        grapher.inputTable = makeTable(["France", "Narnia"])
+        expect(grapher.selection.selectedEntityNames).toEqual([
+            "France",
+            "Narnia",
+        ])
+    })
+
+    it("carries unknown names from the chart to the map tab", () => {
+        const grapher = makeGrapher({
+            hasMapTab: true,
+            bounds: new Bounds(0, 0, 1200, 800),
+            map: { selectedEntityNames: ["Spain"] },
+        })
+        grapher.populateFromQueryParams(
+            queryParamsForCountries(["France", "Narnia"])
+        )
+
+        grapher.syncEntitySelectionBetweenChartAndMap(
+            GRAPHER_TAB_NAMES.LineChart,
+            GRAPHER_TAB_NAMES.WorldMap
+        )
+        expect(grapher.mapConfig.selection.selectedEntityNames).toEqual([
+            "France",
+            "Narnia",
+        ])
+    })
+
+    it("keeps an all-unknown selection empty across tab switches", () => {
+        const grapher = makeGrapher({
+            chartTypes: [GRAPHER_CHART_TYPES.LineChart],
+            hasMapTab: true,
+        })
+        grapher.populateFromQueryParams(queryParamsForCountries(["Narnia"]))
+        expect(grapher.selection.hasSelection).toBe(false)
+
+        grapher.onTabChange(
+            GRAPHER_TAB_NAMES.LineChart,
+            GRAPHER_TAB_NAMES.Table
+        )
+        grapher.onTabChange(
+            GRAPHER_TAB_NAMES.Table,
+            GRAPHER_TAB_NAMES.LineChart
+        )
+
+        expect(grapher.selection.rawSelectedEntityNames).toEqual(["Narnia"])
+        expect(grapher.selection.hasSelection).toBe(false)
+    })
+
+    it("filters a selection loaded through reset, as config loaders do", () => {
+        const grapher = makeGrapher()
+        grapher.reset()
+        grapher.updateFromObject({
+            title: "GDP",
+            selectedEntityNames: ["France"],
+            dimensions: [
+                { slug: SampleColumnSlugs.GDP, property: DimensionProperty.y },
+            ],
+        })
+        grapher.populateFromQueryParams(
+            queryParamsForCountries(["France", "Narnia"])
+        )
+        grapher.inputTable = makeTable(["France", "Spain"])
+
+        expect(grapher.selection.selectedEntityNames).toEqual(["France"])
+        expect(grapher.selection.rawSelectedEntityNames).toEqual([
+            "France",
+            "Narnia",
+        ])
+    })
+
+    it("offers no selection filter in the data table when every name is unknown", () => {
+        const grapher = makeGrapher()
+        grapher.populateFromQueryParams(queryParamsForCountries(["Narnia"]))
+
+        expect(
+            grapher.dataTableFilterOptions.map((option) => option.value)
+        ).not.toContain("selection")
+    })
+})
