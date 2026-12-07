@@ -101,20 +101,20 @@ export function useWalkthroughPlayback({
             : resolved
     }, [walkthrough, slide, readerState, slideState, stickyReleased, yearData])
 
+    const fixedUnits = walkthrough?.fixedUnits ?? false
     const release = useCallback(
         (field: SlideChartField) => {
-            if (STICKY_FIELDS.has(field))
+            if (!fixedUnits && STICKY_FIELDS.has(field))
                 setStickyReleased((current) => new Set([...current, field]))
             else
                 updateSlideState((current) => ({
                     released: new Set([...current.released, field]),
                 }))
         },
-        [updateSlideState]
+        [fixedUnits, updateSlideState]
     )
     const slideSetters = useMemo(
         (): ChartStateSetters => ({
-            ...setters,
             setView: (view) => {
                 setters.setView(view)
                 release("view")

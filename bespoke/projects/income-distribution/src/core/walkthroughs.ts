@@ -23,13 +23,13 @@ import type {
 import type { ChartState } from "./useIncomeDistributionState.js"
 
 /** $1,000 a month, the poverty line of a rich country such as Sweden, in int-$/day */
-export const RICH_COUNTRY_POVERTY_LINE = 1000 / TIME_INTERVAL_FACTORS.monthly
+const RICH_COUNTRY_POVERTY_LINE = 1000 / TIME_INTERVAL_FACTORS.monthly
 
 /** $300 a month, the line the "how to use" walkthrough draws, in int-$/day */
 const EXAMPLE_POVERTY_LINE = 300 / TIME_INTERVAL_FACTORS.monthly
 
 /** What a slide sets on the chart; whatever it leaves out stays as the reader had it */
-export interface SlideChartState {
+interface SlideChartState {
     view?: View
     /** Country names, in the order their colours are assigned */
     countries?: string[]
@@ -45,19 +45,15 @@ export type SlideChartField = keyof SlideChartState
  * reader's own chart, not only the slide: the fields it sets are released
  * from the slide (see resolveSlideChartState).
  */
-export type SlideControl =
-    | "view"
-    | "measuredIn"
-    | "povertyLine"
-    | "editCountries"
+type SlideControl = "view" | "measuredIn" | "povertyLine" | "editCountries"
 
 /**
  * Text with `**bold**`, `*italic*` and `[[Entity]]` markers (see
  * parseRichText); a function when it quotes figures from the data
  */
-export type SlideText = string | ((data: IncomeDistributionYear) => string)
+type SlideText = string | ((data: IncomeDistributionYear) => string)
 
-export interface SlideAnnotation extends AnnotationPlacement {
+interface SlideAnnotation extends AnnotationPlacement {
     text: SlideText
 }
 
@@ -86,7 +82,7 @@ export interface WalkthroughSlide {
 }
 
 /** What the walkthrough's thumbnail draws: a miniature of the chart */
-export interface WalkthroughThumbnail {
+interface WalkthroughThumbnail {
     view: View
     countries?: string[]
     povertyLine?: number

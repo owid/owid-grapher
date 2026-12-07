@@ -1,3 +1,5 @@
+import * as R from "remeda"
+
 import { argMax } from "./argMax.js"
 
 /** An axis-aligned box in pixel space */
@@ -17,7 +19,7 @@ export interface CurveLabelCandidate {
     points: { x: number; y: number }[]
 }
 
-export interface CurveLabel {
+interface CurveLabel {
     key: string
     /** Horizontal centre of the label */
     x: number
@@ -232,9 +234,10 @@ function peakIndex(points: { y: number }[]): number | undefined {
 }
 
 function clampCentre(x: number, width: number, bounds: LabelBox): number {
-    const min = bounds.left + width / 2
-    const max = bounds.right - width / 2
-    return Math.min(Math.max(x, min), max)
+    return R.clamp(x, {
+        min: bounds.left + width / 2,
+        max: bounds.right - width / 2,
+    })
 }
 
 /**
@@ -265,7 +268,7 @@ function interpolateY(points: { x: number; y: number }[], x: number): number {
     return points[points.length - 1].y
 }
 
-function overlaps(a: LabelBox, b: LabelBox, padding: number): boolean {
+export function overlaps(a: LabelBox, b: LabelBox, padding = 0): boolean {
     return (
         a.left < b.right + padding &&
         b.left < a.right + padding &&

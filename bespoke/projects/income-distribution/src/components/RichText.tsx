@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react"
+import { createContext, Fragment, useContext } from "react"
 import { darkenColorForText } from "@ourworldindata/grapher/src/color/ColorUtils.js"
 
 import { parseRichText } from "../core/richText.js"
@@ -60,7 +60,7 @@ export function RichText({
                 return segment.bold ? (
                     <strong key={i}>{emphasised}</strong>
                 ) : (
-                    <span key={i}>{emphasised}</span>
+                    <Fragment key={i}>{emphasised}</Fragment>
                 )
             })}
         </>

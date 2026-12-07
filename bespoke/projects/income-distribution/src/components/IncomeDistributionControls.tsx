@@ -47,8 +47,7 @@ export interface IncomeDistributionControlsProps {
 
 /**
  * A mountain of stacked bands, echoing the global view's stacked regions,
- * sized like the globe next to it and coloured by the switcher through
- * currentColor
+ * coloured by the switcher through currentColor
  */
 function StackedMountainIcon(): React.ReactElement {
     return (

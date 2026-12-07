@@ -1,5 +1,5 @@
 /** A run of text with the same emphasis */
-export interface RichTextSegment {
+interface RichTextSegment {
     text: string
     bold?: boolean
     italic?: boolean
@@ -17,12 +17,11 @@ export function parseRichText(source: string): RichTextSegment[] {
     const segments: RichTextSegment[] = []
     let bold = false
     let italic = false
-    let entity: string | undefined
     let buffer = ""
 
-    const flush = (): void => {
-        if (buffer === "") return
-        const segment: RichTextSegment = { text: buffer }
+    const pushSegment = (text: string, entity?: string): void => {
+        if (text === "") return
+        const segment: RichTextSegment = { text }
         if (bold) segment.bold = true
         if (italic) segment.italic = true
         if (entity !== undefined) segment.entity = entity
@@ -36,6 +35,10 @@ export function parseRichText(source: string): RichTextSegment[] {
         )
             previous.text += segment.text
         else segments.push(segment)
+    }
+
+    const flush = (): void => {
+        pushSegment(buffer)
         buffer = ""
     }
 
@@ -49,7 +52,7 @@ export function parseRichText(source: string): RichTextSegment[] {
             flush()
             italic = !italic
             i += 1
-        } else if (entity === undefined && source.startsWith("[[", i)) {
+        } else if (source.startsWith("[[", i)) {
             const close = source.indexOf("]]", i + 2)
             if (close === -1) {
                 buffer += source[i]
@@ -58,10 +61,7 @@ export function parseRichText(source: string): RichTextSegment[] {
             }
             flush()
             const [name, words] = source.slice(i + 2, close).split("|", 2)
-            entity = name
-            buffer = words ?? name
-            flush()
-            entity = undefined
+            pushSegment(words ?? name, name)
             i = close + 2
         } else {
             buffer += source[i]

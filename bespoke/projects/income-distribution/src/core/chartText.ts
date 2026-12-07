@@ -27,10 +27,13 @@ export function chartTitle(
 }
 
 export function chartSubtitle(year: number, currency: Currency): string {
-    return currency.code === INTERNATIONAL_DOLLAR.code
-        ? `Data for ${year}, measured in international dollars, which adjusts for differences in the cost of living between countries.`
-        : // The country stays: a currency shared by several countries (the euro) converts differently in each
-          `Data for ${year}, measured in ${currency.name} (${currency.countryName}), adjusted for differences in the cost of living.`
+    if (currency.code === INTERNATIONAL_DOLLAR.code)
+        return `Data for ${year}, measured in international dollars, which adjusts for differences in the cost of living between countries.`
+    // The country stays: a currency shared by several countries (the euro) converts differently in each
+    const currencyWithCountry = currency.countryName
+        ? `${currency.name} (${currency.countryName})`
+        : currency.name
+    return `Data for ${year}, measured in ${currencyWithCountry}, adjusted for differences in the cost of living.`
 }
 
 /**

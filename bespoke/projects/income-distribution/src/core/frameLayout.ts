@@ -12,7 +12,7 @@ export interface FrameLayoutInput {
     hasPovertyLine: boolean
 }
 
-export interface FrameLayout {
+interface FrameLayout {
     /** The legend floating over the plot's top-right corner (wide charts) */
     showOverlayLegend: boolean
     /** The legend below the plot's axis (narrow charts) */
@@ -68,6 +68,6 @@ export function resolveFrameLayout({
             editCountries === "auto" &&
             !showLegendEditCountries,
         showLegendEditCountries,
-        showToolbar: isNarrow && showEditCountries,
+        showToolbar: isNarrow && showEditCountries && editCountries === "auto",
     }
 }

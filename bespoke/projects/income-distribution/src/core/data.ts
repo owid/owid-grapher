@@ -27,7 +27,7 @@ import {
 export const queryClient = new QueryClient()
 
 /** Number of equally-populated bins the ETL splits every country into */
-const NUM_BINS = 1000
+export const NUM_BINS = 1000
 
 const FALLBACK_SOURCE = "World Bank Poverty and Inequality Platform"
 
@@ -38,13 +38,13 @@ export interface IncomeDistributionMetadata {
     source: string
 }
 
-/** Fetches `<metadataUrl>` once; query key ["income-distribution", "metadata"] */
+/** Fetches `<metadataUrl>` once; query key ["income-distribution", "metadata", metadataUrl] */
 export function useIncomeDistributionMetadata(metadataUrl: string): {
     data?: IncomeDistributionMetadata
     status: QueryStatus
 } {
     const result = useQuery({
-        queryKey: ["income-distribution", "metadata"],
+        queryKey: ["income-distribution", "metadata", metadataUrl],
         queryFn: async (): Promise<IncomeDistributionMetadata> => {
             const raw = await fetchJson<unknown>(metadataUrl)
             return parseIncomeDistributionMetadata(raw)
@@ -86,7 +86,7 @@ export function useIncomeDistributionYear(
     status: QueryStatus
 } {
     const result = useQuery({
-        queryKey: ["income-distribution", "year", year],
+        queryKey: ["income-distribution", "year", dataUrl, year],
         queryFn: async (): Promise<IncomeDistributionYear> => {
             const raw = await fetchJson<RawIncomeDistributionYear>(
                 `${dataUrl}/income-distribution.${year}.json`
@@ -145,8 +145,9 @@ function parseCountry(
         throw new Error(`[income-distribution] ${name}: ${problem}`)
     }
 
-    if (!R.isPlainObject(entry)) fail("missing its record")
-    if (!isRegion(entry.region)) fail(`unknown region "${entry.region}"`)
+    if (!R.isPlainObject(entry)) return fail("missing its record")
+    const { region } = entry
+    if (!isRegion(region)) return fail(`unknown region "${region}"`)
     if (!Number.isFinite(entry.totalPopulation) || entry.totalPopulation <= 0)
         fail("population is not a positive number")
     const { welfareType, estimationType } = entry
@@ -168,7 +169,7 @@ function parseCountry(
 
     return {
         name,
-        region: entry.region as Region,
+        region,
         population: entry.totalPopulation,
         welfareType,
         estimationType,
@@ -223,7 +224,9 @@ export function parseCurrencyConversions(
     const currencies = raw
         .filter(
             (row) =>
+                R.isPlainObject(row) &&
                 !!row.currency_code &&
+                !!row.country_code &&
                 Number.isFinite(row.conversion_factor) &&
                 row.conversion_factor > 0
         )

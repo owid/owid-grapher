@@ -67,10 +67,6 @@
 }
 
 .income-distribution-legend__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 8px;
     margin-bottom: 8px;
     font-size: 13px;
     color: $gray-100;
@@ -223,13 +219,20 @@
 }
 
 // Rows share the grid's columns; padding rather than row-gap so hovering
-// doesn't flicker in the gaps
+// doesn't flicker in the gaps. Fallback for browsers without subgrid
+// (Chrome < 117, see docs/browser-support.md): __mark has a fixed width in
+// the overlay, so columns still line up.
 .income-distribution-legend--overlay .income-distribution-legend__entry {
     display: grid;
     grid-column: 1 / -1;
-    grid-template-columns: subgrid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 6px;
     align-items: start;
     padding: 2px 0;
+
+    @supports (grid-template-columns: subgrid) {
+        grid-template-columns: subgrid;
+    }
 }
 
 // Between World, at the top, and the regions it's broken down into, with
@@ -282,13 +285,10 @@
     color: $light-text;
 }
 
-.income-distribution-legend--overlay .income-distribution-legend__label {
-    line-height: 1.25;
-}
-
 // The labels set the box's width, so long region names would make it wide;
 // cap them instead
 .income-distribution-legend--overlay .income-distribution-legend__label {
+    line-height: 1.25;
     max-width: 260px;
 }
 
@@ -330,6 +330,14 @@
     overflow-y: auto;
     // The names take what they need, up to half the row; the bars the rest
     grid-template-columns: minmax(0, 1fr) fit-content(50%);
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__entry {
+    grid-template-columns: minmax(0, 1fr) 50%;
+
+    @supports (grid-template-columns: subgrid) {
+        grid-template-columns: subgrid;
+    }
 }
 
 .income-distribution-legend--sheet .income-distribution-legend__mark {

@@ -6,13 +6,13 @@ import type { ChartSeries } from "./chartModel.js"
 import type { ChartAnnotation } from "./presentation.js"
 
 /** An offset in px */
-export interface ChartOffset {
+interface ChartOffset {
     dx: number
     dy: number
 }
 
 /** A point on the chart an annotation points at */
-export interface ChartAnnotationTarget {
+interface ChartAnnotationTarget {
     /** Int-$/day */
     income: number
     /**
@@ -45,7 +45,7 @@ export interface AnnotationPlacement {
     }
 }
 
-export interface ChartPoint {
+interface ChartPoint {
     x: number
     y: number
 }
@@ -66,7 +66,7 @@ export function valueAtIncome(
 }
 
 /** The parts of the chart model a target is found on */
-export interface AnnotationModel {
+interface AnnotationModel {
     grid: { incomes: number[] }
     series: Pick<ChartSeries, "key" | "y0" | "y1">[]
 }
@@ -99,11 +99,14 @@ export function annotationTargetPoint(
             : model.series.find((s) => s.key === curve)
     if (!series) return { x, y: plotBottom }
     const top = valueAtIncome(series.y1, model.grid.incomes, income)
-    const bottom = valueAtIncome(series.y0, model.grid.incomes, income)
+    const bottom =
+        curve === "total"
+            ? 0
+            : valueAtIncome(series.y0, model.grid.incomes, income)
     return { x, y: yScale(bottom + fraction * (top - bottom)) }
 }
 
-export interface PlacedAnnotation {
+interface PlacedAnnotation {
     key: string
     content: ReactNode
     /** Of the text block, absolutely positioned in the chart's container */

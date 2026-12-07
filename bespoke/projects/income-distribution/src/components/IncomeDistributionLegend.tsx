@@ -221,9 +221,7 @@ export function IncomeDistributionLegend({
 
     // Without the bars, World leads, followed by the regions it's broken
     // down into (with the bars, the rows are ranked by value instead)
-    const hasLeadingWorld =
-        (shares === undefined || povertyLine === null) &&
-        entries.some(isOutlined)
+    const hasLeadingWorld = shares === undefined && entries.some(isOutlined)
     const isLead = (entry: LegendEntry): boolean =>
         hasLeadingWorld && isOutlined(entry)
     // Rows keep their DOM order and move with CSS `order` (see rankOf)
@@ -279,7 +277,7 @@ export function IncomeDistributionLegend({
 
     if (layout === "overlay" || layout === "sheet") {
         const isSheet = layout === "sheet"
-        const showShares = shares !== undefined && povertyLine !== null
+        const showShares = shares !== undefined
         return (
             <div
                 className={cx(

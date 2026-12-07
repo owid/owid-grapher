@@ -128,22 +128,24 @@ function findLabelSpot(
     if (candidates.length === 0) return undefined
 
     // The largest size that fits anywhere
-    const bestClearance = Math.sqrt(
-        Math.max(...candidates.map((c) => c.distSq))
-    )
+    let bestCandidate = candidates[0]
+    for (const candidate of candidates) {
+        if (candidate.distSq > bestCandidate.distSq) bestCandidate = candidate
+    }
+    const bestClearance = Math.sqrt(bestCandidate.distSq)
     const fontSize = fontSizes.find(
         (size) => size <= bestClearance * 2 * COMFORT_MARGIN
     )
     if (fontSize === undefined) return undefined
 
     // Of the spots that fit it, the one nearest the band's centre of area
-    const minDistSq = (fontSize / (2 * COMFORT_MARGIN)) ** 2
     const centreX = areaX / areaSum
     const centreY = areaY / areaSum
-    let nearest = candidates[0]
+    let nearest = bestCandidate
     let nearestDist = Infinity
     for (const candidate of candidates) {
-        if (candidate.distSq < minDistSq) continue
+        if (Math.sqrt(candidate.distSq) * 2 * COMFORT_MARGIN < fontSize)
+            continue
         const dx = (candidate.x - centreX) * xScale
         const dy = candidate.y - centreY
         const dist = dx * dx + dy * dy

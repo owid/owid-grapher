@@ -58,7 +58,10 @@ export function ConfigureDrawer({
                                             aria-label="Close"
                                             onPress={close}
                                         >
-                                            <FontAwesomeIcon icon={faXmark} />
+                                            <FontAwesomeIcon
+                                                icon={faXmark}
+                                                aria-hidden
+                                            />
                                         </Button>
                                     </div>
                                     {children}

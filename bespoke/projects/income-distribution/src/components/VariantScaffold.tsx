@@ -80,30 +80,35 @@ export function hidesControls(config: IncomeDistributionConfig): boolean {
     return config.hideControls || !!config.title || !!config.subtitle
 }
 
+type VariantControlsProps =
+    | {
+          layout: "card"
+          controlsProps: IncomeDistributionControlsProps
+      }
+    | {
+          layout: "drawer"
+          container: HTMLElement | null
+          controlsProps: IncomeDistributionControlsProps
+      }
+
 /**
  * The controls as a card above the chart, or, on narrow charts, behind a
  * "Configure" button (in the chart's frame) that opens them in a sheet
  * mounted at `container` (inside the shadow root, so the styles reach it)
  */
-export function VariantControls({
-    layout,
-    container,
-    controlsProps,
-}: {
-    layout: "card" | "drawer"
-    container: HTMLElement | null
-    controlsProps: IncomeDistributionControlsProps
-}): React.ReactElement {
-    if (layout === "drawer")
+export function VariantControls(
+    props: VariantControlsProps
+): React.ReactElement {
+    if (props.layout === "drawer")
         return (
-            <ConfigureDrawer container={container}>
+            <ConfigureDrawer container={props.container}>
                 <IncomeDistributionControls
-                    {...controlsProps}
+                    {...props.controlsProps}
                     layout="drawer"
                 />
             </ConfigureDrawer>
         )
-    return <IncomeDistributionControls {...controlsProps} />
+    return <IncomeDistributionControls {...props.controlsProps} />
 }
 
 /**

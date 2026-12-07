@@ -110,7 +110,7 @@ export function estimateLogDensity(
     return density.map((value) => value * scale)
 }
 
-export interface DensitySeries {
+interface DensitySeries {
     /** Entity name: a country, or a region for aggregated series */
     key: string
     region: Region
@@ -167,7 +167,7 @@ export function aggregateByRegion(series: DensitySeries[]): DensitySeries[] {
     })
 }
 
-export interface StackedSeries extends DensitySeries {
+interface StackedSeries extends DensitySeries {
     /** Lower and upper edge at each grid point, in people per log2 unit (density × population), first input series at the bottom */
     y0: number[]
     y1: number[]
@@ -194,6 +194,16 @@ export function shareBelowLine(
     return R.sortedIndex(distribution.avgs, line) / distribution.avgs.length
 }
 
+function membersOfEntity(
+    year: IncomeDistributionYear,
+    entity: string
+): CountryDistribution[] {
+    const country = year.byName.get(entity)
+    if (country) return [country]
+    if (entity === WORLD_ENTITY_NAME) return year.countries
+    return year.countries.filter((c) => c.region === entity)
+}
+
 /**
  * Population-weighted share below the line for each requested entity, which
  * may be a country name, a region name or WORLD_ENTITY_NAME. Unknown
@@ -206,16 +216,7 @@ export function shareBelowLineForEntities(
 ): Map<string, number> {
     const result = new Map<string, number>()
     for (const entity of entities) {
-        const country = year.byName.get(entity)
-        if (country) {
-            result.set(entity, shareBelowLine(country, line))
-            continue
-        }
-
-        const members =
-            entity === WORLD_ENTITY_NAME
-                ? year.countries
-                : year.countries.filter((c) => c.region === entity)
+        const members = membersOfEntity(year, entity)
         const population = R.sumBy(members, (c) => c.population)
         if (population <= 0) continue
         const below = R.sumBy(
@@ -240,12 +241,7 @@ export function peopleBelowLineForEntities(
 ): Map<string, number> {
     const result = new Map<string, number>()
     for (const entity of entities) {
-        const country = year.byName.get(entity)
-        const members = country
-            ? [country]
-            : entity === WORLD_ENTITY_NAME
-              ? year.countries
-              : year.countries.filter((c) => c.region === entity)
+        const members = membersOfEntity(year, entity)
         if (members.length === 0) continue
         result.set(
             entity,

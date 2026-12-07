@@ -77,6 +77,12 @@
 }
 
 .income-distribution--narrow {
+    // The × floats in the corner, so the control below the text can take the
+    // header's full width, where its labels have room on small screens
+    .income-distribution-tutorial-slide-header {
+        position: relative;
+    }
+
     // The text gets a fixed height, so the chart and the buttons sit where
     // the whole of both fits on a phone screen; a slide with more text than
     // that runs on over the top of the plot, on a translucent background
@@ -84,6 +90,8 @@
         // Each page only as tall as its text, so the background stops there
         align-items: start;
         height: 200px;
+        max-width: none;
+        padding-right: 48px;
     }
 
     .income-distribution-tutorial-slide-header__page {
@@ -93,21 +101,12 @@
         background: rgba($white, 0.85);
     }
 
-    // The × floats in the corner, so the control below the text can take the
-    // header's full width, where its labels have room on small screens
-    .income-distribution-tutorial-slide-header {
-        position: relative;
-    }
-
-    .income-distribution-tutorial-slide-header__pages {
-        max-width: none;
-        padding-right: 48px;
-    }
-
     .income-distribution-tutorial-slide-header__close {
         position: absolute;
         top: 0;
         right: 0;
+        width: 32px;
+        height: 32px;
     }
 
     .income-distribution-tutorial-slide-header__controls {
@@ -159,11 +158,6 @@
     .income-distribution-tutorial-slide-header__second-line {
         font-size: 15px;
         line-height: 20px;
-    }
-
-    .income-distribution-tutorial-slide-header__close {
-        width: 32px;
-        height: 32px;
     }
 }
 

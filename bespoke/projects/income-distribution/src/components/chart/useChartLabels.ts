@@ -85,7 +85,7 @@ export function useChartLabels({
     countryLabelFontSize: number
 } {
     const incomes = model.grid.incomes
-    const isStacked = model.regionBands.length > 0
+    const { isStacked } = model
     const {
         left: plotLeft,
         right: plotRight,
@@ -94,9 +94,8 @@ export function useChartLabels({
     } = plot
 
     const regionLabels = useMemo(() => {
-        if (model.regionBands.length === 0 || !showSeriesLabels || ghostSeries)
-            return []
-        const bands: RegionBandPixels[] = model.regionBands.map((band) => ({
+        if (!isStacked || !showSeriesLabels || ghostSeries) return []
+        const bands: RegionBandPixels[] = model.series.map((band) => ({
             region: band.region,
             points: incomes.map((income, i) => ({
                 x: xScale(income),
@@ -117,7 +116,8 @@ export function useChartLabels({
                 }).width / 16,
         })
     }, [
-        model.regionBands,
+        isStacked,
+        model.series,
         incomes,
         xScale,
         yScale,

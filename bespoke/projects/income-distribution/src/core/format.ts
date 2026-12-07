@@ -1,4 +1,4 @@
-import { roundSigFig } from "@ourworldindata/utils"
+import { formatInlineList, roundSigFig } from "@ourworldindata/utils"
 
 import { formatEntityNameForSentence } from "../../../../helpers/entityNames.js"
 import type { TimeInterval } from "./types.js"
@@ -41,7 +41,5 @@ export function formatPeople(count: number): string {
 /** "A", "A and B", "A, B, and C" (Oxford comma from three on), with names as they read mid-sentence ("the United States") */
 export function formatCountryList(countries: string[]): string {
     const names = countries.map((name) => formatEntityNameForSentence(name))
-    if (names.length <= 1) return names.join("")
-    const comma = names.length > 2 ? "," : ""
-    return `${names.slice(0, -1).join(", ")}${comma} and ${names[names.length - 1]}`
+    return formatInlineList(names, { oxfordComma: true })
 }

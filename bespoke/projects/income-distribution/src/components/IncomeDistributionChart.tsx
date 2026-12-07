@@ -171,7 +171,7 @@ function IncomeDistributionChartContent({
     const tickFontSize = isNarrow ? 11 : 12
 
     const incomes = model.grid.incomes
-    const isStacked = model.regionBands.length > 0
+    const { isStacked } = model
 
     const xScale = useMemo(
         () => makeXScale(incomes, [plotLeft, plotRight]),
@@ -329,6 +329,11 @@ function IncomeDistributionChartContent({
         onDragStart: hidePointer,
     })
 
+    const incomeXs = useMemo(
+        () => incomes.map((income) => xScale(income)),
+        [incomes, xScale]
+    )
+
     // The top of what's drawn, for the poverty line's label to cover as
     // little of as it can: the stack's top, or the highest country's curve
     const curveTopAt = useMemo(() => {
@@ -338,10 +343,10 @@ function IncomeDistributionChartContent({
                   Math.max(0, ...model.series.map((s) => s.y1[i]))
               )
         return makeCurveTopAt(
-            incomes.map((income) => xScale(income)),
+            incomeXs,
             tops.map((y) => yScale(y))
         )
-    }, [isStacked, model.series, incomes, xScale, yScale])
+    }, [isStacked, model.series, incomes, incomeXs, yScale])
 
     const { regionLabels, countryLabels, countryLabelFontSize } =
         useChartLabels({
@@ -380,23 +385,28 @@ function IncomeDistributionChartContent({
     const countriesAtPointer = useMemo((): string[] => {
         if (isStacked || !pointer) return []
         const { x, y } = pointer.position
-        const xs = incomes.map((income) => xScale(income))
-        const i = xs.findIndex((px) => px >= x)
-        if (i <= 0 || y > plotBottom) return []
-        const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+        const i = incomeXs.findIndex((px) => px >= x)
+        if (i < 0 || y > plotBottom) return []
         return model.series
             .filter((s) => {
-                const top = yScale(s.y1[i - 1] + t * (s.y1[i] - s.y1[i - 1]))
-                return y >= top
+                const yVal =
+                    i === 0
+                        ? s.y1[0]
+                        : s.y1[i - 1] +
+                          ((x - incomeXs[i - 1]) /
+                              (incomeXs[i] - incomeXs[i - 1])) *
+                              (s.y1[i] - s.y1[i - 1])
+                return y >= yScale(yVal)
             })
             .map((s) => s.key)
-    }, [isStacked, pointer, incomes, xScale, yScale, plotBottom, model.series])
+    }, [isStacked, pointer, incomeXs, yScale, plotBottom, model.series])
 
     const countriesAtPointerId = countriesAtPointer.join("\n")
     useEffect(() => {
         onCountriesAtPointerChange?.(
             countriesAtPointerId ? countriesAtPointerId.split("\n") : []
         )
+        return () => onCountriesAtPointerChange?.([])
     }, [countriesAtPointerId, onCountriesAtPointerChange])
 
     // A region (hovered in the legend or on the plot) is the target
@@ -425,32 +435,45 @@ function IncomeDistributionChartContent({
         return keys.size > 0 ? keys : undefined
     }, [model.series, hoveredEntity, isWorldTarget, countriesAtPointerId])
 
-    // The plot only: below it, over the axis, there's no hover line or
-    // tooltip
+    // The plot only: outside it (over the axis or margins) there's no hover
+    // line or tooltip
     const plotPointerFromEvent = useCallback(
         (event: { clientX: number; clientY: number }): PointerState | null => {
             const state = pointerStateFromEvent(event)
-            return state && state.position.y <= plotBottom ? state : null
+            if (!state) return null
+            const { x, y } = state.position
+            return x >= plotLeft &&
+                x <= plotRight &&
+                y >= plotTop &&
+                y <= plotBottom
+                ? state
+                : null
         },
-        [pointerStateFromEvent, plotBottom]
+        [pointerStateFromEvent, plotLeft, plotRight, plotTop, plotBottom]
     )
     // Touch: a finger put down on the plot drags the hover line along with
     // it (the SVG lets horizontal drags through, see touch-action in
-    // IncomeDistributionChart.scss), staying on the plot if it strays below
+    // IncomeDistributionChart.scss), staying on the plot if it strays outside
     const scrubbingPointerIdRef = useRef<number | null>(null)
     const scrubPointerFromEvent = useCallback(
         (event: { clientX: number; clientY: number }): PointerState | null => {
             const state = pointerStateFromEvent(event)
             if (!state) return null
+            const x = Math.min(Math.max(state.position.x, plotLeft), plotRight)
+            const y = Math.min(Math.max(state.position.y, plotTop), plotBottom)
             return {
-                ...state,
-                position: {
-                    ...state.position,
-                    y: Math.min(state.position.y, plotBottom),
-                },
+                income: xScale.invert(x),
+                position: { x, y },
             }
         },
-        [pointerStateFromEvent, plotBottom]
+        [
+            pointerStateFromEvent,
+            plotLeft,
+            plotRight,
+            plotTop,
+            plotBottom,
+            xScale,
+        ]
     )
     const handlePointerMove = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
@@ -775,9 +798,15 @@ function IncomeDistributionChartContent({
                 {countryLabels && (
                     <g
                         className="income-distribution-chart__country-labels"
-                        onPointerOver={handleAreaPointerOver}
-                        onPointerLeave={handleAreaPointerLeave}
-                        onPointerDown={handleAreaPointerDown}
+                        onPointerOver={
+                            isInteractive ? handleAreaPointerOver : undefined
+                        }
+                        onPointerLeave={
+                            isInteractive ? handleAreaPointerLeave : undefined
+                        }
+                        onPointerDown={
+                            isInteractive ? handleAreaPointerDown : undefined
+                        }
                     >
                         <CountryLabelLayer
                             labels={countryLabels.labels}

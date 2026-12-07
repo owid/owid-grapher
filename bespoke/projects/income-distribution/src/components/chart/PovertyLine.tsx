@@ -59,7 +59,7 @@ export function internationalPovertyLineAmount(
     return `${perDay} or ${converted} per ${timeIntervalNoun(timeInterval)}`
 }
 
-export interface PovertyLineHandlers {
+interface PovertyLineHandlers {
     onPointerDown: (event: React.PointerEvent<SVGGElement>) => void
     onPointerMove: (event: React.PointerEvent<SVGGElement>) => void
     onPointerUp: (event: React.PointerEvent<SVGGElement>) => void
@@ -121,6 +121,7 @@ export function usePovertyLineInteraction({
     )
     const onPointerDown = useCallback(
         (event: React.PointerEvent<SVGGElement>) => {
+            if (event.pointerType === "mouse" && event.button !== 0) return
             // Grabbing the line moves it; it mustn't also start the plot's
             // pointer tracking (touch scrubbing)
             event.stopPropagation()
@@ -145,19 +146,29 @@ export function usePovertyLineInteraction({
             if (!isDraggingRef.current) return
             isDraggingRef.current = false
             setDragStartLine(null)
-            event.currentTarget.releasePointerCapture(event.pointerId)
+            if (event.currentTarget.hasPointerCapture(event.pointerId))
+                event.currentTarget.releasePointerCapture(event.pointerId)
         },
         []
+    )
+    const clearPovertyLine = useMemo(
+        () =>
+            onClearPovertyLine &&
+            ((): void => {
+                setClearHintAt(null)
+                onClearPovertyLine()
+            }),
+        [onClearPovertyLine]
     )
     const onKeyDown = useCallback(
         (event: React.KeyboardEvent<SVGGElement>) => {
             if (povertyLine === null) return
             if (
                 (event.key === "Delete" || event.key === "Backspace") &&
-                onClearPovertyLine
+                clearPovertyLine
             ) {
                 event.preventDefault()
-                onClearPovertyLine()
+                clearPovertyLine()
                 return
             }
             const step = event.shiftKey ? KEYBOARD_STEP_LARGE : KEYBOARD_STEP
@@ -171,16 +182,7 @@ export function usePovertyLineInteraction({
             event.preventDefault()
             onSetPovertyLine(clampIncome(next))
         },
-        [povertyLine, onSetPovertyLine, onClearPovertyLine, clampIncome]
-    )
-    const clearPovertyLine = useMemo(
-        () =>
-            onClearPovertyLine &&
-            ((): void => {
-                setClearHintAt(null)
-                onClearPovertyLine()
-            }),
-        [onClearPovertyLine]
+        [povertyLine, onSetPovertyLine, clearPovertyLine, clampIncome]
     )
 
     return {

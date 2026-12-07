@@ -142,7 +142,6 @@ function CaptionedTutorialVariant(
                         >
                             <VariantControls
                                 layout="card"
-                                container={node}
                                 controlsProps={controlsProps}
                             />
                         </div>

@@ -1,5 +1,6 @@
 import { OwidDistinctColors } from "@ourworldindata/grapher/src/color/CustomSchemes.js"
 
+import { USER_LOCATION_CONFIG_OPTION } from "../../../../hooks/useResolveUserLocation.js"
 import type { Currency, Region, TimeInterval } from "./types.js"
 
 /** The World Bank's international poverty line, in international-$ per day (2021 prices) */
@@ -26,7 +27,7 @@ export const FIRST_NOWCAST_YEAR = Number(DEFAULT_YEAR)
  * The countries the compare-countries view starts with. "userLocation" is
  * the sentinel the user's own country gets substituted for.
  */
-export const USER_LOCATION_SENTINEL = "userLocation"
+export const USER_LOCATION_SENTINEL = USER_LOCATION_CONFIG_OPTION
 export const DEFAULT_COUNTRIES = [
     "China",
     "United States",

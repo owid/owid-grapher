@@ -2,7 +2,7 @@ import type { WelfareType } from "./types.js"
 import { WELFARE_TYPE_DETAILS } from "./welfareType.js"
 
 /** A term the note explains on demand: how it reads in a sentence, and its card */
-export interface DodDetails {
+interface DodDetails {
     term: string
     title: string
     description: string[]

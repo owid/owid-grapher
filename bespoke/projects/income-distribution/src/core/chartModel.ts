@@ -15,12 +15,7 @@ import {
     type DensityGrid,
 } from "./density.js"
 import { tailFades, type TailFades } from "./tails.js"
-import {
-    REGIONS,
-    type IncomeDistributionYear,
-    type Region,
-    type View,
-} from "./types.js"
+import { type IncomeDistributionYear, type Region, type View } from "./types.js"
 
 /** One drawable area of the chart */
 export interface ChartSeries {
@@ -35,20 +30,12 @@ export interface ChartSeries {
     fades?: TailFades
 }
 
-/** A region's band of the global stack, for the labels drawn inside it */
-export interface RegionBand {
-    region: Region
-    color: string
-    y0: number[]
-    y1: number[]
-}
-
 export interface IncomeDistributionChartModel {
     grid: DensityGrid
     /** Bottom-most first; drawn in order */
     series: ChartSeries[]
-    /** Global view: one band per region (labels go here). Countries view: empty. */
-    regionBands: RegionBand[]
+    /** True for the global view (regions stacked on top of each other), false for countries side by side */
+    isStacked: boolean
     /** Largest y1 across `series` */
     yMax: number
     /** Legend entries in display order: regions (global) or the selected countries (countries view) */
@@ -67,15 +54,15 @@ export function buildChartModel(args: {
     view: View
     selectedCountries: string[]
 }): IncomeDistributionChartModel {
-    const { series, regionBands, legend } =
-        args.view === "global"
-            ? buildGlobal(args.year)
-            : buildCountries(args.year, args.selectedCountries)
+    const isStacked = args.view === "global"
+    const { series, legend } = isStacked
+        ? buildGlobal(args.year)
+        : buildCountries(args.year, args.selectedCountries)
 
     return {
         grid: DENSITY_GRID,
         series,
-        regionBands,
+        isStacked,
         yMax: series.reduce(
             (max, s) => s.y1.reduce((m, y) => Math.max(m, y), max),
             0
@@ -84,10 +71,7 @@ export function buildChartModel(args: {
     }
 }
 
-type ChartModelParts = Pick<
-    IncomeDistributionChartModel,
-    "series" | "regionBands" | "legend"
->
+type ChartModelParts = Pick<IncomeDistributionChartModel, "series" | "legend">
 
 function buildGlobal(year: IncomeDistributionYear): ChartModelParts {
     const countrySeries = computeCountrySeries(year)
@@ -101,19 +85,12 @@ function buildGlobal(year: IncomeDistributionYear): ChartModelParts {
         y1: s.y1,
     }))
 
-    const regionBands = series.map((s): RegionBand => ({
-        region: s.region,
-        color: s.color,
-        y0: s.y0,
-        y1: s.y1,
-    }))
+    // `series` is bottom-to-top (reverse REGIONS order), so reversing gives REGIONS order
+    const legend = series
+        .toReversed()
+        .map((s) => ({ key: s.key, color: s.color }))
 
-    const presentRegions = new Set(countrySeries.map((s) => s.region))
-    const legend = REGIONS.filter((region) => presentRegions.has(region)).map(
-        (region) => ({ key: region, color: REGION_COLORS[region] })
-    )
-
-    return { series, regionBands, legend }
+    return { series, legend }
 }
 
 function buildCountries(
@@ -147,7 +124,7 @@ function buildCountries(
     })
 
     const legend = series.map((s) => ({ key: s.key, color: s.color }))
-    return { series, regionBands: [], legend }
+    return { series, legend }
 }
 
 /** COUNTRY_COLOR_ROTATION by position in the selection (duplicates ignored), plus WORLD_COLOR for WORLD_ENTITY_NAME */

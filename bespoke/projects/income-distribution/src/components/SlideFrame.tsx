@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import * as R from "remeda"
 
 import {
@@ -67,8 +67,22 @@ export function SlideFrame({
     onNext: () => void
     onClose: () => void
 }): React.ReactElement {
-    // Shared by the chart, its legend and the names in the slide's text
-    const [hoveredEntity, setHoveredEntity] = useState<string | null>(null)
+    // Shared by the chart, its legend and the names in the slide's text;
+    // scoped to the current slide so advancing never leaves an old hover stuck
+    const currentSlideKey = `${walkthrough.id}:${slideNumber}`
+    const [hoverState, setHoverState] = useState<{
+        slideKey: string
+        entity: string | null
+    }>({ slideKey: currentSlideKey, entity: null })
+    const hoveredEntity =
+        hoverState.slideKey === currentSlideKey ? hoverState.entity : null
+    const setHoveredEntity = useCallback(
+        (entity: string | null) =>
+            setHoverState({ slideKey: currentSlideKey, entity }),
+        [currentSlideKey]
+    )
+
+    const welfareTypeOf = useMemo(() => welfareTypeLookup(yearData), [yearData])
 
     // Names in the text take the colour of their curve or band
     const entityColors = useMemo(
@@ -120,7 +134,7 @@ export function SlideFrame({
                         availableCountries={yearData.selectableNames}
                         selectedCountries={chartState.selectedCountries}
                         onChange={setters.setSelectedCountries}
-                        welfareTypeOf={welfareTypeLookup(yearData)}
+                        welfareTypeOf={welfareTypeOf}
                         isNarrow
                     />
                 </div>
@@ -137,7 +151,7 @@ export function SlideFrame({
                     availableCountries={yearData.selectableNames}
                     selectedCountries={chartState.selectedCountries}
                     onChange={setters.setSelectedCountries}
-                    welfareTypeOf={welfareTypeLookup(yearData)}
+                    welfareTypeOf={welfareTypeOf}
                     isNarrow
                 />
             )
@@ -145,19 +159,37 @@ export function SlideFrame({
     }
     const control = controlFor(slide)
 
-    // Every slide's header, so the header keeps the height of the tallest
-    const headerPages = WALKTHROUGHS.flatMap((someWalkthrough) =>
-        someWalkthrough.slides.map((someSlide, i): SlideHeaderPage => ({
-            key: `${someWalkthrough.id}:${i + 1}`,
-            walkthroughTitle: someWalkthrough.title,
-            text: resolveSlideText(someSlide.text, yearData),
-            secondLine: someSlide.secondLine
-                ? resolveSlideText(someSlide.secondLine, yearData)
-                : undefined,
-            aside: isNarrow ? narrowAside(someSlide, yearData) : undefined,
-            controls: isNarrow ? controlFor(someSlide) : undefined,
-        }))
+    // Wide charts stack every slide's header so the header keeps the height of
+    // the tallest. Narrow charts fix the header's height in CSS (Walkthrough.scss),
+    // so only the current slide is rendered (avoiding hidden interactive controls)
+    const wideHeaderPages = useMemo(
+        () =>
+            WALKTHROUGHS.flatMap((someWalkthrough) =>
+                someWalkthrough.slides.map((someSlide, i): SlideHeaderPage => ({
+                    key: `${someWalkthrough.id}:${i + 1}`,
+                    walkthroughTitle: someWalkthrough.title,
+                    text: resolveSlideText(someSlide.text, yearData),
+                    secondLine: someSlide.secondLine
+                        ? resolveSlideText(someSlide.secondLine, yearData)
+                        : undefined,
+                }))
+            ),
+        [yearData]
     )
+    const headerPages: SlideHeaderPage[] = isNarrow
+        ? [
+              {
+                  key: currentSlideKey,
+                  walkthroughTitle: walkthrough.title,
+                  text: resolveSlideText(slide.text, yearData),
+                  secondLine: slide.secondLine
+                      ? resolveSlideText(slide.secondLine, yearData)
+                      : undefined,
+                  aside: narrowAside(slide, yearData),
+                  controls: control,
+              },
+          ]
+        : wideHeaderPages
 
     const navProps = {
         slide: slideNumber,

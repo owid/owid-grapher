@@ -147,15 +147,25 @@ export function WalkthroughPills({
         if (!active) return
         // Only as far as it takes to show all of it. The row only, not the
         // page
-        const start = active.offsetLeft - row.offsetLeft
-        const end = start + active.offsetWidth
+        const rowRect = row.getBoundingClientRect()
+        const activeRect = active.getBoundingClientRect()
+        const start = activeRect.left - rowRect.left + row.scrollLeft
+        const end = start + activeRect.width
         const left =
             start < row.scrollLeft
                 ? start
                 : end > row.scrollLeft + row.clientWidth
                   ? end - row.clientWidth
                   : null
-        if (left !== null) row.scrollTo({ left, behavior: "smooth" })
+        if (left !== null) {
+            const reducedMotion =
+                typeof window.matchMedia === "function" &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            row.scrollTo({
+                left,
+                behavior: reducedMotion ? "auto" : "smooth",
+            })
+        }
     }, [activeId])
 
     return (
@@ -232,7 +242,7 @@ const WalkthroughThumbnail = memo(function WalkthroughThumbnail({
             const peak = argMax(model.series[model.series.length - 1].y1)
             if (peak !== undefined) markerX = x(incomes[peak])
         }
-        return { paths, markerX, isStacked: model.regionBands.length > 0 }
+        return { paths, markerX, isStacked: model.isStacked }
     }, [yearData, thumbnail])
 
     return (

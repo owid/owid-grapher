@@ -15,7 +15,7 @@ export const COUNTRY_LABEL_FONT_WEIGHT = 700
 /** Series and labels other than the hovered entity's */
 export const DIMMED_OPACITY = 0.3
 /** A country's area in the compare-countries view (under its full-strength outline) */
-export const COUNTRY_AREA_OPACITY = 0.5
+const COUNTRY_AREA_OPACITY = 0.5
 
 /** A country area's outline along the bottom, thinner than along its curve */
 const COUNTRY_BOTTOM_WIDTH = 0.75
@@ -81,32 +81,37 @@ export const AreaLayer = memo(function AreaLayer({
     // end (see tails.ts), quickly at first (fadeStops)
     const [x0, x1] = xScale.range()
     const fadeMasks = new Map(
-        series.flatMap((s, i) => {
-            const { left, right } = s.fades ?? {}
-            if (!left && !right) return []
-            const stops: { x: number; opacity: number }[] = [
-                { x: x0, opacity: left ? FADE_END_OPACITY : 1 },
-                // A stop at full opacity on the fade's start too, so the
-                // step down happens right there, not across the curve
-                ...(left
-                    ? [
-                          ...fadeStops(
-                              xScale(left.to),
-                              xScale(left.from)
-                          ).reverse(),
-                          { x: xScale(left.to), opacity: 1 },
-                      ]
-                    : []),
-                ...(right
-                    ? [
-                          { x: xScale(right.to), opacity: 1 },
-                          ...fadeStops(xScale(right.to), xScale(right.from)),
-                      ]
-                    : []),
-                { x: x1, opacity: right ? FADE_END_OPACITY : 1 },
-            ]
-            return [[i, { id: `${maskIdBase}-${i}`, stops }]]
-        })
+        x1 <= x0
+            ? []
+            : series.flatMap((s, i) => {
+                  const { left, right } = s.fades ?? {}
+                  if (!left && !right) return []
+                  const stops: { x: number; opacity: number }[] = [
+                      { x: x0, opacity: left ? FADE_END_OPACITY : 1 },
+                      // A stop at full opacity on the fade's start too, so the
+                      // step down happens right there, not across the curve
+                      ...(left
+                          ? [
+                                ...fadeStops(
+                                    xScale(left.to),
+                                    xScale(left.from)
+                                ).reverse(),
+                                { x: xScale(left.to), opacity: 1 },
+                            ]
+                          : []),
+                      ...(right
+                          ? [
+                                { x: xScale(right.to), opacity: 1 },
+                                ...fadeStops(
+                                    xScale(right.to),
+                                    xScale(right.from)
+                                ),
+                            ]
+                          : []),
+                      { x: x1, opacity: right ? FADE_END_OPACITY : 1 },
+                  ]
+                  return [[i, { id: `${maskIdBase}-${i}`, stops }]]
+              })
     )
     return (
         <>

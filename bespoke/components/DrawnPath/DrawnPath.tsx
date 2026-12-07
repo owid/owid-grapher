@@ -17,11 +17,14 @@ export function DrawnPath({
         const element = ref.current
         if (
             !element ||
+            durationMs <= 0 ||
             typeof element.animate !== "function" ||
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            (typeof window.matchMedia === "function" &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches)
         )
             return
         const length = element.getTotalLength()
+        if (length === 0) return
         element.style.strokeDasharray = `${length}`
         const animation = element.animate(
             [{ strokeDashoffset: length }, { strokeDashoffset: 0 }],

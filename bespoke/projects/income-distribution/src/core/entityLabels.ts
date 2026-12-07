@@ -1,6 +1,6 @@
 import { REGIONS } from "./types.js"
 
-const NBSP = " "
+const NBSP = "\u00a0"
 
 const REGION_SET: ReadonlySet<string> = new Set(REGIONS)
 

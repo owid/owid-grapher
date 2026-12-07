@@ -1,6 +1,7 @@
+import * as R from "remeda"
 import { Bounds } from "@ourworldindata/utils"
 
-import type { LabelBox } from "./curveLabels.js"
+import { overlaps, type LabelBox } from "./curveLabels.js"
 
 /** The poverty line's label metrics, in px (see PovertyLine in components/chart/PovertyLine.tsx) */
 export const POVERTY_LINE_LABEL = {
@@ -11,7 +12,7 @@ export const POVERTY_LINE_LABEL = {
     lineHeight: 14,
 } as const
 
-export interface PovertyLineLabelLayout {
+interface PovertyLineLabelLayout {
     /** Whether the label sits right of the ball (else left of it) */
     fitsRight: boolean
     /** Where the text is anchored: its start when right of the ball, its end when left */
@@ -80,17 +81,13 @@ export function layoutPovertyLineLabel({
     const top = ballY - clearSize / 2
     const bottom = ballY + clearSize / 2 + extraLines * lineHeight
     const rightStart = x + ballRadius + gap
-    const rightEnd = rightStart + textWidth + clearSpace
+    // The × sits beside the first line (`title`), so extra lines only widen
+    // the label if they extend past `titleWidth + clearSpace`
+    const rightEnd = rightStart + Math.max(textWidth, titleWidth + clearSpace)
     const leftEnd = x - ballRadius
     const leftStart = leftEnd - gap - clearSpace - textWidth
-    const isClear = (start: number, end: number): boolean =>
-        !obstacles.some(
-            (box) =>
-                box.left < end &&
-                box.right > start &&
-                box.top < bottom &&
-                box.bottom > top
-        )
+    const isClear = (left: number, right: number): boolean =>
+        !obstacles.some((box) => overlaps(box, { left, right, top, bottom }))
     const roomRight = rightEnd <= width && isClear(rightStart, rightEnd)
     const roomLeft = leftStart >= 0 && isClear(leftStart, leftEnd)
     const fitsRight =
@@ -146,8 +143,8 @@ export function makeCurveTopAt(
     ys: readonly number[]
 ): (x: number) => number {
     return (x) => {
-        const i = xs.findIndex((px) => px >= x)
-        if (i < 0) return Infinity
+        const i = R.sortedIndex(xs, x)
+        if (i >= xs.length) return Infinity
         if (i === 0) return xs[0] === x ? ys[0] : Infinity
         const t = (x - xs[i - 1]) / (xs[i] - xs[i - 1])
         return ys[i - 1] + t * (ys[i] - ys[i - 1])

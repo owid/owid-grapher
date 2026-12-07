@@ -28,11 +28,8 @@ describe(buildChartModel, () => {
         expect(model.series[1].y0).toEqual(model.series[0].y1)
     })
 
-    it("labels each region's band", () => {
-        const model = globalModel()
-        expect(model.regionBands.map((b) => [b.region, b.y0, b.y1])).toEqual(
-            model.series.map((s) => [s.region, s.y0, s.y1])
-        )
+    it("marks the global view as stacked", () => {
+        expect(globalModel().isStacked).toBe(true)
     })
 
     it("lists the regions present in the legend in REGIONS order", () => {
@@ -72,12 +69,12 @@ describe(buildChartModel, () => {
             )
         })
 
-        it("lists the selection alphabetically, coloured in selection order, without region bands", () => {
+        it("lists the selection alphabetically, coloured in selection order, unstacked", () => {
             expect(model.legend).toEqual([
                 { key: "Middleland", color: COUNTRY_COLOR_ROTATION[1] },
                 { key: "Richland", color: COUNTRY_COLOR_ROTATION[0] },
             ])
-            expect(model.regionBands).toEqual([])
+            expect(model.isStacked).toBe(false)
         })
 
         it("has a yMax of 0 with nothing selected", () => {

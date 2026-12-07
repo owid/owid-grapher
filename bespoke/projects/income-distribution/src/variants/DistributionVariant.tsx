@@ -48,11 +48,7 @@ function CaptionedDistributionVariant(
             })}
         >
             {!hidesControls(config) && !isNarrow && (
-                <VariantControls
-                    layout="card"
-                    container={node}
-                    controlsProps={controlsProps}
-                />
+                <VariantControls layout="card" controlsProps={controlsProps} />
             )}
             <ReaderFrame
                 {...props}

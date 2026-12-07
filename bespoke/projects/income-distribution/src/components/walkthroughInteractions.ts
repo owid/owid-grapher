@@ -19,7 +19,7 @@ const NUDGE_AFTER_MS = 3000
  * Scrolls so the element is fully on screen, if it isn't: the least that
  * does it, or to its top when it's taller than the viewport
  */
-export function scrollIntoViewIfCutOff(element: HTMLElement): void {
+function scrollIntoViewIfCutOff(element: HTMLElement): void {
     const { top, bottom, height } = element.getBoundingClientRect()
     const viewportHeight = window.innerHeight
     if (top >= 0 && bottom <= viewportHeight) return
@@ -44,7 +44,7 @@ function isOwnedByControl(event: KeyboardEvent): boolean {
 }
 
 /** ← and → change slides while a walkthrough is open, Escape closes it */
-export function useWalkthroughKeyboard({
+function useWalkthroughKeyboard({
     isOpen,
     onPrevious,
     onNext,
@@ -86,7 +86,7 @@ export function useWalkthroughKeyboard({
  * Whether the reader has gone NUDGE_AFTER_MS without touching the chart
  * (pointer, key or touch inside `node`) since the slide came up
  */
-export function useIdleNudge({
+function useIdleNudge({
     isEnabled,
     node,
     resetKey,
@@ -110,15 +110,16 @@ export function useIdleNudge({
         const events = ["pointerdown", "keydown", "touchstart"] as const
         for (const event of events) node.addEventListener(event, restart)
         return () => {
+            setIdleOn(null)
             window.clearTimeout(timer)
             for (const event of events) node.removeEventListener(event, restart)
         }
     }, [isEnabled, node, resetKey])
-    return idleOn === resetKey
+    return isEnabled && idleOn === resetKey
 }
 
 /** A horizontal swipe over the chart changes slides; dragging the poverty line doesn't */
-export function useSwipe({
+function useSwipe({
     isEnabled,
     onPrevious,
     onNext,

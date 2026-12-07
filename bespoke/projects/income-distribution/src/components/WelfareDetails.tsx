@@ -9,9 +9,7 @@ import { DODS, type DodId, type NoteSegment } from "../core/dods.js"
 const { content: _content, render: _render, ...dodTippyProps } = DOD_TIPPY_PROPS
 
 /** OWID's details-on-demand tooltips, with this project's theme (WelfareDetails.scss) */
-export const WELFARE_DOD_TIPPY_PROPS: Partial<
-    React.ComponentProps<typeof Tippy>
-> = {
+const WELFARE_DOD_TIPPY_PROPS: Partial<React.ComponentProps<typeof Tippy>> = {
     ...dodTippyProps,
     theme: "light income-distribution-dod",
     maxWidth: 320,

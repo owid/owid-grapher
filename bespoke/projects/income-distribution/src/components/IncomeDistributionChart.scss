@@ -50,8 +50,6 @@
 // once focused (see chart/PovertyLine.tsx)
 .income-distribution-chart__poverty-line {
     cursor: ew-resize;
-    // Dragging the line on touch screens mustn't scroll the page
-    touch-action: none;
     outline: none;
 }
 
@@ -67,7 +65,6 @@
 
 .income-distribution-chart__poverty-line--fixed {
     cursor: default;
-    touch-action: auto;
 }
 
 .income-distribution-chart__poverty-line:focus-visible

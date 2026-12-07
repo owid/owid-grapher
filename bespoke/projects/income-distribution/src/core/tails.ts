@@ -7,11 +7,13 @@
  * precision there, the chart fades such a tail out.
  */
 
+import { NUM_BINS } from "./data.js"
+
 /**
  * A dip only counts below this share of the curve's peak, so a low point in
  * the body of the distribution (between two modes, or a wiggle) isn't one
  */
-export const ALMOST_ZERO_SHARE = 0.005
+const ALMOST_ZERO_SHARE = 0.005
 
 /**
  * The least a fade runs past its dip, in log terms, when the country's
@@ -20,7 +22,7 @@ export const ALMOST_ZERO_SHARE = 0.005
 const MIN_FADE_LOG_WIDTH = 0.3
 
 /** Where a fade runs, in int-$/day: fully faded at `from`, fully drawn at `to` */
-export interface TailFade {
+interface TailFade {
     from: number
     to: number
 }
@@ -30,20 +32,8 @@ export interface TailFades {
     right?: TailFade
 }
 
-/**
- * The bin just inside the `p` quantile (0–1) of equally populated, ascending
- * bin means: the last bin of the poorest `p` (`side: "lower"`), or the first
- * bin of the richest `1 - p` (`side: "upper"`), so a run of odd values at
- * either end is caught at the boundary
- */
-function quantile(avgs: number[], p: number, side: "lower" | "upper"): number {
-    const boundary = Math.round(p * avgs.length)
-    const index = side === "lower" ? boundary - 1 : boundary
-    return avgs[Math.min(avgs.length - 1, Math.max(0, index))]
-}
-
 /** A country's density curve: its heights at the grid's incomes (ascending) */
-export interface DensityCurve {
+interface DensityCurve {
     incomes: number[]
     y: number[]
 }
@@ -62,8 +52,9 @@ export const MAX_TAIL_POPULATION_SHARE = 0.02
  * income.
  */
 export function tailFades(avgs: number[], curve: DensityCurve): TailFades {
-    if (avgs.length < 1000) return {}
-    const dips = tailDips(curve, quantile(avgs, 0.5, "upper"))
+    if (avgs.length < NUM_BINS) return {}
+    const median = avgs[Math.min(avgs.length - 1, Math.round(avgs.length / 2))]
+    const dips = tailDips(curve, median)
     const fades: TailFades = {}
     if (dips.left !== undefined) {
         const dip = dips.left

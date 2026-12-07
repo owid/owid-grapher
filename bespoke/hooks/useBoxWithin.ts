@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useState } from "react"
 
 /** An axis-aligned box in px, relative to a container's top-left corner */
 export interface Box {
@@ -17,21 +17,26 @@ function isSameBox(a: Box, b: Box): boolean {
     )
 }
 
+interface MeasuredBox {
+    container: HTMLElement
+    element: HTMLElement
+    box: Box
+}
+
 /**
  * Where `element` sits within `container` (both laid out), kept up to date as
- * either resizes; undefined while either is missing. The box object is kept
- * while nothing moves, so it can be a memo dependency, e.g. of a label layout
- * that keeps clear of it.
+ * `container`, `element`, or `element`'s parent resizes; undefined while either
+ * is missing. The box object is kept while nothing moves, so it can be a memo
+ * dependency, e.g. of a label layout that keeps clear of it.
  */
 export function useBoxWithin(
     container: HTMLElement | null,
     element: HTMLElement | null
 ): Box | undefined {
-    const [box, setBox] = useState<Box | undefined>(undefined)
+    const [measured, setMeasured] = useState<MeasuredBox | undefined>(undefined)
 
-    useEffect(() => {
-        if (!container || !element || typeof ResizeObserver === "undefined")
-            return
+    useLayoutEffect(() => {
+        if (!container || !element) return
         const update = (): void => {
             const outer = container.getBoundingClientRect()
             const inner = element.getBoundingClientRect()
@@ -41,14 +46,30 @@ export function useBoxWithin(
                 top: inner.top - outer.top,
                 bottom: inner.bottom - outer.top,
             }
-            setBox((prev) => (prev && isSameBox(prev, next) ? prev : next))
+            setMeasured((prev) =>
+                prev &&
+                prev.container === container &&
+                prev.element === element &&
+                isSameBox(prev.box, next)
+                    ? prev
+                    : { container, element, box: next }
+            )
         }
-        // Also reports both elements' sizes once when they're observed
+        update()
+        if (typeof ResizeObserver === "undefined") return
         const observer = new ResizeObserver(update)
         observer.observe(container)
         observer.observe(element)
+        // Also observe `element`'s parent when it sits in a wrapper inside
+        // `container`, so a sibling mounting/unmounting above it re-measures
+        if (element.parentElement && element.parentElement !== container)
+            observer.observe(element.parentElement)
         return () => observer.disconnect()
     }, [container, element])
 
-    return container && element ? box : undefined
+    return measured &&
+        measured.container === container &&
+        measured.element === element
+        ? measured.box
+        : undefined
 }
