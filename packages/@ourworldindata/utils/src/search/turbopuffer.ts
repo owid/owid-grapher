@@ -23,8 +23,8 @@ import {
  */
 
 /**
- * Every index is kept in each region, so readers query the nearer copy. A
- * region holds its own namespaces; the indexer writes every region.
+ * Every index is kept in each configured region, so readers query the nearer
+ * copy. A region holds its own namespaces; the indexer writes every one.
  */
 export const TURBOPUFFER_REGIONS = [
     "aws-eu-central-1",
@@ -39,25 +39,44 @@ export const isTurbopufferRegion = (
     (TURBOPUFFER_REGIONS as readonly string[]).includes(value)
 
 /**
- * Regions whose namespaces hold the current versions. Load the US with
- * `yarn indexToTurbopuffer --regions aws-us-east-1` and add it here before
- * launch.
+ * The regions to write and read, from a comma-separated list
+ * (TURBOPUFFER_REGIONS), in order of preference. Unset or empty is
+ * Frankfurt alone, so a region is served only once it's listed, after
+ * `yarn indexToTurbopuffer --regions <region>` has loaded it.
  */
-const LOADED_REGIONS: readonly TurbopufferRegion[] = ["aws-eu-central-1"]
+export function parseTurbopufferRegions(
+    value: string | undefined
+): TurbopufferRegion[] {
+    const names = (value ?? "")
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean)
+    if (names.length === 0) return [DEFAULT_TURBOPUFFER_REGION]
+    const unknown = names.filter((name) => !isTurbopufferRegion(name))
+    if (unknown.length > 0)
+        throw new Error(
+            `Unknown turbopuffer region ${unknown.join(", ")}; valid regions: ${TURBOPUFFER_REGIONS.join(", ")}`
+        )
+    return [...new Set(names as TurbopufferRegion[])]
+}
 
 /**
- * The region nearer a reader on this continent (Cloudflare's
- * `request.cf.continent`): the Americas query N. Virginia, everyone else
- * Frankfurt, as long as that region is loaded
+ * The configured regions in the order a reader on this continent
+ * (Cloudflare's `request.cf.continent`) should try them: N. Virginia first
+ * for the Americas, Frankfurt first for everyone else, then the others as
+ * fallbacks
  */
-export const turbopufferRegionForContinent = (
-    continent: string | undefined
-): TurbopufferRegion => {
+export function turbopufferRegionsForContinent(
+    continent: string | undefined,
+    regions: readonly TurbopufferRegion[]
+): TurbopufferRegion[] {
     const nearer: TurbopufferRegion =
         continent === "NA" || continent === "SA"
             ? "aws-us-east-1"
             : DEFAULT_TURBOPUFFER_REGION
-    return LOADED_REGIONS.includes(nearer) ? nearer : DEFAULT_TURBOPUFFER_REGION
+    return regions.includes(nearer)
+        ? [nearer, ...regions.filter((region) => region !== nearer)]
+        : [...regions]
 }
 
 /** What a query needs to know about one namespace's rows */
@@ -572,12 +591,38 @@ export interface TurbopufferResult {
     billing: QueryBilling
 }
 
-/** One query or multi-query against a namespace, over plain `fetch` */
-async function postQuery<TResponse>(
+/**
+ * How long a query waits for a region before trying the next one. In-region
+ * searches take 100–250 ms on turbopuffer's side, so this only cuts off a
+ * region that's down or stuck; the last region gets no limit.
+ */
+export const TURBOPUFFER_REGION_TIMEOUT_MS = 2000
+
+/**
+ * Failures another region could answer: no response, a timeout, a missing
+ * namespace (a region not loaded yet), rate limiting and server errors. A
+ * rejected query (400) or key (401, 403) would fail there too.
+ */
+const isRegionFailure = (status: number): boolean =>
+    status === 404 || status === 408 || status === 429 || status >= 500
+
+class TurbopufferQueryError extends Error {
+    constructor(
+        readonly region: TurbopufferRegion,
+        readonly status: number,
+        body: string
+    ) {
+        super(`turbopuffer query failed in ${region}: ${status} ${body}`)
+    }
+}
+
+/** One query or multi-query against a namespace in one region, over plain `fetch` */
+async function postQueryInRegion<TResponse>(
     apiKey: string,
     namespace: string,
     body: NamespaceQueryParams | NamespaceMultiQueryParams,
-    region: TurbopufferRegion
+    region: TurbopufferRegion,
+    signal: AbortSignal | undefined
 ): Promise<TResponse> {
     const response = await fetch(
         `https://${region}.turbopuffer.com/v2/namespaces/${encodeURIComponent(namespace)}/query`,
@@ -588,13 +633,54 @@ async function postQuery<TResponse>(
                 "Content-Type": "application/json",
             },
             body: JSON.stringify(body),
+            signal,
         }
     )
     if (!response.ok)
-        throw new Error(
-            `turbopuffer query failed: ${response.status} ${await response.text()}`
+        throw new TurbopufferQueryError(
+            region,
+            response.status,
+            await response.text()
         )
     return (await response.json()) as TResponse
+}
+
+/**
+ * One query or multi-query against a namespace, in the first of the regions
+ * that answers. turbopuffer doesn't replicate between regions, so each holds
+ * its own copy of the namespace (the indexer writes every region), and a
+ * region that fails or times out is skipped for the next one.
+ */
+async function postQuery<TResponse>(
+    apiKey: string,
+    namespace: string,
+    body: NamespaceQueryParams | NamespaceMultiQueryParams,
+    regions: readonly TurbopufferRegion[]
+): Promise<TResponse> {
+    if (regions.length === 0) throw new Error("No turbopuffer region to query")
+    for (const [i, region] of regions.entries()) {
+        const isLast = i === regions.length - 1
+        try {
+            return await postQueryInRegion<TResponse>(
+                apiKey,
+                namespace,
+                body,
+                region,
+                isLast
+                    ? undefined
+                    : AbortSignal.timeout(TURBOPUFFER_REGION_TIMEOUT_MS)
+            )
+        } catch (error) {
+            const retryable =
+                !(error instanceof TurbopufferQueryError) ||
+                isRegionFailure(error.status)
+            if (isLast || !retryable) throw error
+            console.warn(
+                `turbopuffer: ${region} failed, trying ${regions[i + 1]}: ${error instanceof Error ? error.message : String(error)}`
+            )
+        }
+    }
+    throw new Error("unreachable")
 }
 
 /**
@@ -605,7 +691,8 @@ export async function queryTurbopuffer(
     apiKey: string,
     index: TurbopufferIndex,
     params: TurbopufferQuery,
-    region: TurbopufferRegion
+    /** In order of preference (see postQuery) */
+    regions: readonly TurbopufferRegion[]
 ): Promise<TurbopufferResult> {
     const reranked = !!params.rerank && params.query.trim() !== ""
     const body = reranked
@@ -613,7 +700,7 @@ export async function queryTurbopuffer(
         : buildTextQuery(index, params)
     const json = await postQuery<
         NamespaceQueryResponse | NamespaceMultiQueryResponse
-    >(apiKey, index.namespace, body, region)
+    >(apiKey, index.namespace, body, regions)
     const rows = ("results" in json ? json.results[0]?.rows : json.rows) ?? []
     return {
         rows: reranked
@@ -643,7 +730,8 @@ export async function countTurbopuffer(
     apiKey: string,
     index: TurbopufferIndex,
     filters: Filter[],
-    region: TurbopufferRegion,
+    /** In order of preference (see postQuery) */
+    regions: readonly TurbopufferRegion[],
     { distinct }: { distinct: boolean }
 ): Promise<number> {
     const json = await postQuery<NamespaceQueryResponse>(
@@ -657,7 +745,7 @@ export async function countTurbopuffer(
                 top_k: MAX_COUNTED_GROUPS,
             }),
         },
-        region
+        regions
     )
     return distinct
         ? (json.aggregation_groups?.length ?? 0)

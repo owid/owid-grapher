@@ -10,6 +10,7 @@ import * as db from "../../db/db.js"
 import {
     TURBOPUFFER_INDEXING,
     TURBOPUFFER_NAMESPACE_PREFIX,
+    TURBOPUFFER_REGIONS as CONFIGURED_TURBOPUFFER_REGIONS,
 } from "../../settings/serverSettings.js"
 import { getChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
@@ -20,7 +21,8 @@ import {
     makeIsBoostedRecord,
 } from "../algolia/utils/shared.js"
 import {
-    isTurbopufferRegion,
+    DEFAULT_TURBOPUFFER_REGION,
+    parseTurbopufferRegions,
     prefixedIndex,
     TURBOPUFFER_INDEXES,
     TURBOPUFFER_REGIONS,
@@ -101,7 +103,8 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
 const USAGE = `Usage: yarn indexToTurbopuffer --index <charts|pages> [options]
 
 Builds an index's records, the same ones the Algolia index gets, and writes
-them to its turbopuffer namespace in every region (${TURBOPUFFER_REGIONS.join(", ")}).
+them to its turbopuffer namespace in every configured region. turbopuffer
+doesn't replicate between regions, so each one gets the same writes.
 
 Options:
   --index <name>     charts (charts, explorer views, multi-dim views and
@@ -110,7 +113,8 @@ Options:
   --dry-run          Build the rows, print stats and write them to tmp/ without uploading
   --from-file <path> Upload rows from an earlier dry run instead of reading the database
   --batches <n>      Upload only the first n batches and skip deleting stale rows
-  --regions <list>   Comma-separated regions to write (default: all)
+  --regions <list>   Comma-separated regions to write, of ${TURBOPUFFER_REGIONS.join(", ")}
+                     (default: TURBOPUFFER_REGIONS, else ${DEFAULT_TURBOPUFFER_REGION})
   --namespace <name> Write to another namespace (the index's own takes
                      TURBOPUFFER_INDEXING=true)
   --delete           Delete the namespace in each region instead of writing it
@@ -218,7 +222,7 @@ const indexToTurbopuffer = async (): Promise<void> => {
             "dry-run": { type: "boolean", default: false },
             "from-file": { type: "string" },
             batches: { type: "string" },
-            regions: { type: "string", default: TURBOPUFFER_REGIONS.join(",") },
+            regions: { type: "string" },
             namespace: { type: "string" },
             delete: { type: "boolean", default: false },
             help: { type: "boolean", default: false },
@@ -234,11 +238,9 @@ const indexToTurbopuffer = async (): Promise<void> => {
     const namespace =
         values.namespace ??
         prefixedIndex(source.index, TURBOPUFFER_NAMESPACE_PREFIX).namespace
-    const regions = values.regions.split(",")
-    if (!regions.every(isTurbopufferRegion))
-        throw new Error(
-            `Unknown region in "${values.regions}"; valid regions: ${TURBOPUFFER_REGIONS.join(", ")}`
-        )
+    const regions = parseTurbopufferRegions(
+        values.regions ?? CONFIGURED_TURBOPUFFER_REGIONS
+    )
 
     // Every reader shares the one set of namespaces, so a run against a local
     // or staging database would replace what production serves
