@@ -1,0 +1,241 @@
+.living-planet-index-search {
+    position: absolute;
+    z-index: 3;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 419px;
+    max-width: calc(100% - 32px);
+    background: $white;
+    border-radius: 4px;
+    box-shadow: 0 4px 25px rgba(0, 0, 0, 0.08);
+
+    .living-planet-index-search__field {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 32px 8px 34px;
+        border-bottom: 1px solid $gray-10;
+    }
+
+    &.living-planet-index-search--open .living-planet-index-search__field {
+        border-bottom-color: #bed2e7;
+    }
+
+    .living-planet-index-search__search-icon {
+        position: absolute;
+        left: 14px;
+        top: 14px;
+        font-size: 12px;
+        color: $gray-70;
+    }
+
+    .living-planet-index-search__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px 4px 6px;
+        border: 0;
+        border-radius: 4px;
+        background: $blue-20;
+        color: $blue-90;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 16px;
+        letter-spacing: 0.13px;
+        max-width: 180px;
+        cursor: pointer;
+
+        &:hover {
+            background: #cbd8e8;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $blue-50;
+            outline-offset: 1px;
+        }
+    }
+
+    .living-planet-index-search__chip-name {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .living-planet-index-search__chip-flag {
+        flex: none;
+        width: 14px;
+        height: 10.5px;
+    }
+
+    .living-planet-index-search__chip-label {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .living-planet-index-search__chip-icon {
+        flex: none;
+        font-size: 9px;
+        color: $blue-50;
+    }
+
+    .living-planet-index-search__input {
+        flex: 1 1 64px;
+        min-width: 0;
+        height: 36px;
+        margin: -6px 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.13px;
+        color: $gray-90;
+
+        &::placeholder {
+            color: $gray-70;
+        }
+
+        &::-webkit-search-cancel-button {
+            display: none;
+            appearance: none;
+        }
+    }
+
+    .living-planet-index-search__clear {
+        position: absolute;
+        right: 12px;
+        top: 13px;
+        width: 14px;
+        height: 14px;
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: 12px;
+        line-height: 14px;
+        color: $gray-70;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid $blue-50;
+            outline-offset: 1px;
+        }
+    }
+
+    .living-planet-index-search__suggestions {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        padding: 4px 0;
+        list-style: none;
+    }
+
+    .living-planet-index-search__suggestion {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 32px;
+        padding: 0 16px;
+        cursor: pointer;
+
+        &[aria-selected="true"] {
+            background: $gray-5;
+        }
+    }
+
+    .living-planet-index-search__suggestion-label {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0.13px;
+        color: $gray-80;
+
+        strong {
+            font-weight: 700;
+        }
+    }
+
+    .living-planet-index-search__suggestion-kind {
+        flex: none;
+        margin-left: 12px;
+        font-size: 11px;
+        letter-spacing: 0.22px;
+        color: $gray-60;
+    }
+
+    .living-planet-index-search__groups {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 8px 4px;
+    }
+
+    .living-planet-index-search__group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        padding: 4px 6px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 16px;
+        letter-spacing: 0.13px;
+        color: $gray-70;
+        cursor: pointer;
+
+        &:hover {
+            background: $gray-10;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $blue-50;
+            outline-offset: 1px;
+        }
+
+        &:disabled {
+            color: $gray-50;
+            background: none;
+            cursor: default;
+        }
+    }
+
+    .living-planet-index-search__group--chosen,
+    .living-planet-index-search__group--chosen:hover {
+        padding-right: 8px;
+        background: $blue-20;
+        color: $blue-90;
+    }
+
+    .living-planet-index-search__group-icon {
+        display: inline-flex;
+        justify-content: center;
+        min-width: 12px;
+        font-size: 11px;
+        color: inherit;
+
+        .svg-inline--fa {
+            width: 12px;
+        }
+    }
+
+    .living-planet-index-search__group-clear {
+        width: 8px;
+        margin-left: 2px;
+        font-size: 9px;
+        color: $blue-50;
+    }
+}

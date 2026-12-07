@@ -1,35 +1,41 @@
 import classNames from "clsx"
-import { useCallback, useMemo, useState } from "react"
+import {
+    useCallback,
+    useEffect,
+    useEffectEvent,
+    useMemo,
+    useRef,
+    useState,
+} from "react"
 import type { Quadtree } from "d3-quadtree"
 
 import { getRelativeMouse, type Point } from "@ourworldindata/utils"
 
 import { WorldMap } from "../../../../components/WorldMap/WorldMap.js"
 import {
-    IDENTITY_ZOOM_TRANSFORM,
-    fitWorldMap,
-    worldMapViewToZoomTransform,
-    zoomTransformToWorldMapView,
-    type WorldMapView,
+    findCountryFeature,
+    type WorldMapLayout,
     type WorldMapZoomTransform,
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import {
     WorldMapResetButton,
     WorldMapZoomButtons,
 } from "../../../../components/WorldMap/WorldMapZoomControls.js"
-import { useWorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
+import type { WorldMapZoom } from "../../../../components/WorldMap/useWorldMapZoom.js"
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 
-import { MAX_MAP_ZOOM } from "../core/constants.js"
+import type { Place } from "../core/filterHelpers.js"
 import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
+import { findPlaceGeoBounds } from "../core/placeZoomHelpers.js"
 import { DotLayer } from "./DotLayer.js"
 import {
     buildDotQuadtree,
     dropCoveredDots,
     findDotAtPointer,
+    orderDotsByShown,
     placeDots,
     type DotRank,
-    type PlacedDot,
+    type DrawnDot,
 } from "./dotLayerHelpers.js"
 import { PopulationTooltip } from "./PopulationTooltip.js"
 
@@ -44,49 +50,57 @@ type DotTooltipState =
 export function LivingPlanetMap({
     width,
     height,
+    fittedLayout,
+    zoom,
+    zoomTransform,
     populations,
     species,
-    initialView,
-    onViewChange,
+    place,
+    isShownByPopulationIndex,
+    shownDotScale,
+    isInitialState,
+    onReset,
 }: {
     width: number
     height: number
+    fittedLayout: WorldMapLayout
+    zoom: WorldMapZoom
+    zoomTransform: WorldMapZoomTransform
     populations: readonly Population[]
     species: readonly Species[]
-    initialView: WorldMapView | undefined
-    onViewChange: (view: WorldMapView) => void
+    place: Place | null
+    isShownByPopulationIndex: readonly boolean[]
+    shownDotScale: number
+    isInitialState: boolean
+    onReset: () => void
 }): React.ReactElement {
-    const fittedLayout = useMemo(
-        () => fitWorldMap(width, height),
-        [width, height]
-    )
     const dotsInDrawOrder = useMemo(
         () => placeDots(populations, fittedLayout),
         [populations, fittedLayout]
     )
     const drawnDots = useMemo(
-        () => dropCoveredDots(dotsInDrawOrder),
-        [dotsInDrawOrder]
+        () =>
+            dropCoveredDots(
+                orderDotsByShown(dotsInDrawOrder, isShownByPopulationIndex)
+            ),
+        [dotsInDrawOrder, isShownByPopulationIndex]
     )
     const dotQuadtree = useMemo(() => buildDotQuadtree(drawnDots), [drawnDots])
-    const [zoomTransform, setZoomTransform] = useState<WorldMapZoomTransform>(
-        () =>
-            initialView
-                ? worldMapViewToZoomTransform(
-                      fittedLayout,
-                      initialView,
-                      MAX_MAP_ZOOM
-                  )
-                : IDENTITY_ZOOM_TRANSFORM
-    )
-    const zoom = useWorldMapZoom(fittedLayout, {
-        maxScale: MAX_MAP_ZOOM,
-        zoomTransform,
-        onZoomTransformChange: (next) => {
-            setZoomTransform(next)
-            onViewChange(zoomTransformToWorldMapView(fittedLayout, next))
-        },
+
+    const placeKey = place ? `${place.kind}:${place.name}` : null
+    const previousPlaceKeyRef = useRef(placeKey)
+    const placeCountryFeature =
+        place?.kind === "country" ? findCountryFeature(place.name) : undefined
+    const zoomToPlace = useEffectEvent((): void => {
+        if (!place) return zoom.reset()
+        if (placeCountryFeature) return zoom.zoomToCountry(placeCountryFeature)
+        zoom.zoomToBounds(findPlaceGeoBounds(place, populations))
     })
+    useEffect(() => {
+        if (previousPlaceKeyRef.current === placeKey) return
+        previousPlaceKeyRef.current = placeKey
+        zoomToPlace()
+    }, [placeKey])
 
     const [tooltipState, setTooltipState] = useState<DotTooltipState>({
         kind: "none",
@@ -112,7 +126,8 @@ export function LivingPlanetMap({
         tooltipState,
         dotQuadtree,
         drawnDots,
-        zoomTransform
+        zoomTransform,
+        shownDotScale
     )
     const isDotHovered =
         tooltipState.kind === "hovering" && shownPopulationIndex !== undefined
@@ -137,7 +152,8 @@ export function LivingPlanetMap({
             dotQuadtree,
             drawnDots,
             getContainerPosition(event),
-            zoomTransform
+            zoomTransform,
+            shownDotScale
         )
         setTooltipState(
             dot
@@ -159,15 +175,21 @@ export function LivingPlanetMap({
             onPointerLeave={onPointerLeave}
             onClick={onTap}
         >
-            <WorldMap layout={zoom.layout} />
+            <WorldMap
+                layout={zoom.layout}
+                outlinedCountry={placeCountryFeature}
+            />
             <DotLayer
                 width={width}
                 height={height}
                 drawnDots={drawnDots}
+                shownDotScale={shownDotScale}
                 zoomTransform={zoomTransform}
             />
             <WorldMapZoomButtons zoom={zoom} />
-            {!zoom.isAtMinZoom && <WorldMapResetButton onClick={zoom.reset} />}
+            {(!isInitialState || !zoom.isAtMinZoom) && (
+                <WorldMapResetButton onClick={onReset} />
+            )}
             {shownPopulationIndex !== undefined && (
                 <PopulationTooltip
                     population={populations[shownPopulationIndex]}
@@ -192,8 +214,9 @@ export function LivingPlanetMap({
 function getShownPopulationIndex(
     tooltipState: DotTooltipState,
     dotQuadtree: Quadtree<DotRank>,
-    drawnDots: readonly PlacedDot[],
-    zoomTransform: WorldMapZoomTransform
+    drawnDots: readonly DrawnDot[],
+    zoomTransform: WorldMapZoomTransform,
+    shownDotScale: number
 ): number | undefined {
     if (tooltipState.kind === "pinned") return tooltipState.populationIndex
     if (tooltipState.kind !== "hovering") return undefined
@@ -201,7 +224,8 @@ function getShownPopulationIndex(
         dotQuadtree,
         drawnDots,
         tooltipState.position,
-        zoomTransform
+        zoomTransform,
+        shownDotScale
     )?.populationIndex
 }
 
