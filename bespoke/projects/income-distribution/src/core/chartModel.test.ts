@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
     COUNTRY_COLOR_ROTATION,
+    MAX_SELECTED_COUNTRIES,
     REGION_COLORS,
     WORLD_COLOR,
     WORLD_ENTITY_NAME,
@@ -105,6 +106,16 @@ describe(assignCountryColors, () => {
         ])
         expect(more.get("Chile")).toBe(COUNTRY_COLOR_ROTATION[2])
         expect(more.get("Benin")).toBe(COUNTRY_COLOR_ROTATION[3])
+    })
+
+    it("gives every country of a full selection its own colour", () => {
+        const names = Array.from(
+            { length: MAX_SELECTED_COUNTRIES },
+            (_, i) => `Country ${i}`
+        )
+        const colors = assignCountryColors(names)
+        const countryColors = names.map((name) => colors.get(name))
+        expect(new Set(countryColors).size).toBe(MAX_SELECTED_COUNTRIES)
     })
 
     it("wraps around the rotation for long selections", () => {

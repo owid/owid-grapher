@@ -95,7 +95,10 @@ export const REGION_COLORS: Record<Region, string> = {
 
 export const WORLD_COLOR = OwidDistinctColors.Purple
 
-/** Colours for the compare-countries view, assigned in selection order */
+/**
+ * Colours for the compare-countries view, assigned in selection order; one
+ * for each of the MAX_SELECTED_COUNTRIES, so no two countries share one
+ */
 export const COUNTRY_COLOR_ROTATION: string[] = [
     OwidDistinctColors.Turquoise,
     OwidDistinctColors.Denim,
@@ -104,6 +107,7 @@ export const COUNTRY_COLOR_ROTATION: string[] = [
     OwidDistinctColors.Peach,
     OwidDistinctColors.TealishGreen,
     OwidDistinctColors.Mauve,
+    OwidDistinctColors.OliveGreen,
 ]
 
 /**
