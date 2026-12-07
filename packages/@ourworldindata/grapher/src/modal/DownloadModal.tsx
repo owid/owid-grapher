@@ -355,8 +355,8 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
 
     @action.bound private applyStoredPreferences(): void {
         const stored = readDownloadPreferences()
-        if (stored.shouldIncludeDetails && this.hasDetails)
-            this.shouldIncludeDetails = true
+        if (stored.shouldIncludeDetails !== undefined && this.hasDetails)
+            this.shouldIncludeDetails = stored.shouldIncludeDetails
         if (stored.isSquareExport && this.canExportSquare)
             this.manager.staticBounds = DEFAULT_GRAPHER_BOUNDS_SQUARE
         if (stored.isWikimediaExport) this.manager.isWikimediaExport = true
@@ -940,12 +940,12 @@ function Callout(props: CalloutProps) {
     )
 }
 
-function readDownloadPreferences(): DownloadPreferences {
+function readDownloadPreferences(): Partial<DownloadPreferences> {
     const stored = readStoredObject()
     return {
-        shouldIncludeDetails: stored.shouldIncludeDetails === true,
-        isSquareExport: stored.isSquareExport === true,
-        isWikimediaExport: stored.isWikimediaExport === true,
+        shouldIncludeDetails: toBooleanOrUndefined(stored.shouldIncludeDetails),
+        isSquareExport: toBooleanOrUndefined(stored.isSquareExport),
+        isWikimediaExport: toBooleanOrUndefined(stored.isWikimediaExport),
     }
 }
 
@@ -973,4 +973,9 @@ function readStoredObject(): Record<string, unknown> {
     } catch {
         return {}
     }
+}
+
+function toBooleanOrUndefined(value: unknown): boolean | undefined {
+    if (typeof value !== "boolean") return undefined
+    return value
 }
