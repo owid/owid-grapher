@@ -23,6 +23,7 @@ export function useLivingPlanetUrlState(metadata: LivingPlanetMetadata): {
         q: parseAsString,
         place: parseAsString,
         group: parseAsString,
+        status: parseAsString,
         sort: parseAsString,
         order: parseAsString,
         species: parseAsString,

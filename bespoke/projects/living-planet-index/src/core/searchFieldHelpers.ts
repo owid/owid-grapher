@@ -1,11 +1,13 @@
 import { getRegionByName } from "@ourworldindata/utils"
 
 import { FLAG_IMAGES_URL } from "./constants.js"
-import type { ChipKind, Filters, Place } from "./filterHelpers.js"
+import type { ChipKind, Filters, Place, StatusFilter } from "./filterHelpers.js"
 
 export type Chip =
     | { kind: "text"; text: string }
     | { kind: "place"; place: Place }
+    | { kind: "status"; status: StatusFilter }
+    | { kind: "species"; name: string }
 
 export function selectChips(
     filters: Filters,
@@ -16,6 +18,10 @@ export function selectChips(
         presentChips.push({ kind: "text", text: filters.text })
     if (filters.place)
         presentChips.push({ kind: "place", place: filters.place })
+    if (filters.status)
+        presentChips.push({ kind: "status", status: filters.status })
+    if (filters.species)
+        presentChips.push({ kind: "species", name: filters.species.name })
     const rank = (chip: Chip): number => {
         const index = chipOrder.indexOf(chip.kind)
         return index === -1 ? chipOrder.length : index

@@ -34,6 +34,7 @@ const EMPTY_QUERY: UrlQuery = {
     q: null,
     place: null,
     group: null,
+    status: null,
     sort: null,
     order: null,
     species: null,
@@ -75,6 +76,62 @@ describe(parseUrlState, () => {
         { reason: "zoom above 24", view: "10,20,25" },
     ])("drops a view with $reason", ({ view }) => {
         expect(parseView(view)).toEqual(DEFAULT_URL_STATE)
+    })
+})
+
+describe("place and species typed in any case", () => {
+    it("reads a place in the data's own spelling", () => {
+        expect(
+            parseUrlState(
+                { ...EMPTY_QUERY, place: "falkland ISLANDS" },
+                METADATA
+            ).filters.place
+        ).toEqual({ kind: "country", name: "Falkland Islands" })
+        expect(
+            parseUrlState({ ...EMPTY_QUERY, place: "europe" }, METADATA).filters
+                .place
+        ).toEqual({ kind: "region", name: "Europe" })
+    })
+
+    it("reads the species from its scientific name in any case", () => {
+        expect(
+            parseUrlState(
+                { ...EMPTY_QUERY, species: "apteryx MANTELLI" },
+                METADATA
+            ).filters.species
+        ).toEqual({ speciesIndex: 0, name: "Kiwi" })
+    })
+
+    it("drops an unknown species", () => {
+        expect(
+            parseUrlState(
+                { ...EMPTY_QUERY, species: "Apteryx owenii" },
+                METADATA
+            ).filters.species
+        ).toBeNull()
+    })
+})
+
+describe("conservation status", () => {
+    it("reads a Red List code or 'threatened' in any case and drops anything else", () => {
+        const parseStatus = (status: string): UrlState["filters"]["status"] =>
+            parseUrlState({ ...EMPTY_QUERY, status }, METADATA).filters.status
+        expect(parseStatus("cr")).toBe("CR")
+        expect(parseStatus("En")).toBe("EN")
+        expect(parseStatus("Threatened")).toBe("threatened")
+        expect(parseStatus("endangered")).toBeNull()
+    })
+
+    it("writes the status in lowercase", () => {
+        const serializeStatus = (
+            status: UrlState["filters"]["status"]
+        ): string | null =>
+            serializeUrlState(
+                { ...DEFAULT_URL_STATE, filters: { ...NO_FILTERS, status } },
+                METADATA
+            ).status
+        expect(serializeStatus("VU")).toBe("vu")
+        expect(serializeStatus("threatened")).toBe("threatened")
     })
 })
 
@@ -274,13 +331,12 @@ describe("filters and sort in the URL", () => {
 })
 
 describe("the open species in the URL", () => {
-    it("writes a species the reader opened as its scientific name and reads it back", () => {
+    it("writes the species filter as its scientific name and reads it back", () => {
         const state: UrlState = {
             ...DEFAULT_URL_STATE,
-            openSpecies: {
-                speciesIndex: 0,
-                populationIndex: null,
-                openedBy: "reader",
+            filters: {
+                ...NO_FILTERS,
+                species: { speciesIndex: 0, name: "Kiwi" },
             },
         }
         const query = serializeUrlState(state, METADATA)
@@ -305,37 +361,33 @@ describe("the open species in the URL", () => {
         expect(parseUrlState(query, METADATA)).toEqual(state)
     })
 
-    it("writes nothing for a species the only-species rule opened", () => {
-        const query = serializeUrlState(
-            {
-                ...DEFAULT_URL_STATE,
-                openSpecies: {
-                    speciesIndex: 0,
-                    populationIndex: null,
-                    openedBy: "onlySpecies",
+    it.each(["reader", "onlySpecies"] as const)(
+        "writes nothing for a species row opened by %s",
+        (openedBy) => {
+            const query = serializeUrlState(
+                {
+                    ...DEFAULT_URL_STATE,
+                    openSpecies: {
+                        speciesIndex: 0,
+                        populationIndex: null,
+                        openedBy,
+                    },
                 },
-            },
-            METADATA
-        )
-        expect(query).toMatchObject({ species: null, population: null })
-    })
+                METADATA
+            )
+            expect(query).toMatchObject({ species: null, population: null })
+        }
+    )
 
     it.each([
-        {
-            reason: "an unknown species",
-            species: "Apteryx owenii",
-            population: null,
-        },
-        { reason: "an unknown population", species: null, population: "99" },
+        { reason: "an unknown population", population: "99" },
         {
             reason: "a population id that isn't a whole number",
-            species: null,
             population: "2.5",
         },
-    ])("opens nothing for $reason", ({ species, population }) => {
+    ])("opens nothing for $reason", ({ population }) => {
         expect(
-            parseUrlState({ ...EMPTY_QUERY, species, population }, METADATA)
-                .openSpecies
+            parseUrlState({ ...EMPTY_QUERY, population }, METADATA).openSpecies
         ).toBeNull()
     })
 })

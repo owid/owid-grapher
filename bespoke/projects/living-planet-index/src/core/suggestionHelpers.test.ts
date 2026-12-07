@@ -5,18 +5,21 @@ import type {
     Group,
     Population,
     PopulationId,
+    RedListCategory,
     Species,
 } from "./livingPlanetDataHelpers.js"
 import {
     buildSuggestionIndex,
     buildSuggestions,
-    findExactPlace,
+    findExactSuggestion,
     type Suggestion,
     type SuggestionIndex,
 } from "./suggestionHelpers.js"
 
 interface SpeciesFixture {
     commonName: string
+    scientificName?: string
+    status?: RedListCategory
     populations: PopulationFixture[]
 }
 
@@ -30,7 +33,7 @@ const ITALY = { country: "Italy", region: "Europe" }
 const FRANCE = { country: "France", region: "Europe" }
 
 describe(buildSuggestions, () => {
-    it("ranks species exact, then starts with, then a word starts with, then anywhere", () => {
+    it("ranks species exact, then a word starts with, then anywhere, ties by more populations", () => {
         const index = makeIndex([
             { commonName: "Bowling fish", populations: repeat(ITALY, 9) },
             { commonName: "Barn owl", populations: repeat(ITALY, 5) },
@@ -39,10 +42,48 @@ describe(buildSuggestions, () => {
         ])
         expect(labelsOf(buildSuggestions(index, "owl", NO_FILTERS))).toEqual([
             "Owl",
-            "Owlet nightjar",
             "Barn owl",
+            "Owlet nightjar",
             "Bowling fish",
         ])
+    })
+
+    it("matches a straight apostrophe to a curly one and back", () => {
+        const index = makeIndex([
+            { commonName: "Morelet’s crocodile", populations: [ITALY] },
+            { commonName: "Rüppell's vulture", populations: [ITALY] },
+        ])
+        expect(
+            labelsOf(buildSuggestions(index, "morelet's", NO_FILTERS))
+        ).toEqual(["Morelet’s crocodile"])
+        expect(
+            labelsOf(buildSuggestions(index, "rüppell’s", NO_FILTERS))
+        ).toEqual(["Rüppell's vulture"])
+    })
+
+    it("adds the scientific name only to species that share their name", () => {
+        const index = makeIndex([
+            {
+                commonName: "Beluga",
+                scientificName: "Delphinapterus leucas",
+                populations: repeat(ITALY, 2),
+            },
+            {
+                commonName: "Beluga",
+                scientificName: "Huso huso",
+                populations: [ITALY],
+            },
+            {
+                commonName: "Beluga sturgeon hybrid",
+                scientificName: "Huso hybrid",
+                populations: [ITALY],
+            },
+        ])
+        expect(
+            buildSuggestions(index, "beluga", NO_FILTERS).map((suggestion) =>
+                suggestion.kind === "species" ? suggestion.scientificName : null
+            )
+        ).toEqual(["Delphinapterus leucas", "Huso huso", null])
     })
 
     it("breaks ties within a tier by more populations, and caps species at 4", () => {
@@ -70,6 +111,19 @@ describe(buildSuggestions, () => {
         ).toEqual([5, 6, 7])
     })
 
+    it("suggests a species without a common name by its scientific name", () => {
+        const index = makeIndex([
+            {
+                commonName: "",
+                scientificName: "Auchenipterus nuchalis",
+                populations: [ITALY],
+            },
+        ])
+        expect(labelsOf(buildSuggestions(index, "auchen", NO_FILTERS))).toEqual(
+            ["Auchenipterus nuchalis"]
+        )
+    })
+
     it("suggests nothing under 2 typed characters", () => {
         const index = makeIndex([{ commonName: "Owl", populations: [ITALY] }])
         expect(buildSuggestions(index, "o", NO_FILTERS)).toEqual([])
@@ -92,17 +146,114 @@ describe(buildSuggestions, () => {
         ])
     })
 
-    it("offers species outside the group and text filters", () => {
+    it("offers species only from within the group and status pills", () => {
+        const index = makeIndex([
+            {
+                commonName: "Alpine newt",
+                status: "LC",
+                populations: [{ ...ITALY, group: "Amphibians" }],
+            },
+            {
+                commonName: "Alpine ibex",
+                status: "NT",
+                populations: [{ ...ITALY, group: "Mammals" }],
+            },
+        ])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "alpine", {
+                    ...NO_FILTERS,
+                    group: "Mammals",
+                })
+            )
+        ).toEqual(["Alpine ibex"])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "alpine", {
+                    ...NO_FILTERS,
+                    status: "LC",
+                })
+            )
+        ).toEqual(["Alpine newt"])
+    })
+
+    it("offers species outside the text pill", () => {
         const index = makeIndex([
             {
                 commonName: "Alpine newt",
                 populations: [{ ...ITALY, group: "Amphibians" }],
             },
         ])
-        const filters: Filters = { text: "ibex", place: null, group: "Mammals" }
+        const filters: Filters = {
+            text: "ibex",
+            species: null,
+            place: null,
+            group: null,
+            status: null,
+        }
         expect(labelsOf(buildSuggestions(index, "alpine", filters))).toEqual([
             "Alpine newt",
         ])
+    })
+
+    it("offers conservation statuses in the data whose words start with the input, exact first", () => {
+        const index = makeIndex([
+            { commonName: "Saola", status: "CR", populations: [ITALY] },
+            { commonName: "Red panda", status: "EN", populations: [ITALY] },
+            { commonName: "Koala", status: "VU", populations: [ITALY] },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "endangered", NO_FILTERS))
+        ).toEqual(["status Endangered", "status Critically Endangered"])
+        expect(
+            describeAll(buildSuggestions(index, "crit", NO_FILTERS))
+        ).toEqual(["status Critically Endangered"])
+        expect(labelsOf(buildSuggestions(index, "near", NO_FILTERS))).toEqual(
+            []
+        )
+        expect(labelsOf(buildSuggestions(index, "anger", NO_FILTERS))).toEqual(
+            []
+        )
+    })
+
+    it("never offers Data Deficient", () => {
+        const index = makeIndex([
+            { commonName: "Olm", status: "DD", populations: [ITALY] },
+        ])
+        expect(buildSuggestions(index, "data", NO_FILTERS)).toEqual([])
+    })
+
+    it("offers 'Threatened' only when the data has a Critically Endangered, Endangered or Vulnerable species", () => {
+        const index = makeIndex([
+            { commonName: "Koala", status: "VU", populations: [ITALY] },
+            { commonName: "Robin", status: "LC", populations: [FRANCE] },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "threat", NO_FILTERS))
+        ).toEqual(["status Threatened"])
+        const onlyRobin = makeIndex([
+            { commonName: "Robin", status: "LC", populations: [FRANCE] },
+        ])
+        expect(buildSuggestions(onlyRobin, "threat", NO_FILTERS)).toEqual([])
+    })
+
+    it("offers statuses whatever the chosen place, and never the chosen status", () => {
+        const index = makeIndex([
+            { commonName: "Saola", status: "CR", populations: [FRANCE] },
+            { commonName: "Red panda", status: "EN", populations: [ITALY] },
+        ])
+        const inItaly = withPlace({ kind: "country", name: "Italy" })
+        expect(
+            labelsOf(buildSuggestions(index, "endangered", inItaly))
+        ).toEqual(["Endangered", "Critically Endangered"])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "endangered", {
+                    ...NO_FILTERS,
+                    status: "EN",
+                })
+            )
+        ).toEqual(["Critically Endangered"])
     })
 
     it("lists species before places, and caps places at 2", () => {
@@ -151,7 +302,21 @@ describe(buildSuggestions, () => {
         expect(buildSuggestions(index, "ital", inItaly)).toEqual([])
     })
 
-    it("offers places only with populations in the chosen group, ties by those", () => {
+    it("never offers the chosen species", () => {
+        const index = makeIndex([
+            { commonName: "Bald eagle", populations: [ITALY] },
+            { commonName: "Golden eagle", populations: [ITALY] },
+        ])
+        const baldEagleChosen = {
+            ...NO_FILTERS,
+            species: { speciesIndex: 0, name: "Bald eagle" },
+        }
+        expect(
+            labelsOf(buildSuggestions(index, "eagle", baldEagleChosen))
+        ).toEqual(["Golden eagle"])
+    })
+
+    it("offers places whatever the chosen group, ties by all their populations", () => {
         const index = makeIndex([
             {
                 commonName: "Kea",
@@ -167,10 +332,12 @@ describe(buildSuggestions, () => {
         ])
         const birds: Filters = { ...NO_FILTERS, group: "Birds" }
         expect(describeAll(buildSuggestions(index, "mal", birds))).toEqual([
+            "country Malta",
             "country Malawi",
-            "country Mali",
         ])
-        expect(buildSuggestions(index, "malt", birds)).toEqual([])
+        expect(describeAll(buildSuggestions(index, "malt", birds))).toEqual([
+            "country Malta",
+        ])
     })
 
     it("offers a name that is both a country and a region once, as the region", () => {
@@ -207,6 +374,40 @@ describe(buildSuggestions, () => {
         ).toEqual(["country Italy"])
     })
 
+    it("falls back to fuzzy places and statuses too", () => {
+        const index = makeIndex([
+            { commonName: "Kea", status: "EN", populations: [ITALY] },
+        ])
+        expect(
+            describeAll(buildSuggestions(index, "itly", NO_FILTERS))
+        ).toEqual(["country Italy"])
+        expect(
+            describeAll(buildSuggestions(index, "endangerd", NO_FILTERS))
+        ).toEqual(["status Endangered"])
+    })
+
+    it("never offers the chosen place or status as a fuzzy match", () => {
+        const index = makeIndex([
+            { commonName: "Kea", status: "EN", populations: [ITALY] },
+            { commonName: "Saola", status: "CR", populations: [FRANCE] },
+        ])
+        expect(
+            buildSuggestions(
+                index,
+                "itly",
+                withPlace({ kind: "country", name: "Italy" })
+            )
+        ).toEqual([])
+        expect(
+            labelsOf(
+                buildSuggestions(index, "endangerd", {
+                    ...NO_FILTERS,
+                    status: "EN",
+                })
+            )
+        ).toEqual(["Critically Endangered"])
+    })
+
     it("keeps fuzzy species within the place chip", () => {
         const index = makeIndex([
             { commonName: "Bald eagle", populations: [FRANCE] },
@@ -216,43 +417,64 @@ describe(buildSuggestions, () => {
     })
 })
 
-describe(findExactPlace, () => {
+describe(findExactSuggestion, () => {
     const index = makeIndex([
         {
             commonName: "Kea",
+            status: "EN",
             populations: [ITALY, { country: "Réunion", region: "Africa" }],
+        },
+        { commonName: "Robin", populations: [FRANCE] },
+        {
+            commonName: "Robin",
+            scientificName: "Petroica",
+            populations: [ITALY],
         },
     ])
 
-    it("finds the place whose name is the typed text, ignoring case, accents and spaces", () => {
-        expect(findExactPlace(index, " ITALY ")).toEqual({
-            kind: "country",
-            name: "Italy",
-        })
-        expect(findExactPlace(index, "reunion")).toEqual({
-            kind: "country",
-            name: "Réunion",
-        })
-        expect(findExactPlace(index, "europe")).toEqual({
-            kind: "region",
-            name: "Europe",
-        })
+    it("finds the place, species or status whose name is the typed text, ignoring case, accents and spaces", () => {
+        expect(describeExact(" ITALY ")).toBe("country Italy")
+        expect(describeExact("reunion")).toBe("country Réunion")
+        expect(describeExact("europe")).toBe("region Europe")
+        expect(describeExact("kea")).toBe("species Kea")
+        expect(describeExact("Endangered")).toBe("status Endangered")
     })
 
     it("finds nothing for a partial name", () => {
-        expect(findExactPlace(index, "ital")).toBeNull()
-        expect(findExactPlace(index, "")).toBeNull()
+        expect(findExactSuggestion(index, "ital", NO_FILTERS)).toBeNull()
+        expect(findExactSuggestion(index, "", NO_FILTERS)).toBeNull()
     })
+
+    it("finds no species from outside the place, group or status pills", () => {
+        const inFrance = withPlace({ kind: "country", name: "France" })
+        expect(findExactSuggestion(index, "kea", inFrance)).toBeNull()
+        expect(
+            findExactSuggestion(index, "kea", { ...NO_FILTERS, status: "LC" })
+        ).toBeNull()
+    })
+
+    it("finds nothing when two species share the name", () => {
+        expect(findExactSuggestion(index, "robin", NO_FILTERS)).toBeNull()
+    })
+
+    function describeExact(input: string): string | undefined {
+        const suggestion = findExactSuggestion(index, input, NO_FILTERS)
+        return suggestion ? describeAll([suggestion])[0] : undefined
+    }
 })
 
 function makeIndex(fixtures: SpeciesFixture[]): SuggestionIndex {
-    const species: Species[] = fixtures.map(({ commonName }) => ({
-        commonName,
-        scientificName: commonName,
-        photo: null,
-        redListStatus: null,
-        group: "Mammals",
-    }))
+    const species: Species[] = fixtures.map(
+        ({ commonName, scientificName = commonName, status }) => ({
+            commonName,
+            scientificName,
+            photo: null,
+            redListStatus: status
+                ? { category: status, assessmentYear: null }
+                : null,
+            group: "Mammals",
+        })
+    )
     const populations = fixtures.flatMap((fixture, speciesIndex) =>
         fixture.populations.map((population) =>
             makePopulation(speciesIndex, population)
@@ -300,9 +522,9 @@ function labelsOf(suggestions: Suggestion[]): string[] {
 }
 
 function describeAll(suggestions: Suggestion[]): string[] {
-    return suggestions.map((suggestion) =>
-        suggestion.kind === "species"
-            ? `species ${suggestion.label}`
-            : `${suggestion.place.kind} ${suggestion.label}`
-    )
+    return suggestions.map((suggestion) => {
+        if (suggestion.kind === "place")
+            return `${suggestion.place.kind} ${suggestion.label}`
+        return `${suggestion.kind} ${suggestion.label}`
+    })
 }

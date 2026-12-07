@@ -1,5 +1,5 @@
 import type { ValuesByYearOffset } from "../core/livingPlanetDataHelpers.js"
-import { SPARKLINE_TREND_COLORS } from "../core/constants.js"
+import { TREND_COLORS } from "../core/constants.js"
 import type { TrendClass } from "../core/populationHelpers.js"
 import {
     POPULATION_ROW_HEIGHT_PX,
@@ -27,7 +27,7 @@ export function Sparkline({
     trendClass: TrendClass
 }): React.ReactElement {
     const points = values ? getSparklinePoints({ values, firstYear, axis }) : []
-    const color = SPARKLINE_TREND_COLORS[trendClass]
+    const color = TREND_COLORS[trendClass]
     return (
         <svg
             className="sparkline"

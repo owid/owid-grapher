@@ -10,7 +10,7 @@ import {
 } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import type { MapCamera } from "./autoZoomHelpers.js"
 import { MAX_MAP_ZOOM, SIDE_BY_SIDE_GLOBE_INSETS } from "./constants.js"
-import { NO_FILTERS } from "./filterHelpers.js"
+import { NO_FILTERS, type Place } from "./filterHelpers.js"
 import type {
     LivingPlanetMetadata,
     Population,
@@ -42,13 +42,22 @@ const METADATA: LivingPlanetMetadata = {
         makeSpecies("Wanderer"),
     ],
     populations: [
-        makePopulation(NORTH_ISLAND_BROWN_KIWI, -38.5, 175.5),
-        makePopulation(NORTH_ISLAND_BROWN_KIWI, -39.2, 176.1),
-        makePopulation(LITTLE_SPOTTED_KIWI, -41.3, 174.7),
+        {
+            ...makePopulation(NORTH_ISLAND_BROWN_KIWI, -38.5, 175.5),
+            country: "New Zealand",
+        },
+        {
+            ...makePopulation(NORTH_ISLAND_BROWN_KIWI, -39.2, 176.1),
+            country: "New Zealand",
+        },
+        {
+            ...makePopulation(LITTLE_SPOTTED_KIWI, -41.3, 174.7),
+            country: "New Zealand",
+        },
         makePopulation(EUROPEAN_ROBIN, 51.5, -0.1),
         makePopulation(EUROPEAN_ROBIN, 48.1, 11.6),
         makePopulation(GOLDEN_EAGLE, 45, -110),
-        makePopulation(GOLDEN_EAGLE, 40, -4),
+        { ...makePopulation(GOLDEN_EAGLE, 40, -4), country: "Spain" },
         makePopulation(GOLDEN_EAGLE, 47, 100),
         makePopulation(GOLDEN_EAGLE, 36, 138),
         makePopulation(BALD_EAGLE, 61, -150),
@@ -74,11 +83,10 @@ const START: LivingPlanetChartState = createInitialLivingPlanetChartState(
 ).state
 
 describe(createLivingPlanetChartReducer, () => {
-    it("zooms to a local species and goes back to the world when it closes", () => {
+    it("zooms to a local species and stays there when it closes", () => {
         const opened = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
         expect(opened.autoZoom).toEqual({
             owner: { kind: "species", speciesIndex: NORTH_ISLAND_BROWN_KIWI },
-            viewBefore: WORLD_VIEW,
         })
         expect(flightView(opened).zoom).toBeGreaterThanOrEqual(2)
 
@@ -88,7 +96,7 @@ describe(createLivingPlanetChartReducer, () => {
             restingAt(opened)
         )
         expect(closed.autoZoom).toBeNull()
-        expect(flightView(closed)).toEqual(WORLD_VIEW)
+        expect(closed.mapFlightRequest).toBe(opened.mapFlightRequest)
     })
 
     it("stays where the reader moved the map when the species closes", () => {
@@ -104,7 +112,42 @@ describe(createLivingPlanetChartReducer, () => {
         expect(closed.mapFlightRequest).toBe(moved.mapFlightRequest)
     })
 
-    it("keeps the first view from before through chained zooms", () => {
+    it("stays when the species pill is removed", () => {
+        const chosen = reduce(START, chooseKiwi())
+        const removed = reduce(
+            chosen,
+            { type: "removeChip", kind: "species" },
+            restingAt(chosen)
+        )
+        expect(removed.autoZoom).toBeNull()
+        expect(removed.mapFlightRequest).toBe(chosen.mapFlightRequest)
+    })
+
+    it.each<{ reason: string; action: LivingPlanetChartAction }>([
+        {
+            reason: "a global text search replaces it",
+            action: { type: "setTextFilter", text: "eagle" },
+        },
+        {
+            reason: "a group drops it",
+            action: { type: "setGroupFilter", group: "Mammals" },
+        },
+        {
+            reason: "a status drops it",
+            action: { type: "setStatusFilter", status: "CR" },
+        },
+        {
+            reason: "the search field is cleared",
+            action: { type: "clearSearchField" },
+        },
+    ])("goes to the world when $reason", ({ action }) => {
+        const chosen = reduce(START, chooseKiwi())
+        const next = reduce(chosen, action, restingAt(chosen))
+        expect(next.autoZoom).toBeNull()
+        expect(flightView(next)).toEqual(WORLD_VIEW)
+    })
+
+    it("stays at the last zoom after chained zooms", () => {
         const first = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
         const second = reduce(
             first,
@@ -113,7 +156,6 @@ describe(createLivingPlanetChartReducer, () => {
         )
         expect(second.autoZoom).toEqual({
             owner: { kind: "species", speciesIndex: LITTLE_SPOTTED_KIWI },
-            viewBefore: WORLD_VIEW,
         })
         expect(second.mapFlightRequest).not.toBe(first.mapFlightRequest)
 
@@ -122,7 +164,7 @@ describe(createLivingPlanetChartReducer, () => {
             { type: "closeSpecies" },
             restingAt(second)
         )
-        expect(flightView(closed)).toEqual(WORLD_VIEW)
+        expect(closed.mapFlightRequest).toBe(second.mapFlightRequest)
     })
 
     it("goes back when a widespread species replaces a local one", () => {
@@ -132,7 +174,7 @@ describe(createLivingPlanetChartReducer, () => {
         expect(flightView(eagle)).toEqual(WORLD_VIEW)
     })
 
-    it("zooms out to a widespread species opened while zoomed in, never in", () => {
+    it("goes to the world for a widespread species opened where the reader zoomed in", () => {
         const zoomedIntoEurope = reduce(START, openSpecies(EUROPEAN_ROBIN))
         const europe = restingAt(zoomedIntoEurope)
         const readerInEurope = reduce(
@@ -146,20 +188,15 @@ describe(createLivingPlanetChartReducer, () => {
             openSpecies(GOLDEN_EAGLE),
             europe
         )
-        expect(zoomedOut.autoZoom?.owner).toEqual({
-            kind: "species",
-            speciesIndex: GOLDEN_EAGLE,
-        })
-        expect(flightView(zoomedOut).zoom).toBeLessThan(
-            europe.restingZoomTransform.scale
-        )
+        expect(zoomedOut.autoZoom).toBeNull()
+        expect(flightView(zoomedOut)).toEqual(WORLD_VIEW)
 
         const fromTheWorld = reduce(START, openSpecies(GOLDEN_EAGLE))
         expect(fromTheWorld.autoZoom).toBeNull()
         expect(fromTheWorld.mapFlightRequest).toBeNull()
     })
 
-    it("never zooms in to a species that isn't local", () => {
+    it("goes to the world, never in, for a species that isn't local", () => {
         const overAsia = cameraAt({ scale: 1.5, x: -500, y: -150 })
         const state = reduce(
             START,
@@ -167,7 +204,7 @@ describe(createLivingPlanetChartReducer, () => {
             overAsia
         )
         expect(state.autoZoom).toBeNull()
-        expect(state.mapFlightRequest).toBeNull()
+        expect(flightView(state)).toEqual(WORLD_VIEW)
     })
 
     it("leaves a zoomed-in map alone when every dot is in view", () => {
@@ -191,12 +228,12 @@ describe(createLivingPlanetChartReducer, () => {
         expect(searched.mapFlightRequest).toBe(opened.mapFlightRequest)
     })
 
-    it("goes back to the world when a species inside a global text search closes", () => {
+    it("stays when a species inside a global text search closes", () => {
         const eagle = reduce(START, { type: "setTextFilter", text: "eagle" })
         const robin = reduce(eagle, openSpecies(EUROPEAN_ROBIN))
         const closed = reduce(robin, { type: "closeSpecies" }, restingAt(robin))
         expect(closed.autoZoom).toBeNull()
-        expect(flightView(closed)).toEqual(WORLD_VIEW)
+        expect(closed.mapFlightRequest).toBe(robin.mapFlightRequest)
     })
 
     it("zooms to a local text search and goes back on a global one", () => {
@@ -213,7 +250,7 @@ describe(createLivingPlanetChartReducer, () => {
         expect(flightView(eagle)).toEqual(WORLD_VIEW)
     })
 
-    it("leaves a zoomed-in map alone for a global text search", () => {
+    it("goes to the world for a global text search where the reader zoomed in", () => {
         const zoomedIntoEurope = reduce(START, openSpecies(EUROPEAN_ROBIN))
         const europe = restingAt(zoomedIntoEurope)
         const readerInEurope = reduce(
@@ -228,7 +265,7 @@ describe(createLivingPlanetChartReducer, () => {
             europe
         )
         expect(eagle.autoZoom).toBeNull()
-        expect(eagle.mapFlightRequest).toBe(readerInEurope.mapFlightRequest)
+        expect(flightView(eagle)).toEqual(WORLD_VIEW)
     })
 
     it("goes back to the text's zoom when a species opened inside it closes", () => {
@@ -240,7 +277,6 @@ describe(createLivingPlanetChartReducer, () => {
         )
         expect(opened.autoZoom).toEqual({
             owner: { kind: "species", speciesIndex: LITTLE_SPOTTED_KIWI },
-            viewBefore: WORLD_VIEW,
         })
 
         const closed = reduce(
@@ -250,7 +286,6 @@ describe(createLivingPlanetChartReducer, () => {
         )
         expect(closed.autoZoom).toEqual({
             owner: { kind: "text" },
-            viewBefore: WORLD_VIEW,
         })
         expect(flightView(closed)).toEqual(flightView(kiwi))
     })
@@ -319,15 +354,46 @@ describe(createLivingPlanetChartReducer, () => {
         expect(state.mapFlightRequest).toBeNull()
     })
 
-    it("never zooms while a place chip is set, and a place drops the automatic zoom", () => {
+    it("zooms to a species' dots in the place only when some are out of view, and stays when it closes", () => {
+        const newZealand: Place = { kind: "country", name: "New Zealand" }
         const withPlace = reduce(START, {
             type: "setPlaceFilter",
-            place: { kind: "country", name: "New Zealand" },
+            place: newZealand,
         })
-        const opened = reduce(withPlace, openSpecies(NORTH_ISLAND_BROWN_KIWI))
-        expect(opened.autoZoom).toBeNull()
-        expect(opened.mapFlightRequest).toBeNull()
+        const inView = reduce(withPlace, openSpecies(NORTH_ISLAND_BROWN_KIWI))
+        expect(inView.autoZoom).toBeNull()
+        expect(inView.mapFlightRequest).toBeNull()
 
+        const overEurope = restingAt(reduce(START, openSpecies(EUROPEAN_ROBIN)))
+        const outOfView = reduce(
+            withPlace,
+            openSpecies(NORTH_ISLAND_BROWN_KIWI),
+            overEurope
+        )
+        expect(outOfView.autoZoom?.owner).toEqual({
+            kind: "species",
+            speciesIndex: NORTH_ISLAND_BROWN_KIWI,
+        })
+        const closed = reduce(
+            outOfView,
+            { type: "closeSpecies" },
+            restingAt(outOfView)
+        )
+        expect(closed.mapFlightRequest).toBe(outOfView.mapFlightRequest)
+    })
+
+    it("fits only the place's dots of a species", () => {
+        const onlyEagleInSpain = reduce(START, {
+            type: "setPlaceFilter",
+            place: { kind: "country", name: "Spain" },
+        })
+        const withPlace = reduce(onlyEagleInSpain, { type: "closeSpecies" })
+        const overAsia = cameraAt({ scale: 3, x: -2000, y: -300 })
+        const state = reduce(withPlace, openSpecies(GOLDEN_EAGLE), overAsia)
+        expect(flightView(state).zoom).toBeGreaterThan(2)
+    })
+
+    it("a place drops the automatic zoom", () => {
         const zoomed = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
         const replaced = reduce(
             zoomed,
@@ -339,6 +405,28 @@ describe(createLivingPlanetChartReducer, () => {
         )
         expect(replaced.autoZoom).toBeNull()
         expect(replaced.mapFlightRequest).toBe(zoomed.mapFlightRequest)
+    })
+
+    it("zooms to the open species' dots when the place is removed", () => {
+        const withPlace = reduce(START, {
+            type: "setPlaceFilter",
+            place: { kind: "country", name: "New Zealand" },
+        })
+        const opened = reduce(withPlace, openSpecies(NORTH_ISLAND_BROWN_KIWI))
+        const removed = reduce(opened, { type: "removeChip", kind: "place" })
+        const speciesZoom = reduce(START, openSpecies(NORTH_ISLAND_BROWN_KIWI))
+        expect(removed.autoZoom).toEqual(speciesZoom.autoZoom)
+        expect(flightView(removed)).toEqual(flightView(speciesZoom))
+    })
+
+    it("flies back to the world when the place is removed with no species open", () => {
+        const withPlace = reduce(START, {
+            type: "setPlaceFilter",
+            place: { kind: "country", name: "New Zealand" },
+        })
+        const removed = reduce(withPlace, { type: "removeChip", kind: "place" })
+        expect(removed.autoZoom).toBeNull()
+        expect(flightView(removed)).toEqual(WORLD_VIEW)
     })
 
     it("drops the automatic zoom on Reset without a flight of its own", () => {
@@ -364,7 +452,7 @@ describe(createInitialLivingPlanetChartState, () => {
         },
     }
 
-    it("starts at a URL species' automatic zoom, which closing undoes", () => {
+    it("starts at a URL species' automatic zoom, and closing stays there", () => {
         const { state, zoomTransform } = createInitialLivingPlanetChartState(
             URL_SPECIES,
             METADATA,
@@ -373,7 +461,6 @@ describe(createInitialLivingPlanetChartState, () => {
         expect(zoomTransform.scale).toBeGreaterThanOrEqual(2)
         expect(state.autoZoom).toEqual({
             owner: { kind: "species", speciesIndex: NORTH_ISLAND_BROWN_KIWI },
-            viewBefore: WORLD_VIEW,
         })
 
         const closed = reduce(
@@ -381,7 +468,8 @@ describe(createInitialLivingPlanetChartState, () => {
             { type: "closeSpecies" },
             cameraAt(zoomTransform)
         )
-        expect(flightView(closed)).toEqual(WORLD_VIEW)
+        expect(closed.autoZoom).toBeNull()
+        expect(closed.mapFlightRequest).toBe(state.mapFlightRequest)
     })
 
     it("starts at the URL's view over its species' zoom, and closing stays there", () => {
@@ -467,5 +555,12 @@ function makePopulation(
         lastYear: 2010,
         units: "",
         unitNote: "",
+    }
+}
+
+function chooseKiwi(): LivingPlanetChartAction {
+    return {
+        type: "chooseSpeciesSuggestion",
+        speciesIndex: NORTH_ISLAND_BROWN_KIWI,
     }
 }

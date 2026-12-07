@@ -1,13 +1,12 @@
-import { useId, useMemo, useState } from "react"
+import { memo, useId, useMemo, useState } from "react"
 import cx from "clsx"
 
 import type { ChipKind, Filters, Place } from "../core/filterHelpers.js"
-import type { Group } from "../core/livingPlanetDataHelpers.js"
 import type { LivingPlanetAction } from "../core/livingPlanetReducer.js"
 import { addChipKind, selectChips } from "../core/searchFieldHelpers.js"
 import {
     buildSuggestions,
-    findExactPlace,
+    findExactSuggestion,
     type Suggestion,
     type SuggestionIndex,
 } from "../core/suggestionHelpers.js"
@@ -15,20 +14,16 @@ import { GroupButtons } from "./GroupButtons.js"
 import { SearchField } from "./SearchField.js"
 import { getSuggestionOptionId, SuggestionList } from "./SuggestionList.js"
 
-export function SearchPanel({
+export const SearchPanel = memo(function SearchPanel({
     filters,
     input,
-    availableGroups,
     suggestionIndex,
     dispatch,
-    onReset,
 }: {
     filters: Filters
     input: string
-    availableGroups: ReadonlySet<Group>
     suggestionIndex: SuggestionIndex
     dispatch: React.Dispatch<LivingPlanetAction>
-    onReset: () => void
 }): React.ReactElement {
     const [chipOrder, setChipOrder] = useState<ChipKind[]>([])
     const [highlightedIndex, setHighlightedIndex] = useState<number | null>(
@@ -62,14 +57,28 @@ export function SearchPanel({
     }
 
     function chooseSuggestion(suggestion: Suggestion): void {
-        if (suggestion.kind === "place") choosePlace(suggestion.place)
-        else
-            dispatch({
-                type: "chooseSpeciesSuggestion",
-                speciesIndex: suggestion.speciesIndex,
-            })
+        dispatchSuggestion(suggestion)
         setHighlightedIndex(null)
         setIsListOpen(false)
+    }
+
+    function dispatchSuggestion(suggestion: Suggestion): void {
+        switch (suggestion.kind) {
+            case "place":
+                choosePlace(suggestion.place)
+                return
+            case "status":
+                dispatch({ type: "setStatusFilter", status: suggestion.status })
+                setChipOrder(addChipKind(chipKinds, "status"))
+                return
+            case "species":
+                dispatch({
+                    type: "chooseSpeciesSuggestion",
+                    speciesIndex: suggestion.speciesIndex,
+                })
+                setChipOrder(addChipKind(chipKinds, "species"))
+                return
+        }
     }
 
     function onEnter(): void {
@@ -77,8 +86,12 @@ export function SearchPanel({
             chooseSuggestion(suggestions[highlightedIndex])
             return
         }
-        const exactPlace = findExactPlace(suggestionIndex, input)
-        if (exactPlace) choosePlace(exactPlace)
+        const exactSuggestion = findExactSuggestion(
+            suggestionIndex,
+            input,
+            filters
+        )
+        if (exactSuggestion) chooseSuggestion(exactSuggestion)
         else commitText()
     }
 
@@ -127,8 +140,7 @@ export function SearchPanel({
                 onArrowUp={onArrowUp}
                 onFocus={() => setIsListOpen(true)}
                 onChipRemove={removeChip}
-                onEscape={clearSearchField}
-                onReset={onReset}
+                onClear={clearSearchField}
                 suggestionListId={suggestionListId}
                 isSuggestionListOpen={isSuggestionListOpen}
                 activeSuggestionId={
@@ -151,7 +163,6 @@ export function SearchPanel({
             ) : (
                 <GroupButtons
                     filters={filters}
-                    availableGroups={availableGroups}
                     onGroupSelect={(group) =>
                         dispatch({ type: "setGroupFilter", group })
                     }
@@ -159,4 +170,4 @@ export function SearchPanel({
             )}
         </div>
     )
-}
+})

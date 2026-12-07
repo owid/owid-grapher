@@ -45,6 +45,7 @@ export type LivingPlanetDataState =
           values: ValuesByYearOffset[] | undefined
           citations: string[] | undefined
           descriptions: DescriptionsByScientificName | undefined
+          hasLoadError: boolean
       }
 
 export function useLivingPlanetData({
@@ -110,6 +111,9 @@ export function useLivingPlanetData({
         values: values.data,
         citations: citations.data,
         descriptions: descriptions.data,
+        hasLoadError: [values, citations, descriptions].some(
+            (query) => query.status === "error"
+        ),
     }
 }
 

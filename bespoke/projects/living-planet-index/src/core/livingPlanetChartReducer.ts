@@ -9,6 +9,7 @@ import {
 import {
     findPopulationPan,
     fitPopulations,
+    fitPopulationsWithoutZoomingIn,
     isAnyPopulationOutOfView,
     isLocalFit,
     type MapCamera,
@@ -34,7 +35,6 @@ export type AutoZoomOwner =
 
 export interface AutoZoom {
     owner: AutoZoomOwner
-    viewBefore: WorldMapView
 }
 
 export interface MapFlightRequest {
@@ -156,22 +156,24 @@ function findInitialZoom(
                 MAX_MAP_ZOOM
             ),
         }
+    return findSpeciesZoomFromWorld(inner, metadata, fittedLayout)
+}
+
+function findSpeciesZoomFromWorld(
+    { openSpecies }: LivingPlanetState,
+    metadata: LivingPlanetMetadata,
+    fittedLayout: WorldMapLayout
+): { autoZoom: AutoZoom | null; zoomTransform: WorldMapZoomTransform } {
     const world = { autoZoom: null, zoomTransform: IDENTITY_ZOOM_TRANSFORM }
-    if (!inner.openSpecies) return world
-    const { speciesIndex } = inner.openSpecies
+    if (!openSpecies) return world
+    const { speciesIndex } = openSpecies
     const fit = fitPopulations(
         fittedLayout,
         findSpeciesPopulations(metadata, speciesIndex)
     )
     if (!isLocalFit(fit)) return world
     return {
-        autoZoom: {
-            owner: { kind: "species", speciesIndex },
-            viewBefore: zoomTransformToWorldMapView(
-                fittedLayout,
-                IDENTITY_ZOOM_TRANSFORM
-            ),
-        },
+        autoZoom: { owner: { kind: "species", speciesIndex } },
         zoomTransform: fit,
     }
 }
@@ -193,49 +195,51 @@ function reduceAutoZoom({
     const unchanged: AutoZoomResult = { autoZoom, flightView: null }
     const cleared: AutoZoomResult = { autoZoom: null, flightView: null }
 
-    if (
-        action.type === "moveMap" ||
-        action.type === "reset" ||
-        isPlaceChanged(previous, next)
-    )
-        return cleared
+    if (action.type === "moveMap" || action.type === "reset") return cleared
+    if (isPlaceChanged(previous, next)) {
+        if (next.filters.place) return cleared
+        const { autoZoom: speciesZoom, zoomTransform } =
+            findSpeciesZoomFromWorld(next, metadata, camera.fittedLayout)
+        return {
+            autoZoom: speciesZoom,
+            flightView: zoomTransformToWorldMapView(
+                camera.fittedLayout,
+                zoomTransform
+            ),
+        }
+    }
 
     const zoomTo = (
         owner: AutoZoomOwner,
         target: WorldMapZoomTransform
     ): AutoZoomResult => ({
-        autoZoom: {
-            owner,
-            viewBefore:
-                autoZoom?.viewBefore ??
-                zoomTransformToWorldMapView(
-                    camera.fittedLayout,
-                    camera.restingZoomTransform
-                ),
-        },
+        autoZoom: { owner },
         flightView: zoomTransformToWorldMapView(camera.fittedLayout, target),
     })
 
     const owner = findTriggeredOwner(previous, next, action)
-    if (owner) {
+    if (owner?.kind === "species" && next.filters.place) {
+        const populations = findShownPopulations(metadata, next).filter(
+            (population) => population.speciesIndex === owner.speciesIndex
+        )
+        if (isAnyPopulationOutOfView(camera, populations))
+            return zoomTo(
+                owner,
+                fitPopulationsWithoutZoomingIn(camera, populations)
+            )
+    } else if (owner) {
         const populations =
             owner.kind === "species"
                 ? findSpeciesPopulations(metadata, owner.speciesIndex)
                 : findShownPopulations(metadata, next)
         const fit = fitPopulations(camera.fittedLayout, populations)
         if (isLocalFit(fit)) return zoomTo(owner, fit)
-        if (autoZoom?.owner.kind === owner.kind)
-            return release(autoZoom, next, camera, metadata)
-        if (
-            owner.kind === "species" &&
-            fit.scale < camera.restingZoomTransform.scale &&
-            isAnyPopulationOutOfView(camera, populations)
-        )
-            return zoomTo(owner, fit)
+        if (isAnyPopulationOutOfView(camera, populations))
+            return flyHome(next, camera, metadata)
     }
 
     if (autoZoom && !isOwnerPresent(autoZoom.owner, next))
-        return release(autoZoom, next, camera, metadata)
+        return release(autoZoom, next, action, camera, metadata)
     return unchanged
 }
 
@@ -244,7 +248,6 @@ function findTriggeredOwner(
     next: LivingPlanetState,
     action: LivingPlanetChartAction
 ): AutoZoomOwner | null {
-    if (next.filters.place) return null
     const { openSpecies } = next
     if (
         openSpecies &&
@@ -257,6 +260,7 @@ function findTriggeredOwner(
     if (
         action.type === "setTextFilter" &&
         next.filters.text !== "" &&
+        next.filters.place === null &&
         openSpecies === null
     )
         return { kind: "text" }
@@ -280,29 +284,68 @@ function isOwnerPresent(
 function release(
     released: AutoZoom,
     next: LivingPlanetState,
+    action: LivingPlanetChartAction,
     camera: MapCamera,
     metadata: LivingPlanetMetadata
 ): AutoZoomResult {
-    const flyBack: AutoZoomResult = {
-        autoZoom: null,
-        flightView: released.viewBefore,
-    }
+    const fallback: AutoZoomResult =
+        released.owner.kind === "species" && isSpeciesClosedByReader(action)
+            ? { autoZoom: null, flightView: null }
+            : flyHome(next, camera, metadata)
     if (
-        released.owner.kind !== "species" ||
+        released.owner.kind === "text" ||
         next.filters.text === "" ||
         next.filters.place ||
         next.openSpecies
     )
-        return flyBack
+        return fallback
     const fit = fitPopulations(
         camera.fittedLayout,
         findShownPopulations(metadata, next)
     )
-    if (!isLocalFit(fit)) return flyBack
+    if (!isLocalFit(fit)) return fallback
     return {
-        autoZoom: { owner: { kind: "text" }, viewBefore: released.viewBefore },
+        autoZoom: { owner: { kind: "text" } },
         flightView: zoomTransformToWorldMapView(camera.fittedLayout, fit),
     }
+}
+
+/** Whether the reader closed the species rather than chose something new */
+function isSpeciesClosedByReader(action: LivingPlanetChartAction): boolean {
+    return (
+        action.type === "closeSpecies" ||
+        action.type === "closeInnermost" ||
+        action.type === "clickDot" ||
+        (action.type === "removeChip" && action.kind === "species")
+    )
+}
+
+function flyHome(
+    next: LivingPlanetState,
+    camera: MapCamera,
+    metadata: LivingPlanetMetadata
+): AutoZoomResult {
+    return {
+        autoZoom: null,
+        flightView: findHomeView(next, camera.fittedLayout, metadata),
+    }
+}
+
+/** The chosen place's view, or the whole world without one */
+function findHomeView(
+    { filters }: LivingPlanetState,
+    fittedLayout: WorldMapLayout,
+    metadata: LivingPlanetMetadata
+): WorldMapView {
+    const zoomTransform = filters.place
+        ? zoomTransformForPlace(
+              fittedLayout,
+              filters.place,
+              metadata.populations,
+              MAX_MAP_ZOOM
+          )
+        : IDENTITY_ZOOM_TRANSFORM
+    return zoomTransformToWorldMapView(fittedLayout, zoomTransform)
 }
 
 function isPlaceChanged(a: LivingPlanetState, b: LivingPlanetState): boolean {

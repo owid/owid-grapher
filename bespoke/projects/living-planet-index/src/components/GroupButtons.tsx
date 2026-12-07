@@ -2,27 +2,21 @@ import cx from "clsx"
 import { faXmark } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
-import {
-    describeUnavailableGroup,
-    type Filters,
-} from "../core/filterHelpers.js"
+import type { Filters } from "../core/filterHelpers.js"
 import { GROUPS, type Group } from "../core/livingPlanetDataHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
 
 export function GroupButtons({
     filters,
-    availableGroups,
     onGroupSelect,
 }: {
     filters: Filters
-    availableGroups: ReadonlySet<Group>
     onGroupSelect: (group: Group | null) => void
 }): React.ReactElement {
     return (
         <div className="living-planet-index-search__groups">
             {GROUPS.map((group) => {
                 const isChosen = filters.group === group
-                const isAvailable = availableGroups.has(group)
                 return (
                     <button
                         key={group}
@@ -32,12 +26,11 @@ export function GroupButtons({
                                 isChosen,
                         })}
                         aria-pressed={isChosen}
-                        disabled={!isAvailable}
-                        title={getGroupTitle(group, {
-                            filters,
-                            isChosen,
-                            isAvailable,
-                        })}
+                        title={
+                            isChosen
+                                ? "Show all groups"
+                                : `Show only ${group.toLowerCase()}`
+                        }
                         onClick={() => onGroupSelect(isChosen ? null : group)}
                     >
                         <span className="living-planet-index-search__group-icon">
@@ -56,17 +49,4 @@ export function GroupButtons({
             })}
         </div>
     )
-}
-
-function getGroupTitle(
-    group: Group,
-    {
-        filters,
-        isChosen,
-        isAvailable,
-    }: { filters: Filters; isChosen: boolean; isAvailable: boolean }
-): string {
-    if (!isAvailable) return describeUnavailableGroup(group, filters)
-    if (isChosen) return "Show all groups"
-    return `Show only ${group.toLowerCase()}`
 }
