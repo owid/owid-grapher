@@ -12,7 +12,6 @@
 
     .dual-labeled-switch__label {
         color: $gray-70;
-        cursor: pointer;
     }
 
     .dual-labeled-switch__label--active {
@@ -22,6 +21,8 @@
     .dual-labeled-switch__control {
         position: relative;
         display: flex;
+        align-items: center;
+        gap: 8px;
         cursor: pointer;
     }
 

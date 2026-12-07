@@ -21,12 +21,12 @@ function renderSwitch(value: boolean): ReturnType<typeof vi.fn> {
 
 describe(DualLabeledSwitch, () => {
     it.each([
-        { value: false, clicked: "Linear", expected: false },
+        { value: false, clicked: "Linear", expected: true },
         { value: false, clicked: "Logarithmic", expected: true },
         { value: true, clicked: "Linear", expected: false },
-        { value: true, clicked: "Logarithmic", expected: true },
+        { value: true, clicked: "Logarithmic", expected: false },
     ])(
-        "clicking $clicked when value is $value selects that side rather than toggling",
+        "clicking $clicked when value is $value toggles",
         ({ value, clicked, expected }) => {
             const onChange = renderSwitch(value)
             fireEvent.click(screen.getByText(clicked))

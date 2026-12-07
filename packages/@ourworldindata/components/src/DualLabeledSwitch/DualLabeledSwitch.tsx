@@ -39,34 +39,30 @@ export const DualLabeledSwitch = ({
             onChange={onChange}
             aria-labelledby={`${leftId} ${rightId}`}
         >
-            <span
-                id={leftId}
-                className={cx("dual-labeled-switch__label", {
-                    "dual-labeled-switch__label--active": !value,
-                })}
-                onClick={() => onChange(false)}
-                data-track-note={tracking}
-            >
-                {leftLabel}
-            </span>
             <SwitchButton
                 className="dual-labeled-switch__control"
                 data-track-note={tracking}
             >
+                <span
+                    id={leftId}
+                    className={cx("dual-labeled-switch__label", {
+                        "dual-labeled-switch__label--active": !value,
+                    })}
+                >
+                    {leftLabel}
+                </span>
                 <div className="dual-labeled-switch__track">
                     <div className="dual-labeled-switch__knob" />
                 </div>
+                <span
+                    id={rightId}
+                    className={cx("dual-labeled-switch__label", {
+                        "dual-labeled-switch__label--active": value,
+                    })}
+                >
+                    {rightLabel}
+                </span>
             </SwitchButton>
-            <span
-                id={rightId}
-                className={cx("dual-labeled-switch__label", {
-                    "dual-labeled-switch__label--active": value,
-                })}
-                onClick={() => onChange(true)}
-                data-track-note={tracking}
-            >
-                {rightLabel}
-            </span>
             {tooltip && (
                 <Tippy
                     content={tooltip}
