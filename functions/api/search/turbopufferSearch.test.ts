@@ -426,7 +426,7 @@ describe("/api/search on turbopuffer", () => {
                     (init.body as string).includes('"chartTitles"')
                         ? new Response(
                               JSON.stringify({
-                                  error: "💔 attribute `chartTitles` does not exist in namespace",
+                                  error: "💔 filter error in key `chartTitles`: attribute not found",
                                   status: "error",
                               }),
                               { status: 400 }

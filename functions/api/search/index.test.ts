@@ -486,7 +486,7 @@ describe("Search API endpoint", () => {
             length: 20,
         }
 
-        it("answers type=topics from the topic page search, with the filters", async () => {
+        it("answers type=topics from the topic page search, filtered by topic and not by country", async () => {
             const mockSearchTopicPages = vi
                 .spyOn(turbopufferSearch, "recommendTopicPagesTurbopuffer")
                 .mockResolvedValue(emptyPagesResponse)
@@ -496,15 +496,19 @@ describe("Search API endpoint", () => {
             )
 
             const request = new Request(
-                "http://localhost/api/search?q=gdp&type=topics&countries=France"
+                "http://localhost/api/search?q=gdp&type=topics&countries=France&requireAllCountries=true&topics=Health"
             )
-            await onRequestGet({ request, env: envWithAssets } as any)
+            const response = await onRequestGet({
+                request,
+                env: envWithAssets,
+            } as any)
+            expect(response.status).toBe(200)
 
             expect(mockSearchTopicPages).toHaveBeenCalledWith(
                 expect.anything(),
                 {
                     query: "gdp",
-                    filters: [{ type: "country", name: "France" }],
+                    filters: [{ type: "topic", name: "Health" }],
                     requireAllCountries: false,
                 },
                 0,
@@ -512,6 +516,10 @@ describe("Search API endpoint", () => {
                 "http://localhost"
             )
             expect(mockSearchPages).not.toHaveBeenCalled()
+            // Nothing matched, so the topic was checked against the tag graph
+            expect(
+                (envWithAssets.ASSETS.fetch as any).mock.calls[0][0].toString()
+            ).toBe("http://localhost/topicTagGraph.json")
         })
 
         it("leaves type=pages a text search over exactly the requested page types", async () => {

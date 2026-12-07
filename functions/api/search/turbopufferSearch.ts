@@ -166,8 +166,7 @@ function relevantRows(rows: Row[]): Row[] {
 
 /**
  * The ranked rows of a search with a query, cached for a while: its later
- * pages, and the topic recommendations voted by the same chart search, reuse
- * them instead of paying for the rerank again
+ * pages reuse them instead of paying for the rerank again
  */
 async function rankedRows(
     request: TurbopufferRequest,
@@ -181,6 +180,8 @@ async function rankedRows(
             // Every region holds the same rows, so a failover's answer is
             // cached under the preferred region like any other
             region: request.regions[0],
+            // Indexes on one namespace can match different attributes
+            textFields: index.textFields,
             params,
         }),
         ROWS_CACHE_SECONDS,
@@ -359,10 +360,14 @@ const TOPIC_PAGES_INDEX_WITHOUT_CHART_TITLES: TurbopufferIndex = {
     ),
 }
 
-/** turbopuffer's answer to a text match on an attribute the namespace lacks */
+/**
+ * turbopuffer's 400 for a query on an attribute the namespace lacks, which
+ * names the attribute: "filter error in key `chartTitles`: attribute not
+ * found" for the text match's filter, "attribute `chartTitles` does not exist
+ * in namespace" for a ranking on it
+ */
 const isMissingChartTitlesError = (error: unknown): boolean =>
-    error instanceof Error &&
-    error.message.includes("attribute `chartTitles` does not exist")
+    error instanceof Error && /: 400 .*`chartTitles`/.test(error.message)
 
 /**
  * The topic pages to recommend for a search: topic pages searched like any

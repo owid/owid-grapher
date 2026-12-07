@@ -350,12 +350,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 `Too many or too long filters: at most ${MAX_FILTERS} countries and topics of up to ${MAX_FILTER_NAME_LENGTH} characters each.`
             )
 
-        // Build search state
-        const searchState: SearchState = {
-            query,
-            filters,
-            requireAllCountries,
-        }
+        // Build search state. Topic pages on turbopuffer ignore countries,
+        // so they're left out of it, and out of the response cache's key.
+        const ignoresCountries =
+            searchType === "topics" && engine === "turbopuffer"
+        const searchState: SearchState = ignoresCountries
+            ? {
+                  query,
+                  filters: filters.filter(
+                      (filter) => filter.type !== FilterType.COUNTRY
+                  ),
+                  requireAllCountries: false,
+              }
+            : { query, filters, requireAllCountries }
 
         // Extract base URL from request (for staging/preview deployments)
         const baseUrl = `${url.protocol}//${url.host}`
