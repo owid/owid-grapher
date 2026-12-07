@@ -263,7 +263,9 @@ async function sendBulkViaPostmark(
         // transactional "outbound" stream). Postmark adds the unsubscribe
         // headers automatically.
         MessageStream: "broadcast",
-        Tag: "email-notifications", // For analytics
+        // For analytics: Postmark's stats can be filtered by tag, not by
+        // metadata, so the tag tells daily and weekly sends apart.
+        Tag: `email-notifications-${frequency}`,
         Messages: messages.map(({ subscriber, correlationId }) => ({
             To: subscriber.email,
             TemplateModel: makeTemplateModel(subscriber),
