@@ -19,8 +19,6 @@ export function useToolbarBesideSubtitle(
     // Mirrors `pull` for the effect, which is its only writer
     const pullRef = useRef(0)
 
-    // Measured after every render too, since the subtitle's text can change
-    // without changing the header's size
     useLayoutEffect(() => {
         if (!header || !toolbar) return
         const update = (): void => {
@@ -31,12 +29,26 @@ export function useToolbarBesideSubtitle(
             }
         }
         update()
-        if (typeof ResizeObserver === "undefined") return
-        const observer = new ResizeObserver(update)
-        observer.observe(header)
-        observer.observe(toolbar)
-        return () => observer.disconnect()
-    })
+        const observers: { disconnect: () => void }[] = []
+        if (typeof ResizeObserver !== "undefined") {
+            const resizeObserver = new ResizeObserver(update)
+            resizeObserver.observe(header)
+            resizeObserver.observe(toolbar)
+            observers.push(resizeObserver)
+        }
+        // The subtitle's text can change without changing the header's size,
+        // e.g. with the currency, and still move its last line's end
+        if (typeof MutationObserver !== "undefined") {
+            const mutationObserver = new MutationObserver(update)
+            mutationObserver.observe(header, {
+                childList: true,
+                characterData: true,
+                subtree: true,
+            })
+            observers.push(mutationObserver)
+        }
+        return () => observers.forEach((observer) => observer.disconnect())
+    }, [header, toolbar])
 
     return header && toolbar ? pull : 0
 }
