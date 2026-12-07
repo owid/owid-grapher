@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import cx from "clsx"
 import * as R from "remeda"
 import {
@@ -338,12 +338,20 @@ function CountryListBox({
  * "Income data" or "Consumption data" after a country's name, with its
  * details-on-demand card on hover. Not focusable, as the option is; a click
  * on it toggles the option like the rest of the row, and hovering it doesn't.
+ * A tap on it only shows the card: touch screens have no hover, so toggling
+ * the row would leave no way to read it
  */
 function WelfareTypeLabel({
     welfareType,
 }: {
     welfareType: WelfareType
 }): React.ReactElement {
+    // The option's press handling (react-aria) listens on the row, so events
+    // stopped here don't reach it; the card's own listeners are on the span
+    const isTouchPressRef = useRef(false)
+    const keepTouchFromRow = (event: React.SyntheticEvent): void => {
+        if (isTouchPressRef.current) event.stopPropagation()
+    }
     return (
         <Tippy
             {...WELFARE_DOD_TIPPY_PROPS}
@@ -376,6 +384,16 @@ function WelfareTypeLabel({
             appendTo={() => document.body}
         >
             <span
+                onPointerDown={(event) => {
+                    isTouchPressRef.current = event.pointerType !== "mouse"
+                    keepTouchFromRow(event)
+                }}
+                onPointerUp={keepTouchFromRow}
+                onMouseDown={keepTouchFromRow}
+                onMouseUp={keepTouchFromRow}
+                onTouchStart={keepTouchFromRow}
+                onTouchEnd={keepTouchFromRow}
+                onClick={keepTouchFromRow}
                 style={{
                     flex: "0 0 auto",
                     marginLeft: 8,
