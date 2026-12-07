@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import cx from "clsx"
-import { useSearchParams } from "react-router-dom-v5-compat"
+import { useSearchParams } from "../useSearchParams.js"
 import {
     LATEST_TYPE_VALUES,
     LatestState,
