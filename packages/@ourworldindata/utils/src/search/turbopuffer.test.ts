@@ -88,21 +88,34 @@ describe("region failover", () => {
         const asked = stubFetch({
             "aws-us-east-1": async () => Response.json(COUNT_RESPONSE),
         })
-        await expect(count(["aws-us-east-1", "aws-eu-central-1"])).resolves.toBe(7)
+        await expect(
+            count(["aws-us-east-1", "aws-eu-central-1"])
+        ).resolves.toBe(7)
         expect(asked).toEqual(["aws-us-east-1"])
     })
 
     it.each([
         ["a server error", async () => new Response("down", { status: 503 })],
-        ["rate limiting", async () => new Response("slow down", { status: 429 })],
-        ["a namespace the region lacks", async () => new Response("", { status: 404 })],
-        ["no response", async () => Promise.reject(new TypeError("fetch failed"))],
+        [
+            "rate limiting",
+            async () => new Response("slow down", { status: 429 }),
+        ],
+        [
+            "a namespace the region lacks",
+            async () => new Response("", { status: 404 }),
+        ],
+        [
+            "no response",
+            async () => Promise.reject(new TypeError("fetch failed")),
+        ],
     ])("goes to the next region on %s", async (_, failure) => {
         const asked = stubFetch({
             "aws-us-east-1": failure,
             "aws-eu-central-1": async () => Response.json(COUNT_RESPONSE),
         })
-        await expect(count(["aws-us-east-1", "aws-eu-central-1"])).resolves.toBe(7)
+        await expect(
+            count(["aws-us-east-1", "aws-eu-central-1"])
+        ).resolves.toBe(7)
         expect(asked).toEqual(["aws-us-east-1", "aws-eu-central-1"])
     })
 
@@ -117,28 +130,32 @@ describe("region failover", () => {
                 ),
             "aws-eu-central-1": async () => Response.json(COUNT_RESPONSE),
         })
-        await expect(count(["aws-us-east-1", "aws-eu-central-1"])).resolves.toBe(7)
+        await expect(
+            count(["aws-us-east-1", "aws-eu-central-1"])
+        ).resolves.toBe(7)
         expect(asked).toEqual(["aws-us-east-1", "aws-eu-central-1"])
     })
 
     it("doesn't retry a query turbopuffer rejected, which every region would reject", async () => {
         const asked = stubFetch({
-            "aws-us-east-1": async () => new Response("bad filter", { status: 400 }),
+            "aws-us-east-1": async () =>
+                new Response("bad filter", { status: 400 }),
             "aws-eu-central-1": async () => Response.json(COUNT_RESPONSE),
         })
-        await expect(count(["aws-us-east-1", "aws-eu-central-1"])).rejects.toThrow(
-            /400 bad filter/
-        )
+        await expect(
+            count(["aws-us-east-1", "aws-eu-central-1"])
+        ).rejects.toThrow(/400 bad filter/)
         expect(asked).toEqual(["aws-us-east-1"])
     })
 
     it("fails with the last region's error when every region fails", async () => {
         stubFetch({
             "aws-us-east-1": async () => new Response("down", { status: 503 }),
-            "aws-eu-central-1": async () => new Response("also down", { status: 502 }),
+            "aws-eu-central-1": async () =>
+                new Response("also down", { status: 502 }),
         })
-        await expect(count(["aws-us-east-1", "aws-eu-central-1"])).rejects.toThrow(
-            /aws-eu-central-1: 502 also down/
-        )
+        await expect(
+            count(["aws-us-east-1", "aws-eu-central-1"])
+        ).rejects.toThrow(/aws-eu-central-1: 502 also down/)
     })
 })
