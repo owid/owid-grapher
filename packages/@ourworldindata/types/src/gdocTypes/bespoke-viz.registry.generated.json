@@ -1,6 +1,146 @@
 {
   "bundles": [
     {
+      "id": "ai-training-compute",
+      "entryFile": "bespoke/projects/ai-training-compute/src/index.tsx",
+      "sidecarFile": "bespoke/projects/ai-training-compute/docs.md",
+      "prose": {
+        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with Epoch AI's data on notable AI models.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}\n```"
+      },
+      "examples": [
+        {
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 0
+        },
+        {
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 1
+        },
+        {
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 2
+        }
+      ],
+      "variants": [
+        {
+          "name": "scatter",
+          "description": "The computation used to train each notable AI model, by publication date, colored by developer or by whether the figure was reported or estimated",
+          "defaultSize": "wide",
+          "archie": "{.bespoke-component}\nbundle: ai-training-compute\nvariant: scatter\nsize: wide\n{}\n"
+        }
+      ],
+      "config": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "Chart title",
+          "default": "Computation used to train notable AI models"
+        },
+        {
+          "name": "subtitle",
+          "type": "string",
+          "description": "Chart subtitle. Defaults to one explaining the current colors, which changes with them"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "Note in the chart's footer",
+          "default": "One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. Where developers don’t report it, Epoch AI estimates training compute from model size, training data, hardware, or cost; the least-documented estimates may be off by a factor of about 30."
+        },
+        {
+          "name": "startYear",
+          "type": "integer",
+          "description": "First year shown first. Defaults to the year of the earliest model"
+        },
+        {
+          "name": "endYear",
+          "type": "integer",
+          "description": "Last year shown first, included in full. Defaults to the year of the latest model"
+        },
+        {
+          "name": "colorBy",
+          "type": "enum",
+          "values": [
+            "reporting",
+            "developer"
+          ],
+          "description": "Coloring shown first: whether the developer reported the figure or Epoch AI estimated it, or the developer",
+          "default": "reporting"
+        },
+        {
+          "name": "yScale",
+          "type": "enum",
+          "values": [
+            "log",
+            "linear"
+          ],
+          "description": "Y-axis scale shown first",
+          "default": "log"
+        },
+        {
+          "name": "yAxisMin",
+          "type": "custom",
+          "format": "A number of FLOP, such as `1e24`, `10^24`, `10²⁴` or `3 × 10^24` (`10e24` is 10²⁵)",
+          "description": "Bottom of the y axis. Defaults to fit the models in view on a log axis, and to 0 on a linear one"
+        },
+        {
+          "name": "yAxisMax",
+          "type": "custom",
+          "format": "A number of FLOP, such as `1e27`, `10^27`, `10²⁷` or `3 × 10^27` (`10e27` is 10²⁸)",
+          "description": "Top of the y axis. Defaults to fit the models in view"
+        },
+        {
+          "name": "aspectRatio",
+          "type": "custom",
+          "format": "Width to height, such as `16:9`, `4:3` or `1.6`",
+          "description": "Shape of the chart area, at least 360px tall. Defaults to a fixed height of 600px, 480px on phones"
+        },
+        {
+          "name": "labeledModels",
+          "type": "string",
+          "description": "Comma-separated names of the models to label, as in the data, most important first. A label that doesn't fit is dropped",
+          "default": "GPT-6 Astra, Llama 3.1-405B, GPT-4 (Mar 2023), GPT-3 175B (davinci), AlexNet, Perceptron Mark I, Theseus"
+        },
+        {
+          "name": "linearLabeledModels",
+          "type": "string",
+          "description": "Comma-separated names of the models to label on a linear y axis only, after those in labeledModels",
+          "default": "Grok 4, GPT-4.5, Grok 3"
+        },
+        {
+          "name": "hideColorBy",
+          "type": "boolean",
+          "description": "Hide the “Color by” dropdown. With a color-keyed subtitle, that subtitle becomes the legend"
+        },
+        {
+          "name": "hideYScaleToggle",
+          "type": "boolean",
+          "description": "Hide the switch between a log and a linear y axis"
+        },
+        {
+          "name": "hideTimeline",
+          "type": "boolean",
+          "description": "Hide the time range slider under the chart"
+        },
+        {
+          "name": "showUncertainty",
+          "type": "boolean",
+          "description": "Show each estimate's 90% uncertainty range: within 3×, 10× or 31× either way, by Epoch AI's confidence in it. Models without a rating have none"
+        },
+        {
+          "name": "disableRangeReveal",
+          "type": "boolean",
+          "description": "Keep uncertainty ranges cut off by the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend. With showUncertainty only"
+        }
+      ]
+    },
+    {
       "id": "causes-of-death",
       "entryFile": "bespoke/projects/causes-of-death/src/index.tsx",
       "prose": {

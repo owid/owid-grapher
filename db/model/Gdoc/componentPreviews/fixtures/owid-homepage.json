@@ -3564,10 +3564,10 @@
                                         "startIndex": 9649,
                                         "endIndex": 9699,
                                         "textRun": {
-                                            "content": "https://ourworldindata.org/explorers/global-health",
+                                            "content": "https://ourworldindata.org/grapher/global-health",
                                             "textStyle": {
                                                 "link": {
-                                                    "url": "https://ourworldindata.org/explorers/global-health"
+                                                    "url": "https://ourworldindata.org/grapher/global-health"
                                                 }
                                             }
                                         }

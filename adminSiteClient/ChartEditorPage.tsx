@@ -2,7 +2,7 @@ import React from "react"
 import * as _ from "lodash-es"
 import { observer } from "mobx-react"
 import { observable, computed, runInAction, action, makeObservable } from "mobx"
-import { Redirect } from "react-router-dom"
+import { Navigate } from "react-router"
 import {
     getParentIndicatorIdFromChartConfig,
     Json,
@@ -634,7 +634,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         return (
             <AdminLayout noSidebar>
                 {this.newChartId && (
-                    <Redirect to={`/charts/${this.newChartId}/edit`} />
+                    <Navigate to={`/charts/${this.newChartId}/edit`} replace />
                 )}
                 {this.isLoaded ? (
                     this.renderEditor()

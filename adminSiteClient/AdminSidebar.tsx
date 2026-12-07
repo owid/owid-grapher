@@ -26,6 +26,7 @@ import {
     faDisplay,
     faLinkSlash,
     faCodeCompare,
+    faEnvelope,
 } from "@fortawesome/free-solid-svg-icons"
 
 import { ETL_WIZARD_URL } from "../settings/clientSettings.mjs"
@@ -165,7 +166,7 @@ export const AdminSidebar = (): React.ReactElement => (
             </li>
             <li className="header">SETTINGS</li>
             <li>
-                <Link to="/users/">
+                <Link to="/users">
                     <FontAwesomeIcon icon={faUser} className="fa-fw" /> Users
                 </Link>
             </li>
@@ -210,6 +211,11 @@ export const AdminSidebar = (): React.ReactElement => (
                 <Link to="/callout-functions">
                     <FontAwesomeIcon icon={faCircleInfo} className="fa-fw" />{" "}
                     Callout functions
+                </Link>
+            </li>
+            <li>
+                <Link to="/email-notifications-preview">
+                    <FontAwesomeIcon icon={faEnvelope} /> Email preview
                 </Link>
             </li>
         </ul>

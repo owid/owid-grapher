@@ -63,17 +63,11 @@ import {
     BAKED_BASE_URL,
     PUBLISHED_AT_FORMAT,
 } from "../settings/clientSettings.mjs"
-import { RouteComponentProps } from "react-router-dom"
+import { useNavigate } from "react-router"
 import * as R from "remeda"
 
-interface GdocsMatchParams {
-    id: string
-}
-
-export type GdocsMatchProps = RouteComponentProps<GdocsMatchParams>
-
-export const GdocsPreviewPage = ({ match, history }: GdocsMatchProps) => {
-    const { id } = match.params
+export const GdocsPreviewPage = ({ id }: { id: string }) => {
+    const navigate = useNavigate()
     const [gdoc, setGdoc] = useState<{
         original?: OwidGdoc
         current?: OwidGdoc
@@ -276,7 +270,7 @@ export const GdocsPreviewPage = ({ match, history }: GdocsMatchProps) => {
     const handleDelete = async (tombstone?: CreateTombstoneData) => {
         if (!currentGdoc) return
         await deleteGdoc(admin, currentGdoc.id, tombstone)
-        history.push("/gdocs")
+        void navigate("/gdocs")
     }
 
     const updateTagsMutation = useUpdateGdocTags()
@@ -346,7 +340,7 @@ export const GdocsPreviewPage = ({ match, history }: GdocsMatchProps) => {
                 >
                     <Col flex={1}>
                         <Space>
-                            <Button onClick={() => history.push("/gdocs")}>
+                            <Button onClick={() => navigate("/gdocs")}>
                                 <FontAwesomeIcon icon={faAngleLeft} />
                             </Button>
                             <Typography.Title className="mb-0" level={4}>

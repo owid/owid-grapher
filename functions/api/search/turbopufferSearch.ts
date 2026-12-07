@@ -8,7 +8,7 @@ import {
     SearchMatchRanges,
     SearchSnippet,
     SearchTitleHighlights,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import * as R from "remeda"
 import {
@@ -471,7 +471,7 @@ export async function searchPagesTurbopuffer(
 export async function recommendTopicPagesTurbopuffer(
     request: TurbopufferRequest,
     state: SearchState,
-    loadTagGraph: () => Promise<TagGraphRoot>,
+    loadTagGraph: () => Promise<PublicTagGraphArea[]>,
     offset: number,
     length: number,
     baseUrl: string

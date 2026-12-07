@@ -36,13 +36,9 @@ import {
     UserCountryInformation,
     Time,
     TimeBound,
-    TagGraphRoot,
-    TagGraphRootName,
-    TagGraphNode,
     GrapherInterface,
     DimensionProperty,
     GRAPHER_CHART_TYPES,
-    DbPlainTag,
     AssetMap,
     OwidGdocAnnouncementInterface,
     OwidGdocAboutInterface,
@@ -1424,6 +1420,7 @@ export function extractGdocPageData(gdoc: OwidGdoc) {
         "breadcrumbs",
         "manualBreadcrumbs",
         "tags",
+        "topicArea",
     ])
 
     // Also generic properties. A separate function call because R.pick can only take so many arguments before TS complains
@@ -2405,107 +2402,6 @@ export function commafyNumber(value: number): string {
 
 export function isFiniteWithGuard(value: unknown): value is number {
     return isFinite(value as any)
-}
-
-/**
- * Collapse all paths to topic tags into a single array of unique parent tag
- * names, including the original tags if they are topics. This is used across
- * all Algolia indexing utilities to ensure comprehensive search results when
- * faceting by topic.
- *
- * Use with getTagHierarchiesByChildName to get the topic hierarchies
- *
- */
-export const getUniqueNamesFromTagHierarchies = (
-    tagNames: string[],
-    tagHierarchiesByChildName: Record<
-        string,
-        Pick<DbPlainTag, "id" | "name" | "slug">[][]
-    >
-): string[] => {
-    return R.unique(
-        tagNames.flatMap((tagName) =>
-            (tagHierarchiesByChildName[tagName] ?? []) // fallback for non-topic tags
-                .flatMap((tagHierarchy) => tagHierarchy.map((tag) => tag.name))
-        )
-    )
-}
-
-export function createTagGraph(
-    tagGraphByParentId: Record<number, any>,
-    rootId: number
-): TagGraphRoot {
-    const tagGraph: TagGraphRoot = {
-        id: rootId,
-        name: TagGraphRootName,
-        slug: null,
-        isTopic: false,
-        isSearchable: false,
-        path: [rootId],
-        weight: 0,
-        children: [],
-    }
-
-    function recursivelySetChildren(node: TagGraphNode): TagGraphNode {
-        const children = tagGraphByParentId[node.id]
-        if (!children) return node
-
-        for (const child of children) {
-            const childNode: TagGraphNode = {
-                id: child.childId,
-                path: [...node.path, child.childId],
-                name: child.name,
-                slug: child.slug,
-                isTopic: child.isTopic,
-                isSearchable: child.isSearchable,
-                weight: child.weight,
-                children: [],
-            }
-
-            node.children.push(recursivelySetChildren(childNode))
-        }
-        return node
-    }
-
-    return recursivelySetChildren(tagGraph) as TagGraphRoot
-}
-
-export const getAllChildrenOfArea = (area: TagGraphNode): TagGraphNode[] => {
-    const children = []
-    for (const child of area.children) {
-        children.push(child)
-        children.push(...getAllChildrenOfArea(child))
-    }
-    return children
-}
-
-/**
- * topicTagGraph.json includes sub-areas: non-searchable tags that have searchable children
- * e.g. "Health" is an area, "Life & Death" is a sub-area, and "Life Expectancy" is a topic,
- * This function flattens the graph by removing sub-areas and moving their children up to the area level
- * e.g. "Life Expectancy" becomes a child of "Health" instead of "Life & Death"
- * We need this because the all-topics section on the homepage renders sub-areas, but the site nav doesn't
- * Note that topics can have children (e.g. "Air Pollution" is a topic, and "Indoor Air Pollution" is a sub-topic)
- * Such cases are not flattened here, but in the frontend with getAllChildrenOfArea
- * Searchable tags include both topics (tags with a topic page) and tags with searchableInAlgolia set
- */
-export function flattenNonTopicNodes(tagGraph: TagGraphRoot): TagGraphRoot {
-    const flattenNodes = (nodes: TagGraphNode[]): TagGraphNode[] =>
-        nodes.flatMap((node) =>
-            !node.isSearchable && node.children.length
-                ? flattenNodes(node.children)
-                : node.isSearchable
-                  ? [{ ...node, children: flattenNodes(node.children) }]
-                  : []
-        )
-
-    return {
-        ...tagGraph,
-        children: tagGraph.children.map((area) => ({
-            ...area,
-            children: flattenNodes(area.children),
-        })),
-    }
 }
 
 export function formatInlineList(

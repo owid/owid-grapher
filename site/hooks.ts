@@ -1,7 +1,6 @@
 import * as _ from "lodash-es"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { MultiEmbedderSingleton } from "./multiembedder/MultiEmbedder.js"
-import { getWindowQueryStr } from "@ourworldindata/utils"
 import { reaction } from "mobx"
 
 // True while the user is actively scrolling; flips back to false once
@@ -81,43 +80,6 @@ export const useMobxStateToReactState = <T>(
         return disposer
     }, [enabled, mobxStateGetter])
     return state
-}
-
-export const useWindowQueryParams = () => {
-    function subscribe(callback: () => void) {
-        const navigation = window.navigation
-        if (navigation) {
-            // At the time of writing (June 2025), the Navigation API is only
-            // available in Chrome/Edge 102+, and not in Firefox or Safari.
-            // https://caniuse.com/mdn-api_navigation
-            navigation.addEventListener("navigatesuccess", callback)
-            return () => {
-                navigation.removeEventListener("navigatesuccess", callback)
-            }
-        } else {
-            // Fall back to polling.
-            let lastQueryString = getWindowQueryStr()
-            const interval = setInterval(() => {
-                const currentQueryString = getWindowQueryStr()
-                if (currentQueryString !== lastQueryString) {
-                    lastQueryString = currentQueryString
-                    callback()
-                }
-            }, 1000)
-            return () => clearInterval(interval)
-        }
-    }
-
-    function getSnapshot() {
-        if (typeof window === "undefined") return ""
-        return getWindowQueryStr()
-    }
-
-    function getServerSnapshot() {
-        return ""
-    }
-
-    return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
 const subscribeToNothing = () => () => undefined

@@ -6,8 +6,7 @@ import {
     SearchChartHit,
     SearchSnippet,
     OwidGdocType,
-    TagGraphNode,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import {
@@ -147,9 +146,12 @@ export function pageHitUrl(
     })
 }
 
-/** Every tag name under a tag graph node */
-const tagNames = (node: TagGraphNode): string[] =>
-    node.children.flatMap((child) => [child.name, ...tagNames(child)])
+/** Every area and topic name in the tag graph */
+const tagNames = (tagGraph: PublicTagGraphArea[]): string[] =>
+    tagGraph.flatMap((area) => [
+        area.name,
+        ...area.topics.map((topic) => topic.name),
+    ])
 
 /**
  * Throws a SearchValidationError when the filters name a topic that isn't in
@@ -158,7 +160,7 @@ const tagNames = (node: TagGraphNode): string[] =>
  */
 export async function assertTopicsInTagGraph(
     filters: Filter[],
-    loadTagGraph: () => Promise<TagGraphNode>
+    loadTagGraph: () => Promise<PublicTagGraphArea[]>
 ): Promise<void> {
     const requestedTopics = getFilterNamesOfType(filters, FilterType.TOPIC)
     if (requestedTopics.size === 0) return
@@ -368,7 +370,7 @@ export async function searchPages(
 export async function searchTopicPages(
     config: AlgoliaConfig,
     state: SearchState,
-    loadTagGraph: () => Promise<TagGraphRoot>,
+    loadTagGraph: () => Promise<PublicTagGraphArea[]>,
     offset: number = 0,
     length: number = 10,
     baseUrl: string = "https://ourworldindata.org"

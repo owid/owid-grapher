@@ -1,5 +1,5 @@
 import {
-    TagGraphRoot,
+    PublicTagGraphArea,
     FilterType,
     TemplateConfig,
     SearchResultType,
@@ -38,7 +38,11 @@ import { getSynonymMap, listedRegionsNames } from "@ourworldindata/utils"
 
 const analytics = new SiteAnalytics()
 
-export const Search = ({ topicTagGraph }: { topicTagGraph: TagGraphRoot }) => {
+export const Search = ({
+    topicTagGraph,
+}: {
+    topicTagGraph: PublicTagGraphArea[]
+}) => {
     // Extract topic and area data from the graph
     const { allAreas: eligibleAreas, allTopics: eligibleTopics } =
         useTagGraphTopics(topicTagGraph)

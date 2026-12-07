@@ -76,6 +76,7 @@
                     {
                         "group": [
                             "@ourworldindata/*/**",
+                            "!@ourworldindata/types/email-notifications-schemas",
                             // Polyfills must be bundled from source ahead of all other code
                             "!@ourworldindata/utils/src/polyfills.js",
                             // scss can only be imported from source
@@ -142,6 +143,10 @@
         "import/no-duplicates": "warn",
         "import/no-named-as-default": "warn",
 
+        "mobx/exhaustive-make-observable": "off", // explicitly turned off, since it doesn't work well with our setup that's mixing decorators and makeObservable calls
+        "mobx/missing-make-observable": "off", // explicitly turned off, since it doesn't work well with our setup that's mixing decorators and makeObservable calls
+        "mobx/missing-observer": "off", // explicitly turned off, since it doesn't work well with our setup that's mixing decorators and makeObservable calls
+        "mobx/no-anonymous-observer": "off", // explicitly turned off, since it doesn't work well with our setup that's mixing decorators and makeObservable calls
         "mobx/unconditional-make-observable": "error",
 
         "oxc/bad-match-all-arg": "error",

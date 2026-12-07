@@ -3,7 +3,7 @@ import {
     EntityName,
     LATEST_FEED_TYPE_VALUES,
     OwidGdocType,
-    TagGraphRoot,
+    PublicTagGraphArea,
     SearchState,
     SearchChartHit,
     type AllChartsBlockHit,
@@ -188,7 +188,7 @@ function datasetParams(state: SearchState): SearchApiParams {
 /** A few of each topic's charts, for browsing without a query */
 export async function queryDataTopics(
     state: SearchState,
-    tagGraph: TagGraphRoot,
+    tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
 ): Promise<{ title: string; charts: SearchResults<SearchChartHit> }[]> {
     const dataTopics = [...getSelectableTopics(tagGraph, selectedTopic)]
@@ -447,7 +447,7 @@ export async function queryLatestPages(
 
 /** A few of each topic's articles and its topic pages, for browsing without a query */
 export async function queryWritingTopics(
-    tagGraph: TagGraphRoot,
+    tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
 ): Promise<
     {

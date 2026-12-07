@@ -3,7 +3,7 @@ import {
     SearchState,
     SynonymMap,
     TemplateConfig,
-    TagGraphRoot,
+    PublicTagGraphArea,
     SearchActions,
 } from "@ourworldindata/types"
 import { SiteAnalytics } from "../SiteAnalytics.js"
@@ -12,7 +12,7 @@ interface SearchContextType {
     state: SearchState
     actions: SearchActions
     templateConfig: TemplateConfig
-    topicTagGraph: TagGraphRoot
+    topicTagGraph: PublicTagGraphArea[]
     synonymMap: SynonymMap
     analytics: SiteAnalytics
 }

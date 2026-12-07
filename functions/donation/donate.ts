@@ -55,11 +55,17 @@ export const onRequestPost: PagesFunction<Env> = async ({
             throw new JsonError(`Invalid donation request: ${message}`, 400)
         }
 
-        if (
-            !(await isCaptchaValid(data.captchaToken, env.TURNSTILE_SECRET_KEY))
+        const captcha = await verifyCaptcha(
+            data.captchaToken,
+            env.TURNSTILE_SECRET_KEY
         )
+        if (!captcha.success)
             throw new JsonError(
-                `The CAPTCHA challenge failed. ${PLEASE_TRY_AGAIN}`
+                `The CAPTCHA challenge failed. ${PLEASE_TRY_AGAIN}`,
+                400,
+                {
+                    cause: `Turnstile error codes: ${captcha.errorCodes.join(", ") || "none"}`,
+                }
             )
 
         const session = await createCheckoutSession(data, env.STRIPE_API_KEY)
@@ -75,13 +81,13 @@ export const onRequestPost: PagesFunction<Env> = async ({
         // Using "waitUntil" to make sure the worker doesn't exit before the
         // request to Slack is complete. Not using "await" to avoid delaying
         // sending the response to the client.
-        waitUntil(
-            logError(
-                stringifyUnknownError(error) ?? "Unknown error",
-                filePath,
-                env
-            )
-        )
+        const message = stringifyUnknownError(error) ?? "Unknown error"
+        // The cause is only logged, not sent to the client.
+        const cause =
+            error instanceof Error && typeof error.cause === "string"
+                ? ` (${error.cause})`
+                : ""
+        waitUntil(logError(`${message}${cause}`, filePath, env))
         if (!(error instanceof JsonError) || error.status >= 500) {
             Sentry.captureException(error)
         }
@@ -95,7 +101,14 @@ export const onRequestPost: PagesFunction<Env> = async ({
     }
 }
 
-async function isCaptchaValid(token: string, key: string): Promise<boolean> {
+// TODO: replace with validateNewsletterCaptcha from _common/newsletterCaptcha.ts
+// once it accepts a "donate" action; that version adds a timeout and checks
+// the widget action.
+// Error codes: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/#error-codes
+async function verifyCaptcha(
+    token: string,
+    key: string
+): Promise<{ success: boolean; errorCodes: string[] }> {
     const response = await fetch(
         "https://challenges.cloudflare.com/turnstile/v0/siteverify",
         {
@@ -109,6 +122,7 @@ async function isCaptchaValid(token: string, key: string): Promise<boolean> {
             }),
         }
     )
-    const json: { success: boolean } = await response.json()
-    return json.success
+    const json: { success: boolean; "error-codes"?: string[] } =
+        await response.json()
+    return { success: json.success, errorCodes: json["error-codes"] ?? [] }
 }

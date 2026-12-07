@@ -26,6 +26,7 @@ import {
     UNLISTED_TAG_NAME,
 } from "@ourworldindata/types"
 import { parseAndMigrateChartConfig } from "./ChartConfigs.js"
+import { getAllTopicTags } from "./TagGraph.js"
 import type Anthropic from "@anthropic-ai/sdk"
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
 import { getAnthropicClient } from "../../serverUtils/anthropic.js"
@@ -500,7 +501,7 @@ export async function getTopicSuggestions(
         chartConfigOnly.config
     )
 
-    const topics = await db.getAllTopicTags(knex)
+    const topics = await getAllTopicTags(knex)
 
     if (!topics.length) throw new JsonError("No topics found", 404)
 
