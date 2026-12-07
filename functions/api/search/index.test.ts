@@ -47,7 +47,9 @@ describe("Search API endpoint", () => {
                     hitsPerPage: 20,
                 })
 
-            const request = new Request("http://localhost/api/search?q=test")
+            const request = new Request(
+                "http://localhost/api/search?engine=turbopuffer&q=test"
+            )
             await onRequestGet({ request, env: mockEnv } as any)
 
             expect(mockSearchCharts).toHaveBeenCalled()
@@ -66,7 +68,7 @@ describe("Search API endpoint", () => {
                 })
 
             const request = new Request(
-                "http://localhost/api/search?q=test&type=charts"
+                "http://localhost/api/search?engine=turbopuffer&q=test&type=charts"
             )
             await onRequestGet({ request, env: mockEnv } as any)
 
@@ -85,7 +87,7 @@ describe("Search API endpoint", () => {
                 })
 
             const request = new Request(
-                "http://localhost/api/search?q=test&type=pages"
+                "http://localhost/api/search?engine=turbopuffer&q=test&type=pages"
             )
             await onRequestGet({ request, env: mockEnv } as any)
 
@@ -94,7 +96,7 @@ describe("Search API endpoint", () => {
 
         it("rejects invalid type parameter", async () => {
             const request = new Request(
-                "http://localhost/api/search?q=test&type=invalid"
+                "http://localhost/api/search?engine=turbopuffer&q=test&type=invalid"
             )
             const response = await onRequestGet({
                 request,
@@ -121,7 +123,7 @@ describe("Search API endpoint", () => {
                 })
 
             const request = new Request(
-                "http://localhost/api/search?q=test&type=pages&page=2&hitsPerPage=10"
+                "http://localhost/api/search?engine=turbopuffer&q=test&type=pages&page=2&hitsPerPage=10"
             )
             await onRequestGet({ request, env: mockEnv } as any)
 
@@ -149,7 +151,7 @@ describe("Search API endpoint", () => {
                 })
 
             const request = new Request(
-                "http://localhost/api/search?q=climate&type=pages"
+                "http://localhost/api/search?engine=turbopuffer&q=climate&type=pages"
             )
             await onRequestGet({ request, env: mockEnv } as any)
 
@@ -179,7 +181,7 @@ describe("Search API endpoint", () => {
                 })
 
             const request = new Request(
-                "http://localhost/api/search?q=malaria&type=pages&pageTypes=data-insight"
+                "http://localhost/api/search?engine=turbopuffer&q=malaria&type=pages&pageTypes=data-insight"
             )
             await onRequestGet({ request, env: mockEnv } as any)
 
@@ -207,7 +209,7 @@ describe("Search API endpoint", () => {
                 })
 
             const request = new Request(
-                "http://localhost/api/search?q=malaria&type=pages&pageTypes=article,%20about-page"
+                "http://localhost/api/search?engine=turbopuffer&q=malaria&type=pages&pageTypes=article,%20about-page"
             )
             await onRequestGet({ request, env: mockEnv } as any)
 
@@ -230,7 +232,7 @@ describe("Search API endpoint", () => {
             )
 
             const request = new Request(
-                "http://localhost/api/search?q=malaria&type=pages&pageTypes=bogus-type"
+                "http://localhost/api/search?engine=turbopuffer&q=malaria&type=pages&pageTypes=bogus-type"
             )
             const response = await onRequestGet({
                 request,
@@ -261,7 +263,7 @@ describe("Search API endpoint", () => {
                 .mockResolvedValue(chartsResponse)
 
             const request = new Request(
-                "http://localhost/api/search?q=deaths&resultType=writing"
+                "http://localhost/api/search?engine=turbopuffer&q=deaths&resultType=writing"
             )
             const response = await onRequestGet({
                 request,
@@ -286,7 +288,7 @@ describe("Search API endpoint", () => {
             ).mockResolvedValue(chartsResponse)
 
             const request = new Request(
-                "http://localhost/api/search?q=deaths&topic=Health"
+                "http://localhost/api/search?engine=turbopuffer&q=deaths&topic=Health"
             )
             const response = await onRequestGet({
                 request,
@@ -314,7 +316,7 @@ describe("Search API endpoint", () => {
             })
 
             const request = new Request(
-                "http://localhost/api/search?q=gdp&type=topics&pageTypes=bogus"
+                "http://localhost/api/search?engine=turbopuffer&q=gdp&type=topics&pageTypes=bogus"
             )
             const response = await onRequestGet({
                 request,
@@ -344,7 +346,7 @@ describe("Search API endpoint", () => {
             })
 
             const request = new Request(
-                "http://localhost/api/search?q=vaccines&type=pages&pageTypes=topic-page&topics=Health"
+                "http://localhost/api/search?engine=turbopuffer&q=vaccines&type=pages&pageTypes=topic-page&topics=Health"
             )
             const response = await onRequestGet({
                 request,
@@ -367,7 +369,7 @@ describe("Search API endpoint", () => {
             ).mockResolvedValue(chartsResponse)
 
             const request = new Request(
-                "http://localhost/api/search?q=deaths&toString=1&constructor=x"
+                "http://localhost/api/search?engine=turbopuffer&q=deaths&toString=1&constructor=x"
             )
             const response = await onRequestGet({
                 request,
@@ -400,7 +402,9 @@ describe("Search API endpoint", () => {
             ).mockResolvedValue(topicsResponse)
             const warningsFor = async (qs: string): Promise<unknown> => {
                 const response = await onRequestGet({
-                    request: new Request(`http://localhost/api/search?${qs}`),
+                    request: new Request(
+                        `http://localhost/api/search?engine=turbopuffer&${qs}`
+                    ),
                     env: mockEnv,
                 } as any)
                 const body = await response.json()
@@ -435,7 +439,7 @@ describe("Search API endpoint", () => {
 
             const response = await onRequestGet({
                 request: new Request(
-                    "http://localhost/api/search?q=gdp&type=pages&topics=&countries="
+                    "http://localhost/api/search?engine=turbopuffer&q=gdp&type=pages&topics=&countries="
                 ),
                 env: mockEnv,
             } as any)
@@ -452,7 +456,7 @@ describe("Search API endpoint", () => {
             ).mockResolvedValue(chartsResponse)
 
             const request = new Request(
-                "http://localhost/api/search?q=deaths&utm_source=owid-skills"
+                "http://localhost/api/search?engine=turbopuffer&q=deaths&utm_source=owid-skills"
             )
             const response = await onRequestGet({
                 request,
@@ -494,7 +498,7 @@ describe("Search API endpoint", () => {
             )
 
             const request = new Request(
-                "http://localhost/api/search?q=gdp&type=topics&countries=France"
+                "http://localhost/api/search?engine=turbopuffer&q=gdp&type=topics&countries=France"
             )
             await onRequestGet({ request, env: envWithAssets } as any)
 
@@ -529,7 +533,7 @@ describe("Search API endpoint", () => {
                 .mockResolvedValue(emptyPagesResponse)
 
             const request = new Request(
-                "http://localhost/api/search?q=gdp&type=pages&pageTypes=topic-page"
+                "http://localhost/api/search?engine=turbopuffer&q=gdp&type=pages&pageTypes=topic-page"
             )
             await onRequestGet({ request, env: envWithAssets } as any)
 
@@ -626,20 +630,19 @@ describe("Search API endpoint", () => {
             ).not.toHaveBeenCalled()
         })
 
-        it("answers from turbopuffer by default", async () => {
-            vi.spyOn(
-                turbopufferSearch,
-                "searchChartsTurbopuffer"
-            ).mockResolvedValue({ ...emptyCharts, nbHits: 1 })
+        it("answers from Algolia by default", async () => {
+            const algoliaCharts = vi
+                .spyOn(searchApi, "searchCharts")
+                .mockResolvedValue(emptyCharts)
             await onRequestGet({
                 request: new Request("http://localhost/api/search?q=test"),
-                env: mockEnv,
+                env: algoliaEnv,
             } as any)
 
+            expect(algoliaCharts).toHaveBeenCalledOnce()
             expect(
                 turbopufferSearch.searchChartsTurbopuffer
-            ).toHaveBeenCalledOnce()
-            expect(searchApi.searchCharts).not.toHaveBeenCalled()
+            ).not.toHaveBeenCalled()
         })
 
         it("rejects an unknown engine", async () => {
@@ -661,7 +664,7 @@ describe("Search API endpoint", () => {
         it("rejects a query over 512 characters", async () => {
             const response = await onRequestGet({
                 request: new Request(
-                    `http://localhost/api/search?q=${"a ".repeat(257)}`
+                    `http://localhost/api/search?engine=turbopuffer&q=${"a ".repeat(257)}`
                 ),
                 env: mockEnv,
             } as any)
@@ -677,7 +680,7 @@ describe("Search API endpoint", () => {
                 (
                     await onRequestGet({
                         request: new Request(
-                            `http://localhost/api/search?q=gdp&countries=${encodeURIComponent(countries.join("~"))}`
+                            `http://localhost/api/search?engine=turbopuffer&q=gdp&countries=${encodeURIComponent(countries.join("~"))}`
                         ),
                         env: mockEnv,
                     } as any)
@@ -696,7 +699,7 @@ describe("Search API endpoint", () => {
         it("filters by a region named in any case, and passes other entity names through", async () => {
             await onRequestGet({
                 request: new Request(
-                    "http://localhost/api/search?q=gdp&countries=france~CZECH%20REPUBLIC~Africa%20(FAO)"
+                    "http://localhost/api/search?engine=turbopuffer&q=gdp&countries=france~CZECH%20REPUBLIC~Africa%20(FAO)"
                 ),
                 env: mockEnv,
             } as any)
@@ -722,7 +725,7 @@ describe("Search API endpoint", () => {
     describe("pagination validation", () => {
         it("rejects a page that isn't a number", async () => {
             const request = new Request(
-                "http://localhost/api/search?q=test&page=abc"
+                "http://localhost/api/search?engine=turbopuffer&q=test&page=abc"
             )
             const response = await onRequestGet({
                 request,
@@ -737,7 +740,7 @@ describe("Search API endpoint", () => {
 
         it("rejects negative page", async () => {
             const request = new Request(
-                "http://localhost/api/search?q=test&page=-1"
+                "http://localhost/api/search?engine=turbopuffer&q=test&page=-1"
             )
             const response = await onRequestGet({
                 request,
@@ -752,7 +755,7 @@ describe("Search API endpoint", () => {
 
         it("rejects page > MAX_PAGE", async () => {
             const request = new Request(
-                "http://localhost/api/search?q=test&page=1001"
+                "http://localhost/api/search?engine=turbopuffer&q=test&page=1001"
             )
             const response = await onRequestGet({
                 request,
@@ -767,7 +770,7 @@ describe("Search API endpoint", () => {
 
         it("rejects hitsPerPage < 1", async () => {
             const request = new Request(
-                "http://localhost/api/search?q=test&hitsPerPage=0"
+                "http://localhost/api/search?engine=turbopuffer&q=test&hitsPerPage=0"
             )
             const response = await onRequestGet({
                 request,
@@ -782,7 +785,7 @@ describe("Search API endpoint", () => {
 
         it("rejects hitsPerPage > MAX_HITS_PER_PAGE", async () => {
             const request = new Request(
-                "http://localhost/api/search?q=test&hitsPerPage=101"
+                "http://localhost/api/search?engine=turbopuffer&q=test&hitsPerPage=101"
             )
             const response = await onRequestGet({
                 request,
@@ -798,7 +801,9 @@ describe("Search API endpoint", () => {
 
     describe("environment variables", () => {
         it("returns an error when TURBOPUFFER_API_KEY is missing", async () => {
-            const request = new Request("http://localhost/api/search?q=test")
+            const request = new Request(
+                "http://localhost/api/search?engine=turbopuffer&q=test"
+            )
             const response = await onRequestGet({
                 request,
                 env: { ...mockEnv, TURBOPUFFER_API_KEY: undefined },
@@ -827,7 +832,9 @@ describe("Search API endpoint", () => {
                 hitsPerPage: 20,
             })
 
-            const request = new Request("http://localhost/api/search?q=test")
+            const request = new Request(
+                "http://localhost/api/search?engine=turbopuffer&q=test"
+            )
             const response = await onRequestGet({
                 request,
                 env: mockEnv,
@@ -847,7 +854,7 @@ describe("Search API endpoint", () => {
 
         it("returns error response with CORS headers", async () => {
             const request = new Request(
-                "http://localhost/api/search?q=test&type=invalid"
+                "http://localhost/api/search?engine=turbopuffer&q=test&type=invalid"
             )
             const response = await onRequestGet({
                 request,

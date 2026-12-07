@@ -97,7 +97,10 @@ const search = async (
 ): Promise<Response> =>
     onRequestGet({
         request: Object.assign(
-            new Request(`http://localhost/api/search?${params}`),
+            // A test's own engine comes first, and the first value wins
+            new Request(
+                `http://localhost/api/search?${params}&engine=turbopuffer`
+            ),
             { cf: { continent } }
         ),
         env: searchEnv,
