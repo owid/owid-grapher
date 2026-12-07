@@ -125,7 +125,12 @@ export const ALGOLIA_INDEXING: boolean =
 export const TURBOPUFFER_API_KEY: string =
     serverSettings.TURBOPUFFER_API_KEY ?? ""
 // Lets indexToTurbopuffer write the namespaces /api/search reads, which only
-// the scheduled indexer should
+// the scheduled indexer should. Keys are scoped per turbopuffer organisation,
+// so this only matters where a key can write production's: there, a run by
+// hand against a local or staging database would replace what readers get
+// with stale rows, and then delete the newer ones as left over from an
+// earlier run. A safety catch, like ALGOLIA_INDEXING; staging servers'
+// prefixed namespaces don't need it.
 export const TURBOPUFFER_INDEXING: boolean =
     serverSettings.TURBOPUFFER_INDEXING === "true"
 // Puts the indexer and queryTurbopuffer on their own copy of each namespace
