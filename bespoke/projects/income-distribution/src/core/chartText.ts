@@ -63,10 +63,15 @@ export function chartNoteSegments(
     hasFadedTails = false
 ): NoteSegment[] {
     // Each sentence's segments; the countries' own sentence says what each
-    // reports, so it replaces the general one
+    // reports, so it replaces the general one. Both explain the two welfare
+    // types on demand
     const sentences: NoteSegment[][] = [
         welfareSentence ?? [
-            "Depending on the country, the data relates to income measured after taxes and benefits, or to consumption, per capita.",
+            "Depending on the country, the data relates to ",
+            { dod: "income" },
+            ", or to ",
+            { dod: "consumption" },
+            ", per capita.",
         ],
     ]
     if (hasFadedTails)

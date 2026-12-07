@@ -93,12 +93,13 @@ describe(livingOnLessThanPhrase, () => {
 
 describe(chartNoteSegments, () => {
     const GENERAL =
-        "Depending on the country, the data relates to income measured after taxes and benefits, or to consumption, per capita."
+        "Depending on the country, the data relates to income after taxes and benefits, or to consumption, per capita."
 
-    it("explains the data in general, as one string", () => {
-        expect(chartNoteSegments(INTERNATIONAL_DOLLAR, 2020, false)).toEqual([
-            GENERAL,
-        ])
+    it("explains the data in general, with the two welfare types as terms", () => {
+        const segments = chartNoteSegments(INTERNATIONAL_DOLLAR, 2020, false)
+        expect(noteText(segments)).toBe(GENERAL)
+        expect(segments).toContainEqual({ dod: "income" })
+        expect(segments).toContainEqual({ dod: "consumption" })
     })
 
     it("adds the international line's definition, the nowcast caveat and the conversion", () => {
@@ -106,9 +107,10 @@ describe(chartNoteSegments, () => {
         expect(noteText(segments)).toBe(
             `${GENERAL} The International Poverty Line is set by the World\u00a0Bank as its definition of extreme poverty. Figures for 2025 are World\u00a0Bank nowcasts, which extrapolate the latest household surveys using economic growth. Incomes in local currencies are converted from international-$ using purchasing power parity (PPP) conversion factors and adjusted for inflation to the latest year available.`
         )
-        // "nowcasts" is a term with a card; the strings around it are merged
-        expect(segments).toHaveLength(3)
-        expect(segments[1]).toEqual({ dod: "nowcast" })
+        // The welfare types and "nowcasts" are terms with cards; the strings
+        // around them are merged
+        expect(segments).toHaveLength(7)
+        expect(segments[5]).toEqual({ dod: "nowcast" })
         expect(
             noteText(
                 chartNoteSegments({ ...EURO, pricesYear: 2024 }, 2020, false)
