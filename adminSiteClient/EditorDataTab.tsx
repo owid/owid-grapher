@@ -519,6 +519,11 @@ export class EntitySelectionSection extends React.Component<{
         this.editor.removeInvalidFocusedSeriesNames()
     }
 
+    @action.bound onRemoveInvalidSelectedEntities() {
+        this.editor.removeInvalidSelectedEntityNames()
+        this.editor.removeInvalidFocusedSeriesNames()
+    }
+
     @action.bound onClearSelection() {
         this.editor.grapherState.selection.clearSelection()
     }
@@ -626,10 +631,17 @@ export class EntitySelectionSection extends React.Component<{
                     )}
                 />
                 {invalidSelectedEntityNames.size > 0 && (
-                    <div className="alert alert-warning">
+                    <div className="alert alert-warning InvalidSelectionWarning">
                         These selected entities aren't in the chart's data and
                         won't be plotted:{" "}
-                        {[...invalidSelectedEntityNames].join(", ")}
+                        {[...invalidSelectedEntityNames].join(", ")}.{" "}
+                        <button
+                            className="InvalidSelectionWarning__remove"
+                            type="button"
+                            onClick={this.onRemoveInvalidSelectedEntities}
+                        >
+                            Remove
+                        </button>
                     </div>
                 )}
                 <AddPeersSection editor={editor} />

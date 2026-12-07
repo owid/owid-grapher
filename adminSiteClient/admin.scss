@@ -716,6 +716,19 @@ $nav-height: 45px;
         }
     }
 
+    .InvalidSelectionWarning {
+        margin-top: 0.75rem;
+
+        .InvalidSelectionWarning__remove {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+    }
+
     .SelectionResetButtons {
         display: flex;
         justify-content: flex-end;
