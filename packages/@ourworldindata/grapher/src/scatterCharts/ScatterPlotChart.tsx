@@ -10,7 +10,7 @@ import { observable, computed, action, makeObservable } from "mobx"
 import { ScaleLinear, scaleSqrt } from "d3-scale"
 import { Quadtree, quadtree } from "d3-quadtree"
 import { pairs } from "d3-array"
-import { quantize, interpolate } from "d3-interpolate"
+import { quantize, interpolateNumber } from "d3-interpolate"
 import {
     Bounds,
     PointVector,
@@ -485,20 +485,17 @@ export class ScatterPlotChart
                                 PointVector.distance(a, b) /
                                     SCATTER_QUADTREE_SAMPLING_DISTANCE
                             ),
-                        lineRange = interpolate(
-                            { x: a.x, y: a.y },
-                            { x: b.x, y: b.y }
-                        ),
-                        coords = quantize(
-                            (pct: number) => _.clone(lineRange(pct)),
-                            numPoints
-                        )
+                        xRange = interpolateNumber(a.x, b.x),
+                        yRange = interpolateNumber(a.y, b.y)
 
-                    return coords.map((point) => ({
-                        series,
-                        x: point.x,
-                        y: point.y,
-                    }))
+                    return quantize(
+                        (pct: number) => ({
+                            series,
+                            x: xRange(pct),
+                            y: yRange(pct),
+                        }),
+                        numPoints
+                    )
                 })
             }
         )
