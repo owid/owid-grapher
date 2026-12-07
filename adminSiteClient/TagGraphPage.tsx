@@ -8,14 +8,14 @@ import {
     computed,
     makeObservable,
 } from "mobx"
-import * as lodash from "lodash-es"
 import { AdminLayout } from "./AdminLayout.js"
+import { TagGraph } from "@ourworldindata/utils"
 import {
-    MinimalTagWithMetadata,
-    TagGraphNode,
-    TagGraphRoot,
-    createTagGraph,
-} from "@ourworldindata/utils"
+    AdminTagGraphNode,
+    NormalizedTagGraph,
+    TagGraphEdge,
+    TagGraphTag,
+} from "@ourworldindata/types"
 import { TagBadge } from "./TagBadge.js"
 import { AdminAppContext, AdminAppContextType } from "./AdminAppContext.js"
 import {
@@ -28,9 +28,8 @@ import {
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faGrip } from "@fortawesome/free-solid-svg-icons"
-import { AutoComplete, Button, Popconfirm } from "antd"
-import { FlatTagGraph, FlatTagGraphNode } from "@ourworldindata/types"
-import { Link } from "react-router-dom"
+import { AutoComplete, Button, Popconfirm, message } from "antd"
+import { Link } from "react-router"
 
 function DraggableDroppable(props: {
     id: string
@@ -70,14 +69,14 @@ function DraggableDroppable(props: {
             }}
         >
             {React.Children.map(props.children, (child) => {
-                if (React.isValidElement(child)) {
-                    if (child.type === TagGraphNodeContainer) {
-                        return React.cloneElement(child, {
-                            ...(child.props as any),
-                            // If this node is being dragged, prevent all its children from being valid drop targets
-                            disableDroppable: shouldDisableDroppable,
-                        })
-                    }
+                if (
+                    React.isValidElement<TagGraphNodeContainerProps>(child) &&
+                    child.type === TagGraphNodeContainer
+                ) {
+                    return React.cloneElement(child, {
+                        // If this node is being dragged, prevent all its children from being valid drop targets
+                        disableDroppable: shouldDisableDroppable,
+                    })
                 }
                 return child
             })}
@@ -89,7 +88,7 @@ function DraggableDroppable(props: {
 }
 
 interface AddChildFormProps {
-    tags: MinimalTagWithMetadata[]
+    tags: readonly TagGraphTag[]
     label: string
     setChild: (parentId: number, childId: number) => void
     parentId: number
@@ -109,11 +108,24 @@ class AddChildForm extends React.Component<AddChildFormProps> {
         })
     }
 
+    @action.bound private openForm() {
+        this.isAddingTag = true
+    }
+
+    @action.bound private closeForm() {
+        this.isAddingTag = false
+        this.autocompleteValue = ""
+    }
+
+    @action.bound private setAutocompleteValue(value: string) {
+        this.autocompleteValue = value
+    }
+
     override render() {
         if (!this.isAddingTag) {
             return (
                 <Button
-                    onClick={() => (this.isAddingTag = true)}
+                    onClick={this.openForm}
                     type="primary"
                     className="add-tag-button"
                 >
@@ -127,7 +139,7 @@ class AddChildForm extends React.Component<AddChildFormProps> {
                     autoFocus
                     className="add-tag-input"
                     value={this.autocompleteValue}
-                    onChange={(value) => (this.autocompleteValue = value)}
+                    onChange={this.setAutocompleteValue}
                     options={this.props.tags.map((tag) => ({
                         value: tag.name,
                         label: tag.name,
@@ -148,39 +160,35 @@ class AddChildForm extends React.Component<AddChildFormProps> {
                         )
                         if (!tag) return
                         this.props.setChild(this.props.parentId, tag.id)
-                        this.isAddingTag = false
-                        this.autocompleteValue = ""
+                        this.closeForm()
                     }}
                     disabled={
-                        !this.props.tags
-                            .map((t) => t.name)
-                            .includes(this.autocompleteValue)
+                        !this.props.tags.some(
+                            (t) => t.name === this.autocompleteValue
+                        )
                     }
                 >
                     Add
                 </Button>
-                <Button onClick={() => (this.isAddingTag = false)}>
-                    Cancel
-                </Button>
+                <Button onClick={this.closeForm}>Cancel</Button>
             </form>
         )
     }
 }
 
 interface TagGraphNodeContainerProps {
-    node: TagGraphNode
+    node: AdminTagGraphNode
     parentId: number
+    tagGraph: TagGraph
     setWeight: (parentId: number, childId: number, weight: number) => void
     setChild: (parentId: number, childId: number) => void
     removeNode: (parentId: number, childId: number) => void
-    tags: MinimalTagWithMetadata[]
-    parentsById: Record<string, MinimalTagWithMetadata[]>
     disableDroppable?: boolean
 }
 
 @observer
 class TagGraphNodeContainer extends React.Component<TagGraphNodeContainerProps> {
-    constructor(props: any) {
+    constructor(props: TagGraphNodeContainerProps) {
         super(props)
         makeObservable(this)
         this.handleUpdateWeight = this.handleUpdateWeight.bind(this)
@@ -188,9 +196,8 @@ class TagGraphNodeContainer extends React.Component<TagGraphNodeContainerProps> 
 
     handleUpdateWeight(e: React.ChangeEvent<HTMLInputElement>) {
         const weight = Number(e.target.value)
-        const parentId = this.props.parentId
-        const childId = this.props.node.id
-        this.props.setWeight(parentId, childId, weight)
+        if (!Number.isFinite(weight)) return
+        this.props.setWeight(this.props.parentId, this.props.node.id, weight)
     }
 
     // Coparents are the other parents of this node
@@ -198,28 +205,27 @@ class TagGraphNodeContainer extends React.Component<TagGraphNodeContainerProps> 
     //  Health -> Obesity
     //  Food and Agriculture -> Diet -> Obesity
     //  If we're on the Health -> Obesity node, coparents = [Diet]
-    @computed get coparents() {
-        return (this.props.parentsById[this.props.node.id] || []).filter(
-            (tag) => tag.id !== this.props.parentId
-        )
+    @computed get coparents(): TagGraphTag[] {
+        return this.props.tagGraph
+            .getParents(this.props.node.id)
+            .filter((parent) => parent.id !== this.props.parentId)
     }
 
-    get addableTags() {
-        return this.props.tags.filter((tag) => {
-            const isDuplicate = tag.id === this.props.node.id
-            const isParent = this.props.node.path.includes(tag.id)
-            const isChild = this.props.node.children.find(
-                (c) => c.name === tag.name
+    @computed get addableTags(): TagGraphTag[] {
+        const existingChildIds = new Set(
+            this.props.node.children.map((child) => child.id)
+        )
+        return this.props.tagGraph.getAllTags().filter((tag) => {
+            if (existingChildIds.has(tag.id)) return false
+            return !this.props.tagGraph.wouldCreateCycle(
+                this.props.node.id,
+                tag.id
             )
-            const isCoparent = this.coparents.find((t) => t.id === tag.id)
-            return !isDuplicate && !isParent && !isChild && !isCoparent
         })
     }
 
     override render() {
         const { id, name, path, children, weight, isTopic } = this.props.node
-        const tag = this.props.tags.find((tag) => tag.id === id)
-        if (!tag) throw new Error(`Tag graph node ${id} not found`)
         const serializedPath = path.join("-")
         return (
             // IDs can't start with a number, so we prefix with "node-"
@@ -230,7 +236,10 @@ class TagGraphNodeContainer extends React.Component<TagGraphNodeContainerProps> 
                 className="tag-box"
                 disableDroppable={this.props.disableDroppable}
             >
-                <TagBadge tag={{ id, name }} tagGraphRole={tag.tagGraphRole} />
+                <TagBadge
+                    tag={{ id, name }}
+                    tagGraphRole={this.props.tagGraph.getRole(id)}
+                />
                 {isTopic ? (
                     <span
                         className="tag-box__is-topic"
@@ -277,7 +286,7 @@ class TagGraphNodeContainer extends React.Component<TagGraphNodeContainerProps> 
                             </div>
                         }
                         onConfirm={() =>
-                            this.props.removeNode(path.at(-2)!, id)
+                            this.props.removeNode(this.props.parentId, id)
                         }
                         okText="Yes"
                         cancelText="No"
@@ -287,13 +296,12 @@ class TagGraphNodeContainer extends React.Component<TagGraphNodeContainerProps> 
                         </Button>
                     </Popconfirm>
                 </div>
-                {children.map((node) => (
+                {children.map((childNode) => (
                     <TagGraphNodeContainer
-                        key={node.id}
-                        node={node}
-                        tags={this.props.tags}
+                        key={childNode.id}
+                        node={childNode}
                         parentId={id}
-                        parentsById={this.props.parentsById}
+                        tagGraph={this.props.tagGraph}
                         setWeight={this.props.setWeight}
                         removeNode={this.props.removeNode}
                         setChild={this.props.setChild}
@@ -305,21 +313,10 @@ class TagGraphNodeContainer extends React.Component<TagGraphNodeContainerProps> 
     }
 }
 
-function sortByWeightThenName(a: FlatTagGraphNode, b: FlatTagGraphNode) {
-    return b.weight - a.weight || a.name.localeCompare(b.name)
-}
-
 // "node-1-2-3" -> [1, 2, 3]
 function getPath(elementId?: string): number[] {
     if (!elementId) return []
     return elementId.split("-").slice(1).map(Number)
-}
-
-function insertChildAndSort(
-    children: FlatTagGraphNode[] = [],
-    newNode: FlatTagGraphNode
-): FlatTagGraphNode[] {
-    return [...children, newNode].sort(sortByWeightThenName)
 }
 
 @observer
@@ -327,122 +324,79 @@ export class TagGraphPage extends React.Component {
     static override contextType = AdminAppContext
     declare context: AdminAppContextType
 
+    rootId: number | null = null
+    tags: TagGraphTag[] = []
+    edges: TagGraphEdge[] = []
+    isSaving: boolean = false
+    hasUnsavedChanges: boolean = false
+
     constructor(props: Record<string, never>) {
         super(props)
 
         makeObservable(this, {
-            flatTagGraph: observable,
             rootId: observable,
-            addTagParentId: observable,
             tags: observable,
+            edges: observable,
+            isSaving: observable,
+            hasUnsavedChanges: observable,
         })
     }
 
-    flatTagGraph: FlatTagGraph = {}
-    rootId: number | null = null
-    addTagParentId: number | undefined = undefined
-    tags: MinimalTagWithMetadata[] = []
-
-    @computed get tagGraph(): TagGraphRoot | null {
-        if (!this.rootId) return null
-        return createTagGraph(this.flatTagGraph, this.rootId)
+    @computed get tagGraph(): TagGraph | null {
+        if (this.rootId === null) return null
+        return new TagGraph({
+            rootId: this.rootId,
+            tags: this.tags,
+            edges: this.edges,
+        })
     }
 
-    @computed get parentsById(): Record<string, MinimalTagWithMetadata[]> {
-        if (!this.tagGraph) return {}
-        const parentsById: Record<string, MinimalTagWithMetadata[]> = {}
-        for (const [parentId, children] of Object.entries(this.flatTagGraph)) {
-            for (const child of children) {
-                const parent = this.tags.find(
-                    (tag) => tag.id === Number(parentId)
-                )
-                if (parent) {
-                    if (!parentsById[child.childId]) {
-                        parentsById[child.childId] = [parent]
-                    } else {
-                        parentsById[child.childId].push(parent)
-                    }
-                }
-            }
-        }
-        return parentsById
+    @computed get adminTree(): AdminTagGraphNode | null {
+        return this.tagGraph?.toAdminTree() ?? null
     }
 
-    @computed get nonAreaTags() {
-        if (!this.rootId) return []
-        const areaTags = this.flatTagGraph[this.rootId]
-        const areaTagIds = areaTags?.map((tag) => tag.childId) ?? []
-        return this.tags.filter((tag) => !areaTagIds.includes(tag.id))
-    }
-
-    getAllChildrenOfNode(childId: number): FlatTagGraphNode[] {
-        const allChildren: FlatTagGraphNode[] =
-            toJS(this.flatTagGraph[childId]) || []
-
-        for (const child of allChildren) {
-            if (this.flatTagGraph[child.childId]) {
-                allChildren.push(...this.flatTagGraph[child.childId])
-            }
-        }
-
-        return allChildren
+    @computed get nonAreaTags(): TagGraphTag[] {
+        if (!this.tagGraph) return []
+        const areaIds = new Set(this.tagGraph.getAreas().map((area) => area.id))
+        return this.tags.filter((tag) => !areaIds.has(tag.id))
     }
 
     @action.bound setWeight(parentId: number, childId: number, weight: number) {
-        const parent = this.flatTagGraph[parentId]
-        if (!parent) return
-        const child = parent.find((node) => node.childId === childId)
-        if (!child) return
-        child.weight = weight
-        this.flatTagGraph[parentId] = parent.sort(sortByWeightThenName)
+        if (!Number.isFinite(weight)) return
+        this.edges = this.edges.map((edge) =>
+            edge.parentId === parentId && edge.childId === childId
+                ? { ...edge, weight }
+                : edge
+        )
+        this.hasUnsavedChanges = true
+    }
+
+    canAddEdge(parentId: number, childId: number): boolean {
+        if (!this.tagGraph) return false
+        if (this.tagGraph.wouldCreateCycle(parentId, childId)) {
+            void message.error("This operation would create a cycle")
+            return false
+        }
+        const alreadyExists = this.edges.some(
+            (edge) => edge.parentId === parentId && edge.childId === childId
+        )
+        if (alreadyExists) {
+            void message.error("This parent already has this child")
+            return false
+        }
+        return true
     }
 
     @action.bound setChild(parentId: number, childId: number) {
-        const siblings = this.flatTagGraph[parentId]
-        const tag = this.tags.find((tag) => tag.id === childId)
-        if (!tag) return
-        const child: FlatTagGraphNode = {
-            childId: tag.id,
-            parentId: parentId,
-            name: tag.name,
-            weight: 100,
-            slug: tag.slug,
-            isTopic: tag.isTopic,
-            isSearchable: tag.isSearchable,
-        }
-        if (siblings) {
-            this.flatTagGraph[parentId] = insertChildAndSort(siblings, child)
-        } else {
-            this.flatTagGraph[parentId] = [child]
-        }
+        if (!this.canAddEdge(parentId, childId)) return
+        this.edges = [...this.edges, { parentId, childId, weight: 100 }]
+        this.hasUnsavedChanges = true
     }
 
     @action.bound removeNode(parentId: number, childId: number) {
-        const children = this.flatTagGraph[parentId]
-        if (!children) return
-
-        // Remove the child from its parent. If there are no other children, delete the record
-        const remainingChildren = this.flatTagGraph[parentId].filter(
-            (node) => node.childId !== childId
-        )
-        if (remainingChildren.length) {
-            this.flatTagGraph[parentId] = remainingChildren
-        } else {
-            delete this.flatTagGraph[parentId]
-        }
-
-        // If the child had no other parents, delete its grandchildren also
-        // i.e. if you delete the "Health" area, the subgraph (Diseases -> Cardiovascular Disease, Cancer) will also be deleted,
-        // but the subgraph (Air Pollution -> Indoor Air Pollution, Outdoor Air Pollution) won't be, because it's still a child of "Energy and Environment"
-        const hasMultipleParents = this.parentsById[childId]
-        if (!hasMultipleParents) return
-
-        const grandchildren = this.flatTagGraph[childId]
-        if (!grandchildren) return
-
-        for (const grandchild of grandchildren) {
-            this.removeNode(childId, grandchild.childId)
-        }
+        if (!this.tagGraph) return
+        this.edges = this.tagGraph.removeEdgeAndPruneOrphans(parentId, childId)
+        this.hasUnsavedChanges = true
     }
 
     @action.bound handleDragEnd(event: DragEndEvent) {
@@ -454,62 +408,45 @@ export class TagGraphPage extends React.Component {
 
         const childPath = getPath(activeHtmlId)
         const newParentPath = getPath(overHtmlId)
-        const previousParentPath = childPath.slice(0, -1)
-        if (!childPath || !newParentPath || !previousParentPath) return
-
         const childId = childPath.at(-1)
+        const previousParentId = childPath.at(-2)
         const newParentId = newParentPath.at(-1)
-        const previousParentId = previousParentPath.at(-1)
         if (!childId || !previousParentId || !newParentId) return
 
-        const childNode = this.flatTagGraph[previousParentId].find(
-            (node) => node.childId === childId
-        )
-        if (!childNode) return
+        if (previousParentId === newParentId) return
 
-        const isNoop = lodash.isEqual(previousParentPath, newParentPath)
-        if (isNoop) return
+        if (!this.canAddEdge(newParentId, childId)) return
 
-        // Prevents these two structures:
-        // Parantheses indicate the subgraph that was dagged
-        // Energy -> (Energy)
-        // Nuclear Energy -> (Energy -> Nuclear Energy)
-        const allChildrenOfChild = this.getAllChildrenOfNode(childId)
-        const isCyclical = [childNode, ...allChildrenOfChild].find((child) =>
-            newParentPath.includes(child.childId)
+        this.edges = this.edges.map((edge) =>
+            edge.parentId === previousParentId && edge.childId === childId
+                ? { ...edge, parentId: newParentId }
+                : edge
         )
-        if (isCyclical) {
-            alert("This operation would create a cycle")
-            return
-        }
-        const isSibling = this.flatTagGraph[newParentId]?.find(
-            (node) => node.childId === childId
-        )
-        if (isSibling) {
-            alert("This parent already has this child")
-            return
-        }
-
-        // Add child to new parent
-        childNode.parentId = newParentId
-        this.flatTagGraph[newParentId] = insertChildAndSort(
-            this.flatTagGraph[newParentId],
-            childNode
-        )
-
-        // Remove child from previous parent
-        this.flatTagGraph[previousParentId] = this.flatTagGraph[
-            previousParentId
-        ].filter((node) => node.childId !== childId)
+        this.hasUnsavedChanges = true
     }
 
     @action.bound async saveTagGraph() {
-        if (!this.tagGraph) return
-        await this.context.admin.requestJSON(
-            "/api/tagGraph",
-            { tagGraph: toJS(this.flatTagGraph) },
-            "POST"
-        )
+        if (!this.tagGraph || this.isSaving) return
+        this.isSaving = true
+        try {
+            await this.context.admin.requestJSON(
+                "/api/tagGraph",
+                { edges: toJS(this.edges) },
+                "POST"
+            )
+            runInAction(() => {
+                this.hasUnsavedChanges = false
+                this.isSaving = false
+            })
+            void message.success("Tag graph saved")
+        } catch (err) {
+            runInAction(() => {
+                this.isSaving = false
+            })
+            void message.error(
+                err instanceof Error ? err.message : "Failed to save tag graph"
+            )
+        }
     }
 
     override render() {
@@ -525,7 +462,12 @@ export class TagGraphPage extends React.Component {
                                 setChild={this.setChild}
                                 label="Add area"
                             />
-                            <Button type="primary" onClick={this.saveTagGraph}>
+                            <Button
+                                type="primary"
+                                loading={this.isSaving}
+                                disabled={!this.hasUnsavedChanges}
+                                onClick={this.saveTagGraph}
+                            >
                                 Save
                             </Button>
                         </div>
@@ -544,18 +486,18 @@ export class TagGraphPage extends React.Component {
                             id={`node-${this.rootId}`}
                             className="root-tag-box"
                         >
-                            {this.tagGraph?.children.map((node) => (
-                                <TagGraphNodeContainer
-                                    key={node.id}
-                                    node={node}
-                                    tags={this.tags}
-                                    parentsById={this.parentsById}
-                                    parentId={this.tagGraph!.id}
-                                    setWeight={this.setWeight}
-                                    setChild={this.setChild}
-                                    removeNode={this.removeNode}
-                                />
-                            ))}
+                            {this.tagGraph &&
+                                this.adminTree?.children.map((node) => (
+                                    <TagGraphNodeContainer
+                                        key={node.id}
+                                        node={node}
+                                        parentId={this.adminTree!.id}
+                                        tagGraph={this.tagGraph!}
+                                        setWeight={this.setWeight}
+                                        setChild={this.setChild}
+                                        removeNode={this.removeNode}
+                                    />
+                                ))}
                         </DraggableDroppable>
                     </DndContext>
                 </main>
@@ -564,21 +506,16 @@ export class TagGraphPage extends React.Component {
     }
 
     async getData() {
-        const flatTagGraph = await this.context.admin.getJSON<
-            FlatTagGraph & {
-                __rootId: number
-            }
-        >("/api/flatTagGraph.json")
-
-        const tags = await this.context.admin
-            .getJSON<{ tags: MinimalTagWithMetadata[] }>("/api/tags.json")
-            .then((data) => data.tags)
+        const normalized =
+            await this.context.admin.getJSON<NormalizedTagGraph>(
+                "/api/tagGraph.json"
+            )
 
         runInAction(() => {
-            const { __rootId, ...rest } = flatTagGraph
-            this.rootId = __rootId
-            this.flatTagGraph = rest
-            this.tags = tags
+            this.rootId = normalized.rootId
+            this.tags = normalized.tags
+            this.edges = normalized.edges
+            this.hasUnsavedChanges = false
         })
     }
 

@@ -16,7 +16,7 @@ import {
     Filter,
     SearchUrlParam,
     ALL_GDOC_TYPES,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 
 const DEFAULT_HITS_PER_PAGE = 20
@@ -80,7 +80,10 @@ const PARAM_HINTS = new Map<string, string>([
  * The topic tag graph the site bakes to /topicTagGraph.json; it maps tag
  * names to topic page slugs for topic page recommendations.
  */
-async function fetchTagGraph(env: Env, baseUrl: string): Promise<TagGraphRoot> {
+async function fetchTagGraph(
+    env: Env,
+    baseUrl: string
+): Promise<PublicTagGraphArea[]> {
     const response = await env.ASSETS.fetch(
         new URL("/topicTagGraph.json", baseUrl)
     )

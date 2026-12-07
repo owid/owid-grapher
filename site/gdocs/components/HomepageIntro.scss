@@ -250,7 +250,8 @@
         margin-bottom: 16px;
     }
 
-    .newsletter-subscription-form {
+    .newsletter-subscription-form,
+    .newsletter-signup-form {
         border-bottom: 1px solid #bdd4f7;
         padding-bottom: 16px;
     }
@@ -278,11 +279,23 @@
         color: $blue-70;
     }
 
+    .newsletter-form__verification--visible {
+        margin-top: 6px;
+    }
+
+    // The list spreads its icons out with space-between, so this is only the
+    // minimum spacing; keeping it small fits all icons on one row in the
+    // narrow sidebar of medium-sized screens.
+    .owid-socials__list {
+        column-gap: 8px;
+    }
+
     @include md-down {
         background-color: $gray-5;
         padding-top: 8px;
         .newsletter-subscription-header,
-        .newsletter-subscription-form {
+        .newsletter-subscription-form,
+        .newsletter-signup-form {
             display: none;
         }
         .owid-socials__heading {

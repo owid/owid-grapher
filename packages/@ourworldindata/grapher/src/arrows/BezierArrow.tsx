@@ -69,22 +69,24 @@ export function BezierArrow({
         endControlPoint
     )
 
+    const curve: Curve = {
+        start,
+        startHandle: startControlPoint,
+        endHandle: endControlPoint,
+        end,
+    }
+    /** The point one head length back along the curve from the tip */
+    const headAim = (tip: "start" | "end"): Point =>
+        pointAlongCurve(curve, tip, headOptions.length)
+
     const startHeadPath =
         headAnchor === "start" || headAnchor === "both"
-            ? arrowHead(
-                  start,
-                  resolveHandle(start, startControlPoint, end),
-                  headOptions
-              )
+            ? arrowHead(start, headAim("start"), headOptions)
             : undefined
 
     const endHeadPath =
         headAnchor === "end" || headAnchor === "both"
-            ? arrowHead(
-                  end,
-                  resolveHandle(end, endControlPoint, start),
-                  headOptions
-              )
+            ? arrowHead(end, headAim("end"), headOptions)
             : undefined
 
     const curveStyle = {
@@ -108,21 +110,54 @@ export function BezierArrow({
     )
 }
 
-function resolveHandle(
-    point: Point,
-    controlPoint: Point,
-    fallback: Point
+interface Curve {
+    start: Point
+    startHandle: Point
+    endHandle: Point
+    end: Point
+}
+
+function pointOnCurve(
+    { start, startHandle, endHandle, end }: Curve,
+    t: number
 ): Point {
-    return equals(point, controlPoint) ? fallback : controlPoint
+    const u = 1 - t
+    const at = (key: "x" | "y"): number =>
+        u * u * u * start[key] +
+        3 * u * u * t * startHandle[key] +
+        3 * u * t * t * endHandle[key] +
+        t * t * t * end[key]
+    return { x: at("x"), y: at("y") }
+}
+
+/** The point `distance` along the curve from its start or its end */
+function pointAlongCurve(
+    curve: Curve,
+    from: "start" | "end",
+    distance: number
+): Point {
+    const steps = 64
+    let previous = from === "start" ? curve.start : curve.end
+    let travelled = 0
+    for (let i = 1; i <= steps; i++) {
+        const point = pointOnCurve(
+            curve,
+            from === "start" ? i / steps : 1 - i / steps
+        )
+        travelled += dist(previous, point)
+        if (travelled >= distance) return point
+        previous = point
+    }
+    return previous
 }
 
 function arrowHead(
     point: Point,
-    handle: Point,
+    aim: Point,
     { length = 4, theta = 45, closed = false } = {}
 ): string {
-    let xLen = handle.x - point.x
-    let yLen = handle.y - point.y
+    let xLen = aim.x - point.x
+    let yLen = aim.y - point.y
 
     let distance = Math.sqrt(Math.pow(xLen, 2) + Math.pow(yLen, 2))
     if (distance === 0) {
@@ -185,8 +220,6 @@ const addOffset = (p: Point, o: Point): Point => ({
     x: p.x + o.x,
     y: p.y + o.y,
 })
-
-const equals = (p1: Point, p2: Point): boolean => p1.x === p2.x && p1.y === p2.y
 
 const dist = (p1: Point, p2: Point): number =>
     Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2))

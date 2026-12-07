@@ -398,10 +398,12 @@ export class DataTable extends React.Component<DataTableProps> {
         columnDefinition,
         valuesForEntity,
         formatTime,
+        hasInfiniteTolerance,
     }: {
         columnDefinition: DataTableColumnDefinition
         valuesForEntity?: DataTableValuesForEntity
         formatTime: (time: Time) => string
+        hasInfiniteTolerance: boolean
     }): React.ReactElement | null {
         const missingValueNotice = (
             <MissingValueNotice
@@ -427,6 +429,7 @@ export class DataTable extends React.Component<DataTableProps> {
                     value={value}
                     columnDefinition={columnDefinition}
                     formatTime={formatTime}
+                    hasInfiniteTolerance={hasInfiniteTolerance}
                 />
                 <span>{value.displayValue}</span>
             </>
@@ -485,6 +488,9 @@ export class DataTable extends React.Component<DataTableProps> {
                                         columnDefinition,
                                         valuesForEntity,
                                         formatTime,
+                                        hasInfiniteTolerance:
+                                            dimension.coreTableColumn
+                                                .tolerance === Infinity,
                                     })}
                                 </ValueCell>
                             )
@@ -1034,13 +1040,18 @@ function ClosestTimeNotice({
     value,
     columnDefinition,
     formatTime,
+    hasInfiniteTolerance,
 }: {
     value: MinimalOwidRow
     columnDefinition: DataTableColumnDefinition
     formatTime: (time: Time) => string
+    hasInfiniteTolerance: boolean
 }): React.ReactElement | null {
     const shouldShowClosestTimeNotice =
         !isDeltaColumn(columnDefinition.key) &&
+        // With infinite tolerance, the column deliberately shows the latest
+        // (or closest) value whatever its time, so the notice would be noise
+        !hasInfiniteTolerance &&
         columnDefinition.targetTime !== value.time
 
     if (

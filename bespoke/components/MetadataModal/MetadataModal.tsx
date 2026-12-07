@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import {
     BESPOKE_METADATA_TITLE,
     BespokeMetadataHeading,
@@ -7,63 +8,87 @@ import {
     SimpleMarkdownText,
 } from "@ourworldindata/components"
 import { BespokeMetadata } from "@ourworldindata/types"
-import { UNSAFE_PortalProvider } from "react-aria"
-import { Dialog, Modal as AriaModal, ModalOverlay } from "react-aria-components"
+import { FocusScope, useOverlay } from "react-aria"
+import { Dialog } from "react-aria-components"
 
 interface MetadataModalProps {
     metadata: BespokeMetadata
-    frameRef: React.RefObject<HTMLElement | null>
     isOpen: boolean
     onDismiss: () => void
+    frameRef: React.RefObject<HTMLElement | null>
 }
 
+/**
+ * The sources panel, laid over the chart's frame as a non-modal dialog:
+ * only the chart it covers is hidden and inert, the rest of the page stays
+ * usable and scrollable
+ */
 export function MetadataModal({
-    metadata,
-    frameRef,
     isOpen,
+    ...props
+}: MetadataModalProps): React.ReactElement | null {
+    if (!isOpen) return null
+    return <MetadataPanel {...props} />
+}
+
+function MetadataPanel({
+    metadata,
     onDismiss,
-}: MetadataModalProps): React.ReactElement {
+    frameRef,
+}: Omit<MetadataModalProps, "isOpen">): React.ReactElement {
+    const scrimRef = useRef<HTMLDivElement>(null)
+    const panelRef = useRef<HTMLDivElement>(null)
+
+    const { overlayProps, underlayProps } = useOverlay(
+        { isOpen: true, onClose: onDismiss, isDismissable: true },
+        panelRef
+    )
+
+    useEffect(() => {
+        const covered = [...(frameRef.current?.children ?? [])].filter(
+            (child): child is HTMLElement =>
+                child instanceof HTMLElement && child !== scrimRef.current
+        )
+        for (const element of covered) element.inert = true
+        return () => {
+            for (const element of covered) element.inert = false
+        }
+    }, [frameRef])
+
     return (
-        <UNSAFE_PortalProvider getContainer={() => frameRef.current}>
-            <ModalOverlay
-                className="metadata-modal"
-                isOpen={isOpen}
-                onOpenChange={(isOpen) => {
-                    if (!isOpen) onDismiss()
-                }}
-                isDismissable
-            >
-                <AriaModal className="metadata-modal__panel">
+        <div ref={scrimRef} className="metadata-modal" {...underlayProps}>
+            <FocusScope restoreFocus>
+                <div
+                    ref={panelRef}
+                    className="metadata-modal__panel"
+                    {...overlayProps}
+                >
                     <Dialog
                         className="metadata-modal__dialog"
                         aria-label={BESPOKE_METADATA_TITLE}
                     >
-                        {/* Restore the default portal container for nested
-                            overlays such as dropdowns. */}
-                        <UNSAFE_PortalProvider getContainer={null}>
-                            <OverlayHeader
-                                title={BESPOKE_METADATA_TITLE}
-                                onDismiss={onDismiss}
+                        <OverlayHeader
+                            title={BESPOKE_METADATA_TITLE}
+                            onDismiss={onDismiss}
+                        />
+                        <div className="metadata-modal__body">
+                            <BespokeMetadataHeading
+                                metadata={metadata}
+                                headingLevel="h3"
                             />
-                            <div className="metadata-modal__body">
-                                <BespokeMetadataHeading
-                                    metadata={metadata}
-                                    headingLevel="h3"
-                                />
-                                <BespokeMetadataKeyData metadata={metadata} />
-                                {metadata.descriptionKey && (
-                                    <div className="metadata-modal__prose">
-                                        <SimpleMarkdownText
-                                            text={metadata.descriptionKey}
-                                        />
-                                    </div>
-                                )}
-                                <BespokeMetadataSections metadata={metadata} />
-                            </div>
-                        </UNSAFE_PortalProvider>
+                            <BespokeMetadataKeyData metadata={metadata} />
+                            {metadata.descriptionKey && (
+                                <div className="metadata-modal__prose">
+                                    <SimpleMarkdownText
+                                        text={metadata.descriptionKey}
+                                    />
+                                </div>
+                            )}
+                            <BespokeMetadataSections metadata={metadata} />
+                        </div>
                     </Dialog>
-                </AriaModal>
-            </ModalOverlay>
-        </UNSAFE_PortalProvider>
+                </div>
+            </FocusScope>
+        </div>
     )
 }
