@@ -1,5 +1,6 @@
 import { Quadtree } from "d3-quadtree"
 import {
+    Bounds,
     EntityName,
     getAggregates,
     getContinents,
@@ -15,6 +16,8 @@ import {
     RenderFeature,
     MapRenderFeature,
     RenderFeatureType,
+    MapViewport,
+    MapViewportTransform,
 } from "./MapChartConstants"
 import { MapTopology } from "./MapTopology.js"
 import { MapSelectionArray } from "../selection/MapSelectionArray.js"
@@ -165,4 +168,26 @@ export function isValidGlobeRegionName(
     candidate: string
 ): candidate is GlobeRegionName {
     return isValidMapRegionName(candidate) && candidate !== MapRegionName.World
+}
+
+export function fitMapViewportToBounds({
+    bounds,
+    mapBounds,
+    viewport,
+}: {
+    bounds: Bounds
+    mapBounds: Bounds
+    viewport: MapViewport
+}): MapViewportTransform {
+    const scale = Math.min(
+        bounds.width / (viewport.width * mapBounds.width),
+        bounds.height / (viewport.height * mapBounds.height)
+    )
+    const viewportCenterX = mapBounds.x + viewport.x * mapBounds.width
+    const viewportCenterY = mapBounds.y + viewport.y * mapBounds.height
+    return {
+        scale,
+        translateX: bounds.centerX - 1 - scale * viewportCenterX,
+        translateY: bounds.centerY - 1 - scale * viewportCenterY,
+    }
 }
