@@ -404,11 +404,14 @@ function IncomeDistributionChartContent({
         hoveredEntity !== null && hoveredEntity !== WORLD_ENTITY_NAME
 
     // Series the hovered entity covers: itself, or the countries of a hovered
-    // region; none, so every area dims, when World is the target
+    // region; none, so every area dims, when World is the target. Keyed on
+    // the countries' id rather than the array, which is new on every pointer
+    // move, so the memoised area layers only redraw when the set changes
     const highlightedKeys = useMemo(() => {
         if (isWorldTarget) return new Set<string>()
         // Every country the tooltip lists
-        if (countriesAtPointer.length > 0) return new Set(countriesAtPointer)
+        if (countriesAtPointerId)
+            return new Set(countriesAtPointerId.split("\n"))
         if (hoveredEntity === null) return undefined
         const keys = new Set(
             model.series
@@ -420,7 +423,7 @@ function IncomeDistributionChartContent({
                 .map((series) => series.key)
         )
         return keys.size > 0 ? keys : undefined
-    }, [model.series, hoveredEntity, isWorldTarget, countriesAtPointer])
+    }, [model.series, hoveredEntity, isWorldTarget, countriesAtPointerId])
 
     // The plot only: below it, over the axis, there's no hover line or
     // tooltip
