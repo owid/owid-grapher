@@ -53,6 +53,9 @@ TURBOPUFFER_API_KEY=
 # optional; searches each namespace under this prefix, a staging server's own
 # copy (staging-turbopuffer label); empty searches production's
 TURBOPUFFER_NAMESPACE_PREFIX=
+# optional; the regions to query, comma-separated (aws-eu-central-1,aws-us-east-1),
+# nearest first with failover to the others; empty is aws-eu-central-1 alone
+TURBOPUFFER_REGIONS=
 
 # optional
 SLACK_BOT_OAUTH_TOKEN=
