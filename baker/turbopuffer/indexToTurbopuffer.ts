@@ -45,10 +45,12 @@ import {
 } from "./incremental.js"
 import {
     CHARTS_SCHEMA,
+    CHARTS_VOLATILE_ATTRIBUTES,
     type ChartRow,
     getTurbopufferClient,
     IndexRow,
     PAGES_SCHEMA,
+    PAGES_VOLATILE_ATTRIBUTES,
     type PageRow,
     toChartRow,
     toPageRow,
@@ -154,11 +156,13 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
     charts: {
         index: TURBOPUFFER_INDEXES.charts,
         schema: CHARTS_SCHEMA,
+        volatile: CHARTS_VOLATILE_ATTRIBUTES,
         buildRows: buildChartRows,
     },
     pages: {
         index: TURBOPUFFER_INDEXES.pages,
         schema: PAGES_SCHEMA,
+        volatile: PAGES_VOLATILE_ATTRIBUTES,
         buildRows: buildPageRows,
     },
 }
