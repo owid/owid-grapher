@@ -24,10 +24,29 @@ export type Photo =
           fileName: string
       }
 
+export const RED_LIST_CATEGORIES = [
+    "EX",
+    "EW",
+    "CR",
+    "EN",
+    "VU",
+    "NT",
+    "LC",
+    "DD",
+] as const
+
+export type RedListCategory = (typeof RED_LIST_CATEGORIES)[number]
+
+export interface RedListStatus {
+    category: RedListCategory
+    assessmentYear: number | null
+}
+
 export interface Species {
     scientificName: string
     commonName: string
     photo: Photo | null
+    redListStatus: RedListStatus | null
     group: Group
 }
 
@@ -287,7 +306,7 @@ function toPopulationId(id: number): PopulationId {
 
 function decodeSpecies(entry: unknown): Omit<Species, "group"> {
     if (!Array.isArray(entry)) throw new Error("Species entry is not an array")
-    const [scientificName, commonName, photo] = entry
+    const [scientificName, commonName, photo, redListStatus] = entry
     if (typeof scientificName !== "string" || typeof commonName !== "string") {
         throw new Error("Species entry: names must be strings")
     }
@@ -295,6 +314,7 @@ function decodeSpecies(entry: unknown): Omit<Species, "group"> {
         scientificName,
         commonName,
         photo: decodePhoto(photo),
+        redListStatus: decodeRedListStatus(redListStatus),
     }
 }
 
@@ -317,6 +337,29 @@ function decodePhoto(photo: unknown): Photo | null {
         throw new Error("Species photo: invalid iNaturalist entry")
     }
     return { source: "inaturalist", id, photographer, licence }
+}
+
+function decodeRedListStatus(status: unknown): RedListStatus | null {
+    if (status === undefined || status === null) return null
+    if (!Array.isArray(status)) {
+        throw new Error("Species Red List status: not an array")
+    }
+    const [category, assessmentYear] = status
+    if (!isRedListCategory(category)) {
+        throw new Error(
+            `Species Red List status: unknown category "${String(category)}"`
+        )
+    }
+    if (assessmentYear !== null && typeof assessmentYear !== "number") {
+        throw new Error(
+            "Species Red List status: assessment year must be a number or null"
+        )
+    }
+    return { category, assessmentYear }
+}
+
+function isRedListCategory(value: unknown): value is RedListCategory {
+    return RED_LIST_CATEGORIES.some((category) => category === value)
 }
 
 function isDescriptionEntry(entry: unknown): entry is [string, string] {

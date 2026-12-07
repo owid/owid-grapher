@@ -341,7 +341,13 @@ describe("the open species in the URL", () => {
 })
 
 function makeSpecies(commonName: string, scientificName: string): Species {
-    return { commonName, scientificName, photo: null, group: "Mammals" }
+    return {
+        commonName,
+        scientificName,
+        photo: null,
+        redListStatus: null,
+        group: "Mammals",
+    }
 }
 
 function makePopulation(

@@ -12,6 +12,7 @@ import {
 } from "../core/populationHelpers.js"
 import { getSpeciesPhotoUrl } from "../core/openSpeciesHelpers.js"
 import { GroupIcon } from "./GroupIcon.js"
+import { RedListBadge } from "./RedListBadge.js"
 
 const POINTER_OFFSET_PX = 14
 
@@ -83,6 +84,13 @@ function PopulationTooltipContent({
                             ? placeLabel
                             : `${placeLabel}, ${country}`}
                     </div>
+                    {species.redListStatus && (
+                        <div className="living-planet-index-population-tooltip__red-list">
+                            <RedListBadge
+                                category={species.redListStatus.category}
+                            />
+                        </div>
+                    )}
                 </div>
                 <div className="living-planet-index-population-tooltip__change">
                     <div className="living-planet-index-population-tooltip__label">

@@ -145,12 +145,12 @@ function Intro({ shares }: { shares: TrendShares }): React.ReactElement {
 function FooterNote(): React.ReactElement {
     return (
         <>
-            (TODO) Change/yr is the average change per year, calculated the same
+            Change per year is the average change per year, calculated the same
             way as in the Living Planet Report: from the first to the last count
-            for short series, and along a smoothed trend for longer ones. A
-            population counts as declining or increasing if it changed by more
-            than 1% a year, and as little change otherwise. Species descriptions
-            are adapted from Wikipedia (
+            for short series, and along a smoothed trend for longer ones.
+            Populations that changed by more than 1% a year are shown as
+            declining or increasing. Species descriptions are adapted from
+            Wikipedia (
             <a
                 href="https://creativecommons.org/licenses/by-sa/4.0/"
                 target="_blank"
@@ -158,8 +158,8 @@ function FooterNote(): React.ReactElement {
             >
                 CC BY-SA 4.0
             </a>
-            ). Species photos are excluded from the chart&apos;s CC BY licence
-            and carry their own, shown with each photo. They have been cropped.
+            ). Conservation status is from the IUCN Red List, via Wikipedia and
+            Wikidata. Each photo is cropped and shows its own licence.
         </>
     )
 }
