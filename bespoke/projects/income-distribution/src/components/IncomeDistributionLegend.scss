@@ -1,0 +1,373 @@
+.income-distribution-legend {
+    font-size: 12px;
+    color: $dark-text;
+    // Entries are tapped to highlight them: no text selection, long-press
+    // menu or tap flash on touch screens
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.income-distribution-legend--swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+// A name that wraps keeps its square level with its first line
+.income-distribution-legend--swatches .income-distribution-legend__entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    line-height: 16px;
+}
+
+.income-distribution-legend--swatches .income-distribution-legend__swatch {
+    margin-top: 3px;
+}
+
+// The row of swatches sets World, which leads it, apart from the regions with
+// a line after it
+.income-distribution-legend--swatches .income-distribution-legend__entry--lead {
+    padding-right: 12px;
+    border-right: 1px solid $blue-20;
+}
+
+.income-distribution-legend__entry {
+    transition: opacity 150ms;
+}
+
+.income-distribution-legend__entry--dimmed {
+    opacity: 0.4;
+}
+
+// With a poverty line, World's share stands out among the bars; without one,
+// its entry reads like the others
+.income-distribution-legend--overlay-shares
+    .income-distribution-legend__entry--world
+    .income-distribution-legend__label {
+    font-weight: 700;
+}
+
+.income-distribution-legend__swatch {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+}
+
+// World's square where the chart draws it as a line along the top of the
+// stack: hollow, an outline of the whole (the colour comes inline)
+.income-distribution-legend__swatch--outline {
+    box-sizing: border-box;
+    border: 2px solid;
+}
+
+.income-distribution-legend__header {
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: $gray-100;
+}
+
+// The start of the heading when a poverty line is set: a light text switch,
+// "Share of population | Number of people", on a line of its own above
+// "living on less than…". No box, so it reads as the bars' title: the picked
+// option is dark, the other faded, with a faint rule between them
+.income-distribution-legend__measure {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    margin-bottom: 2px;
+    white-space: nowrap;
+}
+
+.income-distribution-legend__measure-option {
+    padding: 0;
+    border: none;
+    border-radius: 2px;
+    background: none;
+    color: $gray-100;
+    font: inherit;
+    font-weight: 700;
+    opacity: 0.45;
+    cursor: pointer;
+    transition: opacity 150ms;
+
+    &:hover {
+        opacity: 0.8;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    &[aria-pressed="true"] {
+        opacity: 1;
+        text-decoration: none;
+        cursor: default;
+    }
+
+    &:focus-visible {
+        @include income-distribution-focus-ring(1px);
+    }
+}
+
+.income-distribution-legend__measure-divider {
+    align-self: stretch;
+    width: 1px;
+    margin: 2px 8px;
+    background: $gray-30;
+}
+
+.income-distribution-legend__value {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+// Floats over the plot's top-right corner, which the mountains leave mostly
+// empty (see showOverlayLegend in IncomeDistributionFrame.tsx); it's positioned by
+// .income-distribution-captioned-chart__overlays. It stays put when a line is
+// set, so the plot never moves
+.income-distribution-legend--overlay {
+    position: relative;
+    padding: 10px 12px;
+    border: 1px solid $blue-20;
+    background: rgba($white, 0.95);
+}
+
+// With a poverty line, the box has a shaded header band, like the chart
+// tooltip's, holding the measure switch and "living on less than…",
+// left-aligned; below it, on white, the bar list packs to the left too. The
+// box is as wide as the wider of the two
+.income-distribution-legend--overlay-shares {
+    padding: 0 0 10px;
+}
+
+.income-distribution-legend--overlay .income-distribution-legend__header {
+    display: block;
+    margin: 0 0 8px;
+    // Room on the right for the × in the corner
+    padding: 8px 34px 8px 12px;
+    background: $gray-10;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+.income-distribution-legend--overlay-shares .income-distribution-legend__rows,
+.income-distribution-legend--overlay-shares
+    .income-distribution-legend__footer {
+    padding: 0 12px;
+}
+
+.income-distribution-legend__close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: $gray-70;
+    font-size: 13px;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background: $gray-20;
+        color: $gray-100;
+    }
+
+    &:focus-visible {
+        @include income-distribution-focus-ring(0);
+    }
+
+    // The same instant hint as the × next to the poverty line's label,
+    // right-aligned under the ×
+    &::after {
+        @include income-distribution-hint-card;
+
+        content: attr(data-hint);
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        display: none;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+        display: block;
+    }
+}
+
+// Two columns, the colour mark and the label. With a poverty line the mark
+// column widens to hold the share and its bar, which grows leftwards from
+// where the square was, so the labels stay in one column throughout
+.income-distribution-legend__rows {
+    display: grid;
+    grid-template-columns: max-content minmax(0, max-content);
+    column-gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+// Rows share the grid's columns; padding rather than row-gap so hovering
+// doesn't flicker in the gaps. Fallback for browsers without subgrid
+// (Chrome < 117, see docs/browser-support.md): __mark has a fixed width in
+// the overlay, so columns still line up.
+.income-distribution-legend--overlay .income-distribution-legend__entry {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 6px;
+    align-items: start;
+    padding: 2px 0;
+
+    @supports (grid-template-columns: subgrid) {
+        grid-template-columns: subgrid;
+    }
+}
+
+// Between World, at the top, and the regions it's broken down into, with
+// a line above
+.income-distribution-legend__lead-note {
+    grid-column: 1 / -1;
+    // Spans the swatch and label columns without widening the first; the
+    // region names below are longer anyway
+    width: 0;
+    min-width: 100%;
+    white-space: nowrap;
+    margin-top: 4px;
+    padding: 6px 0 2px;
+    border-top: 1px solid $blue-20;
+    color: $light-text;
+    line-height: 1.25;
+}
+
+// As tall as a label's first line, so the square (or the bar) sits level
+// with it when the name wraps onto a second
+.income-distribution-legend__mark {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    height: 15px; // the label's line-height, 1.25 × 12px
+}
+
+// With the bars, the mark column is as wide as the longest possible value
+// plus a full-length bar, so the names don't shift as the line moves
+.income-distribution-legend--overlay-shares .income-distribution-legend__mark {
+    width: 140px; // "100%" + gap + 100px bar
+}
+
+.income-distribution-legend--overlay-shares.income-distribution-legend--people
+    .income-distribution-legend__mark {
+    width: 152px; // "820 million" + gap + 72px bar
+}
+
+.income-distribution-legend--overlay .income-distribution-legend__swatch {
+    transition: width 300ms cubic-bezier(0.23, 1, 0.32, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+
+.income-distribution-legend--overlay .income-distribution-legend__value {
+    white-space: nowrap;
+    color: $light-text;
+}
+
+// The labels set the box's width, so long region names would make it wide;
+// cap them instead
+.income-distribution-legend--overlay .income-distribution-legend__label {
+    line-height: 1.25;
+    max-width: 260px;
+}
+
+// With the bars, names stay on one line (long ones are shortened, see
+// SHORT_REGION_NAMES)
+.income-distribution-legend--overlay-shares .income-distribution-legend__label {
+    max-width: none;
+    white-space: nowrap;
+}
+
+.income-distribution-legend__label-line {
+    display: block;
+}
+
+.income-distribution-legend__footer {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: 8px;
+}
+
+// On narrow charts with a poverty line: a card across the bottom of the plot,
+// the bars right-aligned against the names and scaled to the largest value
+.income-distribution-legend--sheet {
+    overflow: hidden;
+    border: none;
+    border-radius: 8px;
+    background: $white;
+    box-shadow: 0 0 21px rgba(0, 0, 0, 0.14);
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__header {
+    white-space: normal;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__rows {
+    // Pinned to the screen, the card leaves most of the plot in view; the
+    // rest of the rows scroll
+    max-height: max(120px, 28vh);
+    overflow-y: auto;
+    // The names take what they need, up to half the row; the bars the rest
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__entry {
+    grid-template-columns: minmax(0, 1fr) 50%;
+
+    @supports (grid-template-columns: subgrid) {
+        grid-template-columns: subgrid;
+    }
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__mark {
+    --value-room: 38px; // "100%" or "<2%" and the gap
+
+    width: auto;
+    min-width: 0;
+}
+
+.income-distribution-legend--sheet.income-distribution-legend--people
+    .income-distribution-legend__mark {
+    --value-room: 78px; // "820 million" and the gap
+
+    width: auto;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__swatch {
+    width: max(2px, calc((100% - var(--value-room)) * var(--bar-fraction, 0)));
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__value {
+    font-weight: 700;
+    color: $dark-text;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.income-distribution-legend--sheet .income-distribution-legend__label-line {
+    display: inline;
+}
