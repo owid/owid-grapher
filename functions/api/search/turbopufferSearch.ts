@@ -351,6 +351,19 @@ export async function searchPagesTurbopuffer(
     }
 }
 
+/** The topic pages index as it was before the indexer added `chartTitles` */
+const TOPIC_PAGES_INDEX_WITHOUT_CHART_TITLES: TurbopufferIndex = {
+    ...TURBOPUFFER_TOPIC_PAGES_INDEX,
+    textFields: TURBOPUFFER_TOPIC_PAGES_INDEX.textFields.filter(
+        ([field]) => field !== "chartTitles"
+    ),
+}
+
+/** turbopuffer's answer to a text match on an attribute the namespace lacks */
+const isMissingChartTitlesError = (error: unknown): boolean =>
+    error instanceof Error &&
+    error.message.includes("attribute `chartTitles` does not exist")
+
 /**
  * The topic pages to recommend for a search: topic pages searched like any
  * other pages (a text match and a vector search, reranked), on their title,
@@ -370,18 +383,33 @@ export async function recommendTopicPagesTurbopuffer(
     const [topic] = getFilterNamesOfType(state.filters, FilterType.TOPIC)
     const query = state.query.trim() ? state.query : ""
     const filters = pageFilters({ pageTypes: TOPIC_PAGE_TYPES, topic })
-    const { rows, nbHits } = await searchIndex(
-        request,
-        TURBOPUFFER_TOPIC_PAGES_INDEX,
-        {
-            ...SEARCH_TUNING.topics,
-            query,
-            filters,
-            limit: MAX_RANKED_RESULTS,
-        },
-        offset,
-        length,
-        { filters, distinct: true }
+    const search = (
+        index: TurbopufferIndex
+    ): Promise<{ rows: Row[]; nbHits: number }> =>
+        searchIndex(
+            request,
+            index,
+            {
+                ...SEARCH_TUNING.topics,
+                query,
+                filters,
+                limit: MAX_RANKED_RESULTS,
+            },
+            offset,
+            length,
+            { filters, distinct: true }
+        )
+    const { rows, nbHits } = await search(TURBOPUFFER_TOPIC_PAGES_INDEX).catch(
+        (error: unknown) => {
+            // TODO: remove once every region's pages namespace has been
+            // reindexed with chartTitles. Until then turbopuffer rejects a text
+            // match on the attribute, so match without it.
+            if (!isMissingChartTitlesError(error)) throw error
+            console.warn(
+                "turbopuffer: the pages namespace has no chartTitles yet; recommending topic pages without them"
+            )
+            return search(TOPIC_PAGES_INDEX_WITHOUT_CHART_TITLES)
+        }
     )
     return {
         query: state.query,

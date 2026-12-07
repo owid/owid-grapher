@@ -410,6 +410,47 @@ describe("/api/search on turbopuffer", () => {
             ])
         })
 
+        it("matches topic pages without chartTitles while the pages namespace lacks them", async () => {
+            pageRows = [
+                {
+                    type: "topic-page",
+                    slug: "life-expectancy",
+                    title: "Life Expectancy",
+                    path: "/life-expectancy",
+                    $dist: 0.9,
+                },
+            ]
+            const respondWithPages = fetchMock.getMockImplementation()!
+            fetchMock.mockImplementation(
+                async (url: string, init: RequestInit) =>
+                    (init.body as string).includes('"chartTitles"')
+                        ? new Response(
+                              JSON.stringify({
+                                  error: "💔 attribute `chartTitles` does not exist in namespace",
+                                  status: "error",
+                              }),
+                              { status: 400 }
+                          )
+                        : respondWithPages(url, init)
+            )
+            const json = await searchJson<SearchPagesApiResponse>(
+                "type=topics&q=life",
+                envWithAssets
+            )
+
+            const [withChartTitles, without] = sent()
+            expect(JSON.stringify(withChartTitles.body)).toContain(
+                '"chartTitles"'
+            )
+            expect(JSON.stringify(without.body.queries[0].rank_by)).toContain(
+                '"title"'
+            )
+            expect(JSON.stringify(without.body)).not.toContain('"chartTitles"')
+            expect(json.results.map((hit) => hit.slug)).toEqual([
+                "life-expectancy",
+            ])
+        })
+
         it("rejects a topic that isn't in the tag graph when nothing matches, listing the ones that are", async () => {
             rows = []
             count = 0
