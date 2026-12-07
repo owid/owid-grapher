@@ -24,7 +24,8 @@ import {
     getFilterNamesOfType,
     getRegionByNameOrVariantName,
     lazy,
-    turbopufferRegionForContinent,
+    parseTurbopufferRegions,
+    turbopufferRegionsForContinent,
 } from "@ourworldindata/utils"
 import {
     autocompleteTurbopuffer,
@@ -456,7 +457,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             const tpuf: TurbopufferRequest = {
                 apiKey: env.TURBOPUFFER_API_KEY,
                 namespacePrefix: env.TURBOPUFFER_NAMESPACE_PREFIX ?? "",
-                region: turbopufferRegionForContinent(request.cf?.continent),
+                regions: turbopufferRegionsForContinent(
+                    request.cf?.continent,
+                    parseTurbopufferRegions(env.TURBOPUFFER_REGIONS)
+                ),
                 cache: { origin: url.origin, waitUntil },
             }
             switch (searchType) {

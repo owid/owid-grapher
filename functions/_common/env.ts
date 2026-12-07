@@ -45,6 +45,8 @@ export interface Env {
     TURBOPUFFER_API_KEY: string
     /** Searches each namespace under this prefix (prefixedIndex); unset is production's */
     TURBOPUFFER_NAMESPACE_PREFIX?: string
+    /** The loaded regions, comma-separated (parseTurbopufferRegions); unset is Frankfurt alone */
+    TURBOPUFFER_REGIONS?: string
     CATALOG_URL: string
     USER_SURVEYS_R2?: R2Bucket
 }

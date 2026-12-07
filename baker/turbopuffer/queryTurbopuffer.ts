@@ -120,7 +120,7 @@ const main = async (): Promise<void> => {
                 TURBOPUFFER_API_KEY,
                 index,
                 { query, rerank },
-                region
+                [region] // One region, so a failure isn't hidden by another
             )
             const clientMs = performance.now() - started
             const { performance: perf } = result

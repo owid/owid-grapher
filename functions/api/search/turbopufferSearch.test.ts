@@ -1066,14 +1066,37 @@ describe("/api/search on turbopuffer", () => {
     })
 
     describe("regions", () => {
-        it("queries Frankfurt, the only copy loaded so far, from every continent", async () => {
-            const host = async (continent: string): Promise<string> => {
-                fetchMock.mockClear()
-                await search("q=life", env, continent)
-                return new URL(fetchMock.mock.calls[0][0]).host
+        const hostsAsked = async (
+            continent: string,
+            searchEnv: Env
+        ): Promise<string[]> => {
+            fetchMock.mockClear()
+            await search("q=life", searchEnv, continent)
+            return fetchMock.mock.calls.map(
+                ([url]) => new URL(url as string).host
+            )
+        }
+
+        it("queries Frankfurt from every continent while it's the only region", async () => {
+            expect(await hostsAsked("NA", env)).toEqual([
+                "aws-eu-central-1.turbopuffer.com",
+            ])
+            expect(await hostsAsked("EU", env)).toEqual([
+                "aws-eu-central-1.turbopuffer.com",
+            ])
+        })
+
+        it("queries the Americas from N. Virginia once it's configured", async () => {
+            const both = {
+                ...env,
+                TURBOPUFFER_REGIONS: "aws-eu-central-1,aws-us-east-1",
             }
-            expect(await host("NA")).toBe("aws-eu-central-1.turbopuffer.com")
-            expect(await host("EU")).toBe("aws-eu-central-1.turbopuffer.com")
+            expect(await hostsAsked("NA", both)).toEqual([
+                "aws-us-east-1.turbopuffer.com",
+            ])
+            expect(await hostsAsked("EU", both)).toEqual([
+                "aws-eu-central-1.turbopuffer.com",
+            ])
         })
     })
 
