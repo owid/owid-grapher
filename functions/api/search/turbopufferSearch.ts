@@ -72,12 +72,13 @@ const MAX_RANKED_RESULTS = 100
 /** How deep browsing without a query can page */
 const MAX_BROWSED_RESULTS = 1000
 
-/** Where to query: the key, the namespaces, the request's region, and the cache */
+/** Where to query: the key, the namespaces, the request's regions, and the cache */
 export interface TurbopufferRequest {
     apiKey: string
     /** Searches each namespace under this prefix (TURBOPUFFER_NAMESPACE_PREFIX) */
     namespacePrefix: string
-    region: TurbopufferRegion
+    /** Nearest first; a query moves on to the next when one fails (see postQuery) */
+    regions: readonly TurbopufferRegion[]
     /** Where the rows of reranked searches are cached (see searchCache.ts) */
     cache: {
         origin: string
@@ -85,7 +86,7 @@ export interface TurbopufferRequest {
     }
 }
 
-/** One query of an index's namespace, under the request's prefix and in its region */
+/** One query of an index's namespace, under the request's prefix and in its regions */
 const queryIndex = (
     request: TurbopufferRequest,
     index: TurbopufferIndex,
@@ -95,7 +96,7 @@ const queryIndex = (
         request.apiKey,
         prefixedIndex(index, request.namespacePrefix),
         params,
-        request.region
+        request.regions
     )
 
 /** How many rows of an index's namespace pass the filters (countTurbopuffer) */
@@ -109,7 +110,7 @@ const countIndex = (
         request.apiKey,
         prefixedIndex(index, request.namespacePrefix),
         filters,
-        request.region,
+        request.regions,
         options
     )
 
@@ -166,7 +167,9 @@ async function rankedRows(
         request.cache.origin,
         JSON.stringify({
             namespace: prefixedIndex(index, request.namespacePrefix).namespace,
-            region: request.region,
+            // Every region holds the same rows, so a failover's answer is
+            // cached under the preferred region like any other
+            region: request.regions[0],
             params,
         }),
         ROWS_CACHE_SECONDS,
