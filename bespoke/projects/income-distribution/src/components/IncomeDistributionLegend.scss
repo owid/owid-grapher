@@ -18,10 +18,16 @@
     list-style: none;
 }
 
+// A name that wraps keeps its square level with its first line
 .income-distribution-legend--swatches .income-distribution-legend__entry {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 5px;
+    line-height: 16px;
+}
+
+.income-distribution-legend--swatches .income-distribution-legend__swatch {
+    margin-top: 3px;
 }
 
 // The row of swatches sets World, which leads it, apart from the regions with
@@ -299,7 +305,7 @@
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
-    align-items: center;
+    align-items: start;
     padding: 2px 0;
 }
 
@@ -319,11 +325,14 @@
     line-height: 1.25;
 }
 
+// As tall as a label's first line, so the square (or the bar) sits level
+// with it when the name wraps onto a second
 .income-distribution-legend__mark {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
+    height: 15px; // the label's line-height, 1.25 × 12px
 }
 
 // With the bars, the mark column is as wide as the longest possible value
