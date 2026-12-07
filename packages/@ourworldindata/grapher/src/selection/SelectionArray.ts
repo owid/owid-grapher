@@ -1,19 +1,44 @@
 import { EntityName } from "@ourworldindata/types"
 import { action, computed, makeObservable, observable } from "mobx"
 
+export type AvailableEntityNamesProvider = () =>
+    | ReadonlySet<EntityName>
+    | undefined
+
 export class SelectionArray {
     private readonly store: Set<EntityName> = new Set()
+    private availableEntityNamesProvider:
+        | AvailableEntityNamesProvider
+        | undefined = undefined
 
     constructor(selectedEntityNames: EntityName[] = []) {
-        makeObservable<SelectionArray, "store">(this, { store: observable })
+        makeObservable<
+            SelectionArray,
+            "store" | "availableEntityNamesProvider"
+        >(this, {
+            store: observable,
+            availableEntityNamesProvider: observable.ref,
+        })
 
         for (const name of selectedEntityNames) {
             this.store.add(name)
         }
     }
 
-    @computed get selectedEntityNames(): EntityName[] {
+    @action.bound setAvailableEntityNamesProvider(
+        provider: AvailableEntityNamesProvider | undefined
+    ): void {
+        this.availableEntityNamesProvider = provider
+    }
+
+    @computed get rawSelectedEntityNames(): EntityName[] {
         return [...this.store]
+    }
+
+    @computed get selectedEntityNames(): EntityName[] {
+        const available = this.availableEntityNamesProvider?.()
+        if (!available) return this.rawSelectedEntityNames
+        return this.rawSelectedEntityNames.filter((name) => available.has(name))
     }
 
     @computed get hasSelection(): boolean {
@@ -21,19 +46,21 @@ export class SelectionArray {
     }
 
     @computed get isEmpty(): boolean {
-        return this.store.size === 0
+        return !this.hasSelection
     }
 
     has(entityName: EntityName): boolean {
-        return this.store.has(entityName)
+        if (!this.store.has(entityName)) return false
+        const available = this.availableEntityNamesProvider?.()
+        return !available || available.has(entityName)
     }
 
     @computed get numSelectedEntities(): number {
-        return this.store.size
+        return this.selectedEntityNames.length
     }
 
     @computed get selectedSet(): Set<EntityName> {
-        return new Set(this.store)
+        return new Set(this.selectedEntityNames)
     }
 
     // Clears and sets selected entities
