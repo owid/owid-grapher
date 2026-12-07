@@ -299,7 +299,9 @@ function CountryListBox({
                             <>
                                 <CheckboxIndicator isSelected={isSelected} />
                                 <span style={{ flex: "1 1 auto" }}>{name}</span>
-                                {welfareTypeOf && (
+                                {/* Only on the selected countries, so the
+                                    list doesn't repeat it on every row */}
+                                {welfareTypeOf && isSelected && (
                                     <WelfareTypeLabel
                                         welfareType={welfareTypeOf(name)}
                                     />
