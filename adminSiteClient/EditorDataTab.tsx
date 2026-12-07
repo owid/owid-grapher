@@ -42,6 +42,7 @@ import { SortableList } from "./SortableList.js"
 interface EntityListItemProps extends React.HTMLProps<HTMLDivElement> {
     editor: ConfigEditor
     entityName: EntityName
+    isValid?: boolean
     onRemove?: () => void
     isDndEnabled: boolean
 }
@@ -90,15 +91,20 @@ class EntityListItem extends React.Component<EntityListItemProps> {
 
     override render() {
         const { props, color } = this
-        const { entityName, editor } = props
-        const rest = _.omit(props, ["entityName", "onRemove", "editor"])
+        const { entityName, editor, isValid } = props
+        const rest = _.omit(props, [
+            "entityName",
+            "isValid",
+            "onRemove",
+            "editor",
+        ])
+        const className = cx("list-group-item", "EditableListItem", {
+            invalid: isValid === false,
+        })
+        const annotation = isValid === false ? "(not plotted)" : ""
 
         return (
-            <div
-                className="list-group-item EditableListItem"
-                key={entityName}
-                {...rest}
-            >
+            <div className={className} key={entityName} {...rest}>
                 <div>
                     {props.isDndEnabled && <SortableList.DragHandle />}
                     <ColorBox
@@ -110,7 +116,7 @@ class EntityListItem extends React.Component<EntityListItemProps> {
                                 : "chart"
                         }
                     />
-                    {entityName}
+                    {entityName} {annotation}
                 </div>
                 <div className="clickable" onClick={this.onRemove}>
                     <FontAwesomeIcon icon={faTimes} />
@@ -552,6 +558,10 @@ export class EntitySelectionSection extends React.Component<{
 
         const isDndEnabled = listItems.length > 1
 
+        const invalidSelectedEntityNames = new Set(
+            editor.invalidSelectedEntityNames
+        )
+
         const unselectedEntityNames = _.difference(
             grapherState.availableEntityNames,
             selectedEntityNames
@@ -604,10 +614,22 @@ export class EntitySelectionSection extends React.Component<{
                                     this.onRemoveKey(item.entityName)
                                 }
                                 isDndEnabled={isDndEnabled}
+                                isValid={
+                                    !invalidSelectedEntityNames.has(
+                                        item.entityName
+                                    )
+                                }
                             />
                         </SortableList.Item>
                     )}
                 />
+                {invalidSelectedEntityNames.size > 0 && (
+                    <div className="alert alert-warning">
+                        These selected entities aren't in the chart's data and
+                        won't be plotted:{" "}
+                        {[...invalidSelectedEntityNames].join(", ")}
+                    </div>
+                )}
                 <AddPeersSection editor={editor} />
                 <div className="SelectionResetButtons">
                     {this.liveSelection.length > 0 &&
