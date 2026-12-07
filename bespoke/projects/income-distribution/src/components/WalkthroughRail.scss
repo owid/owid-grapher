@@ -136,17 +136,10 @@
     }
 }
 
-// The leading button stays put while the pills scroll under it; its padding
-// covers the gap to the first pill
+// The leading button scrolls with the pills
 .income-distribution-tutorial-pills__leading {
     display: flex;
-    position: sticky;
-    left: 0;
-    z-index: 1;
     flex-shrink: 0;
-    margin-right: -8px;
-    padding-right: 8px;
-    background: $white;
 }
 
 // A walkthrough's button: its miniature beside two lines, the category and

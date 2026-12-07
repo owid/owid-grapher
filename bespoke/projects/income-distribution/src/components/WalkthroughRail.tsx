@@ -122,8 +122,8 @@ export function WalkthroughRail({
 /**
  * Narrow charts: one button per walkthrough in a row that scrolls sideways,
  * each a small miniature beside two lines, "Tip" or "Insight" and the title,
- * after `leading` (e.g. the "Exit tutorial" button, which stays in view while
- * the buttons scroll under it). The playing one is filled and kept in view.
+ * after `leading` (e.g. the "Exit tutorial" button), which scrolls with them.
+ * The playing one is filled and scrolled into view.
  */
 export function WalkthroughPills({
     walkthroughs,
@@ -148,17 +148,17 @@ export function WalkthroughPills({
             `[data-walkthrough="${activeId}"]`
         )
         if (!active) return
-        // Right after the leading button, which stays put while the pills
-        // scroll under it
-        const leading = row.querySelector<HTMLElement>(
-            ".income-distribution-tutorial-pills__leading"
-        )
-        const leadingWidth = leading ? leading.offsetWidth : 0
-        // Scroll the row only, not the page
-        row.scrollTo({
-            left: active.offsetLeft - row.offsetLeft - leadingWidth,
-            behavior: "smooth",
-        })
+        // Only as far as it takes to show all of it, so the leading button
+        // stays in view when it can. The row only, not the page
+        const start = active.offsetLeft - row.offsetLeft
+        const end = start + active.offsetWidth
+        const left =
+            start < row.scrollLeft
+                ? start
+                : end > row.scrollLeft + row.clientWidth
+                  ? end - row.clientWidth
+                  : null
+        if (left !== null) row.scrollTo({ left, behavior: "smooth" })
     }, [activeId])
 
     return (
