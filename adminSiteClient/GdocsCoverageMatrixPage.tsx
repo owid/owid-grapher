@@ -1,5 +1,4 @@
 import { useContext, useEffect, useMemo, useState } from "react"
-import { RouteComponentProps } from "react-router-dom"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { AdminLayout } from "./AdminLayout.js"
 import { Spin } from "antd"
@@ -12,9 +11,7 @@ type CoverageResponse = {
     coverageByEntity: Record<string, Record<string, boolean>>
 }
 
-export const GdocsCoverageMatrixPage = ({
-    match,
-}: RouteComponentProps<{ id: string }>) => {
+export const GdocsCoverageMatrixPage = ({ id }: { id: string }) => {
     const { admin } = useContext(AdminAppContext)
     const [data, setData] = useState<CoverageResponse | undefined>()
     const [error, setError] = useState<string | undefined>()
@@ -25,7 +22,7 @@ export const GdocsCoverageMatrixPage = ({
         const fetchCoverage = async () => {
             try {
                 const response = await admin.getJSON(
-                    `/api/gdocs/${match.params.id}/coverage?contentSource=gdocs`
+                    `/api/gdocs/${id}/coverage?contentSource=gdocs`
                 )
                 if (!isMounted) return
                 setData(response as CoverageResponse)
@@ -42,7 +39,7 @@ export const GdocsCoverageMatrixPage = ({
         return () => {
             isMounted = false
         }
-    }, [admin, match.params.id])
+    }, [admin, id])
 
     const entityNames = useMemo(
         () => data?.entities.map((entity) => entity.name) ?? [],

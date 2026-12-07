@@ -10,6 +10,7 @@ import ProgressBar from "progress"
 import { stringify } from "safe-stable-stringify"
 import * as db from "../db/db.js"
 import { BASE_DIR } from "../settings/serverSettings.js"
+import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 
 import {
     renderFrontPage,
@@ -23,6 +24,7 @@ import {
     renderThankYouPage,
     makeDataInsightsAtomFeed,
     renderGdocTombstone,
+    renderEmailNotificationsPreferencesPage,
     renderExplorerIndexPage,
     renderLatestPage,
     renderSubscribePage,
@@ -48,6 +50,7 @@ import {
     OwidGdocType,
     getEntitiesForProfile,
     LinkedStaticViz,
+    TOPIC_AREA_NAMES,
 } from "@ourworldindata/utils"
 import { execWrapper } from "../db/execWrapper.js"
 import { getCloudflarePagesRedirects } from "./redirects.js"
@@ -83,6 +86,11 @@ import {
 import { getBakePath } from "@ourworldindata/components"
 import { GdocAuthor, getMinimalAuthors } from "../db/model/Gdoc/GdocAuthor.js"
 import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
+import {
+    getBestBreadcrumbs,
+    loadTagGraph,
+    loadTopicTagGraph,
+} from "../db/model/TagGraph.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import {
     makeExplorerLinkedChart,
@@ -859,8 +867,9 @@ export class SiteBaker {
     async bakeGDocPosts(knex: db.KnexReadonlyTransaction, slugs?: string[]) {
         if (!this.bakeSteps.has("gdocPosts")) return
         this.progressBar.tick({ name: "Baking Google doc posts" })
-        const { gdocsToBake, tagHierarchiesByChildName, archivedVersions } =
-            await traceJob("prepare-gdoc-pages", async () => {
+        const { gdocsToBake, tagGraph, archivedVersions } = await traceJob(
+            "prepare-gdoc-pages",
+            async () => {
                 const slugsToBake =
                     slugs === undefined ? undefined : _.uniq(slugs)
                 // We don't need to call `load` on these, because we prefetch all attachments
@@ -868,8 +877,7 @@ export class SiteBaker {
                     .getPublishedGdocsWithTags(knex)
                     .then((gdocs) => gdocs.map(gdocFromJSON))
 
-                const tagHierarchiesByChildName =
-                    await db.getTagHierarchiesByChildName(knex)
+                const tagGraph = await loadTagGraph(knex)
 
                 const gdocsToBake =
                     slugsToBake !== undefined
@@ -900,10 +908,11 @@ export class SiteBaker {
                 }
                 return {
                     gdocsToBake,
-                    tagHierarchiesByChildName,
+                    tagGraph,
                     archivedVersions,
                 }
-            })
+            }
+        )
 
         if (gdocsToBake.length > 0)
             await this.getPrefetchedGdocAttachments(knex)
@@ -959,11 +968,16 @@ export class SiteBaker {
                         !publishedGdoc.manualBreadcrumbs?.length &&
                         publishedGdoc.tags?.length
                     ) {
-                        publishedGdoc.breadcrumbs = db.getBestBreadcrumbs(
+                        publishedGdoc.breadcrumbs = getBestBreadcrumbs(
                             publishedGdoc.tags,
-                            tagHierarchiesByChildName
+                            tagGraph
                         )
                     }
+
+                    publishedGdoc.topicArea =
+                        tagGraph.getTopicAreaNameForTagNames(
+                            (publishedGdoc.tags ?? []).map((tag) => tag.name)
+                        )
 
                     // this is a no-op if the gdoc has no bespoke metadata to load
                     if ("loadBespokeMetadata" in publishedGdoc) {
@@ -1091,14 +1105,21 @@ export class SiteBaker {
             `${this.bakedSiteDir}${SEARCH_BASE_PATH}.html`,
             () => renderSearchPage(knex)
         )
-        await this.stageWrite(
-            `${this.bakedSiteDir}/explorers.html`,
-            await renderExplorerIndexPage(knex)
+        await this.bakeSpecialPage(`${this.bakedSiteDir}/explorers.html`, () =>
+            renderExplorerIndexPage(knex)
         )
-        await this.stageWrite(
+        await this.bakeSpecialPage(
             `${this.bakedSiteDir}/subscribe.html`,
-            await renderSubscribePage()
+            renderSubscribePage
         )
+        // The magic-link preferences page is only linked from emails the new
+        // notifications system sends, so it only exists behind the flag.
+        if (FEATURE_FLAGS.includes(Features.EmailNotifications)) {
+            await this.bakeSpecialPage(
+                `${this.bakedSiteDir}/preferences.html`,
+                renderEmailNotificationsPreferencesPage
+            )
+        }
         await this.bakeSpecialPage(`${this.bakedSiteDir}/404.html`, () =>
             renderNotFoundPage()
         )
@@ -1441,10 +1462,24 @@ export class SiteBaker {
 
             await fs.writeFile(
                 `${this.bakedSiteDir}/topicTagGraph.json`,
-                await db
-                    .generateTopicTagGraph(trx)
-                    .then((nav) => JSON.stringify(nav))
+                JSON.stringify(await loadTopicTagGraph(trx))
             )
+
+            // The subscribe form offers, and the API accepts, a hardcoded list
+            // of topic areas, while the sender matches subscriptions against
+            // the tag graph. Fail the bake rather than let a renamed area
+            // silently stop matching.
+            const topicAreaNames = await db.getTopicAreaNames(trx)
+            if (
+                !_.isEqual(
+                    [...topicAreaNames].sort(),
+                    [...TOPIC_AREA_NAMES].sort()
+                )
+            ) {
+                throw new Error(
+                    `The top-level topic areas in the database (${topicAreaNames.join(", ")}) differ from TOPIC_AREA_NAMES; update the constant in @ourworldindata/types`
+                )
+            }
 
             // The `assets-admin` folder is optional; don't fail if it doesn't exist
             await execWrapper(

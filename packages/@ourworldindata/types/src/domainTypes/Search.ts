@@ -375,13 +375,10 @@ export type IndicatorMetadataLoader = (
  */
 export interface IndexingContext {
     /**
-     * Topic tag hierarchies for computing parent topic tags.
-     * Maps tag name -> array of parent tag paths (each path is an array of tags with id, name, slug).
+     * Expands a record's direct tag names into all unique searchable and area
+     * tag names along their paths in the tag graph.
      */
-    topicHierarchies: Record<
-        string,
-        Array<Array<{ id: number; name: string; slug: string | null }>>
-    >
+    expandToSearchableTagNames: (tagNames: string[]) => string[]
     chartViewsMap: ChartViewsMap
     loadIndicatorMetadata: IndicatorMetadataLoader
 }

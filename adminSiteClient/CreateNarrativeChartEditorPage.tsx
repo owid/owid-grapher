@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Redirect, useLocation } from "react-router-dom"
+import { Navigate, useLocation } from "react-router"
 import { action, computed, makeObservable, observable, runInAction } from "mobx"
 import { observer } from "mobx-react"
 import {
@@ -166,7 +166,10 @@ class CreateNarrativeChartEditorPageInternal extends React.Component<CreateNarra
         return (
             <AdminLayout noSidebar>
                 {this.createdId && (
-                    <Redirect to={`/narrative-charts/${this.createdId}/edit`} />
+                    <Navigate
+                        to={`/narrative-charts/${this.createdId}/edit`}
+                        replace
+                    />
                 )}
                 {this.isLoaded ? (
                     this.renderEditor()

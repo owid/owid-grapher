@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { onRequestGet } from "./index.js"
+import type { PublicTagGraphArea } from "@ourworldindata/types"
 import type { Env } from "../../_common/env.js"
 import type { SearchApiResponse, SearchPagesApiResponse } from "./searchApi.js"
 
@@ -351,31 +352,16 @@ describe("/api/search on turbopuffer", () => {
     })
 
     describe("topics", () => {
-        const tagGraph = {
-            name: "tag-graph-root",
-            isTopic: false,
-            children: [
-                {
-                    name: "Health",
-                    isTopic: false,
-                    slug: null,
-                    children: [
-                        {
-                            name: "Life Expectancy",
-                            isTopic: true,
-                            slug: "life-expectancy",
-                            children: [],
-                        },
-                        {
-                            name: "COVID-19",
-                            isTopic: true,
-                            slug: "coronavirus",
-                            children: [],
-                        },
-                    ],
-                },
-            ],
-        }
+        const tagGraph: PublicTagGraphArea[] = [
+            {
+                id: 1,
+                name: "Health",
+                topics: [
+                    { id: 2, name: "Life Expectancy", slug: "life-expectancy" },
+                    { id: 3, name: "COVID-19", slug: "coronavirus" },
+                ],
+            },
+        ]
         const envWithAssets = {
             ...env,
             ASSETS: {

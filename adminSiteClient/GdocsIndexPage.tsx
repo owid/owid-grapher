@@ -8,7 +8,7 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { OwidGdocType, OwidGdocIndexItem } from "@ourworldindata/utils"
 import { useListSearch } from "./useListSearch.js"
-import { Route, RouteComponentProps } from "react-router-dom"
+import { Route, Routes, useLocation, useNavigate } from "react-router"
 import { GdocsAdd } from "./GdocsAdd.js"
 import { GdocsList } from "./GdocsList.js"
 import { Link } from "./Link.js"
@@ -181,7 +181,9 @@ const searchedText = (gdoc: OwidGdocIndexItem) => [
     gdoc.id,
 ]
 
-export function GdocsIndexPage(props: RouteComponentProps): React.ReactElement {
+export function GdocsIndexPage(): React.ReactElement {
+    const navigate = useNavigate()
+    const location = useLocation()
     const [filters, setFilters] =
         React.useState<GdocsSearchFilters>(DEFAULT_FILTERS)
     const [visibleResultCount, setVisibleResultCount] = React.useState(
@@ -229,9 +231,9 @@ export function GdocsIndexPage(props: RouteComponentProps): React.ReactElement {
                     <button
                         className="btn btn-primary text-nowrap"
                         onClick={() =>
-                            props.history.push({
-                                pathname: `${props.match.path}/add`,
-                                search: props.location.search,
+                            navigate({
+                                pathname: "/gdocs/add",
+                                search: location.search,
                             })
                         }
                     >
@@ -264,10 +266,7 @@ export function GdocsIndexPage(props: RouteComponentProps): React.ReactElement {
                     </a>
                 </div>
 
-                <GdocsList
-                    gdocs={gdocsToShow.slice(0, visibleResultCount)}
-                    basePath={props.match.path}
-                />
+                <GdocsList gdocs={gdocsToShow.slice(0, visibleResultCount)} />
 
                 <div className="gdoc-index__load-more">
                     <p>
@@ -291,27 +290,27 @@ export function GdocsIndexPage(props: RouteComponentProps): React.ReactElement {
                     )}
                 </div>
 
-                <Route
-                    path={`${props.match.path}/add`}
-                    render={() => (
-                        <Modal
-                            onClose={() =>
-                                props.history.push({
-                                    pathname: props.match.path,
-                                    search: props.location.search,
-                                })
-                            }
-                        >
-                            <GdocsAdd
-                                onAdd={(id) =>
-                                    props.history.push(
-                                        `${props.match.path}/${id}/preview`
-                                    )
+                <Routes>
+                    <Route
+                        path="add"
+                        element={
+                            <Modal
+                                onClose={() =>
+                                    navigate({
+                                        pathname: "/gdocs",
+                                        search: location.search,
+                                    })
                                 }
-                            />
-                        </Modal>
-                    )}
-                />
+                            >
+                                <GdocsAdd
+                                    onAdd={(id) =>
+                                        navigate(`/gdocs/${id}/preview`)
+                                    }
+                                />
+                            </Modal>
+                        }
+                    />
+                </Routes>
             </main>
         </AdminLayout>
     )

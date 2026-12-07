@@ -268,13 +268,9 @@ export async function upsertMultiDim(
     catalogPath: string,
     rawConfig: MultiDimDataPageConfigRaw
 ): Promise<number> {
-    // Lock the multi-dim's row first, so that concurrent upserts of the same
-    // multi-dim (e.g. an ETL retry while the first request is still running)
-    // run one after another. Without it, both work out the same orphaned views
-    // and the second one fails deep in the upsert, waiting on the first one's
-    // row locks. A multi-dim that doesn't exist yet has no row to lock.
-    // Publishing and deleting lock the row first too (see
-    // getMultiDimDataPageByIdForUpdate), so the writers can't deadlock.
+    // Lock the row first so concurrent writers on the same multi-dim serialize
+    // instead of racing on its views (publishing and deleting do the same via
+    // getMultiDimDataPageByIdForUpdate).
     const existingMultiDim = await knex<DbPlainMultiDimDataPage>(
         MultiDimDataPagesTableName
     )

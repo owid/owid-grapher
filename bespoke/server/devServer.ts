@@ -19,7 +19,6 @@ import net from "node:net"
 import { execSync, spawn, type ChildProcess } from "node:child_process"
 import path from "node:path"
 import fs from "node:fs"
-import os from "node:os"
 import util from "node:util"
 
 // The demo pages mount a component the way an article does, so they need the same feed root the
@@ -39,7 +38,9 @@ const PORT =
         ? parseInt(process.env.PORT, 10)
         : BESPOKE_PORT
 const PROJECTS_DIR = path.resolve(dirname, "..", "projects")
-const hostname = os.hostname()
+// Not os.hostname(), which can resolve to different addresses over a staging
+// server's lifetime, nor "localhost", which may resolve to ::1 or 127.0.0.1
+const hostname = "127.0.0.1"
 const BUILD_MODE = process.argv.includes("--build")
 
 interface ViteServer {

@@ -4,6 +4,11 @@ export const BESPOKE_COMPONENT_REGISTRY: Record<
     string,
     BespokeComponentDefinition
 > = {
+    "ai-training-compute": {
+        scriptUrl: "/ai-training-compute/index.js",
+        dataUrl: "artificial_intelligence/latest/ai_training_compute",
+        metadataFilename: "ai-training-compute.metadata.json",
+    },
     "causes-of-death": {
         scriptUrl: "/causes-of-death/index.js",
         dataUrl: "ihme_gbd/latest/gbd_treemap_json",

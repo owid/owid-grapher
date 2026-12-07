@@ -280,6 +280,20 @@ describe("when the table doesn't have data for all rows", () => {
     })
 })
 
+describe("when a column has infinite tolerance", () => {
+    it("does not render an info icon for values from another year", () => {
+        const grapher = GrapherWithIncompleteData({}, { tolerance: Infinity })
+        grapher.timelineHandleTimeBounds = [2005, 2005]
+        const { container } = render(<DataTable manager={grapher} />)
+
+        const [value] = getCellTexts(container, "Iceland", ".cell-single")
+        expect(value).not.toBe("—")
+        expect(
+            container.querySelectorAll(".closest-time-notice-icon")
+        ).toHaveLength(0)
+    })
+})
+
 describe("when a range has no data at its start", () => {
     let container: HTMLElement
     beforeEach(() => {
