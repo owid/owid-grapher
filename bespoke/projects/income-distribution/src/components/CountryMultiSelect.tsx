@@ -25,6 +25,8 @@ import {
     GRAY_10,
     GRAY_30,
     GRAY_70,
+    GRAY_90,
+    GRAY_100,
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 import { isTouchDevice, Tippy } from "@ourworldindata/utils"
 
@@ -44,6 +46,7 @@ const CHECKBOX_SIZE = 16
 const CHECKBOX_STROKE = GRAY_30
 const CHECKBOX_CHECKED_FILL = "#a4b6ca" // $blue-30, no TS constant exists
 const OPTION_HOVER_FILL = GRAY_10
+const FOCUS_RING = "#a4b6ca" // $blue-30, as the checkbox
 
 export interface CountryMultiSelectProps {
     availableCountries: string[]
@@ -228,27 +231,43 @@ function CountryListBox({
                 </Button>
             </SearchField>
             {selectedCountries.length > 0 && (
-                <Button
-                    onPress={() => onChange([])}
-                    style={({ isHovered, isFocusVisible }) => ({
-                        display: "block",
-                        width: "100%",
+                // As Grapher's entity selector (.entity-section__header):
+                // "Selection (n)" on the left, "Clear" on the right
+                <div
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
                         padding: "8px 16px",
-                        border: "none",
                         borderBottom: `1px solid ${GRAY_10}`,
-                        background:
-                            isHovered || isFocusVisible
-                                ? OPTION_HOVER_FILL
-                                : "none",
-                        color: GRAY_70,
-                        font: "inherit",
-                        textAlign: "left",
-                        cursor: "pointer",
-                        outline: "none",
-                    })}
+                        fontSize: 13,
+                        letterSpacing: "0.01em",
+                    }}
                 >
-                    Clear selection
-                </Button>
+                    <span style={{ color: GRAY_70, fontStyle: "italic" }}>
+                        Selection ({selectedCountries.length})
+                    </span>
+                    <Button
+                        onPress={() => onChange([])}
+                        style={({ isHovered, isFocusVisible }) => ({
+                            padding: 0,
+                            border: "none",
+                            background: "none",
+                            color: isHovered ? GRAY_100 : GRAY_90,
+                            font: "inherit",
+                            fontWeight: 500,
+                            textDecorationLine: "underline",
+                            textUnderlineOffset: 3,
+                            cursor: "pointer",
+                            outline: isFocusVisible
+                                ? `2px solid ${FOCUS_RING}`
+                                : "none",
+                            outlineOffset: 2,
+                        })}
+                    >
+                        Clear
+                    </Button>
+                </div>
             )}
             {isFull && (
                 <div
