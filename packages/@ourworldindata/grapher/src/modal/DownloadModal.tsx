@@ -274,7 +274,7 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
 
     private isReady: boolean = false
 
-    private shouldIncludeDetails = true
+    private shouldIncludeDetails = false
 
     @action.bound private export(): void {
         // render the graphic then cache data-urls for display & blobs for downloads
