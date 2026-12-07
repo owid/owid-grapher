@@ -8,7 +8,6 @@ import {
 import type { QueryStatus } from "@tanstack/react-query"
 
 import { useUrlState } from "../../../../hooks/useUrlState.js"
-import { useDelayedLoading } from "../../../../hooks/useDelayedLoading.js"
 import { useUserCountryInformation } from "../../../../hooks/useUserCountryInformation.js"
 import { combineStatuses } from "../../../../helpers/queryStatus.js"
 import type { BespokeComponentDataUrls } from "owid-bespoke-types"
@@ -67,8 +66,6 @@ export interface IncomeDistributionState {
     status: QueryStatus
     metadata?: IncomeDistributionMetadata
     yearData?: IncomeDistributionYear
-    /** A new year is loading behind the old chart (delayed, see useDelayedLoading) */
-    isLoading: boolean
     chartState: ChartState
     setters: ChartStateSetters
     /** Undefined while loading; empty when the conversions failed to load */
@@ -123,11 +120,10 @@ export function useIncomeDistributionState(
 
     const { data: metadata, status: metadataStatus } =
         useIncomeDistributionMetadata(urls.metadataUrl)
-    const {
-        data: yearData,
-        status: yearStatus,
-        isPlaceholderData,
-    } = useIncomeDistributionYear(config.year, urls.dataUrl)
+    const { data: yearData, status: yearStatus } = useIncomeDistributionYear(
+        config.year,
+        urls.dataUrl
+    )
     // A failure here only costs the currency dropdown its local currencies
     const { data: loadedCurrencies, status: currenciesStatus } =
         useCurrencyConversions()
@@ -137,7 +133,6 @@ export function useIncomeDistributionState(
     const { data: userCountryInfo } = useUserCountryInformation()
 
     const status = combineStatuses(metadataStatus, yearStatus)
-    const isLoading = useDelayedLoading(isPlaceholderData)
 
     const povertyLine =
         Number.isFinite(rawPovertyLine) && rawPovertyLine > 0
@@ -197,7 +192,6 @@ export function useIncomeDistributionState(
         status,
         metadata,
         yearData,
-        isLoading,
         chartState,
         setters,
         currencies,

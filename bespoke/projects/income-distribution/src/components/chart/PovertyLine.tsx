@@ -121,7 +121,8 @@ export function usePovertyLineInteraction({
     )
     const onPointerDown = useCallback(
         (event: React.PointerEvent<SVGGElement>) => {
-            // Grabbing the line moves it; it mustn't also count as a click on the plot
+            // Grabbing the line moves it; it mustn't also start the plot's
+            // pointer tracking (touch scrubbing)
             event.stopPropagation()
             event.currentTarget.setPointerCapture(event.pointerId)
             isDraggingRef.current = true
@@ -265,7 +266,6 @@ export function PovertyLine({
                 className={cx("income-distribution-chart__poverty-line", {
                     "income-distribution-chart__poverty-line--fixed": isFixed,
                 })}
-                onClick={(event) => event.stopPropagation()}
                 {...(isFixed
                     ? {
                           role: "img",
@@ -373,16 +373,13 @@ export function PovertyLine({
                     role="button"
                     tabIndex={0}
                     aria-label="Remove poverty line"
-                    // Keep the press from reaching the plot, which would set the line again
+                    // Keep the press from reaching the plot's pointer tracking
                     onPointerDown={(event) => event.stopPropagation()}
                     onPointerEnter={() => onClearHintChange(clearHintPosition)}
                     onPointerLeave={() => onClearHintChange(null)}
                     onFocus={() => onClearHintChange(clearHintPosition)}
                     onBlur={() => onClearHintChange(null)}
-                    onClick={(event) => {
-                        event.stopPropagation()
-                        onClear()
-                    }}
+                    onClick={onClear}
                     onKeyDown={(event) => {
                         if (event.key !== "Enter" && event.key !== " ") return
                         event.preventDefault()

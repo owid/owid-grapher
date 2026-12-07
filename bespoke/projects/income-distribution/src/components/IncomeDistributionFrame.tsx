@@ -4,7 +4,6 @@ import * as R from "remeda"
 
 import { Frame } from "../../../../components/Frame/Frame.js"
 import { ChartFooter } from "../../../../components/ChartFooter/ChartFooter.js"
-import { Spinner } from "../../../../components/Spinner/Spinner.js"
 import { BespokeMetadataProvider } from "../../../../components/MetadataModal/BespokeMetadataContext.js"
 import { useBoxWithin } from "../../../../hooks/useBoxWithin.js"
 
@@ -31,7 +30,6 @@ import type {
     FrameEditCountriesMode,
     FrameLegendMode,
 } from "../core/presentation.js"
-import { GRAPHER_AREA_OPACITY_DEFAULT } from "@ourworldindata/grapher/src/core/GrapherConstants.js"
 import { IncomeDistributionChart } from "./IncomeDistributionChart.js"
 import { useToolbarBesideSubtitle } from "./useToolbarBesideSubtitle.js"
 import { NoteWithDods } from "./WelfareDetails.js"
@@ -49,7 +47,6 @@ export interface IncomeDistributionFrameProps {
     onSelectedCountriesChange: (names: string[]) => void
     /** Whether the poverty line has a × (and the legend a way) to remove it */
     canClearPovertyLine: boolean
-    isLoading: boolean
     isNarrow: boolean
     /** Above the plot: a ChartHeader, or a walkthrough's slide header */
     header: React.ReactNode
@@ -86,13 +83,6 @@ const WORLD_LEGEND_ENTRY: LegendEntry = {
 }
 
 /**
- * The chart card: a Frame holding the header, the legend and "Edit
- * countries" where the chart's width puts them, the chart itself and the
- * footer. Every variant draws its chart with this; they differ in what they
- * put around and into it.
- */
-
-/**
  * A click on the chart's title scrolls the chart's frame into view: centred
  * on the screen when it fits, else with its top at the screen's top
  */
@@ -116,6 +106,12 @@ function scrollFrameIntoViewOnTitleClick(
     })
 }
 
+/**
+ * The chart card: a Frame holding the header, the legend and "Edit
+ * countries" where the chart's width puts them, the chart itself and the
+ * footer. Every variant draws its chart with this; they differ in what they
+ * put around and into it.
+ */
 export function IncomeDistributionFrame({
     metadata,
     yearData,
@@ -123,7 +119,6 @@ export function IncomeDistributionFrame({
     onSetPovertyLine,
     onSelectedCountriesChange,
     canClearPovertyLine,
-    isLoading,
     isNarrow,
     header,
     footer,
@@ -151,10 +146,6 @@ export function IncomeDistributionFrame({
     // Compare-countries view: every country under the chart's pointer, all
     // highlighted in the legend as in the chart
     const [countriesAtPointer, setCountriesAtPointer] = useState<string[]>([])
-    // The legend's squares at the strength of Grapher's areas, in both views
-    // (the countries' areas are lighter, but their outlines are at full
-    // strength, so the squares sit between the two)
-    const legendSwatchOpacity = GRAPHER_AREA_OPACITY_DEFAULT
     const legendHighlightedKeys = useMemo(
         () =>
             countriesAtPointer.length > 0
@@ -253,7 +244,7 @@ export function IncomeDistributionFrame({
     )
 
     // Only the exact international line, as picked from the control, counts
-    // as International; a line dragged or clicked to about $3 stays Custom
+    // as International; a line dragged to about $3 stays Custom
     const isInternationalPovertyLine = povertyLine === INT_POVERTY_LINE
     const clearPovertyLine = useCallback(
         () => onSetPovertyLine(null),
@@ -347,17 +338,13 @@ export function IncomeDistributionFrame({
             hasWorldLine={drawsWorldLine}
             hoveredEntity={hoveredEntity}
             highlightedKeys={legendHighlightedKeys}
-            swatchOpacity={legendSwatchOpacity}
             onHoverEntity={setHoveredEntity}
-            sharesBelowLine={sharesBelowLine}
+            // Swatches only: with a line, the shares are on the sheet
             measure={legendMeasure}
             onMeasureChange={setLegendMeasure}
-            peopleBelowLine={peopleBelowLine}
-            povertyLine={showSheetLegend ? null : legendPovertyLine}
+            povertyLine={null}
             currency={currency}
             timeInterval={timeInterval}
-            onClearPovertyLine={onClearPovertyLine}
-            isNarrow={isNarrow}
         />
     )
 
@@ -393,20 +380,17 @@ export function IncomeDistributionFrame({
                         {/* "Edit countries" only where the layout puts it in
                             this row (narrow charts); wider ones have it in
                             the legend, with only the settings button here */}
-                        {(showLayoutToolbar || settingsControl) && (
-                            <div className="income-distribution-captioned-chart__toolbar-actions">
-                                {showLayoutToolbar &&
-                                    editCountriesControl("button")}
-                                {settingsControl}
-                            </div>
-                        )}
+                        <div className="income-distribution-captioned-chart__toolbar-actions">
+                            {showLayoutToolbar &&
+                                editCountriesControl("button")}
+                            {settingsControl}
+                        </div>
                     </div>
                 )}
                 <div
                     ref={setChartArea}
                     className="income-distribution-captioned-chart__chart-area"
                 >
-                    {isLoading && <Spinner />}
                     {plotOverlay && (
                         <div
                             ref={setPlotOverlayNode}
@@ -438,7 +422,6 @@ export function IncomeDistributionFrame({
                                         hasWorldLine={drawsWorldLine}
                                         hoveredEntity={hoveredEntity}
                                         highlightedKeys={legendHighlightedKeys}
-                                        swatchOpacity={legendSwatchOpacity}
                                         onHoverEntity={setHoveredEntity}
                                         sharesBelowLine={sharesBelowLine}
                                         measure={legendMeasure}
@@ -468,7 +451,6 @@ export function IncomeDistributionFrame({
                         <IncomeDistributionChart
                             model={model}
                             yearData={yearData}
-                            year={year}
                             currency={currency}
                             timeInterval={timeInterval}
                             povertyLine={povertyLine}
@@ -502,7 +484,6 @@ export function IncomeDistributionFrame({
                             entries={legendEntries}
                             hoveredEntity={hoveredEntity}
                             highlightedKeys={legendHighlightedKeys}
-                            swatchOpacity={legendSwatchOpacity}
                             onHoverEntity={setHoveredEntity}
                             sharesBelowLine={sharesBelowLine}
                             measure={legendMeasure}

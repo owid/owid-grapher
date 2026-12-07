@@ -215,10 +215,8 @@
     box-shadow: 0 0 0 8px $blue-20;
 }
 
-// On the last slide it closes the walkthrough instead: grey, like the exit
-// button in front of the pills
-.income-distribution-tutorial-round-button--close,
-.income-distribution-tutorial-round-button--close:hover {
+// On the last slide it closes the walkthrough instead: grey
+.income-distribution-tutorial-round-button--close {
     background: $gray-80;
     box-shadow: 0 0 0 8px $gray-20;
 }
@@ -380,9 +378,8 @@
 }
 
 // A country, region or World named in a slide's text (RichText.tsx): bold,
-// and hovering it highlights it on the chart
-// A name in a walkthrough's text that highlights its entity in the chart;
-// on touch screens, tapping it mustn't select it or open the long-press menu
+// and hovering it highlights it on the chart. On touch screens, tapping it
+// mustn't select it or open the long-press menu
 .income-distribution-tutorial__entity {
     font-weight: 700;
     user-select: none;

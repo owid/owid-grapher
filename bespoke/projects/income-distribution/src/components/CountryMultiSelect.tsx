@@ -53,7 +53,7 @@ export interface CountryMultiSelectProps {
     selectedCountries: string[]
     onChange: (names: string[]) => void
     /** When set, each option says after the name whether the country's data measures income or consumption */
-    welfareTypeOf?: (name: string) => WelfareType
+    welfareTypeOf: (name: string) => WelfareType
     isNarrow: boolean
     /** A bordered button (as Grapher's), or a blue text link, e.g. inside a legend */
     appearance?: "button" | "link"
@@ -117,16 +117,16 @@ export function CountryMultiSelect({
             <Popover
                 className="grapher-dropdown-menu"
                 placement="bottom end"
-                // Wider with the welfare type, so long names keep to one line.
-                // Narrow charts (phones): the screen's full width, less
+                // Wide enough for the welfare type, so long names keep to one
+                // line. Narrow charts (phones): the screen's full width, less
                 // react-aria's 12px margin from its edges
                 style={
                     isNarrow
                         ? { width: "calc(100vw - 24px)" }
-                        : { minWidth: welfareTypeOf ? 320 : 240 }
+                        : { minWidth: 320 }
                 }
             >
-                {welfareTypeOf && <style>{popoverCss}</style>}
+                <style>{popoverCss}</style>
                 <CountryListBox
                     availableCountries={availableCountries}
                     selectedCountries={selectedCountries}
@@ -152,7 +152,7 @@ function CountryListBox({
     selectedCountries: string[]
     pinnedCountries: string[]
     onChange: (names: string[]) => void
-    welfareTypeOf?: (name: string) => WelfareType
+    welfareTypeOf: (name: string) => WelfareType
     maxHeight: number
 }): React.ReactElement {
     const { data: userCountryInfo } = useUserCountryInformation()
@@ -320,7 +320,7 @@ function CountryListBox({
                                 <span style={{ flex: "1 1 auto" }}>{name}</span>
                                 {/* Only on the selected countries, so the
                                     list doesn't repeat it on every row */}
-                                {welfareTypeOf && isSelected && (
+                                {isSelected && (
                                     <WelfareTypeLabel
                                         welfareType={welfareTypeOf(name)}
                                     />

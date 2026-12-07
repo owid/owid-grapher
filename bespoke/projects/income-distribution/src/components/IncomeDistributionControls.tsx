@@ -133,8 +133,8 @@ const POVERTY_LINE_ITEMS: SwitcherItem<PovertyLineMode>[] = [
 /**
  * The controls' props for the given state. The poverty line control isn't
  * stored: it's read off the line. Only the exact international line, as
- * picked from the control, counts as International; a line dragged or
- * clicked to about $3 stays Custom.
+ * picked from the control, counts as International; a line dragged to
+ * about $3 stays Custom.
  */
 export function useIncomeDistributionControlsProps({
     chartState,

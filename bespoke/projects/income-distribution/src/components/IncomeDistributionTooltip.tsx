@@ -44,7 +44,6 @@ export interface IncomeDistributionTooltipProps {
      */
     asList?: boolean
     yearData: IncomeDistributionYear
-    year: number
     currency: Currency
     timeInterval: TimeInterval
 }
@@ -58,7 +57,6 @@ export function IncomeDistributionTooltip({
     entities,
     asList = false,
     yearData,
-    year,
     currency,
     timeInterval,
 }: IncomeDistributionTooltipProps): React.ReactElement {
@@ -111,7 +109,7 @@ export function IncomeDistributionTooltip({
             [({ share }) => share ?? -1, "desc"]
         )
         return (
-            <TooltipCard {...cardProps} title={label} subtitle={year}>
+            <TooltipCard {...cardProps} title={label} subtitle={yearData.year}>
                 <ul className="income-distribution-tooltip-list">
                     {rows.map(({ key, color, share }) => (
                         <li
@@ -145,7 +143,7 @@ export function IncomeDistributionTooltip({
         <TooltipCard
             {...cardProps}
             title={displayEntityName(key)}
-            subtitle={year}
+            subtitle={yearData.year}
         >
             <TooltipValue
                 label={label}

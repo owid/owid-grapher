@@ -29,8 +29,7 @@
 // below it, the overlay legend. Without the button the legend sits below the
 // poverty line's label, with room for a two-line one (the international
 // line's, or one with a hint under it). The chart keeps its labels clear of
-// both. The top and the gap are mirrored by OVERLAY_TOP and OVERLAY_GAP in
-// IncomeDistributionFrame.tsx.
+// both, measuring them (useBoxWithin).
 .income-distribution-captioned-chart__overlays {
     position: absolute;
     top: 38px;

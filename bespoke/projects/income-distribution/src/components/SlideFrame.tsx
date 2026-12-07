@@ -47,7 +47,6 @@ export function SlideFrame({
     chartState,
     setters,
     controlsProps,
-    isLoading,
     isNarrow,
     isNudging,
     onPrevious,
@@ -62,7 +61,6 @@ export function SlideFrame({
     chartState: ChartState
     setters: ChartStateSetters
     controlsProps: IncomeDistributionControlsProps
-    isLoading: boolean
     isNarrow: boolean
     isNudging: boolean
     onPrevious: () => void
@@ -182,7 +180,7 @@ export function SlideFrame({
                 onSetPovertyLine={setters.setPovertyLine}
                 onSelectedCountriesChange={setters.setSelectedCountries}
                 canClearPovertyLine={false}
-                // Narrow charts have the link over the plot instead
+                // Narrow charts have the control in the slide's header instead
                 editCountries={
                     slide.control === "editCountries" && !isNarrow
                         ? "legend"
@@ -191,7 +189,6 @@ export function SlideFrame({
                 // Narrow charts show no legend on the slides: it would sit above
                 // the plot and push it down
                 legend={isNarrow ? "hidden" : slide.legend}
-                isLoading={isLoading}
                 isNarrow={isNarrow}
                 presentation={{
                     ...slide.emphasis,

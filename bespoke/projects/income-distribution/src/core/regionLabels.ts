@@ -45,11 +45,9 @@ export function placeRegionLabels(
     bands: RegionBandPixels[],
     options: {
         fontSizes?: readonly number[]
-        /** Approximate glyph width as a fraction of font size, default 0.55 */
-        charWidthRatio?: number
         /**
          * The label's width as a multiple of its font size, measured; more
-         * exact than `charWidthRatio`, which it replaces when given
+         * exact than the default estimate from its character count
          */
         measureAspect?: (label: string) => number
     } = {}
@@ -57,9 +55,9 @@ export function placeRegionLabels(
     const fontSizes = [...(options.fontSizes ?? DEFAULT_FONT_SIZES)].sort(
         (a, b) => b - a
     )
-    const charWidthRatio = options.charWidthRatio ?? DEFAULT_CHAR_WIDTH_RATIO
     const aspectOf = (label: string): number =>
-        options.measureAspect?.(label) ?? label.length * charWidthRatio
+        options.measureAspect?.(label) ??
+        label.length * DEFAULT_CHAR_WIDTH_RATIO
 
     const labels: RegionLabel[] = []
     for (const band of bands) {

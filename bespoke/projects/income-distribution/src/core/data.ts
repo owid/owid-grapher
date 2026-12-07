@@ -76,8 +76,7 @@ export function parseIncomeDistributionMetadata(
 
 /**
  * Fetches `<dataUrl>/income-distribution.<year>.json`, parsed with
- * `parseIncomeDistributionYear`. Keeps the previous year's data as
- * placeholder while a new year loads; staleTime Infinity.
+ * `parseIncomeDistributionYear`; staleTime Infinity.
  */
 export function useIncomeDistributionYear(
     year: number,
@@ -85,7 +84,6 @@ export function useIncomeDistributionYear(
 ): {
     data?: IncomeDistributionYear
     status: QueryStatus
-    isPlaceholderData: boolean
 } {
     const result = useQuery({
         queryKey: ["income-distribution", "year", year],
@@ -95,14 +93,12 @@ export function useIncomeDistributionYear(
             )
             return parseIncomeDistributionYear(raw)
         },
-        placeholderData: (previousData) => previousData,
         staleTime: Infinity,
     })
 
     return {
         data: result.data,
         status: result.status,
-        isPlaceholderData: result.isPlaceholderData,
     }
 }
 

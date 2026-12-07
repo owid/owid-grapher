@@ -1,3 +1,5 @@
+import * as R from "remeda"
+
 import type { NoteSegment } from "./dods.js"
 import { formatCountryList } from "./format.js"
 import { WELFARE_TYPES, type WelfareType } from "./types.js"
@@ -32,14 +34,10 @@ export function welfareTypeSentence(
         const verb = group.countries.length === 1 ? "reports" : "report"
         const subject = formatCountryList(group.countries)
         segments.push(
-            `${i > 0 ? "; " : ""}${i === 0 ? capitalize(subject) : subject} ${verb} `,
+            `${i > 0 ? "; " : ""}${i === 0 ? R.capitalize(subject) : subject} ${verb} `,
             { dod: group.type }
         )
     })
     segments.push(".")
     return segments
-}
-
-function capitalize(text: string): string {
-    return text.charAt(0).toUpperCase() + text.slice(1)
 }

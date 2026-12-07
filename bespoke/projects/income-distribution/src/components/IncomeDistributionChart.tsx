@@ -64,7 +64,6 @@ export interface IncomeDistributionChartProps extends ChartPresentation {
     model: IncomeDistributionChartModel
     /** For the share below the line in the tooltip */
     yearData: IncomeDistributionYear
-    year: number
     currency: Currency
     timeInterval: TimeInterval
     /** Poverty line in int-$/day, null when unset */
@@ -135,7 +134,6 @@ interface PointerState {
 function IncomeDistributionChartContent({
     model,
     yearData,
-    year,
     currency,
     timeInterval,
     povertyLine,
@@ -554,8 +552,8 @@ function IncomeDistributionChartContent({
 
     const noun = timeIntervalNoun(timeInterval)
     const ariaLabel = isStacked
-        ? `Distribution of the world population by income per ${noun} in ${year}, stacked by world region, on a logarithmic income axis.`
-        : `Distribution of income per ${noun} in ${year} in ${model.legend.map((entry) => entry.key).join(", ")}, on a logarithmic income axis.`
+        ? `Distribution of the world population by income per ${noun} in ${yearData.year}, stacked by world region, on a logarithmic income axis.`
+        : `Distribution of income per ${noun} in ${yearData.year} in ${model.legend.map((entry) => entry.key).join(", ")}, on a logarithmic income axis.`
 
     return (
         <div ref={chartRef} className="income-distribution-chart">
@@ -837,7 +835,6 @@ function IncomeDistributionChartContent({
                     entities={tooltipEntities}
                     asList={!isStacked}
                     yearData={yearData}
-                    year={year}
                     currency={currency}
                     timeInterval={timeInterval}
                 />

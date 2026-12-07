@@ -156,7 +156,6 @@ export function ReaderFrame({
             onSelectedCountriesChange={setters.setSelectedCountries}
             canClearPovertyLine={!hideControls}
             editCountries={hideControls ? "hidden" : "auto"}
-            isLoading={state.isLoading}
             isNarrow={isNarrow}
             settingsControl={settingsControl}
             header={

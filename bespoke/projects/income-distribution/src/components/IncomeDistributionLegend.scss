@@ -47,9 +47,6 @@
 
 // With a poverty line, World's share stands out among the bars; without one,
 // its entry reads like the others
-.income-distribution-legend--shares
-    .income-distribution-legend__entry--world
-    .income-distribution-legend__label,
 .income-distribution-legend--overlay-shares
     .income-distribution-legend__entry--world
     .income-distribution-legend__label {
@@ -77,21 +74,6 @@
     margin-bottom: 8px;
     font-size: 13px;
     color: $gray-100;
-}
-
-.income-distribution-legend__clear {
-    padding: 0;
-    border: none;
-    background: none;
-    font: inherit;
-    font-size: 12px;
-    color: $light-text;
-    text-decoration: underline;
-    cursor: pointer;
-
-    &:hover {
-        color: $dark-text;
-    }
 }
 
 // The start of the heading when a poverty line is set: a light text switch,
@@ -142,68 +124,9 @@
     background: $gray-30;
 }
 
-.income-distribution-legend__bars {
-    display: grid;
-    grid-template-columns: max-content minmax(120px, 1fr);
-    column-gap: 12px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-// Rows share the grid's columns; padding rather than row-gap so hovering
-// doesn't flicker in the gaps
-.income-distribution-legend--shares .income-distribution-legend__entry {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    align-items: center;
-    padding: 2px 0;
-}
-
-.income-distribution-legend__bar-cell {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.income-distribution-legend__bar-track {
-    flex: 1;
-    height: 10px;
-}
-
-.income-distribution-legend__bar {
-    display: block;
-    min-width: 1px;
-    height: 100%;
-    transition: width 300ms cubic-bezier(0.23, 1, 0.32, 1);
-
-    @media (prefers-reduced-motion: reduce) {
-        transition: none;
-    }
-}
-
 .income-distribution-legend__value {
     flex-shrink: 0;
-    min-width: 40px;
     font-variant-numeric: tabular-nums;
-}
-
-// Room for "820 million", so every bar's track starts in the same place
-.income-distribution-legend--shares.income-distribution-legend--people
-    .income-distribution-legend__value {
-    min-width: 72px;
-}
-
-.income-distribution-legend--narrow .income-distribution-legend__bars {
-    grid-template-columns: 1fr;
-}
-
-.income-distribution-legend--narrow.income-distribution-legend--shares
-    .income-distribution-legend__entry {
-    grid-template-columns: 1fr;
-    row-gap: 2px;
-    padding: 3px 0;
 }
 
 // Floats over the plot's top-right corner, which the mountains leave mostly
@@ -355,7 +278,6 @@
 }
 
 .income-distribution-legend--overlay .income-distribution-legend__value {
-    min-width: 0;
     white-space: nowrap;
     color: $light-text;
 }

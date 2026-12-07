@@ -182,7 +182,6 @@ function CaptionedTutorialVariant(
                         chartState={chartState}
                         setters={slideSetters}
                         controlsProps={slideControlsProps}
-                        isLoading={state.isLoading}
                         isNarrow={isNarrow}
                         onPrevious={previous}
                         onNext={next}

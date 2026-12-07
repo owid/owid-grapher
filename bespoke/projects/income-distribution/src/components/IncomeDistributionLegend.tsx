@@ -14,6 +14,7 @@ import {
     type TimeInterval,
 } from "../core/types.js"
 import { formatLegendLabel, legendLabelLines } from "../core/entityLabels.js"
+import { GRAPHER_AREA_OPACITY_DEFAULT } from "@ourworldindata/grapher/src/core/GrapherConstants.js"
 
 /** Length in px of a 100% bar in the overlay legend */
 const OVERLAY_BAR_MAX_WIDTH = 100
@@ -70,8 +71,8 @@ export interface IncomeDistributionLegendProps {
     timeInterval: TimeInterval
     onClearPovertyLine?: () => void
     /**
-     * "inline" sits above the plot and turns into a list of share bars when
-     * a poverty line is set. "overlay" floats over the plot's top-right
+     * "inline" is a list of swatches, without the bars, below the plot.
+     * "overlay" floats over the plot's top-right
      * corner, where each colour square grows into a bar of the share below
      * the line, and an × replaces the "Clear" link. "sheet" is the overlay's
      * bars on a card across the bottom of a narrow plot, as wide as the plot
@@ -79,13 +80,6 @@ export interface IncomeDistributionLegendProps {
      * while a poverty line is set
      */
     layout?: "inline" | "overlay" | "sheet"
-    /** Inline layout only: the share bars stack their label and bar */
-    isNarrow?: boolean
-    /**
-     * The squares' and bars' opacity, matching the chart's areas (a
-     * highlighted entry's are at full strength, as its area is)
-     */
-    swatchOpacity?: number
     /** Overlay layout only: below the rows, e.g. a link to edit the entries */
     footer?: React.ReactNode
     /**
@@ -109,9 +103,7 @@ export function IncomeDistributionLegend({
     timeInterval,
     onClearPovertyLine,
     layout = "inline",
-    isNarrow = false,
     footer,
-    swatchOpacity = 1,
     hasWorldLine = false,
 }: IncomeDistributionLegendProps): React.ReactElement {
     // World, drawn as a line along the top of the stack, gets a hollow
@@ -187,12 +179,12 @@ export function IncomeDistributionLegend({
             ? highlightedKeys.has(key)
             : key === hoveredEntity
     const hasHoveredEntry = entries.some((entry) => isHighlighted(entry.key))
+    // The squares and bars match the chart's areas: a highlighted entry's
+    // are at full strength, as its area is
     const opacityOf = (entry: LegendEntry): number | undefined =>
-        isOutlined(entry) ||
-        (hasHoveredEntry && isHighlighted(entry.key)) ||
-        swatchOpacity === 1
+        isOutlined(entry) || (hasHoveredEntry && isHighlighted(entry.key))
             ? undefined
-            : swatchOpacity
+            : GRAPHER_AREA_OPACITY_DEFAULT
 
     // A mouse highlights an entry while over it; a tap (touch screens have
     // no hover) highlights it until it's tapped again or another one is.
@@ -417,101 +409,38 @@ export function IncomeDistributionLegend({
         )
     }
 
-    if (shares === undefined || povertyLine === null) {
-        return (
-            <ul
-                className={cx(
-                    "income-distribution-legend",
-                    "income-distribution-legend--swatches",
-                    { "income-distribution-legend--narrow": isNarrow }
-                )}
-            >
-                {entries.map((entry) => (
-                    <li
-                        key={entry.key}
-                        className={entryClassName(entry)}
-                        style={{ order: orderOf(entry) }}
-                        {...pointerHandlers(entry.key)}
-                    >
-                        <span
-                            className={cx(
-                                "income-distribution-legend__swatch",
-                                {
-                                    "income-distribution-legend__swatch--outline":
-                                        isOutlined(entry),
-                                }
-                            )}
-                            style={{
-                                backgroundColor: isOutlined(entry)
-                                    ? undefined
-                                    : entry.color,
-                                borderColor: entry.color,
-                                opacity: opacityOf(entry),
-                            }}
-                        />
-                        <span className="income-distribution-legend__label">
-                            {formatLegendLabel(entry.key)}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-        )
-    }
-
     return (
-        <div
+        <ul
             className={cx(
                 "income-distribution-legend",
-                "income-distribution-legend--shares",
-                {
-                    "income-distribution-legend--narrow": isNarrow,
-                    "income-distribution-legend--people": showPeople,
-                }
+                "income-distribution-legend--swatches"
             )}
         >
-            <div className="income-distribution-legend__header">
-                <span>{shareHeading}</span>
-                {onClearPovertyLine && (
-                    <button
-                        type="button"
-                        className="income-distribution-legend__clear"
-                        onClick={onClearPovertyLine}
-                    >
-                        Clear
-                    </button>
-                )}
-            </div>
-            <ul className="income-distribution-legend__bars">
-                {entries.map((entry) => {
-                    return (
-                        <li
-                            key={entry.key}
-                            className={entryClassName(entry)}
-                            style={{ order: rankOf?.get(entry.key) }}
-                            {...pointerHandlers(entry.key)}
-                        >
-                            <span className="income-distribution-legend__label">
-                                {formatLegendLabel(entry.key)}
-                            </span>
-                            <span className="income-distribution-legend__bar-cell">
-                                <span className="income-distribution-legend__bar-track">
-                                    <span
-                                        className="income-distribution-legend__bar"
-                                        style={{
-                                            backgroundColor: entry.color,
-                                            opacity: opacityOf(entry),
-                                            width: `${barFraction(entry.key) * 100}%`,
-                                        }}
-                                    />
-                                </span>
-                                <span className="income-distribution-legend__value">
-                                    {formatValue(entry.key)}
-                                </span>
-                            </span>
-                        </li>
-                    )
-                })}
-            </ul>
-        </div>
+            {entries.map((entry) => (
+                <li
+                    key={entry.key}
+                    className={entryClassName(entry)}
+                    style={{ order: orderOf(entry) }}
+                    {...pointerHandlers(entry.key)}
+                >
+                    <span
+                        className={cx("income-distribution-legend__swatch", {
+                            "income-distribution-legend__swatch--outline":
+                                isOutlined(entry),
+                        })}
+                        style={{
+                            backgroundColor: isOutlined(entry)
+                                ? undefined
+                                : entry.color,
+                            borderColor: entry.color,
+                            opacity: opacityOf(entry),
+                        }}
+                    />
+                    <span className="income-distribution-legend__label">
+                        {formatLegendLabel(entry.key)}
+                    </span>
+                </li>
+            ))}
+        </ul>
     )
 }

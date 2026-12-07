@@ -17,11 +17,6 @@ export const DIMMED_OPACITY = 0.3
 /** A country's area in the compare-countries view (under its full-strength outline) */
 export const COUNTRY_AREA_OPACITY = 0.5
 
-/**
- * The series' areas, each a path carrying its key for the delegated hover
- * handlers. Memoised: its props only change with the model, the size or the
- * hovered entity, so pointer moves don't redraw the paths.
- */
 /** A country area's outline along the bottom, thinner than along its curve */
 const COUNTRY_BOTTOM_WIDTH = 0.75
 const COUNTRY_BOTTOM_WIDTH_HIGHLIGHTED = 1
@@ -53,6 +48,11 @@ function fadeStops(
     })
 }
 
+/**
+ * The series' areas, each a path carrying its key for the delegated hover
+ * handlers. Memoised: its props only change with the model, the size or the
+ * hovered entity, so pointer moves don't redraw the paths.
+ */
 export const AreaLayer = memo(function AreaLayer({
     series,
     paths,

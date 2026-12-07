@@ -7,7 +7,6 @@
 @import "tippy.js/themes/light.css";
 
 @import "./grapher.scss";
-@import "../../../../packages/@ourworldindata/components/src/Checkbox.scss";
 @import "./base.scss";
 @import "./mixins.scss";
 
@@ -17,7 +16,6 @@
 @import "../../../components/ChartHeader/ChartHeader.scss";
 @import "../../../components/ChartFooter/ChartFooter.scss";
 @import "../../../components/Switcher/Switcher.scss";
-@import "../../../components/Spinner/Spinner.scss";
 @import "../../../components/ChartSkeleton/ChartSkeleton.scss";
 @import "../../../components/ChartError/ChartError.scss";
 @import "../../../components/ResponsiveContainer/ResponsiveContainer.scss";
