@@ -1,7 +1,5 @@
 import { useRef } from "react"
 import cx from "clsx"
-import { faArrowRightFromBracket } from "@fortawesome/free-solid-svg-icons"
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import type { BespokeVariantProps } from "owid-bespoke-types"
 
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
@@ -118,22 +116,6 @@ function CaptionedTutorialVariant(
 
     const hideControls = hidesControls(config)
 
-    // Narrow charts: while a walkthrough plays, the way out of it, in front
-    // of the pills (otherwise the controls are behind the chart's cog)
-    const leadingButton = walkthrough && (
-        <button
-            type="button"
-            className="income-distribution-exit-tutorial"
-            onClick={close}
-        >
-            <FontAwesomeIcon
-                icon={faArrowRightFromBracket}
-                className="income-distribution-exit-tutorial__icon"
-            />
-            Exit tutorial &amp; explore
-        </button>
-    )
-
     return (
         <div
             ref={ref}
@@ -179,10 +161,9 @@ function CaptionedTutorialVariant(
                     walkthroughs={WALKTHROUGHS}
                     yearData={yearData}
                     progress={progress}
-                    // Tapping the playing one leaves it playing: the "Exit
-                    // tutorial" button in front of the pills is the way out
+                    // Tapping the playing one leaves it playing: the × in
+                    // the slide's header is the way out
                     onSelect={open}
-                    leading={leadingButton}
                 />
             )}
             <div

@@ -24,17 +24,3 @@
     white-space: nowrap;
     pointer-events: none;
 }
-
-// The 40px pill button: "Exit tutorial" in front of the walkthrough pills,
-// and the pills themselves. Colours are the
-// caller's.
-@mixin income-distribution-pill-button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 8px 16px 8px 12px;
-    border-radius: 4px;
-    font: 500 14px/21px $sans-serif-font-stack;
-    cursor: pointer;
-}

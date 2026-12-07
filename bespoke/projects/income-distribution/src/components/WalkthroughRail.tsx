@@ -121,8 +121,7 @@ export function WalkthroughRail({
 
 /**
  * Narrow charts: one button per walkthrough in a row that scrolls sideways,
- * each a small miniature beside two lines, "Tip" or "Insight" and the title,
- * after `leading` (e.g. the "Exit tutorial" button), which scrolls with them.
+ * each a small miniature beside two lines, "Tip" or "Insight" and the title.
  * The playing one is filled and scrolled into view.
  */
 export function WalkthroughPills({
@@ -130,14 +129,12 @@ export function WalkthroughPills({
     progress,
     yearData,
     onSelect,
-    leading,
 }: {
     walkthroughs: Walkthrough[]
     progress: WalkthroughProgress
     yearData: IncomeDistributionYear
     /** Opens a walkthrough; the playing one stays open */
     onSelect: (id: string) => void
-    leading?: React.ReactNode
 }): React.ReactElement {
     const rowRef = useRef<HTMLDivElement>(null)
     const { activeId } = progress
@@ -148,8 +145,8 @@ export function WalkthroughPills({
             `[data-walkthrough="${activeId}"]`
         )
         if (!active) return
-        // Only as far as it takes to show all of it, so the leading button
-        // stays in view when it can. The row only, not the page
+        // Only as far as it takes to show all of it. The row only, not the
+        // page
         const start = active.offsetLeft - row.offsetLeft
         const end = start + active.offsetWidth
         const left =
@@ -163,11 +160,6 @@ export function WalkthroughPills({
 
     return (
         <div ref={rowRef} className="income-distribution-tutorial-pills">
-            {leading && (
-                <div className="income-distribution-tutorial-pills__leading">
-                    {leading}
-                </div>
-            )}
             {walkthroughs.map((walkthrough) => {
                 const isActive = progress.activeId === walkthrough.id
                 return (
