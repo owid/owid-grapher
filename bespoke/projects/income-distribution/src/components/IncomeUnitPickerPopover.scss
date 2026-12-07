@@ -137,19 +137,23 @@
     opacity: 0.8;
 }
 
+// "Other currency"'s search and list, on a pale blue that runs on from
+// the option above them, so the two read as one
+.income-distribution-unit-picker__other,
 .income-distribution-unit-picker__loading {
     padding: 8px 16px;
-    color: $light-text;
+    background: $blue-10;
 }
 
-.income-distribution-unit-picker__other {
-    margin: 8px 16px 0;
+.income-distribution-unit-picker__loading {
+    color: $light-text;
 }
 
 .income-distribution-unit-picker__search {
     width: 100%;
     box-sizing: border-box;
-    margin: 0 0 6px;
+    margin: 0 0 4px;
+    background: $white;
 }
 
 // A fixed height, not a maximum: the list shrinks as a search narrows it,
@@ -158,8 +162,6 @@
 .income-distribution-unit-picker__listbox {
     height: 240px;
     overflow-y: auto;
-    border: 1px solid $gray-20;
-    border-radius: 4px;
 }
 
 .income-distribution-unit-picker__popover--narrow
@@ -175,7 +177,7 @@
 
     &[data-hovered],
     &[data-focused] {
-        background: $gray-10;
+        background: rgba($blue-90, 0.06);
     }
 
     &[data-selected] {
@@ -193,6 +195,15 @@
 .income-distribution-unit-picker__divider {
     margin: 16px 16px 14px;
     border-top: 1px solid $gray-20;
+}
+
+// The blue area already sets the list apart from what follows
+.income-distribution-unit-picker__other
+    + .income-distribution-unit-picker__divider,
+.income-distribution-unit-picker__loading
+    + .income-distribution-unit-picker__divider {
+    margin-top: 0;
+    border-top: none;
 }
 
 .income-distribution-unit-picker__interval {
