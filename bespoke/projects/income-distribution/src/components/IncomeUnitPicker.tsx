@@ -176,7 +176,7 @@ export function IncomeUnitPicker({
                             checked={visibleChoice === "international"}
                             onSelect={() => chooseCurrency("international")}
                             label={formatCurrencyLabel(INTERNATIONAL_DOLLAR)}
-                            detail="Expressed in terms of the currency and price level of the United States"
+                            detail="Expressed in terms of the currency and price level of the United States. One int-$ buys as much in any country as one US dollar did in the US in 2021."
                         />
                         {suggestedCurrency && (
                             <ChoiceRow
@@ -184,7 +184,7 @@ export function IncomeUnitPicker({
                                 checked={visibleChoice === "suggested"}
                                 onSelect={() => chooseCurrency("suggested")}
                                 label={formatCurrencyLabel(suggestedCurrency)}
-                                detail="Expressed in terms of your local currency and price level"
+                                detail="Expressed in terms of your local currency and adjusted to your country's price level."
                             />
                         )}
                         <ChoiceRow
@@ -192,7 +192,7 @@ export function IncomeUnitPicker({
                             checked={visibleChoice === "other"}
                             onSelect={() => chooseCurrency("other")}
                             label="Other currency"
-                            detail="Select another country’s currency and price level"
+                            detail="Select another country’s currency and price level."
                         />
                     </div>
                     {visibleChoice === "other" && (
