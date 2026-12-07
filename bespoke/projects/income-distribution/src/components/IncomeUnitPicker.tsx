@@ -14,7 +14,7 @@ import {
 } from "react-aria-components"
 import { faCheck, faTimesCircle } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { Tippy } from "@ourworldindata/utils"
+import { isTouchDevice, Tippy } from "@ourworldindata/utils"
 
 import {
     Switcher,
@@ -330,7 +330,8 @@ function OtherCurrencyList({
                 <SearchField
                     className="grapher-dropdown-search income-distribution-unit-picker__search"
                     aria-label="Search currencies"
-                    autoFocus
+                    // Not on touch screens, where it would pop up the keyboard over the list
+                    autoFocus={!isTouchDevice()}
                 >
                     <span className="grapher-dropdown-search-icon" />
                     <Input
