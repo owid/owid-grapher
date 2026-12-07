@@ -45,9 +45,12 @@
     font: 400 13px/16px $sans-serif-font-stack;
     letter-spacing: 0.01em;
 
-    // The shared dropdown heading, on the panel's gutter
+    // The shared dropdown heading, on the panel's gutter, at the size of the
+    // controls' labels ("Measured in", .labeled-control__label)
     .group-heading {
         margin: 0 16px 8px;
+        font-size: 10px;
+        letter-spacing: 0.15em;
     }
 }
 
