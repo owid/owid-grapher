@@ -1,0 +1,38 @@
+.living-planet-index-chart {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 16px;
+
+    .living-planet-index-chart__map {
+        flex: none;
+        background: $blue-5;
+
+        .world-map__sphere {
+            fill: $blue-20;
+        }
+
+        .world-map__country {
+            fill: $white;
+            stroke: $blue-20;
+        }
+    }
+
+    .living-planet-index-chart__table {
+        flex: 0 0 498px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid $gray-10;
+    }
+}
+
+.living-planet-index--stacked .living-planet-index-chart {
+    flex-direction: column;
+
+    .living-planet-index-chart__table {
+        flex: none;
+        width: 100%;
+    }
+}

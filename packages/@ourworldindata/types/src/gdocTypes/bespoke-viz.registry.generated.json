@@ -517,6 +517,23 @@
       ]
     },
     {
+      "id": "living-planet-index",
+      "entryFile": "bespoke/projects/living-planet-index/src/index.tsx",
+      "prose": {
+        "intro": ""
+      },
+      "examples": [],
+      "variants": [
+        {
+          "name": "map",
+          "description": "World map of wildlife populations in the Living Planet Index",
+          "defaultSize": "widest",
+          "archie": "{.bespoke-component}\nbundle: living-planet-index\nvariant: map\nsize: widest\n{}\n"
+        }
+      ],
+      "config": []
+    },
+    {
       "id": "migration",
       "entryFile": "bespoke/projects/migration/src/index.tsx",
       "prose": {
