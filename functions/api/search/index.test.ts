@@ -630,19 +630,20 @@ describe("Search API endpoint", () => {
             ).not.toHaveBeenCalled()
         })
 
-        it("answers from Algolia by default", async () => {
-            const algoliaCharts = vi
-                .spyOn(searchApi, "searchCharts")
-                .mockResolvedValue(emptyCharts)
+        it("answers from turbopuffer by default", async () => {
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockResolvedValue({ ...emptyCharts, nbHits: 1 })
             await onRequestGet({
                 request: new Request("http://localhost/api/search?q=test"),
-                env: algoliaEnv,
+                env: mockEnv,
             } as any)
 
-            expect(algoliaCharts).toHaveBeenCalledOnce()
             expect(
                 turbopufferSearch.searchChartsTurbopuffer
-            ).not.toHaveBeenCalled()
+            ).toHaveBeenCalledOnce()
+            expect(searchApi.searchCharts).not.toHaveBeenCalled()
         })
 
         it("rejects an unknown engine", async () => {

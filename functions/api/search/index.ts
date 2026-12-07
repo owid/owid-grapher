@@ -47,12 +47,11 @@ const MAX_FILTER_NAME_LENGTH = 200
 const SEARCH_TYPES = ["charts", "pages", "topics"] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
 
-// The engine that answers. Algolia answers unless `engine=turbopuffer` asks
-// for turbopuffer, so the two can be compared on the same request before
-// turbopuffer becomes the default.
+// The engine that answers. turbopuffer serves the site's search; Algolia, the
+// engine it replaced, stays selectable to compare the two on the same request.
 const SEARCH_ENGINES = ["turbopuffer", "algolia"] as const
 type SearchEngine = (typeof SEARCH_ENGINES)[number]
-const DEFAULT_SEARCH_ENGINE: SearchEngine = "algolia"
+const DEFAULT_SEARCH_ENGINE: SearchEngine = "turbopuffer"
 
 // gdoc content types the `pageTypes` param (type=pages only) may request, as
 // a Set for O(1) membership checks.

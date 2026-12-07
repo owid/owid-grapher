@@ -162,17 +162,17 @@ paths:
         - name: engine
           in: query
           description: |
-            The search engine that answers. `algolia` serves the site's
-            search; `turbopuffer`, the engine that will replace it, is
-            available to compare the two on the same request. Only `algolia`
-            responses can carry `closestMatches`.
+            The search engine that answers. `turbopuffer` serves the site's
+            search; `algolia`, the engine it replaced, stays available to
+            compare the two on the same request. Only `algolia` responses can
+            carry `closestMatches`.
           required: false
           schema:
             type: string
             enum:
               - turbopuffer
               - algolia
-            default: algolia
+            default: turbopuffer
 
       responses:
         "200":

@@ -40,7 +40,7 @@ CLOUDFLARE_GOOGLE_ANALYTICS_MEASUREMENT_PROTOCOL_KEY=
 CLOUDFLARE_GOOGLE_ANALYTICS_MEASUREMENT_ID=
 CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE=
 
-# /api/search (Algolia answers by default), the cached-queries proxy and the atom feed: production's
+# /api/search?engine=algolia, the cached-queries proxy and the atom feed: production's
 # indices with a public key that forces analytics off, as in .env.example-full
 ALGOLIA_ID=ASCB5XMYF2
 ALGOLIA_SEARCH_KEY=ODZiMDkyMGRiNGU4MmU4MWZhYzUxNTNhZjY1NWI1NTY3ZTE2MmZhOGZhZDVlMTUxOWY1MGRkYTRlNWY1YzlmOGFuYWx5dGljcz1mYWxzZSZjbGlja0FuYWx5dGljcz1mYWxzZQ==
@@ -48,7 +48,7 @@ ALGOLIA_SEARCH_KEY=ODZiMDkyMGRiNGU4MmU4MWZhYzUxNTNhZjY1NWI1NTY3ZTE2MmZhOGZhZDVlM
 # of Algolia (e.g. http://127.0.0.1:8799 for https://github.com/owid/local-algolia)
 ALGOLIA_HOST=
 
-# /api/search?engine=turbopuffer, which fails without a key
+# /api/search, which answers from turbopuffer and fails without a key
 TURBOPUFFER_API_KEY=
 # optional; searches each namespace under this prefix, a staging server's own
 # copy (staging-turbopuffer label); empty searches production's
