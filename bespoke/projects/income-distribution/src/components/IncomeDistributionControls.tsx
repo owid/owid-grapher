@@ -105,7 +105,7 @@ const VIEW_ITEMS: SwitcherItem<View>[] = [
                 Global
             </>
         ),
-        hint: "Everyone in the world, stacked by region",
+        hint: "The whole world population, broken down by world region",
     },
     {
         key: "countries",
@@ -115,19 +115,19 @@ const VIEW_ITEMS: SwitcherItem<View>[] = [
                 Compare countries
             </>
         ),
-        hint: "Selected countries side by side, each scaled to the same area",
+        hint: "Select & compare countries",
     },
 ]
 
 const POVERTY_LINE_ITEMS: SwitcherItem<PovertyLineMode>[] = [
-    { key: "off", element: "Off", hint: "Remove poverty line" },
+    { key: "off", element: "Off", hint: "Remove poverty line." },
     {
         key: "international",
         element: "International Poverty Line",
         // Always in international-$ per day, whatever the chart is measured in
-        hint: "The extreme poverty line set by the World\u00a0Bank, of $3 a day",
+        hint: "The extreme poverty line set by the World\u00a0Bank, of int-$3 a day",
     },
-    { key: "custom", element: "Custom", hint: "Select your own poverty line" },
+    { key: "custom", element: "Custom", hint: "Set your own poverty line" },
 ]
 
 /**
