@@ -8,7 +8,6 @@
 .income-distribution-chart__svg {
     display: block;
     overflow: visible;
-    cursor: crosshair;
     // Horizontal drags move the hover line or the poverty line; vertical
     // ones still scroll the page. (Browsers ignore touch-action on the
     // elements inside an SVG, so it's set here, on the SVG itself)
@@ -17,10 +16,6 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
-}
-
-.income-distribution-chart__below-plot {
-    cursor: default;
 }
 
 .income-distribution-chart__areas--highlight {
