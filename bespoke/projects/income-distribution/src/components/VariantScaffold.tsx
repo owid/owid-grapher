@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { NuqsAdapter } from "nuqs/adapters/react"
 import type { BespokeVariantProps } from "owid-bespoke-types"
@@ -90,21 +89,14 @@ export function VariantControls({
     layout,
     container,
     controlsProps,
-    drawerState,
 }: {
     layout: "card" | "drawer"
     container: HTMLElement | null
     controlsProps: IncomeDistributionControlsProps
-    /** The sheet's open state, from useConfigureDrawerState */
-    drawerState?: ConfigureDrawerState
 }): React.ReactElement {
     if (layout === "drawer")
         return (
-            <ConfigureDrawer
-                container={container}
-                isOpen={drawerState?.isOpen}
-                onOpenChange={drawerState?.onOpenChange}
-            >
+            <ConfigureDrawer container={container}>
                 <IncomeDistributionControls
                     {...controlsProps}
                     layout="drawer"
@@ -112,20 +104,6 @@ export function VariantControls({
             </ConfigureDrawer>
         )
     return <IncomeDistributionControls {...controlsProps} />
-}
-
-export interface ConfigureDrawerState {
-    isOpen: boolean
-    onOpenChange: (isOpen: boolean) => void
-}
-
-/**
- * The controls sheet's open state, kept by a variant so the sheet stays open
- * while its button moves within the chart's frame (see ConfigureDrawer)
- */
-export function useConfigureDrawerState(): ConfigureDrawerState {
-    const [isOpen, onOpenChange] = useState(false)
-    return { isOpen, onOpenChange }
 }
 
 /**
