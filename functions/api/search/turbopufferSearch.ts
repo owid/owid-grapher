@@ -787,7 +787,7 @@ export async function autocompleteTurbopuffer(
             request.cache.origin,
             JSON.stringify({
                 autocomplete: normalizedQuery,
-                region: request.region,
+                region: request.regions[0],
                 baseUrl,
             }),
             RESPONSE_CACHE_SECONDS,
