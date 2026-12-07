@@ -61,6 +61,7 @@ type SearchType = (typeof SEARCH_TYPES)[number]
 // engine it replaced, stays selectable to compare the two on the same request.
 const SEARCH_ENGINES = ["turbopuffer", "algolia"] as const
 type SearchEngine = (typeof SEARCH_ENGINES)[number]
+const DEFAULT_SEARCH_ENGINE: SearchEngine = "turbopuffer"
 
 // gdoc content types the `pageTypes` param (type=pages only) may request, as
 // a Set for O(1) membership checks.
@@ -165,7 +166,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         }
         const searchType = typeParam
 
-        const engine = url.searchParams.get("engine") || "turbopuffer"
+        const engine = url.searchParams.get("engine") || DEFAULT_SEARCH_ENGINE
         if (!isSearchEngine(engine))
             throw new SearchValidationError(
                 `Invalid engine parameter: "${engine}". Engine must be one of: ${SEARCH_ENGINES.join(", ")}`
