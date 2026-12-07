@@ -656,7 +656,8 @@ export class EntitySelectionSection extends React.Component<{
                                 Reset to live
                             </button>
                         )}
-                    {!selection.isEmpty && (
+                    {selection.selectedEntityNamesIncludingUnavailable.length >
+                        0 && (
                         <button
                             className="btn btn-secondary"
                             onClick={this.onClearSelection}
