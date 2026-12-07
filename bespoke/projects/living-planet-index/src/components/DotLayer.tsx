@@ -1,4 +1,7 @@
+import { curveCatmullRomClosed, line } from "d3-shape"
 import { memo, useLayoutEffect, useRef } from "react"
+
+import { GRAY_50 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 
 import type { WorldMapZoomTransform } from "../../../../components/WorldMap/WorldMapHelpers.js"
 import { MAP_TREND_COLORS } from "../core/constants.js"
@@ -12,9 +15,13 @@ import {
     type DrawnDot,
     type PlacedDot,
 } from "./dotLayerHelpers.js"
+import type { FittedPoint } from "./stackOutlineHelpers.js"
 import type { TrendClass } from "../core/populationHelpers.js"
 
 const OUTLINE_COLOR = "#fff"
+const STACK_OUTLINE_COLOR = GRAY_50
+const STACK_OUTLINE_WIDTH_PX = 0.5
+const STACK_OUTLINE_DASH_PX = [3, 2]
 const RING = {
     color: "#2d2e2d",
     opacity: 0.9,
@@ -25,6 +32,7 @@ const RING = {
 
 interface DrawOptions {
     drawnDots: readonly DrawnDot[]
+    stackOutlines: readonly FittedPoint[][]
     highlightedDotScale: number
     areHighlightedDotsOpaque: boolean
     hoveredDot: DrawnDot | null
@@ -37,6 +45,7 @@ export const DotLayer = memo(function DotLayer({
     width,
     height,
     drawnDots,
+    stackOutlines,
     highlightedDotScale,
     areHighlightedDotsOpaque,
     hoveredDot,
@@ -46,6 +55,7 @@ export const DotLayer = memo(function DotLayer({
     width: number
     height: number
     drawnDots: readonly DrawnDot[]
+    stackOutlines: readonly FittedPoint[][]
     highlightedDotScale: number
     areHighlightedDotsOpaque: boolean
     hoveredDot: DrawnDot | null
@@ -59,6 +69,7 @@ export const DotLayer = memo(function DotLayer({
         if (!canvas) return
         drawDots(canvas, {
             drawnDots,
+            stackOutlines,
             highlightedDotScale,
             areHighlightedDotsOpaque,
             hoveredDot,
@@ -68,6 +79,7 @@ export const DotLayer = memo(function DotLayer({
         })
     }, [
         drawnDots,
+        stackOutlines,
         highlightedDotScale,
         areHighlightedDotsOpaque,
         hoveredDot,
@@ -91,6 +103,7 @@ function drawDots(
     canvas: HTMLCanvasElement,
     {
         drawnDots,
+        stackOutlines,
         highlightedDotScale,
         areHighlightedDotsOpaque,
         hoveredDot,
@@ -114,6 +127,7 @@ function drawDots(
     }
 
     const { scale, x, y } = zoomTransform
+    drawStackOutlines(context, stackOutlines, zoomTransform, pixelRatio)
     context.setTransform(
         pixelRatio * scale,
         0,
@@ -167,6 +181,33 @@ function drawDots(
         dotRadiusPx: getDotCoreRadiusPx(scale, highlightedDotScale),
         fillColor: MAP_TREND_COLORS[ringedDot.trend],
     })
+}
+
+function drawStackOutlines(
+    context: CanvasRenderingContext2D,
+    stackOutlines: readonly FittedPoint[][],
+    { scale, x, y }: WorldMapZoomTransform,
+    pixelRatio: number
+): void {
+    if (stackOutlines.length === 0) return
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+    const drawSmoothClosedPath = line<FittedPoint>()
+        .curve(curveCatmullRomClosed.alpha(0.5))
+        .context(context)
+    context.beginPath()
+    for (const outline of stackOutlines) {
+        drawSmoothClosedPath(
+            outline.map(([fittedX, fittedY]) => [
+                x + scale * fittedX,
+                y + scale * fittedY,
+            ])
+        )
+    }
+    context.strokeStyle = STACK_OUTLINE_COLOR
+    context.lineWidth = STACK_OUTLINE_WIDTH_PX
+    context.setLineDash(STACK_OUTLINE_DASH_PX)
+    context.stroke()
+    context.setLineDash([])
 }
 
 interface DotStyle {

@@ -17,12 +17,16 @@ import type { WorldMapZoom } from "../../../../components/WorldMap/useWorldMapZo
 import { usePinnedTooltip } from "../../../../hooks/usePinnedTooltip.js"
 
 import type { Place } from "../core/filterHelpers.js"
-import type { Population, Species } from "../core/livingPlanetDataHelpers.js"
+import type {
+    Population,
+    Species,
+    SpreadPositions,
+} from "../core/livingPlanetDataHelpers.js"
 import { findPlaceGeoBounds } from "../core/placeZoomHelpers.js"
 import { DotLayer } from "./DotLayer.js"
 import {
     buildDotQuadtree,
-    dropCoveredDots,
+    getDotOutlineRadiusPx,
     findDotAtPointer,
     orderDotsByHighlight,
     placeDots,
@@ -33,6 +37,11 @@ import {
     type HoveredDotTooltipHandle,
 } from "./HoveredDotTooltip.js"
 import { OffscreenMarkers } from "./OffscreenMarkers.js"
+import {
+    buildStackOutline,
+    measureStacks,
+    selectOutlinedStacks,
+} from "./stackOutlineHelpers.js"
 
 const ZOOM_CONTROLS_SELECTOR =
     ".world-map-zoom-controls__zoom, .world-map-zoom-controls__reset"
@@ -44,6 +53,7 @@ export function LivingPlanetMap({
     zoom,
     zoomTransform,
     populations,
+    spreadPositions,
     species,
     place,
     isHighlightedByPopulationIndex,
@@ -63,6 +73,7 @@ export function LivingPlanetMap({
     zoom: WorldMapZoom
     zoomTransform: WorldMapZoomTransform
     populations: readonly Population[]
+    spreadPositions: SpreadPositions
     species: readonly Species[]
     place: Place | null
     isHighlightedByPopulationIndex: readonly boolean[]
@@ -77,16 +88,28 @@ export function LivingPlanetMap({
     onReset: () => void
 }): React.ReactElement {
     const dotsInDrawOrder = useMemo(
-        () => placeDots(populations, fittedLayout),
-        [populations, fittedLayout]
+        () => placeDots(populations, spreadPositions, fittedLayout),
+        [populations, spreadPositions, fittedLayout]
     )
+    const stacks = useMemo(
+        () => measureStacks(populations, dotsInDrawOrder, fittedLayout),
+        [populations, dotsInDrawOrder, fittedLayout]
+    )
+    const stackOutlines = useMemo(() => {
+        const zoomScale = zoomTransform.scale
+        const dotRadiusPx = getDotOutlineRadiusPx(
+            zoomScale,
+            highlightedDotScale
+        )
+        return selectOutlinedStacks(stacks, zoomScale, dotRadiusPx).map(
+            (stack) => buildStackOutline(stack, zoomScale, dotRadiusPx)
+        )
+    }, [stacks, zoomTransform.scale, highlightedDotScale])
     const drawnDots = useMemo(
         () =>
-            dropCoveredDots(
-                orderDotsByHighlight(
-                    dotsInDrawOrder,
-                    isHighlightedByPopulationIndex
-                )
+            orderDotsByHighlight(
+                dotsInDrawOrder,
+                isHighlightedByPopulationIndex
             ),
         [dotsInDrawOrder, isHighlightedByPopulationIndex]
     )
@@ -215,6 +238,7 @@ export function LivingPlanetMap({
                 width={width}
                 height={height}
                 drawnDots={drawnDots}
+                stackOutlines={stackOutlines}
                 highlightedDotScale={highlightedDotScale}
                 areHighlightedDotsOpaque={areHighlightedDotsOpaque}
                 hoveredDot={hoveredDot}

@@ -323,6 +323,7 @@ function LivingPlanetChartContent({
                     zoom={zoom}
                     zoomTransform={zoomTransform}
                     populations={populations}
+                    spreadPositions={data.spreadPositions}
                     species={species}
                     place={filters.place}
                     isHighlightedByPopulationIndex={
