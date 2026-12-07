@@ -9,3 +9,9 @@
         cursor: pointer;
     }
 }
+
+.living-planet-index-map__offscreen-markers {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}

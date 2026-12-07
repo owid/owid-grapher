@@ -1,0 +1,338 @@
+import {
+    IDENTITY_ZOOM_TRANSFORM,
+    worldMapViewToZoomTransform,
+    zoomTransformToWorldMapView,
+    type WorldMapLayout,
+    type WorldMapView,
+    type WorldMapZoomTransform,
+} from "../../../../components/WorldMap/WorldMapHelpers.js"
+import {
+    findPopulationPan,
+    fitPopulations,
+    isAnyPopulationOutOfView,
+    isLocalFit,
+    type MapCamera,
+} from "./autoZoomHelpers.js"
+import { MAX_MAP_ZOOM } from "./constants.js"
+import { selectShownPopulationMask } from "./filterHelpers.js"
+import type {
+    LivingPlanetMetadata,
+    Population,
+} from "./livingPlanetDataHelpers.js"
+import {
+    createInitialLivingPlanetState,
+    createLivingPlanetReducer,
+    type LivingPlanetAction,
+    type LivingPlanetState,
+} from "./livingPlanetReducer.js"
+import { zoomTransformForPlace } from "./placeZoomHelpers.js"
+import type { UrlState } from "./urlStateHelpers.js"
+
+export type AutoZoomOwner =
+    | { kind: "species"; speciesIndex: number }
+    | { kind: "text" }
+
+export interface AutoZoom {
+    owner: AutoZoomOwner
+    viewBefore: WorldMapView
+}
+
+export interface MapFlightRequest {
+    id: number
+    view: WorldMapView
+}
+
+export interface LivingPlanetChartState extends LivingPlanetState {
+    autoZoom: AutoZoom | null
+    mapFlightRequest: MapFlightRequest | null
+}
+
+export type LivingPlanetChartAction = LivingPlanetAction | { type: "moveMap" }
+
+export interface LivingPlanetChartActionWithCamera {
+    action: LivingPlanetChartAction
+    camera: MapCamera
+}
+
+interface AutoZoomResult {
+    autoZoom: AutoZoom | null
+    flightView: WorldMapView | null
+}
+
+export function createLivingPlanetChartReducer(
+    metadata: LivingPlanetMetadata
+): (
+    state: LivingPlanetChartState,
+    event: LivingPlanetChartActionWithCamera
+) => LivingPlanetChartState {
+    const reduceInner = createLivingPlanetReducer(metadata)
+
+    return (state, { action, camera }) => {
+        const innerNext =
+            action.type === "moveMap" ? state : reduceInner(state, action)
+        const { autoZoom, flightView: autoZoomFlightView } = reduceAutoZoom({
+            previous: state,
+            next: innerNext,
+            action,
+            camera,
+            metadata,
+        })
+        const flightView =
+            autoZoomFlightView ??
+            findPopulationPanView(state, innerNext, action, camera, metadata)
+        const mapFlightRequest = flightView
+            ? { id: (state.mapFlightRequest?.id ?? 0) + 1, view: flightView }
+            : state.mapFlightRequest
+        if (
+            innerNext === state &&
+            autoZoom === state.autoZoom &&
+            mapFlightRequest === state.mapFlightRequest
+        )
+            return state
+        return { ...innerNext, autoZoom, mapFlightRequest }
+    }
+}
+
+export function createInitialLivingPlanetChartState(
+    urlState: UrlState,
+    metadata: LivingPlanetMetadata,
+    fittedLayout: WorldMapLayout
+): { state: LivingPlanetChartState; zoomTransform: WorldMapZoomTransform } {
+    const { filters, sort, openSpecies } = urlState
+    const inner = createInitialLivingPlanetState(
+        { filters, sort, openSpecies },
+        metadata
+    )
+    const { autoZoom, zoomTransform } = findInitialZoom(
+        urlState,
+        inner,
+        metadata,
+        fittedLayout
+    )
+    return {
+        state: { ...inner, autoZoom, mapFlightRequest: null },
+        zoomTransform,
+    }
+}
+
+function findPopulationPanView(
+    previous: LivingPlanetState,
+    next: LivingPlanetState,
+    action: LivingPlanetChartAction,
+    camera: MapCamera,
+    metadata: LivingPlanetMetadata
+): WorldMapView | null {
+    if (action.type !== "openPopulation" || next === previous) return null
+    const pan = findPopulationPan(
+        camera,
+        metadata.populations[action.populationIndex]
+    )
+    if (!pan) return null
+    return zoomTransformToWorldMapView(camera.fittedLayout, pan)
+}
+
+function findInitialZoom(
+    { view, filters }: UrlState,
+    inner: LivingPlanetState,
+    metadata: LivingPlanetMetadata,
+    fittedLayout: WorldMapLayout
+): { autoZoom: AutoZoom | null; zoomTransform: WorldMapZoomTransform } {
+    if (view)
+        return {
+            autoZoom: null,
+            zoomTransform: worldMapViewToZoomTransform(
+                fittedLayout,
+                view,
+                MAX_MAP_ZOOM
+            ),
+        }
+    if (filters.place)
+        return {
+            autoZoom: null,
+            zoomTransform: zoomTransformForPlace(
+                fittedLayout,
+                filters.place,
+                metadata.populations,
+                MAX_MAP_ZOOM
+            ),
+        }
+    const world = { autoZoom: null, zoomTransform: IDENTITY_ZOOM_TRANSFORM }
+    if (!inner.openSpecies) return world
+    const { speciesIndex } = inner.openSpecies
+    const fit = fitPopulations(
+        fittedLayout,
+        findSpeciesPopulations(metadata, speciesIndex)
+    )
+    if (!isLocalFit(fit)) return world
+    return {
+        autoZoom: {
+            owner: { kind: "species", speciesIndex },
+            viewBefore: zoomTransformToWorldMapView(
+                fittedLayout,
+                IDENTITY_ZOOM_TRANSFORM
+            ),
+        },
+        zoomTransform: fit,
+    }
+}
+
+function reduceAutoZoom({
+    previous,
+    next,
+    action,
+    camera,
+    metadata,
+}: {
+    previous: LivingPlanetChartState
+    next: LivingPlanetState
+    action: LivingPlanetChartAction
+    camera: MapCamera
+    metadata: LivingPlanetMetadata
+}): AutoZoomResult {
+    const { autoZoom } = previous
+    const unchanged: AutoZoomResult = { autoZoom, flightView: null }
+    const cleared: AutoZoomResult = { autoZoom: null, flightView: null }
+
+    if (
+        action.type === "moveMap" ||
+        action.type === "reset" ||
+        isPlaceChanged(previous, next)
+    )
+        return cleared
+
+    const zoomTo = (
+        owner: AutoZoomOwner,
+        target: WorldMapZoomTransform
+    ): AutoZoomResult => ({
+        autoZoom: {
+            owner,
+            viewBefore:
+                autoZoom?.viewBefore ??
+                zoomTransformToWorldMapView(
+                    camera.fittedLayout,
+                    camera.restingZoomTransform
+                ),
+        },
+        flightView: zoomTransformToWorldMapView(camera.fittedLayout, target),
+    })
+
+    const owner = findTriggeredOwner(previous, next, action)
+    if (owner) {
+        const populations =
+            owner.kind === "species"
+                ? findSpeciesPopulations(metadata, owner.speciesIndex)
+                : findShownPopulations(metadata, next)
+        const fit = fitPopulations(camera.fittedLayout, populations)
+        if (isLocalFit(fit)) return zoomTo(owner, fit)
+        if (autoZoom?.owner.kind === owner.kind)
+            return release(autoZoom, next, camera, metadata)
+        if (
+            owner.kind === "species" &&
+            fit.scale < camera.restingZoomTransform.scale &&
+            isAnyPopulationOutOfView(camera, populations)
+        )
+            return zoomTo(owner, fit)
+    }
+
+    if (autoZoom && !isOwnerPresent(autoZoom.owner, next))
+        return release(autoZoom, next, camera, metadata)
+    return unchanged
+}
+
+function findTriggeredOwner(
+    previous: LivingPlanetState,
+    next: LivingPlanetState,
+    action: LivingPlanetChartAction
+): AutoZoomOwner | null {
+    if (next.filters.place) return null
+    const { openSpecies } = next
+    if (
+        openSpecies &&
+        openSpecies.speciesIndex !== previous.openSpecies?.speciesIndex &&
+        (action.type === "openSpecies" ||
+            action.type === "chooseSpeciesSuggestion" ||
+            openSpecies.openedBy === "onlySpecies")
+    )
+        return { kind: "species", speciesIndex: openSpecies.speciesIndex }
+    if (
+        action.type === "setTextFilter" &&
+        next.filters.text !== "" &&
+        openSpecies === null
+    )
+        return { kind: "text" }
+    return null
+}
+
+function isOwnerPresent(
+    owner: AutoZoomOwner,
+    next: LivingPlanetState
+): boolean {
+    switch (owner.kind) {
+        case "species":
+            return next.openSpecies?.speciesIndex === owner.speciesIndex
+        case "text":
+            return next.filters.text !== ""
+        default:
+            return assertNever(owner)
+    }
+}
+
+function release(
+    released: AutoZoom,
+    next: LivingPlanetState,
+    camera: MapCamera,
+    metadata: LivingPlanetMetadata
+): AutoZoomResult {
+    const flyBack: AutoZoomResult = {
+        autoZoom: null,
+        flightView: released.viewBefore,
+    }
+    if (
+        released.owner.kind !== "species" ||
+        next.filters.text === "" ||
+        next.filters.place ||
+        next.openSpecies
+    )
+        return flyBack
+    const fit = fitPopulations(
+        camera.fittedLayout,
+        findShownPopulations(metadata, next)
+    )
+    if (!isLocalFit(fit)) return flyBack
+    return {
+        autoZoom: { owner: { kind: "text" }, viewBefore: released.viewBefore },
+        flightView: zoomTransformToWorldMapView(camera.fittedLayout, fit),
+    }
+}
+
+function isPlaceChanged(a: LivingPlanetState, b: LivingPlanetState): boolean {
+    return (
+        a.filters.place?.kind !== b.filters.place?.kind ||
+        a.filters.place?.name !== b.filters.place?.name
+    )
+}
+
+function findSpeciesPopulations(
+    metadata: LivingPlanetMetadata,
+    speciesIndex: number
+): Population[] {
+    return metadata.populations.filter(
+        (population) => population.speciesIndex === speciesIndex
+    )
+}
+
+function findShownPopulations(
+    metadata: LivingPlanetMetadata,
+    state: LivingPlanetState
+): Population[] {
+    const mask = selectShownPopulationMask(
+        metadata.populations,
+        metadata.species,
+        state.filters
+    )
+    return metadata.populations.filter((_, index) => mask[index])
+}
+
+function assertNever(value: never): never {
+    throw new Error(`Unhandled value: ${JSON.stringify(value)}`)
+}
