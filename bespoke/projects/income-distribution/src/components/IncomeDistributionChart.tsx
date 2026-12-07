@@ -465,6 +465,9 @@ function IncomeDistributionChartContent({
     const handlePointerDown = useCallback(
         (event: React.PointerEvent<SVGSVGElement>) => {
             if (event.pointerType === "mouse") return
+            // With a poverty line set, a tap adds no second line beside it:
+            // touch screens show the hover line only when there's none
+            if (povertyLine !== null) return
             const state = plotPointerFromEvent(event)
             setPointer(state)
             if (state) {
