@@ -3394,7 +3394,9 @@ describe("selected entities that aren't in the data", () => {
             GRAPHER_TAB_NAMES.LineChart
         )
 
-        expect(grapher.selection.rawSelectedEntityNames).toEqual(["Narnia"])
+        expect(
+            grapher.selection.selectedEntityNamesIncludingUnavailable
+        ).toEqual(["Narnia"])
         expect(grapher.selection.hasSelection).toBe(false)
     })
 
@@ -3414,10 +3416,9 @@ describe("selected entities that aren't in the data", () => {
         grapher.inputTable = makeTable(["France", "Spain"])
 
         expect(grapher.selection.selectedEntityNames).toEqual(["France"])
-        expect(grapher.selection.rawSelectedEntityNames).toEqual([
-            "France",
-            "Narnia",
-        ])
+        expect(
+            grapher.selection.selectedEntityNamesIncludingUnavailable
+        ).toEqual(["France", "Narnia"])
     })
 
     it("offers no selection filter in the data table when every name is unknown", () => {

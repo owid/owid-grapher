@@ -7,38 +7,32 @@ export type AvailableEntityNamesProvider = () =>
 
 export class SelectionArray {
     private readonly store: Set<EntityName> = new Set()
-    private availableEntityNamesProvider:
+    private readonly availableEntityNamesProvider:
         | AvailableEntityNamesProvider
-        | undefined = undefined
+        | undefined
 
-    constructor(selectedEntityNames: EntityName[] = []) {
-        makeObservable<
-            SelectionArray,
-            "store" | "availableEntityNamesProvider"
-        >(this, {
-            store: observable,
-            availableEntityNamesProvider: observable.ref,
-        })
+    constructor(
+        selectedEntityNames: EntityName[] = [],
+        availableEntityNamesProvider?: AvailableEntityNamesProvider
+    ) {
+        makeObservable<SelectionArray, "store">(this, { store: observable })
 
+        this.availableEntityNamesProvider = availableEntityNamesProvider
         for (const name of selectedEntityNames) {
             this.store.add(name)
         }
     }
 
-    @action.bound setAvailableEntityNamesProvider(
-        provider: AvailableEntityNamesProvider | undefined
-    ): void {
-        this.availableEntityNamesProvider = provider
-    }
-
-    @computed get rawSelectedEntityNames(): EntityName[] {
+    @computed get selectedEntityNamesIncludingUnavailable(): EntityName[] {
         return [...this.store]
     }
 
     @computed get selectedEntityNames(): EntityName[] {
         const available = this.availableEntityNamesProvider?.()
-        if (!available) return this.rawSelectedEntityNames
-        return this.rawSelectedEntityNames.filter((name) => available.has(name))
+        if (!available) return this.selectedEntityNamesIncludingUnavailable
+        return this.selectedEntityNamesIncludingUnavailable.filter((name) =>
+            available.has(name)
+        )
     }
 
     @computed get hasSelection(): boolean {
@@ -50,9 +44,7 @@ export class SelectionArray {
     }
 
     has(entityName: EntityName): boolean {
-        if (!this.store.has(entityName)) return false
-        const available = this.availableEntityNamesProvider?.()
-        return !available || available.has(entityName)
+        return this.selectedSet.has(entityName)
     }
 
     @computed get numSelectedEntities(): number {

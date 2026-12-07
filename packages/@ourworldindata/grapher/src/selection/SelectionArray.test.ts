@@ -12,14 +12,14 @@ it("can create a selection", () => {
     expect(selection.selectedEntityNames).toEqual(["USA", "Canada"])
 })
 
-it("drops names the provider does not list from reads but keeps them raw", () => {
-    const selection = new SelectionArray(["USA", "Canada", "Atlantis"])
-    selection.setAvailableEntityNamesProvider(
+it("hides selected names the data lacks without deselecting them", () => {
+    const selection = new SelectionArray(
+        ["USA", "Canada", "Atlantis"],
         () => new Set(["USA", "Canada", "Mexico"])
     )
 
     expect(selection.selectedEntityNames).toEqual(["USA", "Canada"])
-    expect(selection.rawSelectedEntityNames).toEqual([
+    expect(selection.selectedEntityNamesIncludingUnavailable).toEqual([
         "USA",
         "Canada",
         "Atlantis",
@@ -32,17 +32,17 @@ it("drops names the provider does not list from reads but keeps them raw", () =>
 })
 
 it("reports an empty selection when no selected name is available", () => {
-    const selection = new SelectionArray(["Atlantis"])
-    selection.setAvailableEntityNamesProvider(() => new Set(["USA"]))
+    const selection = new SelectionArray(["Atlantis"], () => new Set(["USA"]))
 
     expect(selection.hasSelection).toEqual(false)
     expect(selection.isEmpty).toEqual(true)
-    expect(selection.rawSelectedEntityNames).toEqual(["Atlantis"])
+    expect(selection.selectedEntityNamesIncludingUnavailable).toEqual([
+        "Atlantis",
+    ])
 })
 
 it("passes reads through while the provider returns undefined", () => {
-    const selection = new SelectionArray(["USA", "Atlantis"])
-    selection.setAvailableEntityNamesProvider(() => undefined)
+    const selection = new SelectionArray(["USA", "Atlantis"], () => undefined)
 
     expect(selection.selectedEntityNames).toEqual(["USA", "Atlantis"])
     expect(selection.has("Atlantis")).toEqual(true)
@@ -50,23 +50,29 @@ it("passes reads through while the provider returns undefined", () => {
     expect(selection.isEmpty).toEqual(false)
 })
 
-it("mutates the raw store when toggling a filtered-out name", () => {
-    const selection = new SelectionArray(["USA", "Atlantis"])
-    selection.setAvailableEntityNamesProvider(() => new Set(["USA"]))
+it("mutates the store when toggling a filtered-out name", () => {
+    const selection = new SelectionArray(
+        ["USA", "Atlantis"],
+        () => new Set(["USA"])
+    )
 
     selection.toggleSelection("Atlantis")
-    expect(selection.rawSelectedEntityNames).toEqual(["USA"])
+    expect(selection.selectedEntityNamesIncludingUnavailable).toEqual(["USA"])
 
     selection.toggleSelection("Atlantis")
-    expect(selection.rawSelectedEntityNames).toEqual(["USA", "Atlantis"])
+    expect(selection.selectedEntityNamesIncludingUnavailable).toEqual([
+        "USA",
+        "Atlantis",
+    ])
     expect(selection.selectedEntityNames).toEqual(["USA"])
     expect(selection.has("Atlantis")).toEqual(false)
 })
 
 it("re-filters when the set behind the provider changes", () => {
     const available = observable.box<ReadonlySet<string>>(new Set(["USA"]))
-    const selection = new SelectionArray(["USA", "Canada"])
-    selection.setAvailableEntityNamesProvider(() => available.get())
+    const selection = new SelectionArray(["USA", "Canada"], () =>
+        available.get()
+    )
     expect(selection.selectedEntityNames).toEqual(["USA"])
 
     available.set(new Set(["USA", "Canada"]))

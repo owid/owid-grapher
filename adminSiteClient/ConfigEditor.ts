@@ -294,7 +294,7 @@ export class ConfigEditor {
 
         const { availableEntityNames } = grapherState
         const selectedEntityNames =
-            grapherState.selection.rawSelectedEntityNames
+            grapherState.selection.selectedEntityNamesIncludingUnavailable
         return _.difference(selectedEntityNames, availableEntityNames)
     }
 

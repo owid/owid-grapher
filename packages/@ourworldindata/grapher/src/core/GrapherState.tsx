@@ -814,16 +814,12 @@ export class GrapherState
             options.table ?? BlankOwidTable(`initialGrapherTable`)
         this.initialOptions = options
         this.analytics = new GrapherAnalytics(this.initialOptions.env ?? "")
-        if (this.manager?.selection) {
-            this.selection = this.manager.selection
-        } else {
-            this.selection = new SelectionArray(
-                this.initialOptions.selectedEntityNames ?? []
-            )
-            this.selection.setAvailableEntityNamesProvider(
+        this.selection =
+            this.manager?.selection ??
+            new SelectionArray(
+                this.initialOptions.selectedEntityNames ?? [],
                 () => this.entityNamesInTable
             )
-        }
         this.setAuthoredVersion(options)
         this.canHideExternalControlsInEmbed =
             options.canHideExternalControlsInEmbed ?? false
@@ -881,7 +877,8 @@ export class GrapherState
         )
 
         // Persist selection and focus
-        obj.selectedEntityNames = this.selection.rawSelectedEntityNames
+        obj.selectedEntityNames =
+            this.selection.selectedEntityNamesIncludingUnavailable
         obj.focusedSeriesNames = this.focusArray.seriesNames
 
         deleteRuntimeAndUnchangedProps(obj, defaultObject)
@@ -2108,7 +2105,7 @@ export class GrapherState
         // automatically apply the author's selection
         if (
             !isChartTypeThatShowsAllEntities &&
-            this.selection.rawSelectedEntityNames.length === 0
+            this.selection.selectedEntityNamesIncludingUnavailable.length === 0
         ) {
             this.applyOriginalSelectionAsAuthored()
         }
@@ -2156,7 +2153,7 @@ export class GrapherState
         // Switching from the chart tab to the map tab
         if (!isMapTab(oldTab) && isMapTab(newTab) && shouldSyncSelection) {
             this.mapConfig.selection.setSelectedEntities(
-                this.selection.rawSelectedEntityNames
+                this.selection.selectedEntityNamesIncludingUnavailable
             )
         }
 
@@ -4045,7 +4042,8 @@ export class GrapherState
 
     @computed get areSelectedEntitiesDifferentThanAuthors(): boolean {
         const authoredConfig = this.legacyConfigAsAuthored
-        const currentSelectedEntityNames = this.selection.rawSelectedEntityNames
+        const currentSelectedEntityNames =
+            this.selection.selectedEntityNamesIncludingUnavailable
         const originalSelectedEntityNames =
             authoredConfig.selectedEntityNames ?? []
 

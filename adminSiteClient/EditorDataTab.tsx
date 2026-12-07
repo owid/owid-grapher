@@ -504,7 +504,8 @@ export class EntitySelectionSection extends React.Component<{
     @computed get isSelectionDifferentFromLive() {
         const { liveSelection } = this
         const currentSelection =
-            this.editor.grapherState.selection.rawSelectedEntityNames
+            this.editor.grapherState.selection
+                .selectedEntityNamesIncludingUnavailable
         return !_.isEqual(liveSelection, currentSelection)
     }
 
@@ -548,7 +549,8 @@ export class EntitySelectionSection extends React.Component<{
         const { editor } = this
         const { grapherState } = editor
         const { selection } = grapherState
-        const selectedEntityNames = selection.rawSelectedEntityNames
+        const selectedEntityNames =
+            selection.selectedEntityNamesIncludingUnavailable
 
         const listItems = selectedEntityNames.map((entityName) => ({
             id: entityName,

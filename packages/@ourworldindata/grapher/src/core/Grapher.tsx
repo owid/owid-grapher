@@ -757,7 +757,7 @@ export class Grapher extends React.Component<GrapherProps> {
                             () => [
                                 this.grapherState.facetStrategy,
                                 this.grapherState.selection
-                                    .rawSelectedEntityNames,
+                                    .selectedEntityNamesIncludingUnavailable,
                                 this.grapherState.activeTab,
                             ],
                             () => this.grapherState.focusArray.clear(),

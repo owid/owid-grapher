@@ -210,10 +210,9 @@ describe(constructGrapherValuesJson, () => {
             selectedEntityNames: [...selectedEntityNames, "Narnia"],
         })
         constructGrapherValuesJson(grapherState, "Benin")
-        expect(grapherState.selection.rawSelectedEntityNames).toEqual([
-            ...selectedEntityNames,
-            "Narnia",
-        ])
+        expect(
+            grapherState.selection.selectedEntityNamesIncludingUnavailable
+        ).toEqual([...selectedEntityNames, "Narnia"])
     })
 
     it("includes one y data point per y-column", () => {
