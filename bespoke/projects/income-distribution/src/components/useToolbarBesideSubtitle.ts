@@ -16,8 +16,8 @@ export function useToolbarBesideSubtitle(
     toolbar: HTMLElement | null
 ): number {
     const [pull, setPull] = useState(0)
+    // Mirrors `pull` for the effect, which is its only writer
     const pullRef = useRef(0)
-    pullRef.current = pull
 
     // Measured after every render too, since the subtitle's text can change
     // without changing the header's size
