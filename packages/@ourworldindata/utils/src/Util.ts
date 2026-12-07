@@ -128,16 +128,37 @@ export type Pair<T> = [T, T]
 // nicer but can cause issues when copy-pasting values into a spreadsheet or script.
 // For that reason we change that back to a plain old hyphen.
 // See https://observablehq.com/@d3/d3v6-migration-guide#minus
+//
+// Building a locale and parsing a specifier is expensive relative to formatting
+// a number, and formatValue asks for a formatter on every call, so both the
+// locale (per currency) and the compiled formatter (per specifier) are cached.
+const formattersByCurrency = new Map<string, FormatLocaleObject["format"]>()
 export const createFormatter = (
     currency: string = "$"
-): FormatLocaleObject["format"] =>
-    formatLocale({
+): FormatLocaleObject["format"] => {
+    const cached = formattersByCurrency.get(currency)
+    if (cached) return cached
+
+    const { format } = formatLocale({
         decimal: ".",
         thousands: ",",
         grouping: [3],
         minus: "-",
         currency: [currency, ""],
-    }).format
+    })
+    type NumberFormatter = ReturnType<FormatLocaleObject["format"]>
+    const formatsBySpecifier = new Map<string, NumberFormatter>()
+    const memoizedFormat = (specifier: string): NumberFormatter => {
+        let formatNumber = formatsBySpecifier.get(specifier)
+        if (!formatNumber) {
+            formatNumber = format(specifier)
+            formatsBySpecifier.set(specifier, formatNumber)
+        }
+        return formatNumber
+    }
+    formattersByCurrency.set(currency, memoizedFormat)
+    return memoizedFormat
+}
 
 const getRootSVG = (
     element: Element | SVGGraphicsElement | SVGSVGElement

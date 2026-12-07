@@ -1,4 +1,4 @@
-import { format, FormatSpecifier } from "d3-format"
+import { FormatSpecifier } from "d3-format"
 import { createFormatter } from "./Util.js"
 import {
     OwidVariableRoundingMode,
@@ -118,7 +118,7 @@ function getRoundedMagnitude({
             : `.${numDecimalPlaces}f`
     // d3 renders negative numbers with a Unicode minus that doesn't parse back,
     // so round the magnitude — that's all the thresholds care about
-    return +format(specifier)(Math.abs(value))
+    return +createFormatter()(specifier)(Math.abs(value))
 }
 
 // For values below 1, rounding to significant figures is capped at
@@ -145,7 +145,7 @@ function getEffectiveRoundingMode({
     if (Math.abs(value) >= 1) return roundingMode
 
     // Keep sig figs when they show no more decimals than the cap allows
-    const roundedToSigFigs = format(`.${numSignificantFigures}r`)(
+    const roundedToSigFigs = createFormatter()(`.${numSignificantFigures}r`)(
         Math.abs(value)
     )
     const sigFigDecimals = roundedToSigFigs.split(".")[1]?.length ?? 0
