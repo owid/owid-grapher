@@ -1,6 +1,6 @@
 import { useContext } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 import { Collapse, Empty, Progress, Table, Tag } from "antd"
 import { ColumnsType } from "antd/es/table/InternalTable.js"
 import {

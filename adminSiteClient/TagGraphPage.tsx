@@ -29,7 +29,7 @@ import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faGrip } from "@fortawesome/free-solid-svg-icons"
 import { AutoComplete, Button, Popconfirm, message } from "antd"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 
 function DraggableDroppable(props: {
     id: string

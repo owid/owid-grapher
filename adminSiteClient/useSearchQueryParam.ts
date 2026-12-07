@@ -1,5 +1,5 @@
 import { useCallback } from "react"
-import { useSearchParams } from "react-router-dom-v5-compat"
+import { useSearchParams } from "react-router"
 import { SEARCH_PARAM } from "./variableSearchQuery.js"
 
 // Apart from variableSearchQuery.ts, which the chart editor package bundles
