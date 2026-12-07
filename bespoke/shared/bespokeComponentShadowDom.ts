@@ -1,4 +1,5 @@
 import type {
+    BespokeAnalyticsHandler,
     BespokeAuthoredConfig,
     BespokeComponentModule,
     EmbedOptions,
@@ -21,6 +22,7 @@ export async function mountBespokeComponentInShadow({
     embedOptions,
     dataUrl,
     metadataUrl,
+    onAnalyticsEvent,
     signal,
 }: {
     container: HTMLDivElement
@@ -30,6 +32,7 @@ export async function mountBespokeComponentInShadow({
     embedOptions?: EmbedOptions
     dataUrl?: string
     metadataUrl?: string
+    onAnalyticsEvent?: BespokeAnalyticsHandler
     signal?: AbortSignal
 }): Promise<{ dispose?: () => void }> {
     let shadowRoot = container.shadowRoot
@@ -59,6 +62,7 @@ export async function mountBespokeComponentInShadow({
         embedOptions,
         dataUrl,
         metadataUrl,
+        onAnalyticsEvent,
     })
     const dispose = typeof result === "function" ? result : undefined
 

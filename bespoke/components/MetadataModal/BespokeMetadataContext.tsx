@@ -9,6 +9,7 @@ import {
 
 import { BespokeMetadata } from "@ourworldindata/types"
 
+import { useBespokeAnalytics } from "../../hooks/useBespokeAnalytics.js"
 import { useEmbedOptions } from "../../hooks/useEmbedOptions.js"
 
 interface BespokeMetadataContextValue {
@@ -33,10 +34,14 @@ export function BespokeMetadataProvider({
     children: React.ReactNode
 }): React.ReactElement {
     const { hideMetadataModal } = useEmbedOptions()
+    const track = useBespokeAnalytics()
     const [isModalOpen, setIsModalOpen] = useState(false)
     const frameRef = useRef<HTMLDivElement | null>(null)
 
-    const openModal = useCallback(() => setIsModalOpen(true), [])
+    const openModal = useCallback(() => {
+        setIsModalOpen(true)
+        track({ action: "metadata_modal_open" })
+    }, [track])
     const closeModal = useCallback(() => setIsModalOpen(false), [])
 
     const value = useMemo(

@@ -18,10 +18,22 @@ export interface EmbedOptions {
     hideMetadataModal?: boolean
 }
 
+export interface BespokeAnalyticsEvent {
+    /** Codified interaction name (e.g. "view_change", "walkthrough_open") */
+    action: string
+    /** Optional codified target (e.g. "countries", "how-to-use") */
+    target?: string
+    /** Optional short context value (kept under GA4's 100-char limit) */
+    context?: string
+}
+
+export type BespokeAnalyticsHandler = (event: BespokeAnalyticsEvent) => void
+
 export interface BespokeComponentMountOpts extends Partial<BespokeComponentDataUrls> {
     variant?: string
     config?: BespokeAuthoredConfig
     embedOptions?: EmbedOptions
+    onAnalyticsEvent?: BespokeAnalyticsHandler
 }
 
 export type BespokeComponentMountFn = (

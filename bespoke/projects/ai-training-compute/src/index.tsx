@@ -10,6 +10,7 @@ import type {
 import StylesTarget from "vite-plugin-css-position/react"
 
 import { ConfigFromSpec, parseConfigFromSpec } from "../../../helpers/config.js"
+import { BespokeAnalyticsProvider } from "../../../hooks/useBespokeAnalytics.js"
 import { EmbedOptionsProvider } from "../../../hooks/useEmbedOptions.js"
 
 import {
@@ -170,7 +171,9 @@ export const mount: BespokeComponentMountFn = (
             {/* Vite-injected styles land here, inside the Shadow DOM */}
             <StylesTarget />
             <EmbedOptionsProvider options={opts.embedOptions}>
-                <variant.component config={config} urls={urls} />
+                <BespokeAnalyticsProvider onEvent={opts.onAnalyticsEvent}>
+                    <variant.component config={config} urls={urls} />
+                </BespokeAnalyticsProvider>
             </EmbedOptionsProvider>
         </>
     )

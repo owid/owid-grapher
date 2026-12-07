@@ -54,6 +54,9 @@ export enum EventCategory {
     SiteStaticVizDownload = "owid.site_static_viz_download",
     SiteUserSurvey = "owid.site_user_survey",
     TranslatePage = "owid.translate_page",
+    BespokeView = "owid.bespoke_view",
+    BespokeInteraction = "owid.bespoke_interaction",
+    BespokeError = "owid.bespoke_error",
 }
 
 // =============================================================================
@@ -89,6 +92,9 @@ export type EventParamsMap = {
     [EventCategory.SitePrint]: SitePrintParams
     [EventCategory.Filter]: FilterParams
     [EventCategory.TranslatePage]: TranslatePageParams
+    [EventCategory.BespokeView]: BespokeViewParams
+    [EventCategory.BespokeInteraction]: BespokeInteractionParams
+    [EventCategory.BespokeError]: BespokeErrorParams
 }
 
 export type GAEvent = {
@@ -519,6 +525,39 @@ export interface TranslatePageParams {
     /** Information about the translation event, in the form { from: string | null, to: string | null } */
     eventTarget: JsonString
     /** Comma-separated list of browser languages, e.g.: `es-ES,de-DE,en` */
+    eventContext: string
+}
+
+// Bespoke Component Events
+
+export interface BespokeViewParams {
+    /** Bespoke bundle name (e.g., 'income-distribution') */
+    bespokeBundle: string
+    /** Bespoke variant name, if specified (e.g., 'tutorial') */
+    bespokeVariant?: string
+}
+
+export interface BespokeInteractionParams {
+    /** Bespoke bundle name (e.g., 'income-distribution') */
+    bespokeBundle: string
+    /** Bespoke variant name, if specified (e.g., 'tutorial') */
+    bespokeVariant?: string
+    /** Codified interaction name (e.g., 'view_change', 'walkthrough_open') */
+    eventAction: string
+    /** Optional codified target (e.g., 'countries', 'how-to-use') */
+    eventTarget?: string
+    /** Optional short context value (must stay within GA4's 100-char limit) */
+    eventContext?: string
+}
+
+export interface BespokeErrorParams {
+    /** Bespoke bundle name (e.g., 'income-distribution') */
+    bespokeBundle: string
+    /** Bespoke variant name, if specified */
+    bespokeVariant?: string
+    /** Error category ('config_error' or 'load_error') */
+    eventAction: "config_error" | "load_error"
+    /** Error message */
     eventContext: string
 }
 
