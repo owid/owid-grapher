@@ -11,6 +11,7 @@ import {
     runInAction,
 } from "mobx"
 import {
+    EntityName,
     GrapherInterface,
     OwidChartDimensionInterface,
     SeriesName,
@@ -289,15 +290,12 @@ export class ConfigEditor {
         return grapherState.invalidFocusedSeriesNames
     }
 
-    @computed get invalidSelectedEntityNames(): SeriesName[] {
-        const { grapherState } = this
-
-        if (!grapherState.isReady) return []
-
-        const { availableEntityNames } = grapherState
-        const selectedEntityNames =
-            grapherState.selection.selectedEntityNamesIncludingUnavailable
-        return _.difference(selectedEntityNames, availableEntityNames)
+    @computed get invalidSelectedEntityNames(): EntityName[] {
+        const { selection } = this.grapherState
+        return _.difference(
+            selection.selectedEntityNamesIncludingUnavailable,
+            selection.selectedEntityNames
+        )
     }
 
     @action.bound removeInvalidFocusedSeriesNames(): void {
