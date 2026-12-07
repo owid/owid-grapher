@@ -14,6 +14,7 @@ import {
 } from "react-aria-components"
 import { faCheck, faTimesCircle } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { Tippy } from "@ourworldindata/utils"
 
 import {
     Switcher,
@@ -25,8 +26,10 @@ import {
     TIME_INTERVAL_LABELS,
 } from "../core/constants.js"
 import { currencyKey, formatCurrencyLabel } from "../core/currency.js"
+import { DODS } from "../core/dods.js"
 import { timeIntervalNoun } from "../core/format.js"
 import { Currency, TIME_INTERVALS, TimeInterval } from "../core/types.js"
+import { DodCard, POPOVER_DOD_TIPPY_PROPS } from "./WelfareDetails.js"
 // The popover portals into the light DOM, out of reach of the bundle's
 // shadow-root styles, so it brings its own (see the file's header)
 import popoverCss from "./IncomeUnitPickerPopover.scss?inline"
@@ -139,17 +142,30 @@ export function IncomeUnitPicker({
                 <style>{popoverCss}</style>
                 <div className="income-distribution-unit-picker__panel">
                     <div className="group-heading">Currency &amp; prices</div>
-                    <div
+                    {/* The why behind it in a details-on-demand card, so
+                        the choices come first */}
+                    <p
                         id={introId}
                         className="income-distribution-unit-picker__intro"
                     >
-                        <p>
-                            To compare incomes across countries, we convert them
-                            to a single currency, adjusting for price
-                            differences.
-                        </p>
-                        <p>Convert to:</p>
-                    </div>
+                        Convert to{" "}
+                        <Tippy
+                            {...POPOVER_DOD_TIPPY_PROPS}
+                            // Over the popover's top, where it covers none of
+                            // the options: the controls sit too far left on
+                            // the page for room beside it
+                            placement="top-start"
+                            content={<DodCard dod="conversion" />}
+                        >
+                            <span
+                                className="income-distribution-dod-span"
+                                tabIndex={0}
+                            >
+                                {DODS.conversion.term}
+                            </span>
+                        </Tippy>
+                        :
+                    </p>
                     <div
                         role="radiogroup"
                         aria-label="Currency and price level"

@@ -9,22 +9,31 @@ export interface DodDetails {
 }
 
 /**
- * The note's details on demand: the two welfare types, and "World Bank
- * nowcasts". Kept here as constants like the rest of this project's copy,
+ * The details on demand: the two welfare types and "World Bank nowcasts"
+ * (in the chart's note), and the currency conversion (in the unit picker).
+ * Kept here as constants like the rest of this project's copy,
  * rather than fetched from the site's DoD dictionary.
  */
-export const DODS: Record<WelfareType | "nowcast", DodDetails> = {
-    ...WELFARE_TYPE_DETAILS,
-    nowcast: {
-        term: "World\u00a0Bank nowcasts",
-        title: "World Bank nowcasts",
-        description: [
-            "Household surveys take a lot of time to process, and in many countries they aren't run every year.",
-            "Also, they don't run in every country at the same time — the latest survey in France might've been in 2023 and in Guinea in 2018.",
-            "For this reason, the World Bank extrapolates its poverty statistics up to the current year based on economic growth estimates and forecasts. They are updated once a newer survey is available.",
-        ],
-    },
-}
+export const DODS: Record<WelfareType | "nowcast" | "conversion", DodDetails> =
+    {
+        ...WELFARE_TYPE_DETAILS,
+        nowcast: {
+            term: "World\u00a0Bank nowcasts",
+            title: "World Bank nowcasts",
+            description: [
+                "Household surveys take a lot of time to process, and in many countries they aren't run every year.",
+                "Also, they don't run in every country at the same time — the latest survey in France might've been in 2023 and in Guinea in 2018.",
+                "For this reason, the World Bank extrapolates its poverty statistics up to the current year based on economic growth estimates and forecasts. They are updated once a newer survey is available.",
+            ],
+        },
+        conversion: {
+            term: "a single currency",
+            title: "Comparing incomes across countries",
+            description: [
+                "To compare incomes across countries, we convert them to a single currency, adjusting for price differences.",
+            ],
+        },
+    }
 
 export type DodId = keyof typeof DODS
 

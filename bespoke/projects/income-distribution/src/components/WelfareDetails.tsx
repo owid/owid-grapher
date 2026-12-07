@@ -17,6 +17,41 @@ export const WELFARE_DOD_TIPPY_PROPS: Partial<
     maxWidth: 320,
 }
 
+/**
+ * For a term inside one of the controls' light-DOM popovers: the card goes
+ * beside the popover, which would clip a card inside it, and above it. The
+ * card's styles still apply: the popover's <style> is in the light DOM, so
+ * it covers the whole document
+ */
+export const POPOVER_DOD_TIPPY_PROPS: Partial<
+    React.ComponentProps<typeof Tippy>
+> = {
+    ...WELFARE_DOD_TIPPY_PROPS,
+    // A card the pointer could enter would linger over the popover
+    interactive: false,
+    delay: [150, 0],
+    placement: "left",
+    // On phones the popover takes the screen's width, leaving no room beside
+    // it: the card goes above or below the term instead, kept on screen and
+    // no wider than it
+    maxWidth: "min(320px, calc(100vw - 16px))",
+    popperOptions: {
+        modifiers: [
+            {
+                name: "flip",
+                options: { fallbackPlacements: ["top", "bottom"] },
+            },
+            {
+                name: "preventOverflow",
+                options: { altAxis: true, padding: 8 },
+            },
+        ],
+    },
+    // Above react-aria's popover, which sits at z-index 100000
+    zIndex: 100001,
+    appendTo: () => document.body,
+}
+
 /** A term's card (DODS), styled like OWID's .dod-container (WelfareDetails.scss) */
 export function DodCard({ dod }: { dod: DodId }): React.ReactElement {
     const { title, description } = DODS[dod]

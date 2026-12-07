@@ -2,8 +2,9 @@
 // DOM (its Autocomplete can't select with Enter inside a shadow root), where
 // the bundle's shadow-root stylesheet doesn't reach. So this file is imported
 // with ?inline and rendered as a <style> inside the popover, carrying the
-// shared Switcher's styles with it. The grapher-dropdown-* classes it also
-// uses are global on the site (and in dev-only-global-css.css on the demo).
+// shared Switcher's styles and the details-on-demand card's with it. The
+// grapher-dropdown-* classes it also uses are global on the site (and in
+// dev-only-global-css.css on the demo).
 
 // Variables only; these partials emit no CSS
 @import "../../../../../packages/@ourworldindata/components/src/styles/colors.scss";
@@ -12,6 +13,11 @@
 @import "../../../../../packages/@ourworldindata/grapher/src/core/variables.scss";
 
 @import "../../../../components/Switcher/Switcher.scss";
+
+// The conversion's details-on-demand card, which mounts in the light DOM
+@import "tippy.js/dist/tippy.css";
+@import "tippy.js/themes/light.css";
+@import "./WelfareDetails.scss";
 
 // Doubled up to override .grapher-dropdown-menu's trigger width
 .grapher-dropdown-menu.income-distribution-unit-picker__popover {
@@ -54,23 +60,11 @@
     }
 }
 
+// "Convert to a single currency:", introducing the options below
 .income-distribution-unit-picker__intro {
-    margin: 0 16px 12px;
-    color: $light-text;
-    font-size: 13px;
-    line-height: 1.4;
-
-    p {
-        margin: 0;
-    }
-
-    // "Convert to:" introduces the options below, so it reads as a label
-    p:last-child {
-        margin-top: 12px;
-        color: $dark-text;
-        font-weight: 500;
-        line-height: 16px;
-    }
+    margin: 0 16px 8px;
+    color: $dark-text;
+    font-weight: 500;
 }
 
 .income-distribution-unit-picker__choice {

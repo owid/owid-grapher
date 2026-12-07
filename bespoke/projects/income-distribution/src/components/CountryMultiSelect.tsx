@@ -34,7 +34,7 @@ import { useUserCountryInformation } from "../../../../hooks/useUserCountryInfor
 import { MAX_SELECTED_COUNTRIES } from "../core/constants.js"
 import type { WelfareType } from "../core/types.js"
 import { WELFARE_TYPE_DETAILS } from "../core/welfareType.js"
-import { DodCard, WELFARE_DOD_TIPPY_PROPS } from "./WelfareDetails.js"
+import { DodCard, POPOVER_DOD_TIPPY_PROPS } from "./WelfareDetails.js"
 // The popover is in the light DOM, out of reach of the shadow root's styles,
 // so it brings the label cards' own (see the file's header)
 import popoverCss from "./CountryMultiSelectPopover.scss?inline"
@@ -354,34 +354,8 @@ function WelfareTypeLabel({
     }
     return (
         <Tippy
-            {...WELFARE_DOD_TIPPY_PROPS}
-            // A card the pointer could enter would linger over the options
-            interactive={false}
-            delay={[150, 0]}
-            // Beside the popover, which would clip a card inside it. The
-            // card's styles still apply: the popover's <style> is in the
-            // light DOM, so it covers the whole document
-            placement="left"
-            // On phones the popover takes the screen's width, leaving no room
-            // beside it: the card goes above or below the row instead, kept
-            // on screen and no wider than it
-            maxWidth="min(320px, calc(100vw - 16px))"
-            popperOptions={{
-                modifiers: [
-                    {
-                        name: "flip",
-                        options: { fallbackPlacements: ["top", "bottom"] },
-                    },
-                    {
-                        name: "preventOverflow",
-                        options: { altAxis: true, padding: 8 },
-                    },
-                ],
-            }}
-            // Above react-aria's popover, which sits at z-index 100000
-            zIndex={100001}
+            {...POPOVER_DOD_TIPPY_PROPS}
             content={<DodCard dod={welfareType} />}
-            appendTo={() => document.body}
         >
             <span
                 onPointerDown={(event) => {
