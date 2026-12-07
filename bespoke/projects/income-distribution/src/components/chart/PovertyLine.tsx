@@ -18,6 +18,7 @@ import { timeIntervalNoun } from "../../core/format.js"
 import type { LabelBox } from "../../core/curveLabels.js"
 import {
     layoutPovertyLineLabel,
+    povertyLineMaxBallY,
     POVERTY_LINE_LABEL,
 } from "../../core/povertyLineLabel.js"
 import type { Currency, TimeInterval } from "../../core/types.js"
@@ -246,20 +247,22 @@ export function PovertyLine({
     onClearHintChange: (position: Position | null) => void
 }): React.ReactElement {
     const { fontSize, ballRadius, clearSize, lineHeight } = POVERTY_LINE_LABEL
-    const ballY = plotTop
     // The label sits right of the ball, or left of it when it would overflow
-    // or run into an obstacle (e.g. the button over the plot's corner)
-    const { fitsRight, textX, clearCenterX } = layoutPovertyLineLabel({
-        x,
-        ballY,
-        width,
-        title,
-        label,
-        hint,
-        hasClear: !!onClear,
-        curveTopAt,
-        obstacles,
-    })
+    // or run into an obstacle (e.g. the legend or a control over the plot);
+    // with room on neither side at the top, the ball moves down the line
+    const { fitsRight, ballY, textX, clearCenterX, showHint } =
+        layoutPovertyLineLabel({
+            x,
+            ballY: plotTop,
+            maxBallY: povertyLineMaxBallY(plotTop, plotBottom),
+            width,
+            title,
+            label,
+            hint,
+            hasClear: !!onClear,
+            curveTopAt,
+            obstacles,
+        })
     const clearHintPosition = { x: clearCenterX, y: ballY + clearSize / 2 + 4 }
 
     return (
@@ -297,14 +300,14 @@ export function PovertyLine({
                     className="income-distribution-chart__poverty-line-grab"
                     x1={x}
                     x2={x}
-                    y1={plotTop}
+                    y1={ballY}
                     y2={plotBottom}
                     stroke="transparent"
                 />
                 <line
                     x1={x}
                     x2={x}
-                    y1={plotTop}
+                    y1={ballY}
                     y2={plotBottom}
                     stroke={GRAY_100}
                     strokeWidth={2}
@@ -351,7 +354,7 @@ export function PovertyLine({
                         {label}
                     </text>
                 )}
-                {hint && (
+                {hint && showHint && (
                     <text
                         x={textX}
                         y={ballY + (title ? 2 : 1) * lineHeight}

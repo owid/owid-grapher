@@ -342,7 +342,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 16px;
-    width: 260px;
+    // As wide as the widest of the text and the control, so its measured box
+    // (which the chart's labels keep clear of) covers both: the text wraps
+    // at its own width, the control (e.g. the poverty line switcher) is wider
+    width: max-content;
 
     .labeled-control {
         flex: none;
@@ -357,6 +360,7 @@
 }
 
 .income-distribution-tutorial-aside__text {
+    max-width: 260px;
     margin: 0;
     color: $gray-70;
     font-size: 16px;

@@ -56,6 +56,73 @@ describe(layoutPovertyLineLabel, () => {
         expect(result.fitsRight).toBe(true)
     })
 
+    it("stays within the chart when it's too wide for either side of the ball", () => {
+        const hint = "Drag to try your own poverty line"
+        for (const x of [60, 100, 140, 180]) {
+            const result = layout({ x, width: 240, hint })
+            expect(result.box.left).toBeGreaterThanOrEqual(0)
+            expect(result.box.right).toBeLessThanOrEqual(240)
+        }
+    })
+
+    // A control over the plot's left, a legend over its right
+    const control = { left: 0, right: 250, top: 0, bottom: 50 }
+    const hint = "Drag to try your own poverty line"
+
+    it("leaves out the hint where only the hint would run into an obstacle", () => {
+        // The legend starts just below the label's first line
+        const legend = { left: 320, right: 600, top: 30, bottom: 260 }
+        const result = layout({
+            x: 300,
+            maxBallY: 240,
+            hint,
+            obstacles: [control, legend],
+        })
+        expect(result.showHint).toBe(false)
+        expect(result.ballY).toBe(10)
+        expect(result.fitsRight).toBe(true)
+        expect(result.box.bottom).toBeLessThan(legend.top)
+    })
+
+    it("moves down when the ball itself would sit against an obstacle", () => {
+        // The text has room right of the ball, but the ball is at the
+        // control's edge
+        const result = layout({
+            x: control.right + 2,
+            maxBallY: 240,
+            obstacles: [control],
+        })
+        expect(result.ballY).toBeGreaterThan(control.bottom)
+    })
+
+    it("keeps the hint where there's room for it", () => {
+        expect(layout({ hint }).showHint).toBe(true)
+    })
+
+    it("moves down the line, below an obstacle, when neither side is clear at the top", () => {
+        // The legend reaches the top of the plot
+        const legend = { left: 320, right: 600, top: 0, bottom: 260 }
+        const result = layout({
+            x: 300,
+            maxBallY: 240,
+            hint,
+            obstacles: [control, legend],
+        })
+        // Below the control (the smaller drop), on its side
+        expect(result.fitsRight).toBe(false)
+        expect(result.box.top).toBeGreaterThan(control.bottom)
+        expect(result.ballY).toBeLessThan(legend.bottom)
+        expect(result.showHint).toBe(true)
+    })
+
+    it("stays at the top without room to move down", () => {
+        const result = layout({
+            x: 300,
+            obstacles: [{ left: 0, right: 600, top: 0, bottom: 30 }],
+        })
+        expect(result.ballY).toBe(10)
+    })
+
     it("with room on both sides, takes the side where it covers less of the curve", () => {
         // A peak right of the line reaches up to the label; left of it, nothing
         const peakOnRight = (x: number): number => (x > 300 ? 0 : Infinity)

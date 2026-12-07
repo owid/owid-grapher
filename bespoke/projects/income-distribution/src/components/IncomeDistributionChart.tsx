@@ -57,6 +57,7 @@ import {
 } from "./chart/PovertyLine.js"
 import {
     COUNTRY_LABEL_HEADROOM,
+    povertyLineObstacles,
     useChartLabels,
 } from "./chart/useChartLabels.js"
 
@@ -364,6 +365,11 @@ function IncomeDistributionChartContent({
             legendBox,
             curveTopAt,
         })
+
+    const povertyLineLabelObstacles = useMemo(
+        () => povertyLineObstacles(obstacles, legendBox),
+        [obstacles, legendBox]
+    )
 
     const seriesColors = useMemo(
         () => new Map(model.series.map((s) => [s.key, s.color])),
@@ -823,7 +829,7 @@ function IncomeDistributionChartContent({
                         plotTop={plotTop}
                         plotBottom={plotBottom}
                         width={width}
-                        obstacles={obstacles}
+                        obstacles={povertyLineLabelObstacles}
                         title={povertyLineText.title}
                         label={povertyLineText.label}
                         hint={povertyLineText.hint}

@@ -12,7 +12,10 @@ import {
     type LabelBox,
 } from "../../core/curveLabels.js"
 import { displayEntityName } from "../../core/entityLabels.js"
-import { layoutPovertyLineLabel } from "../../core/povertyLineLabel.js"
+import {
+    layoutPovertyLineLabel,
+    povertyLineMaxBallY,
+} from "../../core/povertyLineLabel.js"
 import {
     placeRegionLabels,
     type RegionBandPixels,
@@ -131,13 +134,15 @@ export function useChartLabels({
         const { box } = layoutPovertyLineLabel({
             x: xScale(lineForLabels.income),
             ballY: plotTop,
+            maxBallY: povertyLineMaxBallY(plotTop, plotBottom),
             width,
             title: lineForLabels.title,
             label: lineForLabels.label,
             hint: lineForLabels.hint,
             hasClear: hasClearButton,
             curveTopAt,
-            obstacles,
+            // As the line's own label (see IncomeDistributionChart)
+            obstacles: povertyLineObstacles(obstacles, legendBox),
         })
         const m = POVERTY_LINE_LABEL_MARGIN
         return {
@@ -152,9 +157,11 @@ export function useChartLabels({
         lineForLabels,
         xScale,
         plotTop,
+        plotBottom,
         width,
         hasClearButton,
         obstacles,
+        legendBox,
     ])
 
     const countryLabelFontSize = isNarrow
@@ -210,4 +217,15 @@ export function useChartLabels({
     ])
 
     return { regionLabels, countryLabels, countryLabelFontSize }
+}
+
+/**
+ * What the poverty line's label keeps clear of: the boxes over the plot and
+ * the overlay legend
+ */
+export function povertyLineObstacles(
+    obstacles: LabelBox[] | undefined,
+    legendBox: LabelBox | undefined
+): LabelBox[] {
+    return [...(obstacles ?? []), ...(legendBox ? [legendBox] : [])]
 }
