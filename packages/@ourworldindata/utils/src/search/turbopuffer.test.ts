@@ -95,18 +95,24 @@ describe("region failover", () => {
     })
 
     it.each([
-        ["a server error", async () => new Response("down", { status: 503 })],
+        [
+            "a server error",
+            async (): Promise<Response> =>
+                new Response("down", { status: 503 }),
+        ],
         [
             "rate limiting",
-            async () => new Response("slow down", { status: 429 }),
+            async (): Promise<Response> =>
+                new Response("slow down", { status: 429 }),
         ],
         [
             "a namespace the region lacks",
-            async () => new Response("", { status: 404 }),
+            async (): Promise<Response> => new Response("", { status: 404 }),
         ],
         [
             "no response",
-            async () => Promise.reject(new TypeError("fetch failed")),
+            async (): Promise<Response> =>
+                Promise.reject(new TypeError("fetch failed")),
         ],
     ])("goes to the next region on %s", async (_, failure) => {
         const asked = stubFetch({
