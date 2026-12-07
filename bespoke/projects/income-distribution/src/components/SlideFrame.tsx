@@ -108,8 +108,26 @@ export function SlideFrame({
     const controlFor = (someSlide: WalkthroughSlide): React.ReactNode => {
         if (someSlide.control === "measuredIn")
             return <MeasuredInControl {...controlsProps} hideLabel />
-        if (someSlide.control === "view")
-            return <ViewControl {...controlsProps} hideLabel={isNarrow} />
+        if (someSlide.control === "view") {
+            const viewControl = (
+                <ViewControl {...controlsProps} hideLabel={isNarrow} />
+            )
+            // Narrow charts have no legend to pick countries from, so once
+            // the reader switches to them, "Edit countries" joins the switch
+            if (!isNarrow || chartState.view !== "countries") return viewControl
+            return (
+                <div className="income-distribution-tutorial-view-controls">
+                    {viewControl}
+                    <CountryMultiSelect
+                        availableCountries={yearData.selectableNames}
+                        selectedCountries={chartState.selectedCountries}
+                        onChange={setters.setSelectedCountries}
+                        welfareTypeOf={welfareTypeLookup(yearData)}
+                        isNarrow
+                    />
+                </div>
+            )
+        }
         if (someSlide.control === "povertyLine")
             return (
                 <PovertyLineControl {...controlsProps} hideLabel={isNarrow} />

@@ -132,6 +132,23 @@
         .income-distribution-controls__poverty-line .switcher__item {
             flex: 1 1 auto;
         }
+
+        // The view switch with "Edit countries" beside it, or below it when
+        // the two don't fit on a line
+        .income-distribution-tutorial-view-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+
+            .income-distribution-controls__view {
+                flex: 1 1 220px;
+            }
+
+            .income-distribution-edit-countries {
+                height: 100%;
+                margin-left: auto;
+            }
+        }
     }
 
     .income-distribution-tutorial-slide-header__text {
