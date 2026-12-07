@@ -1,5 +1,11 @@
+$figma-accent-blue-50: #6e87a2;
+
 .world-map {
     display: block;
+}
+
+.world-map__sphere {
+    fill: $gray-5;
 }
 
 .world-map__country {
@@ -7,4 +13,26 @@
     stroke: #fff;
     stroke-width: 0.5px;
     vector-effect: non-scaling-stroke;
+}
+
+.world-map__country-outline {
+    fill: none;
+    stroke: $figma-accent-blue-50;
+    stroke-width: 0.78px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.world-map-zoom {
+    position: relative;
+    cursor: grab;
+}
+
+.world-map-zoom:active {
+    cursor: grabbing;
+}
+
+.world-map-zoom:focus-visible {
+    outline: 2px solid $controls-color;
+    outline-offset: -2px;
 }

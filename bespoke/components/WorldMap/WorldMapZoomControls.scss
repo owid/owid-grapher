@@ -1,0 +1,113 @@
+.world-map-zoom-controls__zoom {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: white;
+    border-radius: 4px;
+    box-shadow: 0 4px 12.5px rgba(0, 0, 0, 0.08);
+
+    @include touch-device {
+        display: none;
+    }
+}
+
+.world-map-zoom-controls__divider {
+    width: 25px;
+    height: 1px;
+    background: $gray-10;
+}
+
+.world-map-zoom-controls__button,
+.world-map-zoom-controls__reset {
+    margin: 0;
+    border: none;
+    background: white;
+    font-family: inherit;
+    cursor: pointer;
+
+    &:hover {
+        background: $gray-10;
+    }
+
+    &:active {
+        background: $blue-20;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $controls-color;
+        outline-offset: 0;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+        background: white;
+    }
+}
+
+.world-map-zoom-controls__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: $gray-70;
+    font-size: 13px;
+}
+
+.world-map-zoom-controls__button:first-child {
+    border-radius: 4px 4px 0 0;
+}
+
+.world-map-zoom-controls__button:last-child {
+    border-radius: 0 0 4px 4px;
+}
+
+.world-map-zoom-controls__reset {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 12px 8px 8px;
+    border-radius: 4px;
+    box-shadow: 0 4px 12.5px rgba(0, 0, 0, 0.08);
+    color: $gray-80;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    transform-origin: top right;
+    transition:
+        opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+        transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@starting-style {
+    .world-map-zoom-controls__reset {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    @starting-style {
+        .world-map-zoom-controls__reset {
+            transform: none;
+        }
+    }
+}
+
+.world-map-zoom-controls__reset-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 11px;
+}

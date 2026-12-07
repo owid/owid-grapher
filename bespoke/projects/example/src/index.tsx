@@ -6,6 +6,7 @@ import { Chart } from "./components/Chart"
 import { Picker } from "./components/Picker"
 import { Display } from "./components/Display"
 import { WorldMapDemo } from "./components/WorldMapDemo"
+import { InteractiveWorldMapDemo } from "./components/InteractiveWorldMapDemo"
 
 import type {
     BespokeComponentMountFn,
@@ -46,6 +47,12 @@ export const VARIANTS = [
         name: "map",
         description: "Shared WorldMap with a few cities projected on top",
         component: WorldMapDemo,
+    },
+    {
+        name: "interactive-map",
+        description:
+            "Shared WorldMap with zoom, pan, zoom buttons and region shortcuts",
+        component: InteractiveWorldMapDemo,
     },
 ] satisfies BespokeComponentVariantsList<VariantName>
 
