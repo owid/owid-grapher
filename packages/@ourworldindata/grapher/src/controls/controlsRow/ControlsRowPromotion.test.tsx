@@ -20,6 +20,7 @@ function makeRelativeOnlyChart(
     return LifeExpectancyGrapher({
         hideEntityControls: true,
         hideRelativeToggle: false,
+        selectedEntityNames: ["France"],
         ...overrides,
     })
 }
@@ -94,6 +95,15 @@ describe("promoting a lone setting into the controls row", () => {
         expect(queryRelativeSwitch()).toBeNull()
         expect(querySettingsButton()).not.toBeNull()
         expect(screen.getByText(/countries/)).not.toBeNull()
+    })
+
+    it("shows Settings when the chart plots no entities", () => {
+        renderRow(
+            makeRelativeOnlyChart({ selectedEntityNames: [] }),
+            WIDE_ROW_PX
+        )
+        expect(queryRelativeSwitch()).toBeNull()
+        expect(querySettingsButton()).not.toBeNull()
     })
 
     it("shows Settings when the drawer holds more than one setting", () => {

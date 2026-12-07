@@ -5,6 +5,7 @@ import {
     GrapherChartType,
     ScaleType,
 } from "@ourworldindata/types"
+import { CHART_TYPES_THAT_SHOW_ALL_ENTITIES } from "../core/GrapherConstants"
 
 const {
     LineChart,
@@ -185,6 +186,11 @@ export function findPromotedSetting(
     context: SettingsContext,
     drawerState: DrawerState
 ): PromotableSettingId | undefined {
+    const plotsNoEntities =
+        !context.hasSelection &&
+        !CHART_TYPES_THAT_SHOW_ALL_ENTITIES.includes(context.chartType)
+    if (plotsNoEntities) return undefined
+
     const setting = findLoneSetting(context, drawerState)
     // The facet control is never promoted. The three-way control has no row
     // rendering, and a two-way control is almost never alone, because faceting

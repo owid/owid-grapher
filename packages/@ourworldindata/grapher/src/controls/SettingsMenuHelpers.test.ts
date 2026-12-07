@@ -67,6 +67,7 @@ const scatterWithAllToggles = makeContext({
 })
 
 const lineWithLogAndRelative = makeContext({
+    hasSelection: true,
     canChangeYScaleType: true,
     isRelativeModeAllowedByChart: true,
 })
@@ -191,6 +192,7 @@ describe(findPromotedSetting, () => {
         isRelativeModeAllowedByChart: true,
     })
     const stackedAreaWithRelative = makeContext({
+        hasSelection: true,
         chartType: StackedArea,
         isRelativeModeAllowedByChart: true,
     })
@@ -203,12 +205,18 @@ describe(findPromotedSetting, () => {
     }>([
         {
             name: "line chart with only the log toggle promotes yScale from linear",
-            context: makeContext({ canChangeYScaleType: true }),
+            context: makeContext({
+                hasSelection: true,
+                canChangeYScaleType: true,
+            }),
             expected: "yScale",
         },
         {
             name: "line chart with only the log toggle promotes yScale from log",
-            context: makeContext({ canChangeYScaleType: true }),
+            context: makeContext({
+                hasSelection: true,
+                canChangeYScaleType: true,
+            }),
             drawerState: { yScaleType: ScaleType.log },
             expected: "yScale",
         },
@@ -242,6 +250,7 @@ describe(findPromotedSetting, () => {
         {
             name: "facet selector alone promotes nothing",
             context: makeContext({
+                hasSelection: true,
                 availableFacetStrategies: [
                     FacetStrategy.entity,
                     FacetStrategy.metric,
@@ -252,6 +261,7 @@ describe(findPromotedSetting, () => {
         {
             name: "facet selector with the y-domain toggle promotes nothing",
             context: makeContext({
+                hasSelection: true,
                 availableFacetStrategies: [
                     FacetStrategy.entity,
                     FacetStrategy.metric,
@@ -263,11 +273,25 @@ describe(findPromotedSetting, () => {
         {
             name: "faceted stacked area with only the y-axis toggle promotes facetYDomain",
             context: makeContext({
+                hasSelection: true,
                 chartType: StackedArea,
                 isFaceted: true,
                 availableFacetStrategies: [FacetStrategy.entity],
             }),
             expected: "facetYDomain",
+        },
+        {
+            name: "line chart with nothing selected promotes nothing",
+            context: makeContext({ canChangeYScaleType: true }),
+            expected: undefined,
+        },
+        {
+            name: "scatter with nothing selected promotes its lone xScale",
+            context: makeContext({
+                chartType: ScatterPlot,
+                canChangeXScaleType: true,
+            }),
+            expected: "xScale",
         },
         {
             name: "nothing promotes off the chart tab",
