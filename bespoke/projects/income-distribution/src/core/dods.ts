@@ -30,8 +30,8 @@ export const DODS: Record<WelfareType | "nowcast" | "conversion", DodDetails> =
             term: "this currency",
             title: "Comparing incomes across countries",
             description: [
-                "To allow for comparisons between countries, we display all data in the same currency and adjust them for the cost of living in different countries.",
-                "When you choose a different country, selecting the correct country also matters: Even though they both use the Euro, a single Euro can buy a different amount of goods in Spain than it can in Luxembourg.",
+                "To allow for comparisons between countries, we display all data in the same currency and adjust them for the cost of living in different countries. The source specifies the data in international dollars, which is commonly used for inequality and poverty data.",
+                "When you choose a different country, selecting the correct country also matters: Even though they both use the Euro, a single Euro can buy a different amount of goods in Spain than it can in Luxembourg. Our conversions respect this difference in price level.",
             ],
         },
     }
