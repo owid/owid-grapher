@@ -22,6 +22,11 @@ import {
 } from "../core/GrapherConstants"
 import { Dialog } from "react-aria-components"
 import { PortaledPopover } from "./PortaledPopover"
+import {
+    ShareOutcome,
+    shareUsingShareApi,
+    shouldUseShareApi,
+} from "./ShareMenu.js"
 
 export interface ScreenshotMenuManager {
     displaySlug: string
@@ -76,9 +81,7 @@ export class ScreenshotPreview extends React.Component<ScreenshotPreviewProps> {
     }
 
     @computed private get exportBounds(): Bounds {
-        return this.manager.isPortrait
-            ? DEFAULT_GRAPHER_BOUNDS_SQUARE
-            : DEFAULT_GRAPHER_BOUNDS
+        return getScreenshotBounds(this.manager.isPortrait)
     }
 
     @computed private get thumbnailSize(): { width: number; height: number } {
@@ -261,5 +264,34 @@ export class ScreenshotMenu extends React.Component<ScreenshotMenuProps> {
                 </PortaledPopover>
             </>
         )
+    }
+}
+
+const getScreenshotBounds = (isPortrait: boolean): Bounds =>
+    isPortrait ? DEFAULT_GRAPHER_BOUNDS_SQUARE : DEFAULT_GRAPHER_BOUNDS
+
+export const shouldShareScreenshotUsingShareApi = (): boolean => {
+    const probeFile = new File([""], "chart.png", { type: "image/png" })
+    return shouldUseShareApi({ files: [probeFile] })
+}
+
+export const shareScreenshotUsingShareApi = async (
+    manager: ScreenshotMenuManager
+): Promise<ShareOutcome> => {
+    try {
+        const { blob } = await manager.rasterize({
+            includeDetails: false,
+            bounds: getScreenshotBounds(manager.isPortrait),
+        })
+        const file = new File([blob], `${manager.displaySlug}.png`, {
+            type: "image/png",
+        })
+        const outcome = await shareUsingShareApi({ files: [file] })
+        if (outcome === "shared")
+            manager.logImageDownloadEvent?.("chart_screenshot_share_png")
+        return outcome
+    } catch (err) {
+        console.error("couldn't render the screenshot", err)
+        return "failed"
     }
 }

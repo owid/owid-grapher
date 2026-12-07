@@ -1,5 +1,5 @@
 import * as React from "react"
-import { computed, action, makeObservable } from "mobx"
+import { computed, action, makeObservable, runInAction } from "mobx"
 import { observer } from "mobx-react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
@@ -15,10 +15,16 @@ import {
 import {
     ShareMenu,
     ShareMenuManager,
+    getShareData,
     shareUsingShareApi,
-    shouldShareUsingShareApi,
+    shouldUseShareApi,
 } from "./ShareMenu.js"
-import { ScreenshotMenu, ScreenshotMenuManager } from "./ScreenshotMenu.js"
+import {
+    ScreenshotMenu,
+    ScreenshotMenuManager,
+    shareScreenshotUsingShareApi,
+    shouldShareScreenshotUsingShareApi,
+} from "./ScreenshotMenu.js"
 import { Bounds, Tippy } from "@ourworldindata/utils"
 import classNames from "clsx"
 import {
@@ -62,6 +68,7 @@ interface ActionButtonsProps {
 @observer
 export class ActionButtons extends React.Component<ActionButtonsProps> {
     private readonly screenshotButtonRef = React.createRef<HTMLLIElement>()
+    private isSharingScreenshot = false
 
     constructor(props: ActionButtonsProps) {
         super(props)
@@ -241,15 +248,12 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     }
 
     @action.bound toggleShareMenu(): void {
-        if (shouldShareUsingShareApi(this.manager)) {
-            void shareUsingShareApi(this.manager)
+        const shareData = getShareData(this.manager)
+        if (shareData && shouldUseShareApi(shareData)) {
+            void shareUsingShareApi(shareData)
             return
         }
-        if (this.manager.activeActionMenu === ActionMenu.Share) {
-            this.manager.activeActionMenu = undefined
-            return
-        }
-        this.manager.activeActionMenu = ActionMenu.Share
+        this.toggleActionMenu(ActionMenu.Share)
     }
 
     @action.bound toggleFullScreenMode(): void {
@@ -257,11 +261,30 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     }
 
     @action.bound toggleScreenshotMenu(): void {
-        if (this.manager.activeActionMenu === ActionMenu.Screenshot) {
+        if (shouldShareScreenshotUsingShareApi()) {
+            void this.shareScreenshot()
+            return
+        }
+        this.toggleActionMenu(ActionMenu.Screenshot)
+    }
+
+    @action.bound private toggleActionMenu(menu: ActionMenu): void {
+        if (this.manager.activeActionMenu === menu) {
             this.manager.activeActionMenu = undefined
             return
         }
-        this.manager.activeActionMenu = ActionMenu.Screenshot
+        this.manager.activeActionMenu = menu
+    }
+
+    private async shareScreenshot(): Promise<void> {
+        if (this.isSharingScreenshot) return
+        this.isSharingScreenshot = true
+        const outcome = await shareScreenshotUsingShareApi(this.manager)
+        this.isSharingScreenshot = false
+        if (outcome === "failed")
+            runInAction(
+                () => (this.manager.activeActionMenu = ActionMenu.Screenshot)
+            )
     }
 
     @action.bound private onScreenshotMenuOpenChange(isOpen: boolean): void {

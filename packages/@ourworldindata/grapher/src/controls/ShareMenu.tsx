@@ -40,7 +40,9 @@ interface ShareMenuState {
 
 type ShareApiManager = Pick<ShareMenuManager, "canonicalUrl" | "fullTitle">
 
-const getShareData = (manager: ShareApiManager): ShareData | undefined => {
+export const getShareData = (
+    manager: ShareApiManager
+): ShareData | undefined => {
     if (!manager.canonicalUrl) return undefined
 
     return {
@@ -49,16 +51,12 @@ const getShareData = (manager: ShareApiManager): ShareData | undefined => {
     }
 }
 
-const canUseShareApi = (manager: ShareApiManager): boolean => {
-    const shareData = getShareData(manager)
-    if (!shareData) return false
+export type ShareOutcome = "shared" | "dismissed" | "failed"
 
-    return (
-        "share" in navigator &&
-        "canShare" in navigator &&
-        navigator.canShare(shareData)
-    )
-}
+const canUseShareApi = (shareData: ShareData): boolean =>
+    "share" in navigator &&
+    "canShare" in navigator &&
+    navigator.canShare(shareData)
 
 // On mobile OSs, the system-level share API does a way better job of providing
 // relevant options to the user than our own <ShareMenu> does - for example,
@@ -68,21 +66,20 @@ const canUseShareApi = (manager: ShareApiManager): boolean => {
 // own menu.
 // See https://github.com/owid/owid-grapher/issues/3446
 // -@marcelgerber, 2024-04-24
-export const shouldShareUsingShareApi = (manager: ShareApiManager): boolean =>
-    (isAndroid() || isIOS()) && canUseShareApi(manager)
+export const shouldUseShareApi = (shareData: ShareData): boolean =>
+    (isAndroid() || isIOS()) && canUseShareApi(shareData)
 
 export const shareUsingShareApi = async (
-    manager: ShareApiManager
-): Promise<void> => {
-    if (!navigator.share) return
-
-    const shareData = getShareData(manager)
-    if (!shareData) return
-
+    shareData: ShareData
+): Promise<ShareOutcome> => {
     try {
         await navigator.share(shareData)
+        return "shared"
     } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError")
+            return "dismissed"
         console.error("couldn't share using navigator.share", err)
+        return "failed"
     }
 }
 
@@ -156,7 +153,8 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
     }
 
     @action.bound async onNavigatorShare(): Promise<void> {
-        await shareUsingShareApi(this.manager)
+        if (!this.shareData) return
+        await shareUsingShareApi(this.shareData)
     }
 
     @action.bound async onCopyUrl(): Promise<void> {
@@ -178,8 +176,12 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
         }
     }
 
+    @computed private get shareData(): ShareData | undefined {
+        return getShareData(this.manager)
+    }
+
     @computed get canUseShareApi(): boolean {
-        return canUseShareApi(this.manager)
+        return this.shareData !== undefined && canUseShareApi(this.shareData)
     }
 
     override render(): React.ReactElement {

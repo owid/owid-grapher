@@ -540,6 +540,7 @@ export type GrapherImageDownloadEvent =
     | "chart_download_svg"
     | "chart_screenshot_download_png"
     | "chart_screenshot_copy_png"
+    | "chart_screenshot_share_png"
 
 export type GrapherInteractionEvent =
     | "map_country_hover" // hover over a country in the map or on the globe
