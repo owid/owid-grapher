@@ -44,6 +44,11 @@ export interface LegendEntry {
 export interface IncomeDistributionLegendProps {
     entries: LegendEntry[]
     hoveredEntity: string | null
+    /**
+     * Entries to highlight together, e.g. every country under the pointer
+     * in the chart; takes precedence over `hoveredEntity`
+     */
+    highlightedKeys?: ReadonlySet<string>
     onHoverEntity: (key: string | null) => void
     /**
      * When set, each entry shows its share of population below the line, and
@@ -93,6 +98,7 @@ export interface IncomeDistributionLegendProps {
 export function IncomeDistributionLegend({
     entries,
     hoveredEntity,
+    highlightedKeys,
     onHoverEntity,
     sharesBelowLine,
     measure,
@@ -176,9 +182,11 @@ export function IncomeDistributionLegend({
 
     // Only dim when the hovered entity is one of ours; a hovered country in
     // the region legend leaves the legend as it is
-    const hasHoveredEntry =
-        hoveredEntity !== null &&
-        entries.some((entry) => entry.key === hoveredEntity)
+    const isHighlighted = (key: string): boolean =>
+        highlightedKeys && highlightedKeys.size > 0
+            ? highlightedKeys.has(key)
+            : key === hoveredEntity
+    const hasHoveredEntry = entries.some((entry) => isHighlighted(entry.key))
 
     // A mouse highlights an entry while over it; a tap (touch screens have
     // no hover) highlights it until it's tapped again or another one is.
@@ -229,7 +237,7 @@ export function IncomeDistributionLegend({
             "income-distribution-legend__entry--world":
                 entry.key === WORLD_ENTITY_NAME,
             "income-distribution-legend__entry--dimmed":
-                hasHoveredEntry && entry.key !== hoveredEntity,
+                hasHoveredEntry && !isHighlighted(entry.key),
             "income-distribution-legend__entry--lead": isLead(entry),
         })
 

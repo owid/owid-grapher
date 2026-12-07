@@ -147,6 +147,16 @@ export function IncomeDistributionFrame({
             ? controlledHoveredEntity
             : ownHoveredEntity
     const setHoveredEntity = onHoverEntity ?? setOwnHoveredEntity
+    // Compare-countries view: every country under the chart's pointer, all
+    // highlighted in the legend as in the chart
+    const [countriesAtPointer, setCountriesAtPointer] = useState<string[]>([])
+    const legendHighlightedKeys = useMemo(
+        () =>
+            countriesAtPointer.length > 0
+                ? new Set(countriesAtPointer)
+                : undefined,
+        [countriesAtPointer]
+    )
     // Kept here, as "Edit countries" moves between the legend and a button
     // over the plot when the selection empties or fills; the list stays open
     // across the move (e.g. after "Clear selection")
@@ -336,6 +346,7 @@ export function IncomeDistributionFrame({
             entries={showSheetLegend ? drawnLegendEntries : shownLegendEntries}
             hasWorldLine={drawsWorldLine}
             hoveredEntity={hoveredEntity}
+            highlightedKeys={legendHighlightedKeys}
             onHoverEntity={setHoveredEntity}
             sharesBelowLine={sharesBelowLine}
             measure={legendMeasure}
@@ -430,6 +441,7 @@ export function IncomeDistributionFrame({
                                         }
                                         hasWorldLine={drawsWorldLine}
                                         hoveredEntity={hoveredEntity}
+                                        highlightedKeys={legendHighlightedKeys}
                                         onHoverEntity={setHoveredEntity}
                                         sharesBelowLine={sharesBelowLine}
                                         measure={legendMeasure}
@@ -470,6 +482,7 @@ export function IncomeDistributionFrame({
                             onClearPovertyLine={onClearPovertyLine}
                             hoveredEntity={hoveredEntity}
                             onHoverEntity={setHoveredEntity}
+                            onCountriesAtPointerChange={setCountriesAtPointer}
                             isNarrow={isNarrow}
                             obstacles={chartObstacles}
                             legendBox={overlayLegendBox}
@@ -491,6 +504,7 @@ export function IncomeDistributionFrame({
                             layout="sheet"
                             entries={legendEntries}
                             hoveredEntity={hoveredEntity}
+                            highlightedKeys={legendHighlightedKeys}
                             onHoverEntity={setHoveredEntity}
                             sharesBelowLine={sharesBelowLine}
                             measure={legendMeasure}

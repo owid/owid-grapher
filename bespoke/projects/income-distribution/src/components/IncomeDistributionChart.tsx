@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 
 import { Bounds, getRelativeMouse } from "@ourworldindata/utils"
 import { GRAY_70 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
@@ -81,6 +81,11 @@ export interface IncomeDistributionChartProps extends ChartPresentation {
     /** Shared with the legend */
     hoveredEntity: string | null
     onHoverEntity: (key: string | null) => void
+    /**
+     * Compare-countries view: every country under the pointer (as the
+     * tooltip lists them), so the legend can highlight them all
+     */
+    onCountriesAtPointerChange?: (keys: string[]) => void
     isNarrow: boolean
     /**
      * Boxes over the plot (in the chart's own coordinates) that the country
@@ -139,6 +144,7 @@ function IncomeDistributionChartContent({
     onClearPovertyLine,
     hoveredEntity,
     onHoverEntity,
+    onCountriesAtPointerChange,
     isNarrow,
     obstacles,
     legendBox,
@@ -388,6 +394,13 @@ function IncomeDistributionChartContent({
             .map((s) => s.key)
     }, [isStacked, pointer, incomes, xScale, yScale, plotBottom, model.series])
 
+    const countriesAtPointerId = countriesAtPointer.join("\n")
+    useEffect(() => {
+        onCountriesAtPointerChange?.(
+            countriesAtPointerId ? countriesAtPointerId.split("\n") : []
+        )
+    }, [countriesAtPointerId, onCountriesAtPointerChange])
+
     // A region (hovered in the legend or on the plot) is the target
     const isWorldDimmed =
         hoveredEntity !== null && hoveredEntity !== WORLD_ENTITY_NAME
@@ -475,7 +488,7 @@ function IncomeDistributionChartContent({
                 event.currentTarget.setPointerCapture(event.pointerId)
             }
         },
-        [plotPointerFromEvent]
+        [plotPointerFromEvent, povertyLine]
     )
 
     // Entity hover, delegated from the area paths via their data-key
