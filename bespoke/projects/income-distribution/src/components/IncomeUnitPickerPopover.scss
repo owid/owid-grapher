@@ -74,16 +74,23 @@
 }
 
 .income-distribution-unit-picker__choice {
-    display: grid;
-    grid-template-columns: 16px minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     padding: 8px 16px;
     cursor: pointer;
     color: $dark-text;
 
     &:hover {
         background: $gray-10;
+    }
+
+    // The radio is hidden, so the row shows its keyboard focus
+    &:has(.income-distribution-unit-picker__choice-input:focus-visible) {
+        outline: 2px solid $blue-60;
+        outline-offset: -2px;
     }
 }
 
@@ -93,17 +100,26 @@
     background: $blue-20;
 }
 
+// Visually hidden, but still focusable and announced
 .income-distribution-unit-picker__choice-input {
-    width: 16px;
-    height: 16px;
-    margin: 0;
-    accent-color: $active-text;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+}
+
+.income-distribution-unit-picker__choice-check {
+    flex-shrink: 0;
+    font-size: 12px;
 }
 
 .income-distribution-unit-picker__choice-label {
     display: block;
     font-weight: 500;
-    line-height: 16px; // the radio's height, so the two line up
+    line-height: 16px;
 }
 
 .income-distribution-unit-picker__choice-detail {
@@ -122,13 +138,12 @@
 }
 
 .income-distribution-unit-picker__loading {
-    padding: 8px 16px 8px 42px;
+    padding: 8px 16px;
     color: $light-text;
 }
 
-// Indented to the options' text column
 .income-distribution-unit-picker__other {
-    margin: 8px 16px 0 42px;
+    margin: 8px 16px 0;
 }
 
 .income-distribution-unit-picker__search {

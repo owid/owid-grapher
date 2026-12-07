@@ -12,7 +12,7 @@ import {
     Selection,
     useFilter,
 } from "react-aria-components"
-import { faTimesCircle } from "@fortawesome/free-solid-svg-icons"
+import { faCheck, faTimesCircle } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 
 import {
@@ -240,6 +240,8 @@ function ChoiceRow({
                 checked && "income-distribution-unit-picker__choice--checked"
             )}
         >
+            {/* A radio for the keyboard and screen readers, shown as a
+                checkmark on the right, as in the site's dropdowns */}
             <input
                 type="radio"
                 className="income-distribution-unit-picker__choice-input"
@@ -257,6 +259,13 @@ function ChoiceRow({
                     </span>
                 )}
             </span>
+            {checked && (
+                <FontAwesomeIcon
+                    icon={faCheck}
+                    className="income-distribution-unit-picker__choice-check"
+                    aria-hidden
+                />
+            )}
         </label>
     )
 }
