@@ -5,6 +5,7 @@ import {
     GRAPHER_CHART_TYPES,
     EntitySelectionMode,
     GRAPHER_TAB_CONFIG_OPTIONS,
+    GrapherTabConfigOption,
     ScaleType,
     GrapherInterface,
     GrapherQueryParams,
@@ -342,6 +343,46 @@ describe("a grapher built from a legacy config", () => {
                 tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
             })
             expect(grapher.defaultTitle).toEqual(displayName)
+        })
+    })
+
+    describe("primary columns with a dedicated map dimension", () => {
+        const mapVariableWithOrigin = {
+            ...mapVariable,
+            metadata: {
+                ...mapVariable.metadata,
+                origins: [{ producer: "Example producer" }],
+            },
+        }
+
+        const makeGrapher = (tab: GrapherTabConfigOption): GrapherState =>
+            makeLegacyGrapher(
+                {
+                    ...legacyConfig,
+                    tab,
+                    dimensions: [
+                        ...legacyConfig.dimensions!,
+                        { variableId: 4001, property: DimensionProperty.map },
+                    ],
+                },
+                makeOwidDataset().set(4001, mapVariableWithOrigin)
+            )
+
+        it("renders the map column on the map tab", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
+            expect(grapher.primaryColumnSlugs).toEqual(["4001"])
+        })
+
+        it("renders the y column on the chart tab", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.chart)
+            expect(grapher.primaryColumnSlugs).toEqual(["3512"])
+        })
+
+        it("lists the map column among the columns with sources", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
+            expect(
+                grapher.inputColumnsWithSources.map((column) => column.slug)
+            ).toContain("4001")
         })
     })
 
