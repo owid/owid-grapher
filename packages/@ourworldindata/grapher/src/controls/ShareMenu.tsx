@@ -37,7 +37,10 @@ interface ShareMenuProps {
     triggerRef: React.RefObject<Element | null>
     isOpen: boolean
     onOpenChange: (isOpen: boolean) => void
+    widthRightOfTrigger: number
 }
+
+const SHARE_MENU_WIDTH = 200
 
 interface ShareMenuItemsProps {
     manager: ShareMenuManager
@@ -262,16 +265,22 @@ export class ShareMenu extends React.Component<ShareMenuProps> {
 
     override render(): React.ReactElement {
         const { manager, triggerRef, isOpen, onOpenChange } = this.props
+        const { widthRightOfTrigger } = this.props
         const base = manager.base.current ?? undefined
         return (
             <PortaledPopover
                 className="share-menu"
+                style={{ width: SHARE_MENU_WIDTH }}
                 portalContainer={base}
                 triggerRef={triggerRef}
                 isOpen={isOpen}
                 onOpenChange={onOpenChange}
-                placement="top"
+                placement="top end"
                 offset={4}
+                crossOffset={Math.min(
+                    SHARE_MENU_WIDTH / 2,
+                    widthRightOfTrigger
+                )}
                 containerPadding={GRAPHER_FRAME_PADDING_HORIZONTAL}
                 shouldCloseOnInteractOutside={this.shouldCloseOnInteractOutside}
             >

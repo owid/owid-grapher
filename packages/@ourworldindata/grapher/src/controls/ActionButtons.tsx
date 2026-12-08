@@ -365,6 +365,15 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         return !this.manager.hideFullScreenButton && !this.manager.isInIFrame
     }
 
+    @computed private get widthRightOfShareButton(): number {
+        let width = 0
+        if (this.hasFullScreenButton)
+            width += PADDING_BETWEEN_BUTTONS + this.fullScreenButtonWidth
+        if (this.hasExploreTheDataButton)
+            width += PADDING_BETWEEN_BUTTONS + this.exploreTheDataButtonWidth
+        return width
+    }
+
     @computed private get hasExploreTheDataButton(): boolean {
         const { manager } = this
         if (!manager.canonicalUrl) return false
@@ -461,6 +470,9 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                 manager={manager}
                                 triggerRef={this.shareButtonRef}
                                 isOpen={isShareMenuOpen}
+                                widthRightOfTrigger={
+                                    this.widthRightOfShareButton
+                                }
                                 onOpenChange={this.onActionMenuOpenChange}
                             />
                         </li>
