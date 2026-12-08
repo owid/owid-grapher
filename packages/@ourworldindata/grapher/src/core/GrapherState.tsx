@@ -121,8 +121,8 @@ import { AxisConfig, AxisManager } from "../axis/AxisConfig.js"
 import {
     GrapherRasterizeFn,
     GrapherRasterizeOptions,
-    StaticChartRasterizer,
-} from "../captionedChart/StaticChartRasterizer.js"
+    rasterizeSvg,
+} from "../captionedChart/rasterizeSvg.js"
 import { Chart } from "../chart/Chart.js"
 import {
     ChartDimension,
@@ -642,6 +642,8 @@ export class GrapherState
     enableMapSelection = false
 
     isExportingToSvgOrPng = false
+    /** Non-observable guard set while renderStaticSvg is rendering an offscreen SVG */
+    isRenderingStaticSvg = false
     isWikimediaExport = false
     shouldIncludeDetailsInStaticExport = true
 
@@ -3173,10 +3175,15 @@ export class GrapherState
         // reaching observers, such as a mounted Grapher
         return runInAction(() => {
             const _isExportingToSvgOrPng = this.isExportingToSvgOrPng
+            const _isRenderingStaticSvg = this.isRenderingStaticSvg
             this.isExportingToSvgOrPng = true
-            const innerHTML = renderToHtmlString(<Chart manager={this} />)
-            this.isExportingToSvgOrPng = _isExportingToSvgOrPng
-            return innerHTML
+            this.isRenderingStaticSvg = true
+            try {
+                return renderToHtmlString(<Chart manager={this} />)
+            } finally {
+                this.isExportingToSvgOrPng = _isExportingToSvgOrPng
+                this.isRenderingStaticSvg = _isRenderingStaticSvg
+            }
         })
     }
 
@@ -3201,37 +3208,43 @@ export class GrapherState
     rasterize: GrapherRasterizeFn = async (options) => {
         await this.waitForPeerCountries()
         const { svg, width, height } = this.renderStaticSvgForRaster(options)
-        return new StaticChartRasterizer(svg, width, height).render()
+        return rasterizeSvg(svg, width, height)
     }
 
     private renderStaticSvgForRaster({
         includeDetails,
         bounds,
+        isWikimediaExport,
     }: GrapherRasterizeOptions): {
         svg: string
         width: number
         height: number
     } {
-        const _shouldIncludeDetailsInStaticExport =
-            this.shouldIncludeDetailsInStaticExport
-        const _staticBounds = this.staticBounds
-        runInAction(() => {
+        // Keep all temporary export mutations inside one MobX action so
+        // observers on a mounted Grapher never see the intermediate state.
+        return runInAction(() => {
+            const _shouldIncludeDetailsInStaticExport =
+                this.shouldIncludeDetailsInStaticExport
+            const _staticBounds = this.staticBounds
+            const _isWikimediaExport = this.isWikimediaExport
             this.shouldIncludeDetailsInStaticExport = includeDetails
             if (bounds) this.staticBounds = bounds
-        })
+            if (isWikimediaExport !== undefined)
+                this.isWikimediaExport = isWikimediaExport
 
-        try {
-            const { width, height } = this.staticBoundsWithDetails
-            // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
-            const svg = this.renderStaticSvg(reactRenderToStringClientOnly)
-            return { svg, width, height }
-        } finally {
-            runInAction(() => {
+            try {
+                const { width, height } = this.staticBoundsWithDetails
+                // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
+                const svg = this.renderStaticSvg(reactRenderToStringClientOnly)
+                return { svg, width, height }
+            } finally {
                 this.shouldIncludeDetailsInStaticExport =
                     _shouldIncludeDetailsInStaticExport
                 if (bounds) this.staticBounds = _staticBounds
-            })
-        }
+                if (isWikimediaExport !== undefined)
+                    this.isWikimediaExport = _isWikimediaExport
+            }
+        })
     }
 
     @computed get mapConfig(): MapConfig {

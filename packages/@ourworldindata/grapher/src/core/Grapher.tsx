@@ -527,8 +527,14 @@ export class Grapher extends React.Component<GrapherProps> {
     }
 
     override render(): React.ReactElement | undefined {
-        // Used in the admin to render a static preview of the chart
-        if (this.grapherState.isExportingToSvgOrPng)
+        // Used in the admin to render a static preview of the chart. Guarding
+        // against isRenderingStaticSvg ensures that an unrelated React flush
+        // during a transient SVG export (which uses flushSync) cannot unmount
+        // interactive overlays like DownloadModal or ScreenshotMenu.
+        if (
+            this.grapherState.isExportingToSvgOrPng &&
+            !this.grapherState.isRenderingStaticSvg
+        )
             return <Chart manager={this.grapherState} />
 
         if (this.grapherState.isInFullScreenMode) {

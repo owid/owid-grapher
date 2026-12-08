@@ -1,5 +1,5 @@
 import * as React from "react"
-import { computed, action, makeObservable, runInAction } from "mobx"
+import { observable, computed, action, makeObservable, runInAction } from "mobx"
 import { observer } from "mobx-react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
@@ -11,6 +11,7 @@ import {
     faArrowRight,
     IconDefinition,
     faHeart,
+    faSpinner,
 } from "@fortawesome/free-solid-svg-icons"
 import {
     ShareMenu,
@@ -25,6 +26,7 @@ import {
     shareScreenshotUsingShareApi,
     shouldShareScreenshotUsingShareApi,
 } from "./ScreenshotMenu.js"
+import { GrapherExport } from "../captionedChart/rasterizeSvg.js"
 import { Bounds, Tippy } from "@ourworldindata/utils"
 import type { TrackNote } from "@ourworldindata/types"
 import classNames from "clsx"
@@ -70,10 +72,24 @@ interface ActionButtonsProps {
 export class ActionButtons extends React.Component<ActionButtonsProps> {
     private readonly screenshotButtonRef = React.createRef<HTMLLIElement>()
     private isSharingScreenshot = false
+    private screenshotFallbackExport:
+        | { exported: GrapherExport; isPortrait: boolean }
+        | undefined = undefined
+    private isUnmounted = false
 
     constructor(props: ActionButtonsProps) {
         super(props)
-        makeObservable(this)
+        makeObservable<
+            ActionButtons,
+            "isSharingScreenshot" | "screenshotFallbackExport"
+        >(this, {
+            isSharingScreenshot: observable,
+            screenshotFallbackExport: observable.ref,
+        })
+    }
+
+    override componentWillUnmount(): void {
+        this.isUnmounted = true
     }
 
     @computed private get manager(): ActionButtonsManager {
@@ -262,14 +278,23 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     }
 
     @action.bound toggleScreenshotMenu(): void {
+        if (this.manager.activeActionMenu === ActionMenu.Screenshot) {
+            this.screenshotFallbackExport = undefined
+            this.manager.activeActionMenu = undefined
+            return
+        }
         if (shouldShareScreenshotUsingShareApi()) {
             void this.shareScreenshot()
             return
         }
+        this.screenshotFallbackExport = undefined
         this.toggleActionMenu(ActionMenu.Screenshot)
     }
 
     @action.bound private toggleActionMenu(menu: ActionMenu): void {
+        if (menu !== ActionMenu.Screenshot) {
+            this.screenshotFallbackExport = undefined
+        }
         if (this.manager.activeActionMenu === menu) {
             this.manager.activeActionMenu = undefined
             return
@@ -279,17 +304,26 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
 
     private async shareScreenshot(): Promise<void> {
         if (this.isSharingScreenshot) return
-        this.isSharingScreenshot = true
-        const outcome = await shareScreenshotUsingShareApi(this.manager)
-        this.isSharingScreenshot = false
-        if (outcome === "failed")
-            runInAction(
-                () => (this.manager.activeActionMenu = ActionMenu.Screenshot)
-            )
+        const isPortrait = this.manager.isPortrait
+        runInAction(() => {
+            this.isSharingScreenshot = true
+        })
+        const result = await shareScreenshotUsingShareApi(this.manager)
+        if (this.isUnmounted) return
+        runInAction(() => {
+            this.isSharingScreenshot = false
+            if (result.outcome === "failed") {
+                this.screenshotFallbackExport = result.exported
+                    ? { exported: result.exported, isPortrait }
+                    : undefined
+                this.manager.activeActionMenu = ActionMenu.Screenshot
+            }
+        })
     }
 
     @action.bound private onScreenshotMenuOpenChange(isOpen: boolean): void {
         if (isOpen) return
+        this.screenshotFallbackExport = undefined
         this.manager.activeActionMenu = undefined
     }
 
@@ -369,6 +403,11 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         const isShareMenuOpen = manager.activeActionMenu === ActionMenu.Share
         const isScreenshotMenuOpen =
             manager.activeActionMenu === ActionMenu.Screenshot
+        const screenshotInitialExport =
+            this.screenshotFallbackExport &&
+            this.screenshotFallbackExport.isPortrait === manager.isPortrait
+                ? this.screenshotFallbackExport.exported
+                : undefined
 
         return (
             <div
@@ -405,12 +444,16 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                     e.stopPropagation()
                                 })}
                                 isActive={isScreenshotMenuOpen}
+                                isLoading={this.isSharingScreenshot}
+                                ariaExpanded={isScreenshotMenuOpen}
+                                ariaHasPopup="dialog"
                             />
                             <ScreenshotMenu
                                 manager={manager}
                                 triggerRef={this.screenshotButtonRef}
                                 isOpen={isScreenshotMenuOpen}
                                 onOpenChange={this.onScreenshotMenuOpenChange}
+                                initialExport={screenshotInitialExport}
                             />
                         </li>
                     )}
@@ -483,26 +526,35 @@ export function ActionButton(props: {
     href?: string
     width?: number
     dataTrackNote?: TrackNote
-    onClick?: React.MouseEventHandler<HTMLDivElement>
-    onMouseDown?: React.MouseEventHandler<HTMLDivElement>
+    onClick?: React.MouseEventHandler<HTMLElement>
+    onMouseDown?: React.MouseEventHandler<HTMLElement>
     showLabel?: boolean
     isActive?: boolean
     isDisabled?: boolean
+    isLoading?: boolean
+    ariaExpanded?: boolean
+    ariaHasPopup?: React.AriaAttributes["aria-haspopup"]
     style?: React.CSSProperties
     className?: string
 }): React.ReactElement {
+    const isDisabled = props.isDisabled || props.isLoading
     const buttonClassnames = classNames({
         active: props.isActive,
         "icon-only": !props.showLabel,
     })
 
     const iconPlacement = props.iconPlacement ?? "left"
+    const iconElement = props.isLoading ? (
+        <FontAwesomeIcon icon={faSpinner} spin />
+    ) : (
+        <FontAwesomeIcon icon={props.icon} />
+    )
 
     const buttonContents = (
         <>
-            {iconPlacement === "left" && <FontAwesomeIcon icon={props.icon} />}
+            {iconPlacement === "left" && iconElement}
             {props.showLabel && <span className="label">{props.label}</span>}
-            {iconPlacement === "right" && <FontAwesomeIcon icon={props.icon} />}
+            {iconPlacement === "right" && iconElement}
         </>
     )
 
@@ -521,8 +573,6 @@ export function ActionButton(props: {
                 className={classNames("ActionButton", props.className)}
                 style={props.style}
                 data-track-note={props.dataTrackNote}
-                onClick={props.onClick}
-                onMouseDown={props.onMouseDown}
             >
                 {props.href ? (
                     <a
@@ -531,6 +581,8 @@ export function ActionButton(props: {
                         aria-label={props.label}
                         target="_blank"
                         rel="noopener"
+                        onClick={props.onClick}
+                        onMouseDown={props.onMouseDown}
                     >
                         {buttonContents}
                     </a>
@@ -538,8 +590,13 @@ export function ActionButton(props: {
                     <button
                         className={buttonClassnames}
                         aria-label={props.label}
+                        aria-busy={props.isLoading || undefined}
+                        aria-expanded={props.ariaExpanded}
+                        aria-haspopup={props.ariaHasPopup}
                         type="button"
-                        disabled={props.isDisabled}
+                        disabled={isDisabled}
+                        onClick={props.onClick}
+                        onMouseDown={props.onMouseDown}
                     >
                         {buttonContents}
                     </button>
