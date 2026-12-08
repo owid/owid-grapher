@@ -32,8 +32,12 @@ interface ListedDataset {
     isPrivate: boolean
     nonRedistributable: boolean
     numCharts: number | null
+    numIndicators: number | null
+    viewsPerDay: number
     lastEditedAt: string
     lastEditedBy: string
+    createdAt: string
+    createdBy: string
 }
 
 const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
@@ -45,8 +49,14 @@ const BATCH_SIZE = 50
 const COMPARE = {
     lastEditedAt: (a: ListedDataset, b: ListedDataset) =>
         new Date(a.lastEditedAt).getTime() - new Date(b.lastEditedAt).getTime(),
+    createdAt: (a: ListedDataset, b: ListedDataset) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    viewsPerDay: (a: ListedDataset, b: ListedDataset) =>
+        a.viewsPerDay - b.viewsPerDay,
     numCharts: (a: ListedDataset, b: ListedDataset) =>
         (a.numCharts ?? 0) - (b.numCharts ?? 0),
+    numIndicators: (a: ListedDataset, b: ListedDataset) =>
+        (a.numIndicators ?? 0) - (b.numIndicators ?? 0),
 }
 
 interface Sort {
@@ -59,6 +69,7 @@ const searchedText = (dataset: ListedDataset) => [
     dataset.catalogPath ?? dataset.namespace,
     `${dataset.id}`,
     dataset.lastEditedBy,
+    dataset.createdBy,
 ]
 
 /** A bare link, so it pastes into docs and chats as a link in their own style */
@@ -322,7 +333,42 @@ function createColumns(
             ),
         },
         {
-            title: "Charts",
+            title: "Created",
+            key: "createdAt",
+            width: 170,
+            sorter: true,
+            sortOrder: sortOrderOf("createdAt"),
+            sortDirections: DESCEND_FIRST,
+            render: (_, dataset) => (
+                <AuthoredTimeCell
+                    time={dataset.createdAt}
+                    by={dataset.createdBy}
+                    highlight={highlight}
+                />
+            ),
+        },
+        {
+            title: (
+                <HeaderWithHelp
+                    title="Views/day"
+                    help="Average daily views of its published charts over the last 365 days"
+                />
+            ),
+            key: "viewsPerDay",
+            width: 110,
+            align: "right",
+            sorter: true,
+            sortOrder: sortOrderOf("viewsPerDay"),
+            sortDirections: DESCEND_FIRST,
+            render: (_, dataset) => <CountCell count={dataset.viewsPerDay} />,
+        },
+        {
+            title: (
+                <HeaderWithHelp
+                    title="Charts"
+                    help="Charts that use any of its indicators"
+                />
+            ),
             key: "numCharts",
             width: 100,
             align: "right",
@@ -330,6 +376,16 @@ function createColumns(
             sortOrder: sortOrderOf("numCharts"),
             sortDirections: DESCEND_FIRST,
             render: (_, dataset) => <CountCell count={dataset.numCharts} />,
+        },
+        {
+            title: "Indicators",
+            key: "numIndicators",
+            width: 110,
+            align: "right",
+            sorter: true,
+            sortOrder: sortOrderOf("numIndicators"),
+            sortDirections: DESCEND_FIRST,
+            render: (_, dataset) => <CountCell count={dataset.numIndicators} />,
         },
     ]
 }
