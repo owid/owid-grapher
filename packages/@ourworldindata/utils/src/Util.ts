@@ -1539,6 +1539,17 @@ export function deserializeOwidGdocPageData(
     } as OwidGdocPageProps
 }
 
+// Synchronous feature check for writing rich items (e.g. PNG images) to the
+// clipboard. Notably, `ClipboardItem` only landed in Firefox 127+, while we
+// still support older Firefox versions (see docs/browser-support.md).
+// Follow up with `canWriteToClipboard()` when you also need to detect denied
+// permissions (such as iframes without `allow="clipboard-write"`).
+export const hasClipboardWriteApi = (): boolean =>
+    typeof navigator !== "undefined" &&
+    "clipboard" in navigator &&
+    typeof navigator.clipboard?.write === "function" &&
+    typeof ClipboardItem !== "undefined"
+
 // Checking whether we have clipboard write access is surprisingly complicated.
 // For example, if a chart is embedded in an iframe, then Chrome will prevent the
 // use of clipboard.writeText() unless the iframe has allow="clipboard-write".

@@ -89,6 +89,7 @@ export {
     extractGdocPageData,
     deserializeOwidGdocPageData,
     formatDate,
+    hasClipboardWriteApi,
     canWriteToClipboard,
     isNegativeInfinity,
     isPositiveInfinity,
