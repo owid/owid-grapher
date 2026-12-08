@@ -109,6 +109,60 @@ describe(Explorer, () => {
     })
 })
 
+describe("explorer page URL", () => {
+    it.each([
+        {
+            kind: "grapher-based",
+            makeExplorer: SampleExplorerOfGraphers,
+            choice: ["Gas", "Methane"],
+            expected: "https://ourworldindata.org/explorers/test-slug",
+        },
+        {
+            kind: "inline-data",
+            makeExplorer: SampleInlineDataExplorer,
+            choice: ["Test", "Line"],
+            expected:
+                "https://ourworldindata.org/explorers/test-slug-inline-data",
+        },
+        {
+            kind: "indicator-based",
+            makeExplorer: SampleIndicatorBasedExplorer,
+            choice: ["Test", "Indicator id based"],
+            expected:
+                "https://ourworldindata.org/explorers/test-slug-indicator-based",
+        },
+    ])(
+        "links the $kind explorer to its explorer page",
+        async ({ makeExplorer, choice: [choiceName, option], expected }) => {
+            const explorer = makeExplorer({
+                bakedBaseUrl: "https://ourworldindata.org",
+            })
+            await explorer.onChangeChoice(choiceName)(option)
+
+            expect(explorer.grapherState.baseUrl).toEqual(expected)
+        }
+    )
+
+    it("links to the archive URL on an archive page", async () => {
+        const explorer = SampleExplorerOfGraphers({
+            bakedBaseUrl: "https://ourworldindata.org",
+            archiveContext: {
+                type: "archive-page",
+                archiveUrl:
+                    "https://archive.ourworldindata.org/20240101-000000/explorers/test-slug.html",
+                archivalDate: "20240101-000000",
+                archiveNavigation: { contentType: "data" },
+                assets: { runtime: {} },
+            },
+        })
+        await explorer.onChangeChoice("Gas")("Methane")
+
+        expect(explorer.grapherState.baseUrl).toEqual(
+            "https://archive.ourworldindata.org/20240101-000000/explorers/test-slug.html"
+        )
+    })
+})
+
 describe("inline data explorer", () => {
     it("clears column slugs that don't exist in current row", async () => {
         const explorer = SampleInlineDataExplorer()

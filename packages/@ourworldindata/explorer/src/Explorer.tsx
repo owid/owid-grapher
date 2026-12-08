@@ -610,7 +610,7 @@ export class Explorer
                 finalGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            baseUrl: this.baseUrl,
+            chartPageUrl: this.chartPageUrl,
             bakedGrapherURL: this.bakedBaseUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
@@ -677,6 +677,7 @@ export class Explorer
                 partialGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
+            chartPageUrl: this.chartPageUrl,
             bakedGrapherURL: this.bakedBaseUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
@@ -849,6 +850,7 @@ export class Explorer
 
         const config: GrapherProgrammaticInterface = {
             ...this.explorerProgram.grapherConfig,
+            chartPageUrl: this.chartPageUrl,
             bakedGrapherURL: this.bakedBaseUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
@@ -1139,15 +1141,8 @@ export class Explorer
         return `${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
     }
 
-    @computed get baseUrl() {
-        let archiveUrl = undefined
-        if (this.isOnArchivalPage) {
-            archiveUrl = this.props.archiveContext?.archiveUrl
-        }
-        return (
-            archiveUrl ??
-            `${this.bakedBaseUrl}/${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
-        )
+    @computed get chartPageUrl(): string {
+        return `${this.bakedBaseUrl}/${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
     }
 
     @computed get grapherTable() {

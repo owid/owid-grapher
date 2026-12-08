@@ -257,8 +257,9 @@ export function DataPageContent({
                     })
 
                     if (slug) {
-                        grapherConfigWithBase.slug = slug // Needed for the URL used for sharing.
-                        grapherConfigWithBase.isPublished = isPublished
+                        grapherConfigWithBase.slug = slug
+                        if (isPublished)
+                            grapherConfigWithBase.chartPageUrl = `${BAKED_GRAPHER_URL}/${slug}`
                     }
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
