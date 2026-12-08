@@ -60,6 +60,7 @@ import {
     SeriesPoint,
     ScatterPointQuadtreeNode,
     SCATTER_QUADTREE_SAMPLING_DISTANCE,
+    SCATTER_QUADTREE_SAMPLING_DISTANCE_SQ,
 } from "./ScatterPlotChartConstants"
 import { ScatterPointsWithLabels } from "./ScatterPointsWithLabels"
 import { ColorScaleBin } from "../color/ColorScaleBin"
@@ -486,16 +487,19 @@ export class ScatterPlotChart
                         b = points[i + 1]
                     sampled.push({ series, x: a.x, y: a.y })
 
-                    const numSteps =
-                        1 +
-                        Math.floor(
-                            PointVector.distance(a, b) /
-                                SCATTER_QUADTREE_SAMPLING_DISTANCE
-                        )
                     // most segments are shorter than the sampling distance
                     // and only contribute their start point
-                    if (numSteps === 1) continue
+                    // We compare to the squared distance, and only run Math.sqrt when it turns out we need it.
+                    const distanceSq = PointVector.distanceSq(a, b)
+                    if (distanceSq < SCATTER_QUADTREE_SAMPLING_DISTANCE_SQ)
+                        continue
 
+                    const numSteps =
+                        1 +
+                        Math.trunc(
+                            Math.sqrt(distanceSq) /
+                                SCATTER_QUADTREE_SAMPLING_DISTANCE
+                        )
                     const xRange = interpolateNumber(a.x, b.x),
                         yRange = interpolateNumber(a.y, b.y)
                     for (let step = 1; step < numSteps; step++) {

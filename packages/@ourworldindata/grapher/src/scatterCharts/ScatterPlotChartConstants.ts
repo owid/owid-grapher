@@ -141,6 +141,8 @@ export interface ScatterPointsWithLabelsProps {
 }
 
 export const SCATTER_QUADTREE_SAMPLING_DISTANCE = 10
+export const SCATTER_QUADTREE_SAMPLING_DISTANCE_SQ =
+    SCATTER_QUADTREE_SAMPLING_DISTANCE ** 2
 export const SCATTER_POINT_HOVER_TARGET_RANGE = 20
 
 export interface ScatterPointQuadtreeNode {
