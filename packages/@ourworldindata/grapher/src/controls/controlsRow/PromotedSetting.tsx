@@ -1,7 +1,7 @@
 import * as React from "react"
 import { action, computed, makeObservable } from "mobx"
 import { observer } from "mobx-react"
-import { ScaleType } from "@ourworldindata/types"
+import { ChartSettingTrackNote, ScaleType } from "@ourworldindata/types"
 import { Bounds } from "@ourworldindata/utils"
 import { DualLabeledSwitch, LabeledSwitch } from "@ourworldindata/components"
 import { AxisConfig } from "../../axis/AxisConfig"
@@ -154,6 +154,8 @@ function makeScaleSpec(
     }
 }
 
-function toControlsRowTracking(tracking: string): string {
+function toControlsRowTracking(
+    tracking: ChartSettingTrackNote
+): `${ChartSettingTrackNote}_controls_row` {
     return `${tracking}_controls_row`
 }
