@@ -104,7 +104,12 @@ export async function insertTestChart(
     {
         config,
         lastEditedByUserId,
-    }: { config?: GrapherInterface; lastEditedByUserId: number }
+        published = false,
+    }: {
+        config?: GrapherInterface
+        lastEditedByUserId: number
+        published?: boolean
+    }
 ): Promise<{ chartId: number; configId: string; patchConfigId: string }> {
     const configId = await insertTestChartConfig(knexInstance, config)
     const patchConfigId = await insertTestChartConfig(knexInstance, config)
@@ -113,7 +118,7 @@ export async function insertTestChart(
         patchConfigId,
         lastEditedAt: new Date(),
         lastEditedByUserId,
-        published: config?.isPublished === true,
+        published,
     }
     const [chartId] = await knexInstance(ChartsTableName).insert(row)
     return { chartId, configId, patchConfigId }

@@ -54,7 +54,6 @@ const chartConfig = (
 ): GrapherInterface => ({
     slug,
     title,
-    isPublished: true,
     dimensions: [{ variableId, property: DimensionProperty.y }],
 })
 
@@ -65,6 +64,7 @@ async function insertChart(
     const { chartId, configId } = await insertTestChart(testKnex, {
         config: chartConfig(slug, `Title of ${slug}`, variableId),
         lastEditedByUserId: userId,
+        published: true,
     })
     await testKnex(ChartDimensionsTableName).insert({
         chartId,
@@ -322,7 +322,7 @@ describe("bake input checksums", () => {
         // A chart migrated to a multi-dim keeps its slug when unpublished, and
         // links to that slug resolve to the multi-dim through the redirect
         await insertTestChart(testKnex, {
-            config: { slug: "migrated-chart", isPublished: false },
+            config: { slug: "migrated-chart" },
             lastEditedByUserId: userId,
         })
         const [multiDimId] = await testKnex(MultiDimDataPagesTableName).insert({
