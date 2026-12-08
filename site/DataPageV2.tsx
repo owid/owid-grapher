@@ -101,7 +101,9 @@ export const DataPageV2 = (props: {
         ...mergedGrapherConfig,
         bakedGrapherURL: BAKED_GRAPHER_URL,
         adminBaseUrl: ADMIN_BASE_URL,
-        isPublished,
+        chartPageUrl: isPublished
+            ? `${BAKED_GRAPHER_URL}/${mergedGrapherConfig.slug}`
+            : undefined,
     }
 
     const isOnArchivalPage = archiveContext?.type === "archive-page"

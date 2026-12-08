@@ -51,13 +51,11 @@ export function GrapherFigureView(
             adminBaseUrl: ADMIN_BASE_URL,
             isEmbeddedInAnOwidPage: props.isEmbeddedInAnOwidPage,
             isEmbeddedInADataPage: props.isEmbeddedInADataPage,
-            isPublished: props.isPublished,
         }
     }, [
         props.config,
         props.isEmbeddedInAnOwidPage,
         props.isEmbeddedInADataPage,
-        props.isPublished,
     ])
 
     if (props.configUrl && props.useProvidedConfigOnly) {
@@ -90,6 +88,9 @@ export function GrapherFigureView(
                     queryStr={props.queryStr}
                     externalBounds={bounds}
                     noCache={props.isPreviewing}
+                    chartPageBaseUrl={
+                        props.isPublished ? BAKED_GRAPHER_URL : undefined
+                    }
                 />
             )}
         </figure>
