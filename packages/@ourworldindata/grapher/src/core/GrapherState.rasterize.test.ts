@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { autorun } from "mobx"
 import { Bounds } from "@ourworldindata/utils"
 import { GrapherState } from "./GrapherState"
 import {
@@ -143,5 +144,25 @@ describe("GrapherState.rasterize", () => {
 
         resolveRenders()
         await Promise.all([squareExport, landscapeExport])
+    })
+})
+
+describe("GrapherState.generateStaticSvg", () => {
+    it("turns isExportingToSvgOrPng on for the render without observers ever seeing it", async () => {
+        const grapher = new GrapherState({})
+        const flagSeenByObservers: boolean[] = []
+        const stopObserving = autorun(() =>
+            flagSeenByObservers.push(grapher.isExportingToSvgOrPng)
+        )
+        let flagSeenByRender: boolean | undefined
+
+        await grapher.generateStaticSvg(() => {
+            flagSeenByRender = grapher.isExportingToSvgOrPng
+            return "<svg/>"
+        })
+        stopObserving()
+
+        expect(flagSeenByRender).toBe(true)
+        expect(flagSeenByObservers).not.toContain(true)
     })
 })

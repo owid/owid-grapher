@@ -3169,16 +3169,15 @@ export class GrapherState
     ): string {
         this.removeInvalidFocusedSeriesNames()
 
-        // Temporarily set isExportingToSvgOrPng to true
-        const _isExportingToSvgOrPng = this.isExportingToSvgOrPng
-        runInAction(() => (this.isExportingToSvgOrPng = true))
-
-        const innerHTML = renderToHtmlString(<Chart manager={this} />)
-
-        // Restore isExportingToSvgOrPng
-        runInAction(() => (this.isExportingToSvgOrPng = _isExportingToSvgOrPng))
-
-        return innerHTML
+        // A single action keeps the temporary isExportingToSvgOrPng from
+        // reaching observers, such as a mounted Grapher
+        return runInAction(() => {
+            const _isExportingToSvgOrPng = this.isExportingToSvgOrPng
+            this.isExportingToSvgOrPng = true
+            const innerHTML = renderToHtmlString(<Chart manager={this} />)
+            this.isExportingToSvgOrPng = _isExportingToSvgOrPng
+            return innerHTML
+        })
     }
 
     @computed get staticBoundsWithDetails(): Bounds {
