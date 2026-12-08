@@ -8,7 +8,6 @@ import {
     faLink,
     faEdit,
     faPanorama,
-    faImage,
 } from "@fortawesome/free-solid-svg-icons"
 import {
     canWriteToClipboard,
@@ -18,7 +17,6 @@ import {
 } from "@ourworldindata/utils"
 import { GrapherModal } from "../core/GrapherConstants"
 import { isTargetOutsideElement } from "../chart/ChartUtils.js"
-import { GrapherRasterizeFn } from "../captionedChart/StaticChartRasterizer.js"
 
 export interface ShareMenuManager {
     slug?: string
@@ -27,7 +25,6 @@ export interface ShareMenuManager {
     editUrl?: string
     createNarrativeChartUrl?: string
     activeModal?: GrapherModal
-    rasterize: GrapherRasterizeFn
 }
 
 interface ShareMenuProps {
@@ -39,12 +36,13 @@ interface ShareMenuProps {
 interface ShareMenuState {
     canWriteToClipboard: boolean
     copiedLink: boolean
-    copiedPng: boolean
 }
 
 type ShareApiManager = Pick<ShareMenuManager, "canonicalUrl" | "fullTitle">
 
-const getShareData = (manager: ShareApiManager): ShareData | undefined => {
+export const getShareData = (
+    manager: ShareApiManager
+): ShareData | undefined => {
     if (!manager.canonicalUrl) return undefined
 
     return {
@@ -53,16 +51,12 @@ const getShareData = (manager: ShareApiManager): ShareData | undefined => {
     }
 }
 
-const canUseShareApi = (manager: ShareApiManager): boolean => {
-    const shareData = getShareData(manager)
-    if (!shareData) return false
+export type ShareOutcome = "shared" | "dismissed" | "failed"
 
-    return (
-        "share" in navigator &&
-        "canShare" in navigator &&
-        navigator.canShare(shareData)
-    )
-}
+const canUseShareApi = (shareData: ShareData): boolean =>
+    "share" in navigator &&
+    "canShare" in navigator &&
+    navigator.canShare(shareData)
 
 // On mobile OSs, the system-level share API does a way better job of providing
 // relevant options to the user than our own <ShareMenu> does - for example,
@@ -72,21 +66,20 @@ const canUseShareApi = (manager: ShareApiManager): boolean => {
 // own menu.
 // See https://github.com/owid/owid-grapher/issues/3446
 // -@marcelgerber, 2024-04-24
-export const shouldShareUsingShareApi = (manager: ShareApiManager): boolean =>
-    (isAndroid() || isIOS()) && canUseShareApi(manager)
+export const shouldUseShareApi = (shareData: ShareData): boolean =>
+    (isAndroid() || isIOS()) && canUseShareApi(shareData)
 
 export const shareUsingShareApi = async (
-    manager: ShareApiManager
-): Promise<void> => {
-    if (!navigator.share) return
-
-    const shareData = getShareData(manager)
-    if (!shareData) return
-
+    shareData: ShareData
+): Promise<ShareOutcome> => {
     try {
         await navigator.share(shareData)
+        return "shared"
     } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError")
+            return "dismissed"
         console.error("couldn't share using navigator.share", err)
+        return "failed"
     }
 }
 
@@ -102,7 +95,6 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
         this.state = {
             canWriteToClipboard: false,
             copiedLink: false,
-            copiedPng: false,
         }
     }
 
@@ -161,17 +153,18 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
     }
 
     @action.bound async onNavigatorShare(): Promise<void> {
-        await shareUsingShareApi(this.manager)
+        if (!this.shareData) return
+        await shareUsingShareApi(this.shareData)
     }
 
     @action.bound async onCopyUrl(): Promise<void> {
         if (!this.canonicalUrl) return
 
         try {
-            this.setState({ copiedLink: false, copiedPng: false })
+            this.setState({ copiedLink: false })
             const success = await copyToClipboard(this.canonicalUrl)
             if (success) {
-                this.setState({ copiedLink: true, copiedPng: false })
+                this.setState({ copiedLink: true })
             } else {
                 console.error("Failed to copy link to clipboard")
             }
@@ -183,42 +176,16 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
         }
     }
 
-    @action.bound async onCopyPng(): Promise<void> {
-        const { manager } = this
-
-        try {
-            this.setState({ copiedLink: false, copiedPng: false })
-
-            const rasterizePromise = manager.rasterize({
-                // Don't include DoDs in the static export when copying PNG to clipboard
-                includeDetails: false,
-            })
-
-            // Safari needs the clipboard.write call to happen without a delay after the user interaction,
-            // so it's important that we pass a promise to ClipboardItem, not await the rasterization first
-            // see https://stackoverflow.com/a/68241516/10670163
-            await navigator.clipboard.write([
-                new ClipboardItem({
-                    "image/png": rasterizePromise.then(({ blob }) => blob),
-                }),
-            ])
-
-            this.setState({ copiedLink: false, copiedPng: true })
-        } catch (err) {
-            console.error("couldn't copy PNG to clipboard", err)
-        }
+    @computed private get shareData(): ShareData | undefined {
+        return getShareData(this.manager)
     }
 
     @computed get canUseShareApi(): boolean {
-        return canUseShareApi(this.manager)
-    }
-
-    @computed get showCopyPngButton(): boolean {
-        return this.state.canWriteToClipboard
+        return this.shareData !== undefined && canUseShareApi(this.shareData)
     }
 
     override render(): React.ReactElement {
-        const { canUseShareApi, manager, showCopyPngButton } = this
+        const { canUseShareApi, manager } = this
         const { editUrl, createNarrativeChartUrl } = manager
 
         const width = 200
@@ -250,20 +217,6 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
                     >
                         <FontAwesomeIcon className="icon" icon={faShareAlt} />
                         <span className="label">Share via&hellip;</span>
-                    </a>
-                )}
-                {showCopyPngButton && (
-                    <a
-                        title="Copy an image of this chart to the clipboard"
-                        data-track-note="chart_share_copy_png"
-                        onClick={this.onCopyPng}
-                    >
-                        <FontAwesomeIcon className="icon" icon={faImage} />
-                        <span className="label">
-                            {this.state.copiedPng
-                                ? "Chart copied!"
-                                : "Copy chart as image"}
-                        </span>
                     </a>
                 )}
                 {this.state.canWriteToClipboard && this.canonicalUrl && (

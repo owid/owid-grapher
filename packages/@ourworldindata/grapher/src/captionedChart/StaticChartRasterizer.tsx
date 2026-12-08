@@ -1,4 +1,4 @@
-import { sleep } from "@ourworldindata/utils"
+import { Bounds, sleep } from "@ourworldindata/utils"
 
 export const EMBEDDED_FONTS_CSS = "/fonts/embedded.css"
 export const IMPORT_FONTS_REGEX = /@import url\([^)]*?fonts\.css\)/
@@ -10,9 +10,14 @@ export interface GrapherExport {
     svgBlob: Blob
 }
 
-export type GrapherRasterizeFn = (options: {
+export interface GrapherRasterizeOptions {
     includeDetails: boolean
-}) => Promise<GrapherExport>
+    bounds?: Bounds
+}
+
+export type GrapherRasterizeFn = (
+    options: GrapherRasterizeOptions
+) => Promise<GrapherExport>
 
 export class StaticChartRasterizer {
     svg: string

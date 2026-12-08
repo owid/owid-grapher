@@ -114,6 +114,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hideFullscreenButton?: boolean
     /** Hide the download button. */
     hideDownloadButton?: boolean
+    /** Hide the screenshot button. */
+    hideScreenshotButton?: boolean
     /** Hide the share button. */
     hideShareButton?: boolean
     /** Hide the "Donate" button, which is shown when the chart is rendered
@@ -435,11 +437,11 @@ export class Grapher extends React.Component<GrapherProps> {
         // if a modal is open, dismiss it instead of exiting full-screen mode
         if (
             this.grapherState.isModalOpen ||
-            this.grapherState.isShareMenuActive
+            this.grapherState.activeActionMenu !== undefined
         ) {
             this.grapherState.isEntitySelectorModalOrDrawerOpen = false
             this.grapherState.activeModal = undefined
-            this.grapherState.isShareMenuActive = false
+            this.grapherState.activeActionMenu = undefined
         } else {
             this.grapherState.isInFullScreenMode = false
         }
