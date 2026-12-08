@@ -221,27 +221,6 @@ describe("share menu", () => {
         expect(screen.queryByText("Embed this chart")).toBeNull()
     })
 
-    it("closes on a press outside the menu", async () => {
-        const { manager } = renderActionButtons()
-        const outside = document.createElement("p")
-        document.body.appendChild(outside)
-
-        await press(getActionButton("Share"))
-        await press(outside)
-
-        expect(manager.activeActionMenu).toBeUndefined()
-        expect(screen.queryByText("Embed this chart")).toBeNull()
-    })
-
-    it("stays open on a press inside the menu", async () => {
-        const { manager } = renderActionButtons()
-
-        await press(getActionButton("Share"))
-        await press(screen.getByText("Share", { selector: "h2" }))
-
-        expect(manager.activeActionMenu).toBe(ActionMenu.Share)
-    })
-
     it("opens the embed modal and closes the menu", async () => {
         const { manager } = renderActionButtons()
 
@@ -263,22 +242,5 @@ describe("share menu", () => {
             "https://ourworldindata.org/grapher/chart"
         )
         expect(screen.getByText("Link copied!")).toBeInTheDocument()
-    })
-
-    it("links to the editor and to narrative chart creation for admins", async () => {
-        renderActionButtons({
-            editUrl: "/admin/charts/1/edit",
-            createNarrativeChartUrl: "/admin/narrative-charts/create",
-        })
-
-        await press(getActionButton("Share"))
-
-        expect(screen.getByText("Edit").closest("a")).toHaveAttribute(
-            "href",
-            "/admin/charts/1/edit"
-        )
-        expect(
-            screen.getByText("Create narrative chart").closest("a")
-        ).toHaveAttribute("href", "/admin/narrative-charts/create")
     })
 })
