@@ -239,9 +239,9 @@ export default function MultiDim({
                     ...localGrapherConfig,
                 }
                 if (slug) {
-                    grapherConfig.slug = slug // Needed for the URL used for sharing.
-                    grapherConfig.isPublished = isPublished
-                    grapherConfig.bakedGrapherURL = BAKED_GRAPHER_URL
+                    grapherConfig.slug = slug
+                    if (isPublished)
+                        grapherConfig.chartPageUrl = `${BAKED_GRAPHER_URL}/${slug}`
                 }
                 runInAction(() => {
                     grapherState.setAuthoredVersion(grapherConfig)
