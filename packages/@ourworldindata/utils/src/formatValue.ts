@@ -297,7 +297,9 @@ export function formatValue(
         abbreviationSignificantFigures,
     }: TickFormattingOptions
 ): string {
-    const formatter = createFormatter(unit)
+    // only currency units end up in the output (via the "$" specifier), so
+    // don't create a separate locale for every other unit
+    const formatter = createFormatter(checkIsUnitCurrency(unit) ? unit : "")
 
     // in "short" contexts, written-out values of 1,000 or more drop their
     // decimals: the fraction is noise at that magnitude, and full-precision

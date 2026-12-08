@@ -134,7 +134,7 @@ export type Pair<T> = [T, T]
 // locale (per currency) and the compiled formatter (per specifier) are cached.
 const formattersByCurrency = new Map<string, FormatLocaleObject["format"]>()
 export const createFormatter = (
-    currency: string = "$"
+    currency: string = ""
 ): FormatLocaleObject["format"] => {
     const cached = formattersByCurrency.get(currency)
     if (cached) return cached
