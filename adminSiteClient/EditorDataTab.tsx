@@ -42,14 +42,14 @@ import { SortableList } from "./SortableList.js"
 interface EntityListItemProps extends React.HTMLProps<HTMLDivElement> {
     editor: ConfigEditor
     entityName: EntityName
-    isValid?: boolean
+    isValid: boolean
     onRemove?: () => void
     isDndEnabled: boolean
 }
 
 interface SeriesListItemProps extends React.HTMLProps<HTMLDivElement> {
     seriesName: SeriesName
-    isValid?: boolean
+    isValid: boolean
     onRemove?: () => void
 }
 
@@ -99,9 +99,9 @@ class EntityListItem extends React.Component<EntityListItemProps> {
             "editor",
         ])
         const className = cx("list-group-item", "EditableListItem", {
-            invalid: isValid === false,
+            invalid: !isValid,
         })
-        const annotation = isValid === false ? "(not plotted)" : ""
+        const annotation = !isValid ? "(not plotted)" : ""
 
         return (
             <div className={className} key={entityName} {...rest}>
