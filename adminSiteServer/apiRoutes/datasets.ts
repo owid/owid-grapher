@@ -1,6 +1,4 @@
 import {
-    DbPlainTag,
-    DbPlainDatasetTag,
     JsonError,
     DbRawVariable,
     DbRawOrigin,
@@ -21,7 +19,6 @@ import { getMinimalTagsWithMetadata } from "../../db/model/TagGraph.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import { enqueueDeployChange } from "../../baker/DeployUtils.js"
 import * as db from "../../db/db.js"
-import * as lodash from "lodash-es"
 import { Request } from "express"
 import { HandlerResponse } from "../FunctionalRouter.js"
 
@@ -43,44 +40,21 @@ export async function getDatasets(
     )
     SELECT
         ad.id,
-        ad.namespace,
         ad.name,
-        d.shortName,
-        ad.description,
-        ad.dataEditedAt,
-        du.fullName AS dataEditedByUserName,
-        ad.metadataEditedAt,
-        mu.fullName AS metadataEditedByUserName,
+        ad.namespace,
+        ad.catalogPath,
         ad.isPrivate,
         ad.nonRedistributable,
-        d.version,
-        vc.numCharts
+        vc.numCharts,
+        GREATEST(ad.dataEditedAt, ad.metadataEditedAt) AS lastEditedAt,
+        IF(ad.metadataEditedAt > ad.dataEditedAt, mu.fullName, du.fullName) AS lastEditedBy
     FROM active_datasets ad
     LEFT JOIN variable_counts vc ON ad.id = vc.datasetId
     JOIN users du ON du.id=ad.dataEditedByUserId
     JOIN users mu ON mu.id=ad.metadataEditedByUserId
-    JOIN datasets d ON d.id=ad.id
-    ORDER BY ad.dataEditedAt DESC
+    ORDER BY lastEditedAt DESC
     `
     )
-
-    const tags = await db.knexRaw<
-        Pick<DbPlainTag, "id" | "name"> & Pick<DbPlainDatasetTag, "datasetId">
-    >(
-        trx,
-        `-- sql
-    SELECT dt.datasetId, t.id, t.name FROM dataset_tags dt
-    JOIN tags t ON dt.tagId = t.id
-    `
-    )
-    const tagsByDatasetId = lodash.groupBy(tags, (t) => t.datasetId)
-    for (const dataset of datasets) {
-        dataset.tags = (tagsByDatasetId[dataset.id] || []).map((t) =>
-            lodash.omit(t, "datasetId")
-        )
-    }
-    /*LEFT JOIN variables AS v ON v.datasetId=d.id
-    GROUP BY d.id*/
 
     return { datasets: datasets }
 }

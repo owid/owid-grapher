@@ -1,0 +1,7 @@
+// One line each, so long names don't make rows uneven; the full name shows on
+// hovering it
+.dataset-list__line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

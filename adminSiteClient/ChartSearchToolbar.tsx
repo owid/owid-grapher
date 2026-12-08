@@ -68,13 +68,19 @@ const FILTER_HELP: (SearchHelpRow & { facet: ChartSearchFacet })[] = [
     },
 ]
 
-const COMBINING_HELP: SearchHelpRow[] = [
+const COMBINING_HELP: (SearchHelpRow & { facets: ChartSearchFacet[] })[] = [
     {
+        facets: ["tag"],
         example: "tag:Energy tag:Health",
         meaning: 'Tagged "Energy" or "Health"',
     },
-    { example: "tag:Energy is:draft", meaning: 'Tagged "Energy" and a draft' },
     {
+        facets: ["tag", "status"],
+        example: "tag:Energy is:draft",
+        meaning: 'Tagged "Energy" and a draft',
+    },
+    {
+        facets: ["status"],
         example: "-is:draft",
         meaning: "Not a draft. A minus excludes any filter",
     },
@@ -154,6 +160,16 @@ function NameFilter({
     )
 }
 
+function filterExamples(facets: readonly ChartSearchFacet[]): string {
+    return [
+        facets.includes("tag") && "tag:Energy",
+        facets.includes("status") && "is:draft",
+        facets.includes("author") && "author:…",
+    ]
+        .filter(Boolean)
+        .join(" ")
+}
+
 export function ChartSearchToolbar({
     query,
     onQueryChange,
@@ -164,6 +180,9 @@ export function ChartSearchToolbar({
     searchedIn = "the title, variant, notes, slug, id, chart type, tags and people",
 }: ChartSearchToolbarProps): React.ReactElement {
     const [typedQuery, setTypedQuery] = useState<string | undefined>()
+    const combiningHelp = COMBINING_HELP.filter((row) =>
+        row.facets.every((facet) => facets.includes(facet))
+    )
     const suggestions = useMemo(
         () =>
             query === typedQuery
@@ -252,7 +271,7 @@ export function ChartSearchToolbar({
                     popupMatchSelectWidth={500}
                 >
                     <Input
-                        placeholder={`Search, or filter: tag:Energy is:draft${facets.includes("author") ? " author:…" : ""}`}
+                        placeholder={`Search, or filter: ${filterExamples(facets)}`}
                         allowClear
                         autoFocus={autoFocus}
                     />
@@ -265,26 +284,30 @@ export function ChartSearchToolbar({
                             facets.includes(row.facet)
                         )}
                     />
-                    <SearchHelpTable
-                        heading="Combining"
-                        rows={COMBINING_HELP}
-                    />
+                    {combiningHelp.length > 0 && (
+                        <SearchHelpTable
+                            heading="Combining"
+                            rows={combiningHelp}
+                        />
+                    )}
                     <p className="search-help__note">
                         Words are looked for in {searchedIn}.
                     </p>
                 </SearchHelp>
             </div>
             <div className="chart-search__filters">
-                <Select
-                    className="chart-search__filter"
-                    placeholder="Status"
-                    allowClear
-                    value={getFacetValues(query, "status")[0]}
-                    options={STATUS_OPTIONS}
-                    onChange={(value?: string) =>
-                        setSingleFacet("status", value)
-                    }
-                />
+                {facets.includes("status") && (
+                    <Select
+                        className="chart-search__filter"
+                        placeholder="Status"
+                        allowClear
+                        value={getFacetValues(query, "status")[0]}
+                        options={STATUS_OPTIONS}
+                        onChange={(value?: string) =>
+                            setSingleFacet("status", value)
+                        }
+                    />
+                )}
                 {facets.includes("source") && (
                     <Select
                         className="chart-search__filter chart-search__filter--wide"
@@ -311,12 +334,14 @@ export function ChartSearchToolbar({
                         popupMatchSelectWidth={false}
                     />
                 )}
-                <NameFilter
-                    placeholder="Tags"
-                    names={tags}
-                    values={getFacetValues(query, "tag")}
-                    onChange={(values) => setFacet("tag", values)}
-                />
+                {facets.includes("tag") && (
+                    <NameFilter
+                        placeholder="Tags"
+                        names={tags}
+                        values={getFacetValues(query, "tag")}
+                        onChange={(values) => setFacet("tag", values)}
+                    />
+                )}
                 {facets.includes("author") && (
                     <NameFilter
                         placeholder="Authors"
