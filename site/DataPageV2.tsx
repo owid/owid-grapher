@@ -99,7 +99,6 @@ export const DataPageV2 = (props: {
     // which we don't want to happen.
     const grapherConfig: GrapherProgrammaticInterface = {
         ...mergedGrapherConfig,
-        bakedGrapherURL: BAKED_GRAPHER_URL,
         adminBaseUrl: ADMIN_BASE_URL,
         chartPageUrl: isPublished
             ? `${BAKED_GRAPHER_URL}/${mergedGrapherConfig.slug}`

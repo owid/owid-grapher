@@ -361,7 +361,6 @@ export function DataPageContent({
         }
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
-        grapher.bakedGrapherURL = BAKED_GRAPHER_URL
         grapher.adminBaseUrl = ADMIN_BASE_URL
         updateGrapher(grapher, settings, queryParams)
         // NOTE (Martin): This is the only way I was able to set the initial

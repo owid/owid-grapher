@@ -81,7 +81,6 @@ export function SlideGrapher(props: SlideGrapherProps): React.ReactElement {
 
     const grapherConfig = useMemo(
         () => ({
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             adminBaseUrl: ADMIN_BASE_URL,
             chartPageUrl: `${BAKED_GRAPHER_URL}/${slug}`,
             ...getSlideshowGrapherConfig({

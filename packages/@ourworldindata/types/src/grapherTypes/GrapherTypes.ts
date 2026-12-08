@@ -895,7 +895,6 @@ export const grapherKeysToSerialize = [
 
     // Internals
     "adminBaseUrl",
-    "bakedGrapherURL",
 ]
 
 export enum GrapherVariant {

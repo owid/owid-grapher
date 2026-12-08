@@ -131,8 +131,7 @@ describe("GrapherLoader chartPageUrl", () => {
         const { grapherState } = GrapherLoader.fromCsv({
             config: {
                 ...config,
-                chartPageUrl: "https://example.org/vacancies",
-                bakedGrapherURL: "https://example.org/grapher",
+                chartPageUrl: "https://example.org/grapher/vacancy-rates",
                 narrativeChartInfo: {
                     name: "vacancies-in-2020",
                     parentChartSlug: "vacancy-rates",
@@ -144,6 +143,26 @@ describe("GrapherLoader chartPageUrl", () => {
         })
         expect(grapherState.canonicalUrl).toBe(
             "https://example.org/grapher/vacancy-rates?tab=table"
+        )
+    })
+
+    it("lets the reader's changes override the parent chart's params", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config: {
+                ...config,
+                chartPageUrl: "https://example.org/grapher/vacancy-rates",
+                queryStr: "?tab=table",
+                narrativeChartInfo: {
+                    name: "vacancies-in-2020",
+                    parentChartSlug: "vacancy-rates",
+                    queryParamsForParentChart: { tab: "map", time: "2020" },
+                },
+            },
+            csv,
+            columnDefs,
+        })
+        expect(grapherState.canonicalUrl).toBe(
+            "https://example.org/grapher/vacancy-rates?tab=table&time=2020"
         )
     })
 

@@ -545,7 +545,6 @@ export class GrapherState
     sizeSlug: ColumnSlug | undefined = undefined
     tableSlugs: ColumnSlugs | undefined = undefined
 
-    bakedGrapherURL: string | undefined = undefined
     chartPageUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
 
@@ -751,7 +750,6 @@ export class GrapherState
             windowInnerWidth: observable.ref,
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
-            bakedGrapherURL: observable,
             chartPageUrl: observable,
             externalQueryParams: observable.ref,
             _inputTable: observable.ref,
@@ -4140,20 +4138,13 @@ export class GrapherState
         return this.chartPageUrl
     }
 
-    @computed private get canonicalUrlIfIsNarrativeChart(): string | undefined {
-        if (!this.narrativeChartInfo) return undefined
+    @computed private get canonicalQueryStr(): string {
+        if (!this.narrativeChartInfo) return this.queryStr
 
-        const { parentChartSlug, queryParamsForParentChart } =
-            this.narrativeChartInfo
-
-        const combinedQueryParams = {
-            ...queryParamsForParentChart,
+        return queryParamsToStr({
+            ...this.narrativeChartInfo.queryParamsForParentChart,
             ...this.changedParams,
-        }
-
-        return `${this.bakedGrapherURL}/${parentChartSlug}${queryParamsToStr(
-            combinedQueryParams
-        )}`
+        })
     }
 
     /**
@@ -4161,10 +4152,8 @@ export class GrapherState
      * e.g. https://ourworldindata.org/grapher/life-expectancy?tab=map
      */
     @computed get canonicalUrl(): string | undefined {
-        return (
-            this.canonicalUrlIfIsNarrativeChart ??
-            (this.baseUrl ? this.baseUrl + this.queryStr : undefined)
-        )
+        if (!this.baseUrl) return undefined
+        return this.baseUrl + this.canonicalQueryStr
     }
 
     @computed get isOnCanonicalUrl(): boolean {

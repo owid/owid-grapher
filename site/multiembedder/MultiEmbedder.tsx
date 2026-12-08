@@ -146,7 +146,6 @@ class MultiEmbedder {
             isEmbeddedInAnOwidPage: true,
             queryStr,
             adminBaseUrl: ADMIN_BASE_URL,
-            bakedGrapherURL: BAKED_GRAPHER_URL,
         }
 
         const fetchedGrapherPageConfig = await fetchWithRetry(configUrl).then(
@@ -206,6 +205,7 @@ class MultiEmbedder {
                 hideRelatedQuestion: true,
                 hideShareButton: true,
                 hideExploreTheDataButton: false,
+                chartPageUrl: `${BAKED_GRAPHER_URL}/${narrativeChartInfo.parentChartSlug}`,
                 narrativeChartInfo,
             },
         })

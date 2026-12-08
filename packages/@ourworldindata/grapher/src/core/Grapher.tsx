@@ -74,9 +74,6 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     bounds?: Bounds
     /** @internal */
     table?: OwidTable
-    /** Base URL of grapher pages, e.g. `"https://ourworldindata.org/grapher"`.
-     *  A narrative chart links to its parent chart under it. */
-    bakedGrapherURL?: string
     /** The URL of the chart's own page, without a query string. Without it
      *  the chart has no page: its title is plain text, and it has no
      *  "Explore the data" button, share menu, embed code or server-side

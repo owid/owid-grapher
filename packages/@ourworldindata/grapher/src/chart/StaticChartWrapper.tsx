@@ -2,7 +2,10 @@ import React from "react"
 import { computed, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import { Bounds } from "@ourworldindata/utils"
-import { DEFAULT_GRAPHER_BOUNDS } from "../core/GrapherConstants.js"
+import {
+    DEFAULT_GRAPHER_BOUNDS,
+    GRAPHER_PROD_URL,
+} from "../core/GrapherConstants.js"
 import { CaptionedChartManager } from "../captionedChart/CaptionedChart.js"
 import { GRAPHER_BACKGROUND } from "../color/ColorConstants.js"
 import { getChartSvgProps } from "./ChartUtils.js"
@@ -33,14 +36,7 @@ export class StaticChartWrapper extends React.Component<StaticChartWrapperProps>
     }
 
     @computed private get fonts(): React.ReactElement {
-        let origin = ""
-        try {
-            if (this.manager.bakedGrapherURL)
-                origin = new URL(this.manager.bakedGrapherURL).origin
-        } catch {
-            // ignore
-        }
-        const css = `@import url(${origin}/fonts.css)`
+        const css = `@import url(${GRAPHER_PROD_URL}/fonts.css)`
         return (
             <defs>
                 <style>{css}</style>
