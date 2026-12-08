@@ -280,16 +280,22 @@ export const expectChartId = async (
     )
 }
 
-export const expectChartById = async (
+const expectChartRowById = async (
     knex: db.KnexReadonlyTransaction,
     chartIdOrConfigId: string | number | undefined
-): Promise<GrapherInterface> => {
+): Promise<NonNullable<Awaited<ReturnType<typeof getChartConfigById>>>> => {
     const chartId = await expectChartId(knex, chartIdOrConfigId)
     const chart = await getChartConfigById(knex, chartId)
-    if (chart) return chart.config
+    if (chart) return chart
 
     throw new JsonError(`No chart found for id ${chartIdOrConfigId}`, 404)
 }
+
+export const expectChartById = async (
+    knex: db.KnexReadonlyTransaction,
+    chartIdOrConfigId: string | number | undefined
+): Promise<GrapherInterface> =>
+    (await expectChartRowById(knex, chartIdOrConfigId)).config
 
 const expectPatchConfigByChartId = async (
     knex: db.KnexReadonlyTransaction,
@@ -1078,7 +1084,10 @@ export async function patchChart(
     }
 
     const chartId = await expectChartId(trx, req.params.chartId)
-    const chart = await expectChartById(trx, chartId)
+    const { config: chart, published: isPublished } = await expectChartRowById(
+        trx,
+        chartId
+    )
     const user = res.locals.user
 
     const forceDatapageChanged =
@@ -1088,10 +1097,10 @@ export async function patchChart(
         await setChartForceDatapage(trx, chartId, forceDatapage, user)
 
     const publicationChanged =
-        published !== undefined && published !== (chart.isPublished ?? false)
+        published !== undefined && published !== isPublished
     if (publicationChanged)
         await setChartPublished(trx, chartId, chart, published, user)
-    else if (forceDatapageChanged && chart.isPublished)
+    else if (forceDatapageChanged && isPublished)
         enqueueDeployChange(user, `Updating chart ${chart.slug}`)
 
     return { success: true }
@@ -1105,11 +1114,12 @@ async function refreshChartDimensionsAndR2(
     trx: db.KnexReadWriteTransaction,
     chartId: number,
     chartConfigId: string,
-    fullConfig: GrapherInterface
+    fullConfig: GrapherInterface,
+    published: boolean
 ): Promise<void> {
     await replaceChartDimensions(trx, chartId, fullConfig)
     await retrieveChartConfigFromDbAndSaveToR2(trx, chartConfigId)
-    if (fullConfig.isPublished && fullConfig.slug) {
+    if (published && fullConfig.slug) {
         await retrieveChartConfigFromDbAndSaveToR2(trx, chartConfigId, {
             directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
             filename: `${fullConfig.slug}.json`,
@@ -1263,6 +1273,7 @@ async function upsertEtlConfigForChart(
             | "patchConfigIdETL"
             | "isInheritanceEnabled"
             | "etlConfigCatalogPath"
+            | "published"
         > & { patch: string; full: string }
     >(
         trx,
@@ -1272,6 +1283,7 @@ async function upsertEtlConfigForChart(
                 c.patchConfigId,
                 c.patchConfigIdETL,
                 c.isInheritanceEnabled,
+                c.published,
                 c.etlConfigCatalogPath,
                 cc_patch.config AS patch,
                 cc.config AS full
@@ -1455,9 +1467,15 @@ async function upsertEtlConfigForChart(
         ]
     )
 
-    await refreshChartDimensionsAndR2(trx, chartId, row.configId, newFullConfig)
+    await refreshChartDimensionsAndR2(
+        trx,
+        chartId,
+        row.configId,
+        newFullConfig,
+        Boolean(row.published)
+    )
 
-    if (newFullConfig.isPublished) {
+    if (row.published) {
         enqueueDeployChange(user, `Updating ETL config for chart ${chartId}`)
     }
 
@@ -1494,6 +1512,7 @@ export async function deleteChartsChartIdEtlConfig(
             | "patchConfigId"
             | "patchConfigIdETL"
             | "isInheritanceEnabled"
+            | "published"
         > & { patch: string; full: string }
     >(
         trx,
@@ -1503,6 +1522,7 @@ export async function deleteChartsChartIdEtlConfig(
                 c.patchConfigId,
                 c.patchConfigIdETL,
                 c.isInheritanceEnabled,
+                c.published,
                 cc_patch.config AS patch,
                 cc.config AS full
             FROM charts c
@@ -1614,9 +1634,15 @@ export async function deleteChartsChartIdEtlConfig(
         ]
     )
 
-    await refreshChartDimensionsAndR2(trx, chartId, row.configId, newFullConfig)
+    await refreshChartDimensionsAndR2(
+        trx,
+        chartId,
+        row.configId,
+        newFullConfig,
+        Boolean(row.published)
+    )
 
-    if (newFullConfig.isPublished) {
+    if (row.published) {
         enqueueDeployChange(
             res.locals.user,
             `Clearing ETL config for chart ${chartId}`
@@ -1631,7 +1657,10 @@ export async function deleteChart(
     res: HandlerResponse,
     trx: db.KnexReadWriteTransaction
 ) {
-    const chart = await expectChartById(trx, req.params.chartId)
+    const { config: chart, published } = await expectChartRowById(
+        trx,
+        req.params.chartId
+    )
     if (chart.id) {
         // Narrative charts don't block deletion; they're deleted along with it
         const otherReferences = _.omit(
@@ -1682,7 +1711,7 @@ export async function deleteChart(
         ])
     }
 
-    if (chart.isPublished) {
+    if (published) {
         await deleteGrapherConfigFromR2(
             R2GrapherConfigDirectory.publishedGrapherBySlug,
             `${chart.slug}.json`
