@@ -209,8 +209,8 @@ function MultiDimCell({
     )
 }
 
-async function copyText(text: string): Promise<void> {
-    if (await copyToClipboard(text)) void message.success("Copied")
+async function copyText(text: string, what: string): Promise<void> {
+    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
     else void message.error("Couldn't copy to the clipboard")
 }
 
@@ -222,20 +222,20 @@ function ActionsCell({
     deleteMutation: DeleteMutation
 }) {
     const href = liveUrl(mdim)
-    const copyItems = excludeUndefined([
+    // Same Markdown links as the chart list, plus the catalog path
+    const markdownLinks = excludeUndefined([
         {
             key: "admin-url",
-            label: "Admin URL as Markdown",
+            label: "Admin URL",
             text: `[${mdim.title}](${ADMIN_BASE_URL}/admin/multi-dims/${mdim.id})`,
         },
         href
             ? {
-                  key: "live-url",
-                  label: "Live URL as Markdown",
+                  key: "grapher-url",
+                  label: "Grapher URL",
                   text: `[${mdim.title}](${href})`,
               }
             : undefined,
-        { key: "catalog-path", label: "Catalog path", text: mdim.catalogPath },
     ])
     const deleteButton = (
         <Button
@@ -265,13 +265,26 @@ function ActionsCell({
                 <Dropdown
                     trigger={["click"]}
                     menu={{
-                        items: copyItems.map(({ key, label }) => ({
-                            key,
-                            label,
-                        })),
+                        items: [
+                            {
+                                type: "group",
+                                label: "Copy as Markdown link",
+                                children: markdownLinks.map(
+                                    ({ key, label }) => ({ key, label })
+                                ),
+                            },
+                            { type: "divider" },
+                            { key: "catalog-path", label: "Catalog path" },
+                        ],
                         onClick: (e) => {
-                            const item = copyItems.find((i) => i.key === e.key)
-                            if (item) void copyText(item.text)
+                            if (e.key === "catalog-path") {
+                                void copyText(mdim.catalogPath, "catalog path")
+                                return
+                            }
+                            const link = markdownLinks.find(
+                                (l) => l.key === e.key
+                            )
+                            if (link) void copyText(link.text, "Markdown link")
                         },
                     }}
                 >
