@@ -38,7 +38,17 @@ function makeGrapherContext(request: Request, env: Env) {
     const envWithAssets = {
         ...env,
         ASSETS: {
-            fetch: async () => new Response("Not found", { status: 404 }),
+            // No static assets: every page is missing and there are no
+            // redirects. Like real asset responses, the 404 carries its URL,
+            // which the not-found handling reads.
+            fetch: async (input: RequestInfo | URL) => {
+                const url = input instanceof Request ? input.url : String(input)
+                if (url.endsWith("/_grapherRedirects.json"))
+                    return Response.json({})
+                const response = new Response("Not found", { status: 404 })
+                Object.defineProperty(response, "url", { value: url })
+                return response
+            },
             connect: () => {
                 throw new Error("ASSETS.connect is not implemented in tests")
             },

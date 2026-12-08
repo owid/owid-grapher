@@ -20,6 +20,8 @@ export const SearchPage = (props: {
     topicTagGraph: PublicTagGraphArea[]
 }) => {
     const { baseUrl, topicTagGraph } = props
+    const agentSearchUrl = `${baseUrl}/.well-known/search?q=`
+    const agentSearchExample = `${agentSearchUrl}fertility+rate`
 
     return (
         <Html>
@@ -44,7 +46,18 @@ export const SearchPage = (props: {
                     id="search-page-root"
                     className="grid grid-cols-12-full-width"
                 >
-                    {/* Search UI is rendered client-side only */}
+                    {/* Search UI is rendered client-side only, replacing this
+                    note. Clients that read the HTML without running
+                    JavaScript (AI agents, scripts) see only the note, which
+                    points them to the agent search API. */}
+                    <p className="sr-only">
+                        Search results on this page load with JavaScript. To
+                        search without it, append your query to {agentSearchUrl}{" "}
+                        (for example{" "}
+                        <a href={agentSearchExample}>{agentSearchExample}</a>
+                        ), which returns matching charts and articles as
+                        Markdown.
+                    </p>
                 </main>
                 <SiteFooter context={SiteFooterContext.searchPage} />
             </body>
