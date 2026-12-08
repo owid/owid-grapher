@@ -1,25 +1,19 @@
-$zindex-ControlsFooterMenu: 3;
-$zindex-ControlsFooter: 2;
-
-// hide the button that opens the embed menu on mobile
-&.GrapherComponentNarrow .ShareMenu .embed {
-    display: none;
-}
-
-.ShareMenu {
+.share-menu {
     $hover-fill: $gray-10;
     $active-fill: $blue-20;
 
-    position: absolute;
-    bottom: $timelineHeight + 8px;
+    width: 200px;
     text-align: left;
     background: #fff;
     box-shadow: 0px 4px 40px 0px rgba(0, 0, 0, 0.06);
     padding: 4px 0;
-    z-index: $zindex-ControlsFooterMenu;
     border-radius: 4px;
 
-    h2 {
+    .share-menu__dialog {
+        outline: none;
+    }
+
+    .share-menu__title {
         font-family: $sans-serif-font-stack;
         margin: 0;
         font-size: 12px;
@@ -30,7 +24,7 @@ $zindex-ControlsFooter: 2;
         padding: 0 16px;
     }
 
-    a {
+    .share-menu__item {
         font-size: 13px;
         display: flex;
         align-items: center;
@@ -50,10 +44,14 @@ $zindex-ControlsFooter: 2;
             background-color: $active-fill;
             color: $active-text;
         }
-
-        > .icon {
-            margin-right: 6px;
-            flex: 0 0 16px;
-        }
     }
+
+    .share-menu__icon {
+        margin-right: 6px;
+        flex: 0 0 16px;
+    }
+}
+
+&.GrapherComponentNarrow .share-menu .share-menu__item--embed {
+    display: none;
 }

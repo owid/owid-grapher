@@ -2,11 +2,11 @@
  * @vitest-environment happy-dom
  */
 
-import { afterEach, expect, it, describe, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, describe, vi } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { observable } from "mobx"
 import { ActionButtons, ActionButtonsManager } from "./ActionButtons"
-import { ActionMenu } from "../core/GrapherConstants"
+import { ActionMenu, GrapherModal } from "../core/GrapherConstants"
 import { GrapherExport } from "../captionedChart/rasterizeSvg.js"
 
 function renderActionButtons(overrides: Partial<ActionButtonsManager> = {}): {
@@ -24,6 +24,7 @@ function renderActionButtons(overrides: Partial<ActionButtonsManager> = {}): {
         base: { current: base },
         hideExploreTheDataButton: true,
         activeActionMenu: undefined,
+        activeModal: undefined,
         ...overrides,
     }
     const manager = observable(fields, { base: false, rasterize: false })
@@ -44,7 +45,7 @@ async function press(element: Element): Promise<void> {
 }
 
 describe("ActionButtons menus", () => {
-    it("closes the share menu when the screenshot menu opens", async () => {
+    it("only closes the share menu on a press of the screenshot button", async () => {
         const { manager } = renderActionButtons()
 
         await press(getActionButton("Share"))
@@ -52,10 +53,10 @@ describe("ActionButtons menus", () => {
         expect(getActionButton("Share")).toHaveClass("active")
 
         await press(getActionButton("Screenshot"))
-        expect(manager.activeActionMenu).toBe(ActionMenu.Screenshot)
-        expect(getActionButton("Screenshot")).toHaveClass("active")
+        expect(manager.activeActionMenu).toBeUndefined()
+        expect(getActionButton("Screenshot")).not.toHaveClass("active")
         expect(getActionButton("Share")).not.toHaveClass("active")
-        expect(screen.getByRole("dialog")).toBeInTheDocument()
+        expect(screen.queryByRole("dialog")).toBeNull()
     })
 
     it("only closes the screenshot menu on a press of the share button", async () => {
@@ -186,5 +187,98 @@ describe("ActionButtons mobile screenshot share", () => {
         await act(async () => resolveRasterize(exported))
 
         expect(manager.activeActionMenu).toBeUndefined()
+    })
+})
+
+describe("share menu", () => {
+    let clipboardWriteText: ReturnType<typeof vi.fn>
+
+    beforeEach(() => {
+        clipboardWriteText = vi.fn().mockResolvedValue(undefined)
+        Object.defineProperty(navigator, "clipboard", {
+            value: { writeText: clipboardWriteText },
+            configurable: true,
+        })
+        Object.defineProperty(navigator, "permissions", {
+            value: { query: () => Promise.resolve({ state: "granted" }) },
+            configurable: true,
+        })
+    })
+
+    afterEach(() => {
+        document.body.innerHTML = ""
+    })
+
+    it("opens on a press of the share button and closes on the next", async () => {
+        const { manager } = renderActionButtons()
+
+        await press(getActionButton("Share"))
+        expect(screen.getByText("Embed this chart")).toBeInTheDocument()
+        expect(screen.getByText("Copy link to chart")).toBeInTheDocument()
+
+        await press(getActionButton("Share"))
+        expect(manager.activeActionMenu).toBeUndefined()
+        expect(screen.queryByText("Embed this chart")).toBeNull()
+    })
+
+    it("closes on a press outside the menu", async () => {
+        const { manager } = renderActionButtons()
+        const outside = document.createElement("p")
+        document.body.appendChild(outside)
+
+        await press(getActionButton("Share"))
+        await press(outside)
+
+        expect(manager.activeActionMenu).toBeUndefined()
+        expect(screen.queryByText("Embed this chart")).toBeNull()
+    })
+
+    it("stays open on a press inside the menu", async () => {
+        const { manager } = renderActionButtons()
+
+        await press(getActionButton("Share"))
+        await press(screen.getByText("Share", { selector: "h2" }))
+
+        expect(manager.activeActionMenu).toBe(ActionMenu.Share)
+    })
+
+    it("opens the embed modal and closes the menu", async () => {
+        const { manager } = renderActionButtons()
+
+        await press(getActionButton("Share"))
+        await press(screen.getByText("Embed this chart"))
+
+        expect(manager.activeModal).toBe(GrapherModal.Embed)
+        expect(manager.activeActionMenu).toBeUndefined()
+        expect(screen.queryByText("Embed this chart")).toBeNull()
+    })
+
+    it("copies the chart link and says so", async () => {
+        renderActionButtons()
+
+        await press(getActionButton("Share"))
+        await press(screen.getByText("Copy link to chart"))
+
+        expect(clipboardWriteText).toHaveBeenCalledWith(
+            "https://ourworldindata.org/grapher/chart"
+        )
+        expect(screen.getByText("Link copied!")).toBeInTheDocument()
+    })
+
+    it("links to the editor and to narrative chart creation for admins", async () => {
+        renderActionButtons({
+            editUrl: "/admin/charts/1/edit",
+            createNarrativeChartUrl: "/admin/narrative-charts/create",
+        })
+
+        await press(getActionButton("Share"))
+
+        expect(screen.getByText("Edit").closest("a")).toHaveAttribute(
+            "href",
+            "/admin/charts/1/edit"
+        )
+        expect(
+            screen.getByText("Create narrative chart").closest("a")
+        ).toHaveAttribute("href", "/admin/narrative-charts/create")
     })
 })

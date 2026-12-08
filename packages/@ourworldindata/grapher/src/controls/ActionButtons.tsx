@@ -71,6 +71,7 @@ interface ActionButtonsProps {
 @observer
 export class ActionButtons extends React.Component<ActionButtonsProps> {
     private readonly screenshotButtonRef = React.createRef<HTMLLIElement>()
+    private readonly shareButtonRef = React.createRef<HTMLLIElement>()
     private isSharingScreenshot = false
     private screenshotFallbackExport:
         | { exported: GrapherExport; isPortrait: boolean }
@@ -321,7 +322,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         })
     }
 
-    @action.bound private onScreenshotMenuOpenChange(isOpen: boolean): void {
+    @action.bound private onActionMenuOpenChange(isOpen: boolean): void {
         if (isOpen) return
         this.screenshotFallbackExport = undefined
         this.manager.activeActionMenu = undefined
@@ -381,23 +382,6 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         return count
     }
 
-    private renderShareMenu(): React.ReactElement {
-        // distance between the right edge of the share button and the inner border of the frame
-        let right = 0
-        if (this.hasFullScreenButton)
-            right += PADDING_BETWEEN_BUTTONS + this.fullScreenButtonWidth
-        if (this.hasExploreTheDataButton)
-            right += PADDING_BETWEEN_BUTTONS + this.exploreTheDataButtonWidth
-
-        return (
-            <ShareMenu
-                manager={this.manager}
-                onDismiss={this.toggleShareMenu}
-                right={right}
-            />
-        )
-    }
-
     override render(): React.ReactElement {
         const { manager } = this
         const isShareMenuOpen = manager.activeActionMenu === ActionMenu.Share
@@ -452,13 +436,16 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                 manager={manager}
                                 triggerRef={this.screenshotButtonRef}
                                 isOpen={isScreenshotMenuOpen}
-                                onOpenChange={this.onScreenshotMenuOpenChange}
+                                onOpenChange={this.onActionMenuOpenChange}
                                 initialExport={screenshotInitialExport}
                             />
                         </li>
                     )}
                     {this.hasShareButton && (
-                        <li style={{ width: this.shareButtonWidth }}>
+                        <li
+                            ref={this.shareButtonRef}
+                            style={{ width: this.shareButtonWidth }}
+                        >
                             <ActionButton
                                 label="Share"
                                 dataTrackNote="chart_click_share"
@@ -470,7 +457,12 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                 })}
                                 isActive={isShareMenuOpen}
                             />
-                            {isShareMenuOpen && this.renderShareMenu()}
+                            <ShareMenu
+                                manager={manager}
+                                triggerRef={this.shareButtonRef}
+                                isOpen={isShareMenuOpen}
+                                onOpenChange={this.onActionMenuOpenChange}
+                            />
                         </li>
                     )}
                     {this.hasFullScreenButton && (
