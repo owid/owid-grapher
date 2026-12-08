@@ -136,7 +136,7 @@ export interface ScatterPointsWithLabelsProps {
     noDataMessageManager: NoDataMessageManager
     hideScatterLabels?: boolean
     hideEntityLabels?: boolean
-    quadtree?: Quadtree<ScatterPointQuadtreeNode>
+    getQuadtree?: () => Quadtree<ScatterPointQuadtreeNode>
     hideFocusRing?: boolean
 }
 

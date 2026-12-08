@@ -450,12 +450,37 @@ export class ScatterPlotChart
         return !!this.manager.hideScatterLabels
     }
 
-    @computed private get quadtree(): Quadtree<ScatterPointQuadtreeNode> {
-        const {
-            series: seriesArray,
-            dualAxis: { horizontalAxis, verticalAxis, innerBounds },
-        } = this
+    private quadtreeCache?: {
+        series: ScatterSeries[]
+        dualAxis: DualAxis
+        quadtree: Quadtree<ScatterPointQuadtreeNode>
+    }
 
+    /**
+     * The quadtree is only needed to find the series closest to the cursor,
+     * so it's built lazily on the first mouse move rather than on every
+     * render. Static charts never build it.
+     *
+     * Mouse handlers run outside of MobX reactions, where a computed would be
+     * recomputed on every access. So we cache by hand instead, keyed on
+     * `series` and `dualAxis`: both are observed by render, so they keep
+     * their identity until the chart actually changes.
+     */
+    private readonly getQuadtree = (): Quadtree<ScatterPointQuadtreeNode> => {
+        const { series, dualAxis } = this
+        const cache = this.quadtreeCache
+        if (cache?.series === series && cache.dualAxis === dualAxis)
+            return cache.quadtree
+
+        const quadtree = this.buildQuadtree(series, dualAxis)
+        this.quadtreeCache = { series, dualAxis, quadtree }
+        return quadtree
+    }
+
+    private buildQuadtree(
+        seriesArray: ScatterSeries[],
+        { horizontalAxis, verticalAxis, innerBounds }: DualAxis
+    ): Quadtree<ScatterPointQuadtreeNode> {
         const xAxis = horizontalAxis.clone()
         xAxis.range = innerBounds.xRange()
         const yAxis = verticalAxis.clone()
@@ -541,7 +566,7 @@ export class ScatterPlotChart
                 onMouseEnter={this.onScatterMouseEnter}
                 onMouseLeave={this.onScatterMouseLeave}
                 onClick={this.onScatterClick}
-                quadtree={this.quadtree}
+                getQuadtree={this.getQuadtree}
             />
         )
     }
