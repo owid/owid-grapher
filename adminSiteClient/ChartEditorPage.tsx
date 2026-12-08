@@ -412,7 +412,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         }
         runInAction(() => {
             this.published = published
-            grapherState.isPublished = published
         })
     }
 
@@ -655,8 +654,8 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                 key={this.props.grapherId ?? "new"}
                 config={this.patchConfig}
                 baseConfig={this.baseConfig}
-                isPublished={this.published}
                 scatterDefaults={this.scatterDefaults}
+                chartPageBaseUrl={this.published ? "/grapher" : undefined}
                 onSave={this.onSave}
                 onChange={this.syncIndicatorConfig}
                 extraTabs={this.extraTabs}

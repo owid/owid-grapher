@@ -15,7 +15,6 @@ import { IndicatorStore } from "./indicatorStores.js"
 export interface GrapherEditorProps {
     config: GrapherInterface
     baseConfig?: GrapherInterface
-    isPublished?: ConfigEditorManager["isPublished"]
     initialQueryParams?: GrapherQueryParams
 
     store: IndicatorStore
@@ -23,6 +22,7 @@ export interface GrapherEditorProps {
     catalogUrl?: ConfigEditorManager["catalogUrl"]
     scatterDefaults?: ConfigEditorManager["scatterDefaults"]
     indicatorUrl?: ConfigEditorManager["indicatorUrl"]
+    chartPageBaseUrl?: ConfigEditorManager["chartPageBaseUrl"]
 
     onSave: ConfigEditorManager["onSave"]
     onChange?: ConfigEditorManager["onChange"]
@@ -64,10 +64,6 @@ export class GrapherEditor
         return this.props.baseConfig
     }
 
-    get isPublished(): boolean | undefined {
-        return this.props.isPublished
-    }
-
     get initialQueryParams(): GrapherQueryParams | undefined {
         return this.props.initialQueryParams
     }
@@ -90,6 +86,10 @@ export class GrapherEditor
 
     get indicatorUrl(): ConfigEditorManager["indicatorUrl"] {
         return this.props.indicatorUrl
+    }
+
+    get chartPageBaseUrl(): ConfigEditorManager["chartPageBaseUrl"] {
+        return this.props.chartPageBaseUrl
     }
 
     get onSave(): ConfigEditorManager["onSave"] {
