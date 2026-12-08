@@ -30,7 +30,6 @@ export default function GrapherImage(props: {
     className?: string
     url: string
     alt?: string
-    noFormatting?: boolean
     enablePopulatingUrlParams?: boolean
 }): React.ReactElement
 export default function GrapherImage(props: {
@@ -38,7 +37,6 @@ export default function GrapherImage(props: {
     slug: string
     queryString?: string
     alt?: string
-    noFormatting?: boolean
     enablePopulatingUrlParams?: boolean
 }): React.ReactElement
 export default function GrapherImage(props: {
@@ -47,7 +45,6 @@ export default function GrapherImage(props: {
     slug?: string
     queryString?: string
     alt?: string
-    noFormatting?: boolean
     enablePopulatingUrlParams?: boolean
 }) {
     if (!GRAPHER_DYNAMIC_THUMBNAIL_URL) return null
@@ -82,7 +79,6 @@ export default function GrapherImage(props: {
                 width={DEFAULT_GRAPHER_WIDTH}
                 height={DEFAULT_GRAPHER_HEIGHT}
                 loading="lazy"
-                data-no-img-formatting={props.noFormatting}
                 // Suppresses a (inevitable) hydration mismatch warning when the image is rendered on the server with a dynamic URL incl. query
                 // params, and the client then replaces it with "just" a normal URL.
                 suppressHydrationWarning={props.enablePopulatingUrlParams}

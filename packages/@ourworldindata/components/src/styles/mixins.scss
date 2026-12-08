@@ -331,11 +331,6 @@
         opacity var(--duration-press) ease;
 }
 
-@mixin image-hover {
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-    opacity: 0.9;
-}
-
 // Thumbnail of an article or featured-viz result in search, at the
 // featured-image shape.
 @mixin search-thumbnail {

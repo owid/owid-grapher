@@ -117,8 +117,3 @@ export const ABOUT_LINKS = [
     { title: "Jobs", url: "/jobs" },
     { title: "FAQs", url: "/faqs" },
 ]
-
-export enum GalleryArrowDirection {
-    prev = "prev",
-    next = "next",
-}
