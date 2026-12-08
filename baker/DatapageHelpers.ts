@@ -14,7 +14,6 @@ import {
 } from "../db/model/Gdoc/GdocFactory.js"
 import { OwidGoogleAuth } from "../db/OwidGoogleAuth.js"
 import {
-    DbPlainUser,
     EnrichedFaq,
     FaqDictionary,
     LinkedAuthor,
@@ -28,7 +27,7 @@ import {
     getShortPageCitation,
 } from "../site/gdocs/utils.js"
 import { getMinimalAuthorsByNames } from "../db/model/Gdoc/GdocBase.js"
-import { getUserPhotos } from "../db/model/User.js"
+import { getUserPhotos, UserPhoto } from "../db/model/User.js"
 
 /**
  * Get the datapage companion gdoc, if any.
@@ -195,7 +194,7 @@ export async function getLinkedAuthorsForOwners(
 export function fillInFromUserPhotos(
     authors: LinkedAuthor[],
     names: string[],
-    userPhotos: Pick<DbPlainUser, "fullName" | "photo" | "updatedAt">[]
+    userPhotos: UserPhoto[]
 ): LinkedAuthor[] {
     const usersByAnchor = new Map(
         userPhotos.map((user) => [getAuthorTeamAnchorId(user.fullName), user])
@@ -212,7 +211,7 @@ export function fillInFromUserPhotos(
         .filter((name) => !authors.some((author) => author.name === name))
         .flatMap((name) => {
             const user = findUser(name)
-            if (!user?.photo) return []
+            if (!user) return []
             return [
                 {
                     name,

@@ -23,7 +23,8 @@ export async function getUsers(
                 "createdAt" satisfies keyof DbPlainUser,
                 "updatedAt" satisfies keyof DbPlainUser,
                 "lastLogin" satisfies keyof DbPlainUser,
-                "lastSeen" satisfies keyof DbPlainUser
+                "lastSeen" satisfies keyof DbPlainUser,
+                "photo" satisfies keyof DbPlainUser
             )
             .from<DbPlainUser>(UsersTableName)
             .orderBy("lastSeen", "desc"),
@@ -74,7 +75,10 @@ export async function updateUserHandler(
         user.photo &&
         (await getImagesByFilenames(trx, [user.photo])).length === 0
     )
-        throw new JsonError(`No image named ${user.photo}`, 400)
+        throw new JsonError(
+            `There is no image named "${user.photo}" on the Images page`,
+            400
+        )
 
     await updateUser(
         trx,

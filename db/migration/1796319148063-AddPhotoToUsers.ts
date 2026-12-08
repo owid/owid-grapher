@@ -10,7 +10,7 @@ const normalizeName = (name: string): string =>
     name
         .replace(/^(Dr\.|Professor)\s+/, "")
         .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
+        .replace(/[\u0300-\u036f]/g, "")
         .trim()
         .toLowerCase()
 

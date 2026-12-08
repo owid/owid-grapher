@@ -41,7 +41,7 @@ export class UserEditPage extends Component<{ userId: number }> {
                         label="Photo"
                         field="photo"
                         store={user}
-                        placeholder="e.g. mojmir-vinkler.jpg"
+                        placeholder="e.g. firstname-lastname.jpg"
                         helpText="The filename of an image on the Images page. Data pages show it beside the datasets this person manages when their author page has no photo, or they have no author page."
                     />
                     <Toggle
