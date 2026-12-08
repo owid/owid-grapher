@@ -136,6 +136,8 @@ export function toPlacedLineChartSeries(
     { chartState, dualAxis }: { chartState: LineChartState; dualAxis: DualAxis }
 ): PlacedLineChartSeries[] {
     const { horizontalAxis, verticalAxis } = dualAxis
+    const placeX = horizontalAxis.placer,
+        placeY = verticalAxis.placer
 
     return series.toReversed().map((series) => {
         const placedPoints = series.points.map((point): PlacedPoint => {
@@ -147,8 +149,8 @@ export function toPlacedLineChartSeries(
 
             return {
                 time: point.x,
-                x: horizontalAxis.place(point.x),
-                y: verticalAxis.place(point.y),
+                x: placeX(point.x),
+                y: placeY(point.y),
                 color,
             }
         })

@@ -460,14 +460,13 @@ export class ScatterPlotChart
         xAxis.range = innerBounds.xRange()
         const yAxis = verticalAxis.clone()
         yAxis.range = innerBounds.yRange()
+        const placeX = xAxis.placer,
+            placeY = yAxis.placer
 
         const nodes: ScatterPointQuadtreeNode[] = seriesArray.flatMap(
             (series) => {
                 const points = series.points.map((point) => {
-                    return new PointVector(
-                        xAxis.place(point.x),
-                        yAxis.place(point.y)
-                    )
+                    return new PointVector(placeX(point.x), placeY(point.y))
                 })
 
                 // add single points as is

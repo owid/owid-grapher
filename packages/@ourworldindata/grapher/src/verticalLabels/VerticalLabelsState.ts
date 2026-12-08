@@ -171,8 +171,11 @@ export class VerticalLabelsState {
         return [Math.min(range[1], range[0]), Math.max(range[1], range[0])]
     }
 
-    private getYPositionForSeriesLabel(series: SizedLabelSeries): number {
-        const y = this.yAxis.place(series.yValue)
+    private getYPositionForSeriesLabel(
+        series: SizedLabelSeries,
+        placeY: (value: number) => number
+    ): number {
+        const y = placeY(series.yValue)
         const lineHeight = series.seriesLabel.singleLineHeight
         switch (this.options.verticalAlign) {
             case VerticalAlign.middle:
@@ -191,12 +194,13 @@ export class VerticalLabelsState {
         const legendX = 0
 
         const [legendYMin, legendYMax] = legendY
+        const placeY = yAxis.placer
 
         return this.sizedSeries.map((series) => {
             const labelHeight = series.height
             const labelWidth = series.width + DEFAULT_CONNECTOR_LINE_WIDTH
 
-            const midY = yAxis.place(series.yValue)
+            const midY = placeY(series.yValue)
             const origBounds = new Bounds(
                 legendX,
                 midY - series.height / 2,
@@ -205,7 +209,7 @@ export class VerticalLabelsState {
             )
 
             // ensure label doesn't go beyond the top or bottom of the chart
-            const initialY = this.getYPositionForSeriesLabel(series)
+            const initialY = this.getYPositionForSeriesLabel(series, placeY)
             const y = Math.min(
                 Math.max(initialY, legendYMin),
                 legendYMax - labelHeight

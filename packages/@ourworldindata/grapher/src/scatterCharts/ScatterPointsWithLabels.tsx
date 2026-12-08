@@ -175,6 +175,8 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
         xAxis.range = bounds.xRange()
         const yAxis = this.props.dualAxis.verticalAxis.clone()
         yAxis.range = this.bounds.yRange()
+        const placeX = xAxis.placer,
+            placeY = yAxis.placer
 
         return sortNumeric(
             seriesArray.map((series): ScatterRenderSeries => {
@@ -186,8 +188,8 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
                                 : undefined
                         return {
                             position: new PointVector(
-                                Math.floor(xAxis.place(point.x)),
-                                Math.floor(yAxis.place(point.y))
+                                Math.floor(placeX(point.x)),
+                                Math.floor(placeY(point.y))
                             ),
                             color: scaleColor ?? series.color,
                             size: this.getPointRadius(point.size),

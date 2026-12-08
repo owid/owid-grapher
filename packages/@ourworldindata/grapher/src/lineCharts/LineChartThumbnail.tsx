@@ -368,12 +368,14 @@ export class LineChartThumbnail
         if (!this.manager.showSeriesLabels || !this.seriesLabelText.end)
             return undefined
 
+        const placeX = dualAxis.horizontalAxis.placer,
+            placeY = dualAxis.verticalAxis.placer
         const series = this.endLabelsSeries.map((series) => {
             const endPoint = this.endPointBySeriesName.get(series.seriesName)
 
             const position = {
-                x: dualAxis.horizontalAxis.place(endPoint?.x ?? 0),
-                y: dualAxis.verticalAxis.place(endPoint?.y ?? 0),
+                x: placeX(endPoint?.x ?? 0),
+                y: placeY(endPoint?.y ?? 0),
             }
 
             return { ...series, position }
@@ -498,16 +500,16 @@ export class LineChartThumbnail
         // so we skip showing start labels to reduce clutter
         if (this.manager.isRelativeMode) return undefined
 
+        const placeX = dualAxis.horizontalAxis.placer,
+            placeY = dualAxis.verticalAxis.placer
         const series = this.startLabelsSeries.map((series) => {
             const startPoint = this.startPointBySeriesName.get(
                 series.seriesName
             )
 
             const position = {
-                x: startPoint
-                    ? dualAxis.horizontalAxis.place(startPoint.x)
-                    : dualAxis.bounds.left,
-                y: dualAxis.verticalAxis.place(series.value),
+                x: startPoint ? placeX(startPoint.x) : dualAxis.bounds.left,
+                y: placeY(series.value),
             }
 
             return { ...series, position }
