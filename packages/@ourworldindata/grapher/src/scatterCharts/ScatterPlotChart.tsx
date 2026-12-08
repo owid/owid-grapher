@@ -471,11 +471,9 @@ export class ScatterPlotChart
 
                 // add single points as is
                 if (points.length < 2)
-                    return points.map((point) => ({
-                        series,
-                        x: point.x,
-                        y: point.y,
-                    }))
+                    return points.map(
+                        (point) => [point.x, point.y, series] as const
+                    )
 
                 // sample points from line segments with a fixed step size.
                 // each segment contributes its start point and the samples in
@@ -485,7 +483,7 @@ export class ScatterPlotChart
                 for (let i = 0; i < points.length - 1; i++) {
                     const a = points[i],
                         b = points[i + 1]
-                    sampled.push({ series, x: a.x, y: a.y })
+                    sampled.push([a.x, a.y, series] as const)
 
                     // most segments are shorter than the sampling distance
                     // and only contribute their start point
@@ -503,23 +501,21 @@ export class ScatterPlotChart
                     const xRange = interpolateNumber(a.x, b.x),
                         yRange = interpolateNumber(a.y, b.y)
                     for (let step = 1; step < numSteps; step++) {
-                        sampled.push({
+                        sampled.push([
+                            xRange(step / numSteps),
+                            yRange(step / numSteps),
                             series,
-                            x: xRange(step / numSteps),
-                            y: yRange(step / numSteps),
-                        })
+                        ] as const)
                     }
                 }
                 const lastPoint = points[points.length - 1]
-                sampled.push({ series, x: lastPoint.x, y: lastPoint.y })
+                sampled.push([lastPoint.x, lastPoint.y, series] as const)
                 return sampled
             }
         )
 
-        return quadtree<ScatterPointQuadtreeNode>()
-            .x(({ x }) => x)
-            .y(({ y }) => y)
-            .addAll(nodes)
+        // d3-quadtree reads x and y from d[0] and d[1] by default
+        return quadtree<ScatterPointQuadtreeNode>().addAll(nodes)
     }
 
     @computed private get points(): React.ReactElement {
