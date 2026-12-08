@@ -6,13 +6,10 @@ import {
     DEFAULT_GRAPHER_BOUNDS,
     DEFAULT_GRAPHER_BOUNDS_SQUARE,
 } from "./GrapherConstants.js"
-import {
-    GrapherExport,
-    StaticChartRasterizer,
-} from "../captionedChart/StaticChartRasterizer.js"
+import { GrapherExport, rasterizeSvg } from "../captionedChart/rasterizeSvg.js"
 
-vi.mock(import("../captionedChart/StaticChartRasterizer.js"), () => ({
-    StaticChartRasterizer: vi.fn(),
+vi.mock(import("../captionedChart/rasterizeSvg.js"), () => ({
+    rasterizeSvg: vi.fn(),
 }))
 
 describe("GrapherState.rasterize", () => {
@@ -23,21 +20,16 @@ describe("GrapherState.rasterize", () => {
 
     beforeEach(() => {
         pendingRenders = []
-        vi.mocked(StaticChartRasterizer).mockReset()
-        vi.mocked(StaticChartRasterizer).mockImplementation(function (): Pick<
-            StaticChartRasterizer,
-            "render"
-        > {
-            return {
-                render: () =>
-                    new Promise<GrapherExport>((resolve) => {
-                        pendingRenders.push(resolve)
-                    }),
-            }
-        })
+        vi.mocked(rasterizeSvg).mockReset()
+        vi.mocked(rasterizeSvg).mockImplementation(
+            () =>
+                new Promise<GrapherExport>((resolve) => {
+                    pendingRenders.push(resolve)
+                })
+        )
     })
 
-    it("applies the passed bounds to the SVG and the rasterizer, and restores staticBounds before the rasterizer finishes", async () => {
+    it("applies the passed bounds to the SVG and rasterizer, and restores staticBounds before rasterizing finishes", async () => {
         const grapher = new GrapherState({})
         const originalBounds = grapher.staticBounds
         const boundsSeenBySvg: Bounds[] = []
@@ -50,10 +42,10 @@ describe("GrapherState.rasterize", () => {
             ...rasterizeOptions,
             bounds: DEFAULT_GRAPHER_BOUNDS_SQUARE,
         })
-        await vi.waitFor(() => expect(StaticChartRasterizer).toHaveBeenCalled())
+        await vi.waitFor(() => expect(rasterizeSvg).toHaveBeenCalled())
 
         expect(boundsSeenBySvg).toEqual([DEFAULT_GRAPHER_BOUNDS_SQUARE])
-        expect(StaticChartRasterizer).toHaveBeenCalledWith("<svg/>", 540, 540)
+        expect(rasterizeSvg).toHaveBeenCalledWith("<svg/>", 540, 540)
         expect(grapher.staticBounds).toBe(originalBounds)
 
         resolveRenders()
@@ -68,7 +60,7 @@ describe("GrapherState.rasterize", () => {
         })
 
         const done = grapher.rasterize(rasterizeOptions)
-        await vi.waitFor(() => expect(StaticChartRasterizer).toHaveBeenCalled())
+        await vi.waitFor(() => expect(rasterizeSvg).toHaveBeenCalled())
 
         resolveRenders()
         await done
@@ -91,7 +83,7 @@ describe("GrapherState.rasterize", () => {
         ).rejects.toThrow("render failed")
 
         expect(grapher.staticBounds).toBe(originalBounds)
-        expect(StaticChartRasterizer).not.toHaveBeenCalled()
+        expect(rasterizeSvg).not.toHaveBeenCalled()
     })
 
     it("renders overlapping exports at their own bounds and restores staticBounds when both wait for peer countries", async () => {
@@ -120,21 +112,19 @@ describe("GrapherState.rasterize", () => {
             bounds: DEFAULT_GRAPHER_BOUNDS,
         })
         resolvePeerCountries()
-        await vi.waitFor(() =>
-            expect(StaticChartRasterizer).toHaveBeenCalledTimes(2)
-        )
+        await vi.waitFor(() => expect(rasterizeSvg).toHaveBeenCalledTimes(2))
 
         expect(boundsSeenBySvg).toEqual([
             DEFAULT_GRAPHER_BOUNDS_SQUARE,
             DEFAULT_GRAPHER_BOUNDS,
         ])
-        expect(StaticChartRasterizer).toHaveBeenNthCalledWith(
+        expect(rasterizeSvg).toHaveBeenNthCalledWith(
             1,
             "<svg/>",
             DEFAULT_GRAPHER_BOUNDS_SQUARE.width,
             DEFAULT_GRAPHER_BOUNDS_SQUARE.height
         )
-        expect(StaticChartRasterizer).toHaveBeenNthCalledWith(
+        expect(rasterizeSvg).toHaveBeenNthCalledWith(
             2,
             "<svg/>",
             DEFAULT_GRAPHER_BOUNDS.width,
@@ -144,6 +134,47 @@ describe("GrapherState.rasterize", () => {
 
         resolveRenders()
         await Promise.all([squareExport, landscapeExport])
+    })
+
+    it("hides temporary bounds, details, and wikimedia overrides from MobX observers during rasterize", async () => {
+        const grapher = new GrapherState({})
+        const originalBounds = grapher.staticBounds
+        const boundsSeenByObservers: Bounds[] = []
+        const detailsSeenByObservers: boolean[] = []
+        const wikimediaSeenByObservers: boolean[] = []
+        let wikimediaSeenBySvg: boolean | undefined
+        const stopObserving = autorun(() => {
+            boundsSeenByObservers.push(grapher.staticBounds)
+            detailsSeenByObservers.push(
+                grapher.shouldIncludeDetailsInStaticExport
+            )
+            wikimediaSeenByObservers.push(grapher.isWikimediaExport)
+        })
+        vi.spyOn(grapher, "renderStaticSvg").mockImplementation(() => {
+            wikimediaSeenBySvg = grapher.isWikimediaExport
+            return "<svg/>"
+        })
+
+        const done = grapher.rasterize({
+            includeDetails: false,
+            bounds: DEFAULT_GRAPHER_BOUNDS_SQUARE,
+            isWikimediaExport: true,
+        })
+        await vi.waitFor(() => expect(rasterizeSvg).toHaveBeenCalled())
+        stopObserving()
+
+        expect(wikimediaSeenBySvg).toBe(true)
+        expect(boundsSeenByObservers).not.toContainEqual(
+            DEFAULT_GRAPHER_BOUNDS_SQUARE
+        )
+        expect(detailsSeenByObservers).not.toContain(false)
+        expect(wikimediaSeenByObservers).not.toContain(true)
+        expect(grapher.staticBounds).toBe(originalBounds)
+        expect(grapher.shouldIncludeDetailsInStaticExport).toBe(true)
+        expect(grapher.isWikimediaExport).toBe(false)
+
+        resolveRenders()
+        await done
     })
 })
 
@@ -155,14 +186,31 @@ describe("GrapherState.generateStaticSvg", () => {
             flagSeenByObservers.push(grapher.isExportingToSvgOrPng)
         )
         let flagSeenByRender: boolean | undefined
+        let renderingGuardSeenByRender: boolean | undefined
 
         await grapher.generateStaticSvg(() => {
             flagSeenByRender = grapher.isExportingToSvgOrPng
+            renderingGuardSeenByRender = grapher.isRenderingStaticSvg
             return "<svg/>"
         })
         stopObserving()
 
         expect(flagSeenByRender).toBe(true)
+        expect(renderingGuardSeenByRender).toBe(true)
+        expect(grapher.isRenderingStaticSvg).toBe(false)
         expect(flagSeenByObservers).not.toContain(true)
+    })
+
+    it("restores isExportingToSvgOrPng and isRenderingStaticSvg when rendering throws", async () => {
+        const grapher = new GrapherState({})
+
+        await expect(
+            grapher.generateStaticSvg(() => {
+                throw new Error("boom")
+            })
+        ).rejects.toThrow("boom")
+
+        expect(grapher.isExportingToSvgOrPng).toBe(false)
+        expect(grapher.isRenderingStaticSvg).toBe(false)
     })
 })

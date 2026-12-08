@@ -1,20 +1,29 @@
 import * as React from "react"
+import { useCallback, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { observable, computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import classNames from "clsx"
+import { useTimeout } from "usehooks-ts"
 import {
     Bounds,
     canWriteToClipboard,
+    hasClipboardWriteApi,
     triggerDownloadFromBlob,
+    useSpinDelay,
 } from "@ourworldindata/utils"
+import { LoadingIndicator } from "@ourworldindata/components"
 import { type GrapherImageDownloadEvent } from "@ourworldindata/types"
-import { faCheck, faCopy, faDownload } from "@fortawesome/free-solid-svg-icons"
+import {
+    faCheck,
+    faCircleExclamation,
+    faCopy,
+    faDownload,
+} from "@fortawesome/free-solid-svg-icons"
 import { ActionButton } from "./ActionButtons"
 import {
     GrapherExport,
     GrapherRasterizeFn,
-} from "../captionedChart/StaticChartRasterizer.js"
+} from "../captionedChart/rasterizeSvg.js"
 import {
     DEFAULT_GRAPHER_BOUNDS,
     DEFAULT_GRAPHER_BOUNDS_SQUARE,
@@ -27,6 +36,7 @@ import {
     shareUsingShareApi,
     shouldUseShareApi,
 } from "./ShareMenu.js"
+import { useObjectUrl, useRasterizedExport } from "../hooks.js"
 
 export interface ScreenshotMenuManager {
     displaySlug: string
@@ -38,6 +48,7 @@ export interface ScreenshotMenuManager {
 
 interface ScreenshotPreviewProps {
     manager: ScreenshotMenuManager
+    initialExport?: GrapherExport
 }
 
 interface ScreenshotMenuProps {
@@ -45,181 +56,194 @@ interface ScreenshotMenuProps {
     triggerRef: React.RefObject<Element | null>
     isOpen: boolean
     onOpenChange: (isOpen: boolean) => void
+    initialExport?: GrapherExport
 }
+
+type CopyState = "idle" | "copying" | "copied" | "error"
 
 const THUMBNAIL_WIDTH = 188
 const COPIED_LABEL_DURATION_MS = 2000
+const LOADING_INDICATOR_DELAY_MS = 200
+const LOADING_INDICATOR_MIN_DURATION_MS = 300
 
-@observer
-export class ScreenshotPreview extends React.Component<ScreenshotPreviewProps> {
-    private exportPromise: Promise<GrapherExport> | undefined = undefined
-    private exportResult: GrapherExport | undefined = undefined
-    private exportTimeout: ReturnType<typeof setTimeout> | undefined = undefined
-    private copiedTimeout: ReturnType<typeof setTimeout> | undefined = undefined
-    private canCopyToClipboard = false
-    private isCopied = false
-    private isThumbnailLoaded = false
+const COPY_BUTTON_LABELS: Record<CopyState, string> = {
+    idle: "Copy to clipboard",
+    copying: "Copying…",
+    copied: "Copied to clipboard",
+    error: "Couldn't copy",
+}
 
-    constructor(props: ScreenshotPreviewProps) {
-        super(props)
-        makeObservable<
-            ScreenshotPreview,
-            | "exportResult"
-            | "canCopyToClipboard"
-            | "isCopied"
-            | "isThumbnailLoaded"
-        >(this, {
-            exportResult: observable.ref,
-            canCopyToClipboard: observable,
-            isCopied: observable,
-            isThumbnailLoaded: observable,
+export function ScreenshotPreview({
+    manager,
+    initialExport,
+}: ScreenshotPreviewProps): React.ReactElement {
+    const bounds = getScreenshotBounds(manager.isPortrait)
+    const thumbnailSize = {
+        width: THUMBNAIL_WIDTH,
+        height: Math.round((THUMBNAIL_WIDTH * bounds.height) / bounds.width),
+    }
+
+    const {
+        state: exportState,
+        getPromise,
+        retry,
+    } = useRasterizedExport({
+        rasterize: manager.rasterize,
+        bounds,
+        includeDetails: false,
+        initialExport,
+    })
+
+    const exported =
+        exportState.status === "ready" ? exportState.result : undefined
+    const previewUrl = useObjectUrl(exported?.blob)
+    const [loadedUrl, setLoadedUrl] = useState<string | undefined>(undefined)
+    const isThumbnailLoaded =
+        previewUrl !== undefined && loadedUrl === previewUrl
+
+    const isReady = exportState.status === "ready"
+    const isError = exportState.status === "error"
+    const isLoading =
+        exportState.status === "loading" || (isReady && !isThumbnailLoaded)
+    const showLoadingIndicator = useSpinDelay(isLoading, {
+        delay: LOADING_INDICATOR_DELAY_MS,
+        minDuration: LOADING_INDICATOR_MIN_DURATION_MS,
+        ssr: false,
+    })
+
+    const [canCopyToClipboard, setCanCopyToClipboard] =
+        useState(hasClipboardWriteApi)
+    const [copyState, setCopyState] = useState<CopyState>("idle")
+
+    useTimeout(
+        () => setCopyState("idle"),
+        copyState === "copied" || copyState === "error"
+            ? COPIED_LABEL_DURATION_MS
+            : null
+    )
+
+    useEffect(() => {
+        if (!canCopyToClipboard) return
+        let cancelled = false
+        void canWriteToClipboard().then((value) => {
+            if (!cancelled) setCanCopyToClipboard(value)
         })
-    }
-
-    @computed private get manager(): ScreenshotMenuManager {
-        return this.props.manager
-    }
-
-    @computed private get exportBounds(): Bounds {
-        return getScreenshotBounds(this.manager.isPortrait)
-    }
-
-    @computed private get thumbnailSize(): { width: number; height: number } {
-        const { width, height } = this.exportBounds
-        return {
-            width: THUMBNAIL_WIDTH,
-            height: Math.round((THUMBNAIL_WIDTH * height) / width),
+        return (): void => {
+            cancelled = true
         }
-    }
+    }, [canCopyToClipboard])
 
-    @action.bound private setExportResult(result: GrapherExport): void {
-        this.exportResult = result
-    }
+    const onRetry = useCallback((): void => {
+        setCopyState("idle")
+        retry()
+    }, [retry])
 
-    private export(): void {
-        this.exportPromise = this.manager.rasterize({
-            includeDetails: false,
-            bounds: this.exportBounds,
-        })
-        this.exportPromise
-            .then(this.setExportResult)
-            .catch((err) =>
-                console.error("couldn't render the screenshot", err)
-            )
-    }
+    const onDownload = useCallback((): void => {
+        if (!exported) return
+        triggerDownloadFromBlob(`${manager.displaySlug}.png`, exported.blob)
+        manager.logImageDownloadEvent?.("chart_screenshot_download_png")
+    }, [exported, manager])
 
-    @action.bound private onDownload(): void {
-        if (!this.exportResult) return
-        triggerDownloadFromBlob(
-            `${this.manager.displaySlug}.png`,
-            this.exportResult.blob
-        )
-        this.manager.logImageDownloadEvent?.("chart_screenshot_download_png")
-    }
-
-    @action.bound private setCanCopyToClipboard(value: boolean): void {
-        this.canCopyToClipboard = value
-    }
-
-    @action.bound private setIsCopied(value: boolean): void {
-        this.isCopied = value
-    }
-
-    @action.bound private onThumbnailLoad(): void {
-        this.isThumbnailLoaded = true
-    }
-
-    @action.bound private onCopy(): void {
-        if (!this.exportPromise) return
+    const onCopy = useCallback((): void => {
+        const exportPromise = getPromise()
+        if (!exportPromise || isError || copyState === "copying") return
+        if (exportState.status === "loading") {
+            setCopyState("copying")
+        }
         // Safari requires clipboard.write to run synchronously within the
-        // click, so the ClipboardItem gets the promise instead of an awaited blob
+        // click, so the ClipboardItem gets the promise instead of an awaited
+        // blob. This also lets users click Copy before rasterization finishes.
         // https://stackoverflow.com/a/68241516/10670163
         navigator.clipboard
             .write([
                 new ClipboardItem({
-                    "image/png": this.exportPromise.then(({ blob }) => blob),
+                    "image/png": exportPromise.then(({ blob }) => blob),
                 }),
             ])
             .then(() => {
-                this.setIsCopied(true)
-                clearTimeout(this.copiedTimeout)
-                this.copiedTimeout = setTimeout(
-                    () => this.setIsCopied(false),
-                    COPIED_LABEL_DURATION_MS
-                )
-                this.manager.logImageDownloadEvent?.(
-                    "chart_screenshot_copy_png"
-                )
+                setCopyState("copied")
+                manager.logImageDownloadEvent?.("chart_screenshot_copy_png")
             })
-            .catch((err) =>
+            .catch((err) => {
                 console.error("couldn't copy screenshot to clipboard", err)
-            )
-    }
+                setCopyState("error")
+            })
+    }, [getPromise, isError, copyState, exportState.status, manager])
 
-    private exportOutsideClick(): void {
-        this.exportTimeout = setTimeout(() => this.export())
-    }
+    const copyIcon =
+        copyState === "copied"
+            ? faCheck
+            : copyState === "error"
+              ? faCircleExclamation
+              : faCopy
 
-    override componentDidMount(): void {
-        this.exportOutsideClick()
-        void canWriteToClipboard().then((value) =>
-            this.setCanCopyToClipboard(value)
-        )
-    }
-
-    override componentWillUnmount(): void {
-        clearTimeout(this.exportTimeout)
-        clearTimeout(this.copiedTimeout)
-    }
-
-    override render(): React.ReactElement {
-        const { exportResult, thumbnailSize } = this
-        return (
-            <div className="screenshot-menu__preview">
-                <div
-                    className={classNames("screenshot-menu__thumbnail", {
-                        "screenshot-menu__thumbnail--loaded":
-                            this.isThumbnailLoaded,
-                    })}
-                    style={thumbnailSize}
-                >
-                    {exportResult && (
-                        <img
-                            className="screenshot-menu__image"
-                            src={exportResult.url}
-                            alt="Screenshot of the chart"
-                            onLoad={this.onThumbnailLoad}
-                        />
-                    )}
-                </div>
-                <div className="screenshot-menu__buttons">
-                    {this.canCopyToClipboard && (
-                        <ActionButton
-                            className="screenshot-menu__button"
-                            label={
-                                this.isCopied
-                                    ? "Copied to clipboard"
-                                    : "Copy to clipboard"
-                            }
-                            icon={this.isCopied ? faCheck : faCopy}
-                            showLabel
-                            isActive={this.isCopied}
-                            isDisabled={!exportResult}
-                            onClick={this.onCopy}
-                        />
-                    )}
+    return (
+        <div className="screenshot-menu__preview">
+            <div
+                className={classNames("screenshot-menu__thumbnail", {
+                    "screenshot-menu__thumbnail--loaded":
+                        isReady && isThumbnailLoaded && !showLoadingIndicator,
+                    "screenshot-menu__thumbnail--error": isError,
+                })}
+                style={thumbnailSize}
+            >
+                {showLoadingIndicator && !isError && (
+                    <LoadingIndicator title="Rendering screenshot..." />
+                )}
+                {previewUrl && (
+                    <img
+                        className="screenshot-menu__image"
+                        src={previewUrl}
+                        alt="Screenshot of the chart"
+                        onLoad={(): void => setLoadedUrl(previewUrl)}
+                    />
+                )}
+                {isError && (
+                    <div className="screenshot-menu__error" role="alert">
+                        <p className="screenshot-menu__error-message">
+                            Couldn’t render screenshot
+                        </p>
+                        <button
+                            type="button"
+                            className="screenshot-menu__retry"
+                            onClick={onRetry}
+                        >
+                            Try again
+                        </button>
+                    </div>
+                )}
+            </div>
+            <div className="screenshot-menu__buttons">
+                {canCopyToClipboard && (
                     <ActionButton
                         className="screenshot-menu__button"
-                        label="Download image"
-                        icon={faDownload}
+                        label={COPY_BUTTON_LABELS[copyState]}
+                        icon={copyIcon}
                         showLabel
-                        isDisabled={!exportResult}
-                        onClick={this.onDownload}
+                        isActive={copyState === "copied"}
+                        isLoading={copyState === "copying"}
+                        isDisabled={isError}
+                        onClick={onCopy}
                     />
-                </div>
+                )}
+                <ActionButton
+                    className="screenshot-menu__button"
+                    label="Download image"
+                    icon={faDownload}
+                    showLabel
+                    isDisabled={!isReady}
+                    onClick={onDownload}
+                />
             </div>
-        )
-    }
+            <span className="sr-only" aria-live="polite">
+                {copyState === "copied"
+                    ? "Copied to clipboard"
+                    : copyState === "error"
+                      ? "Couldn't copy screenshot to clipboard"
+                      : ""}
+            </span>
+        </div>
+    )
 }
 
 @observer
@@ -228,13 +252,14 @@ export class ScreenshotMenu extends React.Component<ScreenshotMenuProps> {
         element: Element
     ): boolean => !this.props.triggerRef.current?.contains(element)
 
-    override render(): React.ReactElement {
-        const { manager, triggerRef, isOpen, onOpenChange } = this.props
+    override render(): React.ReactElement | null {
+        const { manager, triggerRef, isOpen, onOpenChange, initialExport } =
+            this.props
+        if (!isOpen) return null
         const base = manager.base.current ?? undefined
         return (
             <>
-                {isOpen &&
-                    base &&
+                {base &&
                     createPortal(
                         <div className="screenshot-menu-scrim" />,
                         base
@@ -259,6 +284,7 @@ export class ScreenshotMenu extends React.Component<ScreenshotMenuProps> {
                         <ScreenshotPreview
                             key={manager.isPortrait ? "square" : "landscape"}
                             manager={manager}
+                            initialExport={initialExport}
                         />
                     </Dialog>
                 </PortaledPopover>
@@ -275,23 +301,32 @@ export const shouldShareScreenshotUsingShareApi = (): boolean => {
     return shouldUseShareApi({ files: [probeFile] })
 }
 
+export type ShareScreenshotResult =
+    | { outcome: Exclude<ShareOutcome, "failed"> }
+    | { outcome: "failed"; exported?: GrapherExport }
+
 export const shareScreenshotUsingShareApi = async (
     manager: ScreenshotMenuManager
-): Promise<ShareOutcome> => {
+): Promise<ShareScreenshotResult> => {
+    let exported: GrapherExport
     try {
-        const { blob } = await manager.rasterize({
+        exported = await manager.rasterize({
             includeDetails: false,
             bounds: getScreenshotBounds(manager.isPortrait),
         })
-        const file = new File([blob], `${manager.displaySlug}.png`, {
-            type: "image/png",
-        })
-        const outcome = await shareUsingShareApi({ files: [file] })
-        if (outcome === "shared")
-            manager.logImageDownloadEvent?.("chart_screenshot_share_png")
-        return outcome
     } catch (err) {
         console.error("couldn't render the screenshot", err)
-        return "failed"
+        return { outcome: "failed" }
     }
+
+    const file = new File([exported.blob], `${manager.displaySlug}.png`, {
+        type: "image/png",
+    })
+    const outcome = await shareUsingShareApi({ files: [file] })
+    if (outcome === "shared") {
+        manager.logImageDownloadEvent?.("chart_screenshot_share_png")
+        return { outcome }
+    }
+    if (outcome === "dismissed") return { outcome }
+    return { outcome: "failed", exported }
 }

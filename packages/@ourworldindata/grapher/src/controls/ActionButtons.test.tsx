@@ -2,13 +2,18 @@
  * @vitest-environment happy-dom
  */
 
-import { expect, it, describe } from "vitest"
+import { afterEach, expect, it, describe, vi } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { observable } from "mobx"
 import { ActionButtons, ActionButtonsManager } from "./ActionButtons"
 import { ActionMenu } from "../core/GrapherConstants"
+import { GrapherExport } from "../captionedChart/rasterizeSvg.js"
 
-function renderActionButtons(): ActionButtonsManager {
+function renderActionButtons(overrides: Partial<ActionButtonsManager> = {}): {
+    manager: ActionButtonsManager
+    unmount: () => void
+    base: HTMLDivElement
+} {
     const base = document.createElement("div")
     document.body.appendChild(base)
     const fields: ActionButtonsManager = {
@@ -19,10 +24,11 @@ function renderActionButtons(): ActionButtonsManager {
         base: { current: base },
         hideExploreTheDataButton: true,
         activeActionMenu: undefined,
+        ...overrides,
     }
     const manager = observable(fields, { base: false, rasterize: false })
-    render(<ActionButtons manager={manager} />)
-    return manager
+    const { unmount } = render(<ActionButtons manager={manager} />)
+    return { manager, unmount, base }
 }
 
 function getActionButton(label: string): HTMLElement {
@@ -39,7 +45,7 @@ async function press(element: Element): Promise<void> {
 
 describe("ActionButtons menus", () => {
     it("closes the share menu when the screenshot menu opens", async () => {
-        const manager = renderActionButtons()
+        const { manager } = renderActionButtons()
 
         await press(getActionButton("Share"))
         expect(manager.activeActionMenu).toBe(ActionMenu.Share)
@@ -53,7 +59,7 @@ describe("ActionButtons menus", () => {
     })
 
     it("only closes the screenshot menu on a press of the share button", async () => {
-        const manager = renderActionButtons()
+        const { manager } = renderActionButtons()
 
         await press(getActionButton("Screenshot"))
         await press(getActionButton("Share"))
@@ -65,7 +71,7 @@ describe("ActionButtons menus", () => {
     })
 
     it("closes the screenshot menu when its button is pressed again", async () => {
-        const manager = renderActionButtons()
+        const { manager } = renderActionButtons()
 
         await press(getActionButton("Screenshot"))
         expect(screen.getByRole("dialog")).toBeInTheDocument()
@@ -74,5 +80,111 @@ describe("ActionButtons menus", () => {
         expect(manager.activeActionMenu).toBeUndefined()
         expect(getActionButton("Screenshot")).not.toHaveClass("active")
         expect(screen.queryByRole("dialog")).toBeNull()
+    })
+})
+
+describe("ActionButtons mobile screenshot share", () => {
+    const originalUserAgent = navigator.userAgent
+    const exported: GrapherExport = {
+        blob: new Blob(["png"], { type: "image/png" }),
+        svgBlob: new Blob(["svg"], { type: "image/svg+xml" }),
+    }
+
+    function stubMobileShareApi(
+        shareImpl: (data: ShareData) => Promise<void>
+    ): void {
+        Object.defineProperty(navigator, "userAgent", {
+            value: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
+            configurable: true,
+        })
+        Object.defineProperty(navigator, "canShare", {
+            value: () => true,
+            configurable: true,
+        })
+        Object.defineProperty(navigator, "share", {
+            value: vi.fn(shareImpl),
+            configurable: true,
+        })
+    }
+
+    afterEach(() => {
+        Object.defineProperty(navigator, "userAgent", {
+            value: originalUserAgent,
+            configurable: true,
+        })
+        Reflect.deleteProperty(navigator, "canShare")
+        Reflect.deleteProperty(navigator, "share")
+        vi.restoreAllMocks()
+    })
+
+    it("shows busy state while rasterizing and reuses the rendered image in the fallback menu if navigator.share fails", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => undefined)
+        vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mobile-preview")
+        const revokeSpy = vi
+            .spyOn(URL, "revokeObjectURL")
+            .mockImplementation(() => undefined)
+        stubMobileShareApi(() =>
+            Promise.reject(
+                new DOMException("User gesture expired", "NotAllowedError")
+            )
+        )
+
+        let resolveRasterize: (result: GrapherExport) => void = () => undefined
+        const rasterize = vi.fn<ActionButtonsManager["rasterize"]>(
+            () =>
+                new Promise((resolve) => {
+                    resolveRasterize = resolve
+                })
+        )
+        const { manager } = renderActionButtons({ rasterize })
+
+        await press(getActionButton("Screenshot"))
+
+        expect(getActionButton("Screenshot")).toBeDisabled()
+        expect(getActionButton("Screenshot")).toHaveAttribute(
+            "aria-busy",
+            "true"
+        )
+        expect(rasterize).toHaveBeenCalledOnce()
+
+        await act(async () => resolveRasterize(exported))
+
+        expect(manager.activeActionMenu).toBe(ActionMenu.Screenshot)
+        expect(getActionButton("Screenshot")).toBeEnabled()
+        expect(screen.getByRole("dialog")).toBeInTheDocument()
+        expect(screen.getByRole("img")).toHaveAttribute(
+            "src",
+            "blob:mobile-preview"
+        )
+        // Fallback menu reuses the already-rendered export without rasterizing again.
+        expect(rasterize).toHaveBeenCalledOnce()
+        expect(revokeSpy).not.toHaveBeenCalled()
+
+        await press(getActionButton("Screenshot"))
+        expect(manager.activeActionMenu).toBeUndefined()
+        expect(revokeSpy).toHaveBeenCalledWith("blob:mobile-preview")
+    })
+
+    it("does not open the fallback menu if unmounted while sharing", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => undefined)
+        stubMobileShareApi(() =>
+            Promise.reject(
+                new DOMException("User gesture expired", "NotAllowedError")
+            )
+        )
+
+        let resolveRasterize: (result: GrapherExport) => void = () => undefined
+        const { manager, unmount } = renderActionButtons({
+            rasterize: () =>
+                new Promise((resolve) => {
+                    resolveRasterize = resolve
+                }),
+        })
+
+        await press(getActionButton("Screenshot"))
+        unmount()
+        await act(async () => resolveRasterize(exported))
+
+        expect(manager.activeActionMenu).toBeUndefined()
     })
 })

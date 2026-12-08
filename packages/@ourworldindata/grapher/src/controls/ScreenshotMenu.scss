@@ -5,7 +5,9 @@
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
 
     .screenshot-menu__dialog {
-        outline: none;
+        &:focus:not(:focus-visible) {
+            outline: none;
+        }
     }
 
     .screenshot-menu__preview {
@@ -31,8 +33,45 @@
     .screenshot-menu__thumbnail--loaded {
         .screenshot-menu__image {
             opacity: 1;
-            animation: screenshot-menu-fade-in var(--duration-popover)
-                var(--ease-out);
+        }
+    }
+
+    .screenshot-menu__thumbnail--error {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: $gray-10;
+    }
+
+    .screenshot-menu__error {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 12px;
+        text-align: center;
+    }
+
+    .screenshot-menu__error-message {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.3;
+        color: #5b5b5b;
+    }
+
+    .screenshot-menu__retry {
+        padding: 4px 10px;
+        border: 0;
+        border-radius: 3px;
+        background: $gray-20;
+        color: $dark-text;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+
+        &:hover {
+            background: $blue-20;
+            color: $active-text;
         }
     }
 
