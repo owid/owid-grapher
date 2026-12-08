@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { drawPerspectives } from "./drawPerspectives.js"
+import { drawPerspectives, MAX_PERSPECTIVES_SHOWN } from "./drawPerspectives.js"
 import { type PerspectivePage } from "./perspectivePages.js"
 
 function makePage(count: number): PerspectivePage {
@@ -118,14 +118,18 @@ describe(drawPerspectives, () => {
         }
     })
 
-    it("draws up to ten, and mixes the title styles in each batch of five", () => {
-        const page = makePage(12)
+    it("draws up to the limit, and mixes the title styles in each batch of five", () => {
+        const page = makePage(MAX_PERSPECTIVES_SHOWN + 3)
         for (const seed of seeds) {
             const draw = drawPerspectives({ page, seed, pinLead: false })
-            expect(draw).toHaveLength(10)
-            for (const batch of [draw.slice(0, 5), draw.slice(5)])
+            expect(draw).toHaveLength(MAX_PERSPECTIVES_SHOWN)
+            for (let start = 0; start < draw.length; start += 5)
                 expect(
-                    new Set(batch.map((shown) => shown.titleStyle)).size
+                    new Set(
+                        draw
+                            .slice(start, start + 5)
+                            .map((shown) => shown.titleStyle)
+                    ).size
                 ).toBe(2)
         }
     })

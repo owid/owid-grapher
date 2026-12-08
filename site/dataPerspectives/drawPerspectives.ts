@@ -12,8 +12,12 @@ export interface ShownPerspective {
 /** The panel opens with this many entries; "Show more" reveals as many again. */
 export const PERSPECTIVES_PER_BATCH = 5
 
-/** A page may have more perspectives than this; each visitor sees a draw. */
-export const MAX_PERSPECTIVES_SHOWN = 10
+/**
+ * A page may have more perspectives than this; each visitor then sees a
+ * draw. While the perspectives are being written and reviewed, the limit is
+ * high enough that "Show more" reaches every perspective of every page.
+ */
+export const MAX_PERSPECTIVES_SHOWN = 20
 
 const SEED_STORAGE_KEY = "owid-data-perspectives-seed"
 

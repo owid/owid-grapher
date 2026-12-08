@@ -33,7 +33,7 @@ The panel's entries render in the browser only, because they depend on the visit
 - **Going back:** once a visitor has chosen a perspective, "Back to previous view" in the footer (or pressing the chosen entry again) returns to the view they had before: their own view if they had set one up, otherwise the chart's default. A chart that opens on the lead perspective has no previous view, so there the button only appears after a choice.
 - **Order:** shuffled once per visitor and kept on refresh, so a perspective's pull can be told apart from its position. In the lead arms the lead comes first.
 - **Titles:** each perspective has a question title and a claim title. A visitor sees one of them per perspective, and every batch of five mixes the two styles.
-- **More perspectives:** the panel opens with five entries. "Show more views" reveals the next five. A page may have more than ten; each visitor then sees a stable draw of ten.
+- **More perspectives:** the panel opens with five entries. "Show more views" reveals the next five, until the page runs out. Each visitor sees at most twenty (`MAX_PERSPECTIVES_SHOWN`); the limit is set high while the perspectives are being written, so that every one can be seen and reviewed. Lower it before launch if a page should only show a draw.
 - **Related charts:** a link in the footer jumps to the page's related charts, for visitors who find nothing in the list.
 - **Next step:** after a visitor chooses a perspective, a link to that perspective's article ("Go deeper") appears below it, indented under the entry.
 - **Collapsing:** a button in the heading collapses the panel to a rail the height of the chart; pressing the rail brings it back. It is not remembered across page views.
@@ -48,7 +48,7 @@ The draw is seeded by a random number kept in the browser's `localStorage` (`dra
 1. Edit `DATA_PERSPECTIVES_BETA_SLUGS` in `packages/@ourworldindata/utils/src/experiments/constants.ts`.
 2. Edit the page's entry in `perspectivePagesData.ts`.
 
-All twelve pages have drafted perspectives: ten each, except the natural disasters page, whose chart only supports seven worth showing. They were drafted with an LLM against each chart's data, then re-checked by an independent review that recomputed every claim, and every view was clicked through on the page. No author has signed them off yet: each page keeps `isPlaceholder: true` until one has.
+All twelve pages have drafted perspectives: ten on most, seven on the natural disasters page (all its chart supports), and more on the fertility rate and life expectancy pages, which also carry perspectives written up from a list of staff ideas. They were drafted with an LLM against each chart's data, then re-checked by an independent review that recomputed every claim, and every view was clicked through on the page. No author has signed them off yet: each page keeps `isPlaceholder: true` until one has.
 
 Writing a perspective:
 

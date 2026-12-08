@@ -115,6 +115,11 @@ const ARTICLES = {
             title: "Life expectancy in Africa is lower than on other continents",
             authors: ["Simon van Teutem"],
         },
+    "data-insights/life-expectancy-is-returning-to-pre-pandemic-levels": {
+        slug: "data-insights/life-expectancy-is-returning-to-pre-pandemic-levels",
+        title: "Life expectancy is returning to pre-pandemic levels",
+        authors: ["Hannah Ritchie", "Lucas Rodés-Guirao"],
+    },
     "data-insights/most-of-the-increase-in-natural-disasters-in-the-late-20th-century-is-due-to-improved-reporting":
         {
             slug: "data-insights/most-of-the-increase-in-natural-disasters-in-the-late-20th-century-is-due-to-improved-reporting",
@@ -798,6 +803,58 @@ export const perspectivePages: PerspectivePage[] = [
                 },
                 article: ARTICLES["us-life-expectancy-low"],
             },
+            {
+                id: "covid",
+                questionTitle:
+                    "How far did the COVID-19 pandemic set back global life expectancy?",
+                claimTitle:
+                    "In 2021, global life expectancy fell back to its 2012 level",
+                config: {
+                    tab: "line",
+                    time: "2000..latest",
+                    country: "~OWID_WRL",
+                },
+                article:
+                    ARTICLES[
+                        "data-insights/life-expectancy-is-returning-to-pre-pandemic-levels"
+                    ],
+            },
+            {
+                id: "fastest",
+                questionTitle:
+                    "Where has life expectancy risen fastest since 2000?",
+                claimTitle:
+                    "Since 2000, life expectancy has risen by about 20 years in Malawi and Rwanda",
+                config: {
+                    tab: "line",
+                    time: "2000..latest",
+                    country: "MWI~RWA~ZMB~UGA~AGO~OWID_WRL",
+                },
+            },
+            {
+                id: "collapses",
+                questionTitle:
+                    "Which catastrophes cut life expectancy the most?",
+                claimTitle:
+                    "Life expectancy fell below 15 during Rwanda's genocide and Cambodia's Khmer Rouge",
+                config: {
+                    tab: "line",
+                    time: "1930..latest",
+                    country: "UKR~CHN~KHM~RWA~HTI",
+                },
+            },
+            {
+                id: "africa-eur",
+                questionTitle:
+                    "How far behind Europe is life expectancy in Africa?",
+                claimTitle:
+                    "Life expectancy in Africa today is where Europe's was in the early 1950s",
+                config: {
+                    tab: "line",
+                    time: "1950..latest",
+                    country: "OWID_AFR~OWID_EUR",
+                },
+            },
         ],
     },
     {
@@ -811,7 +868,7 @@ export const perspectivePages: PerspectivePage[] = [
                 questionTitle:
                     "Where in the world are fertility rates highest and lowest?",
                 claimTitle:
-                    "Fertility rates are highest in Africa and below two in much of the world",
+                    "Almost every country with a fertility rate above four is in Africa",
                 config: { tab: "map" },
                 article:
                     ARTICLES[
@@ -821,13 +878,13 @@ export const perspectivePages: PerspectivePage[] = [
             {
                 id: "largest",
                 questionTitle:
-                    "How do fertility rates compare in the world's most populous countries?",
+                    "Which of the world's most populous countries still have high fertility?",
                 claimTitle:
-                    "Among the most populous countries, fertility rates range from 1 to 4.5",
+                    "Of the ten most populous countries, only Pakistan and Nigeria are well above two",
                 config: {
                     tab: "discrete-bar",
                     time: "latest",
-                    country: "CHN~IND~USA~IDN~PAK~NGA~BRA~BGD",
+                    country: "IND~CHN~USA~IDN~PAK~NGA~BRA~BGD~RUS~MEX",
                 },
             },
             {
@@ -912,6 +969,101 @@ export const perspectivePages: PerspectivePage[] = [
                     ARTICLES[
                         "data-insights/the-baby-boom-saw-a-sharp-rise-in-the-fertility-rate-in-the-united-states"
                     ],
+            },
+            {
+                id: "continents",
+                questionTitle:
+                    "Is fertility below the replacement level on every continent?",
+                claimTitle:
+                    "Every continent except Africa is at or below the replacement level of about 2.1",
+                config: {
+                    tab: "discrete-bar",
+                    time: "latest",
+                    country:
+                        "OWID_AFR~OWID_ASI~OWID_EUR~OWID_NAM~OWID_SAM~OWID_OCE~OWID_WRL",
+                },
+                article:
+                    ARTICLES[
+                        "data-insights/which-countries-have-fertility-rates-above-or-below-the-replacement-level"
+                    ],
+            },
+            {
+                id: "india-us",
+                questionTitle:
+                    "How does India's fertility rate compare with the United States'?",
+                claimTitle:
+                    "India's fertility rate has fallen to 2.0, where the United States was in 2009",
+                config: {
+                    tab: "line",
+                    time: "1950..latest",
+                    country: "IND~USA",
+                },
+            },
+            {
+                id: "largest-5",
+                questionTitle:
+                    "How has fertility changed in the world's five most populous countries?",
+                claimTitle:
+                    "Fertility is about two or below in four of the five most populous countries",
+                config: {
+                    tab: "line",
+                    time: "1950..latest",
+                    country: "IND~CHN~USA~IDN~PAK",
+                },
+                article: ARTICLES["global-decline-fertility-rate"],
+            },
+            {
+                id: "fast-2000",
+                questionTitle: "Where has fertility fallen fastest since 2000?",
+                claimTitle:
+                    "In East Timor, fertility has fallen by more than three births since 2000",
+                config: {
+                    tab: "line",
+                    time: "2000..latest",
+                    country: "TLS~SSD~AFG~ETH~SLE",
+                },
+                article: ARTICLES["global-decline-fertility-rate"],
+            },
+            {
+                id: "no-decline",
+                questionTitle:
+                    "Has fertility fallen in every country since 1950?",
+                claimTitle:
+                    "Fertility is lower than in 1950 everywhere except three central African countries",
+                config: {
+                    tab: "line",
+                    time: "1950..latest",
+                    country: "TCD~COD~CAF~OWID_WRL",
+                },
+            },
+            {
+                id: "below-one",
+                questionTitle:
+                    "Where is the fertility rate below one child per woman?",
+                claimTitle:
+                    "South Korea, Hong Kong and Macao have fertility rates below 0.75",
+                config: {
+                    tab: "discrete-bar",
+                    time: "latest",
+                    country: "MAC~HKG~KOR~TWN~SGP~PRI~UKR~CHN~JPN~OWID_WRL",
+                },
+                article:
+                    ARTICLES[
+                        "south-koreas-population-is-set-to-shrink-what-would-it-take-to-stop-the-decline"
+                    ],
+            },
+            {
+                id: "europe",
+                questionTitle:
+                    "When did Europe's fertility rate fall below the replacement level?",
+                claimTitle:
+                    "Europe's fertility rate fell below 2.1 in 1975 and has stayed below ever since",
+                config: {
+                    tab: "line",
+                    time: "1950..latest",
+                    country: "OWID_EUR~OWID_WRL",
+                },
+                article: ARTICLES["global-decline-fertility-rate"],
             },
         ],
     },
