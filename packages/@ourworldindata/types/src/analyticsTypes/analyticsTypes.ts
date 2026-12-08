@@ -559,6 +559,7 @@ export interface GrapherViewParams {
  * @change 2026-05 Clicks on tracked elements also send `viewConfigId`. Before, only image downloads did
  * @change 2026-12 `narrativeChartName` and `grapherPathNext` reach GA4. Before, GTM didn't forward them, so they were sent but not collected
  * @change 2026-12 Chart settings shown in the controls row above the chart send `<setting>_controls_row`, such as `chart_toggle_scale_controls_row`
+ * @change 2026-12 New screenshot button: `chart_click_screenshot` opens its menu, which sends `chart_screenshot_download_png`, `chart_screenshot_copy_png` and `chart_screenshot_share_png` from code. Copying the image moved there from the share menu, so `chart_share_copy_png` is no longer sent
  */
 export interface GrapherClickParams {
     /** The clicked element's track note, or an image download */
@@ -887,12 +888,12 @@ export type TrackNote =
     | "chart_click_download"
     | "chart_click_share"
     | "chart_click_fullscreen"
+    | "chart_click_screenshot"
     | "chart_click_donate"
     | "chart_click_exploredata"
     // Chart: share menu
     | "chart_share_embed"
     | "chart_share_navigator"
-    | "chart_share_copy_png"
     | "chart_share_copylink"
     // Chart: download modal
     | "chart_download_modal_tab_visualization"
