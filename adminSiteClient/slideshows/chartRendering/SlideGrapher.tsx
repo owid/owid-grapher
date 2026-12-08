@@ -83,12 +83,12 @@ export function SlideGrapher(props: SlideGrapherProps): React.ReactElement {
         () => ({
             bakedGrapherURL: BAKED_GRAPHER_URL,
             adminBaseUrl: ADMIN_BASE_URL,
+            chartPageUrl: `${BAKED_GRAPHER_URL}/${slug}`,
             ...getSlideshowGrapherConfig({
                 interactiveCharts: props.interactiveCharts ?? false,
             }),
-            isPublished: true,
         }),
-        [props.interactiveCharts]
+        [slug, props.interactiveCharts]
     )
 
     // Effect events so the reaction-setup effect can stay mount-only.
@@ -155,6 +155,7 @@ export function SlideGrapher(props: SlideGrapherProps): React.ReactElement {
                     archiveContext={undefined}
                     queryStr={initialQueryString}
                     externalBounds={bounds}
+                    chartPageBaseUrl={BAKED_GRAPHER_URL}
                 />
             </GuidedChartContext.Provider>
         </div>
