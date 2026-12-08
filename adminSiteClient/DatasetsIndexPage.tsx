@@ -115,7 +115,7 @@ function DatasetCell({
           : undefined
     const { catalogPath } = dataset
     return (
-        <div className="chart-list__chart">
+        <>
             <div
                 className="chart-list__title dataset-list__title dataset-list__line"
                 title={dataset.name}
@@ -155,7 +155,7 @@ function DatasetCell({
                     </Tooltip>
                 )}
             </div>
-        </div>
+        </>
     )
 }
 
