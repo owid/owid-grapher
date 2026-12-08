@@ -1,5 +1,5 @@
 import {
-    TagGraphRoot,
+    PublicTagGraphArea,
     FilterType,
     TemplateConfig,
     SearchResultType,
@@ -45,7 +45,7 @@ export const Search = ({
     topicTagGraph,
     liteSearchClient,
 }: {
-    topicTagGraph: TagGraphRoot
+    topicTagGraph: PublicTagGraphArea[]
     liteSearchClient: LiteClient
 }) => {
     // Extract topic and area data from the graph

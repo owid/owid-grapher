@@ -49,10 +49,8 @@ import {
     KnexReadWriteTransaction,
     getImageMetadataByFilenames,
     getPublishedGdocsWithTags,
-    getTagHierarchiesByChildName,
-    getBestBreadcrumbs,
-    getTopicAreaNameForTagNames,
 } from "../../db.js"
+import { getBestBreadcrumbs, loadTagGraph } from "../TagGraph.js"
 import { GdocAbout } from "./GdocAbout.js"
 import { GdocAuthor } from "./GdocAuthor.js"
 import {
@@ -247,11 +245,10 @@ async function loadTagsAndTagDerivedFields(
     gdoc.tags = tags
     if (!tags.length) return
 
-    const tagHierarchiesByChildName = await getTagHierarchiesByChildName(knex)
-    gdoc.breadcrumbs = getBestBreadcrumbs(tags, tagHierarchiesByChildName)
-    gdoc.topicArea = getTopicAreaNameForTagNames(
-        tags.map((tag) => tag.name),
-        tagHierarchiesByChildName
+    const tagGraph = await loadTagGraph(knex)
+    gdoc.breadcrumbs = getBestBreadcrumbs(tags, tagGraph)
+    gdoc.topicArea = tagGraph.getTopicAreaNameForTagNames(
+        tags.map((tag) => tag.name)
     )
 }
 

@@ -18,7 +18,7 @@ import {
 import { DbPlainTag, MinimalTag } from "../dbTypes/Tags.js"
 import { DbEnrichedLatestWork } from "../domainTypes/Author.js"
 import { QueryParams } from "../domainTypes/Various.js"
-import { TagGraphRoot } from "../domainTypes/ContentGraph.js"
+import { PublicTagGraphArea } from "../domainTypes/TagGraph.js"
 import { DbRawImage } from "../dbTypes/Images.js"
 import { DbPlainNarrativeChart } from "../dbTypes/NarrativeCharts.js"
 import { ArchivedPageVersion } from "../domainTypes/Archive.js"
@@ -376,7 +376,7 @@ export interface OwidGdocHomepageMetadata {
     topicCount?: number
     explorerCount?: number
     articleCount?: number
-    tagGraph?: TagGraphRoot
+    tagGraph?: PublicTagGraphArea[]
     announcements?: OwidGdocMinimalAnnouncementInterface[]
 }
 

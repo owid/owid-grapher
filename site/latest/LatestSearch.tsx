@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import cx from "clsx"
-import { useSearchParams } from "react-router-dom-v5-compat"
+import { useSearchParams } from "../useSearchParams.js"
 import {
     LATEST_TYPE_VALUES,
     LatestState,
     LatestType,
     PageChronologicalRecord,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import { LiteClient } from "algoliasearch/lite"
 import { useTagGraphTopics } from "../search/searchHooks.js"
@@ -69,7 +69,7 @@ export const LatestSearch = ({
     topicTagGraph,
     liteSearchClient,
 }: {
-    topicTagGraph: TagGraphRoot
+    topicTagGraph: PublicTagGraphArea[]
     liteSearchClient: LiteClient
 }) => {
     const [searchParams, setSearchParams] = useSearchParams()
@@ -81,7 +81,11 @@ export const LatestSearch = ({
     )
 
     const state = useMemo(
-        () => searchParamsToState(searchParams, allAreas),
+        () =>
+            searchParamsToState(
+                searchParams ?? new URLSearchParams(),
+                allAreas
+            ),
         [searchParams, allAreas]
     )
     const { topics, latestType } = state
@@ -110,7 +114,7 @@ export const LatestSearch = ({
     // /data-insights links), invalid topic names, and invalid `type` values.
     // Mirrors /search behavior in site/search/searchState.ts.
     useEffect(() => {
-        if (urlNeedsSanitization(searchParams, state)) {
+        if (searchParams && urlNeedsSanitization(searchParams, state)) {
             setSearchParams(stateToSearchParams(state), { replace: true })
         }
     }, [searchParams, state, setSearchParams])

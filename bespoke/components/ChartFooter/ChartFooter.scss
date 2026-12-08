@@ -8,13 +8,15 @@
         font-weight: 600;
     }
 
-    .chart-footer__row {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
-        flex-wrap: wrap;
-        column-gap: 16px;
-        row-gap: 4px;
+    .chart-footer__source,
+    .chart-footer__note {
+        position: relative;
+    }
+
+    .chart-footer__cc-space {
+        display: inline-block;
+        margin-left: 16px;
+        visibility: hidden;
     }
 
     .chart-footer__note {
@@ -22,8 +24,8 @@
         margin-top: 4px;
     }
 
-    .chart-footer__source a,
-    .chart-footer__note a {
+    .chart-footer__source a:not(.chart-footer__cc),
+    .chart-footer__note a:not(.chart-footer__cc) {
         overflow-wrap: anywhere;
         color: inherit;
         text-decoration: underline;
@@ -48,15 +50,17 @@
     }
 
     .chart-footer__cc {
-        flex-shrink: 0;
+        position: absolute;
+        right: 0;
+        bottom: 0;
         background: none;
         border: none;
         cursor: pointer;
         text-decoration: none;
         color: inherit;
-    }
 
-    .chart-footer__note-row .chart-footer__cc {
-        font-size: 0.75rem;
+        &:hover {
+            text-decoration: underline;
+        }
     }
 }
