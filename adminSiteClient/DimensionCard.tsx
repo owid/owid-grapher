@@ -3,7 +3,11 @@ import { Component, Fragment } from "react"
 import { observable, computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import { ChartDimension } from "@ourworldindata/grapher"
-import { OwidColumnDef, OwidVariableRoundingMode } from "@ourworldindata/types"
+import {
+    DimensionProperty,
+    OwidColumnDef,
+    OwidVariableRoundingMode,
+} from "@ourworldindata/types"
 import {
     Toggle,
     BindAutoString,
@@ -47,6 +51,16 @@ export class DimensionCard extends Component<DimensionCardProps> {
 
     @computed get table(): OwidTable {
         return this.props.editor.grapherState.table
+    }
+
+    @computed private get usesYDimensionSettings(): boolean {
+        const { dimension, editor } = this.props
+        if (dimension.property !== DimensionProperty.map) return false
+        return editor.grapherState.dimensions.some(
+            (other) =>
+                other.property === DimensionProperty.y &&
+                other.columnSlug === dimension.columnSlug
+        )
     }
 
     @action.bound onToggleExpand() {
@@ -178,7 +192,14 @@ export class DimensionCard extends Component<DimensionCardProps> {
                         )}
                     </div>
                 </header>
-                {this.isExpanded && (
+                {this.isExpanded && this.usesYDimensionSettings && (
+                    <p className="DimensionCard__shared-settings-note">
+                        This indicator is also plotted as a Y indicator, and the
+                        chart and the map share one set of settings for it. Edit
+                        them on the Y indicator above.
+                    </p>
+                )}
+                {this.isExpanded && !this.usesYDimensionSettings && (
                     <div>
                         <CatalogPathField catalogPath={columnDef.catalogPath} />
                         <BindAutoString
