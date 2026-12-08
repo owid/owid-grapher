@@ -678,7 +678,9 @@ const getGdocLinkTargetVersions = async (
         // changing counts as a change of the link.
         grapher: await queryVersions(`-- sql
             SELECT target, version FROM (
-                SELECT csr.slug AS target, cc.configMd5 AS version
+                SELECT
+                    csr.slug AS target,
+                    JSON_ARRAY(c.published, cc.configMd5) AS version
                 FROM chart_slug_redirects csr
                 JOIN charts c ON c.id = csr.chart_id
                 JOIN chart_configs cc ON cc.id = c.configId
@@ -693,7 +695,9 @@ const getGdocLinkTargetVersions = async (
                 JOIN multi_dim_data_pages mddp ON mddp.id = mdr.multiDimId
                 WHERE mdr.source LIKE '/grapher/%'
                 UNION ALL
-                SELECT cc.slug AS target, cc.configMd5 AS version
+                SELECT
+                    cc.slug AS target,
+                    JSON_ARRAY(c.published, cc.configMd5) AS version
                 FROM charts c
                 JOIN chart_configs cc ON cc.id = c.configId
                 UNION ALL
