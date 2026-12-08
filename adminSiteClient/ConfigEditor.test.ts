@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { runInAction } from "mobx"
+import { observable, runInAction } from "mobx"
 import { DimensionProperty, GrapherInterface } from "@ourworldindata/types"
 import { OwidTable } from "@ourworldindata/core-table"
 import { latestGrapherConfigSchema } from "@ourworldindata/grapher"
@@ -376,27 +376,63 @@ describe("ConfigEditor reloadGrapherData", () => {
     })
 })
 
-describe("publication state", () => {
-    it.each([true, false])(
-        "gives the live grapher the host's isPublished: %s",
-        (isPublished) => {
-            const patchConfig: GrapherInterface = {
-                $schema: latestGrapherConfigSchema,
-                title: "Original title",
-            }
-            const editor = makeEditor({ patchConfig, isPublished })
-            editor.markAsSaved(patchConfig)
-
-            expect(editor.grapherState.isPublished).toBe(isPublished)
-            expect(editor.patchConfig).not.toHaveProperty("isPublished")
-            expect(editor.isModified).toBe(false)
+describe("chart page URL", () => {
+    it("gives the preview the host's page URL without editing the config", () => {
+        const patchConfig: GrapherInterface = {
+            $schema: latestGrapherConfigSchema,
+            title: "Original title",
+            slug: "original",
         }
-    )
+        const editor = makeEditor({ patchConfig, chartPageBaseUrl: "/grapher" })
+        editor.markAsSaved(patchConfig)
 
-    it("leaves the live grapher's isPublished unset when the host gives none", () => {
+        expect(editor.grapherState.baseUrl).toBe("/grapher/original")
+        expect(editor.patchConfig).not.toHaveProperty("chartPageUrl")
+        expect(editor.isModified).toBe(false)
+    })
+
+    it("follows slug edits", () => {
         const editor = makeEditor({
-            patchConfig: { title: "Original title" },
+            patchConfig: { title: "Original title", slug: "original" },
+            chartPageBaseUrl: "/grapher",
         })
-        expect(editor.grapherState.isPublished).toBeUndefined()
+
+        runInAction(() => (editor.grapherState.slug = "renamed"))
+        expect(editor.grapherState.baseUrl).toBe("/grapher/renamed")
+
+        runInAction(() => (editor.grapherState.slug = undefined))
+        expect(editor.grapherState.baseUrl).toBe("/grapher/original-title")
+    })
+
+    it("keeps the page URL when the live config is replaced", () => {
+        const editor = makeEditor({
+            patchConfig: { title: "Original title", slug: "original" },
+            chartPageBaseUrl: "/grapher",
+        })
+
+        editor.updateLiveGrapher({ title: "Edited title", slug: "original" })
+        expect(editor.grapherState.baseUrl).toBe("/grapher/original")
+    })
+
+    it("gains and loses the page URL as the host publishes and unpublishes", () => {
+        const host = observable({ isPublished: false })
+        const editor = new ConfigEditor({
+            manager: {
+                patchConfig: { title: "Original title", slug: "original" },
+                onSave: () => undefined,
+                store: { loadTable: async () => undefined },
+                get chartPageBaseUrl() {
+                    return host.isPublished ? "/grapher" : undefined
+                },
+            },
+        })
+        editor.updateLiveGrapher(editor.originalGrapherConfig)
+        expect(editor.grapherState.baseUrl).toBeUndefined()
+
+        runInAction(() => (host.isPublished = true))
+        expect(editor.grapherState.baseUrl).toBe("/grapher/original")
+
+        runInAction(() => (host.isPublished = false))
+        expect(editor.grapherState.baseUrl).toBeUndefined()
     })
 })
