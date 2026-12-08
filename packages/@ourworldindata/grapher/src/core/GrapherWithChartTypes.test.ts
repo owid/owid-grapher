@@ -12,12 +12,12 @@ import {
     legacyMapGrapherData,
 } from "../mapCharts/MapChart.sample"
 import { GRAPHER_CHART_TYPES } from "@ourworldindata/types"
-import { legacyToOwidTableAndDimensions } from "./LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators.js"
 import { MapChartState } from "../mapCharts/MapChartState"
 
 describe("grapher and map charts", () => {
     describe("map time tolerance plus query string works with a map chart", () => {
-        const inputTable = legacyToOwidTableAndDimensions(
+        const inputTable = buildOwidTableFromIndicators(
             legacyMapGrapherData,
             legacyMapGrapher.dimensions!,
             legacyMapGrapher.selectedEntityColors
@@ -41,7 +41,7 @@ describe("grapher and map charts", () => {
 
     it("can change time and see more points", () => {
         const manager = new GrapherState(legacyMapGrapher)
-        manager.inputTable = legacyToOwidTableAndDimensions(
+        manager.inputTable = buildOwidTableFromIndicators(
             legacyMapGrapherData,
             legacyMapGrapher.dimensions!,
             legacyMapGrapher.selectedEntityColors

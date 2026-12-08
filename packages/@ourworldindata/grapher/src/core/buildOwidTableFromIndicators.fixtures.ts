@@ -1,5 +1,5 @@
-// Synthetic inputs for legacyToOwidTableAndDimensions, sized like real charts.
-// Used by LegacyToOwidTable.bench.ts and LegacyToOwidTable.fixtures.test.ts.
+// Synthetic inputs for buildOwidTableFromIndicators, sized like real charts.
+// Used by buildOwidTableFromIndicators.bench.ts and buildOwidTableFromIndicators.fixtures.test.ts.
 // The data is generated from a seeded PRNG, so every run sees the same input
 
 import {

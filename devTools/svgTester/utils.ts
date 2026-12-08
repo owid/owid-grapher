@@ -35,7 +35,7 @@ import * as d3 from "d3-dsv"
 import {
     Grapher,
     GrapherProgrammaticInterface,
-    legacyToOwidTableAndDimensions,
+    buildOwidTableFromIndicators,
     migrateGrapherConfigToLatestVersion,
     GrapherState,
     GRAPHER_THUMBNAIL_WIDTH,
@@ -693,7 +693,7 @@ export async function renderSvg({
         queryStrWithoutFocus.toString()
     )
 
-    grapher.grapherState.inputTable = legacyToOwidTableAndDimensions(
+    grapher.grapherState.inputTable = buildOwidTableFromIndicators(
         configAndData.variableData,
         grapher.grapherState.dimensionConfigs,
         grapher.grapherState.selectedEntityColors

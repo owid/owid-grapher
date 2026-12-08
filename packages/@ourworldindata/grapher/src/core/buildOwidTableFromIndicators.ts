@@ -78,7 +78,7 @@ interface IndicatorBuckets {
 // Entry point
 // ---------------------------------------------------------------------------
 
-export const legacyToOwidTableAndDimensions = (
+export const buildOwidTableFromIndicators = (
     json: MultipleOwidVariableDataDimensionsMap,
     dimensions: OwidChartDimensionInterface[],
     selectedEntityColors: SelectedEntityColors | undefined
