@@ -358,10 +358,7 @@ export async function initGrapher(
         baseFontSize: layout.fontSize,
         variant: imageRequest.variant,
         labelMode: imageRequest.labelMode,
-        manager: {
-            // Set the baseUrl to ensure mdims have correct canonical URL in the metadata json
-            baseUrl: `${grapherBaseUrl}/${identifier.id}`,
-        },
+        chartPageUrl: `${grapherBaseUrl}/${identifier.id}`,
         additionalDataLoaderFn,
     })
     runInAction(() => {
