@@ -9,6 +9,7 @@ import { GrapherState } from "@ourworldindata/grapher"
 import { ColumnTypeNames, type OwidColumnDef } from "@ourworldindata/types"
 import { getRandomNumberGenerator } from "@ourworldindata/utils"
 import { constructReadme } from "./readmeTools.js"
+import type { DownloadRequest } from "./downloadTableRequest.js"
 
 describe(constructReadme, () => {
     it("strips detail-on-demand links but keeps their visible label", () => {
@@ -29,11 +30,9 @@ describe(constructReadme, () => {
         const grapherState = new GrapherState({ table, ySlugs: "population" })
         const columns = grapherState.tableForDownload.getColumns(["population"])
 
-        const readme = constructReadme(
-            grapherState,
-            columns,
-            new URLSearchParams("")
-        )
+        const readme = constructReadme(grapherState, columns, {
+            rows: { type: "full" },
+        })
 
         expect(readme).not.toContain("#dod:")
         expect(readme).toContain("Measured in terawatt-hours.")
@@ -58,11 +57,9 @@ describe(constructReadme, () => {
         const grapherState = new GrapherState({ table, ySlugs: "population" })
         const columns = grapherState.tableForDownload.getColumns(["population"])
 
-        const readme = constructReadme(
-            grapherState,
-            columns,
-            new URLSearchParams("")
-        )
+        const readme = constructReadme(grapherState, columns, {
+            rows: { type: "full" },
+        })
 
         const attribution = "WHO; IHME (2020) – processed by Our World in Data"
         expect(readme).toContain(attribution)
@@ -185,7 +182,7 @@ describe(constructReadme, () => {
 function readmeArgs(
     def: Partial<OwidColumnDef>,
     count = 1
-): [GrapherState, CoreColumn[], URLSearchParams] {
+): [GrapherState, CoreColumn[], DownloadRequest] {
     const slugs = _.range(count).map((i) =>
         i === 0 ? "population" : `population${i}`
     )
@@ -203,6 +200,6 @@ function readmeArgs(
     return [
         grapherState,
         grapherState.tableForDownload.getColumns(slugs),
-        new URLSearchParams(""),
+        { rows: { type: "full" } },
     ]
 }

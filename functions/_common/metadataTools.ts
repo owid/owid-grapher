@@ -18,7 +18,7 @@ import {
     getIndicatorCitations,
     stripDetailOnDemandLinks,
 } from "@ourworldindata/utils"
-import { getGrapherFilters } from "./urlTools.js"
+import type { DownloadRequest } from "./downloadTableRequest.js"
 
 type MetadataColumn = {
     titleShort: string
@@ -67,7 +67,7 @@ export const getColumnsForMetadata = (grapherState: GrapherState) => {
 export function assembleMetadata(
     grapherState: GrapherState,
     searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
+    request: DownloadRequest
 ) {
     const useShortNames = searchParams.get("useColumnShortNames") === "true"
 
@@ -160,12 +160,7 @@ export function assembleMetadata(
         columns: Object.fromEntries(columns),
         // date downloaded should be YYYY-MM-DD
         dateDownloaded: dateDownloaded.toISOString().split("T")[0],
-        // NOTE: this is filtered by whitelisted grapher query params - if you want other params to be
-        //       inlucded here (e.g. MDIM selection), add them to the whitelist inside getGrapherFilters
-        activeFilters: getGrapherFilters(
-            searchParams,
-            multiDimAvailableDimensions
-        ),
+        activeFilters: request.activeFilters,
     }
 
     return _.cloneDeepWith(fullMetadata, (value) =>

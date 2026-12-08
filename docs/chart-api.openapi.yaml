@@ -176,14 +176,13 @@ paths:
           description: |
             Type of CSV to return:
 
-            - `full` (default): Get the full data, i.e. all time points and all entities
-            - `filtered`: Get only the data needed to display the visible chart. Different chart types return different subsets of the full data. For a map this will download data for only a single year but all countries, for a line chart it will be the selected time range and visible entities and so on for other chart types.
+            - `full`: Get the full data, i.e. all time points and all entities. Any `country` and `time` params are ignored.
+            - `filtered`: Get only the data needed to display the visible chart. Different chart types return different subsets of the full data. For a map this will download data for only a single year but all countries, for a line chart it will be the selected time range and visible entities and so on for other chart types. All other chart query params in the URL (`tab`, `stackMode`, …) change what is downloaded. E.g., `?csvType=filtered&tab=map&time=2000`
 
-            Note: If you use `filtered`, the other query parameters in the URL will change what is downloaded. E.g., `?csvType=filtered&time=1980..2000&country=~ITA`
+            Without `csvType`, you get the full data restricted by the `country` and `time` params, if given. A dimension you don't restrict stays complete: `?country=~ITA` gives every year for Italy, `?time=1980..2000` every entity for those years, and `?country=~ITA&time=1980..2000` both restrictions at once. Other chart query params have no effect on the rows. Without `country` or `time`, this is the same as `full`. `time=latest` and `time=earliest` apply per entity: `?country=~BLR~GRC&time=latest` gives each country its most recent year with a value for the chart's indicator, even if those years differ, and an open range such as `time=2000..latest` runs to each entity's latest time. A single year snaps to the closest time any requested entity has data for; ranges are exact. A `country` the chart has no data for is answered with a 400 error naming it, also when other requested countries match, and so is an invalid `time`. A value without `~` is first read as a single name, so `country=United States` works.
           schema:
             type: string
             enum: [full, filtered]
-            default: full
         - name: useColumnShortNames
           in: query
           description: |
@@ -216,14 +215,15 @@ paths:
                   summary: Life expectancy - filtered by country and time
                   x-request-params:
                     slug: "life-expectancy"
-                    csvType: "filtered"
-                    country: "USA"
+                    country: "~USA"
                     time: "2000..2020"
                   value: |
                     Entity,Code,Year,Period life expectancy at birth - Sex: all - Age: 0
                     United States,USA,2000,76.64
                     United States,USA,2010,78.54
                     United States,USA,2020,77.28
+        "400":
+          $ref: "#/components/responses/BadDownloadFilter"
         "403":
           description: Data is non-redistributable
           content:
@@ -295,6 +295,8 @@ paths:
                         citationLong: UN WPP (2022); HMD (2023); Zijdeman et al. (2015); Riley (2005) – ...
                         fullMetadata: https://api.ourworldindata.org/v1/indicators/815383.metadata.json
                     dateDownloaded: "2024-10-30"
+        "400":
+          $ref: "#/components/responses/BadDownloadFilter"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -355,6 +357,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        "400":
+          $ref: "#/components/responses/BadDownloadFilter"
         "403":
           description: Data is non-redistributable
           content:
@@ -929,7 +933,7 @@ components:
           example: "2024-10-30"
         activeFilters:
           type: object
-          description: Currently active query parameter filters.
+          description: Query params that shaped the downloaded data. With `csvType=filtered`, all chart query params; otherwise only `country` and `time` when they filter the data (see `csvType`), plus a multi-dimensional chart's view params.
           additionalProperties:
             type: string
 
@@ -1386,6 +1390,15 @@ components:
           example:
             status: 400
             error: "imPreset: not allowed with imVariant=simplified"
+    BadDownloadFilter:
+      description: Without `csvType`, a requested `country` the chart has no data for, or an invalid `time` (see `csvType` on the CSV endpoint). The error names the value and says how to fix it.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            status: 400
+            error: 'country=~USA~Atlantis: this chart has no data for "Atlantis". Pass entity names as they appear in the chart, or ISO codes, joined with "~", e.g. country=~USA~FRA.'
     NotFound:
       description: Chart not found
       content:

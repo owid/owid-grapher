@@ -17,7 +17,7 @@ import {
 import type { CoreColumn } from "@ourworldindata/core-table"
 import type { DisplaySource } from "@ourworldindata/types"
 import { GrapherState } from "@ourworldindata/grapher"
-import { getGrapherFilters } from "./urlTools.js"
+import type { DownloadRequest } from "./downloadTableRequest.js"
 
 const markdownNewlineEnding = "  "
 
@@ -288,15 +288,8 @@ function* columnReadmeText(col: CoreColumn) {
 }
 
 function* activeFilterSettings(
-    searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
+    filterSettings: Record<string, string> | undefined
 ) {
-    // NOTE: this is filtered by whitelisted grapher query params - if you want other params to be
-    //       inlucded here, add them to the whitelist inside getGrapherFilters
-    const filterSettings = getGrapherFilters(
-        searchParams,
-        multiDimAvailableDimensions
-    )
     if (filterSettings) {
         yield ""
         yield `### Active Filters`
@@ -304,7 +297,7 @@ function* activeFilterSettings(
         yield `A filtered subset of the full data was downloaded. The following filters were applied:`
         for (const [key, val] of Object.entries(filterSettings)) {
             if (key === "country")
-                yield `- ${key}: ${val.replaceAll("~", ", ")}` // country filter is separated with tilde
+                yield `- ${key}: ${val.split("~").filter(Boolean).join(", ")}` // country filter is separated with tilde
             else yield `- ${key}: ${val}`
         }
         yield ""
@@ -323,8 +316,7 @@ function* activeFilterSettings(
 export function constructReadme(
     grapherState: GrapherState,
     columns: CoreColumn[],
-    searchParams: URLSearchParams,
-    multiDimAvailableDimensions?: string[]
+    request: DownloadRequest
 ): string {
     const isSingleColumn = columns.length === 1
     // Some computed columns have neither a source nor origins - filter these away
@@ -339,10 +331,12 @@ export function constructReadme(
 
     const downloadDate = formatDate(new Date()) // formats the date as "October 10, 2024"
 
-    const shouldUseFilteredTable = searchParams.get("csvType") === "filtered"
-    const table = shouldUseFilteredTable
-        ? grapherState.filteredTableForDownload
-        : grapherState.tableForDownload
+    // Filtering rows doesn't change the columns, so a download filtered by
+    // country or time checks the full table
+    const table =
+        request.rows.type === "chartView"
+            ? grapherState.filteredTableForDownload
+            : grapherState.tableForDownload
     const hasOriginalTimeColumn = table.columnsAsArray.some(
         (column) => column.def.derivedFrom?.relationship === "originalTime"
     )
@@ -354,8 +348,8 @@ export function constructReadme(
         : ""
 
     const dataColumnBullet = isSingleColumn
-        ? `- The final column is the data column — the time series that powers the chart. Downloaded with the "full data" option it corresponds to the time series below; with "only selected data visible in the chart" it is transformed depending on the chart type, so the correspondence may be less direct.`
-        : `- Every remaining column is a data column, each one a time series. Downloaded with the "full data" option each corresponds to one time series below; with "only selected data visible in the chart" they are transformed depending on the chart type, so the correspondence may be less direct.`
+        ? `- The final column is the data column — the time series that powers the chart. Downloaded with the "full data" option, or filtered only by the country or time URL parameters, it corresponds to the time series below; with "only selected data visible in the chart" it is transformed depending on the chart type, so the correspondence may be less direct.`
+        : `- Every remaining column is a data column, each one a time series. Downloaded with the "full data" option, or filtered only by the country or time URL parameters, each corresponds to one time series below; with "only selected data visible in the chart" they are transformed depending on the chart type, so the correspondence may be less direct.`
 
     const toleranceExplanation = isSingleColumn
         ? `\nThe data file includes an additional column suffixed with (Original Year) or (Original Day). This column appears when we use "tolerance" to display data for time points where exact data is unavailable. For example, if a country does not have data for one or more years, we use tolerance to fill the gaps using the closest available data points. These suffix columns show you which year (or day) the value really came from, allowing you to see when the data was actually measured.`
@@ -368,7 +362,7 @@ export function constructReadme(
     const readme = `# ${grapherState.effectiveTitle} - Data package
 
 This data package contains the data that powers the chart ["${grapherState.effectiveTitle}"](${urlWithFilters}) on the Our World in Data website.${downloadedOn}
-${[...activeFilterSettings(searchParams, multiDimAvailableDimensions)].join("\n")}
+${[...activeFilterSettings(request.activeFilters)].join("\n")}
 ## CSV structure
 
 Each row is an observation for an entity (usually a country or region) at a timepoint.
