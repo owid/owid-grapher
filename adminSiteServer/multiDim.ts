@@ -5,6 +5,7 @@ import {
     DbEnrichedMultiDimDataPage,
     DbPlainMultiDimDataPage,
     DbPlainMultiDimXChartConfig,
+    DbPlainNarrativeChart,
     DbRawChartConfig,
     IndicatorConfig,
     IndicatorEntryBeforePreProcessing,
@@ -14,6 +15,7 @@ import {
     MultiDimDataPageConfigPreProcessed,
     MultiDimDataPageConfigRaw,
     MultiDimDataPagesTableName,
+    MultiDimDimensionChoices,
     MultiDimRedirectsTableName,
     MultiDimXChartConfigsTableName,
     MultiDimViewDimensionsTableName,
@@ -24,6 +26,7 @@ import {
 import {
     mergeGrapherConfigs,
     dimensionsToViewId,
+    slugify,
     validateMultiDimViewDimensions,
 } from "@ourworldindata/utils"
 import * as db from "../db/db.js"
@@ -160,8 +163,10 @@ async function resolveMultiDimDataPageCatalogPathsToIndicatorIds(
 
 type ExistingView = Pick<
     DbPlainMultiDimXChartConfig,
-    "chartConfigId" | "variableId"
->
+    "id" | "viewId" | "chartConfigId" | "variableId"
+> & {
+    dimensions?: MultiDimDimensionChoices
+}
 
 async function getExistingViewsByViewId(
     knex: db.KnexReadonlyTransaction,
@@ -170,23 +175,156 @@ async function getExistingViewsByViewId(
     const rows = await db.knexRaw<
         Pick<
             DbPlainMultiDimXChartConfig,
-            "viewId" | "chartConfigId" | "variableId"
-        >
+            "id" | "viewId" | "chartConfigId" | "variableId"
+        > & { dimensions: string | null }
     >(
         knex,
         `-- sql
-        SELECT viewId, chartConfigId, variableId
+        SELECT
+            mdxcc.id,
+            mdxcc.viewId,
+            mdxcc.chartConfigId,
+            mdxcc.variableId,
+            mdvd.dimensions
         FROM multi_dim_x_chart_configs mdxcc
         JOIN multi_dim_data_pages mddp ON mddp.id = mdxcc.multiDimId
+        LEFT JOIN multi_dim_view_dimensions mdvd
+            ON mdvd.chartConfigId = mdxcc.chartConfigId
         WHERE mddp.catalogPath = ?`,
         [catalogPath]
     )
     return new Map(
-        rows.map(({ viewId, chartConfigId, variableId }) => [
+        rows.map(({ id, viewId, chartConfigId, variableId, dimensions }) => [
             viewId,
-            { chartConfigId, variableId },
+            {
+                id,
+                viewId,
+                chartConfigId,
+                variableId,
+                dimensions: dimensions
+                    ? (JSON.parse(dimensions) as MultiDimDimensionChoices)
+                    : undefined,
+            },
         ])
     )
+}
+
+function normalizeDimensionToken(value: string): string {
+    return slugify(value).toLowerCase()
+}
+
+function viewOnlyLostDimensionsToNull(
+    existingDimensions: MultiDimDimensionChoices,
+    newDimensions: MultiDimDimensionChoices
+): boolean {
+    const existingNonNull = new Map<string, string>()
+    for (const [key, value] of Object.entries(existingDimensions)) {
+        if (value !== null && value !== undefined) {
+            existingNonNull.set(
+                normalizeDimensionToken(key),
+                normalizeDimensionToken(value)
+            )
+        }
+    }
+
+    const newNonNull = new Map<string, string>()
+    const newNullKeys = new Set<string>()
+    for (const [key, value] of Object.entries(newDimensions)) {
+        const normalizedKey = normalizeDimensionToken(key)
+        if (value === null || value === undefined) {
+            newNullKeys.add(normalizedKey)
+        } else {
+            newNonNull.set(normalizedKey, normalizeDimensionToken(value))
+        }
+    }
+
+    if (newNullKeys.size === 0 || existingNonNull.size <= newNonNull.size) {
+        return false
+    }
+
+    for (const [key, value] of newNonNull) {
+        if (existingNonNull.get(key) !== value) return false
+    }
+
+    for (const key of existingNonNull.keys()) {
+        if (!newNonNull.has(key) && !newNullKeys.has(key)) return false
+    }
+
+    return true
+}
+
+/**
+ * Matches incoming views to existing views: first by exact viewId, then by a
+ * strict 1-to-1 fallback for views whose only change is one or more dimensions
+ * becoming null (e.g. migrating a placeholder choice like "nan" to null).
+ */
+export function matchViewsToExisting<
+    TExisting extends Pick<ExistingView, "chartConfigId" | "dimensions">,
+>(
+    views: Array<{ dimensions: MultiDimDimensionChoices }>,
+    existingViews: Map<string, TExisting>
+): Map<string, TExisting> {
+    const matched = new Map<string, TExisting>()
+    const claimedExistingIds = new Set<string>()
+    const unmatchedIncoming: Array<{
+        viewId: string
+        dimensions: MultiDimDimensionChoices
+    }> = []
+
+    for (const view of views) {
+        const viewId = dimensionsToViewId(view.dimensions)
+        const existing = existingViews.get(viewId)
+        if (existing) {
+            matched.set(viewId, existing)
+            claimedExistingIds.add(existing.chartConfigId)
+        } else {
+            unmatchedIncoming.push({ viewId, dimensions: view.dimensions })
+        }
+    }
+
+    const unmatchedExisting = Array.from(existingViews.values()).filter(
+        (existing) =>
+            !claimedExistingIds.has(existing.chartConfigId) &&
+            existing.dimensions !== undefined
+    )
+    if (unmatchedIncoming.length > 0 && unmatchedExisting.length > 0) {
+        const candidates: Array<{ viewId: string; existing: TExisting }> = []
+        const incomingMatchCount = new Map<string, number>()
+        const existingMatchCount = new Map<string, number>()
+
+        for (const incoming of unmatchedIncoming) {
+            for (const existing of unmatchedExisting) {
+                if (
+                    viewOnlyLostDimensionsToNull(
+                        existing.dimensions!,
+                        incoming.dimensions
+                    )
+                ) {
+                    candidates.push({ viewId: incoming.viewId, existing })
+                    incomingMatchCount.set(
+                        incoming.viewId,
+                        (incomingMatchCount.get(incoming.viewId) ?? 0) + 1
+                    )
+                    existingMatchCount.set(
+                        existing.chartConfigId,
+                        (existingMatchCount.get(existing.chartConfigId) ?? 0) +
+                            1
+                    )
+                }
+            }
+        }
+
+        for (const { viewId, existing } of candidates) {
+            if (
+                incomingMatchCount.get(viewId) === 1 &&
+                existingMatchCount.get(existing.chartConfigId) === 1
+            ) {
+                matched.set(viewId, existing)
+            }
+        }
+    }
+
+    return matched
 }
 
 async function retrieveMultiDimConfigFromDbAndSaveToR2(
@@ -245,9 +383,53 @@ async function upsertMultiDimConfig(
 
 async function cleanUpOrphanedChartConfigs(
     knex: db.KnexReadWriteTransaction,
-    orphanedChartConfigIds: string[]
+    orphanedViews: ExistingView[]
 ) {
-    if (orphanedChartConfigIds.length === 0) return
+    if (orphanedViews.length === 0) return
+
+    const orphanedChartConfigIds = orphanedViews.map((v) => v.chartConfigId)
+    const orphanedXIds = orphanedViews.map((v) => v.id)
+    const viewIdByChartConfigId = new Map(
+        orphanedViews.map((v) => [v.chartConfigId, v.viewId])
+    )
+    const viewIdByXId = new Map(orphanedViews.map((v) => [v.id, v.viewId]))
+
+    const [redirectRefs, narrativeRefs] = await Promise.all([
+        knex<{ viewConfigId: string }>(MultiDimRedirectsTableName)
+            .select("viewConfigId")
+            .whereIn("viewConfigId", orphanedChartConfigIds),
+        knex<{ parentMultiDimXChartConfigId: number }>(NarrativeChartsTableName)
+            .select("parentMultiDimXChartConfigId")
+            .whereIn("parentMultiDimXChartConfigId", orphanedXIds),
+    ])
+
+    if (redirectRefs.length > 0 || narrativeRefs.length > 0) {
+        const details: string[] = []
+        if (redirectRefs.length > 0) {
+            const viewIds = _.uniq(
+                redirectRefs.map((r) =>
+                    viewIdByChartConfigId.get(r.viewConfigId)
+                )
+            )
+            details.push(
+                `${redirectRefs.length} redirect(s) on view(s): ${viewIds.slice(0, 5).join(", ")}${viewIds.length > 5 ? `, … (+${viewIds.length - 5} more)` : ""}`
+            )
+        }
+        if (narrativeRefs.length > 0) {
+            const viewIds = _.uniq(
+                narrativeRefs.map((r) =>
+                    viewIdByXId.get(r.parentMultiDimXChartConfigId)
+                )
+            )
+            details.push(
+                `${narrativeRefs.length} narrative chart(s) on view(s): ${viewIds.slice(0, 5).join(", ")}${viewIds.length > 5 ? `, … (+${viewIds.length - 5} more)` : ""}`
+            )
+        }
+        throw new JsonError(
+            `Cannot remove multi-dim views still referenced by ${details.join(" and ")}.`,
+            409
+        )
+    }
 
     await knex<DbPlainMultiDimXChartConfig>(MultiDimXChartConfigsTableName)
         .whereIn("chartConfigId", orphanedChartConfigIds)
@@ -271,6 +453,59 @@ async function cleanUpOrphanedChartConfigs(
         // A rolled-back transaction keeps the configs, so there is nothing to delete
         () => undefined
     )
+}
+
+async function stripNullDimensionsFromNarrativeCharts(
+    knex: db.KnexReadWriteTransaction,
+    migratedViews: Array<{
+        multiDimXChartConfigId: number
+        nullDimensionKeys: string[]
+    }>
+): Promise<void> {
+    if (migratedViews.length === 0) return
+
+    const nullKeysByParentId = new Map(
+        migratedViews.map(({ multiDimXChartConfigId, nullDimensionKeys }) => [
+            multiDimXChartConfigId,
+            nullDimensionKeys,
+        ])
+    )
+    const rows = await knex<DbPlainNarrativeChart>(NarrativeChartsTableName)
+        .select(
+            "id",
+            "parentMultiDimXChartConfigId",
+            "queryParamsForParentChart"
+        )
+        .whereIn(
+            "parentMultiDimXChartConfigId",
+            Array.from(nullKeysByParentId.keys())
+        )
+
+    for (const row of rows) {
+        if (!row.parentMultiDimXChartConfigId || !row.queryParamsForParentChart)
+            continue
+        const nullKeys = nullKeysByParentId.get(
+            row.parentMultiDimXChartConfigId
+        )
+        if (!nullKeys?.length) continue
+
+        const queryParams = JSON.parse(row.queryParamsForParentChart) as Record<
+            string,
+            unknown
+        >
+        const hasNullKey = nullKeys.some((key) =>
+            Object.hasOwn(queryParams, key)
+        )
+        if (!hasNullKey) continue
+
+        await knex<DbPlainNarrativeChart>(NarrativeChartsTableName)
+            .where({ id: row.id })
+            .update({
+                queryParamsForParentChart: JSON.stringify(
+                    _.omit(queryParams, nullKeys)
+                ),
+            })
+    }
 }
 
 export async function upsertMultiDim(
@@ -299,6 +534,10 @@ export async function upsertMultiDim(
         _.uniq(config.views.map((view) => view.indicators.y[0].id))
     )
     const existingViews = await getExistingViewsByViewId(knex, catalogPath)
+    const matchedExistingViews = matchViewsToExisting(
+        config.views,
+        existingViews
+    )
     const reusedChartConfigIds = new Set<string>()
 
     const preparedViews = config.views.map((view) => {
@@ -316,7 +555,7 @@ export async function upsertMultiDim(
 
     const enrichedViews = await Promise.all(
         preparedViews.map(async ({ view, fullGrapherConfig }) => {
-            const existingChartConfigId = existingViews.get(
+            const existingChartConfigId = matchedExistingViews.get(
                 dimensionsToViewId(view.dimensions)
             )?.chartConfigId
             let chartConfigId
@@ -338,8 +577,9 @@ export async function upsertMultiDim(
                 console.debug(`Chart config created id=${chartConfigId}`)
             }
             // View ids are slugified, so a kept chart config can come with
-            // renamed choices (e.g. `Total` -> `total`): record the view's
-            // current dimensions either way. Redirects read them from here.
+            // renamed choices (e.g. `Total` -> `total`) or dimensions that
+            // became null: record the view's current dimensions either way.
+            // Redirects read them from here.
             await knex(MultiDimViewDimensionsTableName)
                 .insert({
                     chartConfigId,
@@ -351,12 +591,14 @@ export async function upsertMultiDim(
         })
     )
 
-    const orphanedChartConfigIds = existingViews
+    const orphanedViews = existingViews
         .values()
-        .map((existingView) => existingView.chartConfigId)
-        .filter((chartConfigId) => !reusedChartConfigIds.has(chartConfigId))
+        .filter(
+            (existingView) =>
+                !reusedChartConfigIds.has(existingView.chartConfigId)
+        )
         .toArray()
-    await cleanUpOrphanedChartConfigs(knex, orphanedChartConfigIds)
+    await cleanUpOrphanedChartConfigs(knex, orphanedViews)
 
     const enrichedConfig = { ...config, views: enrichedViews }
     const multiDimId = await upsertMultiDimConfig(
@@ -365,24 +607,49 @@ export async function upsertMultiDim(
         enrichedConfig,
         userId
     )
+    const migratedViews: Array<{
+        multiDimXChartConfigId: number
+        nullDimensionKeys: string[]
+    }> = []
     for (const view of enrichedConfig.views) {
         const viewId = dimensionsToViewId(view.dimensions)
         const variableId = view.indicators.y[0].id
-        const existingView = existingViews.get(viewId)
+        const existingView = matchedExistingViews.get(viewId)
         // Skip unchanged rows: each upsert takes locks that concurrent
         // upserts of other multi-dims can deadlock on.
         if (
-            existingView?.chartConfigId === view.fullConfigId &&
+            existingView &&
+            existingView.viewId === viewId &&
+            existingView.chartConfigId === view.fullConfigId &&
             existingView.variableId === variableId
         )
             continue
-        await upsertMultiDimXChartConfigs(knex, {
-            multiDimId,
-            viewId,
-            variableId,
-            chartConfigId: view.fullConfigId,
-        })
+        if (existingView) {
+            // Update in place to preserve multi_dim_x_chart_configs.id
+            // (referenced by narrative_charts.parentMultiDimXChartConfigId).
+            await knex<DbPlainMultiDimXChartConfig>(
+                MultiDimXChartConfigsTableName
+            )
+                .where({ id: existingView.id })
+                .update({ viewId, variableId })
+            if (existingView.viewId !== viewId) {
+                migratedViews.push({
+                    multiDimXChartConfigId: existingView.id,
+                    nullDimensionKeys: Object.entries(view.dimensions)
+                        .filter(([, value]) => value === null)
+                        .map(([key]) => key),
+                })
+            }
+        } else {
+            await upsertMultiDimXChartConfigs(knex, {
+                multiDimId,
+                viewId,
+                variableId,
+                chartConfigId: view.fullConfigId,
+            })
+        }
     }
+    await stripNullDimensionsFromNarrativeCharts(knex, migratedViews)
     return multiDimId
 }
 
