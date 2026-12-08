@@ -9,8 +9,7 @@ import {
 import { observable, computed, action, makeObservable } from "mobx"
 import { ScaleLinear, scaleSqrt } from "d3-scale"
 import { Quadtree, quadtree } from "d3-quadtree"
-import { pairs } from "d3-array"
-import { quantize, interpolateNumber } from "d3-interpolate"
+import { interpolateNumber } from "d3-interpolate"
 import {
     Bounds,
     PointVector,
@@ -477,26 +476,39 @@ export class ScatterPlotChart
                         y: point.y,
                     }))
 
-                // sample points from line segments with a fixed step size
-                return pairs(points).flatMap(([a, b]) => {
-                    const numPoints =
-                            2 + // always include endpoints
-                            Math.floor(
-                                PointVector.distance(a, b) /
-                                    SCATTER_QUADTREE_SAMPLING_DISTANCE
-                            ),
-                        xRange = interpolateNumber(a.x, b.x),
-                        yRange = interpolateNumber(a.y, b.y)
+                // sample points from line segments with a fixed step size.
+                // each segment contributes its start point and the samples in
+                // between; the series' last point is added once at the end, so
+                // endpoints shared by consecutive segments aren't added twice
+                const sampled: ScatterPointQuadtreeNode[] = []
+                for (let i = 0; i < points.length - 1; i++) {
+                    const a = points[i],
+                        b = points[i + 1]
+                    sampled.push({ series, x: a.x, y: a.y })
 
-                    return quantize(
-                        (pct: number) => ({
+                    const numSteps =
+                        1 +
+                        Math.floor(
+                            PointVector.distance(a, b) /
+                                SCATTER_QUADTREE_SAMPLING_DISTANCE
+                        )
+                    // most segments are shorter than the sampling distance
+                    // and only contribute their start point
+                    if (numSteps === 1) continue
+
+                    const xRange = interpolateNumber(a.x, b.x),
+                        yRange = interpolateNumber(a.y, b.y)
+                    for (let step = 1; step < numSteps; step++) {
+                        sampled.push({
                             series,
-                            x: xRange(pct),
-                            y: yRange(pct),
-                        }),
-                        numPoints
-                    )
-                })
+                            x: xRange(step / numSteps),
+                            y: yRange(step / numSteps),
+                        })
+                    }
+                }
+                const lastPoint = points[points.length - 1]
+                sampled.push({ series, x: lastPoint.x, y: lastPoint.y })
+                return sampled
             }
         )
 
