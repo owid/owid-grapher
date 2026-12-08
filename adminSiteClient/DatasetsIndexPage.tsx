@@ -8,7 +8,6 @@ import {
 } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Input, Table, TableColumnsType } from "antd"
-import cx from "clsx"
 
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
@@ -70,27 +69,23 @@ function DatasetCell({
     dataset: ListedDataset
     highlight: Highlighter
 }) {
+    // Nearly all non-redistributable datasets are private too, and that label
+    // says more
+    const label = dataset.nonRedistributable
+        ? "non-redistributable"
+        : dataset.isPrivate
+          ? "unpublished"
+          : undefined
     return (
-        <div
-            className={cx("chart-list__chart", {
-                "chart-list__chart--draft":
-                    dataset.isPrivate && !dataset.nonRedistributable,
-            })}
-        >
+        <div className="chart-list__chart">
             <div
                 className="chart-list__title dataset-list__line"
                 title={dataset.name}
             >
-                {dataset.nonRedistributable ? (
-                    <span className="chart-list__draft-label dataset-list__non-redistributable">
-                        non-redistributable:
+                {label && (
+                    <span className="chart-list__draft-label dataset-list__label">
+                        {label}:
                     </span>
-                ) : (
-                    dataset.isPrivate && (
-                        <span className="chart-list__draft-label">
-                            Unpublished
-                        </span>
-                    )
                 )}
                 <Link to={`/datasets/${dataset.id}`}>
                     {highlight(dataset.name)}
