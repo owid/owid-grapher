@@ -398,21 +398,22 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
                 : SCATTER_POINT_HOVER_TARGET_RANGE
 
             // search for closest point to cursor position within range
-            const nearby = this.props.quadtree?.find(x, y, range)?.series
-            if (nearby) {
+            const quadtree = this.props.getQuadtree?.()
+            const nearbySeries = quadtree?.find(x, y, range)?.[2]
+            if (nearbySeries) {
                 // only trigger listener if the selection has changed
-                if (nearby.seriesName !== this.nearSeries?.seriesName) {
-                    this.props.onMouseEnter?.(nearby)
+                if (nearbySeries.seriesName !== this.nearSeries?.seriesName) {
+                    this.props.onMouseEnter?.(nearbySeries)
                 }
             } else if (this.nearSeries) {
-                // if we've just moved out of range of a nearby point, fall back to
+                // if we've just moved out of range of a nearbySeries point, fall back to
                 // the currently hovered-over dot (if there is one)
                 this.props.onMouseLeave?.()
                 if (this.overSeries) {
                     this.props.onMouseEnter?.(this.overSeries)
                 }
             }
-            this.nearSeries = nearby
+            this.nearSeries = nearbySeries
         }
     }
 

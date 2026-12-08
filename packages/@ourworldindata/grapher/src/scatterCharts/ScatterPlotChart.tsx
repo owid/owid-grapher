@@ -9,8 +9,7 @@ import {
 import { observable, computed, action, makeObservable } from "mobx"
 import { ScaleLinear, scaleSqrt } from "d3-scale"
 import { Quadtree, quadtree } from "d3-quadtree"
-import { pairs } from "d3-array"
-import { quantize, interpolate } from "d3-interpolate"
+import { interpolateNumber } from "d3-interpolate"
 import {
     Bounds,
     PointVector,
@@ -61,6 +60,7 @@ import {
     SeriesPoint,
     ScatterPointQuadtreeNode,
     SCATTER_QUADTREE_SAMPLING_DISTANCE,
+    SCATTER_QUADTREE_SAMPLING_DISTANCE_SQ,
 } from "./ScatterPlotChartConstants"
 import { ScatterPointsWithLabels } from "./ScatterPointsWithLabels"
 import { ColorScaleBin } from "../color/ColorScaleBin"
@@ -450,12 +450,37 @@ export class ScatterPlotChart
         return !!this.manager.hideScatterLabels
     }
 
-    @computed private get quadtree(): Quadtree<ScatterPointQuadtreeNode> {
-        const {
-            series: seriesArray,
-            dualAxis: { horizontalAxis, verticalAxis, innerBounds },
-        } = this
+    private quadtreeCache?: {
+        series: ScatterSeries[]
+        dualAxis: DualAxis
+        quadtree: Quadtree<ScatterPointQuadtreeNode>
+    }
 
+    /**
+     * The quadtree is only needed to find the series closest to the cursor,
+     * so it's built lazily on the first mouse move rather than on every
+     * render. Static charts never build it.
+     *
+     * Mouse handlers run outside of MobX reactions, where a computed would be
+     * recomputed on every access. So we cache by hand instead, keyed on
+     * `series` and `dualAxis`: both are observed by render, so they keep
+     * their identity until the chart actually changes.
+     */
+    private readonly getQuadtree = (): Quadtree<ScatterPointQuadtreeNode> => {
+        const { series, dualAxis } = this
+        const cache = this.quadtreeCache
+        if (cache?.series === series && cache.dualAxis === dualAxis)
+            return cache.quadtree
+
+        const quadtree = this.buildQuadtree(series, dualAxis)
+        this.quadtreeCache = { series, dualAxis, quadtree }
+        return quadtree
+    }
+
+    private buildQuadtree(
+        seriesArray: ScatterSeries[],
+        { horizontalAxis, verticalAxis, innerBounds }: DualAxis
+    ): Quadtree<ScatterPointQuadtreeNode> {
         const xAxis = horizontalAxis.clone()
         xAxis.range = innerBounds.xRange()
         const yAxis = verticalAxis.clone()
@@ -471,42 +496,51 @@ export class ScatterPlotChart
 
                 // add single points as is
                 if (points.length < 2)
-                    return points.map((point) => ({
-                        series,
-                        x: point.x,
-                        y: point.y,
-                    }))
+                    return points.map(
+                        (point) => [point.x, point.y, series] as const
+                    )
 
-                // sample points from line segments with a fixed step size
-                return pairs(points).flatMap(([a, b]) => {
-                    const numPoints =
-                            2 + // always include endpoints
-                            Math.floor(
-                                PointVector.distance(a, b) /
-                                    SCATTER_QUADTREE_SAMPLING_DISTANCE
-                            ),
-                        lineRange = interpolate(
-                            { x: a.x, y: a.y },
-                            { x: b.x, y: b.y }
-                        ),
-                        coords = quantize(
-                            (pct: number) => _.clone(lineRange(pct)),
-                            numPoints
+                // sample points from line segments with a fixed step size.
+                // each segment contributes its start point and the samples in
+                // between; the series' last point is added once at the end, so
+                // endpoints shared by consecutive segments aren't added twice
+                const sampled: ScatterPointQuadtreeNode[] = []
+                for (let i = 0; i < points.length - 1; i++) {
+                    const a = points[i],
+                        b = points[i + 1]
+                    sampled.push([a.x, a.y, series] as const)
+
+                    // most segments are shorter than the sampling distance
+                    // and only contribute their start point
+                    // We compare to the squared distance, and only run Math.sqrt when it turns out we need it.
+                    const distanceSq = PointVector.distanceSq(a, b)
+                    if (distanceSq < SCATTER_QUADTREE_SAMPLING_DISTANCE_SQ)
+                        continue
+
+                    const numSteps =
+                        1 +
+                        Math.trunc(
+                            Math.sqrt(distanceSq) /
+                                SCATTER_QUADTREE_SAMPLING_DISTANCE
                         )
-
-                    return coords.map((point) => ({
-                        series,
-                        x: point.x,
-                        y: point.y,
-                    }))
-                })
+                    const xRange = interpolateNumber(a.x, b.x),
+                        yRange = interpolateNumber(a.y, b.y)
+                    for (let step = 1; step < numSteps; step++) {
+                        sampled.push([
+                            xRange(step / numSteps),
+                            yRange(step / numSteps),
+                            series,
+                        ] as const)
+                    }
+                }
+                const lastPoint = points[points.length - 1]
+                sampled.push([lastPoint.x, lastPoint.y, series] as const)
+                return sampled
             }
         )
 
-        return quadtree<ScatterPointQuadtreeNode>()
-            .x(({ x }) => x)
-            .y(({ y }) => y)
-            .addAll(nodes)
+        // d3-quadtree reads x and y from d[0] and d[1] by default
+        return quadtree<ScatterPointQuadtreeNode>().addAll(nodes)
     }
 
     @computed private get points(): React.ReactElement {
@@ -532,7 +566,7 @@ export class ScatterPlotChart
                 onMouseEnter={this.onScatterMouseEnter}
                 onMouseLeave={this.onScatterMouseLeave}
                 onClick={this.onScatterClick}
-                quadtree={this.quadtree}
+                getQuadtree={this.getQuadtree}
             />
         )
     }
