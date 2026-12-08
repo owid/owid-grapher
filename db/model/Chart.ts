@@ -252,16 +252,17 @@ export async function getChartSlugById(
     return chart.slug
 }
 
+export type ChartRowWithConfig = Pick<
+    DbPlainChart,
+    "id" | "forceDatapage" | "published"
+> & {
+    config: DbEnrichedChartConfig["config"]
+}
+
 export const getChartConfigById = async (
     knex: db.KnexReadonlyTransaction,
     grapherId: number
-): Promise<
-    | (Pick<DbPlainChart, "id" | "forceDatapage"> & {
-          published: boolean
-          config: DbEnrichedChartConfig["config"]
-      })
-    | undefined
-> => {
+): Promise<ChartRowWithConfig | undefined> => {
     const grapher = await db.knexRawFirst<
         Pick<DbPlainChart, "id" | "forceDatapage" | "published"> & {
             config: DbRawChartConfig["config"]
@@ -287,6 +288,27 @@ export const getChartConfigById = async (
     }
 }
 
+export async function getChartSettingsByChartId(
+    knex: db.KnexReadonlyTransaction,
+    chartId: number
+): Promise<Pick<DbPlainChart, "forceDatapage" | "published">> {
+    const row = await db.knexRawFirst<
+        Pick<DbPlainChart, "forceDatapage" | "published">
+    >(
+        knex,
+        `-- sql
+            SELECT forceDatapage, published
+            FROM charts
+            WHERE id = ?
+        `,
+        [chartId]
+    )
+    return {
+        forceDatapage: Boolean(row?.forceDatapage),
+        published: Boolean(row?.published),
+    }
+}
+
 export async function getChartIdByConfigId(
     knex: db.KnexReadonlyTransaction,
     configId: string
@@ -302,20 +324,15 @@ export async function getChartIdByConfigId(
 export async function getChartConfigBySlug(
     knex: db.KnexReadonlyTransaction,
     slug: string
-): Promise<
-    Pick<DbPlainChart, "id"> & {
-        published: boolean
-        config: DbEnrichedChartConfig["config"]
-    }
-> {
+): Promise<ChartRowWithConfig> {
     const row = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "published"> & {
+        Pick<DbPlainChart, "id" | "forceDatapage" | "published"> & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, c.published, cc.config as config
+            SELECT c.id, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE cc.slug = ?`,
@@ -326,25 +343,10 @@ export async function getChartConfigBySlug(
 
     return {
         id: row.id,
+        forceDatapage: Boolean(row.forceDatapage),
         published: Boolean(row.published),
         config: parseAndMigrateChartConfig(row.config),
     }
-}
-
-export async function getForceDatapageByChartId(
-    knex: db.KnexReadonlyTransaction,
-    chartId: number
-): Promise<boolean> {
-    const row = await db.knexRawFirst<Pick<DbPlainChart, "forceDatapage">>(
-        knex,
-        `-- sql
-            SELECT forceDatapage
-            FROM charts
-            WHERE id = ?
-        `,
-        [chartId]
-    )
-    return !!row?.forceDatapage
 }
 
 export async function isInheritanceEnabledForChart(

@@ -31,9 +31,10 @@ import {
     StaticVizReference,
 } from "../../adminSiteClient/adminChartApi.js"
 import {
+    type ChartRowWithConfig,
     getChartConfigById,
     getChartIdByConfigId,
-    getForceDatapageByChartId,
+    getChartSettingsByChartId,
     getPatchConfigByChartId,
     getParentByChartConfig,
     isInheritanceEnabledForChart,
@@ -283,7 +284,7 @@ export const expectChartId = async (
 const expectChartRowById = async (
     knex: db.KnexReadonlyTransaction,
     chartIdOrConfigId: string | number | undefined
-): Promise<NonNullable<Awaited<ReturnType<typeof getChartConfigById>>>> => {
+): Promise<ChartRowWithConfig> => {
     const chartId = await expectChartId(knex, chartIdOrConfigId)
     const chart = await getChartConfigById(knex, chartId)
     if (chart) return chart
@@ -789,21 +790,7 @@ export async function getChartSettingsJson(
     trx: db.KnexReadonlyTransaction
 ) {
     const chartId = await expectChartId(trx, req.params.chartId)
-    const chartRow = await db.knexRawFirst<
-        Pick<DbPlainChart, "forceDatapage" | "published">
-    >(
-        trx,
-        `-- sql
-            SELECT forceDatapage, published
-            FROM charts
-            WHERE id = ?
-        `,
-        [chartId]
-    )
-    return {
-        forceDatapage: Boolean(chartRow?.forceDatapage),
-        published: Boolean(chartRow?.published),
-    }
+    return getChartSettingsByChartId(trx, chartId)
 }
 
 export async function getChartPatchConfigJson(
@@ -1084,15 +1071,15 @@ export async function patchChart(
     }
 
     const chartId = await expectChartId(trx, req.params.chartId)
-    const { config: chart, published: isPublished } = await expectChartRowById(
-        trx,
-        chartId
-    )
+    const {
+        config: chart,
+        published: isPublished,
+        forceDatapage: storedForceDatapage,
+    } = await expectChartRowById(trx, chartId)
     const user = res.locals.user
 
     const forceDatapageChanged =
-        forceDatapage !== undefined &&
-        forceDatapage !== (await getForceDatapageByChartId(trx, chartId))
+        forceDatapage !== undefined && forceDatapage !== storedForceDatapage
     if (forceDatapageChanged)
         await setChartForceDatapage(trx, chartId, forceDatapage, user)
 
