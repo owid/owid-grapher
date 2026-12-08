@@ -217,7 +217,6 @@ import {
     DEFAULT_GRAPHER_BOUNDS,
     ActionMenu,
     GrapherModal,
-    GRAPHER_PROD_URL,
     DEFAULT_GRAPHER_WIDTH,
     DEFAULT_GRAPHER_HEIGHT,
     STATIC_EXPORT_DETAIL_SPACING,
@@ -2224,21 +2223,6 @@ export class GrapherState
         return validDimensions
     }
 
-    @computed get originUrlWithProtocol(): string {
-        if (!this.originUrl) return ""
-        let url = this.originUrl
-
-        // If the URL is relative, make it absolute to ourworldindata.org.
-        // we could also opt to make it relative to bakedGrapherUrl, but then we'd
-        // end up with different URLs than prod on staging servers and in the SVG tester,
-        // which could also affect positioning.
-        if (url.startsWith("/")) {
-            url = new URL(url, GRAPHER_PROD_URL).href
-        }
-        if (!url.startsWith("http")) url = `https://${url}`
-        return url
-    }
-
     @computed get timelineHandleTimeBounds(): TimeBounds {
         if (this.isOnMapTab) {
             const endTime = maxTimeBoundFromJSONOrPositiveInfinity(
@@ -4154,13 +4138,6 @@ export class GrapherState
     @computed get canonicalUrl(): string | undefined {
         if (!this.baseUrl) return undefined
         return this.baseUrl + this.canonicalQueryStr
-    }
-
-    @computed get isOnCanonicalUrl(): boolean {
-        if (!this.canonicalUrl) return false
-        return (
-            getWindowUrl().pathname === Url.fromURL(this.canonicalUrl).pathname
-        )
     }
 
     private makeEmbedUrl(baseUrl: string): string {
