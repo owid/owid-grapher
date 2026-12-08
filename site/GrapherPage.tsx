@@ -102,7 +102,6 @@ export const GrapherPage = (props: {
     const script = `const jsonConfig = ${serializeJSONForHTML({
         ...grapher,
         adminBaseUrl: ADMIN_BASE_URL,
-        bakedGrapherURL: BAKED_GRAPHER_URL,
         chartPageUrl: isPublished
             ? `${BAKED_GRAPHER_URL}/${grapher.slug}`
             : undefined,

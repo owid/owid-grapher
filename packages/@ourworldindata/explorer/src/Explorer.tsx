@@ -611,7 +611,6 @@ export class Explorer
                 this.explorerProgram.grapherConfig
             ),
             chartPageUrl: this.chartPageUrl,
-            bakedGrapherURL: this.bakedBaseUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
@@ -678,7 +677,6 @@ export class Explorer
                 this.explorerProgram.grapherConfig
             ),
             chartPageUrl: this.chartPageUrl,
-            bakedGrapherURL: this.bakedBaseUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
@@ -851,7 +849,6 @@ export class Explorer
         const config: GrapherProgrammaticInterface = {
             ...this.explorerProgram.grapherConfig,
             chartPageUrl: this.chartPageUrl,
-            bakedGrapherURL: this.bakedBaseUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,

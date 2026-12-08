@@ -58,7 +58,6 @@ export interface CaptionedChartManager
         DataTableManager,
         ControlsRowManager {
     base: React.RefObject<HTMLDivElement | null>
-    bakedGrapherURL?: string
     isReady?: boolean
 
     // bounds

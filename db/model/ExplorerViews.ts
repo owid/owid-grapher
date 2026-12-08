@@ -113,7 +113,6 @@ async function fetchExplorerDataForViews(
         )
         config.id = row.id // Ensure each grapher has an id
         config.adminBaseUrl = ADMIN_BASE_URL
-        config.bakedGrapherURL = BAKED_GRAPHER_URL
         return config
     }
     const grapherConfigs = grapherConfigRows.map(parseGrapherConfigFromRow)

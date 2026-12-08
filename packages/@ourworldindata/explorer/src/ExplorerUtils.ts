@@ -35,14 +35,12 @@ export async function buildExplorerProps(
         grapherConfigs = grapherConfigs.map((grapherConfig) => ({
             ...grapherConfig,
             adminBaseUrl: explorerConstants.adminBaseUrl,
-            bakedGrapherURL: explorerConstants.bakedGrapherUrl,
         }))
     }
     if (Array.isArray(partialGrapherConfigs)) {
         partialGrapherConfigs = partialGrapherConfigs.map((grapherConfig) => ({
             ...grapherConfig,
             adminBaseUrl: explorerConstants.adminBaseUrl,
-            bakedGrapherURL: explorerConstants.bakedGrapherUrl,
         }))
     }
     const props: ExplorerProps = {

@@ -81,7 +81,6 @@ export const DataPageV2Content = ({
             ...grapherConfig,
             bindUrlToWindow: typeof window !== "undefined",
             adminBaseUrl: ADMIN_BASE_URL,
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             enableKeyboardShortcuts: typeof window !== "undefined",
             archiveContext,
         }),

@@ -47,7 +47,6 @@ export function GrapherFigureView(
         return {
             enableKeyboardShortcuts: !props.isEmbeddedInAnOwidPage,
             ...props.config,
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             adminBaseUrl: ADMIN_BASE_URL,
             isEmbeddedInAnOwidPage: props.isEmbeddedInAnOwidPage,
             isEmbeddedInADataPage: props.isEmbeddedInADataPage,

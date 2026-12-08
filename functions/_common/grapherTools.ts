@@ -351,7 +351,6 @@ export async function initGrapher(
     const bounds = new Bounds(0, 0, layout.svgWidth, layout.svgHeight)
     const grapherState = new GrapherState({
         ...grapherConfigResponse.grapherConfig,
-        bakedGrapherURL: grapherBaseUrl,
         queryStr: "?" + searchParams.toString(),
         bounds,
         staticBounds: bounds,

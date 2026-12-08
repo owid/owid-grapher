@@ -44,7 +44,6 @@ import {
 } from "@ourworldindata/grapher"
 import { hashMd5 } from "../../serverUtils/hash.js"
 import { SVG_TESTER_REPO_PATH } from "../../settings/serverSettings.js"
-import { BAKED_GRAPHER_URL } from "../../settings/clientSettings.mjs"
 import { runInAction } from "mobx"
 import * as R from "remeda"
 import ReactDOMServer from "react-dom/server"
@@ -205,7 +204,6 @@ export function initGrapherForSvgExport(
 ): Grapher {
     const grapher = new Grapher({
         grapherState: new GrapherState({
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             ...jsonConfig,
             queryStr,
         }),
@@ -681,13 +679,12 @@ export async function renderSvg({
     const queryStrWithoutFocus = new URLSearchParams(queryStr)
     queryStrWithoutFocus.delete("focus")
 
-    const bakedGrapherURL = "https://ourworldindata.org/grapher"
+    const grapherBaseUrl = "https://ourworldindata.org/grapher"
     const { slug } = configAndData.config
     const config: GrapherProgrammaticInterface = {
         ...configAndData.config,
-        chartPageUrl: slug ? `${bakedGrapherURL}/${slug}` : undefined,
+        chartPageUrl: slug ? `${grapherBaseUrl}/${slug}` : undefined,
         adminBaseUrl: "https://ourworldindata.org",
-        bakedGrapherURL,
         ...SVG_RENDER_VARIANT_OPTIONS[variant],
     }
 
