@@ -13,7 +13,7 @@ import {
     EntityName,
     GrapherSearchResultJson,
 } from "@ourworldindata/types"
-import { error, StatusError } from "itty-router"
+import { error } from "itty-router"
 import { createZip, UncompressedFile } from "littlezipper"
 import { assembleMetadata, getColumnsForMetadata } from "./metadataTools.js"
 import { Env } from "./env.js"
@@ -37,7 +37,10 @@ import {
     pickDisplayEntities,
     RichDataVariant,
 } from "./search/constructSearchResultJson.js"
-import { checkCache } from "./reusableHandlers.js"
+import {
+    ensureDownloadOfDataAllowed,
+    serveChartDataJson,
+} from "./nonRedistributable.js"
 import { reaction, runInAction } from "mobx"
 import { slugify } from "@ourworldindata/utils"
 
@@ -191,19 +194,6 @@ export async function fetchCsvForGrapher(
     })
 }
 
-export function ensureDownloadOfDataAllowed(grapherState: GrapherState) {
-    if (
-        grapherState.inputTable.columnsAsArray.some(
-            (col) => col.def.nonRedistributable
-        )
-    ) {
-        throw new StatusError(
-            403,
-            "This chart contains non-redistributable data that we are not allowed to re-share and it therefore cannot be downloaded as a CSV."
-        )
-    }
-}
-
 export async function fetchReadmeForGrapher(
     identifier: GrapherIdentifier,
     env: Env,
@@ -255,55 +245,45 @@ export async function fetchDataValuesForGrapher(
     searchParams: URLSearchParams,
     ctx: EventContext<unknown, any, Record<string, unknown>>
 ) {
-    // Check cache
-    const shouldCache = searchParams.get("nocache") === null
-    const cachedResponse = await checkCache(ctx.request, shouldCache)
-    if (cachedResponse) return cachedResponse
+    return serveChartDataJson(ctx, searchParams, async () => {
+        const entityName = findEntityForExtractingDataValues(searchParams)
+        prepareSearchParamsBeforeExtractingDataValues(searchParams, entityName)
 
-    const entityName = findEntityForExtractingDataValues(searchParams)
-    prepareSearchParamsBeforeExtractingDataValues(searchParams, entityName)
+        // Initialize Grapher and download its data
+        const { grapher } = await initGrapher(
+            identifier,
+            DEFAULT_IMAGE_REQUEST,
+            searchParams,
+            env
+        )
 
-    // Initialize Grapher and download its data
-    const { grapher } = await initGrapher(
-        identifier,
-        DEFAULT_IMAGE_REQUEST,
-        searchParams,
-        env
-    )
+        // Optionally ignore projected data if requested
+        const shouldIgnoreProjections = searchParams.has("ignoreProjections")
+        if (shouldIgnoreProjections) dropProjectionColumns(grapher.grapherState)
 
-    // Optionally ignore projected data if requested
-    const shouldIgnoreProjections = searchParams.has("ignoreProjections")
-    if (shouldIgnoreProjections) dropProjectionColumns(grapher.grapherState)
+        const inputTable = await fetchInputTableForConfig({
+            dimensions: grapher.grapherState.dimensionConfigs,
+            selectedEntityColors: grapher.grapherState.selectedEntityColors,
+            dataApiUrl: getDataApiUrl(env),
+        })
+        if (inputTable) grapher.grapherState.inputTable = inputTable
 
-    const inputTable = await fetchInputTableForConfig({
-        dimensions: grapher.grapherState.dimensionConfigs,
-        selectedEntityColors: grapher.grapherState.selectedEntityColors,
-        dataApiUrl: getDataApiUrl(env),
+        // Make sure the country query param is respected since Grapher ignores
+        // the country param if entity selection is disabled
+        const entityNames = getEntityNamesParam(
+            searchParams.get("country") ?? undefined
+        )
+        if (entityNames && entityNames.length > 0)
+            grapher.grapherState.selection.setSelectedEntities(entityNames)
+
+        const dataValues = runInAction(() =>
+            assembleDataValues(grapher.grapherState, entityName)
+        )
+        return {
+            json: dataValues,
+            grapherState: grapher.grapherState,
+        }
     })
-    if (inputTable) grapher.grapherState.inputTable = inputTable
-
-    // Make sure the country query param is respected since Grapher ignores
-    // the country param if entity selection is disabled
-    const entityNames = getEntityNamesParam(
-        searchParams.get("country") ?? undefined
-    )
-    if (entityNames && entityNames.length > 0)
-        grapher.grapherState.selection.setSelectedEntities(entityNames)
-
-    const dataValues = runInAction(() =>
-        assembleDataValues(grapher.grapherState, entityName)
-    )
-
-    const cacheControl = shouldCache ? "max-age=3600" : "no-cache"
-    const response = Response.json(dataValues, {
-        headers: { "Cache-Control": cacheControl },
-    })
-
-    // Cache the response
-    if (shouldCache)
-        ctx.waitUntil(caches.default.put(ctx.request, response.clone()))
-
-    return response
 }
 
 export function assembleDataValues(
@@ -324,11 +304,6 @@ export async function fetchSearchResultDataForGrapher(
     searchParams: URLSearchParams,
     ctx: EventContext<unknown, any, Record<string, unknown>>
 ) {
-    // Check cache
-    const shouldCache = searchParams.get("nocache") === null
-    const cachedResponse = await checkCache(ctx.request, shouldCache)
-    if (cachedResponse) return cachedResponse
-
     const supportedVersions = [1]
     const version = parseVersionParam(
         searchParams.get("version"),
@@ -355,47 +330,46 @@ export async function fetchSearchResultDataForGrapher(
         searchParams.get("numDataTableRowsPerColumn")
     )
 
-    // Initialize Grapher and download its data
-    const { grapher } = await initGrapher(
-        identifier,
-        DEFAULT_IMAGE_REQUEST,
-        searchParams,
-        env
-    )
+    return serveChartDataJson(ctx, searchParams, async () => {
+        // Initialize Grapher and download its data
+        const { grapher } = await initGrapher(
+            identifier,
+            DEFAULT_IMAGE_REQUEST,
+            searchParams,
+            env
+        )
 
-    // Optionally ignore projected data if requested
-    const shouldIgnoreProjections = searchParams.has("ignoreProjections")
-    if (shouldIgnoreProjections) dropProjectionColumns(grapher.grapherState)
+        // Optionally ignore projected data if requested
+        const shouldIgnoreProjections = searchParams.has("ignoreProjections")
+        if (shouldIgnoreProjections) dropProjectionColumns(grapher.grapherState)
 
-    const dataApiUrl = getDataApiUrl(env)
-    const inputTable = await fetchInputTableForConfig({
-        dimensions: grapher.grapherState.dimensionConfigs,
-        selectedEntityColors: grapher.grapherState.selectedEntityColors,
-        dataApiUrl,
+        const dataApiUrl = getDataApiUrl(env)
+        const inputTable = await fetchInputTableForConfig({
+            dimensions: grapher.grapherState.dimensionConfigs,
+            selectedEntityColors: grapher.grapherState.selectedEntityColors,
+            dataApiUrl,
+        })
+        if (inputTable) grapher.grapherState.inputTable = inputTable
+
+        const catalogUrl = env.CATALOG_URL
+        const searchResult = await assembleSearchResultData(
+            grapher.grapherState,
+            {
+                variant,
+                pickedEntities,
+                numDataTableRowsPerColumn,
+                catalogUrl,
+            }
+        )
+
+        if (searchResult === undefined)
+            throw new Error("Unable to generate search result data")
+
+        return {
+            json: searchResult,
+            grapherState: grapher.grapherState,
+        }
     })
-    if (inputTable) grapher.grapherState.inputTable = inputTable
-
-    const catalogUrl = env.CATALOG_URL
-    const searchResult = await assembleSearchResultData(grapher.grapherState, {
-        variant,
-        pickedEntities,
-        numDataTableRowsPerColumn,
-        catalogUrl,
-    })
-
-    if (searchResult === undefined)
-        throw new Error("Unable to generate search result data")
-
-    const cacheControl = shouldCache ? "max-age=3600" : "no-cache"
-    const response = Response.json(searchResult, {
-        headers: { "Cache-Control": cacheControl },
-    })
-
-    // Cache the response
-    if (shouldCache)
-        ctx.waitUntil(caches.default.put(ctx.request, response.clone()))
-
-    return response
 }
 
 export async function assembleSearchResultData(
