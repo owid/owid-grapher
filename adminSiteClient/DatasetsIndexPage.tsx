@@ -1,28 +1,25 @@
-import { useContext, useDeferredValue, useMemo, useState } from "react"
+import {
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Table, TableColumnsType } from "antd"
+import { Input, Table, TableColumnsType } from "antd"
 import cx from "clsx"
 
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { Link } from "./Link.js"
-import { highlightFunctionForSearchWords } from "../adminShared/search.js"
 import {
-    ChartSearchFacet,
-    chartSearchFilter,
-    chartSearchWordsToHighlight,
-    countNames,
-    SearchableChart,
-    toggleAuthorFacet,
-} from "./chartSearchQuery.js"
-import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
-import {
-    AuthoredTimestampCell,
     CountCell,
     HeaderWithHelp,
     Highlighter,
+    TimestampCell,
 } from "./ChartList.js"
-import { useSearchQueryParam } from "./useSearchQueryParam.js"
+import { useListSearch } from "./useListSearch.js"
 
 interface ListedDataset {
     id: number
@@ -38,23 +35,28 @@ interface ListedDataset {
 
 const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
 
-const FACETS: readonly ChartSearchFacet[] = ["author"]
+// Rendering all ~1,200 datasets at once makes every keystroke in the search
+// lag, so rows are added in batches as the list is scrolled
+const BATCH_SIZE = 50
 
-function searchableDataset(dataset: ListedDataset): SearchableChart {
-    return {
-        searchedText: [
-            dataset.name,
-            dataset.catalogPath ?? dataset.namespace,
-            `${dataset.id}`,
-            dataset.lastEditedBy,
-        ],
-        isPublished: !dataset.isPrivate,
-        isEtl: !!dataset.catalogPath,
-        isDrifted: false,
-        tags: [],
-        authors: [dataset.lastEditedBy],
-    }
+const COMPARE = {
+    lastEditedAt: (a: ListedDataset, b: ListedDataset) =>
+        new Date(a.lastEditedAt).getTime() - new Date(b.lastEditedAt).getTime(),
+    numCharts: (a: ListedDataset, b: ListedDataset) =>
+        (a.numCharts ?? 0) - (b.numCharts ?? 0),
 }
+
+interface Sort {
+    key: keyof typeof COMPARE
+    order: "ascend" | "descend" | null
+}
+
+const searchedText = (dataset: ListedDataset) => [
+    dataset.name,
+    dataset.catalogPath ?? dataset.namespace,
+    `${dataset.id}`,
+    dataset.lastEditedBy,
+]
 
 /**
  * The name on one line, with the full name on hovering it, and the catalog
@@ -68,23 +70,27 @@ function DatasetCell({
     dataset: ListedDataset
     highlight: Highlighter
 }) {
-    const label = dataset.nonRedistributable
-        ? "Non-redistributable"
-        : dataset.isPrivate
-          ? "Unpublished"
-          : undefined
     return (
         <div
             className={cx("chart-list__chart", {
-                "chart-list__chart--draft": label,
+                "chart-list__chart--draft":
+                    dataset.isPrivate && !dataset.nonRedistributable,
             })}
         >
             <div
                 className="chart-list__title dataset-list__line"
                 title={dataset.name}
             >
-                {label && (
-                    <span className="chart-list__draft-label">{label}</span>
+                {dataset.nonRedistributable ? (
+                    <span className="chart-list__draft-label dataset-list__non-redistributable">
+                        non-redistributable:
+                    </span>
+                ) : (
+                    dataset.isPrivate && (
+                        <span className="chart-list__draft-label">
+                            Unpublished
+                        </span>
+                    )
                 )}
                 <Link to={`/datasets/${dataset.id}`}>
                     {highlight(dataset.name)}
@@ -101,11 +107,46 @@ function DatasetCell({
     )
 }
 
+function AuthoredTimeCell({
+    time,
+    by,
+    highlight,
+}: {
+    time: string
+    by: string
+    highlight: Highlighter
+}) {
+    return (
+        <TimestampCell time={time}>
+            <div className="chart-list__meta">{highlight(by)}</div>
+        </TimestampCell>
+    )
+}
+
+/** Calls `onVisible` once it scrolls within reach of the viewport */
+function LoadMoreTrigger({ onVisible }: { onVisible: () => void }) {
+    const ref = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) onVisible()
+            },
+            { rootMargin: "600px" }
+        )
+        if (ref.current) observer.observe(ref.current)
+        return () => observer.disconnect()
+    }, [onVisible])
+    return <div ref={ref} />
+}
+
 function createColumns(
     highlight: Highlighter,
-    highlightAuthor: Highlighter,
-    onAuthorClick: (author: string) => void
+    sort: Sort
 ): TableColumnsType<ListedDataset> {
+    // The page sorts all rows itself before showing a batch of them, so the
+    // table only shows which column is sorted
+    const sortOrderOf = (key: Sort["key"]) =>
+        sort.key === key ? sort.order : null
     return [
         {
             title: "Dataset",
@@ -123,18 +164,14 @@ function createColumns(
             ),
             key: "lastEditedAt",
             width: 170,
-            // the API lists datasets most recently edited first
-            defaultSortOrder: "descend",
+            sorter: true,
+            sortOrder: sortOrderOf("lastEditedAt"),
             sortDirections: DESCEND_FIRST,
-            sorter: (a, b) =>
-                new Date(a.lastEditedAt).getTime() -
-                new Date(b.lastEditedAt).getTime(),
             render: (_, dataset) => (
-                <AuthoredTimestampCell
+                <AuthoredTimeCell
                     time={dataset.lastEditedAt}
                     by={dataset.lastEditedBy}
-                    highlight={highlightAuthor}
-                    onAuthorClick={onAuthorClick}
+                    highlight={highlight}
                 />
             ),
         },
@@ -143,8 +180,9 @@ function createColumns(
             key: "numCharts",
             width: 100,
             align: "right",
+            sorter: true,
+            sortOrder: sortOrderOf("numCharts"),
             sortDirections: DESCEND_FIRST,
-            sorter: (a, b) => (a.numCharts ?? 0) - (b.numCharts ?? 0),
             render: (_, dataset) => <CountCell count={dataset.numCharts} />,
         },
     ]
@@ -161,75 +199,74 @@ export function DatasetsIndexPage() {
                 )
             ).datasets,
     })
-
-    const [searchValue, setSearchValue] = useSearchQueryParam()
-    const [currentPage, setCurrentPage] = useState(1)
-    const [pageSize, setPageSize] = useState(50)
-    const datasets = useMemo(() => data ?? [], [data])
-    const authorCounts = useMemo(
-        () => countNames(datasets, (dataset) => [dataset.lastEditedBy]),
-        [datasets]
+    const { searchValue, setSearchValue, filtered, highlight } = useListSearch(
+        data,
+        searchedText
     )
-    const deferredQuery = useDeferredValue(searchValue)
-    const filteredDatasets = useMemo(
-        () =>
-            datasets.filter(
-                chartSearchFilter(deferredQuery, datasets, searchableDataset)
-            ),
-        [deferredQuery, datasets]
-    )
-    const wordsToHighlight = useMemo(
-        () => chartSearchWordsToHighlight(deferredQuery),
-        [deferredQuery]
+    const [sort, setSort] = useState<Sort>({
+        key: "lastEditedAt",
+        order: "descend",
+    })
+    const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
+    const showMore = useCallback(
+        () => setVisibleCount((count) => count + BATCH_SIZE),
+        []
     )
 
-    function onQueryChange(value: string) {
-        setSearchValue(value)
-        setCurrentPage(1)
-    }
-
-    const columns = createColumns(
-        highlightFunctionForSearchWords(wordsToHighlight.inText),
-        highlightFunctionForSearchWords(wordsToHighlight.inAuthors),
-        (author) => onQueryChange(toggleAuthorFacet(searchValue, author))
-    )
+    const sorted = useMemo(() => {
+        const { key, order } = sort
+        if (!order) return filtered
+        const sign = order === "ascend" ? 1 : -1
+        return [...filtered].sort((a, b) => sign * COMPARE[key](a, b))
+    }, [filtered, sort])
 
     return (
         <AdminLayout title="Datasets">
             <main className="chart-list">
-                <ChartSearchToolbar
-                    query={searchValue}
-                    onQueryChange={onQueryChange}
-                    tags={[]}
-                    authors={authorCounts}
-                    facets={FACETS}
-                    searchedIn="the name, catalog path, id and people"
-                    autoFocus
-                />
+                <div className="chart-search">
+                    <Input
+                        className="chart-search__input"
+                        placeholder="Search by name, catalog path, id or person"
+                        value={searchValue}
+                        onChange={(e) => {
+                            setSearchValue(e.target.value)
+                            setVisibleCount(BATCH_SIZE)
+                        }}
+                        allowClear
+                        autoFocus
+                    />
+                    {data && (
+                        <span>
+                            {filtered.length === data.length
+                                ? `${data.length.toLocaleString()} datasets`
+                                : `${filtered.length.toLocaleString()} of ${data.length.toLocaleString()} datasets`}
+                        </span>
+                    )}
+                </div>
                 <Table
                     size="small"
                     tableLayout="fixed"
-                    columns={columns}
-                    dataSource={filteredDatasets}
+                    columns={createColumns(highlight, sort)}
+                    dataSource={sorted.slice(0, visibleCount)}
                     rowKey={(dataset) => dataset.id}
                     loading={!data}
-                    pagination={{
-                        current: currentPage,
-                        pageSize,
-                        onChange: (page, size) => {
-                            setCurrentPage(page)
-                            setPageSize(size)
-                        },
-                        showSizeChanger: true,
-                        pageSizeOptions: [25, 50, 100, 200],
-                        placement: ["topStart", "bottomEnd"],
-                        showTotal: (total, [from, to]) =>
-                            `${from}–${to} of ${total.toLocaleString()} ${total === 1 ? "dataset" : "datasets"}` +
-                            (deferredQuery.trim()
-                                ? ` (${datasets.length.toLocaleString()} total)`
-                                : ""),
+                    pagination={false}
+                    onChange={(_pagination, _filters, sorter) => {
+                        const { columnKey, order } = Array.isArray(sorter)
+                            ? sorter[0]
+                            : sorter
+                        setSort({
+                            key: columnKey as Sort["key"],
+                            order: order ?? null,
+                        })
+                        setVisibleCount(BATCH_SIZE)
                     }}
                 />
+                {visibleCount < sorted.length && (
+                    // Remounted after each batch, so a fresh observer checks
+                    // again whether the end of the list is still in reach
+                    <LoadMoreTrigger key={visibleCount} onVisible={showMore} />
+                )}
             </main>
         </AdminLayout>
     )
