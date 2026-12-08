@@ -32,6 +32,8 @@
     gap: 4px;
 }
 
+// Only shown on the row under the pointer, so the list doesn't repeat it on
+// every line
 .dataset-list__copy {
     flex-shrink: 0;
     padding: 0 2px;
@@ -39,8 +41,14 @@
     background: none;
     color: #999;
     line-height: 1;
+    opacity: 0;
 
     &:hover {
         color: #333;
     }
+}
+
+.ant-table-row:hover .dataset-list__copy,
+.dataset-list__copy:focus-visible {
+    opacity: 1;
 }

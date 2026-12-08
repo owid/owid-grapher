@@ -106,13 +106,10 @@ function DatasetCell({
     dataset: ListedDataset
     highlight: Highlighter
 }) {
-    // Nearly all non-redistributable datasets are private too, and that label
-    // says more
-    const label = dataset.nonRedistributable
-        ? "non-redistributable"
-        : dataset.isPrivate
-          ? "unpublished"
-          : undefined
+    const labels = [
+        ...(dataset.isPrivate ? ["unpublished"] : []),
+        ...(dataset.nonRedistributable ? ["non-redistributable"] : []),
+    ]
     const { catalogPath } = dataset
     return (
         <>
@@ -120,9 +117,9 @@ function DatasetCell({
                 className="chart-list__title dataset-list__title dataset-list__line"
                 title={dataset.name}
             >
-                {label && (
+                {labels.length > 0 && (
                     <span className="chart-list__draft-label dataset-list__label">
-                        {label}:
+                        {labels.join(", ")}:
                     </span>
                 )}
                 {/* Not draggable, so that dragging across it selects it */}
