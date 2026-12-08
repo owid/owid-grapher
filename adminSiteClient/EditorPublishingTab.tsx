@@ -19,6 +19,7 @@ import { EditableTags } from "./EditableTags.js"
 
 interface EditorPublishingTabProps {
     editor: ConfigEditor
+    isPublished: boolean
 
     indicatorId: number | undefined
     indicatorConfig: GrapherInterface | undefined
@@ -36,7 +37,7 @@ interface EditorPublishingTabProps {
 @observer
 export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
     override render(): React.ReactElement {
-        const { editor, indicatorId, indicatorConfig } = this.props
+        const { editor, isPublished, indicatorId, indicatorConfig } = this.props
         const { grapherState } = editor
         return (
             <>
@@ -55,7 +56,7 @@ export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
                         helpText="Human-friendly URL for this chart"
                     />
                 </Section>
-                {(grapherState.id || grapherState.isPublished) && (
+                {(grapherState.id || isPublished) && (
                     <Section name="Copy as Markdown">
                         <Space orientation="vertical" size="small">
                             {grapherState.id && (
@@ -69,7 +70,7 @@ export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
                                     Copy admin URL
                                 </Button>
                             )}
-                            {grapherState.isPublished && (
+                            {isPublished && (
                                 <Button
                                     onClick={() =>
                                         copyToClipboard(

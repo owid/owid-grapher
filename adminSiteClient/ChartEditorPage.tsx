@@ -365,7 +365,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         const body: GrapherInterface = {
             ...patch,
             title: patch.title || grapherState.effectiveTitle,
-            ...(grapherState.isPublished && !patch.slug
+            ...(this.published && !patch.slug
                 ? { slug: grapherState.displaySlug }
                 : {}),
         }
@@ -467,7 +467,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
 
             togglePublished: async () => {
                 const { grapherState } = editor
-                const wasPublished = grapherState.isPublished
+                const wasPublished = this.published
                 if (wasPublished) {
                     const message = makeUnpublishConfirmMessage(this.references)
                     if (!window.confirm(message)) return
@@ -577,6 +577,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                         {this.renderEtlSourceSection()}
                         <EditorPublishingTab
                             editor={editor}
+                            isPublished={this.published}
                             indicatorId={this.indicatorId}
                             indicatorConfig={this.indicatorConfig}
                             isInheritanceEnabled={this.isInheritanceEnabled}
@@ -604,6 +605,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             editor={editor}
             editingErrors={editingErrors}
             isNewChart={editor.grapherState.id === undefined}
+            isPublished={this.published}
             actions={this.saveActions(editor)}
         />
     )

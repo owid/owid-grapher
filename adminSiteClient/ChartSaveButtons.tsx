@@ -18,6 +18,7 @@ interface ChartSaveButtonsProps {
     editor: ConfigEditor
     editingErrors: string[]
     isNewChart: boolean
+    isPublished: boolean
     actions: ChartSaveActions
 }
 
@@ -53,7 +54,8 @@ export class ChartSaveButtons extends Component<ChartSaveButtonsProps> {
     }
 
     override render() {
-        const { editor, editingErrors, isNewChart, actions } = this.props
+        const { editor, editingErrors, isNewChart, isPublished, actions } =
+            this.props
         const { grapherState } = editor
 
         const hasEditingErrors = editingErrors.length > 0
@@ -67,7 +69,7 @@ export class ChartSaveButtons extends Component<ChartSaveButtonsProps> {
                         onClick={this.onSaveChart}
                         disabled={isSavingDisabled}
                     >
-                        {grapherState.isPublished
+                        {isPublished
                             ? "Update chart"
                             : isNewChart
                               ? "Create draft"
@@ -89,9 +91,7 @@ export class ChartSaveButtons extends Component<ChartSaveButtonsProps> {
                                 onClick={actions.togglePublished}
                                 disabled={isSavingDisabled}
                             >
-                                {grapherState.isPublished
-                                    ? "Unpublish"
-                                    : "Publish"}
+                                {isPublished ? "Unpublish" : "Publish"}
                             </button>{" "}
                             <button
                                 className="btn btn-danger"
