@@ -1,6 +1,6 @@
 /**
  * Frames are a lightweight columnar data structure, and they have less overhead
- * a full OwidTable.
+ * than a full OwidTable.
  *
  * There are also methods in here that can efficiently join frames on shared keys
  * without constructing full OwidTables.
@@ -27,8 +27,8 @@ export interface Frame {
     /** In output order */
     columns: FrameColumn[]
     numRows: number
-    /** Set when we know that every row has distinct values for this key; e.g. "entityId,year" */
-    uniqueKey?: string
+    /** Set when we know that every row has distinct values for this key; e.g. ["entityId", "year"] */
+    uniqueKey?: PairKey
 }
 
 /**
@@ -75,14 +75,14 @@ export const frameToTable = (frame: Frame): OwidTable =>
 // ---------------------------------------------------------------------------
 
 /**
- * Full outer join of 3-column `IndicatorFrame`s on `(time, entityId)`.
+ * Full outer join of 3-column `IndicatorFrame`s on `(entityId, time)`.
  *
  * Output columns are `[entityId, time, ...values]`, with
  * `ErrorValueTypes.NoMatchingValueAfterJoin` where an indicator has no row for
- * a `(time, entityId)` key.
+ * an `(entityId, time)` key.
  *
  * Overall, it works as follows:
- * 1. Collect all unique `(time, entityId)` keys across all indicators, and give them an incremental output row index.
+ * 1. Collect all unique `(entityId, time)` keys across all indicators, and give them an incremental output row index.
  * 2. For each frame, create an Int32Array which contains the key index for every row in that frame.
  * 3. For each indicator, start from a value column that's filled with NoMatchingValueAfterJoin values, and write each input row's value into
  *    its output row (the first row wins if a key repeats).
@@ -92,7 +92,7 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
     if (indicators.length === 1) return indicatorFrameToFrame(indicators[0])
 
     const [first] = indicators
-    const uniqueKey = `${OwidTableSlugs.EntityId},${first.timeDef.slug}`
+    const uniqueKey: PairKey = [OwidTableSlugs.EntityId, first.timeDef.slug]
 
     // Fast path: for multi-indicator charts, indicators often come from the
     // same dataset and share the exact same unique keys in the same order.
@@ -103,7 +103,7 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
     )
         return joinAlignedFrames(indicators, uniqueKey)
 
-    // Pass 1: collect every distinct (time, entityId) key in indicator order
+    // Pass 1: collect every distinct (entityId, time) key in indicator order
     const { outEntityIds, outTimes, outRowsByIndicator, firstOwnsAllRows } =
         collectUniqueKeys(indicators)
     const numOutRows = outTimes.length
@@ -144,7 +144,7 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
 /** Zero-copy join when all indicators share identical unique keys in the same order */
 const joinAlignedFrames = (
     indicators: IndicatorFrame[],
-    uniqueKey: string
+    uniqueKey: PairKey
 ): Frame => {
     const [first] = indicators
     return {
@@ -230,7 +230,7 @@ export const leftJoinWithFallbacks = (
     return {
         columns: outColumns,
         numRows: base.numRows,
-        uniqueKey: baseKey.join(","),
+        uniqueKey: baseKey,
     }
 }
 
@@ -301,11 +301,11 @@ const gatherColumnValues = (
     source: CoreValueType[],
     rowIndices: Int32Array
 ): CoreValueType[] => {
-    const values: CoreValueType[] = []
-    for (const row of rowIndices) {
-        values.push(
+    const values: CoreValueType[] = new Array(rowIndices.length)
+    for (let i = 0; i < rowIndices.length; i++) {
+        const row = rowIndices[i]
+        values[i] =
             row === -1 ? ErrorValueTypes.NoMatchingValueAfterJoin : source[row]
-        )
     }
     return values
 }
@@ -318,7 +318,7 @@ const logDuplicateJoinKey = (): void => {
 // Key alignment, uniqueness & enumeration
 // ---------------------------------------------------------------------------
 
-/** Whether every indicator has the same `(time, entityId)` keys in the same order */
+/** Whether every indicator has the same `(entityId, time)` keys in the same order */
 const haveIdenticalKeys = (indicators: IndicatorFrame[]): boolean => {
     const [first] = indicators
     const numRows = first.entityIds.length
@@ -365,14 +365,15 @@ const areKeysUniqueByRun = (
 }
 
 const isUniqueOnKey = (frame: Frame, key: PairKey): boolean => {
-    if (frame.uniqueKey === key.join(",")) return true
+    if (frame.uniqueKey?.[0] === key[0] && frame.uniqueKey[1] === key[1])
+        return true
     const columns = getPairKeyColumns(frame, key)
     if (!columns) return false
     return areKeysUniqueByRun(columns[0], columns[1])
 }
 
 /**
- * Collects all distinct `(time, entityId)` keys across `indicators` in order
+ * Collects all distinct `(entityId, time)` keys across `indicators` in order
  * and maps each indicator's input rows to their output row index.
  */
 const collectUniqueKeys = (
@@ -451,7 +452,10 @@ const writeOutputRows = (
 /** Keeps the first row for each distinct key, logging duplicates once per key */
 const deduplicateOnKey = (frame: Frame, key: PairKey): Frame => {
     const columns = getPairKeyColumns(frame, key)
-    if (!columns) return EMPTY_FRAME
+    if (!columns)
+        throw new Error(
+            `Cannot deduplicate frame: missing key columns (${key.join(", ")})`
+        )
 
     const [firstKey, secondKey] = columns
     const seen = new PairMap<number>()
@@ -473,8 +477,7 @@ const deduplicateOnKey = (frame: Frame, key: PairKey): Frame => {
     }
 
     // The frame was already unique on this key before, so we can just return it as-is.
-    if (keptRows.length === frame.numRows)
-        return { ...frame, uniqueKey: key.join(",") }
+    if (keptRows.length === frame.numRows) return { ...frame, uniqueKey: key }
 
     return {
         columns: frame.columns.map(({ def, values }) => ({
@@ -482,7 +485,7 @@ const deduplicateOnKey = (frame: Frame, key: PairKey): Frame => {
             values: keptRows.map((row) => values[row]),
         })),
         numRows: keptRows.length,
-        uniqueKey: key.join(","),
+        uniqueKey: key,
     }
 }
 
@@ -490,9 +493,7 @@ const deduplicateOnKey = (frame: Frame, key: PairKey): Frame => {
 // Fallback matching
 // ---------------------------------------------------------------------------
 
-interface FallbackMatcher {
-    match(baseRow: number): number | undefined
-}
+type FallbackMatcher = (baseRow: number) => number | undefined
 
 /**
  * Creates a lazy lookup from `baseFrame` rows to `otherFrame` rows on `key`.
@@ -528,23 +529,21 @@ const createSingleKeyMatcher = (
     let cachedKey: CoreValueType
     let cachedRow: number | undefined
 
-    return {
-        match(baseRow: number): number | undefined {
-            const keyValue = baseValues[baseRow]
-            if (hasCached && keyValue === cachedKey) return cachedRow
+    return (baseRow: number): number | undefined => {
+        const keyValue = baseValues[baseRow]
+        if (hasCached && keyValue === cachedKey) return cachedRow
 
-            if (!index) {
-                index = new Map()
-                // Later rows overwrite earlier ones: the last match wins
-                for (let row = 0; row < otherFrame.numRows; row++)
-                    index.set(otherValues[row], row)
-            }
+        if (!index) {
+            index = new Map()
+            // Later rows overwrite earlier ones: the last match wins
+            for (let row = 0; row < otherFrame.numRows; row++)
+                index.set(otherValues[row], row)
+        }
 
-            cachedKey = keyValue
-            cachedRow = index.get(keyValue)
-            hasCached = true
-            return cachedRow
-        },
+        cachedKey = keyValue
+        cachedRow = index.get(keyValue)
+        hasCached = true
+        return cachedRow
     }
 }
 
@@ -568,26 +567,24 @@ const createPairKeyMatcher = (
     let cachedSecond: CoreValueType
     let cachedRow: number | undefined
 
-    return {
-        match(baseRow: number): number | undefined {
-            const first = baseFirst[baseRow]
-            const second = baseSecond[baseRow]
-            if (hasCached && first === cachedFirst && second === cachedSecond)
-                return cachedRow
-
-            if (!index) {
-                index = new PairMap()
-                // Later rows overwrite earlier ones: the last match wins
-                for (let row = 0; row < otherFrame.numRows; row++)
-                    index.set(otherFirst[row], otherSecond[row], row)
-            }
-
-            cachedFirst = first
-            cachedSecond = second
-            cachedRow = index.get(first, second)
-            hasCached = true
+    return (baseRow: number): number | undefined => {
+        const first = baseFirst[baseRow]
+        const second = baseSecond[baseRow]
+        if (hasCached && first === cachedFirst && second === cachedSecond)
             return cachedRow
-        },
+
+        if (!index) {
+            index = new PairMap()
+            // Later rows overwrite earlier ones: the last match wins
+            for (let row = 0; row < otherFrame.numRows; row++)
+                index.set(otherFirst[row], otherSecond[row], row)
+        }
+
+        cachedFirst = first
+        cachedSecond = second
+        cachedRow = index.get(first, second)
+        hasCached = true
+        return cachedRow
     }
 }
 
@@ -605,7 +602,7 @@ const matchRowsByFallbacks = (
 
     for (let baseRow = 0; baseRow < baseFrame.numRows; baseRow++) {
         for (const matcher of matchers) {
-            const row = matcher.match(baseRow)
+            const row = matcher(baseRow)
             if (row !== undefined) {
                 matchedRows[baseRow] = row
                 break

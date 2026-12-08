@@ -319,10 +319,10 @@ const buildValueColumn = (
     if (dimension.targetYear !== undefined)
         def.targetTime = dimension.targetYear
 
-    const display = trimObject({
+    const display: OwidVariableDisplayConfigInterface = trimObject({
         conversionFactor: metadata.display?.conversionFactor,
         ...trimObject(dimension.display ?? {}),
-    }) as OwidVariableDisplayConfigInterface
+    })
 
     let values = rawValues
     if (!_.isEmpty(display)) {
@@ -429,11 +429,12 @@ const withYearDerivedFromDay = (frame: Frame): Frame => {
     if (!dayColumn) return frame
 
     const yearByDay = new Map<number, number>()
-    const years = dayColumn.values.map((day) => {
-        let year = yearByDay.get(day as number)
+    const dayValues = dayColumn.values as number[]
+    const years = dayValues.map((day) => {
+        let year = yearByDay.get(day)
         if (year === undefined) {
-            year = getYearFromDaysSinceEpoch(day as number)
-            yearByDay.set(day as number, year)
+            year = getYearFromDaysSinceEpoch(day)
+            yearByDay.set(day, year)
         }
         return year
     })
