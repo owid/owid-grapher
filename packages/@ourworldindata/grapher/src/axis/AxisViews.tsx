@@ -39,6 +39,7 @@ export class VerticalAxisGridLines extends React.Component<VerticalAxisGridLines
 
         const axis = this.props.axis.clone()
         axis.range = bounds.yRange()
+        const place = axis.placer
 
         return (
             <g
@@ -62,9 +63,9 @@ export class VerticalAxisGridLines extends React.Component<VerticalAxisGridLines
                             className={className}
                             key={t.value}
                             x1={roundForSvg(bounds.left)}
-                            y1={roundForSvg(axis.place(t.value))}
+                            y1={roundForSvg(place(t.value))}
                             x2={roundForSvg(bounds.right)}
-                            y2={roundForSvg(axis.place(t.value))}
+                            y2={roundForSvg(place(t.value))}
                             stroke={color}
                             strokeWidth={strokeWidth}
                             strokeDasharray={t.solid ? undefined : dasharray}
@@ -90,6 +91,7 @@ export class HorizontalAxisGridLines extends React.Component<HorizontalAxisGridL
 
         const axis = this.props.axis.clone()
         axis.range = bounds.xRange()
+        const place = axis.placer
 
         return (
             <g
@@ -109,9 +111,9 @@ export class HorizontalAxisGridLines extends React.Component<HorizontalAxisGridL
                         <line
                             id={makeFigmaId(axis.formatTick(t.value))}
                             key={t.value}
-                            x1={roundForSvg(axis.place(t.value))}
+                            x1={roundForSvg(place(t.value))}
                             y1={roundForSvg(bounds.bottom)}
-                            x2={roundForSvg(axis.place(t.value))}
+                            x2={roundForSvg(place(t.value))}
                             y2={roundForSvg(bounds.top)}
                             stroke={color}
                             strokeWidth={strokeWidth}

@@ -432,6 +432,9 @@ export class StackedAreaChart
         const xPoint = series[0].points[hoveredPointIndex]
         if (xPoint === undefined) return undefined
 
+        const placeX = horizontalAxis.placer,
+            placeY = verticalAxis.placer
+
         return (
             // Disable pointer events to avoid interfering with enter/leave tracking of areas
             <g className="hoverIndicator" style={{ pointerEvents: "none" }}>
@@ -448,13 +451,9 @@ export class StackedAreaChart
                     return (
                         <circle
                             key={series.seriesName}
-                            cx={roundForSvg(
-                                horizontalAxis.place(point.position)
-                            )}
+                            cx={roundForSvg(placeX(point.position))}
                             cy={roundForSvg(
-                                verticalAxis.place(
-                                    point.value + point.valueOffset
-                                )
+                                placeY(point.value + point.valueOffset)
                             )}
                             r={2}
                             fill={series.color}

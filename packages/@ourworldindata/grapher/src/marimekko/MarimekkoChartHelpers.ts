@@ -41,18 +41,17 @@ export function toPlacedMarimekkoSeries(
     const onePixelInDomain =
         verticalAxis.invert(barY - 1) - verticalAxis.invert(barY)
     const placeholderHeight = noDataAreaHeight()
+    const placeX = horizontalAxis.placer,
+        placeY = verticalAxis.placer
 
     const placedSeries: PlacedMarimekkoSeries[] = []
     let xOffset = 0
     for (const series of sortedSeries) {
         const xValue = series.xPoint?.value ?? 1 // one is the default here because if no x dim is given we make all bars the same width
-        const barWidth = horizontalAxis.place(xValue) - originX
+        const barWidth = placeX(xValue) - originX
         const barHeight =
             series.yPoint !== undefined
-                ? barY -
-                  verticalAxis.place(
-                      Math.max(series.yPoint.value, onePixelInDomain)
-                  )
+                ? barY - placeY(Math.max(series.yPoint.value, onePixelInDomain))
                 : placeholderHeight
 
         placedSeries.push({
