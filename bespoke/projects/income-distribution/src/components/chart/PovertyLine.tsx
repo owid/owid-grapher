@@ -12,6 +12,7 @@ import {
     GRAY_70,
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 
+import { useBespokeAnalytics } from "../../../../../hooks/useBespokeAnalytics.js"
 import { INT_POVERTY_LINE, INTERNATIONAL_DOLLAR } from "../../core/constants.js"
 import { formatIncome } from "../../core/currency.js"
 import { timeIntervalNoun } from "../../core/format.js"
@@ -142,6 +143,7 @@ export function usePovertyLineInteraction({
         },
         [incomeAtEvent, onSetPovertyLine, clampIncome]
     )
+    const track = useBespokeAnalytics()
     const onPointerUp = useCallback(
         (event: React.PointerEvent<SVGGElement>) => {
             if (!isDraggingRef.current) return
@@ -149,8 +151,9 @@ export function usePovertyLineInteraction({
             setDragStartLine(null)
             if (event.currentTarget.hasPointerCapture(event.pointerId))
                 event.currentTarget.releasePointerCapture(event.pointerId)
+            track({ action: "poverty_line_drag" })
         },
-        []
+        [track]
     )
     const clearPovertyLine = useMemo(
         () =>
@@ -158,8 +161,9 @@ export function usePovertyLineInteraction({
             ((): void => {
                 setClearHintAt(null)
                 onClearPovertyLine()
+                track({ action: "poverty_line_clear" })
             }),
-        [onClearPovertyLine]
+        [onClearPovertyLine, track]
     )
     const onKeyDown = useCallback(
         (event: React.KeyboardEvent<SVGGElement>) => {

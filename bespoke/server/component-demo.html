@@ -94,6 +94,13 @@
                         embedOptions: variant.demoEmbedOptions,
                         dataUrl,
                         metadataUrl,
+                        onAnalyticsEvent: (event) =>
+                            console.debug(
+                                "[bespoke analytics]",
+                                "{{PROJECT}}",
+                                variant.name,
+                                event
+                            ),
                     })
                 }
             }

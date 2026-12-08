@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { parseAsInteger, parseAsString } from "nuqs"
 
+import { useBespokeAnalytics } from "../../../../hooks/useBespokeAnalytics.js"
 import { useUrlState } from "../../../../hooks/useUrlState.js"
 import {
     clampSlide,
@@ -193,6 +194,7 @@ export function useWalkthroughNavigation({
     swipeHandlers: ReturnType<typeof useSwipe>
     isNudging: boolean
 } {
+    const track = useBespokeAnalytics()
     const [walkthroughId, setWalkthroughId] = useUrlState({
         key: "walkthrough",
         parser: parseAsString,
@@ -219,8 +221,9 @@ export function useWalkthroughNavigation({
             shouldScrollIntoViewRef.current = true
             setWalkthroughId(id)
             setRawSlide(1)
+            track({ action: "walkthrough_open", target: id })
         },
-        [setWalkthroughId, setRawSlide]
+        [setWalkthroughId, setRawSlide, track]
     )
     useEffect(() => {
         if (!walkthrough || !shouldScrollIntoViewRef.current) return
@@ -230,11 +233,18 @@ export function useWalkthroughNavigation({
         scrollIntoViewIfCutOff(element)
     }, [walkthrough, chartRef])
     const close = useCallback(() => {
-        if (walkthrough && slideNumber >= walkthrough.slides.length)
-            setWatchedIds((ids) => new Set([...ids, walkthrough.id]))
+        if (walkthrough) {
+            if (slideNumber >= walkthrough.slides.length)
+                setWatchedIds((ids) => new Set([...ids, walkthrough.id]))
+            track({
+                action: "walkthrough_close",
+                target: walkthrough.id,
+                context: String(slideNumber),
+            })
+        }
         setWalkthroughId("")
         setRawSlide(1)
-    }, [walkthrough, slideNumber, setWalkthroughId, setRawSlide])
+    }, [walkthrough, slideNumber, setWalkthroughId, setRawSlide, track])
     const toggle = useCallback(
         (id: string) => (walkthrough?.id === id ? close() : open(id)),
         [walkthrough, close, open]
@@ -242,9 +252,22 @@ export function useWalkthroughNavigation({
     const goTo = useCallback(
         (next: number) => {
             if (!walkthrough) return
-            setRawSlide(clampSlide(next, walkthrough))
+            const clamped = clampSlide(next, walkthrough)
+            setRawSlide(clamped)
+            if (clamped !== slideNumber) {
+                track({
+                    action: "walkthrough_slide",
+                    target: walkthrough.id,
+                    context: String(clamped),
+                })
+                if (clamped === walkthrough.slides.length)
+                    track({
+                        action: "walkthrough_complete",
+                        target: walkthrough.id,
+                    })
+            }
         },
-        [walkthrough, setRawSlide]
+        [walkthrough, slideNumber, setRawSlide, track]
     )
     const previous = useCallback(
         () => goTo(slideNumber - 1),

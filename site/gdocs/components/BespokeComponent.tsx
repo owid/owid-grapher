@@ -20,6 +20,9 @@ import {
     BESPOKE_BASE_URL,
     BESPOKE_DATA_URL,
 } from "../../../settings/clientSettings.mjs"
+import { SiteAnalytics } from "../../SiteAnalytics.js"
+
+const analytics = new SiteAnalytics()
 
 /**
  * Renders a bespoke component inside a Shadow DOM container.
@@ -87,6 +90,16 @@ export function BespokeComponent({
     const error = configError ?? loadError
 
     useEffect(() => {
+        if (!configError) return
+        analytics.logBespokeError(
+            block.bundle,
+            block.variant,
+            "config_error",
+            configError
+        )
+    }, [configError, block.bundle, block.variant])
+
+    useEffect(() => {
         if (!hasBeenVisible || !definition || !urls) return
 
         const container = containerRef.current
@@ -106,21 +119,35 @@ export function BespokeComponent({
             embedOptions,
             dataUrl: urls.dataUrl,
             metadataUrl: urls.metadataUrl,
+            onAnalyticsEvent: (event) =>
+                analytics.logBespokeInteraction(
+                    block.bundle,
+                    block.variant,
+                    event
+                ),
             signal: abortController.signal,
         })
             .then(({ dispose }) => {
                 if (abortController.signal.aborted) return
                 if (dispose) disposeRef.current = dispose
                 setIsLoading(false)
+                analytics.logBespokeView(block.bundle, block.variant)
             })
             .catch((err) => {
                 if (abortController.signal.aborted) return
                 const message =
                     err instanceof Error ? err.message : "Unknown error"
+                const isConfigErr = isBespokeConfigError(err)
                 setLoadError(
-                    isBespokeConfigError(err)
+                    isConfigErr
                         ? `Invalid config for bespoke bundle "${block.bundle}": ${message}`
                         : `Failed to load bespoke bundle "${block.bundle}": ${message}`
+                )
+                analytics.logBespokeError(
+                    block.bundle,
+                    block.variant,
+                    isConfigErr ? "config_error" : "load_error",
+                    message
                 )
                 console.error(
                     `Failed to hydrate bespoke bundle "${block.bundle}":`,

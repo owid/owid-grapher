@@ -1,6 +1,7 @@
 import { useCallback } from "react"
 import cx from "clsx"
 
+import { useBespokeAnalytics } from "../../../../hooks/useBespokeAnalytics.js"
 import {
     Controls,
     ControlsRow,
@@ -156,6 +157,7 @@ export function useIncomeDistributionControlsProps({
             : povertyLine === INT_POVERTY_LINE
               ? "international"
               : "custom"
+    const track = useBespokeAnalytics()
     const setPovertyLineMode = useCallback(
         (mode: PovertyLineMode) => {
             if (mode === "off") setPovertyLine(null)
@@ -164,8 +166,10 @@ export function useIncomeDistributionControlsProps({
             // international line, ready to be dragged
             if (mode === "custom" && povertyLineMode !== "custom")
                 setPovertyLine(DEFAULT_CUSTOM_POVERTY_LINE)
+            if (mode !== povertyLineMode)
+                track({ action: "poverty_line_mode", target: mode })
         },
-        [povertyLineMode, setPovertyLine]
+        [povertyLineMode, setPovertyLine, track]
     )
     return {
         view: chartState.view,

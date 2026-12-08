@@ -7,6 +7,7 @@ import {
 } from "nuqs"
 import type { QueryStatus } from "@tanstack/react-query"
 
+import { useBespokeAnalytics } from "../../../../hooks/useBespokeAnalytics.js"
 import { useUrlState } from "../../../../hooks/useUrlState.js"
 import { useUserCountryInformation } from "../../../../hooks/useUserCountryInformation.js"
 import { combineStatuses } from "../../../../helpers/queryStatus.js"
@@ -87,14 +88,15 @@ export function useIncomeDistributionState(
     config: IncomeDistributionConfig,
     urls: BespokeComponentDataUrls
 ): IncomeDistributionState {
-    const [view, setView] = useUrlState({
+    const track = useBespokeAnalytics()
+    const [view, setRawView] = useUrlState({
         key: "view",
         parser: parseAsStringEnum<View>([...VIEWS]),
         defaultValue: config.view,
     })
     // May hold the "userLocation" sentinel until the user edits the
     // selection; it's resolved below
-    const [countries, setCountries] = useUrlState({
+    const [countries, setRawCountries] = useUrlState({
         key: "countries",
         parser: parseAsArrayOf(parseAsString),
         defaultValue: config.countries ?? DEFAULT_COUNTRIES,
@@ -105,14 +107,14 @@ export function useIncomeDistributionState(
         parser: parseAsFloat,
         defaultValue: config.povertyLine ?? 0,
     })
-    const [timeInterval, setTimeInterval] = useUrlState({
+    const [timeInterval, setRawTimeInterval] = useUrlState({
         key: "timeInterval",
         parser: parseAsStringEnum<TimeInterval>([...TIME_INTERVALS]),
         defaultValue: config.timeInterval,
     })
     // A country code (see currencyKey), INTERNATIONAL_DOLLAR.code or the
     // "userLocation" sentinel
-    const [currencyKey, setCurrencyKey] = useUrlState({
+    const [currencyKey, setRawCurrencyKey] = useUrlState({
         key: "currency",
         parser: parseAsString,
         defaultValue: config.currency ?? INTERNATIONAL_DOLLAR.code,
@@ -177,15 +179,64 @@ export function useIncomeDistributionState(
         }),
         [view, selectedCountries, povertyLine, timeInterval, currency]
     )
+    const setView = useCallback(
+        (nextView: View) => {
+            setRawView(nextView)
+            track({ action: "view_change", target: nextView })
+        },
+        [setRawView, track]
+    )
+    const setSelectedCountries = useCallback(
+        (nextCountries: string[]) => {
+            setRawCountries(nextCountries)
+            track({
+                action: "countries_change",
+                context: String(nextCountries.length),
+            })
+        },
+        [setRawCountries, track]
+    )
+    const setTimeInterval = useCallback(
+        (nextInterval: TimeInterval) => {
+            setRawTimeInterval(nextInterval)
+            track({ action: "time_interval_change", target: nextInterval })
+        },
+        [setRawTimeInterval, track]
+    )
+    const setCurrency = useCallback(
+        (nextCurrencyKey: string) => {
+            setRawCurrencyKey(nextCurrencyKey)
+            const source =
+                nextCurrencyKey === INTERNATIONAL_DOLLAR.code
+                    ? "international"
+                    : suggestedCurrency?.countryCode &&
+                        nextCurrencyKey === suggestedCurrency.countryCode
+                      ? "suggested"
+                      : "custom"
+            track({
+                action: "currency_change",
+                target: nextCurrencyKey,
+                context: source,
+            })
+        },
+        [setRawCurrencyKey, suggestedCurrency, track]
+    )
+
     const setters = useMemo(
         (): ChartStateSetters => ({
             setView,
-            setSelectedCountries: setCountries,
+            setSelectedCountries,
             setPovertyLine,
             setTimeInterval,
-            setCurrency: setCurrencyKey,
+            setCurrency,
         }),
-        [setView, setCountries, setPovertyLine, setTimeInterval, setCurrencyKey]
+        [
+            setView,
+            setSelectedCountries,
+            setPovertyLine,
+            setTimeInterval,
+            setCurrency,
+        ]
     )
 
     return {

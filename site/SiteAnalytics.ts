@@ -98,6 +98,52 @@ export class SiteAnalytics extends GrapherAnalytics {
         })
     }
 
+    logBespokeView(bundle: string, variant?: string): void {
+        this.logToGA({
+            event: EventCategory.BespokeView,
+            bespokeBundle: bundle,
+            ...(variant !== undefined && { bespokeVariant: variant }),
+        })
+    }
+
+    logBespokeInteraction(
+        bundle: string,
+        variant: string | undefined,
+        {
+            action,
+            target,
+            context,
+        }: {
+            action: string
+            target?: string
+            context?: string
+        }
+    ): void {
+        this.logToGA({
+            event: EventCategory.BespokeInteraction,
+            bespokeBundle: bundle,
+            ...(variant !== undefined && { bespokeVariant: variant }),
+            eventAction: action,
+            ...(target !== undefined && { eventTarget: target }),
+            ...(context !== undefined && { eventContext: context }),
+        })
+    }
+
+    logBespokeError(
+        bundle: string,
+        variant: string | undefined,
+        action: "config_error" | "load_error",
+        message: string
+    ): void {
+        this.logToGA({
+            event: EventCategory.BespokeError,
+            bespokeBundle: bundle,
+            ...(variant !== undefined && { bespokeVariant: variant }),
+            eventAction: action,
+            eventContext: message,
+        })
+    }
+
     logLatest(state: LatestState) {
         this.logToGA({
             event: EventCategory.SiteLatest,

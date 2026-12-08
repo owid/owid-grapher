@@ -11,6 +11,7 @@ import StylesTarget from "vite-plugin-css-position/react"
 
 import { migrateLegacyUrlParams } from "../../../helpers/legacyUrlParams.js"
 import { ConfigFromSpec, parseConfigFromSpec } from "../../../helpers/config.js"
+import { BespokeAnalyticsProvider } from "../../../hooks/useBespokeAnalytics.js"
 import { EmbedOptionsProvider } from "../../../hooks/useEmbedOptions.js"
 
 import { SimulationVariant } from "./variants/SimulationVariant.js"
@@ -165,7 +166,9 @@ export const mount: BespokeComponentMountFn = (
         <>
             <StylesTarget />
             <EmbedOptionsProvider options={opts.embedOptions}>
-                <variant.component config={config} urls={urls} />
+                <BespokeAnalyticsProvider onEvent={opts.onAnalyticsEvent}>
+                    <variant.component config={config} urls={urls} />
+                </BespokeAnalyticsProvider>
             </EmbedOptionsProvider>
         </>
     )

@@ -108,3 +108,48 @@ describe("find-in-page tracking", () => {
         expect(findEvents()).toHaveLength(0)
     })
 })
+
+describe("bespoke component analytics", () => {
+    beforeEach(() => {
+        gtmWindow.dataLayer = []
+    })
+
+    it("logs view, interaction, and error events with bundle and optional variant", () => {
+        const analytics = new SiteAnalytics()
+        analytics.logBespokeView("income-distribution", "tutorial")
+        analytics.logBespokeInteraction("income-distribution", "tutorial", {
+            action: "walkthrough_slide",
+            target: "how-to-use",
+            context: "2",
+        })
+        analytics.logBespokeError(
+            "unknown-bundle",
+            undefined,
+            "config_error",
+            'Unknown bespoke bundle: "unknown-bundle"'
+        )
+
+        expect(gtmWindow.dataLayer).toEqual([
+            expect.objectContaining({
+                event: EventCategory.BespokeView,
+                bespokeBundle: "income-distribution",
+                bespokeVariant: "tutorial",
+            }),
+            expect.objectContaining({
+                event: EventCategory.BespokeInteraction,
+                bespokeBundle: "income-distribution",
+                bespokeVariant: "tutorial",
+                eventAction: "walkthrough_slide",
+                eventTarget: "how-to-use",
+                eventContext: "2",
+            }),
+            expect.objectContaining({
+                event: EventCategory.BespokeError,
+                bespokeBundle: "unknown-bundle",
+                eventAction: "config_error",
+                eventContext: 'Unknown bespoke bundle: "unknown-bundle"',
+            }),
+        ])
+        expect("bespokeVariant" in gtmWindow.dataLayer[2]).toBe(false)
+    })
+})

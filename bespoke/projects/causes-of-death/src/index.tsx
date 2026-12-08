@@ -14,6 +14,7 @@ import {
     CurrentParamNameByLegacyName,
     migrateLegacyUrlParams,
 } from "../../../helpers/legacyUrlParams.js"
+import { BespokeAnalyticsProvider } from "../../../hooks/useBespokeAnalytics.js"
 import { EmbedOptionsProvider } from "../../../hooks/useEmbedOptions.js"
 
 import { CausesOfDeathChartWithProviders } from "./components/CausesOfDeathChart.js"
@@ -117,7 +118,9 @@ export const mount: BespokeComponentMountFn = (
         <>
             <StylesTarget />
             <EmbedOptionsProvider options={opts.embedOptions}>
-                <variant.component config={config} urls={urls} />
+                <BespokeAnalyticsProvider onEvent={opts.onAnalyticsEvent}>
+                    <variant.component config={config} urls={urls} />
+                </BespokeAnalyticsProvider>
             </EmbedOptionsProvider>
         </>
     )
