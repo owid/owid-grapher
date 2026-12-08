@@ -1,11 +1,10 @@
 import * as _ from "lodash-es"
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 import * as React from "react"
-import { observable, computed, action, makeObservable } from "mobx"
+import { computed, action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import {
     Bounds,
-    canWriteToClipboard,
     fetchWithTimeout,
     getOriginAttributions,
     makeDownloadCodeExamples,
@@ -33,11 +32,14 @@ import {
     OverlayHeader,
     NonRedistributableDataNotice,
 } from "@ourworldindata/components"
-import { useDataApiDownloadConfig } from "../hooks.js"
+import {
+    useDataApiDownloadConfig,
+    useObjectUrl,
+    useRasterizedExport,
+} from "../hooks.js"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faCircleExclamation,
-    faCopy,
     faInfoCircle,
 } from "@fortawesome/free-solid-svg-icons"
 import {
@@ -52,7 +54,7 @@ import {
     CoreColumn,
 } from "@ourworldindata/core-table"
 import { Modal } from "./Modal"
-import { GrapherRasterizeFn } from "../captionedChart/StaticChartRasterizer.js"
+import { GrapherRasterizeFn } from "../captionedChart/rasterizeSvg.js"
 import { TabPanel } from "react-aria-components"
 import { TabItem, Tabs } from "../tabs/Tabs.js"
 import {
@@ -60,6 +62,14 @@ import {
     DEFAULT_GRAPHER_BOUNDS_SQUARE,
     GrapherModal,
 } from "../core/GrapherConstants"
+
+const DOWNLOAD_PREFERENCES_STORAGE_KEY = "owid-grapher-download-preferences"
+
+interface DownloadPreferences {
+    shouldIncludeDetails: boolean
+    isSquareExport: boolean
+    isWikimediaExport: boolean
+}
 
 export interface DownloadModalManager {
     displaySlug: string
@@ -149,6 +159,10 @@ export class DownloadModal extends React.Component<DownloadModalProps> {
         this.props.manager.activeModal = undefined
     }
 
+    @action.bound private onOpenEmbedDialog(): void {
+        this.props.manager.activeModal = GrapherModal.Embed
+    }
+
     override render(): React.ReactElement {
         return (
             <Modal
@@ -186,7 +200,10 @@ export class DownloadModal extends React.Component<DownloadModalProps> {
                                 shouldForceMount
                                 className="download-modal__tab-content"
                             >
-                                <DownloadModalVisTab {...this.props} />
+                                <DownloadModalVisTab
+                                    {...this.props}
+                                    onOpenEmbedDialog={this.onOpenEmbedDialog}
+                                />
                             </TabPanel>
                             <TabPanel
                                 id={DownloadModalTabName.Data}
@@ -203,330 +220,210 @@ export class DownloadModal extends React.Component<DownloadModalProps> {
     }
 }
 
-@observer
-export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
-    constructor(props: DownloadModalProps) {
-        super(props)
+export function DownloadModalVisTab({
+    manager,
+    onOpenEmbedDialog,
+}: DownloadModalProps & {
+    onOpenEmbedDialog?: () => void
+}): React.ReactElement {
+    const hasDetails = !_.isEmpty(manager.detailsOrderedByReference)
+    const canExportSquare = !!manager.showAdminControls
+    const showInteractiveEmbedTip = !!(
+        manager.isOnArchivalPage || manager.hasArchivedPage
+    )
 
-        makeObservable<
-            DownloadModalVisTab,
-            | "svgBlob"
-            | "svgPreviewUrl"
-            | "pngBlob"
-            | "pngPreviewUrl"
-            | "canWriteToClipboard"
-            | "isReady"
-            | "shouldIncludeDetails"
-        >(this, {
-            svgBlob: observable,
-            svgPreviewUrl: observable,
-            pngBlob: observable,
-            pngPreviewUrl: observable,
-            canWriteToClipboard: observable,
-            isReady: observable,
-            shouldIncludeDetails: observable,
-        })
+    const [storedPreferences] = useState(readDownloadPreferences)
+    const [shouldIncludeDetails, setShouldIncludeDetails] = useState(
+        () => !!(storedPreferences.shouldIncludeDetails && hasDetails)
+    )
+    const [isExportingSquare, setIsExportingSquare] = useState(() =>
+        canExportSquare
+            ? (storedPreferences.isSquareExport ??
+              manager.staticBounds?.width === manager.staticBounds?.height)
+            : false
+    )
+    const [isWikimediaExport, setIsWikimediaExport] = useState(
+        () =>
+            storedPreferences.isWikimediaExport ??
+            manager.isWikimediaExport ??
+            false
+    )
+
+    const exportBounds = isExportingSquare
+        ? DEFAULT_GRAPHER_BOUNDS_SQUARE
+        : canExportSquare
+          ? DEFAULT_GRAPHER_BOUNDS
+          : (manager.staticBounds ?? DEFAULT_GRAPHER_BOUNDS)
+
+    const { state: exportState } = useRasterizedExport({
+        rasterize: manager.rasterize,
+        bounds: exportBounds,
+        includeDetails: shouldIncludeDetails,
+        isWikimediaExport,
+        enabled: !!manager.isOnChartOrMapTab,
+    })
+
+    const exported =
+        exportState.status === "ready" ? exportState.result : undefined
+    const fallbackPngUrl = `${manager.baseUrl || ""}.png${manager.queryStr || ""}`
+    const pngPreviewUrl = useObjectUrl(exported?.blob) || fallbackPngUrl
+    const svgPreviewUrl = useObjectUrl(exported?.svgBlob)
+
+    const isReady = exportState.status !== "loading"
+    const isRegenerating = !isReady
+
+    const captionedChartBounds =
+        manager.captionedChartBounds ?? DEFAULT_GRAPHER_BOUNDS
+    const targetBounds =
+        shouldIncludeDetails && !isExportingSquare
+            ? (manager.staticBoundsWithDetails ?? exportBounds)
+            : exportBounds
+    const { width: targetWidth, height: targetHeight } = targetBounds
+
+    let previewWidth: number
+    let previewHeight: number
+    const boundScalar = 0.17
+    if (
+        captionedChartBounds.width / captionedChartBounds.height >
+        targetWidth / targetHeight
+    ) {
+        previewHeight = Math.min(72, captionedChartBounds.height * boundScalar)
+        previewWidth = (targetWidth / targetHeight) * previewHeight
+    } else {
+        previewWidth = Math.min(102, captionedChartBounds.width * boundScalar)
+        previewHeight = (targetHeight / targetWidth) * previewWidth
     }
 
-    @computed private get staticBounds(): Bounds {
-        return this.manager.staticBounds ?? DEFAULT_GRAPHER_BOUNDS
+    const previewImageDimensions = {
+        width: Math.round(previewWidth),
+        height: Math.round(previewHeight),
     }
+    const imageStyle = { opacity: isReady ? 1 : 0 }
 
-    @computed private get captionedChartBounds(): Bounds {
-        return this.manager.captionedChartBounds ?? DEFAULT_GRAPHER_BOUNDS
-    }
-
-    @computed private get isExportingSquare(): boolean {
-        return (
-            this.manager.staticBounds?.width ===
-            this.manager.staticBounds?.height
-        )
-    }
-
-    @computed private get isWikimediaExport(): boolean {
-        return this.manager.isWikimediaExport ?? false
-    }
-
-    @computed private get targetBounds(): Bounds {
-        if (this.shouldIncludeDetails)
-            return this.manager.staticBoundsWithDetails ?? this.staticBounds
-        else return this.staticBounds
-    }
-
-    @computed private get targetWidth(): number {
-        return this.targetBounds.width
-    }
-
-    @computed private get targetHeight(): number {
-        return this.targetBounds.height
-    }
-
-    @computed private get manager(): DownloadModalManager {
-        return this.props.manager
-    }
-
-    private svgBlob: Blob | undefined = undefined
-    private svgPreviewUrl: string | undefined = undefined
-
-    private pngBlob: Blob | undefined = undefined
-    private pngPreviewUrl: string | undefined = undefined
-    private canWriteToClipboard: boolean = false
-
-    private isReady: boolean = false
-
-    private shouldIncludeDetails = false
-
-    @action.bound private export(): void {
-        // render the graphic then cache data-urls for display & blobs for downloads
-        this.manager
-            .rasterize({ includeDetails: this.shouldIncludeDetails })
-            .then(({ url, blob, svgUrl, svgBlob }) => {
-                this.pngPreviewUrl = url
-                this.pngBlob = blob
-                this.svgPreviewUrl = svgUrl
-                this.svgBlob = svgBlob
-                this.markAsReady()
-            })
-            .catch((err) => {
-                console.error(JSON.stringify(err))
-                this.markAsReady()
-            })
-    }
-
-    @action.bound private markAsReady(): void {
-        this.isReady = true
-    }
-
-    @action.bound private reset(): void {
-        this.isReady = false
-    }
-
-    @computed private get fallbackPngUrl(): string {
-        return `${this.manager.baseUrl || ""}.png${this.manager.queryStr || ""}`
-    }
-    @computed private get baseFilename(): string {
-        return this.manager.displaySlug
-    }
-
-    @action.bound private onPngDownload(): void {
-        const filename = this.baseFilename + ".png"
-        if (this.pngBlob) {
-            triggerDownloadFromBlob(filename, this.pngBlob)
+    const onPngDownload = (): void => {
+        const filename = `${manager.displaySlug}.png`
+        if (exported) {
+            triggerDownloadFromBlob(filename, exported.blob)
         } else {
-            triggerDownloadFromUrl(filename, this.fallbackPngUrl)
+            triggerDownloadFromUrl(filename, fallbackPngUrl)
         }
-        this.manager.logImageDownloadEvent?.("chart_download_png")
+        manager.logImageDownloadEvent?.("chart_download_png")
     }
 
-    @action.bound private onSvgDownload(): void {
-        const filename = this.baseFilename + ".svg"
-        if (this.svgBlob) {
-            triggerDownloadFromBlob(filename, this.svgBlob)
-        }
-        this.manager.logImageDownloadEvent?.("chart_download_svg")
+    const onSvgDownload = (): void => {
+        if (!exported) return
+        triggerDownloadFromBlob(`${manager.displaySlug}.svg`, exported.svgBlob)
+        manager.logImageDownloadEvent?.("chart_download_svg")
     }
 
-    @action.bound private toggleExportFormat(): void {
-        this.manager.staticBounds = this.isExportingSquare
-            ? DEFAULT_GRAPHER_BOUNDS
-            : DEFAULT_GRAPHER_BOUNDS_SQUARE
-    }
-
-    @action.bound private toggleExportForUseOnWikimedia(): void {
-        this.manager.isWikimediaExport = !this.isWikimediaExport
-    }
-
-    @action.bound private toggleIncludeDetails(): void {
-        this.shouldIncludeDetails = !this.shouldIncludeDetails
-    }
-
-    @computed private get hasDetails(): boolean {
-        return !_.isEmpty(this.manager.detailsOrderedByReference)
-    }
-
-    @computed private get showInteractiveEmbedTip(): boolean {
-        return !!(this.manager.isOnArchivalPage || this.manager.hasArchivedPage)
-    }
-
-    @action.bound openEmbedDialog(): void {
-        this.manager.activeModal = GrapherModal.Embed
-    }
-
-    @computed get showCopyPngButton(): boolean {
-        return !!this.manager.showAdminControls && this.canWriteToClipboard
-    }
-
-    @action.bound async onCopyPng(): Promise<void> {
-        try {
-            if (!this.pngBlob) return
-            await navigator.clipboard.write([
-                new ClipboardItem({ "image/png": this.pngBlob }),
-            ])
-        } catch (err) {
-            console.error("couldn't copy PNG to clipboard", err)
-        }
-    }
-
-    override componentDidMount(): void {
-        queueMicrotask(() => this.export())
-
-        void canWriteToClipboard().then(
-            (canWriteToClipboard) =>
-                (this.canWriteToClipboard = canWriteToClipboard)
-        )
-    }
-
-    override render(): React.ReactElement {
-        const {
-            manager,
-            svgPreviewUrl,
-            captionedChartBounds,
-            targetWidth,
-            targetHeight,
-            showInteractiveEmbedTip,
-        } = this
-        const pngPreviewUrl = this.pngPreviewUrl || this.fallbackPngUrl
-        const isRegenerating = !this.isReady
-
-        let previewWidth: number
-        let previewHeight: number
-        const boundScalar = 0.17
-        if (
-            captionedChartBounds.width / captionedChartBounds.height >
-            targetWidth / targetHeight
-        ) {
-            previewHeight = Math.min(
-                72,
-                captionedChartBounds.height * boundScalar
-            )
-            previewWidth = (targetWidth / targetHeight) * previewHeight
-        } else {
-            previewWidth = Math.min(
-                102,
-                captionedChartBounds.width * boundScalar
-            )
-            previewHeight = (targetHeight / targetWidth) * previewWidth
-        }
-
-        const previewImageDimensions = {
-            width: Math.round(previewWidth),
-            height: Math.round(previewHeight),
-        }
-        const imageStyle = { opacity: this.isReady ? 1 : 0 }
-
-        return (
-            <div>
-                {manager.isOnChartOrMapTab ? (
-                    <div className="download-modal__vis-section">
-                        {showInteractiveEmbedTip && (
-                            <Callout
-                                title="Did you know?"
-                                icon={<FontAwesomeIcon icon={faInfoCircle} />}
+    return (
+        <div>
+            {manager.isOnChartOrMapTab ? (
+                <div className="download-modal__vis-section">
+                    {showInteractiveEmbedTip && (
+                        <Callout
+                            title="Did you know?"
+                            icon={<FontAwesomeIcon icon={faInfoCircle} />}
+                        >
+                            Instead of downloading a static image of this chart,
+                            you can also{" "}
+                            <a
+                                onClick={onOpenEmbedDialog}
+                                data-track-note="chart_download_click_interactive_embed"
                             >
-                                Instead of downloading a static image of this
-                                chart, you can also{" "}
-                                <a
-                                    onClick={this.openEmbedDialog}
-                                    data-track-note="chart_download_click_interactive_embed"
-                                >
-                                    embed an interactive version
-                                </a>
-                                .{" "}
-                                {this.manager.isOnArchivalPage ? (
-                                    <>
-                                        The interactive version will stay fixed
-                                        over time and will always show the same
-                                        chart and data you are seeing now.
-                                    </>
-                                ) : (
-                                    <>
-                                        You can choose between a live embed that
-                                        always reflects our latest data updates,
-                                        or a snapshot embed that stays fixed at
-                                        the time you created it.
-                                    </>
-                                )}
-                            </Callout>
-                        )}
-                        <div className="download-modal__download-buttons">
-                            {this.showCopyPngButton && (
-                                <button
-                                    className="download-modal__copy-button"
-                                    onClick={this.onCopyPng}
-                                    disabled={isRegenerating}
-                                >
-                                    <FontAwesomeIcon icon={faCopy} />
-                                    Copy PNG
-                                </button>
+                                embed an interactive version
+                            </a>
+                            .{" "}
+                            {manager.isOnArchivalPage ? (
+                                <>
+                                    The interactive version will stay fixed over
+                                    time and will always show the same chart and
+                                    data you are seeing now.
+                                </>
+                            ) : (
+                                <>
+                                    You can choose between a live embed that
+                                    always reflects our latest data updates, or
+                                    a snapshot embed that stays fixed at the
+                                    time you created it.
+                                </>
                             )}
-                            <DownloadButton
-                                title="Image (PNG)"
-                                description="Suitable for most uses, widely compatible."
-                                previewImageUrl={pngPreviewUrl}
-                                previewImageDimensions={previewImageDimensions}
-                                onClick={this.onPngDownload}
-                                imageStyle={imageStyle}
-                                trackingNote="chart_download_modal_vis_png"
-                                disabled={isRegenerating}
-                            />
-                            <DownloadButton
-                                title="Vector graphic (SVG)"
-                                description="For high quality prints, or further editing the chart in graphics software."
-                                previewImageUrl={svgPreviewUrl}
-                                previewImageDimensions={previewImageDimensions}
-                                onClick={this.onSvgDownload}
-                                imageStyle={imageStyle}
-                                trackingNote="chart_download_modal_vis_svg"
-                                disabled={isRegenerating}
-                            />
-                        </div>
-                        {this.hasDetails && (
-                            <Checkbox
-                                checked={this.shouldIncludeDetails}
-                                label="Include terminology definitions at bottom of chart"
-                                onChange={(): void => {
-                                    this.reset()
-                                    this.toggleIncludeDetails()
-                                    this.export()
-                                }}
-                            />
-                        )}
-                        {this.manager.showAdminControls && (
-                            <Checkbox
-                                checked={this.isExportingSquare}
-                                label="Square format"
-                                onChange={action((): void => {
-                                    this.reset()
-                                    this.toggleExportFormat()
-                                    this.export()
-                                })}
-                            />
-                        )}
-                        <Checkbox
-                            checked={this.isWikimediaExport}
-                            label="Optimize SVG for Wikipedia upload"
-                            onChange={action((): void => {
-                                this.reset()
-                                this.toggleExportForUseOnWikimedia()
-                                this.export()
-                            })}
+                        </Callout>
+                    )}
+                    <div className="download-modal__download-buttons">
+                        <DownloadButton
+                            title="Image (PNG)"
+                            description="Suitable for most uses, widely compatible."
+                            previewImageUrl={pngPreviewUrl}
+                            previewImageDimensions={previewImageDimensions}
+                            onClick={onPngDownload}
+                            imageStyle={imageStyle}
+                            trackingNote="chart_download_modal_vis_png"
+                            disabled={isRegenerating}
+                        />
+                        <DownloadButton
+                            title="Vector graphic (SVG)"
+                            description="For high quality prints, or further editing the chart in graphics software."
+                            previewImageUrl={svgPreviewUrl}
+                            previewImageDimensions={previewImageDimensions}
+                            onClick={onSvgDownload}
+                            imageStyle={imageStyle}
+                            trackingNote="chart_download_modal_vis_svg"
+                            disabled={isRegenerating || !exported}
                         />
                     </div>
-                ) : (
-                    <Callout
-                        title="Chart can't currently be exported to image"
-                        icon={<FontAwesomeIcon icon={faCircleExclamation} />}
-                    >
-                        Try switching to the "Chart" or "Map" tab to download a
-                        static image of this chart.
-                        <br />
-                        You can also download the data used in this chart by
-                        navigating to the "Data" tab.
-                    </Callout>
-                )}
-            </div>
-        )
-    }
+                    {hasDetails && (
+                        <Checkbox
+                            checked={shouldIncludeDetails}
+                            label="Include terminology definitions at bottom of chart"
+                            onChange={(): void => {
+                                const next = !shouldIncludeDetails
+                                setShouldIncludeDetails(next)
+                                updateDownloadPreferences({
+                                    shouldIncludeDetails: next,
+                                })
+                            }}
+                        />
+                    )}
+                    {canExportSquare && (
+                        <Checkbox
+                            checked={isExportingSquare}
+                            label="Square format"
+                            onChange={(): void => {
+                                const next = !isExportingSquare
+                                setIsExportingSquare(next)
+                                updateDownloadPreferences({
+                                    isSquareExport: next,
+                                })
+                            }}
+                        />
+                    )}
+                    <Checkbox
+                        checked={isWikimediaExport}
+                        label="Optimize SVG for Wikipedia upload"
+                        onChange={(): void => {
+                            const next = !isWikimediaExport
+                            setIsWikimediaExport(next)
+                            updateDownloadPreferences({
+                                isWikimediaExport: next,
+                            })
+                        }}
+                    />
+                </div>
+            ) : (
+                <Callout
+                    title="Chart can't currently be exported to image"
+                    icon={<FontAwesomeIcon icon={faCircleExclamation} />}
+                >
+                    Try switching to the "Chart" or "Map" tab to download a
+                    static image of this chart.
+                    <br />
+                    You can also download the data used in this chart by
+                    navigating to the "Data" tab.
+                </Callout>
+            )}
+        </div>
+    )
 }
 
 const SourceAndCitationSection = ({ table }: { table?: OwidTable }) => {
@@ -911,4 +808,44 @@ function Callout(props: CalloutProps) {
             </p>
         </div>
     )
+}
+
+function readDownloadPreferences(): Partial<DownloadPreferences> {
+    const stored = readStoredObject()
+    return {
+        shouldIncludeDetails: toBooleanOrUndefined(stored.shouldIncludeDetails),
+        isSquareExport: toBooleanOrUndefined(stored.isSquareExport),
+        isWikimediaExport: toBooleanOrUndefined(stored.isWikimediaExport),
+    }
+}
+
+function updateDownloadPreferences(
+    changes: Partial<DownloadPreferences>
+): void {
+    try {
+        const merged = { ...readDownloadPreferences(), ...changes }
+        localStorage.setItem(
+            DOWNLOAD_PREFERENCES_STORAGE_KEY,
+            JSON.stringify(merged)
+        )
+    } catch {
+        // Storage is unavailable or full
+    }
+}
+
+function readStoredObject(): Record<string, unknown> {
+    try {
+        const raw = localStorage.getItem(DOWNLOAD_PREFERENCES_STORAGE_KEY)
+        if (raw === null) return {}
+        const parsed: unknown = JSON.parse(raw)
+        if (typeof parsed !== "object" || parsed === null) return {}
+        return parsed as Record<string, unknown>
+    } catch {
+        return {}
+    }
+}
+
+function toBooleanOrUndefined(value: unknown): boolean | undefined {
+    if (typeof value !== "boolean") return undefined
+    return value
 }

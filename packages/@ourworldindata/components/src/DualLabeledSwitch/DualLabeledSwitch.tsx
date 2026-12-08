@@ -5,6 +5,7 @@ import cx from "clsx"
 import { SwitchButton, SwitchField } from "react-aria-components"
 import type { Props as TippyProps } from "tippy.js"
 import { Tippy } from "@ourworldindata/utils"
+import type { TrackNote } from "@ourworldindata/types"
 
 interface DualLabeledSwitchProps {
     leftLabel: string
@@ -14,7 +15,7 @@ interface DualLabeledSwitchProps {
     tooltip?: string
     tooltipTheme?: string
     tooltipAppendTo?: TippyProps["appendTo"]
-    tracking?: string
+    tracking?: TrackNote
     className?: string
 }
 

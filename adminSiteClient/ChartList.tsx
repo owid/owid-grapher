@@ -341,12 +341,8 @@ function makeMarkdownLink(chart: ChartListItem, key: CopyOptionKey): string {
     }
 }
 
-async function copyMarkdownLink(
-    chart: ChartListItem,
-    key: CopyOptionKey
-): Promise<void> {
-    const ok = await copyToClipboard(makeMarkdownLink(chart, key))
-    if (ok) void message.success("Copied Markdown link")
+async function copyText(text: string, what: string): Promise<void> {
+    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
     else void message.error("Couldn't copy to the clipboard")
 }
 
@@ -388,16 +384,36 @@ function ActionsCell({
                                 label: "Copy as Markdown link",
                                 children: copyOptions,
                             },
+                            // Charts authored in the ETL have one, like multi-dims
+                            ...(chart.etlConfigCatalogPath
+                                ? [
+                                      { type: "divider" as const },
+                                      {
+                                          key: "catalog-path",
+                                          label: "Catalog path",
+                                      },
+                                  ]
+                                : []),
                         ],
                         onClick: (e) => {
-                            void copyMarkdownLink(chart, e.key as CopyOptionKey)
+                            if (e.key === "catalog-path") {
+                                void copyText(
+                                    chart.etlConfigCatalogPath ?? "",
+                                    "catalog path"
+                                )
+                                return
+                            }
+                            void copyText(
+                                makeMarkdownLink(chart, e.key as CopyOptionKey),
+                                "Markdown link"
+                            )
                         },
                     }}
                 >
-                    <Tooltip title="Copy link">
+                    <Tooltip title="Copy">
                         <Button
                             size="small"
-                            aria-label="Copy link"
+                            aria-label="Copy"
                             icon={<FontAwesomeIcon icon={faCopy} />}
                         />
                     </Tooltip>

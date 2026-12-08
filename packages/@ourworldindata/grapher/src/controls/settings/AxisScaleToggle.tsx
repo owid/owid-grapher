@@ -1,13 +1,13 @@
 import * as React from "react"
 import { action, makeObservable } from "mobx"
 import { observer } from "mobx-react"
-import { ScaleType } from "@ourworldindata/types"
+import { ChartSettingTrackNote, ScaleType } from "@ourworldindata/types"
 import { AxisConfig } from "../../axis/AxisConfig"
 import classnames from "clsx"
 
 export interface ScaleSetting {
     description: string
-    tracking: string
+    tracking: ChartSettingTrackNote
     scaleType: ScaleType
     setScaleType: (scaleType: ScaleType) => void
 }
