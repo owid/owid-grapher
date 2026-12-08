@@ -1,0 +1,53 @@
+.AgentDrawerToggle {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1060;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: $blue-90;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    font-size: 18px;
+
+    &:hover {
+        background: $blue-100;
+    }
+}
+
+.AgentDrawerToggle__count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: $vermillion;
+    font-size: 11px;
+    line-height: 18px;
+}
+
+.AgentDrawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1050;
+    width: 460px;
+    max-width: 100vw;
+    background: #fff;
+    border-left: 1px solid $gray-20;
+    box-shadow: -2px 0 12px rgba(0, 0, 0, 0.12);
+
+    &[hidden] {
+        display: none;
+    }
+
+    iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+}

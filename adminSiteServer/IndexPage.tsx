@@ -1,4 +1,8 @@
-import { ENV, DATA_API_FOR_ADMIN_UI } from "../settings/serverSettings.js"
+import {
+    ENV,
+    DATA_API_FOR_ADMIN_UI,
+    AGENTS_SERVER_URL,
+} from "../settings/serverSettings.js"
 import { viteAssetsForAdmin } from "../site/viteUtils.js"
 
 export const IndexPage = (props: {
@@ -14,7 +18,7 @@ export const IndexPage = (props: {
           username: "${props.username}",
           email: "${props.email}",
           isSuperuser: ${props.isSuperuser.toString()},
-          settings: ${JSON.stringify({ ENV, DATA_API_FOR_ADMIN_UI })}
+          settings: ${JSON.stringify({ ENV, DATA_API_FOR_ADMIN_UI, AGENTS_SERVER_URL })}
         })
         admin.start(document.querySelector("#app"))
 `
