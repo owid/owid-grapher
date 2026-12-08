@@ -149,11 +149,16 @@ export class GrapherAnalytics {
         })
     }
 
-    logSiteClick(action: TrackNote | SiteClickAction, label?: string): void {
+    logSiteClick(
+        action: TrackNote | SiteClickAction,
+        label?: string,
+        context?: string
+    ): void {
         this.logToGA({
             event: EventCategory.SiteClick,
             eventAction: action,
             eventTarget: label,
+            ...(context !== undefined && { eventContext: context }),
         })
     }
 
