@@ -130,10 +130,12 @@ class MultiEmbedder {
         {
             configUrl,
             embedUrl,
+            chartPageBaseUrl,
             additionalConfig,
         }: {
             configUrl: string
             embedUrl?: Url
+            chartPageBaseUrl?: string
             additionalConfig?: Partial<GrapherProgrammaticInterface>
         }
     ) {
@@ -160,7 +162,8 @@ class MultiEmbedder {
             common,
             additionalConfig
         )
-        if (!config.slug) config.isPublished = false
+        if (chartPageBaseUrl && config.slug)
+            config.chartPageUrl = `${chartPageBaseUrl}/${config.slug}`
 
         renderGrapherIntoContainer({
             config,
@@ -181,7 +184,7 @@ class MultiEmbedder {
         await this._renderGrapherComponentIntoFigure(figure, {
             configUrl,
             embedUrl,
-            additionalConfig: { isPublished: true },
+            chartPageBaseUrl: BAKED_GRAPHER_URL,
         })
     }
 

@@ -681,11 +681,13 @@ export async function renderSvg({
     const queryStrWithoutFocus = new URLSearchParams(queryStr)
     queryStrWithoutFocus.delete("focus")
 
+    const bakedGrapherURL = "https://ourworldindata.org/grapher"
+    const { slug } = configAndData.config
     const config: GrapherProgrammaticInterface = {
         ...configAndData.config,
-        isPublished: true,
+        chartPageUrl: slug ? `${bakedGrapherURL}/${slug}` : undefined,
         adminBaseUrl: "https://ourworldindata.org",
-        bakedGrapherURL: "https://ourworldindata.org/grapher",
+        bakedGrapherURL,
         ...SVG_RENDER_VARIANT_OPTIONS[variant],
     }
 

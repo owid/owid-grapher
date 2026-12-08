@@ -16,10 +16,11 @@ import { getSlideshowGrapherConfig } from "./slideshowUtils.js"
  */
 export function SiteSlideGrapher(props: {
     configUrl: string
+    chartPageUrl: string
     queryStr?: string
     interactiveCharts?: boolean
 }): React.ReactElement {
-    const { configUrl, queryStr, interactiveCharts } = props
+    const { configUrl, chartPageUrl, queryStr, interactiveCharts } = props
     const containerRef = useRef<HTMLDivElement>(null)
     const bounds = useElementBounds(containerRef)
 
@@ -27,12 +28,12 @@ export function SiteSlideGrapher(props: {
         () => ({
             bakedGrapherURL: BAKED_GRAPHER_URL,
             adminBaseUrl: ADMIN_BASE_URL,
+            chartPageUrl,
             ...getSlideshowGrapherConfig({
                 interactiveCharts: interactiveCharts ?? false,
             }),
-            isPublished: true,
         }),
-        [interactiveCharts]
+        [chartPageUrl, interactiveCharts]
     )
 
     return (
@@ -53,6 +54,7 @@ export function SiteSlideGrapher(props: {
                 archiveContext={undefined}
                 queryStr={queryStr}
                 externalBounds={bounds}
+                chartPageBaseUrl={BAKED_GRAPHER_URL}
             />
         </div>
     )
