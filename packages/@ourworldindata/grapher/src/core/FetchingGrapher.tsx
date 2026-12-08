@@ -19,6 +19,7 @@ export interface FetchingGrapherProps {
     queryStr?: string
     externalBounds?: Bounds
     noCache?: boolean
+    chartPageBaseUrl?: string
 }
 
 export function FetchingGrapher(
@@ -32,6 +33,10 @@ export function FetchingGrapher(
 
     const grapherStateRef = useMaybeGlobalGrapherStateRef({
         ...props.config,
+        chartPageUrl:
+            props.chartPageBaseUrl && props.config?.slug
+                ? `${props.chartPageBaseUrl}/${props.config.slug}`
+                : props.config?.chartPageUrl,
         additionalDataLoaderFn: (catalogKey) =>
             loadCatalogData(catalogKey, {
                 baseUrl: props.catalogUrl,
@@ -78,7 +83,8 @@ export function FetchingGrapher(
                         ...migratedConfig,
                         ...props.config,
                     }
-                    if (!mergedConfig.slug) mergedConfig.isPublished = false
+                    if (props.chartPageBaseUrl && mergedConfig.slug)
+                        mergedConfig.chartPageUrl = `${props.chartPageBaseUrl}/${mergedConfig.slug}`
                     setDownloadedConfig(mergedConfig)
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
@@ -113,7 +119,7 @@ export function FetchingGrapher(
         return (): void => {
             abortController.abort()
         }
-    }, [props.config, props.configUrl, grapherStateRef])
+    }, [props.config, props.configUrl, props.chartPageBaseUrl, grapherStateRef])
 
     React.useEffect(() => {
         let isCancelled = false
