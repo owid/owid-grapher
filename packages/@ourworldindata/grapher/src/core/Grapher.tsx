@@ -81,12 +81,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     bakedGrapherURL?: string
     /** Whether the chart is published */
     isPublished?: boolean
-    /** The URL of the chart's own page, which the title and the "Explore the
-     *  data" button link to and the share menu shares. Overrides the URL
-     *  derived from `bakedGrapherURL` and `slug`. `null` means the chart has
-     *  no such page: the title is plain text, and the "Explore the data"
-     *  button and share menu are not shown. */
-    canonicalUrl?: string | null
+    /** The URL of the chart's own page, without a query string */
+    chartPageUrl?: string
     /** @internal */
     adminBaseUrl?: string
     /** @internal */
@@ -137,7 +133,7 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hasTableTab?: boolean
     /** Whether to hide the "Explore the data" button, which links to the
      *  chart's own page. Defaults to `true`, except inside an iframe, where
-     *  the button is always shown. Never shown without a `canonicalUrl`. */
+     *  the button is always shown. */
     hideExploreTheDataButton?: boolean
     /** Hide the related question link below the chart. */
     hideRelatedQuestion?: boolean

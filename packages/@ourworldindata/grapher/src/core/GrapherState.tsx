@@ -548,7 +548,7 @@ export class GrapherState
     isPublished: boolean | undefined = undefined
 
     bakedGrapherURL: string | undefined = undefined
-    canonicalUrlOverride: string | null | undefined = undefined
+    chartPageUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
 
     isEmbeddedInAnOwidPage?: boolean = false
@@ -755,7 +755,7 @@ export class GrapherState
             screenHeight: observable.ref,
             isPublished: observable.ref,
             bakedGrapherURL: observable,
-            canonicalUrlOverride: observable,
+            chartPageUrl: observable,
             externalQueryParams: observable.ref,
             _inputTable: observable.ref,
             legacyConfigAsAuthored: observable.ref,
@@ -841,7 +841,7 @@ export class GrapherState
         updatePersistables(this, obj)
 
         this.bindUrlToWindow = obj.bindUrlToWindow ?? false
-        this.canonicalUrlOverride = obj.canonicalUrl
+        this.chartPageUrl = obj.chartPageUrl
 
         // Update selection
         if (obj.selectedEntityNames)
@@ -4140,6 +4140,8 @@ export class GrapherState
     @computed get baseUrl(): string | undefined {
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
 
+        if (this.chartPageUrl) return this.chartPageUrl
+
         if (this.manager?.baseUrl) return this.manager.baseUrl
 
         return this.isPublished
@@ -4168,8 +4170,6 @@ export class GrapherState
      * e.g. https://ourworldindata.org/grapher/life-expectancy?tab=map
      */
     @computed get canonicalUrl(): string | undefined {
-        if (this.canonicalUrlOverride !== undefined)
-            return this.canonicalUrlOverride ?? undefined
         return (
             this.canonicalUrlIfIsNarrativeChart ??
             (this.baseUrl ? this.baseUrl + this.queryStr : undefined)
