@@ -59,6 +59,14 @@ import {
     GrapherModal,
 } from "../core/GrapherConstants"
 
+const DOWNLOAD_PREFERENCES_STORAGE_KEY = "owid-grapher-download-preferences"
+
+interface DownloadPreferences {
+    shouldIncludeDetails: boolean
+    isSquareExport: boolean
+    isWikimediaExport: boolean
+}
+
 export interface DownloadModalManager {
     displaySlug: string
     rasterize: GrapherRasterizeFn
@@ -325,18 +333,36 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
         this.manager.staticBounds = this.isExportingSquare
             ? DEFAULT_GRAPHER_BOUNDS
             : DEFAULT_GRAPHER_BOUNDS_SQUARE
+        updateDownloadPreferences({ isSquareExport: this.isExportingSquare })
     }
 
     @action.bound private toggleExportForUseOnWikimedia(): void {
         this.manager.isWikimediaExport = !this.isWikimediaExport
+        updateDownloadPreferences({ isWikimediaExport: this.isWikimediaExport })
     }
 
     @action.bound private toggleIncludeDetails(): void {
         this.shouldIncludeDetails = !this.shouldIncludeDetails
+        updateDownloadPreferences({
+            shouldIncludeDetails: this.shouldIncludeDetails,
+        })
+    }
+
+    @action.bound private applyStoredPreferences(): void {
+        const stored = readDownloadPreferences()
+        if (stored.shouldIncludeDetails !== undefined && this.hasDetails)
+            this.shouldIncludeDetails = stored.shouldIncludeDetails
+        if (stored.isSquareExport && this.canExportSquare)
+            this.manager.staticBounds = DEFAULT_GRAPHER_BOUNDS_SQUARE
+        if (stored.isWikimediaExport) this.manager.isWikimediaExport = true
     }
 
     @computed private get hasDetails(): boolean {
         return !_.isEmpty(this.manager.detailsOrderedByReference)
+    }
+
+    @computed private get canExportSquare(): boolean {
+        return !!this.manager.showAdminControls
     }
 
     @computed private get showInteractiveEmbedTip(): boolean {
@@ -348,6 +374,7 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
     }
 
     override componentDidMount(): void {
+        this.applyStoredPreferences()
         queueMicrotask(() => this.export())
     }
 
@@ -456,7 +483,7 @@ export class DownloadModalVisTab extends React.Component<DownloadModalProps> {
                                 }}
                             />
                         )}
-                        {this.manager.showAdminControls && (
+                        {this.canExportSquare && (
                             <Checkbox
                                 checked={this.isExportingSquare}
                                 label="Square format"
@@ -876,4 +903,44 @@ function Callout(props: CalloutProps) {
             </p>
         </div>
     )
+}
+
+function readDownloadPreferences(): Partial<DownloadPreferences> {
+    const stored = readStoredObject()
+    return {
+        shouldIncludeDetails: toBooleanOrUndefined(stored.shouldIncludeDetails),
+        isSquareExport: toBooleanOrUndefined(stored.isSquareExport),
+        isWikimediaExport: toBooleanOrUndefined(stored.isWikimediaExport),
+    }
+}
+
+function updateDownloadPreferences(
+    changes: Partial<DownloadPreferences>
+): void {
+    try {
+        const merged = { ...readDownloadPreferences(), ...changes }
+        localStorage.setItem(
+            DOWNLOAD_PREFERENCES_STORAGE_KEY,
+            JSON.stringify(merged)
+        )
+    } catch {
+        // Storage is unavailable or full
+    }
+}
+
+function readStoredObject(): Record<string, unknown> {
+    try {
+        const raw = localStorage.getItem(DOWNLOAD_PREFERENCES_STORAGE_KEY)
+        if (raw === null) return {}
+        const parsed: unknown = JSON.parse(raw)
+        if (typeof parsed !== "object" || parsed === null) return {}
+        return parsed as Record<string, unknown>
+    } catch {
+        return {}
+    }
+}
+
+function toBooleanOrUndefined(value: unknown): boolean | undefined {
+    if (typeof value !== "boolean") return undefined
+    return value
 }
