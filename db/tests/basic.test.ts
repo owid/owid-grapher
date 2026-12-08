@@ -19,6 +19,8 @@ import {
     DatasetsTableName,
     VariablesTableName,
     ChartDimensionsTableName,
+    ContentGraphLinkType,
+    PostsGdocsLinksTableName,
 } from "@ourworldindata/types"
 import { cleanTestDb, insertTestChart } from "./testHelpers.js"
 import { checkDatasetVariablesInUse } from "../model/Dataset.js"
@@ -316,4 +318,24 @@ test("checkDatasetVariablesInUse returns true when variables are used in charts"
     expect(result.usageDetails.chartsCount).toBe(1)
     expect(result.usageDetails.explorersCount).toBe(0)
     expect(result.usageDetails.multiDimCount).toBe(0)
+})
+
+test("posts_gdocs_links.linkType accepts every ContentGraphLinkType", async () => {
+    // Guards against migrations that redefine the enum and drop a value that
+    // an earlier-timestamped migration added (as happened with 'static-viz')
+    const [rows] = await knexInstance!.raw(
+        `SELECT COLUMN_TYPE AS columnType, IS_NULLABLE AS isNullable
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'linkType'`,
+        [PostsGdocsLinksTableName]
+    )
+    const { columnType, isNullable } = rows[0]
+    const allowedValues = [...columnType.matchAll(/'([^']*)'/g)].map(
+        (match: RegExpMatchArray) => match[1]
+    )
+
+    expect(allowedValues.toSorted()).toEqual(
+        Object.values(ContentGraphLinkType).toSorted()
+    )
+    expect(isNullable).toBe("NO")
 })
