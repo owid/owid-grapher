@@ -6,6 +6,41 @@
     white-space: nowrap;
 }
 
+// Not selectable, so that selecting the name leaves it out, and a drag can
+// start right at the name's first letter
 .dataset-list__label {
     font-weight: normal;
+    user-select: none;
+}
+
+// A little bigger than the charts list's titles, so the name stands out from
+// the catalog path below it
+.dataset-list__title {
+    font-size: 15px;
+}
+
+// Links in the admin can't be selected (see `.clickable`); the name can, so it
+// can be copied
+.chart-list__title .dataset-list__name {
+    user-select: text;
+}
+
+// The copy button stays in view when a long path is cut off
+.dataset-list__meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.dataset-list__copy {
+    flex-shrink: 0;
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: #999;
+    line-height: 1;
+
+    &:hover {
+        color: #333;
+    }
 }

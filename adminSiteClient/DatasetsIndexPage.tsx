@@ -7,7 +7,10 @@ import {
     useState,
 } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Input, Table, TableColumnsType } from "antd"
+import { Input, message, Table, TableColumnsType, Tooltip } from "antd"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faCopy } from "@fortawesome/free-solid-svg-icons"
+import { copyToClipboard } from "@ourworldindata/utils"
 
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
@@ -57,6 +60,40 @@ const searchedText = (dataset: ListedDataset) => [
     dataset.lastEditedBy,
 ]
 
+async function copyCatalogPath(catalogPath: string): Promise<void> {
+    if (await copyToClipboard(catalogPath))
+        void message.success("Copied catalog path")
+    else void message.error("Couldn't copy to the clipboard")
+}
+
+/** Keeps a drag across the name, to select it, from opening the dataset */
+function cancelIfSelecting(event: React.MouseEvent): void {
+    if (window.getSelection()?.toString()) event.preventDefault()
+}
+
+/**
+ * Copies the selected name as a bare link, so it pastes into docs and chats as
+ * a link in their own style, without the list's font and colours
+ */
+function copyAsLink(event: React.ClipboardEvent<HTMLAnchorElement>): void {
+    const selection = window.getSelection()
+    const text = selection?.toString()
+    if (
+        !selection ||
+        !text ||
+        !event.currentTarget.contains(
+            selection.getRangeAt(0).commonAncestorContainer
+        )
+    )
+        return
+    const link = document.createElement("a")
+    link.href = event.currentTarget.href
+    link.textContent = text
+    event.clipboardData.setData("text/plain", text)
+    event.clipboardData.setData("text/html", link.outerHTML)
+    event.preventDefault()
+}
+
 /**
  * The name on one line, with the full name on hovering it, and the catalog
  * path below. Datasets made before the ETL have no catalog path, so their
@@ -76,10 +113,11 @@ function DatasetCell({
         : dataset.isPrivate
           ? "unpublished"
           : undefined
+    const { catalogPath } = dataset
     return (
         <div className="chart-list__chart">
             <div
-                className="chart-list__title dataset-list__line"
+                className="chart-list__title dataset-list__title dataset-list__line"
                 title={dataset.name}
             >
                 {label && (
@@ -87,16 +125,35 @@ function DatasetCell({
                         {label}:
                     </span>
                 )}
-                <Link to={`/datasets/${dataset.id}`}>
+                {/* Not draggable, so that dragging across it selects it */}
+                <Link
+                    to={`/datasets/${dataset.id}`}
+                    className="dataset-list__name"
+                    draggable={false}
+                    onClick={cancelIfSelecting}
+                    onCopy={copyAsLink}
+                >
                     {highlight(dataset.name)}
                 </Link>
             </div>
-            <div className="chart-list__meta dataset-list__line">
-                <span>#{highlight(`${dataset.id}`)}</span>
-                <span className="chart-list__meta-separator">·</span>
-                <span>
-                    {highlight(dataset.catalogPath ?? dataset.namespace)}
+            <div className="chart-list__meta dataset-list__meta">
+                <span className="dataset-list__line">
+                    {highlight(catalogPath ?? dataset.namespace)}
                 </span>
+                {catalogPath && (
+                    <Tooltip title="Copy catalog path">
+                        <button
+                            type="button"
+                            className="dataset-list__copy"
+                            aria-label="Copy catalog path"
+                            onClick={() => {
+                                void copyCatalogPath(catalogPath)
+                            }}
+                        >
+                            <FontAwesomeIcon icon={faCopy} />
+                        </button>
+                    </Tooltip>
+                )}
             </div>
         </div>
     )
