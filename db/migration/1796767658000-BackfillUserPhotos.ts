@@ -10,7 +10,7 @@ const normalizeName = (name: string): string =>
     name
         .replace(/^(Dr\.|Professor)\s+/, "")
         .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
+        .replace(/[\u0300-\u036f]/g, "")
         .trim()
         .toLowerCase()
 
@@ -36,7 +36,8 @@ function findPeople(
  * photos to the users they belong to, so the same people keep the same photo.
  *
  * Only fills NULLs, so a photo set in the admin since the column was added
- * wins, and running it twice changes nothing.
+ * wins, and running it twice changes nothing. A photo cleared in the admin is
+ * NULL too, so where AddPhotoToUsers ran first (staging), this refills it.
  */
 export class BackfillUserPhotos1796767658000 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<void> {
