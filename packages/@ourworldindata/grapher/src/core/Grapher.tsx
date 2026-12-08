@@ -74,14 +74,13 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     bounds?: Bounds
     /** @internal */
     table?: OwidTable
-    /** @internal */
-    baseUrl?: string
-    /** Base URL that chart page links are derived from: published charts link
-     *  to `<bakedGrapherURL>/<slug>`. Defaults to `"/grapher"`. */
+    /** Base URL of grapher pages, e.g. `"https://ourworldindata.org/grapher"`.
+     *  A narrative chart links to its parent chart under it. */
     bakedGrapherURL?: string
-    /** Whether the chart is published */
-    isPublished?: boolean
-    /** The URL of the chart's own page, without a query string */
+    /** The URL of the chart's own page, without a query string. Without it
+     *  the chart has no page: its title is plain text, and it has no
+     *  "Explore the data" button, share menu, embed code or server-side
+     *  downloads. */
     chartPageUrl?: string
     /** @internal */
     adminBaseUrl?: string
@@ -133,7 +132,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hasTableTab?: boolean
     /** Whether to hide the "Explore the data" button, which links to the
      *  chart's own page. Defaults to `true`, except inside an iframe, where
-     *  the button is always shown. */
+     *  the button is always shown. Without a `chartPageUrl` it is never
+     *  shown. */
     hideExploreTheDataButton?: boolean
     /** Hide the related question link below the chart. */
     hideRelatedQuestion?: boolean
@@ -181,7 +181,6 @@ interface AnalyticsContext {
 }
 
 export interface GrapherManager {
-    baseUrl?: string
     queryStr?: string
     selection?: SelectionArray
     focusArray?: FocusArray

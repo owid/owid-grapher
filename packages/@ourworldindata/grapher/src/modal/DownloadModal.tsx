@@ -606,9 +606,7 @@ export const DownloadModalDataTab = (props: DownloadModalProps) => {
             slug: props.manager.displaySlug,
             searchParams: new URLSearchParams(props.manager.queryStr),
             externalSearchParams,
-            baseUrl:
-                props.manager.baseUrl ??
-                `/grapher/${props.manager.displaySlug}`,
+            baseUrl: props.manager.baseUrl ?? "",
 
             // BlankOwidTable is a factory function, not a component
             /* oxlint-disable react/capitalized-calls */

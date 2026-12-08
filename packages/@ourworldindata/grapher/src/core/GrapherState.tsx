@@ -545,8 +545,6 @@ export class GrapherState
     sizeSlug: ColumnSlug | undefined = undefined
     tableSlugs: ColumnSlugs | undefined = undefined
 
-    isPublished: boolean | undefined = undefined
-
     bakedGrapherURL: string | undefined = undefined
     chartPageUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
@@ -753,7 +751,6 @@ export class GrapherState
             windowInnerWidth: observable.ref,
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
-            isPublished: observable.ref,
             bakedGrapherURL: observable,
             chartPageUrl: observable,
             externalQueryParams: observable.ref,
@@ -4140,13 +4137,7 @@ export class GrapherState
     @computed get baseUrl(): string | undefined {
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
 
-        if (this.chartPageUrl) return this.chartPageUrl
-
-        if (this.manager?.baseUrl) return this.manager.baseUrl
-
-        return this.isPublished
-            ? `${this.bakedGrapherURL ?? "/grapher"}/${this.displaySlug}`
-            : undefined
+        return this.chartPageUrl
     }
 
     @computed private get canonicalUrlIfIsNarrativeChart(): string | undefined {

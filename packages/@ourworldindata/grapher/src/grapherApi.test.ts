@@ -6,7 +6,6 @@ import {
     type GrapherInterface,
     type OwidColumnDef,
 } from "@ourworldindata/types"
-import type { GrapherProgrammaticInterface } from "./core/Grapher.js"
 import { GrapherLoader } from "./grapherApi.js"
 
 const csv = `entityName,year,vacancy_rate
@@ -70,27 +69,12 @@ describe("GrapherLoader with a slot naming a host column", () => {
 })
 
 describe("GrapherLoader chartPageUrl", () => {
-    const publishedConfig: GrapherProgrammaticInterface = {
-        ...config,
-        slug: "vacancy-rates",
-        isPublished: true,
-    }
-
     beforeEach(() => {
         vi.stubGlobal("window", {})
     })
 
     afterEach(() => {
         vi.unstubAllGlobals()
-    })
-
-    it("derives the chart page from the slug when isPublished is set", () => {
-        const { grapherState } = GrapherLoader.fromCsv({
-            config: publishedConfig,
-            csv,
-            columnDefs,
-        })
-        expect(grapherState.canonicalUrl).toBe("/grapher/vacancy-rates")
     })
 
     it("appends the current query string to the chart page URL", () => {
