@@ -21,8 +21,8 @@ fields:
   updatedAt:
     description: Timestamp when the data page was last updated
   lastEditedByUserId:
-    description: Foreign key to users table. Who last changed the page, either by pushing a changed config from the ETL or by changing its slug or publication status in the admin. NULL for pages not edited since this column was added.
+    description: Foreign key to users table. Who last changed the page, either by pushing a changed config from the ETL or by changing its slug or publication status in the admin. Backfilled for older pages from deploy history; NULL for pages whose last change was a migration rather than a person.
   publishedAt:
-    description: Timestamp when the page was last published, i.e. last went from unpublished to published. Kept on unpublishing. NULL if not published since this column was added.
+    description: Timestamp when the page was last published, i.e. last went from unpublished to published. Kept on unpublishing. Backfilled for pages published before this column was added, from the deploy requests that publishing makes.
   publishedByUserId:
     description: Foreign key to users table. Who last published the page.
