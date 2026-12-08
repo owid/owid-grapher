@@ -86,11 +86,12 @@ async function anonymisedUsersSql(): Promise<string> {
         fullName: string
         email: string
         githubUsername: string
+        photo: string | null
         createdAt: string
         updatedAt: string
     }>(
         knex,
-        `SELECT id, isSuperuser, isActive, fullName, githubUsername,
+        `SELECT id, isSuperuser, isActive, fullName, githubUsername, photo,
                 DATE_FORMAT(createdAt, '%Y-%m-%d %H:%i:%s') AS createdAt,
                 DATE_FORMAT(updatedAt, '%Y-%m-%d %H:%i:%s') AS updatedAt
          FROM users WHERE id != 1 ORDER BY id`
@@ -109,6 +110,7 @@ async function anonymisedUsersSql(): Promise<string> {
         githubUsername: u.githubUsername, // needed for staging tailscale auth
         dataInsightFolderId: null,
         slackId: null,
+        photo: u.photo, // an image filename, shown on data pages
     }))
 
     const adminInsert =

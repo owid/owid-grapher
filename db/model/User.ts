@@ -70,7 +70,8 @@ export async function getUserPhotos(
         `-- sql
             SELECT u.fullName, u.photo, i.updatedAt
             FROM users u
-            JOIN images i ON i.filename = u.photo AND i.replacedBy IS NULL`
+            JOIN images i ON i.filename = u.photo AND i.replacedBy IS NULL
+            ORDER BY u.id`
     )
     return rows.map((row) => ({
         ...row,

@@ -70,15 +70,17 @@ export async function updateUserHandler(
 
     user.fullName = req.body.fullName
     user.isActive = req.body.isActive
-    user.photo = req.body.photo?.trim() || null
-    if (
-        user.photo &&
-        (await getImagesByFilenames(trx, [user.photo])).length === 0
-    )
-        throw new JsonError(
-            `There is no image named "${user.photo}" on the Images page`,
-            400
+    if (req.body.photo !== undefined) {
+        user.photo = req.body.photo?.trim() || null
+        if (
+            user.photo &&
+            (await getImagesByFilenames(trx, [user.photo])).length === 0
         )
+            return {
+                success: false,
+                errorMessage: `There is no image named "${user.photo}" on the Images page`,
+            }
+    }
 
     await updateUser(
         trx,
