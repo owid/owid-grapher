@@ -39,9 +39,8 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
-    getFacetValues,
     NameCount,
-    setFacetValues,
+    toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
 import {
@@ -256,7 +255,7 @@ export function TimestampCell({
     )
 }
 
-function AuthoredTimestampCell({
+export function AuthoredTimestampCell({
     time,
     by,
     highlight,
@@ -274,7 +273,7 @@ function AuthoredTimestampCell({
                     <button
                         type="button"
                         className="chart-list__author"
-                        title={`Only charts by ${by}`}
+                        title={`Filter by ${by}`}
                         onClick={() => onAuthorClick(by)}
                     >
                         {highlight(by)}
@@ -802,17 +801,7 @@ export class ChartList extends React.Component<ChartListProps> {
     }
 
     @action.bound onAuthorClick(author: string) {
-        const current = getFacetValues(this.searchInput, "author")
-        const isOnlyAuthor =
-            current.length === 1 &&
-            current[0].toLowerCase() === author.toLowerCase()
-        this.onSearchInput(
-            setFacetValues(
-                this.searchInput,
-                "author",
-                isOnlyAuthor ? [] : [author]
-            )
-        )
+        this.onSearchInput(toggleAuthorFacet(this.searchInput, author))
     }
 
     @action.bound onPageChange(page: number, pageSize: number) {
