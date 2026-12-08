@@ -5,7 +5,8 @@ import { MigrationInterface, QueryRunner } from "typeorm"
 //
 // Published: publishing in the admin requests a content deploy, whose message
 // reads "Publishing multidimensional chart <slug> (by <person>)". Each row is
-// the last unpublished → published transition found in those messages.
+// the last unpublished → published transition found in those messages, kept
+// for pages unpublished since, as the admin does.
 //
 // Last edited: whatever last set updatedAt. Either a publish in the admin, or
 // a push from an ETL deploy, credited as the ETL now credits its pushes: to
@@ -43,6 +44,7 @@ const PUBLISHED: [number, string, number][] = [
     [6672, "2026-07-22 15:32:18", 62], // palma-ratio-wb
     [6673, "2026-07-22 15:32:18", 62], // incomes-across-distribution-wb
     [6675, "2026-07-22 15:21:48", 62], // gini-coefficient-lis
+    [6676, "2026-07-22 15:32:18", 62], // relative-poverty-lis (unpublished since)
     [6677, "2026-07-22 15:32:18", 62], // incomes-across-distribution-lis
     [6678, "2026-07-22 15:32:18", 62], // palma-ratio-wid
     [6679, "2026-07-22 15:32:18", 62], // gini-coefficient-wid
