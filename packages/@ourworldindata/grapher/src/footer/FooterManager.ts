@@ -8,7 +8,7 @@ export interface FooterManager extends TooltipManager, ActionButtonsManager {
     effectiveNote?: string
     hasOWIDLogo?: boolean
     license?: LicenseOption
-    originUrlWithProtocol?: string
+    originUrl?: string
     detailsOrderedByReference?: string[]
     shouldIncludeDetailsInStaticExport?: boolean
     activeModal?: GrapherModal
