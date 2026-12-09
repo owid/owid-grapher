@@ -657,7 +657,6 @@ export interface SwimlaneChartConfigInterface {
 }
 
 export interface MapConfigInterface {
-    columnSlug?: ColumnSlug
     time?: TimeBound | TimeBoundValueStr
     startTime?: TimeBound | TimeBoundValueStr
     timeTolerance?: number

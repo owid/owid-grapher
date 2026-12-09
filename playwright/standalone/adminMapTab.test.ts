@@ -1,18 +1,13 @@
 /**
- * The Map tab edits the chart's `map` config: which indicator the map shows,
- * its region and timeline, the color scale (scheme, binning and the
- * individual bins with their colors and labels), the tooltip, and the
- * entities the indicator doesn't apply to.
+ * The Map tab edits the chart's `map` config: the region and timeline, the
+ * color scale (scheme, binning and the individual bins with their colors and
+ * labels), the tooltip, and the entities the indicator doesn't apply to.
  *
  * Most tests use GDP growth, whose values range from -2 to 2, so its
  * automatic bins cover negative and positive values.
  */
 import type { Locator } from "@playwright/test"
-import {
-    DimensionProperty,
-    MapRegionName,
-    ToleranceStrategy,
-} from "@ourworldindata/types"
+import { MapRegionName, ToleranceStrategy } from "@ourworldindata/types"
 import { expect, test, type ChartEditorPage } from "./harness.js"
 import { indicators } from "./fixture.js"
 import { lineChart, mapChart } from "./charts.js"
@@ -25,36 +20,6 @@ const colorBins = (editor: ChartEditorPage): Locator =>
 const binMaximum = (bin: Locator): Locator => bin.locator(".range input").last()
 
 test.describe("Map", () => {
-    test("choosing the indicator writes map.columnSlug", async ({
-        seedChart,
-        openEditor,
-    }) => {
-        const editor = await openEditor(
-            await seedChart({
-                ...mapChart(indicators.lifeExpectancy),
-                dimensions: [
-                    {
-                        property: DimensionProperty.y,
-                        variableId: indicators.lifeExpectancy.id,
-                    },
-                    {
-                        property: DimensionProperty.y,
-                        variableId: indicators.gdpGrowth.id,
-                    },
-                ],
-            })
-        )
-        await editor.openTab("Map")
-        const indicator = editor.field("Indicator")
-        await expect(indicator).toHaveValue(`${indicators.lifeExpectancy.id}`)
-
-        await indicator.selectOption({ label: "GDP growth" })
-
-        expect(await editor.saveChanges()).toEqual({
-            "map.columnSlug": `${indicators.gdpGrowth.id}`,
-        })
-    })
-
     test("choosing a region writes map.region", async ({
         seedChart,
         openEditor,

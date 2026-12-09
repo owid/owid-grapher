@@ -1,5 +1,5 @@
 $schema: "http://json-schema.org/draft-07/schema#"
-$id: &schemaUrl "https://files.ourworldindata.org/schemas/grapher-schema.013.json"
+$id: &schemaUrl "https://files.ourworldindata.org/schemas/grapher-schema.014.json"
 required:
   - $schema
 type: object
@@ -387,11 +387,6 @@ properties:
             enum:
               - latest
               - earliest
-      columnSlug:
-        description: |
-          Column to show in the map tab. Can be a column slug (e.g. in explorers) or a variable ID (as string).
-          If not provided, the first y dimension is used.
-        type: string
       selectedEntityNames:
         type: array
         description: The initial selection of entities to show on the map

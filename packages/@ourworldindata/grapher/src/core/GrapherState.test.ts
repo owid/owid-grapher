@@ -276,10 +276,9 @@ describe("a grapher built from a legacy config", () => {
         expect(grapher.mapColumnSlug).toEqual("3512")
     })
 
-    it("uses the dedicated map dimension as the map column, ignoring map.columnSlug", () => {
+    it("uses the dedicated map dimension as the map column", () => {
         const config = {
             ...legacyConfig,
-            map: { columnSlug: "3512" },
             dimensions: [
                 ...legacyConfig.dimensions!,
                 { variableId: 4001, property: DimensionProperty.map },
@@ -1022,7 +1021,7 @@ it("considers map tolerance before using column tolerance", () => {
         ySlugs: "gdp",
         tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
         hasMapTab: true,
-        map: new MapConfig({ timeTolerance: 1, columnSlug: "gdp", time: 2002 }),
+        map: new MapConfig({ timeTolerance: 1, time: 2002 }),
     })
 
     expect(grapher.timelineHandleTimeBounds).toEqual([2002, 2002])

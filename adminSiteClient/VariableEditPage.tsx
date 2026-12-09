@@ -429,7 +429,6 @@ class VariableEditor extends Component<{
         // Otherwise, create a default config that opens on the map
         return {
             yAxis: { min: 0 },
-            map: { columnSlug: variable.id.toString() },
             tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
             hasMapTab: true,
             dimensions: defaultDimensions,

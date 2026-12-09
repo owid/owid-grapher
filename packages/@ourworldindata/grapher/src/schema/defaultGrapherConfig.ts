@@ -4,7 +4,7 @@
 
 import { GrapherInterface } from "@ourworldindata/types"
 
-export const latestSchemaVersion = "013" as const
+export const latestSchemaVersion = "014" as const
 export const outdatedSchemaVersions = [
     "001",
     "002",
@@ -18,10 +18,11 @@ export const outdatedSchemaVersions = [
     "010",
     "011",
     "012",
+    "013",
 ] as const
 
 export const defaultGrapherConfig = {
-    $schema: "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+    $schema: "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
     license: "cc-by",
     selectedEntityNames: [],
     focusedSeriesNames: [],

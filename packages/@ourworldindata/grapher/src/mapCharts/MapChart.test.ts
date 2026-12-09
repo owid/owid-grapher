@@ -252,7 +252,6 @@ describe("static SVG export of projected data", () => {
             chartTypes: [],
             hasMapTab: true,
             tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
-            map: { columnSlug: "population" },
         })
         const svg = await grapherState.generateStaticSvg(renderToStaticMarkup)
 

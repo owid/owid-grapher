@@ -1,7 +1,6 @@
 import * as _ from "lodash-es"
 import {
     EntityName,
-    GrapherInterface,
     MapRegionName,
     GRAPHER_MAP_TYPE,
 } from "@ourworldindata/types"
@@ -11,12 +10,7 @@ import {
     MapConfig,
     MAP_REGION_LABELS,
 } from "@ourworldindata/grapher"
-import {
-    ColumnSlug,
-    DimensionProperty,
-    mappableCountries,
-    ToleranceStrategy,
-} from "@ourworldindata/utils"
+import { mappableCountries, ToleranceStrategy } from "@ourworldindata/utils"
 import { Select } from "antd"
 import { action, computed, makeObservable } from "mobx"
 import { observer } from "mobx-react"
@@ -28,14 +22,13 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faLink } from "@fortawesome/free-solid-svg-icons"
 import { ErrorMessages } from "./ChartEditorTypes.js"
 
-interface VariableSectionProps {
+interface RegionSectionProps {
     editor: ConfigEditor
-    baseConfig?: GrapherInterface
 }
 
 @observer
-class VariableSection extends Component<VariableSectionProps> {
-    constructor(props: VariableSectionProps) {
+class RegionSection extends Component<RegionSectionProps> {
+    constructor(props: RegionSectionProps) {
         super(props)
         makeObservable(this)
     }
@@ -46,40 +39,6 @@ class VariableSection extends Component<VariableSectionProps> {
 
     @computed private get mapConfig(): MapConfig {
         return this.grapherState.map
-    }
-
-    @computed private get indicatorOptions(): {
-        value: string
-        label: string
-    }[] {
-        return this.grapherState.loadedDimensions.map((d) => ({
-            value: d.columnSlug,
-            label: d.column.displayName,
-        }))
-    }
-
-    @action.bound onColumnSlug(columnSlug: ColumnSlug) {
-        const { mapDimension } = this.grapherState
-
-        // Re-selecting the map dimension's own indicator is a no-op
-        if (mapDimension?.columnSlug === columnSlug) return
-
-        this.mapConfig.columnSlug = columnSlug
-
-        // A dedicated map dimension takes precedence over map.columnSlug,
-        // so selecting another indicator removes it
-        if (mapDimension) void this.removeMapDimension()
-    }
-
-    private async removeMapDimension(): Promise<void> {
-        this.grapherState.setDimensionsForProperty(DimensionProperty.map, [])
-        await this.props.editor.commitDimensionsAndReloadData()
-    }
-
-    @action.bound onBlurColumnSlug() {
-        if (this.mapConfig.columnSlug === undefined) {
-            this.mapConfig.columnSlug = this.props.baseConfig?.map?.columnSlug
-        }
     }
 
     @action.bound onRegion(region: string | undefined) {
@@ -99,13 +58,6 @@ class VariableSection extends Component<VariableSectionProps> {
 
         return (
             <Section name="Map">
-                <SelectField
-                    label="Indicator"
-                    value={this.grapherState.mapColumnSlug}
-                    options={this.indicatorOptions}
-                    onValue={this.onColumnSlug}
-                    onBlur={this.onBlurColumnSlug}
-                />
                 <SelectField
                     label="Region"
                     value={mapConfig.region}
@@ -357,10 +309,7 @@ export class EditorMapTab extends Component<EditorMapTabProps> {
 
         return (
             <div className="EditorMapTab tab-pane">
-                <VariableSection
-                    editor={this.props.editor}
-                    baseConfig={this.props.editor.baseConfig}
-                />
+                <RegionSection editor={this.props.editor} />
                 {isReady && (
                     <Fragment>
                         <TimelineSection mapConfig={mapConfig} />

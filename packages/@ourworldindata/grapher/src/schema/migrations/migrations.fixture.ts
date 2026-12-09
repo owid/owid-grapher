@@ -337,6 +337,144 @@ export const MIGRATION_FIXTURES: {
             title: "A title",
         },
     },
+    {
+        name: "turns a map.columnSlug on a later y dimension into a map dimension",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "y", variableId: 2 },
+            ],
+            map: { columnSlug: "2", time: 2000 },
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "y", variableId: 2 },
+                { property: "map", variableId: 2 },
+            ],
+            map: { time: 2000 },
+        },
+    },
+    {
+        name: "keeps the target year of the dimension a map.columnSlug names",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "x", variableId: 2, targetYear: 2000 },
+            ],
+            map: { columnSlug: "2-2000" },
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "x", variableId: 2, targetYear: 2000 },
+                { property: "map", variableId: 2, targetYear: 2000 },
+            ],
+            map: {},
+        },
+    },
+    {
+        name: "maps a column slug dimension by its slug",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            dimensions: [
+                { property: "y", slug: "gdp" },
+                { property: "y", slug: "population" },
+            ],
+            map: { columnSlug: "population" },
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
+            dimensions: [
+                { property: "y", slug: "gdp" },
+                { property: "y", slug: "population" },
+                { property: "map", slug: "population" },
+            ],
+            map: {},
+        },
+    },
+    {
+        name: "drops a map.columnSlug on the first y dimension",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "y", variableId: 2 },
+            ],
+            map: { columnSlug: "1" },
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "y", variableId: 2 },
+            ],
+            map: {},
+        },
+    },
+    {
+        name: "drops a map.columnSlug that names no dimension",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            dimensions: [{ property: "y", variableId: 1 }],
+            map: { columnSlug: "3" },
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
+            dimensions: [{ property: "y", variableId: 1 }],
+            map: {},
+        },
+    },
+    {
+        name: "drops a map.columnSlug in a layer without dimensions",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            map: { columnSlug: "2" },
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
+            map: {},
+        },
+    },
+    {
+        name: "keeps an existing map dimension over a map.columnSlug",
+        before: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "y", variableId: 2 },
+                { property: "map", variableId: 3 },
+            ],
+            map: { columnSlug: "2" },
+        },
+        after: {
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.014.json",
+            dimensions: [
+                { property: "y", variableId: 1 },
+                { property: "y", variableId: 2 },
+                { property: "map", variableId: 3 },
+            ],
+            map: {},
+        },
+    },
 ]
 
 /**
@@ -572,6 +710,47 @@ export const PATCH_STACK_FIXTURES: {
                 $schema:
                     "https://files.ourworldindata.org/schemas/grapher-schema.012.json",
                 isPublished: false,
+            },
+        ],
+    },
+    {
+        name: "a child pointing the map at a later y dimension of its parent",
+        nonCommutingReason:
+            "the step reads map.columnSlug and dimensions together, and they sit in different layers",
+        patches: [
+            {
+                $schema:
+                    "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+                dimensions: [
+                    { property: "y", variableId: 1 },
+                    { property: "y", variableId: 2 },
+                ],
+            },
+            {
+                $schema:
+                    "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+                map: { columnSlug: "2" },
+            },
+        ],
+    },
+    {
+        name: "a child pointing the map back at its parent's first y dimension",
+        nonCommutingReason:
+            "the parent's slug becomes a map dimension, which the child's dropped slug no longer overrides",
+        patches: [
+            {
+                $schema:
+                    "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+                dimensions: [
+                    { property: "y", variableId: 1 },
+                    { property: "y", variableId: 2 },
+                ],
+                map: { columnSlug: "2" },
+            },
+            {
+                $schema:
+                    "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+                map: { columnSlug: "1" },
             },
         ],
     },

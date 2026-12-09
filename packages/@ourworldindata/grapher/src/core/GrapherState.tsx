@@ -2742,16 +2742,7 @@ export class GrapherState
     }
 
     @computed get mapColumnSlug(): string {
-        if (this.mapDimension) return this.mapDimension.columnSlug
-
-        const mapColumnSlug = this.map.columnSlug
-        // If there's no mapColumnSlug or there is one but it's not in the dimensions array, use the first ycolumn
-        if (
-            !mapColumnSlug ||
-            !this.dimensions.some((dim) => dim.columnSlug === mapColumnSlug)
-        )
-            return this.yColumnSlug!
-        return mapColumnSlug
+        return this.mapDimension?.columnSlug ?? this.yColumnSlug!
     }
 
     /** Projection info for the map column */

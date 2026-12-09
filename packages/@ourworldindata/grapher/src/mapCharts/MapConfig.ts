@@ -8,7 +8,6 @@ import {
 } from "@ourworldindata/types"
 import { ColorScaleConfig } from "../color/ColorScaleConfig"
 import {
-    ColumnSlug,
     Persistable,
     updatePersistables,
     objectWithPersistablesToObject,
@@ -29,7 +28,6 @@ import * as R from "remeda"
 // It wraps the map property on ChartConfig.
 // TODO: migrate database config & only pass legend props
 class MapConfigDefaults {
-    columnSlug: ColumnSlug | undefined = undefined
     time: TimeBound | undefined = undefined
     startTime: TimeBound | undefined = undefined
     timeTolerance: number | undefined = undefined
@@ -49,7 +47,6 @@ class MapConfigDefaults {
 
     constructor() {
         makeObservable(this, {
-            columnSlug: observable,
             time: observable,
             startTime: observable,
             timeTolerance: observable,

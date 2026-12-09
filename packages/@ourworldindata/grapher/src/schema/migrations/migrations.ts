@@ -10,6 +10,12 @@ import {
     type OutdatedSchemaVersion,
     type SchemaVersion,
 } from "./helpers"
+import {
+    DimensionProperty,
+    isIndicatorDimension,
+    type OwidChartDimensionInterface,
+} from "@ourworldindata/types"
+import { getIndicatorColumnSlug } from "../../chart/ChartDimension"
 type MigrationStep = (config: MigratableConfig) => void
 
 // see https://github.com/owid/owid-grapher/commit/26f2a0d1790c71bdda7e12f284ca552945d2f6ef
@@ -131,6 +137,32 @@ const migrateFrom012To013 = (config: MigratableConfig): void => {
     delete config.isPublished
 }
 
+const migrateFrom013To014 = (config: MigratableConfig): void => {
+    const mapColumnSlug = config.map?.columnSlug
+    if (mapColumnSlug === undefined) return
+    delete config.map.columnSlug
+
+    const dimensions: OwidChartDimensionInterface[] | undefined =
+        config.dimensions
+    if (!dimensions) return
+    if (dimensions.some((dim) => dim.property === DimensionProperty.map)) return
+
+    const firstYDimension = dimensions.find(
+        (dim) => dim.property === DimensionProperty.y
+    )
+    const mapsDefaultColumn =
+        firstYDimension !== undefined &&
+        getDimensionColumnSlug(firstYDimension) === mapColumnSlug
+    if (mapsDefaultColumn) return
+
+    const mappedDimension = dimensions.find(
+        (dim) => getDimensionColumnSlug(dim) === mapColumnSlug
+    )
+    if (!mappedDimension) return
+
+    dimensions.push(toMapDimension(mappedDimension))
+}
+
 const MIGRATION_STEPS: Record<OutdatedSchemaVersion, MigrationStep> = {
     "001": migrateFrom001To002,
     "002": migrateFrom002To003,
@@ -144,6 +176,7 @@ const MIGRATION_STEPS: Record<OutdatedSchemaVersion, MigrationStep> = {
     "010": migrateFrom010To011,
     "011": migrateFrom011To012,
     "012": migrateFrom012To013,
+    "013": migrateFrom013To014,
 }
 
 /** Applies the step for `version`, restamps `$schema` and returns the new version */
@@ -155,4 +188,22 @@ export const runMigration = (
     const nextVersion = getNextSchemaVersion(version)
     config.$schema = createSchemaForVersion(nextVersion)
     return nextVersion
+}
+
+const getDimensionColumnSlug = (
+    dimension: OwidChartDimensionInterface
+): string =>
+    isIndicatorDimension(dimension)
+        ? getIndicatorColumnSlug(dimension)
+        : dimension.slug
+
+const toMapDimension = (
+    dimension: OwidChartDimensionInterface
+): OwidChartDimensionInterface => {
+    const { variableId, targetYear, slug } = dimension
+    if (variableId === undefined)
+        return { property: DimensionProperty.map, slug }
+    if (targetYear === undefined)
+        return { property: DimensionProperty.map, variableId }
+    return { property: DimensionProperty.map, variableId, targetYear }
 }
