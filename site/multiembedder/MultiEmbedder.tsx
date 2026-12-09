@@ -160,6 +160,7 @@ class MultiEmbedder {
             common,
             additionalConfig
         )
+        if (!config.slug) config.isPublished = false
 
         renderGrapherIntoContainer({
             config,
