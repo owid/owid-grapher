@@ -357,7 +357,7 @@ export async function initGrapher(
         baseFontSize: layout.fontSize,
         variant: imageRequest.variant,
         labelMode: imageRequest.labelMode,
-        chartPageUrl: `${grapherBaseUrl}/${identifier.id}`,
+        chartPageUrl: getChartPageUrl(identifier),
         additionalDataLoaderFn,
     })
     runInAction(() => {
@@ -373,6 +373,11 @@ export async function initGrapher(
         multiDimAvailableDimensions:
             grapherConfigResponse.multiDimAvailableDimensions,
     }
+}
+
+function getChartPageUrl(identifier: GrapherIdentifier): string | undefined {
+    if (identifier.type === "uuid") return undefined
+    return `${grapherBaseUrl}/${identifier.id}`
 }
 
 /**
