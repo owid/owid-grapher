@@ -634,48 +634,41 @@ export const saveGrapher = async (
 
 export async function setChartPublished(
     knex: db.KnexReadWriteTransaction,
-    chartId: number,
-    chart: GrapherInterface,
+    chart: ChartRowWithConfig,
     published: boolean,
     user: DbPlainUser
 ): Promise<void> {
+    const { slug } = chart.config
     if (!published) {
         await db.knexRaw(
             knex,
             `UPDATE charts SET published = FALSE WHERE id = ?`,
-            [chartId]
+            [chart.id]
         )
         await db.knexRaw(
             knex,
             `DELETE FROM chart_slug_redirects WHERE chart_id = ?`,
-            [chartId]
+            [chart.id]
         )
         await deleteGrapherConfigFromR2(
             R2GrapherConfigDirectory.publishedGrapherBySlug,
-            `${chart.slug}.json`
+            `${slug}.json`
         )
-        enqueueDeployChange(user, `Unpublishing chart ${chart.slug}`)
+        enqueueDeployChange(user, `Unpublishing chart ${slug}`)
         return
     }
 
-    await validateNewGrapherSlug(knex, chart.slug, chartId)
-    const chartRow = await db.knexRawFirst<Pick<DbPlainChart, "configId">>(
-        knex,
-        `SELECT configId FROM charts WHERE id = ?`,
-        [chartId]
-    )
-    if (!chartRow) throw new JsonError(`No chart found for id ${chartId}`, 404)
-
+    await validateNewGrapherSlug(knex, slug, chart.id)
     await db.knexRaw(
         knex,
         `UPDATE charts SET publishedAt=?, publishedByUserId=?, published = TRUE WHERE id = ? `,
-        [new Date(), user.id, chartId]
+        [new Date(), user.id, chart.id]
     )
-    await retrieveChartConfigFromDbAndSaveToR2(knex, chartRow.configId, {
+    await retrieveChartConfigFromDbAndSaveToR2(knex, chart.configId, {
         directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
-        filename: `${chart.slug}.json`,
+        filename: `${slug}.json`,
     })
-    enqueueDeployChange(user, `Publishing chart ${chart.slug}`)
+    enqueueDeployChange(user, `Publishing chart ${slug}`)
 }
 
 async function setChartForceDatapage(
@@ -1063,11 +1056,12 @@ export async function patchChart(
     }
 
     const chartId = await expectChartId(trx, req.params.chartId)
+    const chartRow = await expectChartRowById(trx, chartId)
     const {
         config: chart,
         published: isPublished,
         forceDatapage: storedForceDatapage,
-    } = await expectChartRowById(trx, chartId)
+    } = chartRow
     const user = res.locals.user
 
     const forceDatapageChanged =
@@ -1078,7 +1072,7 @@ export async function patchChart(
     const publicationChanged =
         published !== undefined && published !== isPublished
     if (publicationChanged)
-        await setChartPublished(trx, chartId, chart, published, user)
+        await setChartPublished(trx, chartRow, published, user)
     else if (forceDatapageChanged && isPublished)
         enqueueDeployChange(user, `Updating chart ${chart.slug}`)
 

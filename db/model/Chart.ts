@@ -254,7 +254,7 @@ export async function getChartSlugById(
 
 export type ChartRowWithConfig = Pick<
     DbPlainChart,
-    "id" | "forceDatapage" | "published"
+    "id" | "configId" | "forceDatapage" | "published"
 > & {
     config: DbEnrichedChartConfig["config"]
 }
@@ -264,13 +264,16 @@ export const getChartConfigById = async (
     grapherId: number
 ): Promise<ChartRowWithConfig | undefined> => {
     const grapher = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage" | "published"> & {
+        Pick<
+            DbPlainChart,
+            "id" | "configId" | "forceDatapage" | "published"
+        > & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, c.forceDatapage, c.published, cc.config as config
+            SELECT c.id, c.configId, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE c.id=?
@@ -282,6 +285,7 @@ export const getChartConfigById = async (
 
     return {
         id: grapher.id,
+        configId: grapher.configId,
         forceDatapage: Boolean(grapher.forceDatapage),
         published: Boolean(grapher.published),
         config: parseAndMigrateChartConfig(grapher.config),
@@ -326,13 +330,16 @@ export async function getChartConfigBySlug(
     slug: string
 ): Promise<ChartRowWithConfig> {
     const row = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage" | "published"> & {
+        Pick<
+            DbPlainChart,
+            "id" | "configId" | "forceDatapage" | "published"
+        > & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, c.forceDatapage, c.published, cc.config as config
+            SELECT c.id, c.configId, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE cc.slug = ?`,
@@ -343,6 +350,7 @@ export async function getChartConfigBySlug(
 
     return {
         id: row.id,
+        configId: row.configId,
         forceDatapage: Boolean(row.forceDatapage),
         published: Boolean(row.published),
         config: parseAndMigrateChartConfig(row.config),
