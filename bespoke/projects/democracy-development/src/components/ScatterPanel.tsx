@@ -8,6 +8,7 @@ import {
 } from "@ourworldindata/grapher/src/color/ColorConstants.js"
 
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
+import { DodText } from "./DodText.js"
 
 import type { Feed } from "../core/feed.js"
 import { FacetLayout, panelHeight } from "../core/layout.js"
@@ -438,7 +439,7 @@ export function ScatterPanel({
                     marginBottom: 0.5 * fontSize,
                 }}
             >
-                {y.unit}
+                <DodText text={y.unit} />
             </p>
             {w > 0 && (
                 <svg

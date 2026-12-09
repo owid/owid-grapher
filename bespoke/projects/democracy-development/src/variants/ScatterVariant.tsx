@@ -37,6 +37,7 @@ import {
     X_VARS,
 } from "../core/constants.js"
 import { IndexDropdown } from "../components/IndexDropdown.js"
+import { DodText } from "../components/DodText.js"
 import { CountryPicker } from "../components/CountryPicker.js"
 import { SettingsMenu } from "../components/SettingsMenu.js"
 import { Legend } from "../components/Legend.js"
@@ -248,7 +249,9 @@ function CaptionedScatterVariant({
     const subtitle = config.subtitle ?? (
         <>
             {x.subtitle.pre}
-            <strong>{x.subtitle.name}</strong>
+            <strong>
+                <DodText text={x.subtitle.name} />
+            </strong>
             {x.subtitle.post}
         </>
     )

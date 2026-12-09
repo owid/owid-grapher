@@ -63,7 +63,10 @@ export interface XVar {
     fmtTick: (v: number) => string
     fmt: (v: number) => string
     tooltipName: string
-    /** The main subtitle; `name` is set in bold. The second sentence is the standalone chart's own. */
+    /**
+     * The main subtitle; `name` is set in bold. The second sentence is the standalone chart's own, and
+     * `[term](#dod:id)` marks a detail on demand, as in Grapher's markdown.
+     */
     subtitle: { pre: string; name: string; post: string }
     /** How the empty corners describe the countries at the right of the axis */
     wedgeSubject: string
@@ -91,7 +94,7 @@ export const X_VARS: Record<IndexKey, XVar> = {
         tooltipName: "Liberal Democracy Index",
         subtitle: {
             pre: "Each dot is a country, placed by its score on ",
-            name: "V-Dem's Liberal Democracy Index",
+            name: "[V-Dem](#dod:v-dem)'s Liberal Democracy Index",
             post: ", from 0 (least democratic) to 1 (most democratic). Expert estimates of the extent of voting rights, the freedom and fairness of elections, freedoms of association and expression, civil liberties, and executive constraints.",
         },
         wedgeSubject: "highly democratic countries",
@@ -113,7 +116,7 @@ export const X_VARS: Record<IndexKey, XVar> = {
         tooltipName: "Electoral Democracy Index",
         subtitle: {
             pre: "Each dot is a country, placed by its score on ",
-            name: "V-Dem's Electoral Democracy Index",
+            name: "[V-Dem](#dod:v-dem)'s Electoral Democracy Index",
             post: ", from 0 (least democratic) to 1 (most democratic). Expert estimates of the extent to which political leaders are elected under comprehensive voting rights in free and fair elections, and freedoms of association and expression are guaranteed.",
         },
         wedgeSubject: "highly democratic countries",
@@ -135,7 +138,7 @@ export const X_VARS: Record<IndexKey, XVar> = {
         tooltipName: "Freedom Score",
         subtitle: {
             pre: "Each dot is a country, placed by its score on ",
-            name: "Freedom House's Freedom Score",
+            name: "[Freedom House](#dod:freedom-house)'s Freedom Score",
             post: ", from 0 (least free) to 100 (most free). The score captures the extent of free and fair elections, political pluralism and participation, a functioning government, freedom of expression and association, the rule of law, and personal autonomy.",
         },
         wedgeSubject: "highly free countries",
@@ -159,6 +162,7 @@ export const X_VARS: Record<IndexKey, XVar> = {
 export interface YVar {
     key: OutcomeKey
     title: string
+    /** The panel subtitle, from the standalone chart; `[term](#dod:id)` marks a detail on demand */
     unit: string
     scale: Scale
     authorMin?: number
@@ -186,7 +190,7 @@ export const Y_VARS: Record<OutcomeKey, YVar> = {
     gdp: {
         key: "gdp",
         title: "Incomes: GDP per capita",
-        unit: "GDP per capita is a country's gross domestic product divided by its population. This data is adjusted for inflation and differences in living costs between countries.",
+        unit: "GDP per capita is a country's [gross domestic product](#dod:gdp) divided by its population. This data is adjusted for inflation and differences in living costs between countries.",
         scale: "log",
         fmtTick: fmtDollars,
         fmt: fmtDollars,
@@ -243,7 +247,7 @@ export function chartTitle(year: number): string {
 }
 
 export const TOLERANCE_NOTE =
-    "Where an outcome measure has no value for the year selected, the closest year within a few years is shown."
+    "Where an outcome has no value for the year selected, the closest year within a few years is shown."
 export const SMALL_COUNTRIES_NOTE = `Countries with fewer than ${SMALL_COUNTRY_POP.toLocaleString("en-US")} people are not shown.`
 
 /** The empty corner's sentence, and the same without "There are" for a corner too small for it */

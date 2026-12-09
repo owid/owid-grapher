@@ -3,6 +3,9 @@
 @import "@fortawesome/fontawesome-svg-core/styles.css";
 @import "../../../../packages/@ourworldindata/components/src/styles/fontawesome.scss";
 
+@import "tippy.js/dist/tippy.css";
+@import "tippy.js/themes/light.css";
+
 @import "./grapher.scss";
 @import "../../../../packages/@ourworldindata/components/src/Checkbox.scss";
 @import "../../../../packages/@ourworldindata/components/src/LabeledSwitch/LabeledSwitch.scss";

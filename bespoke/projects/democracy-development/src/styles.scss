@@ -34,10 +34,6 @@
     min-height: 600px;
 }
 
-.chart-header .chart-header__subtitle {
-    max-width: 72ch;
-}
-
 // ---- Controls row ----
 .democracy-development-controls {
     margin-bottom: 12px;
@@ -799,4 +795,40 @@
     .Tooltip {
         pointer-events: auto;
     }
+}
+
+// ---- Details on demand: the site's .dod-span and .dod-container (detailsOnDemand.scss in @ourworldindata/components) ----
+.democracy-development-dod-span {
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 2px;
+    cursor: help;
+}
+
+.tippy-box[data-theme~="democracy-development-dod"] .tippy-content {
+    padding: 0;
+}
+
+.democracy-development-dod-card {
+    padding: 16px;
+    max-height: 300px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    font-size: 14px;
+    line-height: 1.55;
+    color: $dark-text;
+    text-align: left;
+
+    a {
+        @include owid-link-90;
+    }
+}
+
+.democracy-development-dod-card__title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.democracy-development-dod-card__body {
+    margin: 8px 0 0;
 }
