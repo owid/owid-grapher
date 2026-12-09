@@ -65,7 +65,8 @@ export const getDefaultFailMessage = (manager: ChartManager): string => {
     const yColumnSlugs = autoDetectYColumnSlugs(manager)
     if (!yColumnSlugs.length) return "Missing Y axis column"
     const selection = makeSelectionArray(manager.selection)
-    if (!selection.hasSelection) return `No ${manager.entityType} selected`
+    if (selection.selectedEntityNamesIncludingUnavailable.length === 0)
+        return `No ${manager.entityType} selected`
     return ""
 }
 

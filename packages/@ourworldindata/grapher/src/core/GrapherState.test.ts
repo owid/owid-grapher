@@ -3421,6 +3421,19 @@ describe("selected entities that aren't in the data", () => {
         ).toEqual(["France", "Narnia"])
     })
 
+    it("reports no data, not no selection, when every name is unknown", () => {
+        const grapher = makeGrapher()
+        grapher.populateFromQueryParams(queryParamsForCountries(["Narnia"]))
+        const nothingSelected = makeGrapher({ selectedEntityNames: [] })
+
+        expect(grapher.chartState.errorInfo.reason).toEqual(
+            "No data for the selected countries and regions"
+        )
+        expect(nothingSelected.chartState.errorInfo.reason).toEqual(
+            "No country or region selected"
+        )
+    })
+
     it("offers no selection filter in the data table when every name is unknown", () => {
         const grapher = makeGrapher()
         grapher.populateFromQueryParams(queryParamsForCountries(["Narnia"]))
