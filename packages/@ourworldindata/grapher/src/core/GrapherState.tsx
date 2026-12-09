@@ -545,6 +545,7 @@ export class GrapherState
     tableSlugs: ColumnSlugs | undefined = undefined
 
     chartPageUrl: string | undefined = undefined
+    fontsCssUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
 
     isEmbeddedInAnOwidPage?: boolean = false
@@ -750,6 +751,7 @@ export class GrapherState
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
             chartPageUrl: observable,
+            fontsCssUrl: observable,
             externalQueryParams: observable.ref,
             _inputTable: observable.ref,
             legacyConfigAsAuthored: observable.ref,
@@ -836,6 +838,7 @@ export class GrapherState
 
         this.bindUrlToWindow = obj.bindUrlToWindow ?? false
         this.chartPageUrl = obj.chartPageUrl
+        this.fontsCssUrl = obj.fontsCssUrl
 
         // Update selection
         if (obj.selectedEntityNames)

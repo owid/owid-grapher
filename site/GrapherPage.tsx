@@ -22,6 +22,7 @@ import {
 import urljoin from "url-join"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
@@ -102,6 +103,7 @@ export const GrapherPage = (props: {
     const script = `const jsonConfig = ${serializeJSONForHTML({
         ...grapher,
         adminBaseUrl: ADMIN_BASE_URL,
+        fontsCssUrl: FONTS_CSS_URL,
         chartPageUrl: isPublished
             ? `${BAKED_GRAPHER_URL}/${grapher.slug}`
             : undefined,

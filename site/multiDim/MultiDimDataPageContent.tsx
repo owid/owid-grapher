@@ -54,6 +54,7 @@ import {
     DATA_API_URL,
     BAKED_GRAPHER_URL,
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     CATALOG_URL,
 } from "../../settings/clientSettings.mjs"
 
@@ -362,6 +363,7 @@ export function DataPageContent({
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
         grapher.adminBaseUrl = ADMIN_BASE_URL
+        grapher.fontsCssUrl = FONTS_CSS_URL
         updateGrapher(grapher, settings, queryParams)
         // NOTE (Martin): This is the only way I was able to set the initial
         // state on page load. Reconsider after the Grapher state refactor, i.e.

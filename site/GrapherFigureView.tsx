@@ -6,6 +6,7 @@ import {
 } from "@ourworldindata/grapher"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     GRAPHER_DYNAMIC_CONFIG_URL,
     BAKED_GRAPHER_URL,
     DATA_API_URL,
@@ -48,6 +49,7 @@ export function GrapherFigureView(
             enableKeyboardShortcuts: !props.isEmbeddedInAnOwidPage,
             ...props.config,
             adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
             isEmbeddedInAnOwidPage: props.isEmbeddedInAnOwidPage,
             isEmbeddedInADataPage: props.isEmbeddedInADataPage,
         }

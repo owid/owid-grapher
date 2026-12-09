@@ -70,7 +70,7 @@ React apps must use `/react`: importing the root export there would silently shi
 ### Styles and fonts
 
 - **Styles** (required): import `@ourworldindata/grapher/grapher.css`, or link it as a stylesheet.
-- **Fonts** (optional): charts are designed for **Lato** and **Playfair Display** and fall back to system fonts if absent. Load them yourself, or link OWID's font stylesheet: `<link rel="stylesheet" href="https://ourworldindata.org/fonts.css" />`.
+- **Fonts** (optional): charts are designed for **Lato** and **Playfair Display** and fall back to system fonts if absent. Load them yourself, or link OWID's font stylesheet: `<link rel="stylesheet" href="https://ourworldindata.org/fonts.css" />`. Downloaded SVGs import their fonts separately, from the [`fontsCssUrl`](chart-config/index.md#options-beyond-the-schema) option.
 
 ## Plain HTML (standalone bundle)
 

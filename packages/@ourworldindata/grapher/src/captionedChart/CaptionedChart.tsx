@@ -70,6 +70,7 @@ export interface CaptionedChartManager
     isSmall?: boolean
     isMedium?: boolean
     fontSize?: number
+    fontsCssUrl?: string
 
     // state
     activeTab?: GrapherTabName

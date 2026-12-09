@@ -609,6 +609,7 @@ export class Explorer
                 this.explorerProgram.grapherConfig
             ),
             chartPageUrl: this.chartPageUrl,
+            fontsCssUrl: this.fontsCssUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
@@ -675,6 +676,7 @@ export class Explorer
                 this.explorerProgram.grapherConfig
             ),
             chartPageUrl: this.chartPageUrl,
+            fontsCssUrl: this.fontsCssUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
@@ -847,6 +849,7 @@ export class Explorer
         const config: GrapherProgrammaticInterface = {
             ...this.explorerProgram.grapherConfig,
             chartPageUrl: this.chartPageUrl,
+            fontsCssUrl: this.fontsCssUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
@@ -1138,6 +1141,14 @@ export class Explorer
 
     @computed get chartPageUrl(): string {
         return `${this.bakedBaseUrl}/${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
+    }
+
+    @computed private get fontsCssUrl(): string {
+        try {
+            return `${new URL(this.bakedBaseUrl).origin}/fonts.css`
+        } catch {
+            return "/fonts.css"
+        }
     }
 
     @computed get grapherTable() {
