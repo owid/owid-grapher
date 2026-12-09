@@ -326,7 +326,7 @@ it("sorts an already-complete table when calling complete()", () => {
 it("preserves and aligns multiple data columns when completing a table", () => {
     const table = new CoreTable([
         ["country", "year", "gdp", "population"],
-        ["usa", 2002, 11, 288],
+        ["usa", 2003, 11, 288],
         ["uk", 2001, 2, null],
         ["usa", 2000, 10, 282],
     ])
@@ -348,7 +348,7 @@ it("preserves and aligns multiple data columns when completing a table", () => {
         },
         {
             country: "uk",
-            year: 2002,
+            year: 2003,
             gdp: ErrorValueTypes.MissingValuePlaceholder,
             population: ErrorValueTypes.MissingValuePlaceholder,
         },
@@ -359,7 +359,7 @@ it("preserves and aligns multiple data columns when completing a table", () => {
             gdp: ErrorValueTypes.MissingValuePlaceholder,
             population: ErrorValueTypes.MissingValuePlaceholder,
         },
-        { country: "usa", year: 2002, gdp: 11, population: 288 },
+        { country: "usa", year: 2003, gdp: 11, population: 288 },
     ])
 })
 

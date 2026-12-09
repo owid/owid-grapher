@@ -1192,6 +1192,8 @@ export class CoreTable<
      *   USA, 2005, …
      *   ```
      *
+     * The returned table always has exactly `numUniqValues(col1) × numUniqValues(col2)` rows.
+     *
      */
     complete(columnSlugs: [ColumnSlug, ColumnSlug]): this {
         if (columnSlugs.length !== 2)
@@ -1217,12 +1219,13 @@ export class CoreTable<
         const compareValues = (a: CoreValueType, b: CoreValueType): number =>
             a < b ? -1 : a > b ? 1 : 0
 
-        // Sort the unique key values (tiny: O(E log E) + O(T log T)) so we can scatter
-        // existing rows directly into their final sorted grid index `eIdx * numUniq2 + tIdx`
-        // without concat or an O((E*T) log(E*T)) sort.
+        // Sort the unique key values (tiny: O(E log E) + O(T log T)), so we can quickly
+        // compute the target index of a row: `idx1 * numUniq2 + idx2`.
         const uniq1 = Array.from(col1.uniqValuesAsSet).sort(compareValues)
         const uniq2 = Array.from(col2.uniqValuesAsSet).sort(compareValues)
 
+        // Create mappings from col1 & col2's values to their index inside `uniq1/2`
+        // E.g. "Armenia" -> 1, "United Kingdom" -> 2
         const idx1ByVal = new Map<CoreValueType, number>()
         for (let i = 0; i < numUniq1; i++) idx1ByVal.set(uniq1[i], i)
 
@@ -1234,6 +1237,8 @@ export class CoreTable<
         const srcCol2 = this.columnStore[slug2]
         const destIndices = new Int32Array(numRows)
 
+        // destIndices contains the index where each existing row r (in the input)
+        // should go in the output
         for (let r = 0; r < numRows; r++) {
             const idx1 = idx1ByVal.get(srcCol1[r])
             const idx2 = idx2ByVal.get(srcCol2[r])
@@ -1247,7 +1252,9 @@ export class CoreTable<
         const newCol2 = new Array<CoreValueType>(cartesianProductSize)
         for (let i = 0; i < numUniq1; i++) {
             const offset = i * numUniq2
+            // Fill the whole group with the value for col1
             newCol1.fill(uniq1[i], offset, offset + numUniq2)
+
             for (let j = 0; j < numUniq2; j++) {
                 newCol2[offset + j] = uniq2[j]
             }
