@@ -676,22 +676,20 @@ export async function renderSvg({
 
     // Drop the focus param because it may contain a placeholder value
     // (the focused entity/column is manually added later)
-    const queryStrWithoutFocus = new URLSearchParams(queryStr)
-    queryStrWithoutFocus.delete("focus")
+    const viewUrl = new URL(dir.viewId, "https://ourworldindata.org/grapher/")
+    const viewParams = new URLSearchParams([
+        ...viewUrl.searchParams,
+        ...new URLSearchParams(queryStr),
+    ])
+    viewParams.delete("focus")
 
-    const grapherBaseUrl = "https://ourworldindata.org/grapher"
-    const { slug } = configAndData.config
     const config: GrapherProgrammaticInterface = {
         ...configAndData.config,
-        chartPageUrl: slug ? `${grapherBaseUrl}/${slug}` : undefined,
-        adminBaseUrl: "https://ourworldindata.org",
+        chartPageUrl: `${viewUrl.origin}${viewUrl.pathname}`,
         ...SVG_RENDER_VARIANT_OPTIONS[variant],
     }
 
-    const grapher = initGrapherForSvgExport(
-        config,
-        queryStrWithoutFocus.toString()
-    )
+    const grapher = initGrapherForSvgExport(config, viewParams.toString())
 
     grapher.grapherState.inputTable = buildOwidTableFromIndicators(
         configAndData.variableData,
