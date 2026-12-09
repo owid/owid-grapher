@@ -391,6 +391,7 @@ export {
     isMultiDimDataExplorer,
     MultiDimViewNotFoundError,
     resolveDimensionPresentationType,
+    resolveMultiDimChoices,
     searchParamsToMultiDimView,
     restorePreviousChoices,
     updatePreviousChoices,
