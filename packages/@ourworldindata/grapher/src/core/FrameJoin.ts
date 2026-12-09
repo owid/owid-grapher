@@ -342,8 +342,7 @@ const areKeysUniqueByRun = (
     for (let row = 0; row < entities.length; row++) {
         const entity = entities[row]
         if (row > 0 && entity === entities[row - 1]) {
-            // Strict `>` also rejects NaN times within a run
-            if (!(times[row] > times[row - 1])) return false
+            if (times[row] <= times[row - 1]) return false
         } else {
             // A new run starts; the entity must not have appeared earlier
             if (seenEntities.has(entity)) return false

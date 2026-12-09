@@ -1533,17 +1533,17 @@ describe("input validation", () => {
             undefined
         )
 
-    it("accepts numeric entity ids and years", () => {
+    it("accepts integer entity ids and years", () => {
         expect(() =>
             buildTable({ entities: [1, 1], years: [2000, 2001] })
         ).not.toThrow()
     })
 
-    it("throws on a non-numeric entity id", () => {
+    it("throws on a string entity id", () => {
         expect(() =>
             buildTable({ entities: [1, "1"], years: [2000, 2001] })
         ).toThrow(
-            'Indicator 2 has a non-numeric value in its entity ids at row 1: "1"'
+            'Indicator 2 has a non-integer value in its entity ids at row 1: "1"'
         )
     })
 
@@ -1551,7 +1551,23 @@ describe("input validation", () => {
         expect(() =>
             buildTable({ entities: [1, 1], years: [2000, null] })
         ).toThrow(
-            "Indicator 2 has a non-numeric value in its years at row 1: null"
+            "Indicator 2 has a non-integer value in its years at row 1: null"
+        )
+    })
+
+    it("throws on a fractional year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, 2000.5] })
+        ).toThrow(
+            "Indicator 2 has a non-integer value in its years at row 1: 2000.5"
+        )
+    })
+
+    it("throws on a NaN year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, NaN] })
+        ).toThrow(
+            "Indicator 2 has a non-integer value in its years at row 1: NaN"
         )
     })
 
