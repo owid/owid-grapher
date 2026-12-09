@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators"
 import {
     benchmarkFixtures,
@@ -11,8 +11,6 @@ describe.each([...edgeCaseFixtures, ...benchmarkFixtures])(
     "$name",
     (fixture) => {
         it("leaves the input untouched and fills every column", () => {
-            // Some fixtures have duplicate rows, which log a debugging hint
-            vi.spyOn(console, "error").mockImplementation(() => undefined)
             const json = fixture.json()
             const table = buildOwidTableFromIndicators(
                 json,
@@ -26,7 +24,6 @@ describe.each([...edgeCaseFixtures, ...benchmarkFixtures])(
                     table.get(slug).valuesIncludingErrorValues,
                     slug
                 ).toHaveLength(table.numRows)
-            vi.restoreAllMocks()
         })
     }
 )

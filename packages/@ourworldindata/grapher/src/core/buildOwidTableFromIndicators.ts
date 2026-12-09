@@ -58,6 +58,7 @@ import {
     Frame,
     FrameColumn,
     IndicatorFrame,
+    assertUniqueEntityTimeKeys,
     findColumn,
     frameToTable,
     fullJoin,
@@ -281,9 +282,14 @@ const buildIndicatorFrame = (
     assertAllNumbers(entityIds, "entity ids", metadata.id)
     assertAllNumbers(years, "years", metadata.id)
 
+    // Checked after converting the times, since snapping sub-yearly times to
+    // their period start could in theory map two rows onto the same time
+    const times = timeValuesFromOwidVariable(metadata, years)
+    assertUniqueEntityTimeKeys(entityIds, times, metadata.id)
+
     return {
         entityIds,
-        times: timeValuesFromOwidVariable(metadata, years),
+        times,
         timeDef,
         valueColumn,
         interval,
@@ -449,7 +455,6 @@ const withYearDerivedFromDay = (frame: Frame): Frame => {
             },
         ],
         numRows: frame.numRows,
-        uniqueKey: frame.uniqueKey,
     }
 }
 

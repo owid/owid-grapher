@@ -35,8 +35,6 @@ interface VariableSpec {
     seed?: number
     /** Leave every 7th entity out of the metadata */
     missingMetaEntities?: boolean
-    /** Append copies of the first n rows */
-    duplicateRows?: number
 }
 
 /** mulberry32: a small seeded PRNG */
@@ -78,11 +76,6 @@ const makeVariable = (
                         : random() * 1000
             )
         }
-    for (let row = 0; row < (spec.duplicateRows ?? 0); row++) {
-        entities.push(entities[row])
-        years.push(years[row])
-        values.push(-1)
-    }
 
     const metaEntities: OwidVariableDimensionValuePartial[] = []
     for (let entity = 1; entity <= spec.entities; entity++) {
@@ -215,7 +208,7 @@ export const benchmarkFixtures: LegacyTableFixture[] = [
             {
                 id: 2,
                 entities: 200,
-                times: range(18000, 19200, 30),
+                times: range(18000, 19200, 31),
                 density: 0.8,
                 display: { timeInterval: TimeInterval.Month },
             },
@@ -357,14 +350,6 @@ export const edgeCaseFixtures: LegacyTableFixture[] = [
         dimensions: [slot(1), slot(2)],
     },
     {
-        name: "duplicate rows",
-        json: fromSpecs([
-            { id: 1, entities: 10, times: range(2000, 2010), duplicateRows: 3 },
-            { id: 2, entities: 10, times: range(2000, 2010) },
-        ]),
-        dimensions: [slot(1), slot(2)],
-    },
-    {
         name: "weeks, months, decades and years",
         json: fromSpecs([
             {
@@ -376,7 +361,7 @@ export const edgeCaseFixtures: LegacyTableFixture[] = [
             {
                 id: 2,
                 entities: 10,
-                times: range(18000, 18400, 30),
+                times: range(18000, 18400, 31),
                 display: { timeInterval: TimeInterval.Month },
             },
             {
@@ -409,13 +394,12 @@ export const edgeCaseFixtures: LegacyTableFixture[] = [
         ],
     },
     {
-        name: "daily duplicates + years + a target year",
+        name: "two daily indicators + years + a target year",
         json: fromSpecs([
             {
                 id: 1,
                 entities: 10,
                 times: range(0, 60),
-                duplicateRows: 4,
                 display: DAILY,
             },
             {
@@ -425,7 +409,7 @@ export const edgeCaseFixtures: LegacyTableFixture[] = [
                 density: 0.7,
                 display: DAILY,
             },
-            { id: 3, entities: 10, times: range(2019, 2022), duplicateRows: 2 },
+            { id: 3, entities: 10, times: range(2019, 2022) },
             { id: 4, entities: 10, times: range(2015, 2022) },
         ]),
         dimensions: [
@@ -449,28 +433,15 @@ export const edgeCaseFixtures: LegacyTableFixture[] = [
         dimensions: [slot(1), slot(2)],
     },
     {
-        name: "identical coverage with duplicate rows",
-        json: fromSpecs(
-            [1, 2].map((id) => ({
-                id,
-                entities: 10,
-                times: range(2000, 2010),
-                duplicateRows: 2,
-                seed: 7,
-            }))
-        ),
-        dimensions: [slot(1), slot(2)],
-    },
-    {
         name: "aligned indicators where an entity's rows come back later",
         json: fromVariables([
             makeRawVariable(1, {
-                entities: [1, 2, 1, 1],
-                years: [2000, 2000, 2001, 2001],
+                entities: [1, 2, 1],
+                years: [2000, 2000, 2001],
             }),
             makeRawVariable(2, {
-                entities: [1, 2, 1, 1],
-                years: [2000, 2000, 2001, 2001],
+                entities: [1, 2, 1],
+                years: [2000, 2000, 2001],
             }),
         ]),
         dimensions: [slot(1), slot(2)],
@@ -488,31 +459,5 @@ export const edgeCaseFixtures: LegacyTableFixture[] = [
             }),
         ]),
         dimensions: [slot(1), slot(2)],
-    },
-    {
-        // The first indicator has as many duplicate rows as the second adds new
-        // keys, so the result has as many rows as the first indicator
-        name: "duplicates in the first indicator offset by new keys (years)",
-        json: fromVariables([
-            makeRawVariable(1, {
-                entities: [1, 1, 1],
-                years: [2000, 2000, 2001],
-            }),
-            makeRawVariable(2, { entities: [1], years: [2002] }),
-        ]),
-        dimensions: [slot(1), slot(2)],
-    },
-    {
-        name: "duplicates in the first indicator offset by new keys (days)",
-        json: fromVariables([
-            makeRawVariable(
-                1,
-                { entities: [1, 1, 1], years: [5, 5, 6] },
-                DAILY
-            ),
-            makeRawVariable(2, { entities: [1], years: [7] }, DAILY),
-            makeRawVariable(3, { entities: [1], years: [2020] }),
-        ]),
-        dimensions: [slot(1), slot(2), slot(3)],
     },
 ]
