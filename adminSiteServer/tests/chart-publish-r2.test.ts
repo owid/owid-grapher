@@ -9,6 +9,7 @@ import {
     deleteGrapherConfigFromR2,
     saveGrapherConfigToR2,
 } from "../../serverUtils/r2/chartConfigR2Helpers.js"
+import { setChartPublished } from "./fixtures.js"
 
 vi.mock(
     import("../../serverUtils/r2/chartConfigR2Helpers.js"),
@@ -39,17 +40,6 @@ describe("Chart configs stored by slug", { timeout: 15000 }, () => {
         return response.chartId
     }
 
-    async function setPublished(
-        chartId: number,
-        published: boolean
-    ): Promise<void> {
-        await env.request({
-            method: "PATCH",
-            path: `/charts/${chartId}`,
-            body: JSON.stringify({ published }),
-        })
-    }
-
     async function saveConfig(chartId: number, title: string): Promise<void> {
         await env.request({
             method: "PUT",
@@ -58,7 +48,7 @@ describe("Chart configs stored by slug", { timeout: 15000 }, () => {
         })
     }
 
-    function bySlugWrites(): { filename: string; title: string }[] {
+    function getBySlugWrites(): { filename: string; title: string }[] {
         return vi
             .mocked(saveGrapherConfigToR2)
             .mock.calls.filter(
@@ -72,7 +62,7 @@ describe("Chart configs stored by slug", { timeout: 15000 }, () => {
             }))
     }
 
-    function bySlugDeletes(): string[] {
+    function getBySlugDeletes(): string[] {
         return vi
             .mocked(deleteGrapherConfigFromR2)
             .mock.calls.filter(
@@ -92,7 +82,7 @@ describe("Chart configs stored by slug", { timeout: 15000 }, () => {
         const chartId = await createDraft()
         await saveConfig(chartId, "Edited draft")
 
-        expect(bySlugWrites()).toEqual([])
+        expect(getBySlugWrites()).toEqual([])
     })
 
     it("writes the rendered config when a draft is published", async () => {
@@ -100,42 +90,42 @@ describe("Chart configs stored by slug", { timeout: 15000 }, () => {
         await saveConfig(chartId, "Title at publish")
         vi.mocked(saveGrapherConfigToR2).mockClear()
 
-        await setPublished(chartId, true)
+        await setChartPublished(env, chartId, true)
 
-        expect(bySlugWrites()).toEqual([
+        expect(getBySlugWrites()).toEqual([
             { filename: `${slug}.json`, title: "Title at publish" },
         ])
     })
 
     it("writes nothing when an already published chart is published", async () => {
         const chartId = await createDraft()
-        await setPublished(chartId, true)
+        await setChartPublished(env, chartId, true)
         vi.mocked(saveGrapherConfigToR2).mockClear()
 
-        await setPublished(chartId, true)
+        await setChartPublished(env, chartId, true)
 
-        expect(bySlugWrites()).toEqual([])
+        expect(getBySlugWrites()).toEqual([])
     })
 
     it("rewrites the object when a published chart is saved", async () => {
         const chartId = await createDraft()
-        await setPublished(chartId, true)
+        await setChartPublished(env, chartId, true)
         vi.mocked(saveGrapherConfigToR2).mockClear()
 
         await saveConfig(chartId, "Edited after publish")
 
-        expect(bySlugWrites()).toEqual([
+        expect(getBySlugWrites()).toEqual([
             { filename: `${slug}.json`, title: "Edited after publish" },
         ])
     })
 
     it("deletes the object when the chart is unpublished", async () => {
         const chartId = await createDraft()
-        await setPublished(chartId, true)
+        await setChartPublished(env, chartId, true)
 
-        await setPublished(chartId, false)
+        await setChartPublished(env, chartId, false)
 
-        expect(bySlugDeletes()).toEqual([`${slug}.json`])
+        expect(getBySlugDeletes()).toEqual([`${slug}.json`])
         const row = await env
             .testKnex(ChartsTableName)
             .where("id", chartId)

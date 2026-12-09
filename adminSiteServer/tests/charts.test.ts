@@ -19,6 +19,7 @@ import {
     datasetId,
     otherVariableId,
     seedDatasetAndVariables,
+    setChartPublished,
     variableId,
 } from "./fixtures.js"
 
@@ -1607,11 +1608,7 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
         })
         expect(response1.success).toBe(true)
         const chartId1 = response1.chartId
-        await env.request({
-            method: "PATCH",
-            path: `/charts/${chartId1}`,
-            body: JSON.stringify({ published: true }),
-        })
+        await setChartPublished(env, chartId1, true)
 
         // Rename chart 1 to create a redirect
         const chart1Renamed = {
@@ -2226,7 +2223,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         })
     })
 
-    function schema012ConfigWithIsPublished(
+    function makeSchema012ConfigWithIsPublished(
         slug: string,
         isPublished: boolean
     ): Record<string, unknown> {
@@ -2253,7 +2250,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
             method: "PUT",
             path: `/charts/${chartId}`,
             body: JSON.stringify(
-                schema012ConfigWithIsPublished("put-keeps-draft", true)
+                makeSchema012ConfigWithIsPublished("put-keeps-draft", true)
             ),
         })
 
@@ -2263,11 +2260,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
     it("keeps a published chart published when a PUT saves its config", async () => {
         const chartId = await createDraft("put-keeps-published")
-        await env.request({
-            method: "PATCH",
-            path: `/charts/${chartId}`,
-            body: JSON.stringify({ published: true }),
-        })
+        await setChartPublished(env, chartId, true)
 
         const response = await env.request({
             method: "PUT",
@@ -2281,17 +2274,13 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
     it("keeps a published chart published when a PUT sends a 012 config with isPublished: false", async () => {
         const chartId = await createDraft("put-ignores-false")
-        await env.request({
-            method: "PATCH",
-            path: `/charts/${chartId}`,
-            body: JSON.stringify({ published: true }),
-        })
+        await setChartPublished(env, chartId, true)
 
         const response = await env.request({
             method: "PUT",
             path: `/charts/${chartId}`,
             body: JSON.stringify(
-                schema012ConfigWithIsPublished("put-ignores-false", false)
+                makeSchema012ConfigWithIsPublished("put-ignores-false", false)
             ),
         })
 
@@ -2304,7 +2293,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
             method: "POST",
             path: "/charts",
             body: JSON.stringify(
-                schema012ConfigWithIsPublished("post-stays-draft", true)
+                makeSchema012ConfigWithIsPublished("post-stays-draft", true)
             ),
         })
 
