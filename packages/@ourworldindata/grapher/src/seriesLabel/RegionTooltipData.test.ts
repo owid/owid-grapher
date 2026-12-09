@@ -1,6 +1,11 @@
 import { expect, it } from "vitest"
 import * as R from "remeda"
-import { customRegionDisplayOrder, getRegionsForKey } from "./RegionTooltipData"
+import { MapRegionName } from "@ourworldindata/utils"
+import {
+    customRegionDisplayOrder,
+    getMapRegionForKey,
+    getRegionsForKey,
+} from "./RegionTooltipData"
 
 it.each(R.entries(customRegionDisplayOrder))(
     "orders every region of %s exactly once",
@@ -10,3 +15,9 @@ it.each(R.entries(customRegionDisplayOrder))(
         expect(displayOrder).toHaveLength(names.length)
     }
 )
+
+it("zooms the EU hover map to Europe and keeps the others on the world", () => {
+    expect(getMapRegionForKey("eu_members")).toBe(MapRegionName.Europe)
+    expect(getMapRegionForKey("oecd_members")).toBe(MapRegionName.World)
+    expect(getMapRegionForKey("wb")).toBe(MapRegionName.World)
+})

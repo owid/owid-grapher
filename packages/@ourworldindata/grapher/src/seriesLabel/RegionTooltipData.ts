@@ -9,6 +9,7 @@ import {
     getAggregatesInRegionSet,
     getContinents,
     getIncomeGroups,
+    MapRegionName,
     Region,
     RegionSet,
     type AggregateWithPublisher,
@@ -331,6 +332,15 @@ export const customRegionDisplayOrder: Record<
     ],
     oecd_oda: ["ODA recipients", "Countries not eligible for ODA"],
     eu_members: ["European Union (27)", "Countries not in the European Union"],
+}
+
+// Map region the hover's mini map zooms to; the whole world unless listed
+const mapRegions: Partial<Record<TooltipKey, MapRegionName>> = {
+    eu_members: MapRegionName.Europe,
+}
+
+export function getMapRegionForKey(key: TooltipKey): MapRegionName {
+    return mapRegions[key] ?? MapRegionName.World
 }
 
 export function hasTooltipData(
