@@ -91,7 +91,7 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
     if (indicators.length === 0) return EMPTY_FRAME
     if (indicators.length === 1) return indicatorFrameToFrame(indicators[0])
 
-    const [first] = indicators
+    const [first, ...others] = indicators
 
     // Fast path: for multi-indicator charts, indicators often come from the
     // same dataset and share the exact same keys in the same order.
@@ -100,7 +100,6 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
 
     // Pass 1: collect every distinct (entityId, time) key. The first
     // indicator's rows become output rows 0..n-1 in their original order
-    const others = indicators.slice(1)
     const { outEntityIds, outTimes, outRowsByOtherIndicator } =
         collectUniqueKeys(first, others)
     const numOutRows = outTimes.length
