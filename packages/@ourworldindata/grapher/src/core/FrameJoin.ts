@@ -439,14 +439,8 @@ const writeOutputRows = (
     outRows: Int32Array,
     numOutRows: number
 ): CoreValueType[] => {
-    // Keys are unique within an indicator, so when it has as many rows as the
-    // output, every output row gets written and nothing needs a placeholder.
-    // We still fill it (with a cheap 0) so V8 keeps the array packed rather
-    // than holey
     const values: CoreValueType[] = new Array(numOutRows).fill(
-        source.length === numOutRows
-            ? 0
-            : ErrorValueTypes.NoMatchingValueAfterJoin
+        ErrorValueTypes.NoMatchingValueAfterJoin
     )
     for (let row = 0; row < outRows.length; row++)
         values[outRows[row]] = source[row]
