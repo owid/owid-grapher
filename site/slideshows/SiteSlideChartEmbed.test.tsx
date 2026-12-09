@@ -56,7 +56,7 @@ describe("SiteSlideChartEmbed's chart page URL", () => {
         )
     })
 
-    it("links a grapher to the page of its fetched slug", async () => {
+    it("links a grapher to the slide's own slug, even when it redirects", async () => {
         mockFetchedConfig({ slug: "life-expectancy", title: "Life expectancy" })
 
         const grapherState = renderSlideChart({
@@ -65,8 +65,6 @@ describe("SiteSlideChartEmbed's chart page URL", () => {
         })
 
         await waitFor(() => expect(grapherState.isConfigReady).toBe(true))
-        expect(grapherState.canonicalUrl).toBe(
-            `${BAKED_GRAPHER_URL}/life-expectancy`
-        )
+        expect(grapherState.canonicalUrl).toBe(`${BAKED_GRAPHER_URL}/old-slug`)
     })
 })

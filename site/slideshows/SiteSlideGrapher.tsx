@@ -3,7 +3,6 @@ import cx from "clsx"
 import { FetchingGrapher, useElementBounds } from "@ourworldindata/grapher"
 import {
     ADMIN_BASE_URL,
-    BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
 } from "../../settings/clientSettings.mjs"
@@ -53,7 +52,6 @@ export function SiteSlideGrapher(props: {
                 archiveContext={undefined}
                 queryStr={queryStr}
                 externalBounds={bounds}
-                chartPageBaseUrl={BAKED_GRAPHER_URL}
             />
         </div>
     )
