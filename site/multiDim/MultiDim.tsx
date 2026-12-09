@@ -201,7 +201,6 @@ export default function MultiDim({
         manager.current.analyticsContext = analyticsContext
         if (isPublished)
             manager.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${newView.fullConfigId}`
-        if (slug) manager.current.baseUrl = `${BAKED_GRAPHER_URL}/${slug}`
 
         const newGrapherParams: GrapherQueryParams = {
             ...(viewParams.source === "url"
@@ -241,6 +240,8 @@ export default function MultiDim({
                 }
                 if (slug) {
                     grapherConfig.slug = slug // Needed for the URL used for sharing.
+                    grapherConfig.isPublished = isPublished
+                    grapherConfig.bakedGrapherURL = BAKED_GRAPHER_URL
                 }
                 runInAction(() => {
                     grapherState.setAuthoredVersion(grapherConfig)
@@ -311,7 +312,7 @@ export default function MultiDim({
     }, [bounds, grapherStateRef])
 
     // The full page at the current view: grapher's canonical URL is the
-    // mdim page (manager.baseUrl) plus its changed params and the dimension
+    // mdim page plus its changed params and the dimension
     // choices, which it keeps as external query params. No `enabled` check
     // needed: the GrapherState exists from the first render and is never
     // replaced.

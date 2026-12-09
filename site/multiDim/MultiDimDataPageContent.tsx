@@ -232,8 +232,6 @@ export function DataPageContent({
             managerRef.current.analyticsContext = analyticsContext
             if (isPublished)
                 managerRef.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${grapherConfigUuid}`
-            if (slug && isPublished)
-                managerRef.current.baseUrl = `${BAKED_GRAPHER_URL}/${slug}`
 
             void Promise.all([variableMetadataPromise, grapherConfigPromise])
                 .then(async ([variableMetadata, grapherConfig]) => {
@@ -260,6 +258,7 @@ export function DataPageContent({
 
                     if (slug) {
                         grapherConfigWithBase.slug = slug // Needed for the URL used for sharing.
+                        grapherConfigWithBase.isPublished = isPublished
                     }
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
