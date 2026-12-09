@@ -700,6 +700,14 @@ properties:
         text:
           type: string
       additionalProperties: false
+  disableMetadataStitching:
+    type: boolean
+    default: false
+    description: |
+      Whether the chart's data page gives each indicator's metadata its own pane, even where the
+      indicators' metadata would let them be combined into one. Only matters on charts with two or
+      more indicators to document (a scatter plot's X, size and colour indicators count). Multi-dim
+      views ignore it.
 additionalProperties: false
 
 $defs:

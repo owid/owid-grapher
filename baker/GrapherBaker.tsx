@@ -5,7 +5,10 @@ import { DataPageV2 } from "../site/DataPageV2.js"
 import { renderToHtmlPage } from "../baker/siteRenderers.js"
 import {
     excludeUndefined,
+    hasMultipleIndicators,
     mergeGrapherConfigs,
+    PlannedIndicatorPane,
+    planIndicatorPanes,
     Url,
 } from "@ourworldindata/utils"
 import fs from "fs-extra"
@@ -69,11 +72,6 @@ import pMap from "p-map"
 import { stringify } from "safe-stable-stringify"
 import { GrapherArchivalManifest } from "../serverUtils/archivalUtils.js"
 import { stitchIndicatorPanes } from "./stitchIndicatorPanes.js"
-import {
-    PlannedIndicatorPane,
-    hasMultipleIndicators,
-    planIndicatorPanes,
-} from "./indicatorPanePlan.js"
 import { shouldShowIndicatorList } from "./stitchedIndicatorList.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 
@@ -81,7 +79,10 @@ import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/Archive
 export interface DatapageRenderOptions {
     /** Render a data page even if the chart isn't one by the usual rules */
     forceDatapage?: boolean
-    /** Give each indicator its own pane even where they could be stitched */
+    /**
+     * Give each indicator its own pane even where they could be stitched, as
+     * the chart config's `disableMetadataStitching` does
+     */
     disableMetadataStitching?: boolean
 }
 
@@ -397,7 +398,7 @@ export async function renderDataPageV2(
     const { datapageData, multiIndicator } = await arrangeIndicatorPanes(
         knex,
         panes,
-        !disableMetadataStitching
+        !(disableMetadataStitching || grapher.disableMetadataStitching)
     )
 
     const { tagGraph, byChartId } =

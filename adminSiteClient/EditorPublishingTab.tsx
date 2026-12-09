@@ -1,7 +1,11 @@
 import { Component, type ReactElement } from "react"
 import { observer } from "mobx-react"
 import { action } from "mobx"
-import { copyToClipboard, slugify } from "@ourworldindata/utils"
+import {
+    copyToClipboard,
+    hasMultipleIndicators,
+    slugify,
+} from "@ourworldindata/utils"
 import {
     DbChartTagJoin,
     GrapherInterface,
@@ -128,6 +132,18 @@ export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
                         value={this.props.forceDatapage}
                         onValue={this.props.onForceDatapageChange}
                     />
+                    {hasMultipleIndicators(editor.liveConfig) && (
+                        <Toggle
+                            label="Show each indicator's metadata separately"
+                            secondaryLabel="By default, indicators whose sources, processing and key information match are combined into one 'About this data' pane. Tick this to keep one pane per indicator."
+                            value={!!grapherState.disableMetadataStitching}
+                            onValue={action(
+                                (disableMetadataStitching: boolean) =>
+                                    (grapherState.disableMetadataStitching =
+                                        disableMetadataStitching)
+                            )}
+                        />
+                    )}
                 </Section>
             </>
         )

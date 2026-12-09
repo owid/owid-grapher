@@ -189,6 +189,12 @@ export {
 
 export { getAllVariableIds } from "./multiDim.js"
 
+export {
+    type PlannedIndicatorPane,
+    planIndicatorPanes,
+    hasMultipleIndicators,
+} from "./indicatorPanePlan.js"
+
 export { isPresent } from "./isPresent.js"
 
 export {

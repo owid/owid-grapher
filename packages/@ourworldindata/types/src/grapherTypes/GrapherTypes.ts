@@ -707,6 +707,11 @@ export interface GrapherInterface extends SortConfig {
     hasMapTab?: boolean
     tab?: GrapherTabConfigOption
     relatedQuestions?: RelatedQuestionsConfig[]
+    /**
+     * On the chart's data page, give each indicator's metadata its own pane
+     * even where the indicators could be combined into one
+     */
+    disableMetadataStitching?: boolean
     details?: DetailDictionary
     internalNotes?: string
     variantName?: string
@@ -889,6 +894,7 @@ export const grapherKeysToSerialize = [
     "hideFacetControl",
     "comparisonLines",
     "relatedQuestions",
+    "disableMetadataStitching",
     "missingDataStrategy",
     "peerCountryStrategy",
     "dumbbell",
