@@ -58,11 +58,10 @@ export class CustomComparisonLine extends React.Component<
         const { controlData } = this
         const { horizontalAxis, verticalAxis } = this.props.dualAxis
         if (controlData.length === 0) return null
+        const placeX = horizontalAxis.placer,
+            placeY = verticalAxis.placer
         return pointsToPath(
-            controlData.map(([x, y]) => ({
-                x: horizontalAxis.place(x),
-                y: verticalAxis.place(y),
-            }))
+            controlData.map(([x, y]) => ({ x: placeX(x), y: placeY(y) }))
         )
     }
 
@@ -77,14 +76,10 @@ export class CustomComparisonLine extends React.Component<
             this.props.dualAxis
 
         // Find the points of the line that are actually placeable on the chart
+        const placeX = horizontalAxis.placer,
+            placeY = verticalAxis.placer
         const linePoints = controlData
-            .map(
-                (d) =>
-                    new PointVector(
-                        horizontalAxis.place(d[0]),
-                        verticalAxis.place(d[1])
-                    )
-            )
+            .map((d) => new PointVector(placeX(d[0]), placeY(d[1])))
             .filter((p) => innerBounds.contains(p))
         if (!linePoints.length) return
 

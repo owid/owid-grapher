@@ -1,65 +1,35 @@
 import { expect, it, describe, vi } from "vitest"
-import {
-    FilterType,
-    TagGraphNode,
-    TagGraphRoot,
-    TagGraphRootName,
-} from "@ourworldindata/types"
+import { FilterType, PublicTagGraphArea } from "@ourworldindata/types"
 import {
     rankTopicsOfChartHits,
     recommendTopicPages,
     searchTopicPagesOfMatchingCharts,
 } from "./searchTopicPages.js"
 
-let nextId = 1
-const node = (
-    name: string,
-    options: {
-        slug?: string | null
-        isTopic?: boolean
-        children?: TagGraphNode[]
-    } = {}
-): TagGraphNode => ({
-    id: nextId++,
-    name,
-    slug: options.slug ?? null,
-    isTopic: options.isTopic ?? Boolean(options.slug),
-    isSearchable: true,
-    children: options.children ?? [],
-    path: [],
-    weight: 0,
-})
-const tagGraph: TagGraphRoot = {
-    ...node(TagGraphRootName, {
-        children: [
-            node("Poverty and Economic Development", {
-                children: [
-                    node("Economic Growth", { slug: "economic-growth" }),
-                    node("Poverty", { slug: "poverty" }),
-                    // Searchable tag without a topic page (see
-                    // tags.searchableInAlgolia)
-                    node("Crime", { isTopic: false }),
-                ],
-            }),
-            node("Energy and Environment", {
-                children: [
-                    node("CO2 & Greenhouse Gas Emissions", {
-                        slug: "co2-and-greenhouse-gas-emissions",
-                        children: [
-                            node("Climate Change", { slug: "climate-change" }),
-                        ],
-                    }),
-                ],
-            }),
+const tagGraph: PublicTagGraphArea[] = [
+    {
+        id: 1,
+        name: "Poverty and Economic Development",
+        topics: [
+            { id: 2, name: "Economic Growth", slug: "economic-growth" },
+            { id: 3, name: "Poverty", slug: "poverty" },
+            // Searchable tag without a topic page (see tags.searchableInAlgolia)
+            { id: 4, name: "Crime", slug: null },
         ],
-    }),
-    name: TagGraphRootName,
-    isTopic: false,
-    isSearchable: false,
-    slug: null,
-    weight: 0,
-    path: [0],
-}
+    },
+    {
+        id: 5,
+        name: "Energy and Environment",
+        topics: [
+            {
+                id: 6,
+                name: "CO2 & Greenhouse Gas Emissions",
+                slug: "co2-and-greenhouse-gas-emissions",
+            },
+            { id: 7, name: "Climate Change", slug: "climate-change" },
+        ],
+    },
+]
 
 const hit = (...tags: string[]): { tags: string[] } => ({ tags })
 
@@ -129,17 +99,16 @@ function makeClient(responses: unknown[]): {
     return { searchForHits }
 }
 
-const tagGraphWithPopulation: TagGraphRoot = {
+const tagGraphWithPopulation: PublicTagGraphArea[] = [
     ...tagGraph,
-    children: [
-        ...tagGraph.children,
-        node("Population and Demographic Change", {
-            children: [
-                node("Population Growth", { slug: "population-growth" }),
-            ],
-        }),
-    ],
-}
+    {
+        id: 8,
+        name: "Population and Demographic Change",
+        topics: [
+            { id: 9, name: "Population Growth", slug: "population-growth" },
+        ],
+    },
+]
 
 describe(searchTopicPagesOfMatchingCharts, () => {
     const params = {
@@ -147,7 +116,8 @@ describe(searchTopicPagesOfMatchingCharts, () => {
         pagesIndexName: "pages",
         query: "gdp",
         chartsFacetFilters: [],
-        loadTagGraph: (): Promise<TagGraphRoot> => Promise.resolve(tagGraph),
+        loadTagGraph: (): Promise<PublicTagGraphArea[]> =>
+            Promise.resolve(tagGraph),
         attributesToRetrieve: ["title", "slug"],
         offset: 0,
         length: 10,
@@ -269,7 +239,7 @@ describe(searchTopicPagesOfMatchingCharts, () => {
             {
                 ...params,
                 query: "popul",
-                loadTagGraph: (): Promise<TagGraphRoot> =>
+                loadTagGraph: (): Promise<PublicTagGraphArea[]> =>
                     Promise.resolve(tagGraphWithPopulation),
             }
         )
@@ -285,7 +255,7 @@ describe(searchTopicPagesOfMatchingCharts, () => {
 
     it("returns undefined without querying pages or loading the tag graph when no chart matched", async () => {
         const client = makeClient([{ hits: [] }, { hits: [] }])
-        const loadTagGraph = vi.fn((): Promise<TagGraphRoot> =>
+        const loadTagGraph = vi.fn((): Promise<PublicTagGraphArea[]> =>
             Promise.resolve(tagGraph)
         )
 
@@ -309,7 +279,8 @@ describe(recommendTopicPages, () => {
             filters: [{ type: FilterType.TOPIC, name: "Health" }],
             requireAllCountries: false,
         },
-        loadTagGraph: (): Promise<TagGraphRoot> => Promise.resolve(tagGraph),
+        loadTagGraph: (): Promise<PublicTagGraphArea[]> =>
+            Promise.resolve(tagGraph),
         attributesToRetrieve: ["title", "slug"],
         offset: 0,
         length: 10,
@@ -344,7 +315,7 @@ describe(recommendTopicPages, () => {
 
     it("goes straight to the text search without a query, never loading the tag graph", async () => {
         const client = makeClient([{ hits: [], nbHits: 0 }])
-        const loadTagGraph = vi.fn((): Promise<TagGraphRoot> =>
+        const loadTagGraph = vi.fn((): Promise<PublicTagGraphArea[]> =>
             Promise.resolve(tagGraph)
         )
 

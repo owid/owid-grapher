@@ -401,15 +401,14 @@ export async function renderDataPageV2(
         !(disableMetadataStitching || grapher.disableMetadataStitching)
     )
 
-    const { tagHierarchiesByChildName, byChartId } =
+    const { tagGraph, byChartId } =
         topicAreaAssignments ??
         (await getTopicAreaAssignmentsForChart(knex, grapher))
     // The indicator's own topic tags come first: indicator-page previews have
     // no chart id, so the byChartId route can't resolve them.
     const topicArea =
-        db.getTopicAreaNameForTagNames(
-            datapageData.topicTagsLinks ?? [],
-            tagHierarchiesByChildName
+        tagGraph.getTopicAreaNameForTagNames(
+            datapageData.topicTagsLinks ?? []
         ) ?? (grapher.id !== undefined ? byChartId[grapher.id] : undefined)
 
     let imageMetadata: Record<string, ImageMetadata> = {}

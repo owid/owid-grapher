@@ -1,8 +1,8 @@
 import * as _ from "lodash-es"
 import {
-    excludeNull,
+    excludeUndefined,
     getOriginIdentityKey,
-    parseTimespan,
+    parseYears,
 } from "@ourworldindata/utils"
 import {
     DataPageDataV2,
@@ -60,9 +60,9 @@ function getDifferingValues(
 
 /** The span from the earliest year to the latest, if every range parses. */
 function combineDateRanges(dateRanges: string[]): string | undefined {
-    const timespans = dateRanges.map(parseTimespan)
-    if (timespans.includes(null)) return undefined
-    const years = excludeNull(timespans)
+    const timespans = dateRanges.map(parseYears)
+    if (timespans.includes(undefined)) return undefined
+    const years = excludeUndefined(timespans)
     const firstYear = Math.min(...years.map((span) => span.firstYear))
     const lastYear = Math.max(...years.map((span) => span.lastYear))
     return `${firstYear}-${lastYear}`

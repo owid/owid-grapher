@@ -1160,9 +1160,9 @@
 
 .gdocs-ref-live__props-default {
     display: block;
+    max-width: 320px;
     font-size: 11px;
     color: $gray-50;
-    white-space: nowrap;
 
     code {
         font-size: 11px;

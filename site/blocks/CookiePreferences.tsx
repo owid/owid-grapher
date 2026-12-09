@@ -138,7 +138,7 @@ export const CookiePreferences = ({
                     text="Save preferences"
                     icon={faCheck}
                     iconPosition="left"
-                    data-track-note={ANALYTICS_ACTION}
+                    dataTrackNote={ANALYTICS_ACTION}
                 />
             )}
         </div>,

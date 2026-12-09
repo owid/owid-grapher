@@ -86,6 +86,11 @@ import {
 import { getBakePath } from "@ourworldindata/components"
 import { GdocAuthor, getMinimalAuthors } from "../db/model/Gdoc/GdocAuthor.js"
 import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
+import {
+    getBestBreadcrumbs,
+    loadTagGraph,
+    loadTopicTagGraph,
+} from "../db/model/TagGraph.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import {
     makeExplorerLinkedChart,
@@ -862,8 +867,9 @@ export class SiteBaker {
     async bakeGDocPosts(knex: db.KnexReadonlyTransaction, slugs?: string[]) {
         if (!this.bakeSteps.has("gdocPosts")) return
         this.progressBar.tick({ name: "Baking Google doc posts" })
-        const { gdocsToBake, tagHierarchiesByChildName, archivedVersions } =
-            await traceJob("prepare-gdoc-pages", async () => {
+        const { gdocsToBake, tagGraph, archivedVersions } = await traceJob(
+            "prepare-gdoc-pages",
+            async () => {
                 const slugsToBake =
                     slugs === undefined ? undefined : _.uniq(slugs)
                 // We don't need to call `load` on these, because we prefetch all attachments
@@ -871,8 +877,7 @@ export class SiteBaker {
                     .getPublishedGdocsWithTags(knex)
                     .then((gdocs) => gdocs.map(gdocFromJSON))
 
-                const tagHierarchiesByChildName =
-                    await db.getTagHierarchiesByChildName(knex)
+                const tagGraph = await loadTagGraph(knex)
 
                 const gdocsToBake =
                     slugsToBake !== undefined
@@ -903,10 +908,11 @@ export class SiteBaker {
                 }
                 return {
                     gdocsToBake,
-                    tagHierarchiesByChildName,
+                    tagGraph,
                     archivedVersions,
                 }
-            })
+            }
+        )
 
         if (gdocsToBake.length > 0)
             await this.getPrefetchedGdocAttachments(knex)
@@ -962,16 +968,16 @@ export class SiteBaker {
                         !publishedGdoc.manualBreadcrumbs?.length &&
                         publishedGdoc.tags?.length
                     ) {
-                        publishedGdoc.breadcrumbs = db.getBestBreadcrumbs(
+                        publishedGdoc.breadcrumbs = getBestBreadcrumbs(
                             publishedGdoc.tags,
-                            tagHierarchiesByChildName
+                            tagGraph
                         )
                     }
 
-                    publishedGdoc.topicArea = db.getTopicAreaNameForTagNames(
-                        (publishedGdoc.tags ?? []).map((tag) => tag.name),
-                        tagHierarchiesByChildName
-                    )
+                    publishedGdoc.topicArea =
+                        tagGraph.getTopicAreaNameForTagNames(
+                            (publishedGdoc.tags ?? []).map((tag) => tag.name)
+                        )
 
                     // this is a no-op if the gdoc has no bespoke metadata to load
                     if ("loadBespokeMetadata" in publishedGdoc) {
@@ -1456,9 +1462,7 @@ export class SiteBaker {
 
             await fs.writeFile(
                 `${this.bakedSiteDir}/topicTagGraph.json`,
-                await db
-                    .generateTopicTagGraph(trx)
-                    .then((nav) => JSON.stringify(nav))
+                JSON.stringify(await loadTopicTagGraph(trx))
             )
 
             // The subscribe form offers, and the API accepts, a hardcoded list

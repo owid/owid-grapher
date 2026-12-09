@@ -120,8 +120,9 @@ import { match } from "ts-pattern"
 import { AxisConfig, AxisManager } from "../axis/AxisConfig.js"
 import {
     GrapherRasterizeFn,
-    StaticChartRasterizer,
-} from "../captionedChart/StaticChartRasterizer.js"
+    GrapherRasterizeOptions,
+    rasterizeSvg,
+} from "../captionedChart/rasterizeSvg.js"
 import { Chart } from "../chart/Chart.js"
 import {
     ChartDimension,
@@ -214,6 +215,7 @@ import {
     GRAPHER_FRAME_PADDING_HORIZONTAL,
     GRAPHER_FRAME_PADDING_VERTICAL,
     DEFAULT_GRAPHER_BOUNDS,
+    ActionMenu,
     GrapherModal,
     GRAPHER_PROD_URL,
     DEFAULT_GRAPHER_WIDTH,
@@ -240,11 +242,13 @@ import { SourcesModalManager } from "../modal/SourcesModal.js"
 import { DiscreteBarChartManager } from "../barCharts/DiscreteBarChartConstants.js"
 import { ShareMenuManager } from "../controls/ShareMenu.js"
 import { EmbedModalManager } from "../modal/EmbedModal.js"
+import { ScreenshotMenuManager } from "../controls/ScreenshotMenu.js"
 import { ScatterPlotManager } from "../scatterCharts/ScatterPlotChartConstants.js"
 import { MarimekkoChartManager } from "../marimekko/MarimekkoChartConstants.js"
 import { FacetChartManager } from "../facet/FacetChartConstants.js"
 import { EntitySelectorModalManager } from "../modal/EntitySelectorModal.js"
 import { SettingsMenuManager } from "../controls/SettingsMenu.js"
+import { isRelativeModeBlockedByScale } from "../controls/SettingsMenuHelpers.js"
 import { SlopeChartManager } from "../slopeCharts/SlopeChartConstants.js"
 import {
     findPeerTargetTimeForGrapher,
@@ -278,6 +282,7 @@ export class GrapherState
         DownloadModalManager,
         SourcesModalManager,
         EmbedModalManager,
+        ScreenshotMenuManager,
         ShareMenuManager,
         LegacyDimensionsManager
 {
@@ -598,7 +603,7 @@ export class GrapherState
     isEntitySelectorModalOrDrawerOpen = false
     activeModal?: GrapherModal
     activeDownloadModalTab: DownloadModalTabName = DownloadModalTabName.Vis
-    isShareMenuActive = false
+    activeActionMenu?: ActionMenu
     isCommandPaletteOpen = false
 
     isTimelineAnimationPlaying = false
@@ -621,6 +626,7 @@ export class GrapherState
     hideOriginUrl = false
     hideFullscreenButton = false
     hideDownloadButton = false
+    hideScreenshotButton = false
     hideEntityControls = false
     hideShareButton = false
     hideDonateButton = false
@@ -641,6 +647,8 @@ export class GrapherState
     enableMapSelection = false
 
     isExportingToSvgOrPng = false
+    /** Non-observable guard set while renderStaticSvg is rendering an offscreen SVG */
+    isRenderingStaticSvg = false
     isWikimediaExport = false
     shouldIncludeDetailsInStaticExport = true
 
@@ -783,7 +791,7 @@ export class GrapherState
             shouldIncludeDetailsInStaticExport: observable,
             _externalBounds: observable,
             slideShow: observable,
-            isShareMenuActive: observable,
+            activeActionMenu: observable.ref,
             isCommandPaletteOpen: observable,
             hideTitle: observable,
             hideSubtitle: observable,
@@ -791,6 +799,7 @@ export class GrapherState
             hideOriginUrl: observable,
             hideFullscreenButton: observable,
             hideDownloadButton: observable,
+            hideScreenshotButton: observable,
             hideEntityControls: observable,
             hideControlsRow: observable,
             enableMapSelection: observable,
@@ -3151,22 +3160,35 @@ export class GrapherState
     async generateStaticSvg(
         renderToHtmlString: (element: React.ReactElement) => string
     ): Promise<string> {
-        // Wait for peer country application if requested but not yet applied
+        await this.waitForPeerCountries()
+        return this.renderStaticSvg(renderToHtmlString)
+    }
+
+    /** Waits for peer countries that were requested but not yet applied */
+    async waitForPeerCountries(): Promise<void> {
         if (this.shouldApplyPeerCountries)
             await this.applyPeerCountriesIfNeeded()
+    }
 
+    renderStaticSvg(
+        renderToHtmlString: (element: React.ReactElement) => string
+    ): string {
         this.removeInvalidFocusedSeriesNames()
 
-        // Temporarily set isExportingToSvgOrPng to true
-        const _isExportingToSvgOrPng = this.isExportingToSvgOrPng
-        runInAction(() => (this.isExportingToSvgOrPng = true))
-
-        const innerHTML = renderToHtmlString(<Chart manager={this} />)
-
-        // Restore isExportingToSvgOrPng
-        runInAction(() => (this.isExportingToSvgOrPng = _isExportingToSvgOrPng))
-
-        return innerHTML
+        // A single action keeps the temporary isExportingToSvgOrPng from
+        // reaching observers, such as a mounted Grapher
+        return runInAction(() => {
+            const _isExportingToSvgOrPng = this.isExportingToSvgOrPng
+            const _isRenderingStaticSvg = this.isRenderingStaticSvg
+            this.isExportingToSvgOrPng = true
+            this.isRenderingStaticSvg = true
+            try {
+                return renderToHtmlString(<Chart manager={this} />)
+            } finally {
+                this.isExportingToSvgOrPng = _isExportingToSvgOrPng
+                this.isRenderingStaticSvg = _isRenderingStaticSvg
+            }
+        })
     }
 
     @computed get staticBoundsWithDetails(): Bounds {
@@ -3187,23 +3209,46 @@ export class GrapherState
         return new Bounds(0, 0, this.staticBounds.width, height)
     }
 
-    rasterize: GrapherRasterizeFn = async ({ includeDetails }) => {
-        const _shouldIncludeDetailsInStaticExport =
-            this.shouldIncludeDetailsInStaticExport
-        this.shouldIncludeDetailsInStaticExport = includeDetails
+    rasterize: GrapherRasterizeFn = async (options) => {
+        await this.waitForPeerCountries()
+        const { svg, width, height } = this.renderStaticSvgForRaster(options)
+        return rasterizeSvg(svg, width, height)
+    }
 
-        const { width, height } = this.staticBoundsWithDetails
+    private renderStaticSvgForRaster({
+        includeDetails,
+        bounds,
+        isWikimediaExport,
+    }: GrapherRasterizeOptions): {
+        svg: string
+        width: number
+        height: number
+    } {
+        // Keep all temporary export mutations inside one MobX action so
+        // observers on a mounted Grapher never see the intermediate state.
+        return runInAction(() => {
+            const _shouldIncludeDetailsInStaticExport =
+                this.shouldIncludeDetailsInStaticExport
+            const _staticBounds = this.staticBounds
+            const _isWikimediaExport = this.isWikimediaExport
+            this.shouldIncludeDetailsInStaticExport = includeDetails
+            if (bounds) this.staticBounds = bounds
+            if (isWikimediaExport !== undefined)
+                this.isWikimediaExport = isWikimediaExport
 
-        try {
-            // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
-            const staticSVG = await this.generateStaticSvg(
-                reactRenderToStringClientOnly
-            )
-            return new StaticChartRasterizer(staticSVG, width, height).render()
-        } finally {
-            this.shouldIncludeDetailsInStaticExport =
-                _shouldIncludeDetailsInStaticExport
-        }
+            try {
+                const { width, height } = this.staticBoundsWithDetails
+                // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
+                const svg = this.renderStaticSvg(reactRenderToStringClientOnly)
+                return { svg, width, height }
+            } finally {
+                this.shouldIncludeDetailsInStaticExport =
+                    _shouldIncludeDetailsInStaticExport
+                if (bounds) this.staticBounds = _staticBounds
+                if (isWikimediaExport !== undefined)
+                    this.isWikimediaExport = _isWikimediaExport
+            }
+        })
     }
 
     @computed get mapConfig(): MapConfig {
@@ -3228,22 +3273,24 @@ export class GrapherState
     }
 
     @computed get canToggleRelativeMode(): boolean {
+        return (
+            this.isRelativeModeAllowedByChart &&
+            !isRelativeModeBlockedByScale(this.activeChartType, this.yScaleType)
+        )
+    }
+
+    @computed get isRelativeModeAllowedByChart(): boolean {
         const {
             isOnLineChartTab,
             isOnSlopeChartTab,
             hideRelativeToggle,
             areHandlesOnSameTime,
-            yScaleType,
             xColumnSlug,
             isOnMarimekkoTab,
         } = this
 
         if (isOnLineChartTab || isOnSlopeChartTab)
-            return (
-                !hideRelativeToggle &&
-                !areHandlesOnSameTime &&
-                yScaleType !== ScaleType.log
-            )
+            return !hideRelativeToggle && !areHandlesOnSameTime
 
         // Exclude relative mode with just one metric or entity
         if (
@@ -3731,8 +3778,7 @@ export class GrapherState
             document.documentElement.classList.remove("no-scroll")
         }
 
-        // Dismiss the share menu
-        this.isShareMenuActive = false
+        this.activeActionMenu = undefined
 
         this._isInFullScreenMode = newValue
     }

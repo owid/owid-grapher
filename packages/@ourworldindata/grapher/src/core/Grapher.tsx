@@ -114,6 +114,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hideFullscreenButton?: boolean
     /** Hide the download button. */
     hideDownloadButton?: boolean
+    /** Hide the screenshot button. */
+    hideScreenshotButton?: boolean
     /** Hide the share button. */
     hideShareButton?: boolean
     /** Hide the "Donate" button, which is shown when the chart is rendered
@@ -296,7 +298,7 @@ export class Grapher extends React.Component<GrapherProps> {
                 fn: (): void => this.randomSelection(num),
             }
         })
-        const shortcuts = [
+        const shortcuts: Command[] = [
             ...temporaryFacetTestCommands,
             {
                 combo: "t",
@@ -433,11 +435,11 @@ export class Grapher extends React.Component<GrapherProps> {
         // if a modal is open, dismiss it instead of exiting full-screen mode
         if (
             this.grapherState.isModalOpen ||
-            this.grapherState.isShareMenuActive
+            this.grapherState.activeActionMenu !== undefined
         ) {
             this.grapherState.isEntitySelectorModalOrDrawerOpen = false
             this.grapherState.activeModal = undefined
-            this.grapherState.isShareMenuActive = false
+            this.grapherState.activeActionMenu = undefined
         } else {
             this.grapherState.isInFullScreenMode = false
         }
@@ -523,8 +525,14 @@ export class Grapher extends React.Component<GrapherProps> {
     }
 
     override render(): React.ReactElement | undefined {
-        // Used in the admin to render a static preview of the chart
-        if (this.grapherState.isExportingToSvgOrPng)
+        // Used in the admin to render a static preview of the chart. Guarding
+        // against isRenderingStaticSvg ensures that an unrelated React flush
+        // during a transient SVG export (which uses flushSync) cannot unmount
+        // interactive overlays like DownloadModal or ScreenshotMenu.
+        if (
+            this.grapherState.isExportingToSvgOrPng &&
+            !this.grapherState.isRenderingStaticSvg
+        )
             return <Chart manager={this.grapherState} />
 
         if (this.grapherState.isInFullScreenMode) {

@@ -14,7 +14,7 @@ import {
 import ReactDiffViewer, { DiffMethod } from "react-diff-viewer-continued"
 import cx from "clsx"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useHistory, useLocation, useParams } from "react-router-dom"
+import { Link, useNavigate, useLocation, useParams } from "react-router"
 import * as _ from "lodash-es"
 import {
     SVG_TESTER_PROGRESS_INTERVAL_MS,
@@ -116,9 +116,9 @@ const NO_VISUAL_RESULTS: Record<string, VisualComparison> = {}
 
 export function SvgTesterSuitePage() {
     const { admin } = useContext(AdminAppContext)
-    const { suite } = useParams<{ suite: string }>()
+    const { suite = "" } = useParams<"suite">()
     const location = useLocation()
-    const history = useHistory()
+    const navigate = useNavigate()
 
     const chartType =
         new URLSearchParams(location.search).get(CHART_TYPE_PARAM) ?? "all"
@@ -127,7 +127,10 @@ export function SvgTesterSuitePage() {
         const params = new URLSearchParams(location.search)
         if (value === "all") params.delete(CHART_TYPE_PARAM)
         else params.set(CHART_TYPE_PARAM, value)
-        history.replace({ search: params.toString(), hash: "" })
+        void navigate(
+            { search: params.toString(), hash: "" },
+            { replace: true }
+        )
     }
 
     // Not in the URL, unlike the chart type: which differences render

@@ -1,10 +1,9 @@
 import {
     FilterType,
     OwidGdocType,
+    PublicTagGraphArea,
     SearchFacetFilters,
     SearchState,
-    TagGraphNode,
-    TagGraphRoot,
 } from "@ourworldindata/types"
 import { type SearchResponse } from "algoliasearch"
 import { type LiteClient } from "algoliasearch/lite"
@@ -57,18 +56,17 @@ export const TOPIC_VOTING_CHART_HITS = 50
  */
 export function rankTopicsOfChartHits(
     hits: { tags?: string[] }[],
-    tagGraph: TagGraphRoot
+    tagGraph: PublicTagGraphArea[]
 ): { name: string; slug: string }[] {
-    const areaNames = new Set(tagGraph.children.map((area) => area.name))
+    const areaNames = new Set(tagGraph.map((area) => area.name))
     const slugByTopicName = new Map<string, string>()
-    const collectTopics = (node: TagGraphNode): void => {
-        for (const child of node.children) {
-            if (child.isTopic && child.slug && !areaNames.has(child.name))
-                slugByTopicName.set(child.name, child.slug)
-            collectTopics(child)
+    for (const area of tagGraph) {
+        for (const topic of area.topics) {
+            if (topic.slug && !areaNames.has(topic.name)) {
+                slugByTopicName.set(topic.name, topic.slug)
+            }
         }
     }
-    collectTopics(tagGraph)
 
     // Map insertion order is first appearance, which breaks ties in favour
     // of the topic seen higher up.
@@ -101,7 +99,7 @@ export async function searchTopicPagesOfMatchingCharts<
         query: string
         chartsFacetFilters: SearchFacetFilters
         /** Only called once a chart has matched. */
-        loadTagGraph: () => Promise<TagGraphRoot>
+        loadTagGraph: () => Promise<PublicTagGraphArea[]>
         attributesToRetrieve: string[]
         offset: number
         length: number
@@ -188,7 +186,7 @@ export async function recommendTopicPages<THit extends { slug: string }>(
         pagesIndexName: string
         state: Pick<SearchState, "query" | "filters" | "requireAllCountries">
         /** Only called once a chart has matched the query. */
-        loadTagGraph: () => Promise<TagGraphRoot>
+        loadTagGraph: () => Promise<PublicTagGraphArea[]>
         attributesToRetrieve: string[]
         offset: number
         length: number

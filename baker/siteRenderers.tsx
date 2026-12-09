@@ -35,7 +35,6 @@ import {
     OwidGdocType,
     OwidGdoc,
     TombstonePageData,
-    flattenNonTopicNodes,
     isMultiDimDataExplorer,
 } from "@ourworldindata/utils"
 import {
@@ -59,8 +58,8 @@ import {
     KnexReadonlyTransaction,
     getHomepageId,
     getPublishedExplorersBySlug,
-    generateTopicTagGraph,
 } from "../db/db.js"
+import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { ProminentLink } from "../site/blocks/ProminentLink.js"
 import { formatUrls } from "../site/formatting.js"
 
@@ -108,13 +107,9 @@ export const renderToHtmlPage = (element: any) =>
     `<!doctype html>${ReactDOMServer.renderToString(element)}`
 
 export const renderSearchPage = async (knex: KnexReadonlyTransaction) => {
-    const topicTagGraph = await generateTopicTagGraph(knex)
-    const flattenedTopicTagGraph = flattenNonTopicNodes(topicTagGraph) // no need for sub-areas
+    const topicTagGraph = await loadTopicTagGraph(knex)
     return renderToHtmlPage(
-        <SearchPage
-            baseUrl={BAKED_BASE_URL}
-            topicTagGraph={flattenedTopicTagGraph}
-        />
+        <SearchPage baseUrl={BAKED_BASE_URL} topicTagGraph={topicTagGraph} />
     )
 }
 
@@ -204,13 +199,9 @@ export const renderThankYouPage = async () => {
 }
 
 export const renderLatestPage = async (knex: KnexReadonlyTransaction) => {
-    const topicTagGraph = await generateTopicTagGraph(knex)
-    const flattenedTopicTagGraph = flattenNonTopicNodes(topicTagGraph)
+    const topicTagGraph = await loadTopicTagGraph(knex)
     return renderToHtmlPage(
-        <LatestPage
-            baseUrl={BAKED_BASE_URL}
-            topicTagGraph={flattenedTopicTagGraph}
-        />
+        <LatestPage baseUrl={BAKED_BASE_URL} topicTagGraph={topicTagGraph} />
     )
 }
 

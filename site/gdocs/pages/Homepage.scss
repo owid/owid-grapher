@@ -32,28 +32,10 @@
         display: flex;
         flex-wrap: wrap;
     }
-    .homepage-topic__subtopic,
     .homepage-topic__topic-entry {
         display: inline list-item;
         font-size: 0.875rem;
         white-space: nowrap;
-    }
-    .homepage-topic__subtopic {
-        font-weight: bold;
-        list-style: none;
-        white-space: nowrap;
-        display: inline-block;
-        margin-right: 6px;
-        &:not(:first-child) {
-            &::before {
-                content: "|";
-                margin-right: 8px;
-                color: $blue-90;
-            }
-        }
-    }
-
-    .homepage-topic__topic-entry {
         padding-right: 6px;
         list-style: none;
         &:before {
@@ -62,7 +44,6 @@
             color: $blue-40;
         }
         &:first-child {
-            // No disc for the first topic when there's no subtopic heading
             &:before {
                 content: unset;
             }
@@ -72,13 +53,6 @@
             &:hover {
                 text-decoration: underline;
             }
-        }
-    }
-
-    // No disc for the first topic after a subtopic heading
-    .homepage-topic__subtopic + .homepage-topic__topic-entry {
-        &:before {
-            content: unset;
         }
     }
 }

@@ -1,9 +1,7 @@
 import * as _ from "lodash-es"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { unstable_batchedUpdates } from "react-dom"
-import { useSearchParams } from "react-router-dom-v5-compat"
 import * as Sentry from "@sentry/react"
-import { useIsClient } from "usehooks-ts"
 import {
     Grapher,
     GrapherState,
@@ -20,6 +18,7 @@ import {
     isInIFrame,
     isInSameOriginIFrame,
     isMultiDimDataExplorer,
+    omitUndefinedValues,
 } from "@ourworldindata/utils"
 import {
     ArchiveContext,
@@ -40,6 +39,7 @@ import MetadataSection from "../MetadataSection.js"
 import DownloadSection from "../DownloadSection.js"
 import GrapherImage from "../GrapherImage.js"
 import { useMobxStateToReactState } from "../hooks.js"
+import { useSearchParams } from "../useSearchParams.js"
 import { MultiDimSettingsPanel } from "./MultiDimDataPageSettingsPanel.js"
 import { getDatapageDataV2, processRelatedResearch } from "../dataPage.js"
 import DataPageResearchAndWriting from "../DataPageResearchAndWriting.js"
@@ -149,7 +149,6 @@ export function DataPageContent({
             initialViewDimensions &&
             config.findViewByDimensions(initialViewDimensions)?.fullConfigId
     )
-    const isClient = useIsClient()
 
     // Workaround to prevent a race condition when switching between views.
     // https://github.com/owid/owid-grapher/issues/5727
@@ -174,6 +173,7 @@ export function DataPageContent({
     const baseGrapherConfig = useBaseGrapherConfig(additionalConfig)
 
     const settings = useMemo(() => {
+        if (!searchParams) return null
         const choices = extractMultiDimChoicesFromSearchParams(
             searchParams,
             config
@@ -181,12 +181,17 @@ export function DataPageContent({
         return config.filterToAvailableChoices(choices).selectedChoices
     }, [searchParams, config])
 
-    const displayedSettings = isClient
-        ? settings
-        : (initialViewDimensions ?? settings)
-    const displayedSearchParams = isClient
-        ? searchParams
-        : new URLSearchParams(initialViewDimensions)
+    const displayedSettings = useMemo(
+        () =>
+            settings ??
+            initialViewDimensions ??
+            config.filterToAvailableChoices({}).selectedChoices,
+        [settings, initialViewDimensions, config]
+    )
+    const displayedSearchParams = useMemo(
+        () => searchParams ?? new URLSearchParams(initialViewDimensions),
+        [searchParams, initialViewDimensions]
+    )
     const fallbackQueryString = initialViewDimensions
         ? `?${new URLSearchParams(initialViewDimensions).toString()}`
         : ""
@@ -323,16 +328,22 @@ export function DataPageContent({
                 newGrapherParams.mapSelect = ""
             }
 
-            setSearchParams(newSearchParams, { replace: true })
+            setSearchParams(
+                new URLSearchParams(omitUndefinedValues(newSearchParams)),
+                { replace: true }
+            )
             updateGrapher(grapher, selectedChoices, newGrapherParams)
         },
         [config, setSearchParams, updateGrapher]
     )
 
-    useMultiDimAnalytics(slug, config, settings)
+    useMultiDimAnalytics(settings ? slug : null, config, displayedSettings)
 
-    // Set state from query params on page load.
+    // Set state from query params on page load once `useSearchParams` has
+    // hydrated and read `window.location.search`.
+    const hasSearchParams = searchParams !== null
     useEffect(() => {
+        if (!searchParams || !settings) return
         const grapher = grapherStateRef.current
         if (!grapher) return
         const queryParams = {
@@ -352,22 +363,31 @@ export function DataPageContent({
         // when we decouple Grapher state from the Grapher components. Adding
         // deps properly to the dep array leads to an infinite loop.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
+    }, [hasSearchParams])
 
     // De-mobx grapher.changedParams by transforming it into React state
     const grapherChangedParams = useMobxStateToReactState(
         useCallback(() => grapherStateRef.current?.changedParams, []),
         !!grapherStateRef.current
     )
+    const isGrapherConfigReady = useMobxStateToReactState(
+        useCallback(() => grapherStateRef.current?.isConfigReady, []),
+        !!grapherStateRef.current
+    )
 
     useEffect(() => {
-        if (grapherChangedParams) {
+        if (settings && isGrapherConfigReady && grapherChangedParams) {
             setSearchParams(
-                { ...grapherChangedParams, ...settings },
+                new URLSearchParams(
+                    omitUndefinedValues({
+                        ...grapherChangedParams,
+                        ...settings,
+                    })
+                ),
                 { replace: true }
             )
         }
-    }, [grapherChangedParams, settings, setSearchParams])
+    }, [isGrapherConfigReady, grapherChangedParams, settings, setSearchParams])
 
     const grapherCurrentTitle = useMobxStateToReactState(
         useCallback(() => grapherStateRef.current?.fullTitle, []),
@@ -440,7 +460,7 @@ export function DataPageContent({
             tableForDownload={tableForDownload}
             filteredTableForDownload={filteredTableForDownload}
             yColumns={yColumns}
-            hideRowCounts={!isClient}
+            hideRowCounts={!searchParams}
             archivedChartInfo={archiveContext}
         />
     ) : undefined
