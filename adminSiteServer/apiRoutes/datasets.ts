@@ -1,6 +1,4 @@
 import {
-    DbPlainTag,
-    DbPlainDatasetTag,
     JsonError,
     DbRawVariable,
     DbRawOrigin,
@@ -21,7 +19,6 @@ import { getMinimalTagsWithMetadata } from "../../db/model/TagGraph.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import { enqueueDeployChange } from "../../baker/DeployUtils.js"
 import * as db from "../../db/db.js"
-import * as lodash from "lodash-es"
 import { Request } from "express"
 import { HandlerResponse } from "../FunctionalRouter.js"
 
@@ -33,56 +30,57 @@ export async function getDatasets(
     const datasets = await db.knexRaw<Record<string, any>>(
         trx,
         `-- sql
-    WITH variable_counts AS (
+    WITH chart_counts AS (
         SELECT
-            v.datasetId,
-            COUNT(DISTINCT cd.chartId) as numCharts
-        FROM chart_dimensions cd
-        JOIN variables v ON cd.variableId = v.id
-        GROUP BY v.datasetId
+            dc.datasetId,
+            COUNT(*) AS numCharts,
+            ROUND(SUM(COALESCE(agv.views_365d, 0)) / 365, 1) AS viewsPerDay
+        FROM (
+            SELECT DISTINCT v.datasetId, cd.chartId
+            FROM chart_dimensions cd
+            JOIN variables v ON cd.variableId = v.id
+        ) dc
+        JOIN charts ON charts.id = dc.chartId
+        JOIN chart_configs ON chart_configs.id = charts.configId
+        LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND chart_configs.config ->> '$.isPublished' = "true")
+        GROUP BY dc.datasetId
+    ),
+    indicator_counts AS (
+        SELECT datasetId, COUNT(*) AS numIndicators
+        FROM variables
+        GROUP BY datasetId
     )
     SELECT
         ad.id,
         ad.namespace,
         ad.name,
-        d.shortName,
-        ad.description,
-        ad.dataEditedAt,
-        du.fullName AS dataEditedByUserName,
-        ad.metadataEditedAt,
-        mu.fullName AS metadataEditedByUserName,
+        ad.catalogPath,
         ad.isPrivate,
         ad.nonRedistributable,
-        d.version,
-        vc.numCharts
+        cc.numCharts,
+        cc.viewsPerDay,
+        ic.numIndicators,
+        GREATEST(ad.dataEditedAt, ad.metadataEditedAt) AS lastEditedAt,
+        IF(ad.metadataEditedAt > ad.dataEditedAt, mu.fullName, du.fullName) AS lastEditedBy,
+        ad.createdAt,
+        cu.fullName AS createdBy
     FROM active_datasets ad
-    LEFT JOIN variable_counts vc ON ad.id = vc.datasetId
+    LEFT JOIN chart_counts cc ON ad.id = cc.datasetId
+    LEFT JOIN indicator_counts ic ON ad.id = ic.datasetId
     JOIN users du ON du.id=ad.dataEditedByUserId
     JOIN users mu ON mu.id=ad.metadataEditedByUserId
-    JOIN datasets d ON d.id=ad.id
-    ORDER BY ad.dataEditedAt DESC
+    JOIN users cu ON cu.id=ad.createdByUserId
+    ORDER BY lastEditedAt DESC
     `
     )
 
-    const tags = await db.knexRaw<
-        Pick<DbPlainTag, "id" | "name"> & Pick<DbPlainDatasetTag, "datasetId">
-    >(
-        trx,
-        `-- sql
-    SELECT dt.datasetId, t.id, t.name FROM dataset_tags dt
-    JOIN tags t ON dt.tagId = t.id
-    `
-    )
-    const tagsByDatasetId = lodash.groupBy(tags, (t) => t.datasetId)
-    for (const dataset of datasets) {
-        dataset.tags = (tagsByDatasetId[dataset.id] || []).map((t) =>
-            lodash.omit(t, "datasetId")
-        )
+    return {
+        datasets: datasets.map((dataset) => ({
+            ...dataset,
+            // A DECIMAL, which the driver returns as a string
+            viewsPerDay: Number(dataset.viewsPerDay ?? 0),
+        })),
     }
-    /*LEFT JOIN variables AS v ON v.datasetId=d.id
-    GROUP BY d.id*/
-
-    return { datasets: datasets }
 }
 
 export async function getDataset(
