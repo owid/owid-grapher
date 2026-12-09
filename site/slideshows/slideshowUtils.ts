@@ -199,6 +199,7 @@ const minimalGrapherConfig: Partial<GrapherProgrammaticInterface> = {
     // hidden via CSS in SlideContent.scss.
     hideControlsRow: true,
     hideDownloadButton: true,
+    hideScreenshotButton: true,
     hideExploreTheDataButton: true,
     hideEntityControls: true,
 }
@@ -207,6 +208,7 @@ const minimalGrapherConfig: Partial<GrapherProgrammaticInterface> = {
 const interactiveGrapherConfig: Partial<GrapherProgrammaticInterface> = {
     hideExploreTheDataButton: false,
     hideDownloadButton: true,
+    hideScreenshotButton: true,
 }
 
 /**

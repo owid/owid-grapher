@@ -16,7 +16,10 @@
         &.fixed-bottom {
             position: fixed;
             left: 50%;
-            bottom: 4px;
+            // Above Android's gesture bar, which Chrome lets the page reach
+            // once its bottom bar ("the chin") slides away on scroll; the
+            // inset follows it
+            bottom: calc(4px + env(safe-area-inset-bottom, 0px));
             width: calc(100% - 8px);
             z-index: 1070;
             max-width: $max-tooltip-width;

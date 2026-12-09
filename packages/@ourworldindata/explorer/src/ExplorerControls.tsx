@@ -1,6 +1,7 @@
 import { Component } from "react"
 import { Dropdown } from "@ourworldindata/grapher"
 import { bind } from "@ourworldindata/utils"
+import type { ExplorerControlTrackNote, TrackNote } from "@ourworldindata/types"
 import {
     ExplorerControlType,
     ExplorerChoiceOption,
@@ -131,9 +132,9 @@ export class ExplorerControlPanel extends Component<{
                         name={title}
                         checked={checked}
                         value={currentValue}
-                        data-track-note={`${
-                            explorerSlug ?? "explorer"
-                        }_click_${title.toLowerCase()}`}
+                        data-track-note={
+                            `${explorerSlug ?? "explorer"}_click_${title.toLowerCase()}` satisfies ExplorerControlTrackNote as TrackNote
+                        }
                     />{" "}
                     {label}
                 </label>

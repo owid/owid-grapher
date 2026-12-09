@@ -1,6 +1,7 @@
 import { useContext, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Prompt, Redirect } from "react-router-dom"
+import { Navigate } from "react-router"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 import { AutoComplete } from "antd"
 import { AdminLayout } from "./AdminLayout.js"
 import { Timeago, Toggle } from "./Forms.js"
@@ -136,11 +137,8 @@ function TagEditor({
 
     return (
         <main className="TagEditPage">
-            <Prompt
-                when={isModified && !isDeleted}
-                message="Are you sure you want to leave? Unsaved changes will be lost."
-            />
-            {isDeleted && <Redirect to="/tags" />}
+            <UnsavedChangesPrompt when={isModified && !isDeleted} />
+            {isDeleted && <Navigate to="/tags" replace />}
             <section>
                 <h1>Tag: {tag.name}</h1>
                 <p>

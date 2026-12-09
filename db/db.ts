@@ -6,12 +6,9 @@ import {
     GRAPHER_DB_PASS,
     GRAPHER_DB_NAME,
     GRAPHER_DB_PORT,
-    BAKED_BASE_URL,
 } from "../settings/serverSettings.js"
-import { IS_ARCHIVE } from "../settings/clientSettings.mjs"
-import { PROD_URL } from "../site/SiteConstants.js"
 import { registerExitHandler } from "./cleanup.js"
-import { createTagGraph, Url } from "@ourworldindata/utils"
+import { TagGraph, Url } from "@ourworldindata/utils"
 import {
     ImageMetadata,
     MinimalDataInsightInterface,
@@ -21,23 +18,16 @@ import {
     DBEnrichedPostGdocWithTags,
     parsePostsGdocsRow,
     TagGraphRootName,
-    FlatTagGraph,
-    FlatTagGraphNode,
-    MinimalTagWithMetadata,
     DbPlainPostGdocLink,
     ContentGraphLinkType,
     OwidGdoc,
     DbPlainTag,
-    TagGraphNode,
     MinimalExplorerInfo,
     DbEnrichedImage,
     DbEnrichedImageWithUserId,
     DbEnrichedImageWithPageviews,
-    MinimalTag,
-    BreadcrumbItem,
     PostsGdocsTableName,
     OwidGdocBaseInterface,
-    TagGraphRoot,
     FeaturedMetricByParentTagNameDictionary,
     ChartConfigsTableName,
     ChartsTableName,
@@ -46,7 +36,6 @@ import {
     PostsGdocsXTagsTableName,
     PostsGdocsLinksTableName,
     TopicPageOrphanReport,
-    TagGraphTableName,
     ExplorersTableName,
     MultiDimDataPagesTableName,
     MultiDimExplorerPresentation,
@@ -57,6 +46,11 @@ import {
 import { gdocFromJSON } from "./model/Gdoc/GdocFactory.js"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import { rawGdocToMinimalPost } from "./model/Gdoc/GdocBase.js"
+import {
+    getAreaAndSearchableTagNames,
+    loadTagGraph,
+    TOPIC_PAGE_GDOC_TYPES,
+} from "./model/TagGraph.js"
 
 /**
  * TEMPORARY: Transaction-scoped caching helper for baking performance
@@ -614,207 +608,16 @@ export const getMultiDimViewCount = (
     ).then((res) => Number(res?.count ?? 0))
 }
 
-/**
- * 1. Fetch all records in tag_graph:
- *    - isTopic = true when there is a published TP/LTP with the same slug as the tag
- *    - isSearchable = true when isTopic OR the tag has searchableInAlgolia set
- * 2. Group tags by their parentId
- * 3. Return the flat tag graph along with a __rootId property so that the UI knows which record is the root node
- */
-export async function getFlatTagGraph(knex: KnexReadonlyTransaction): Promise<
-    FlatTagGraph & {
-        __rootId: number
-    }
-> {
-    const tagGraphByParentId = await knexRaw<FlatTagGraphNode>(
-        knex,
-        `-- sql
-        SELECT
-            tg.parentId,
-            tg.childId,
-            tg.weight,
-            t.slug,
-            t.name,
-            p.slug IS NOT NULL AS isTopic,
-            (p.slug IS NOT NULL OR t.searchableInAlgolia = TRUE) AS isSearchable
-        FROM
-            tag_graph tg
-        LEFT JOIN tags t ON
-            tg.childId = t.id
-        LEFT JOIN posts_gdocs p ON
-            t.slug = p.slug AND p.published = 1 AND p.type IN (:types)
-        -- order by descending weight, tiebreak by name
-        ORDER BY tg.weight DESC, t.name ASC`,
-        {
-            types: [OwidGdocType.TopicPage, OwidGdocType.LinearTopicPage],
-        }
-    ).then((rows) => _.groupBy(rows, "parentId"))
-
-    const tagGraphRootIdResult = await knexRawFirst<{
-        id: number
-    }>(
-        knex,
-        `-- sql
-        SELECT id FROM tags WHERE name = "${TagGraphRootName}"`
-    )
-    if (!tagGraphRootIdResult) throw new Error("Tag graph root not found")
-
-    return { ...tagGraphByParentId, __rootId: tagGraphRootIdResult.id }
-}
-
-/**
- * Collect every root-to-tag path, excluding the root and including the tag.
- * Paths are appended in depth-first traversal order. getFlatTagGraph orders
- * siblings by edge weight DESC, then name ASC; a supplied graph's order is kept.
- * Paths are not sorted by length or total weight.
- *
- * includeAreasAndTopicsOnly retains top-level areas, tags with published topic
- * pages, and tags marked searchableInAlgolia. This can remove the tag itself.
- * Empty paths are omitted. Use getUniqueNamesFromTagHierarchies to collect names
- * from all paths instead of selecting one.
- */
-export async function getTagHierarchiesByChildName(
-    trx: KnexReadonlyTransaction,
-    includeAreasAndTopicsOnly: boolean = false,
-    flatTagGraphWithRootId?: FlatTagGraph & { __rootId: number }
-): Promise<
-    Record<DbPlainTag["name"], Pick<DbPlainTag, "id" | "name" | "slug">[][]>
-> {
-    const { __rootId, ...flatTagGraph } =
-        flatTagGraphWithRootId ?? (await getFlatTagGraph(trx))
-    const areaAndTopicTagNames = await getAllAreaAndTopicTagNames(trx)
-    const tagGraph = createTagGraph(flatTagGraph, __rootId)
-    const tagsById = await trx<DbPlainTag>("tags")
-        .select("id", "name", "slug")
-        .then((tags) => _.keyBy(tags, "id"))
-
-    const pathsByChildName: Record<
-        DbPlainTag["name"],
-        Pick<DbPlainTag, "id" | "name" | "slug">[][]
-    > = {}
-
-    function trackAllPaths(
-        node: TagGraphNode,
-        currentPath: Pick<DbPlainTag, "id" | "name" | "slug">[] = []
-    ): void {
-        const currentTag = tagsById[node.id]
-
-        const newPath = [...currentPath, currentTag]
-
-        // Don't add paths for root node
-        if (node.id !== __rootId) {
-            const nodeName = currentTag.name
-            if (!pathsByChildName[nodeName]) {
-                pathsByChildName[nodeName] = []
-            }
-
-            let pathToAdd = newPath.slice(1) // Exclude root
-
-            if (includeAreasAndTopicsOnly) {
-                pathToAdd = pathToAdd.filter((tag) =>
-                    areaAndTopicTagNames.includes(tag.name)
-                )
-            }
-
-            // Only add non-empty paths
-            if (pathToAdd.length > 0) {
-                pathsByChildName[nodeName].push(pathToAdd)
-            }
-        }
-
-        for (const child of node.children) {
-            trackAllPaths(child, newPath)
-        }
-    }
-
-    trackAllPaths(tagGraph)
-
-    return pathsByChildName
-}
-
-/** All paths with only areas and topics retained, still keyed by the original tag. */
-export const getTopicHierarchiesByChildName = (
-    trx: KnexReadonlyTransaction,
-    flatTagGraphWithRootId?: FlatTagGraph & { __rootId: number }
-): Promise<
-    Record<DbPlainTag["name"], Pick<DbPlainTag, "id" | "name" | "slug">[][]>
-> => getTagHierarchiesByChildName(trx, true, flatTagGraphWithRootId)
-
-export type TagHierarchiesByChildName = Record<
-    string,
-    Pick<DbPlainTag, "id" | "name" | "slug">[][]
->
-
-/**
- * Expects unfiltered paths from getTagHierarchiesByChildName, ending in each tag.
- * Consider only the first path for each tag (in graph traversal order), then
- * choose the one with the most tags that have slugs (clickable breadcrumbs).
- * Break ties by the lowest leaf tag id so input tag order cannot change the
- * result. Skip missing or empty paths; return [] if none remain.
- * Breadcrumbs and a page's topic area share this selection logic.
- */
-export function getBestTagHierarchy(
-    tagNames: string[],
-    hierarchies: TagHierarchiesByChildName
-): Pick<DbPlainTag, "id" | "name" | "slug">[] {
-    let bestPath: Pick<DbPlainTag, "id" | "name" | "slug">[] = []
-    let bestTopicCount = -1
-    let bestLeafTagId = Infinity
-    for (const name of tagNames) {
-        const path = hierarchies[name]?.[0]
-        if (!path?.length) continue
-        const topicCount = path.filter((tag) => tag.slug).length
-        const leafTagId = path[path.length - 1].id
-        if (
-            topicCount > bestTopicCount ||
-            (topicCount === bestTopicCount && leafTagId < bestLeafTagId)
-        ) {
-            bestPath = path
-            bestTopicCount = topicCount
-            bestLeafTagId = leafTagId
-        }
-    }
-    return bestPath
-}
-
-/** The selected path's top-level area, even without a slug; undefined if no path exists. */
-export function getTopicAreaNameForTagNames(
-    tagNames: string[],
-    hierarchies: TagHierarchiesByChildName
-): string | undefined {
-    return getBestTagHierarchy(tagNames, hierarchies)[0]?.name
-}
-
-/**
- * The top-level areas of the tag graph are hardcoded as TOPIC_AREA_NAMES (the
- * subscribe form offers them and the email notifications API validates against
- * them), so changing the set needs a code change. Returns the ids currently
- * under the root so the admin can refuse edits that would alter it.
- */
-export async function getTopicAreaTagIds(
-    trx: KnexReadonlyTransaction
-): Promise<{ rootId: number; areaTagIds: Set<number> }> {
-    const { __rootId, ...flatTagGraph } = await getFlatTagGraph(trx)
-    return {
-        rootId: __rootId,
-        areaTagIds: new Set(
-            (flatTagGraph[__rootId] ?? []).map(({ childId }) => childId)
-        ),
-    }
-}
-
 /** The top-level areas of the tag graph, in `weight DESC, name ASC` order. */
 export async function getTopicAreaNames(
-    trx: KnexReadonlyTransaction,
-    flatTagGraphWithRootId?: FlatTagGraph & { __rootId: number }
+    trx: KnexReadonlyTransaction
 ): Promise<string[]> {
-    const { __rootId, ...flatTagGraph } =
-        flatTagGraphWithRootId ?? (await getFlatTagGraph(trx))
-    return (flatTagGraph[__rootId] ?? []).map(({ name }) => name)
+    const tagGraph = await loadTagGraph(trx)
+    return tagGraph.getAreas().map((area) => area.name)
 }
 
 export interface TopicAreaAssignments {
-    tagHierarchiesByChildName: TagHierarchiesByChildName
+    tagGraph: TagGraph
     /** chart id -> area name; see getTopicAreaNamesByChartId */
     byChartId: Record<number, string>
 }
@@ -835,28 +638,26 @@ export async function getTopicAreaAssignments(
         `SELECT id FROM tags WHERE name = :name`,
         { name: TagGraphRootName }
     )
-    if (!tagGraphRoot) return { tagHierarchiesByChildName: {}, byChartId: {} }
+    if (!tagGraphRoot) {
+        const emptyTagGraph = new TagGraph({ rootId: 0, tags: [], edges: [] })
+        return { tagGraph: emptyTagGraph, byChartId: {} }
+    }
 
-    const tagHierarchiesByChildName = await getTagHierarchiesByChildName(trx)
-    const byChartId = await getTopicAreaNamesByChartId(
-        trx,
-        tagHierarchiesByChildName,
-        chartIds
-    )
-    return { tagHierarchiesByChildName, byChartId }
+    const tagGraph = await loadTagGraph(trx)
+    const byChartId = await getTopicAreaNamesByChartId(trx, tagGraph, chartIds)
+    return { tagGraph, byChartId }
 }
 
 /**
  * Rank all tags of the first y indicator (by dimension order, then dimension id).
  * If none resolves to an area, rank the chart's own tags; do not try later y
- * indicators. Both groups use getBestTagHierarchy's specificity and leaf-id rule.
+ * indicators. Both groups use TagGraph.getBestPath's specificity and leaf-id rule.
  */
 export async function getTopicAreaNamesByChartId(
     trx: KnexReadonlyTransaction,
-    hierarchies: TagHierarchiesByChildName,
+    tagGraph: TagGraph,
     chartIds?: number[]
 ): Promise<Record<number, string>> {
-    if (_.isEmpty(hierarchies)) return {}
     if (chartIds && chartIds.length === 0) return {}
     const chartFilter = chartIds ? "AND chartId IN (:chartIds)" : ""
     const params = chartIds ? { chartIds } : {}
@@ -882,7 +683,7 @@ export async function getTopicAreaNamesByChartId(
         const tagNames = rows
             .filter((row) => row.variableId === first.variableId)
             .flatMap((row) => (row.tagName ? [row.tagName] : []))
-        const areaName = getTopicAreaNameForTagNames(tagNames, hierarchies)
+        const areaName = tagGraph.getTopicAreaNameForTagNames(tagNames)
         if (areaName) areaNamesByChartId[first.chartId] = areaName
     }
 
@@ -899,183 +700,12 @@ export async function getTopicAreaNamesByChartId(
     for (const rows of Object.values(_.groupBy(chartTagRows, "chartId"))) {
         const chartId = rows[0].chartId
         if (areaNamesByChartId[chartId]) continue
-        const areaName = getTopicAreaNameForTagNames(
-            rows.map((row) => row.tagName),
-            hierarchies
+        const areaName = tagGraph.getTopicAreaNameForTagNames(
+            rows.map((row) => row.tagName)
         )
         if (areaName) areaNamesByChartId[chartId] = areaName
     }
     return areaNamesByChartId
-}
-
-/** Turn the selected hierarchy's tags with slugs into breadcrumb links. */
-export function getBestBreadcrumbs(
-    tags: MinimalTag[],
-    parentTagArraysByChildName: Record<
-        string,
-        Pick<DbPlainTag, "id" | "name" | "slug">[][]
-    >
-): BreadcrumbItem[] {
-    const longestPath = getBestTagHierarchy(
-        tags.map((tag) => tag.name),
-        parentTagArraysByChildName
-    ).filter((tag) => tag.slug)
-
-    const baseUrl = IS_ARCHIVE ? PROD_URL : BAKED_BASE_URL
-    const breadcrumbs = longestPath.map((tag) => ({
-        label: tag.name,
-        href: `${baseUrl}/${tag.slug}`,
-    }))
-
-    return breadcrumbs
-}
-
-export async function updateTagGraph(
-    knex: KnexReadWriteTransaction,
-    tagGraph: FlatTagGraph
-): Promise<void> {
-    const tagGraphRows: {
-        parentId: number
-        childId: number
-        weight: number
-    }[] = []
-
-    for (const children of Object.values(tagGraph)) {
-        for (const child of children) {
-            tagGraphRows.push({
-                parentId: child.parentId,
-                childId: child.childId,
-                weight: child.weight,
-            })
-        }
-    }
-
-    const existingTagGraphRows = await knexRaw<{
-        parentId: number
-        childId: number
-        weight: number
-    }>(
-        knex,
-        `-- sql
-        SELECT parentId, childId, weight FROM tag_graph
-    `
-    )
-    // Remove rows that are not in the new tag graph
-    // Add rows that are in the new tag graph but not in the existing tag graph
-    const rowsToDelete = existingTagGraphRows.filter(
-        (row) =>
-            !tagGraphRows.some(
-                (newRow) =>
-                    newRow.parentId === row.parentId &&
-                    newRow.childId === row.childId &&
-                    newRow.weight === row.weight
-            )
-    )
-    const rowsToAdd = tagGraphRows.filter(
-        (newRow) =>
-            !existingTagGraphRows.some(
-                (row) =>
-                    newRow.parentId === row.parentId &&
-                    newRow.childId === row.childId &&
-                    newRow.weight === row.weight
-            )
-    )
-
-    if (rowsToDelete.length > 0) {
-        await knexRaw(
-            knex,
-            `-- sql
-            DELETE FROM tag_graph
-            WHERE parentId IN (?)
-            AND childId IN (?)
-            AND weight IN (?)
-        `,
-            [
-                rowsToDelete.map((row) => row.parentId),
-                rowsToDelete.map((row) => row.childId),
-                rowsToDelete.map((row) => row.weight),
-            ]
-        )
-    }
-
-    if (rowsToAdd.length > 0) {
-        await knexRaw(
-            knex,
-            `-- sql
-            INSERT INTO tag_graph (parentId, childId, weight)
-            VALUES ?
-        `,
-            [rowsToAdd.map((row) => [row.parentId, row.childId, row.weight])]
-        )
-    }
-}
-
-type RawMinimalTagWithMetadata = Omit<
-    MinimalTagWithMetadata,
-    "isTopic" | "isSearchable"
-> & {
-    isTopic: 0 | 1
-    isSearchable: 0 | 1
-}
-
-export function getMinimalTagsWithMetadata(
-    knex: KnexReadonlyTransaction
-): Promise<MinimalTagWithMetadata[]> {
-    return knexRaw<RawMinimalTagWithMetadata>(
-        knex,
-        `-- sql
-        WITH RECURSIVE tags_in_graph AS (
-            SELECT id
-            FROM tags
-            WHERE name = '${TagGraphRootName}'
-
-            UNION DISTINCT
-
-            SELECT tg.childId
-            FROM tag_graph tg
-            JOIN tags_in_graph parent ON tg.parentId = parent.id
-        )
-        SELECT t.id,
-        t.name,
-        t.slug,
-        CASE
-            WHEN EXISTS (
-                SELECT 1
-                FROM tag_graph tg
-                JOIN tags root ON tg.parentId = root.id
-                WHERE tg.childId = t.id
-                    AND root.name = '${TagGraphRootName}'
-            ) THEN 'area'
-            WHEN NOT EXISTS (
-                SELECT 1
-                FROM tags_in_graph
-                WHERE tags_in_graph.id = t.id
-            ) THEN 'orphan'
-            ELSE 'descendant'
-        END AS tagGraphRole,
-        t.slug IS NOT NULL AND MAX(IF(pg.type IN (:types), TRUE, FALSE)) AS isTopic,
-        (t.slug IS NOT NULL AND MAX(IF(pg.type IN (:types), TRUE, FALSE))) OR t.searchableInAlgolia AS isSearchable
-        FROM tags t
-        LEFT JOIN posts_gdocs_x_tags gt ON t.id = gt.tagId
-        LEFT JOIN posts_gdocs pg ON gt.gdocId = pg.id
-        WHERE t.name != '${TagGraphRootName}'
-        GROUP BY t.id, t.name
-        ORDER BY t.name ASC
-    `,
-        {
-            types: [
-                OwidGdocType.TopicPage,
-                OwidGdocType.LinearTopicPage,
-                OwidGdocType.Article,
-            ],
-        }
-    ).then((tags) =>
-        tags.map((tag) => ({
-            ...tag,
-            isTopic: Boolean(tag.isTopic),
-            isSearchable: Boolean(tag.isSearchable),
-        }))
-    )
 }
 
 export async function getGrapherLinkTargets(
@@ -1292,72 +922,6 @@ export function getImageUsage(trx: KnexReadonlyTransaction): Promise<
     )
 }
 
-// A searchable tag is either a topic (tag with a published topic page) or has searchableInAlgolia set.
-// We want to keep tags that have searchable children (i.e. areas and sub-areas) but not leaf nodes that aren't searchable
-function checkDoesFlatTagGraphNodeHaveAnySearchableChildren(
-    node: FlatTagGraphNode,
-    flatTagGraph: FlatTagGraph
-): boolean {
-    if (node.isSearchable) return true
-    const children = flatTagGraph[node.childId]
-    if (!children) return false
-    return children.some((child) =>
-        checkDoesFlatTagGraphNodeHaveAnySearchableChildren(child, flatTagGraph)
-    )
-}
-
-export async function generateTopicTagGraph(
-    knex: KnexReadonlyTransaction
-): Promise<TagGraphRoot> {
-    const { __rootId, ...parents } = await getFlatTagGraph(knex)
-
-    const tagGraphSearchableOnly = Object.entries(parents).reduce(
-        (acc: FlatTagGraph, [parentId, children]) => {
-            acc[Number(parentId)] = children.filter((child) => {
-                if (child.parentId === __rootId) return true
-                return checkDoesFlatTagGraphNodeHaveAnySearchableChildren(
-                    child,
-                    parents
-                )
-            })
-            return acc
-        },
-        {} as FlatTagGraph
-    )
-
-    return createTagGraph(tagGraphSearchableOnly, __rootId)
-}
-
-/**
- * Fetch all topic tags from the database.
- * Topics are any tags that have a slug.
- * Returns name and slug of each topic tag.
- * Note: This does not include area tags, which are the top-level children of the tag
- * graph root and do not have a slug.
- */
-export const getAllTopicTags = async (
-    trx: KnexReadonlyTransaction
-): Promise<{ slug: string; name: string; id: number }[]> => {
-    return knexRaw<{ slug: string; name: string; id: number }>(
-        trx,
-        `-- sql
-        SELECT t.slug, t.name, t.id
-        FROM ${TagsTableName} t
-        JOIN ${PostsGdocsTableName} pg ON pg.slug = t.slug
-        WHERE pg.published = TRUE
-        AND pg.type IN (:types)
-        AND t.slug IS NOT NULL
-        `,
-        {
-            types: [
-                OwidGdocType.TopicPage,
-                OwidGdocType.LinearTopicPage,
-                OwidGdocType.Article,
-            ],
-        }
-    )
-}
-
 /**
  * For every published topic page (a tag whose slug matches a published
  * topic-page or linear-topic-page gdoc), find the published articles that are
@@ -1537,46 +1101,10 @@ export const getResearchAndWritingOrphans = async (
     )
 }
 
-/**
- * Fetch all area and topic tag names from the database.
- * Areas are the top-level children of the tag graph root, and don't have a slug.
- * Topics are tags whose slug matches a published topic-page or linear-topic-page,
- * or tags with searchableInAlgolia set.
- */
-const getAllAreaAndTopicTagNames = async (
-    trx: KnexReadonlyTransaction
-): Promise<string[]> => {
-    const results = await knexRaw<{ name: string }>(
-        trx,
-        `-- sql
-        WITH topic_tags AS (
-            SELECT t.name
-            FROM ${TagsTableName} t
-            LEFT JOIN ${PostsGdocsTableName} pg
-                ON pg.slug = t.slug
-                AND pg.published = TRUE
-                AND pg.type IN ('topic-page', 'linear-topic-page')
-            WHERE pg.id IS NOT NULL OR t.searchableInAlgolia = TRUE
-        ),
-        area_tags AS (
-            SELECT t.name
-            FROM ${TagsTableName} t
-            JOIN ${TagGraphTableName} tg ON tg.childId = t.id
-            JOIN ${TagsTableName} root ON tg.parentId = root.id
-            WHERE root.name = '${TagGraphRootName}'
-        )
-        SELECT name FROM topic_tags
-        UNION
-        SELECT name FROM area_tags`
-    )
-
-    return results.map((row) => row.name)
-}
-
 export const getFeaturedMetricsByParentTagName = async (
     trx: KnexReadonlyTransaction
 ): Promise<FeaturedMetricByParentTagNameDictionary> => {
-    const areaAndTopicTags = await getAllAreaAndTopicTagNames(trx)
+    const areaAndTopicTags = await getAreaAndSearchableTagNames(trx)
 
     // Prepopulate a dictionary with every topic tag and area
     const blankFeaturedMetricsByParentTagName = Object.fromEntries(
@@ -1671,13 +1199,7 @@ export const getUniqueTopicCount = async (
         LEFT JOIN posts_gdocs p ON t.slug = p.slug
         WHERE t.slug IS NOT NULL AND p.published IS true
         AND p.type IN (:types)`,
-        {
-            types: [
-                OwidGdocType.TopicPage,
-                OwidGdocType.LinearTopicPage,
-                OwidGdocType.Article,
-            ],
-        }
+        { types: TOPIC_PAGE_GDOC_TYPES }
     )
         .then((res) => (res ? res.count : 0))
         .catch((e) => {

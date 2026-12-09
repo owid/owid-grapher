@@ -36,13 +36,9 @@ import {
     UserCountryInformation,
     Time,
     TimeBound,
-    TagGraphRoot,
-    TagGraphRootName,
-    TagGraphNode,
     GrapherInterface,
     DimensionProperty,
     GRAPHER_CHART_TYPES,
-    DbPlainTag,
     AssetMap,
     OwidGdocAnnouncementInterface,
     OwidGdocAboutInterface,
@@ -132,16 +128,37 @@ export type Pair<T> = [T, T]
 // nicer but can cause issues when copy-pasting values into a spreadsheet or script.
 // For that reason we change that back to a plain old hyphen.
 // See https://observablehq.com/@d3/d3v6-migration-guide#minus
+//
+// Building a locale and parsing a specifier is expensive relative to formatting
+// a number, and formatValue asks for a formatter on every call, so both the
+// locale (per currency) and the compiled formatter (per specifier) are cached.
+const formattersByCurrency = new Map<string, FormatLocaleObject["format"]>()
 export const createFormatter = (
-    currency: string = "$"
-): FormatLocaleObject["format"] =>
-    formatLocale({
+    currency: string = ""
+): FormatLocaleObject["format"] => {
+    const cached = formattersByCurrency.get(currency)
+    if (cached) return cached
+
+    const { format } = formatLocale({
         decimal: ".",
         thousands: ",",
         grouping: [3],
         minus: "-",
         currency: [currency, ""],
-    }).format
+    })
+    type NumberFormatter = ReturnType<FormatLocaleObject["format"]>
+    const formatsBySpecifier = new Map<string, NumberFormatter>()
+    const memoizedFormat = (specifier: string): NumberFormatter => {
+        let formatNumber = formatsBySpecifier.get(specifier)
+        if (!formatNumber) {
+            formatNumber = format(specifier)
+            formatsBySpecifier.set(specifier, formatNumber)
+        }
+        return formatNumber
+    }
+    formattersByCurrency.set(currency, memoizedFormat)
+    return memoizedFormat
+}
 
 const getRootSVG = (
     element: Element | SVGGraphicsElement | SVGSVGElement
@@ -1522,6 +1539,17 @@ export function deserializeOwidGdocPageData(
     } as OwidGdocPageProps
 }
 
+// Synchronous feature check for writing rich items (e.g. PNG images) to the
+// clipboard. Notably, `ClipboardItem` only landed in Firefox 127+, while we
+// still support older Firefox versions (see docs/browser-support.md).
+// Follow up with `canWriteToClipboard()` when you also need to detect denied
+// permissions (such as iframes without `allow="clipboard-write"`).
+export const hasClipboardWriteApi = (): boolean =>
+    typeof navigator !== "undefined" &&
+    "clipboard" in navigator &&
+    typeof navigator.clipboard?.write === "function" &&
+    typeof ClipboardItem !== "undefined"
+
 // Checking whether we have clipboard write access is surprisingly complicated.
 // For example, if a chart is embedded in an iframe, then Chrome will prevent the
 // use of clipboard.writeText() unless the iframe has allow="clipboard-write".
@@ -2406,105 +2434,6 @@ export function commafyNumber(value: number): string {
 
 export function isFiniteWithGuard(value: unknown): value is number {
     return isFinite(value as any)
-}
-
-/**
- * Collect unique tag names from every supplied path for the requested tags.
- * Includes the original tags when they are present in those paths; no path is
- * ranked or selected. Used for search facets and notification matching.
- * Use getTagHierarchiesByChildName for full paths, or
- * getTopicHierarchiesByChildName to retain only areas and topics.
- */
-export const getUniqueNamesFromTagHierarchies = (
-    tagNames: string[],
-    tagHierarchiesByChildName: Record<
-        string,
-        Pick<DbPlainTag, "id" | "name" | "slug">[][]
-    >
-): string[] => {
-    return R.unique(
-        tagNames.flatMap((tagName) =>
-            (tagHierarchiesByChildName[tagName] ?? []) // Skip tags without paths.
-                .flatMap((tagHierarchy) => tagHierarchy.map((tag) => tag.name))
-        )
-    )
-}
-
-export function createTagGraph(
-    tagGraphByParentId: Record<number, any>,
-    rootId: number
-): TagGraphRoot {
-    const tagGraph: TagGraphRoot = {
-        id: rootId,
-        name: TagGraphRootName,
-        slug: null,
-        isTopic: false,
-        isSearchable: false,
-        path: [rootId],
-        weight: 0,
-        children: [],
-    }
-
-    function recursivelySetChildren(node: TagGraphNode): TagGraphNode {
-        const children = tagGraphByParentId[node.id]
-        if (!children) return node
-
-        for (const child of children) {
-            const childNode: TagGraphNode = {
-                id: child.childId,
-                path: [...node.path, child.childId],
-                name: child.name,
-                slug: child.slug,
-                isTopic: child.isTopic,
-                isSearchable: child.isSearchable,
-                weight: child.weight,
-                children: [],
-            }
-
-            node.children.push(recursivelySetChildren(childNode))
-        }
-        return node
-    }
-
-    return recursivelySetChildren(tagGraph) as TagGraphRoot
-}
-
-export const getAllChildrenOfArea = (area: TagGraphNode): TagGraphNode[] => {
-    const children = []
-    for (const child of area.children) {
-        children.push(child)
-        children.push(...getAllChildrenOfArea(child))
-    }
-    return children
-}
-
-/**
- * topicTagGraph.json includes sub-areas: non-searchable tags that have searchable children
- * e.g. "Health" is an area, "Life & Death" is a sub-area, and "Life Expectancy" is a topic,
- * This function flattens the graph by removing sub-areas and moving their children up to the area level
- * e.g. "Life Expectancy" becomes a child of "Health" instead of "Life & Death"
- * We need this because the all-topics section on the homepage renders sub-areas, but the site nav doesn't
- * Note that topics can have children (e.g. "Air Pollution" is a topic, and "Indoor Air Pollution" is a sub-topic)
- * Such cases are not flattened here, but in the frontend with getAllChildrenOfArea
- * Searchable tags include both topics (tags with a topic page) and tags with searchableInAlgolia set
- */
-export function flattenNonTopicNodes(tagGraph: TagGraphRoot): TagGraphRoot {
-    const flattenNodes = (nodes: TagGraphNode[]): TagGraphNode[] =>
-        nodes.flatMap((node) =>
-            !node.isSearchable && node.children.length
-                ? flattenNodes(node.children)
-                : node.isSearchable
-                  ? [{ ...node, children: flattenNodes(node.children) }]
-                  : []
-        )
-
-    return {
-        ...tagGraph,
-        children: tagGraph.children.map((area) => ({
-            ...area,
-            children: flattenNodes(area.children),
-        })),
-    }
 }
 
 export function formatInlineList(

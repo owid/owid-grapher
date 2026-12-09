@@ -467,21 +467,51 @@ export const formatSourceDate = (
     return parsedDate.format(format)
 }
 
-/** The years of "1990-2020" or "2023" (BCE years negative), else null */
+/**
+ * The years of a range like "1990-2020" (BCE years negative). A single year
+ * like "2023" is not a range.
+ */
 export const parseTimespan = (
     timespan: string
-): { firstYear: number; lastYear: number } | null => {
-    const match = timespan.match(
-        /^\s*(?<first>-?\d+)\s*(?:(?:-|–)\s*(?<last>-?\d+)\s*)?$/
-    )
-    const first = match?.groups?.first
-    if (!first) return null
-    const last = match?.groups?.last ?? first
-    return { firstYear: parseInt(first, 10), lastYear: parseInt(last, 10) }
+): { firstYear: number; lastYear: number } | undefined => {
+    // This regex matches:
+    //   Beginning of string
+    //   Ignore whitespace
+    //   a named group called start that matches:
+    //     hyphen aka minus
+    //     1 or more digits
+    //   Ignore whitespace
+    //   hyphen aka minus OR en dash
+    //   Ignore whitespace
+    //   a named group called end that matches:
+    //     hyphen aka minus
+    //     1 or more digits
+    //   Ignore whitespace
+    //   End of string
+    const timespanRegex = /^\s*(?<start>(-)?\d+)\s*(-|–)\s*(?<end>(-)?\d+)\s*$/
+    const match = timespan.match(timespanRegex)
+    const firstYearString = match?.groups?.start
+    const lastYearString = match?.groups?.end
+    if (!firstYearString || !lastYearString) return undefined
+    return {
+        firstYear: parseInt(firstYearString, 10),
+        lastYear: parseInt(lastYearString, 10),
+    }
+}
+
+/** The years of "1990-2020", or of a single year like "2023" */
+export const parseYears = (
+    timespan: string
+): { firstYear: number; lastYear: number } | undefined => {
+    const range = parseTimespan(timespan)
+    if (range) return range
+    const year = timespan.match(/^\s*(?<year>-?\d+)\s*$/)?.groups?.year
+    if (!year) return undefined
+    return { firstYear: parseInt(year, 10), lastYear: parseInt(year, 10) }
 }
 
 const isSingleYearTimespan = (timespan: string): boolean => {
-    const years = parseTimespan(timespan)
+    const years = parseYears(timespan)
     return !!years && years.firstYear === years.lastYear
 }
 
@@ -492,7 +522,7 @@ const formatYear = (year: number, withEra = false): string =>
     year < 0 ? `${Math.abs(year)} BCE` : withEra ? `${year} CE` : `${year}`
 
 export const getDateRange = (timespan: string): string | null => {
-    const years = parseTimespan(timespan)
+    const years = parseYears(timespan)
     if (!years) return null
     const { firstYear, lastYear } = years
 

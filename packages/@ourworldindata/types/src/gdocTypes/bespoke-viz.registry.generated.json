@@ -1,6 +1,146 @@
 {
   "bundles": [
     {
+      "id": "ai-training-compute",
+      "entryFile": "bespoke/projects/ai-training-compute/src/index.tsx",
+      "sidecarFile": "bespoke/projects/ai-training-compute/docs.md",
+      "prose": {
+        "intro": "The computation used to train each notable AI model, as a scatter by publication date, with Epoch AI's data on notable AI models.\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}\n```"
+      },
+      "examples": [
+        {
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 0
+        },
+        {
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    title: Training computation of AI models since 2010\n    startYear: 2010\n    yAxisMin: 1e15\n    colorBy: developer\n    hideColorBy: true\n    aspectRatio: 16:9\n  {}\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 1
+        },
+        {
+          "archie": "{.bespoke-component}\n  bundle: ai-training-compute\n  variant: scatter\n  size: wide\n  {.config}\n    startYear: 2018\n    yScale: linear\n    hideYScaleToggle: true\n    showUncertainty: true\n    title: Computation used to train notable AI models, with uncertainty intervals\n    note: One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. The vertical lines are 90% uncertainty intervals from Epoch AI: depending on how well documented a model is, its true compute is likely within 3, 10 or 31 times the value shown, either way.\n  {}\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 2
+        }
+      ],
+      "variants": [
+        {
+          "name": "scatter",
+          "description": "The computation used to train each notable AI model, by publication date, colored by developer or by whether the figure was reported or estimated",
+          "defaultSize": "wide",
+          "archie": "{.bespoke-component}\nbundle: ai-training-compute\nvariant: scatter\nsize: wide\n{}\n"
+        }
+      ],
+      "config": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "Chart title",
+          "default": "Computation used to train notable AI models"
+        },
+        {
+          "name": "subtitle",
+          "type": "string",
+          "description": "Chart subtitle. Defaults to one explaining the current colors, which changes with them"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "Note in the chart's footer",
+          "default": "One floating-point operation (FLOP) is a single calculation, such as adding or multiplying two decimal numbers. Where developers don’t report it, Epoch AI estimates training compute from model size, training data, hardware, or cost; the least-documented estimates may be off by a factor of about 30."
+        },
+        {
+          "name": "startYear",
+          "type": "integer",
+          "description": "First year shown first. Defaults to the year of the earliest model"
+        },
+        {
+          "name": "endYear",
+          "type": "integer",
+          "description": "Last year shown first, included in full. Defaults to the year of the latest model"
+        },
+        {
+          "name": "colorBy",
+          "type": "enum",
+          "values": [
+            "reporting",
+            "developer"
+          ],
+          "description": "Coloring shown first: whether the developer reported the figure or Epoch AI estimated it, or the developer",
+          "default": "reporting"
+        },
+        {
+          "name": "yScale",
+          "type": "enum",
+          "values": [
+            "log",
+            "linear"
+          ],
+          "description": "Y-axis scale shown first",
+          "default": "log"
+        },
+        {
+          "name": "yAxisMin",
+          "type": "custom",
+          "format": "A number of FLOP, such as `1e24`, `10^24`, `10²⁴` or `3 × 10^24` (`10e24` is 10²⁵)",
+          "description": "Bottom of the y axis. Defaults to fit the models in view on a log axis, and to 0 on a linear one"
+        },
+        {
+          "name": "yAxisMax",
+          "type": "custom",
+          "format": "A number of FLOP, such as `1e27`, `10^27`, `10²⁷` or `3 × 10^27` (`10e27` is 10²⁸)",
+          "description": "Top of the y axis. Defaults to fit the models in view"
+        },
+        {
+          "name": "aspectRatio",
+          "type": "custom",
+          "format": "Width to height, such as `16:9`, `4:3` or `1.6`",
+          "description": "Shape of the chart area, at least 360px tall. Defaults to a fixed height of 600px, 480px on phones"
+        },
+        {
+          "name": "labeledModels",
+          "type": "string",
+          "description": "Comma-separated names of the models to label, as in the data, most important first. A label that doesn't fit is dropped",
+          "default": "GPT-6 Astra, Llama 3.1-405B, GPT-4 (Mar 2023), GPT-3 175B (davinci), AlexNet, Perceptron Mark I, Theseus"
+        },
+        {
+          "name": "linearLabeledModels",
+          "type": "string",
+          "description": "Comma-separated names of the models to label on a linear y axis only, after those in labeledModels",
+          "default": "Grok 4, GPT-4.5, Grok 3"
+        },
+        {
+          "name": "hideColorBy",
+          "type": "boolean",
+          "description": "Hide the “Color by” dropdown. With a color-keyed subtitle, that subtitle becomes the legend"
+        },
+        {
+          "name": "hideYScaleToggle",
+          "type": "boolean",
+          "description": "Hide the switch between a log and a linear y axis"
+        },
+        {
+          "name": "hideTimeline",
+          "type": "boolean",
+          "description": "Hide the time range slider under the chart"
+        },
+        {
+          "name": "showUncertainty",
+          "type": "boolean",
+          "description": "Show each estimate's 90% uncertainty range: within 3×, 10× or 31× either way, by Epoch AI's confidence in it. Models without a rating have none"
+        },
+        {
+          "name": "disableRangeReveal",
+          "type": "boolean",
+          "description": "Keep uncertainty ranges cut off by the chart: a click doesn't draw them in full, and the tooltip doesn't say how far they extend. With showUncertainty only"
+        }
+      ]
+    },
+    {
       "id": "causes-of-death",
       "entryFile": "bespoke/projects/causes-of-death/src/index.tsx",
       "prose": {
@@ -373,6 +513,125 @@
           "name": "hideFlowSwitcher",
           "type": "boolean",
           "description": "Hide the switch between imports, exports and both"
+        }
+      ]
+    },
+    {
+      "id": "income-distribution",
+      "entryFile": "bespoke/projects/income-distribution/src/index.tsx",
+      "sidecarFile": "bespoke/projects/income-distribution/docs.md",
+      "prose": {
+        "intro": "Income mountains: how the world's population is spread across income levels, from the World Bank's Poverty and Inequality Platform. The global view stacks every country by World Bank region, so the height of the mountain is the number of people living at each income. The compare-countries view draws chosen countries side by side, each normalised to the same area; readers pick them with the \"Edit countries\" button above the plot. Users can add a poverty line, the World Bank's international one or their own, from the controls, drag it to see the share of people below it, and switch to their local currency and to incomes per day or year. Incomes are shown per month unless `timeInterval` says otherwise.\n\nThe global view, as it starts by default:\n\n```archie\n{.bespoke-component}\nbundle: income-distribution\nvariant: distribution\n{}\n```\n\nA few countries compared, with a poverty line already drawn at $8.30 a day:\n\n```archie\n{.bespoke-component}\nbundle: income-distribution\nvariant: distribution\n{.config}\nview: countries\ncountries: India, Brazil, Germany, userLocation\npovertyLine: 8.3\n{}\n{}\n```\n\nDaily incomes in the user's own currency:\n\n```archie\n{.bespoke-component}\nbundle: income-distribution\nvariant: distribution\n{.config}\ncurrency: userLocation\ntimeInterval: daily\n{}\n{}\n```\n\nThe tutorial variant puts the same chart next to guided walkthroughs, \"Tips & insights\" the reader plays slide by slide: how to read the chart, and poverty in richer and poorer countries. It needs the full width for its rail of walkthroughs, which turns into a row of buttons above the chart on narrow screens. This one starts with the \"how to use\" walkthrough playing:\n\n```archie\n{.bespoke-component}\nbundle: income-distribution\nvariant: tutorial\nsize: widest\n{.config}\nwalkthrough: how-to-use\n{}\n{}\n```",
+        "notes": "- `povertyLine` is always in international-$ per day, whatever `currency` and `timeInterval` say; the chart converts it.\n- Countries in `countries` that the data doesn't have, or only models from their region (no household survey of their own), are left out silently; the picker doesn't offer the modelled ones either. The global view counts them all. `userLocation` is left out when the user's country can't be detected.\n- A custom `title` or `subtitle` hides the controls, as `hideControls` does.\n- In the tutorial variant, the walkthrough playing and its slide are kept in the page URL (`walkthrough` and `slide`), so a slide can be linked to. The slides set the chart as they need it; when the reader closes the walkthrough, the chart is back as they had it."
+      },
+      "examples": [
+        {
+          "archie": "{.bespoke-component}\nbundle: income-distribution\nvariant: distribution\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 0
+        },
+        {
+          "archie": "{.bespoke-component}\nbundle: income-distribution\nvariant: distribution\n{.config}\nview: countries\ncountries: India, Brazil, Germany, userLocation\npovertyLine: 8.3\n{}\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 1
+        },
+        {
+          "archie": "{.bespoke-component}\nbundle: income-distribution\nvariant: distribution\n{.config}\ncurrency: userLocation\ntimeInterval: daily\n{}\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 2
+        },
+        {
+          "archie": "{.bespoke-component}\nbundle: income-distribution\nvariant: tutorial\nsize: widest\n{.config}\nwalkthrough: how-to-use\n{}\n{}",
+          "flavour": "archie",
+          "section": "intro",
+          "position": 3
+        }
+      ],
+      "variants": [
+        {
+          "name": "distribution",
+          "description": "Income mountains: how the world's population, or that of a few countries compared, is spread across income levels",
+          "defaultSize": "wide",
+          "archie": "{.bespoke-component}\nbundle: income-distribution\nvariant: distribution\nsize: wide\n{}\n"
+        },
+        {
+          "name": "tutorial",
+          "description": "The income mountains with guided walkthroughs beside them: a tip on how to read the chart, and an insight on poverty in richer and poorer countries, played slide by slide",
+          "defaultSize": "widest",
+          "archie": "{.bespoke-component}\nbundle: income-distribution\nvariant: tutorial\nsize: widest\n{}\n"
+        }
+      ],
+      "config": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "Chart title, replacing the generated one. Also hides the controls"
+        },
+        {
+          "name": "subtitle",
+          "type": "string",
+          "description": "Chart subtitle, replacing the generated one. Also hides the controls"
+        },
+        {
+          "name": "view",
+          "type": "enum",
+          "values": [
+            "global",
+            "countries"
+          ],
+          "description": "View shown first: `global` stacks every country by World Bank region, `countries` compares the countries in `countries` side by side",
+          "default": "global"
+        },
+        {
+          "name": "countries",
+          "type": "custom",
+          "format": "Comma-separated country names, such as `China, India, userLocation`",
+          "description": "Countries of the compare-countries view, up to 8. `userLocation` adds the user's country. Defaults to China, the United States, India, Nigeria and the user's country"
+        },
+        {
+          "name": "year",
+          "type": "integer",
+          "description": "Year shown, from 1990 to 2026. The chart has no year control. From 2025 on, the figures are World Bank nowcasts",
+          "default": "2025"
+        },
+        {
+          "name": "povertyLine",
+          "type": "custom",
+          "format": "A positive number, such as `8.3`",
+          "description": "Poverty line drawn first, in international-$ per day; `3` is the World Bank's international poverty line. If unset, the chart starts without one, and the user can add one from the controls"
+        },
+        {
+          "name": "timeInterval",
+          "type": "enum",
+          "values": [
+            "daily",
+            "monthly",
+            "yearly"
+          ],
+          "description": "Whether incomes are shown per day, month or year",
+          "default": "monthly"
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "description": "Three-letter code of the country whose currency incomes are shown in, such as `DEU`. `userLocation` picks the user's currency. Defaults to international-$"
+        },
+        {
+          "name": "walkthrough",
+          "type": "enum",
+          "values": [
+            "how-to-use",
+            "poverty-in-richer-and-poorer-countries"
+          ],
+          "description": "Tutorial variant only: the walkthrough that plays when the chart loads, `how-to-use` or `poverty-in-richer-and-poorer-countries`. If unset, the chart starts with none playing"
+        },
+        {
+          "name": "hideControls",
+          "type": "boolean",
+          "description": "Hide the view, countries, measured-in and poverty line controls, and the ways of removing the poverty line from the chart and its legend"
         }
       ]
     },

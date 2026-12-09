@@ -28,13 +28,15 @@ import { NotFoundPage } from "./NotFoundPage.js"
 import { DeployStatusPage } from "./DeployStatusPage.js"
 import { ExplorerTagsPage } from "./ExplorerTagsPage.js"
 import {
-    BrowserRouter as Router,
+    createBrowserRouter,
+    Navigate,
+    Params,
     Route,
-    Switch,
-    Redirect,
-    RouteComponentProps,
-} from "react-router-dom"
-import { CompatRouter } from "react-router-dom-v5-compat"
+    RouterProvider,
+    Routes,
+    useParams,
+    useSearchParams,
+} from "react-router"
 import { LoadingBlocker, Modal } from "./Forms.js"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { ExplorerCreatePage } from "./ExplorerCreatePage.js"
@@ -44,7 +46,7 @@ import { AdminLayout } from "./AdminLayout.js"
 import { BulkGrapherConfigEditorPage } from "./BulkGrapherConfigEditor.js"
 import { GdocsIndexPage } from "./GdocsIndexPage.js"
 import { OrphanedArticlesIndexPage } from "./OrphanedArticlesIndexPage.js"
-import { GdocsMatchProps, GdocsPreviewPage } from "./GdocsPreviewPage.js"
+import { GdocsPreviewPage } from "./GdocsPreviewPage.js"
 import { GdocsCoverageMatrixPage } from "./GdocsCoverageMatrixPage.js"
 import { CalloutFunctionsPage } from "./CalloutFunctionsPage.js"
 import { EmailNotificationsPreviewPage } from "./EmailNotificationsPreviewPage.js"
@@ -143,369 +145,283 @@ const AdminLoader = observer(function AdminLoader({
     )
 })
 
+/** Renders a route's element from the params in its path */
+function WithParams({
+    render,
+}: {
+    render: (params: Readonly<Params>) => React.ReactElement
+}): React.ReactElement {
+    return render(useParams())
+}
+
+const intParam = (value: string | undefined): number => parseInt(value ?? "")
+
+function ChartCreatePage(): React.ReactElement {
+    const [searchParams] = useSearchParams()
+    const configParam = searchParams.get("config")
+    const grapherConfig = configParam ? JSON.parse(configParam) : undefined
+    return <ChartEditorPage grapherConfig={grapherConfig} />
+}
+
+function AdminRoutes({ admin }: { admin: Admin }): React.ReactElement {
+    return (
+        <Routes>
+            <Route path="/charts/create" element={<ChartCreatePage />} />
+            <Route
+                path="/charts/:chartId/edit"
+                element={
+                    <WithParams
+                        render={({ chartId }) => (
+                            <ChartEditorPage
+                                key={chartId}
+                                grapherId={intParam(chartId)}
+                            />
+                        )}
+                    />
+                }
+            />
+            <Route path="/charts" element={<ChartIndexPage />} />
+            <Route
+                path="/gdocs-reference/:kind?/:id?/:bundle?"
+                element={<GdocsReferencePage />}
+            />
+            <Route
+                path="/narrative-charts"
+                element={<NarrativeChartIndexPage />}
+            />
+            <Route
+                path="/narrative-charts/create"
+                element={<CreateNarrativeChartEditorPage />}
+            />
+            <Route
+                path="/narrative-charts/:narrativeChartId/edit"
+                element={
+                    <WithParams
+                        render={({ narrativeChartId }) => (
+                            <NarrativeChartEditorPage
+                                narrativeChartId={intParam(narrativeChartId)}
+                            />
+                        )}
+                    />
+                }
+            />
+            <Route path="/featured-metrics" element={<FeaturedMetricsPage />} />
+            <Route path="/multi-dims" element={<MultiDimIndexPage />} />
+            <Route
+                path="/multi-dims/:id"
+                element={
+                    <WithParams
+                        render={({ id }) => (
+                            <MultiDimDetailPage id={intParam(id)} />
+                        )}
+                    />
+                }
+            />
+            <Route
+                path="/multi-dim-redirects"
+                element={<MultiDimRedirectsIndexPage />}
+            />
+            <Route path="/dods/*" element={<DodsIndexPage />} />
+            <Route path="/images/*" element={<ImageIndexPage />} />
+            <Route path="/files/*" element={<FilesIndexPage />} />
+            <Route path="/svgtester" element={<SvgTesterIndexPage />} />
+            <Route
+                path="/svgtester/:suite"
+                element={
+                    <WithParams
+                        render={({ suite }) => (
+                            <SvgTesterSuitePage key={suite} />
+                        )}
+                    />
+                }
+            />
+            <Route path="/static-viz" element={<StaticVizIndexPage />} />
+            <Route
+                path="/static-viz/:staticVizId"
+                element={<StaticVizEditPage />}
+            />
+            <Route path="/slideshows" element={<SlideshowsIndexPage />} />
+            <Route
+                path="/slideshows/create"
+                element={<SlideshowEditorPage />}
+            />
+            <Route
+                path="/slideshows/:slideshowId/edit"
+                element={
+                    <WithParams
+                        render={({ slideshowId }) => (
+                            <SlideshowEditorPage
+                                slideshowId={intParam(slideshowId)}
+                            />
+                        )}
+                    />
+                }
+            />
+            <Route
+                path={`/${EXPLORERS_ROUTE_FOLDER}/:slug`}
+                element={
+                    <WithParams
+                        render={({ slug }) => (
+                            <AdminLayout title="Create Explorer">
+                                <ExplorerCreatePage
+                                    slug={slug ?? ""}
+                                    manager={admin}
+                                />
+                            </AdminLayout>
+                        )}
+                    />
+                }
+            />
+            <Route
+                path={`/${EXPLORERS_ROUTE_FOLDER}`}
+                element={
+                    <AdminLayout title="Explorers">
+                        <ExplorersIndexPage />
+                    </AdminLayout>
+                }
+            />
+            <Route
+                path="/bulk-grapher-config-editor"
+                element={<BulkGrapherConfigEditorPage />}
+            />
+            <Route
+                path="/users/:userId"
+                element={
+                    <WithParams
+                        render={({ userId }) => (
+                            <UserEditPage userId={intParam(userId)} />
+                        )}
+                    />
+                }
+            />
+            <Route path="/users" element={<UsersIndexPage />} />
+            <Route
+                path="/variables/:variableId"
+                element={
+                    <WithParams
+                        render={({ variableId }) => (
+                            <VariableEditPage
+                                variableId={intParam(variableId)}
+                            />
+                        )}
+                    />
+                }
+            />
+            <Route path="/variables" element={<VariablesIndexPage />} />
+            <Route
+                path="/datasets/:datasetId"
+                element={
+                    <WithParams
+                        render={({ datasetId }) => (
+                            <DatasetEditPage datasetId={intParam(datasetId)} />
+                        )}
+                    />
+                }
+            />
+            <Route path="/datasets" element={<DatasetsIndexPage />} />
+            <Route
+                path="/sources/:sourceId"
+                element={
+                    <WithParams
+                        render={({ sourceId }) => (
+                            <SourceEditPage sourceId={intParam(sourceId)} />
+                        )}
+                    />
+                }
+            />
+            <Route path="/redirects" element={<RedirectsIndexPage />} />
+            <Route
+                path="/site-redirects"
+                element={<SiteRedirectsIndexPage />}
+            />
+            <Route
+                path="/tags/:tagId"
+                element={
+                    <WithParams
+                        render={({ tagId }) => (
+                            <TagEditPage tagId={intParam(tagId)} />
+                        )}
+                    />
+                }
+            />
+            <Route path="/tag-graph" element={<TagGraphPage />} />
+            <Route path="/tags" element={<TagsIndexPage />} />
+            <Route
+                path="/orphaned-articles"
+                element={<OrphanedArticlesIndexPage />}
+            />
+            <Route
+                path="/gdocs/:id/preview"
+                element={
+                    <WithParams
+                        render={({ id }) => <GdocsPreviewPage id={id ?? ""} />}
+                    />
+                }
+            />
+            <Route
+                path="/gdocs/:id/coverage"
+                element={
+                    <WithParams
+                        render={({ id }) => (
+                            <GdocsCoverageMatrixPage id={id ?? ""} />
+                        )}
+                    />
+                }
+            />
+            <Route
+                path="/callout-functions"
+                element={<CalloutFunctionsPage />}
+            />
+            <Route
+                path="/email-notifications-preview"
+                element={<EmailNotificationsPreviewPage />}
+            />
+            <Route path="/gdocs/*" element={<GdocsIndexPage />} />
+            <Route path="/data-insights/*" element={<DataInsightIndexPage />} />
+            <Route path="/test" element={<TestIndexPage />} />
+            <Route path="/test-region-maps" element={<TestRegionMapsPage />} />
+            <Route path="/deploys" element={<DeployStatusPage />} />
+            <Route path="/explorer-tags" element={<ExplorerTagsPage />} />
+            <Route path="/" element={<Navigate to="/charts" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+    )
+}
+
 @observer
 export class AdminApp extends React.Component<{
     admin: Admin
 }> {
+    // Data router, so pages can block navigation with unsaved changes
+    private readonly router = createBrowserRouter(
+        [
+            {
+                path: "*",
+                element: (
+                    <div className="AdminApp">
+                        <AdminErrorMessage admin={this.props.admin} />
+                        <AdminLoader admin={this.props.admin} />
+                        <AdminRoutes admin={this.props.admin} />
+                    </div>
+                ),
+            },
+        ],
+        { basename: this.props.admin.basePath }
+    )
+
     get childContext() {
         return { admin: this.props.admin }
     }
 
-    override render(): React.ReactElement {
-        const { admin } = this.props
+    override componentWillUnmount(): void {
+        this.router.dispose()
+    }
 
+    override render(): React.ReactElement {
         return (
             <QueryClientProvider client={queryClient}>
                 <AdminAppContext.Provider value={this.childContext}>
-                    <Router basename={admin.basePath}>
-                        {/* Lets admin pages use react-router v6 hooks, such as useSearchParams */}
-                        <CompatRouter>
-                            <div className="AdminApp">
-                                <AdminErrorMessage admin={admin} />
-                                <AdminLoader admin={admin} />
-                                <Switch>
-                                    <Route
-                                        exact
-                                        path="/charts/create"
-                                        render={({ location }) => {
-                                            const params = new URLSearchParams(
-                                                location.search
-                                            )
-                                            const configParam =
-                                                params.get("config")
-                                            const grapherConfig = configParam
-                                                ? JSON.parse(configParam)
-                                                : undefined
-                                            return (
-                                                <ChartEditorPage
-                                                    grapherConfig={
-                                                        grapherConfig
-                                                    }
-                                                />
-                                            )
-                                        }}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/charts/:chartId/edit"
-                                        render={({ match }) => {
-                                            return (
-                                                <ChartEditorPage
-                                                    key={match.params.chartId}
-                                                    grapherId={parseInt(
-                                                        match.params.chartId
-                                                    )}
-                                                />
-                                            )
-                                        }}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/charts"
-                                        component={ChartIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/gdocs-reference/:kind?/:id?/:bundle?"
-                                        component={GdocsReferencePage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/narrative-charts"
-                                        component={NarrativeChartIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/narrative-charts/create"
-                                        component={
-                                            CreateNarrativeChartEditorPage
-                                        }
-                                    />
-                                    <Route
-                                        exact
-                                        path="/narrative-charts/:narrativeChartId/edit"
-                                        render={({ match }) => (
-                                            <NarrativeChartEditorPage
-                                                narrativeChartId={parseInt(
-                                                    match.params
-                                                        .narrativeChartId
-                                                )}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/featured-metrics"
-                                        component={FeaturedMetricsPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/multi-dims"
-                                        component={MultiDimIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/multi-dims/:id"
-                                        render={({ match }) => (
-                                            <MultiDimDetailPage
-                                                id={parseInt(match.params.id)}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/multi-dim-redirects"
-                                        component={MultiDimRedirectsIndexPage}
-                                    />
-                                    <Route
-                                        path="/dods"
-                                        component={DodsIndexPage}
-                                    />
-
-                                    <Route
-                                        path="/images"
-                                        component={ImageIndexPage}
-                                    />
-                                    <Route
-                                        path="/files"
-                                        component={FilesIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/svgtester"
-                                        component={SvgTesterIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/svgtester/:suite"
-                                        render={({ match }) => (
-                                            <SvgTesterSuitePage
-                                                key={match.params.suite}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/static-viz"
-                                        component={StaticVizIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/static-viz/:staticVizId"
-                                        component={StaticVizEditPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/slideshows"
-                                        component={SlideshowsIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/slideshows/create"
-                                        component={SlideshowEditorPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/slideshows/:slideshowId/edit"
-                                        render={({ match }) => (
-                                            <SlideshowEditorPage
-                                                slideshowId={parseInt(
-                                                    match.params.slideshowId
-                                                )}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path={`/${EXPLORERS_ROUTE_FOLDER}/:slug`}
-                                        render={({ match }) => (
-                                            <AdminLayout title="Create Explorer">
-                                                <ExplorerCreatePage
-                                                    slug={match.params.slug}
-                                                    manager={admin}
-                                                />
-                                            </AdminLayout>
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path={`/${EXPLORERS_ROUTE_FOLDER}`}
-                                        render={() => (
-                                            <AdminLayout title="Explorers">
-                                                <ExplorersIndexPage />
-                                            </AdminLayout>
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path={`/bulk-grapher-config-editor`}
-                                        render={() => (
-                                            <BulkGrapherConfigEditorPage />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/users/:userId"
-                                        render={({ match }) => (
-                                            <UserEditPage
-                                                userId={parseInt(
-                                                    match.params.userId
-                                                )}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/users"
-                                        component={UsersIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/variables/:variableId"
-                                        render={({ match }) => (
-                                            <VariableEditPage
-                                                variableId={parseInt(
-                                                    match.params.variableId
-                                                )}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/variables"
-                                        component={VariablesIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/datasets/:datasetId"
-                                        render={({ match }) => (
-                                            <DatasetEditPage
-                                                datasetId={parseInt(
-                                                    match.params.datasetId
-                                                )}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/datasets"
-                                        component={DatasetsIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/sources/:sourceId"
-                                        render={({ match }) => (
-                                            <SourceEditPage
-                                                sourceId={parseInt(
-                                                    match.params.sourceId
-                                                )}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/redirects"
-                                        component={RedirectsIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/site-redirects"
-                                        component={SiteRedirectsIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/tags/:tagId"
-                                        render={({ match }) => (
-                                            <TagEditPage
-                                                tagId={parseInt(
-                                                    match.params.tagId
-                                                )}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/tag-graph"
-                                        component={TagGraphPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/tags"
-                                        component={TagsIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/orphaned-articles"
-                                        component={OrphanedArticlesIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/gdocs/:id/preview"
-                                        render={(props: GdocsMatchProps) => (
-                                            <GdocsPreviewPage {...props} />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/gdocs/:id/coverage"
-                                        render={(props: GdocsMatchProps) => (
-                                            <GdocsCoverageMatrixPage
-                                                {...props}
-                                            />
-                                        )}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/callout-functions"
-                                        component={CalloutFunctionsPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/email-notifications-preview"
-                                        component={
-                                            EmailNotificationsPreviewPage
-                                        }
-                                    />
-                                    <Route
-                                        path="/gdocs"
-                                        render={(
-                                            props: RouteComponentProps
-                                        ) => <GdocsIndexPage {...props} />}
-                                    />
-                                    <Route
-                                        path="/data-insights"
-                                        component={DataInsightIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/test"
-                                        component={TestIndexPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/test-region-maps"
-                                        component={TestRegionMapsPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/deploys"
-                                        component={DeployStatusPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/explorer-tags"
-                                        component={ExplorerTagsPage}
-                                    />
-                                    <Route
-                                        exact
-                                        path="/"
-                                        render={() => <Redirect to="/charts" />}
-                                    />
-                                    <Route component={NotFoundPage} />
-                                </Switch>
-                            </div>
-                        </CompatRouter>
-                    </Router>
+                    <RouterProvider router={this.router} />
                 </AdminAppContext.Provider>
             </QueryClientProvider>
         )

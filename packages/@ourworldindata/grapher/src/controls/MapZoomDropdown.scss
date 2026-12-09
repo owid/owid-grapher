@@ -1,9 +1,17 @@
 .map-zoom-dropdown {
     flex: 0 1 202px;
+
+    &.map-zoom-dropdown--compact {
+        flex-basis: 120px;
+    }
 }
 
 .map-zoom-dropdown-local-icon {
     margin-left: 6px;
     font-size: 0.9em;
     color: #a1a1a1;
+}
+
+.map-zoom-dropdown-menu {
+    min-width: 202px;
 }

@@ -13,10 +13,7 @@ import { getRelatedArticles } from "../../../db/model/Post.js"
 import { getPublishedLinksTo } from "../../../db/model/Link.js"
 import { parseAndMigrateChartConfig } from "../../../db/model/ChartConfigs.js"
 import { ParsedChartRecordRow, RawChartRecordRow } from "./types.js"
-import {
-    excludeNullish,
-    getUniqueNamesFromTagHierarchies,
-} from "@ourworldindata/utils"
+import { excludeNullish } from "@ourworldindata/utils"
 import {
     computeRecordScore,
     processAvailableEntities,
@@ -250,10 +247,7 @@ async function buildChartRecord(
 
     const title = grapherState.mainTitle
 
-    const topicTags = getUniqueNamesFromTagHierarchies(
-        chart.tags,
-        context.topicHierarchies
-    )
+    const topicTags = context.expandToSearchableTagNames(chart.tags)
     // Number of references to this chart in all our posts
     const numRelatedArticles = relatedArticles.length + linksFromGdocs.length
     const views_7d = getChartViews7d(context, chart.slug, chart.id)

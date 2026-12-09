@@ -89,6 +89,7 @@ export {
     extractGdocPageData,
     deserializeOwidGdocPageData,
     formatDate,
+    hasClipboardWriteApi,
     canWriteToClipboard,
     isNegativeInfinity,
     isPositiveInfinity,
@@ -127,9 +128,6 @@ export {
     removeTrailingParenthetical,
     commafyNumber,
     isFiniteWithGuard,
-    createTagGraph,
-    getAllChildrenOfArea,
-    flattenNonTopicNodes,
     formatInlineList,
     formatAuthors,
     formatAuthorsForBibtex,
@@ -137,7 +135,6 @@ export {
     getParentIndicatorIdFromChartConfig,
     isArrayDifferentFromReference,
     readFromAssetMap,
-    getUniqueNamesFromTagHierarchies,
     getUserNavigatorLanguages,
     getUserNavigatorLanguagesNonEnglish,
     convertDaysSinceEpochToDate,
@@ -183,6 +180,7 @@ export {
     getOriginIdentityKey,
     formatSourceDate,
     parseTimespan,
+    parseYears,
     getDateRange,
     getDateRangeLabel,
     getIndicatorCitations,
@@ -487,3 +485,9 @@ export {
 } from "./QueryParamDecisionTree.js"
 
 export { SENTRY_DATA_COLLECTION } from "./sentry.js"
+
+export {
+    TagGraph,
+    validateTagGraphEdges,
+    type TagGraphValidationResult,
+} from "./tagGraph/TagGraph.js"

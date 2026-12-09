@@ -31,6 +31,7 @@ import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 import { expectInt, renderToHtmlPage } from "../serverUtils/serverUtil.js"
 import { makeSitemap } from "../baker/sitemap.js"
 import { getChartConfigBySlug } from "../db/model/Chart.js"
+import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { getChartConfigByUuid } from "../db/model/ChartConfigs.js"
 import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
 import { getVariableData, getVariableMetadata } from "../db/model/Variable.js"
@@ -61,7 +62,6 @@ import {
     parseDatapageRenderOptions,
 } from "../baker/GrapherBaker.js"
 import { getTombstoneBySlug } from "../db/model/GdocTombstone.js"
-import * as db from "../db/db.js"
 import {
     getPlainRouteNonIdempotentWithRWTransaction,
     getPlainRouteWithROTransaction,
@@ -551,8 +551,7 @@ getPlainRouteWithROTransaction(
     mockSiteRouter,
     "/topicTagGraph.json",
     async (req, res, trx) => {
-        const headerMenu = await db.generateTopicTagGraph(trx)
-        res.send(headerMenu)
+        res.send(await loadTopicTagGraph(trx))
     }
 )
 

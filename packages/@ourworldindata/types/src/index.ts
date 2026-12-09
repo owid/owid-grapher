@@ -185,21 +185,22 @@ export {
 } from "./domainTypes/Layout.js"
 
 export {
-    TagGraphRootName,
-    TagGraphTableName,
-    type CategoryWithEntries,
-    type EntryMeta,
-    type FlatTagGraph,
-    type FlatTagGraphNode,
     type PostReference,
-    type TagGraphNode,
-    type TagGraphRoot,
-    type DbInsertTagGraphNode,
-    type DbPlainTagGraphNode,
     ContentGraphLinkType,
     TOPIC_AREA_NAMES,
     type TopicAreaName,
 } from "./domainTypes/ContentGraph.js"
+export {
+    TagGraphRootName,
+    TagGraphTableName,
+    type DbInsertTagGraphEdge,
+    type TagGraphTag,
+    type TagGraphEdge,
+    type NormalizedTagGraph,
+    type PublicTagGraphTopic,
+    type PublicTagGraphArea,
+    type AdminTagGraphNode,
+} from "./domainTypes/TagGraph.js"
 export {
     WP_PostType,
     type PostRestApi,
