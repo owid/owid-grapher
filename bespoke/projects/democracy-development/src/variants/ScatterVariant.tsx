@@ -353,7 +353,11 @@ function CaptionedScatterVariant({
                                 />
                             ))}
                         </div>
-                        <div className="democracy-development-x-axis-label">
+                        {/* Unlike Grapher's axis labels: as large and bold as the panel titles, so the shared axis reads as one of the chart's headings */}
+                        <div
+                            className="democracy-development-x-axis-label"
+                            style={{ fontSize: layout.fontSize }}
+                        >
                             {x.axisLabel}
                         </div>
                         <ChartFooter
