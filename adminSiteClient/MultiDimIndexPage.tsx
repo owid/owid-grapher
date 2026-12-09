@@ -8,9 +8,7 @@ import { useContext, useDeferredValue, useMemo, useState } from "react"
 import {
     Button,
     Dropdown,
-    Flex,
     Popconfirm,
-    Space,
     Switch,
     Table,
     TableColumnsType,
@@ -136,13 +134,14 @@ function PreviewCell({ mdim }: { mdim: MultiDim }) {
                     height={600}
                     width={850}
                     loading="lazy"
-                    className={cx("chart-list__preview", {
-                        "chart-list__preview--draft": !mdim.published,
-                    })}
+                    className={cx(
+                        "chart-list__preview chart-list__preview--stacked",
+                        { "chart-list__preview--draft": !mdim.published }
+                    )}
                     onError={() => setFailedPath(thumbnailPath)}
                 />
             ) : (
-                <span className="chart-list__preview chart-list__preview--empty">
+                <span className="chart-list__preview chart-list__preview--stacked chart-list__preview--empty">
                     Preview
                 </span>
             )}
@@ -179,24 +178,16 @@ function MultiDimCell({
                     title
                 )}
             </div>
+            {/* What kind of chart it is, as the chart list shows the chart type */}
             <div className="chart-list__meta">
-                <span>#{highlight(`${mdim.id}`)}</span>
-                <span className="chart-list__meta-separator">·</span>
-                {mdim.isDataExplorer && (
-                    <>
-                        <span className="chart-list__data-explorer">
-                            Data explorer
-                        </span>
-                        <span className="chart-list__meta-separator">·</span>
-                    </>
-                )}
                 <Tooltip title={mdim.dimensionNames.join(", ")}>
                     <span className="chart-list__dimensions">
-                        {plural(mdim.dimensionNames.length, "dimension")}
+                        {mdim.dimensionNames.length}-dim
                     </span>
-                </Tooltip>
+                </Tooltip>{" "}
+                {mdim.isDataExplorer ? "explorer" : "data page"}
                 <span className="chart-list__meta-separator">·</span>
-                <span>{plural(mdim.mdimViews, "view")}</span>
+                {plural(mdim.mdimViews, "view")}
             </div>
             <div className="chart-list__slug-field">
                 <SlugField
@@ -342,16 +333,24 @@ function SlugField({
           }
         : undefined
 
+    // Leaving the editor empty, e.g. after clicking "Add slug" by mistake,
+    // changes nothing rather than sending a slug the API rejects
     function handleOnChange(value: string) {
-        if (value !== slug) slugMutation.mutate({ id, slug: value })
+        if (value && value !== slug) slugMutation.mutate({ id, slug: value })
     }
 
     return (
         <Typography.Text
+            className={slug ? "chart-list__slug" : "chart-list__add-slug"}
             copyable={copyable}
-            editable={{ onChange: handleOnChange }}
+            editable={{
+                onChange: handleOnChange,
+                // Without a slug, the editor starts empty, not with the prompt
+                text: slug ?? "",
+                triggerType: slug ? ["icon"] : ["icon", "text"],
+            }}
         >
-            {slug}
+            {slug ?? "Add slug"}
         </Typography.Text>
     )
 }
@@ -628,36 +627,15 @@ export function MultiDimIndexPage() {
         <AdminLayout title="Multidimensional Data Pages">
             {notificationContextHolder}
             <main className="chart-list">
-                <Flex justify="space-between" align="start" gap={24}>
-                    <ChartSearchToolbar
-                        query={searchValue}
-                        onQueryChange={onQueryChange}
-                        tags={tagCounts}
-                        authors={authorCounts}
-                        facets={FACETS}
-                        searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
-                        autoFocus
-                    />
-                    <Space className="chart-list__page-links">
-                        <a
-                            href={urljoin(
-                                ADMIN_BASE_URL,
-                                "/admin/grapher/covid%2Flatest%2Fcovid%23dummy"
-                            )}
-                            target="_blank"
-                            rel="noopener"
-                        >
-                            Example
-                        </a>
-                        <a
-                            href="https://docs.owid.io/projects/etl/architecture/metadata/reference/collections/"
-                            target="_blank"
-                            rel="noopener"
-                        >
-                            Docs
-                        </a>
-                    </Space>
-                </Flex>
+                <ChartSearchToolbar
+                    query={searchValue}
+                    onQueryChange={onQueryChange}
+                    tags={tagCounts}
+                    authors={authorCounts}
+                    facets={FACETS}
+                    searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
+                    autoFocus
+                />
                 <Table
                     size="small"
                     tableLayout="auto"

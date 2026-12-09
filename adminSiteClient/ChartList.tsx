@@ -53,7 +53,12 @@ import {
     message,
 } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faCopy, faPen, faTrashCan } from "@fortawesome/free-solid-svg-icons"
+import {
+    faCopy,
+    faNoteSticky,
+    faPen,
+    faTrashCan,
+} from "@fortawesome/free-solid-svg-icons"
 import { Link } from "./Link.js"
 import { EditableTags } from "./EditableTags.js"
 import { ChartSourceBadge } from "./ChartSourceBadge.js"
@@ -136,8 +141,9 @@ function compareTimes(a: string | undefined, b: string | undefined): number {
 }
 
 /**
- * Title with the draft flag, then id, ETL badge and type, notes and tags. The
- * slug isn't shown, to save room, but is there on hovering the title.
+ * Title with the draft flag and a note icon, then the chart type, and tags
+ * with an ETL tag at the end of their row. The slug and the note aren't shown,
+ * to save room, but are there on hovering the title and the icon.
  * Drafts are greyed out, so the eye goes to the published charts first.
  */
 function ChartCell({
@@ -177,24 +183,32 @@ function ChartCell({
                         ({highlight(chart.variantName)})
                     </span>
                 )}
+                {chart.internalNotes && (
+                    <Tooltip
+                        styles={{ root: { maxWidth: 360 } }}
+                        title={
+                            <span className="chart-list__note-text">
+                                {highlight(chart.internalNotes)}
+                            </span>
+                        }
+                    >
+                        <span className="chart-list__note">
+                            <FontAwesomeIcon icon={faNoteSticky} />
+                        </span>
+                    </Tooltip>
+                )}
             </div>
-            <div className="chart-list__meta">
-                <span>#{highlight(`${chart.id}`)}</span>
+            <div className="chart-list__meta">{showChartType(chart)}</div>
+            <div className="chart-list__tags-row">
+                <div className="chart-list__tags">{tags}</div>
                 {/* Admin is the default, so only ETL charts are flagged */}
                 {etlSource && (
-                    <span className="chart-list__source">
-                        <ChartSourceBadge etl={etlSource} />
-                    </span>
+                    <ChartSourceBadge
+                        etl={etlSource}
+                        className="chart-list__etl-tag"
+                    />
                 )}
-                <span className="chart-list__meta-separator">·</span>
-                <span>{showChartType(chart)}</span>
             </div>
-            {chart.internalNotes && (
-                <div className="chart-list__notes">
-                    {highlight(chart.internalNotes)}
-                </div>
-            )}
-            <div className="chart-list__tags">{tags}</div>
         </div>
     )
 }

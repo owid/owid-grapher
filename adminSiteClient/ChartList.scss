@@ -9,6 +9,16 @@
     opacity: 0.6;
 }
 
+// Two sheets peeking out from behind the thumbnail, for a chart with many
+// views. Each sheet is a white shadow over a grey one 1px larger, its edge.
+.chart-list__preview--stacked {
+    box-shadow:
+        3px -3px 0 -1px #fff,
+        3px -3px 0 0 #d9d9d9,
+        6px -6px 0 -1px #fff,
+        6px -6px 0 0 #d9d9d9;
+}
+
 .chart-list__preview--empty {
     display: flex;
     align-items: center;
@@ -34,6 +44,33 @@
 .chart-list__draft-label {
     margin-right: 6px;
     color: #b5524b;
+}
+
+// The topic tags, with the ETL tag at the end of their first line
+.chart-list__tags-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+// A small grey tag the size of a topic pill rather than a coloured badge, so
+// ETL charts are recognisable without drawing the eye
+.chart-list__etl-tag.chart-source-badge {
+    flex: none;
+    gap: 3px;
+    margin-left: auto;
+    padding: 0 5px;
+    border-color: #d0d0d0;
+    border-radius: 4px;
+    background: #fff;
+    color: #666;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 18px;
+
+    &:hover {
+        color: #0d6efd;
+    }
 }
 
 .chart-list__tags {
@@ -70,13 +107,16 @@
     font-weight: normal;
 }
 
-.chart-list__source {
+.chart-list__note {
     margin-left: 6px;
+    color: #b8a24a;
+    font-size: 0.85em;
+    cursor: help;
+}
 
-    .chart-source-badge {
-        font-size: 0.7rem;
-        padding: 0 6px;
-    }
+// Notes can have paragraphs and bullets
+.chart-list__note-text {
+    white-space: pre-line;
 }
 
 .chart-list__meta {
@@ -90,44 +130,17 @@
     padding: 0 5px;
 }
 
-.chart-list__dimensions,
-.chart-list__data-explorer {
-    display: inline-block;
-    padding: 0 6px;
-    border: 1px solid #d6dde6;
-    border-radius: 4px;
-    background: #f2f5f9;
-    color: #3f5170;
-    font-size: 0.95em;
-    line-height: 1.5;
-}
-
-.chart-list__dimensions {
-    cursor: help;
-}
-
-.chart-list__data-explorer {
-    border-color: #ddd0ea;
-    background: #f6f1fb;
-    color: #5b3f80;
-}
-
 .chart-list__slug-field .ant-typography {
     font-family: monospace;
     font-size: 0.85em;
     color: #777;
 }
 
-.chart-list__page-links {
-    padding-top: 5px;
-    white-space: nowrap;
-}
-
-.chart-list__notes {
-    margin-top: 4px;
-    font-size: 0.85em;
-    color: #666;
-    font-style: italic;
+// A prompt to click, not a slug
+.chart-list__slug-field .chart-list__add-slug {
+    font-family: inherit;
+    color: #999;
+    cursor: pointer;
 }
 
 // The publish switch, then when and by whom
@@ -170,7 +183,9 @@
     }
 }
 
-.chart-list__header-help {
+// Text whose explanation shows on hovering it
+.chart-list__header-help,
+.chart-list__dimensions {
     cursor: help;
     white-space: nowrap;
     text-decoration: underline;
@@ -181,6 +196,17 @@
 // antd's default row lines are too faint to follow across a wide row
 .chart-list .ant-table-tbody > tr > td {
     border-bottom-color: #dedede;
+}
+
+// The tag and slug actions show on the row being hovered or tabbed into, so
+// they don't repeat down the whole list
+@media (hover: hover) {
+    .chart-list .ant-table-row:not(:hover, :focus-within) {
+        .EditableTags__action,
+        .chart-list__slug .ant-typography-actions {
+            visibility: hidden;
+        }
+    }
 }
 
 .chart-list__actions {
