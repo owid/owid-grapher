@@ -33,28 +33,66 @@ export function useResolvedSettings(
 }
 
 /**
- * Returns a callback that resolves requested dimension choices against `config`
- * while remembering the user's previous choices, so a dimension that stops
- * applying (`null`) gets its earlier choice back once it applies again (see
- * restorePreviousChoices).
+ * Pure transition for switching multi-dim views while remembering choices
+ * hidden by not-applicable (`null`) dimensions:
+ * - `currentChoices` (the selection we are leaving) is folded into
+ *   `previousChoices` first, so choices from URL hydration, browser
+ *   navigation, or partial requests (e.g. guided chart links) are remembered
+ *   even if the transition hides them.
+ * - `null` entries in `requested` are restored from those remembered choices.
+ * - The resolved `selectedChoices` update `previousChoices` for later switches
+ *   (dimensions that resolve to `null` keep their remembered choice).
+ */
+export function resolveMultiDimTransition({
+    config,
+    previousChoices,
+    currentChoices,
+    requested,
+}: {
+    config: MultiDimDataPageConfig
+    previousChoices: MultiDimDimensionChoices
+    currentChoices?: MultiDimDimensionChoices | null
+    requested: MultiDimDimensionChoices
+}): {
+    selectedChoices: MultiDimDimensionChoices
+    previousChoices: MultiDimDimensionChoices
+} {
+    const mergedPrevious = currentChoices
+        ? updatePreviousChoices(previousChoices, currentChoices)
+        : previousChoices
+    const { selectedChoices } = config.filterToAvailableChoices(
+        restorePreviousChoices(requested, mergedPrevious)
+    )
+    return {
+        selectedChoices,
+        previousChoices: updatePreviousChoices(mergedPrevious, selectedChoices),
+    }
+}
+
+/**
+ * Returns an event-handler callback that resolves requested dimension choices
+ * against `config` while remembering choices hidden by not-applicable (`null`)
+ * dimensions. Pass the current resolved settings (`currentChoices`) at the
+ * moment of transition so choices from URL hydration or browser navigation are
+ * captured without needing an effect.
  */
 export function useResolveMultiDimChoices(
-    config: MultiDimDataPageConfig,
-    initialSettings: MultiDimDimensionChoices
-): (requested: MultiDimDimensionChoices) => MultiDimDimensionChoices {
-    const previousChoicesRef = useRef<MultiDimDimensionChoices>(
-        omitNotApplicableDimensions(initialSettings)
-    )
+    config: MultiDimDataPageConfig
+): (
+    requested: MultiDimDimensionChoices,
+    currentChoices?: MultiDimDimensionChoices | null
+) => MultiDimDimensionChoices {
+    const previousChoicesRef = useRef<MultiDimDimensionChoices>({})
     return useCallback(
-        (requested) => {
-            const { selectedChoices } = config.filterToAvailableChoices(
-                restorePreviousChoices(requested, previousChoicesRef.current)
-            )
-            previousChoicesRef.current = updatePreviousChoices(
-                previousChoicesRef.current,
-                selectedChoices
-            )
-            return selectedChoices
+        (requested, currentChoices) => {
+            const next = resolveMultiDimTransition({
+                config,
+                previousChoices: previousChoicesRef.current,
+                currentChoices,
+                requested,
+            })
+            previousChoicesRef.current = next.previousChoices
+            return next.selectedChoices
         },
         [config]
     )

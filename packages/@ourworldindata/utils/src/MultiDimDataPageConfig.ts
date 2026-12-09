@@ -37,6 +37,91 @@ interface FilterToAvailableResult {
     dimensionsWithAvailableChoices: Record<string, DimensionEnriched>
 }
 
+export interface ResolveMultiDimChoicesResult<TView> {
+    selectedChoices: MultiDimDimensionChoices
+    availableChoiceSlugsByDimension: Record<string, Set<string | null>>
+    matchingViews: TView[]
+}
+
+/**
+ * Resolves dimension choices left-to-right against the available views:
+ * - If a dimension doesn't apply to any remaining view (every remaining view
+ *   has `null` for it), it resolves to `null`, ignoring any requested value.
+ * - Otherwise, if a requested choice is given: in `fill-unspecified` mode it
+ *   is kept as-is (even if it matches no view); in `find-closest` mode it is
+ *   kept when available, and otherwise adapted.
+ * - When a dimension has no requested choice (or needs adaptation), it prefers
+ *   `preferredChoices[dim]` if available and otherwise takes the first
+ *   remaining view's choice.
+ */
+export function resolveMultiDimChoices<
+    TView extends { dimensions: MultiDimDimensionChoices },
+>({
+    dimensionSlugs,
+    views,
+    selectedChoices,
+    mode = "find-closest",
+    preferredChoices,
+}: {
+    dimensionSlugs: string[]
+    views: readonly TView[]
+    selectedChoices: MultiDimDimensionChoices
+    mode?: FilterToAvailableChoicesMode
+    preferredChoices?: MultiDimDimensionChoices
+}): ResolveMultiDimChoicesResult<TView> {
+    const updatedSelectedChoices: MultiDimDimensionChoices = {}
+    const availableChoiceSlugsByDimension: Record<
+        string,
+        Set<string | null>
+    > = {}
+    let availableViews = views
+
+    for (const dimSlug of dimensionSlugs) {
+        const availableChoiceSlugs = new Set(
+            availableViews.map((view) => view.dimensions[dimSlug])
+        )
+        availableChoiceSlugsByDimension[dimSlug] = availableChoiceSlugs
+
+        const choice = selectedChoices[dimSlug]
+        // The choices to the left decide whether a dimension applies (see
+        // validateMultiDimViewDimensions). When it doesn't, any given choice
+        // is ignored, so e.g. a URL with a stale value still resolves.
+        const isNotApplicable =
+            availableViews.length > 0 &&
+            availableChoiceSlugs.size === 1 &&
+            availableChoiceSlugs.has(null)
+
+        let resolved: string | null | undefined
+        if (isNotApplicable) {
+            resolved = null
+        } else if (
+            choice &&
+            (mode === "fill-unspecified" || availableChoiceSlugs.has(choice))
+        ) {
+            resolved = choice
+        } else if (availableViews.length > 0) {
+            const preferred = preferredChoices?.[dimSlug]
+            resolved =
+                preferred && availableChoiceSlugs.has(preferred)
+                    ? preferred
+                    : availableViews[0].dimensions[dimSlug]
+        }
+
+        if (resolved !== undefined) {
+            updatedSelectedChoices[dimSlug] = resolved
+            availableViews = availableViews.filter(
+                (view) => view.dimensions[dimSlug] === resolved
+            )
+        }
+    }
+
+    return {
+        selectedChoices: updatedSelectedChoices,
+        availableChoiceSlugsByDimension,
+        matchingViews: [...availableViews],
+    }
+}
+
 export class MultiDimDataPageConfig {
     private constructor(
         public readonly config: MultiDimDataPageConfigEnriched
@@ -124,54 +209,31 @@ export class MultiDimDataPageConfig {
         selectedChoices: MultiDimDimensionChoices,
         { mode = "find-closest" }: { mode?: FilterToAvailableChoicesMode } = {}
     ): FilterToAvailableResult {
-        const updatedSelectedChoices: MultiDimDimensionChoices = {}
-        const dimensionsWithAvailableChoices: Record<
-            string,
-            DimensionEnriched
-        > = {}
-        let availableViews = this.config.views
-
-        for (const [dimSlug, dim] of Object.entries(this.dimensions)) {
-            const availableChoiceSlugs = new Set(
-                availableViews.map((view) => view.dimensions[dimSlug])
-            )
-            dimensionsWithAvailableChoices[dimSlug] = {
-                ...dim,
-                ...MultiDimDataPageConfig.getEnrichedChoicesFields(
-                    dim.choices.filter((c) => availableChoiceSlugs.has(c.slug))
-                ),
+        const dimensions = this.dimensions
+        const {
+            selectedChoices: updatedSelectedChoices,
+            availableChoiceSlugsByDimension,
+        } = resolveMultiDimChoices({
+            dimensionSlugs: Object.keys(dimensions),
+            views: this.config.views,
+            selectedChoices,
+            mode,
+        })
+        const dimensionsWithAvailableChoices = _.mapValues(
+            dimensions,
+            (dim, dimSlug) => {
+                const availableChoiceSlugs =
+                    availableChoiceSlugsByDimension[dimSlug]
+                return {
+                    ...dim,
+                    ...MultiDimDataPageConfig.getEnrichedChoicesFields(
+                        dim.choices.filter((c) =>
+                            availableChoiceSlugs.has(c.slug)
+                        )
+                    ),
+                }
             }
-
-            const choice = selectedChoices[dimSlug]
-            // The choices to the left decide whether a dimension applies (see
-            // validateMultiDimViewDimensions). When it doesn't, any given choice
-            // is ignored, so e.g. a URL with a stale value still resolves.
-            const isNotApplicable =
-                availableViews.length > 0 &&
-                availableChoiceSlugs.size === 1 &&
-                availableChoiceSlugs.has(null)
-
-            let resolved: string | null | undefined
-            if (isNotApplicable) {
-                resolved = null
-            } else if (
-                choice &&
-                (mode === "fill-unspecified" ||
-                    (dim.choicesBySlug[choice] &&
-                        availableChoiceSlugs.has(choice)))
-            ) {
-                resolved = choice
-            } else if (availableViews.length > 0) {
-                resolved = availableViews[0].dimensions[dimSlug]
-            }
-
-            if (resolved !== undefined) {
-                updatedSelectedChoices[dimSlug] = resolved
-                availableViews = availableViews.filter(
-                    (view) => view.dimensions[dimSlug] === resolved
-                )
-            }
-        }
+        )
 
         return {
             selectedChoices: updatedSelectedChoices,
