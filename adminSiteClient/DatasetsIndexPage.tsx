@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Input, message, Table, TableColumnsType, Tooltip } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCopy } from "@fortawesome/free-solid-svg-icons"
-import { copyToClipboard } from "@ourworldindata/utils"
+import { copyToClipboard, hasClipboardWriteApi } from "@ourworldindata/utils"
 
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
@@ -69,21 +69,45 @@ function linkHtml(text: string, href: string): string {
     return link.outerHTML
 }
 
+/**
+ * Copies text that pastes as a link wherever rich text is accepted. The
+ * clipboard API needs HTTPS or localhost, so on staging servers (plain HTTP)
+ * this falls back to the older copy command, as `copyToClipboard` does.
+ */
+async function copyLink(text: string, href: string): Promise<boolean> {
+    const html = linkHtml(text, href)
+    if (hasClipboardWriteApi()) {
+        try {
+            await navigator.clipboard.write([
+                new ClipboardItem({
+                    "text/plain": new Blob([text], { type: "text/plain" }),
+                    "text/html": new Blob([html], { type: "text/html" }),
+                }),
+            ])
+            return true
+        } catch {
+            // Try the fallback
+        }
+    }
+    const setData = (event: ClipboardEvent): void => {
+        event.clipboardData?.setData("text/plain", text)
+        event.clipboardData?.setData("text/html", html)
+        event.preventDefault()
+    }
+    document.addEventListener("copy", setData)
+    try {
+        // oxlint-disable-next-line typescript/no-deprecated -- only where the clipboard API isn't available
+        return document.execCommand("copy")
+    } finally {
+        document.removeEventListener("copy", setData)
+    }
+}
+
 async function copyNameAsLink(dataset: ListedDataset): Promise<void> {
     const url = `${ADMIN_BASE_URL}/admin/datasets/${dataset.id}`
-    try {
-        await navigator.clipboard.write([
-            new ClipboardItem({
-                "text/plain": new Blob([dataset.name], { type: "text/plain" }),
-                "text/html": new Blob([linkHtml(dataset.name, url)], {
-                    type: "text/html",
-                }),
-            }),
-        ])
+    if (await copyLink(dataset.name, url))
         void message.success("Copied name as a link")
-    } catch {
-        void message.error("Couldn't copy to the clipboard")
-    }
+    else void message.error("Couldn't copy to the clipboard")
 }
 
 async function copyCatalogPath(catalogPath: string): Promise<void> {
