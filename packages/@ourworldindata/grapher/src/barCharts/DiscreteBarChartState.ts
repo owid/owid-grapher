@@ -39,6 +39,8 @@ import {
     SeriesStrategy,
     SortBy,
     SortConfig,
+    ToleranceRowMode,
+    ColumnToleranceConfig,
 } from "@ourworldindata/types"
 import { OWID_ERROR_COLOR, OWID_NO_DATA_GRAY } from "../color/ColorConstants"
 import { ColorScheme } from "../color/ColorScheme"
@@ -87,14 +89,6 @@ export class DiscreteBarChartState implements ChartState, ColorScaleManager {
             )
             .exhaustive()
 
-        if (this.colorColumnSlug) {
-            table = table
-                // TODO: remove this filter once we don't have mixed type columns in datasets
-                // Currently we set skipParsing=true on these columns to be backwards-compatible
-                .replaceNonNumericCellsWithErrorValues([this.colorColumnSlug])
-                .interpolateColumnWithTolerance(this.colorColumnSlug)
-        }
-
         return table
     }
 
@@ -104,9 +98,21 @@ export class DiscreteBarChartState implements ChartState, ColorScaleManager {
 
         table = table.dropRowsWithErrorValuesForAllColumns(this.yColumnSlugs)
 
-        this.yColumnSlugs.forEach((slug) => {
-            table = table.interpolateColumnWithTolerance(slug)
-        })
+        const toleranceConfigs: ColumnToleranceConfig[] = this.yColumnSlugs.map(
+            (columnSlug) => ({ columnSlug })
+        )
+
+        if (this.colorColumnSlug) {
+            table = table.replaceNonNumericCellsWithErrorValues([
+                this.colorColumnSlug,
+            ])
+            toleranceConfigs.push({
+                columnSlug: this.colorColumnSlug,
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            })
+        }
+
+        table = table.interpolateColumnsWithTolerance(toleranceConfigs)
 
         return table
     }
@@ -123,10 +129,11 @@ export class DiscreteBarChartState implements ChartState, ColorScaleManager {
             projectedSlug,
         ])
 
-        // Interpolate both columns separately
-        table = table
-            .interpolateColumnWithTolerance(projectedSlug)
-            .interpolateColumnWithTolerance(historicalSlug)
+        // Interpolate both columns separately in a single pass
+        table = table.interpolateColumnsWithTolerance([
+            { columnSlug: projectedSlug },
+            { columnSlug: historicalSlug },
+        ])
 
         table = combineHistoricalAndProjectionColumns(table, info, {
             shouldAddIsProjectionColumn: true,
@@ -134,6 +141,16 @@ export class DiscreteBarChartState implements ChartState, ColorScaleManager {
 
         // Drop rows with error values for the combined column
         table = table.dropRowsWithErrorValuesForColumn(combinedSlug)
+
+        if (this.colorColumnSlug) {
+            table = table
+                // TODO: remove this filter once we don't have mixed type columns in datasets
+                // Currently we set skipParsing=true on these columns to be backwards-compatible
+                .replaceNonNumericCellsWithErrorValues([this.colorColumnSlug])
+                .interpolateColumnWithTolerance(this.colorColumnSlug, {
+                    rowMode: ToleranceRowMode.ExistingRowsOnly,
+                })
+        }
 
         return table
     }

@@ -302,9 +302,10 @@ export function toleranceInterpolation(
     validIndices: ArrayLike<number>,
     context: ToleranceInterpolationContext,
     start: number = 0,
-    end: number = valuesSortedByTimeAsc.length
+    end: number = valuesSortedByTimeAsc.length,
+    rowTimesAsc: Time[] = timesAsc
 ): void {
-    if (!valuesSortedByTimeAsc.length) return
+    if (!valuesSortedByTimeAsc.length || start >= end) return
 
     // `validIndices` contains the indexes of all non-error values in `valuesSortedByTimeAsc`.
     // Here, we find the *indexes* of where `start` and `end` appear in `validIndices` (note that
@@ -320,97 +321,268 @@ export function toleranceInterpolation(
 
     // If the two indices are the same, then there are no valid values in this range.
     if (distBetweenStartAndEnd === 0) {
-        // No valid values in this range, we can short-circuit
-        for (let index = start; index < end; index++) {
-            valuesSortedByTimeAsc[index] =
-                ErrorValueTypes.NoValueWithinTolerance
-        }
+        valuesSortedByTimeAsc.fill(
+            ErrorValueTypes.NoValueWithinTolerance,
+            start,
+            end
+        )
         return
     }
     // All values in this range are valid, we can short-circuit
-    else if (distBetweenStartAndEnd === end - start) {
+    if (distBetweenStartAndEnd === end - start) {
         return
     }
+
+    const { timeToleranceBackwards, timeToleranceForwards } = context
+    const isInfiniteBackwards = timeToleranceBackwards === Infinity
+    const isInfiniteForwards = timeToleranceForwards === Infinity
+
     // If the two indices differ by 1, then there is only one valid value in this range.
-    else if (distBetweenStartAndEnd === 1) {
-        // Only one valid value in this range, we can short-circuit
+    if (distBetweenStartAndEnd === 1) {
         const onlyValidIndex = validIndices[startIndexInValidIndices]
+        const onlyValidValue = valuesSortedByTimeAsc[onlyValidIndex]
         const timeOfOnlyValid = timesAsc[onlyValidIndex]
 
-        for (let index = start; index < end; index++) {
-            if (index === onlyValidIndex) continue
+        if (isInfiniteBackwards && isInfiniteForwards) {
+            valuesSortedByTimeAsc.fill(onlyValidValue, start, end)
+            timesAsc.fill(timeOfOnlyValid, start, end)
+            return
+        }
 
-            const timeOfCurrent = timesAsc[index]
-            const timeDiff = timeOfOnlyValid - timeOfCurrent
+        // Fill leading gap [start, onlyValidIndex) using forwards tolerance
+        if (onlyValidIndex > start) {
+            if (isInfiniteForwards) {
+                valuesSortedByTimeAsc.fill(
+                    onlyValidValue,
+                    start,
+                    onlyValidIndex
+                )
+                timesAsc.fill(timeOfOnlyValid, start, onlyValidIndex)
+            } else if (timeToleranceForwards === 0) {
+                valuesSortedByTimeAsc.fill(
+                    ErrorValueTypes.NoValueWithinTolerance,
+                    start,
+                    onlyValidIndex
+                )
+            } else {
+                for (let index = onlyValidIndex - 1; index >= start; index--) {
+                    if (
+                        timeOfOnlyValid - rowTimesAsc[index] <=
+                        timeToleranceForwards
+                    ) {
+                        valuesSortedByTimeAsc[index] = onlyValidValue
+                        timesAsc[index] = timeOfOnlyValid
+                    } else {
+                        valuesSortedByTimeAsc.fill(
+                            ErrorValueTypes.NoValueWithinTolerance,
+                            start,
+                            index + 1
+                        )
+                        break
+                    }
+                }
+            }
+        }
+
+        // Fill trailing gap (onlyValidIndex, end) using backwards tolerance
+        if (onlyValidIndex + 1 < end) {
+            if (isInfiniteBackwards) {
+                valuesSortedByTimeAsc.fill(
+                    onlyValidValue,
+                    onlyValidIndex + 1,
+                    end
+                )
+                timesAsc.fill(timeOfOnlyValid, onlyValidIndex + 1, end)
+            } else if (timeToleranceBackwards === 0) {
+                valuesSortedByTimeAsc.fill(
+                    ErrorValueTypes.NoValueWithinTolerance,
+                    onlyValidIndex + 1,
+                    end
+                )
+            } else {
+                for (let index = onlyValidIndex + 1; index < end; index++) {
+                    if (
+                        rowTimesAsc[index] - timeOfOnlyValid <=
+                        timeToleranceBackwards
+                    ) {
+                        valuesSortedByTimeAsc[index] = onlyValidValue
+                        timesAsc[index] = timeOfOnlyValid
+                    } else {
+                        valuesSortedByTimeAsc.fill(
+                            ErrorValueTypes.NoValueWithinTolerance,
+                            index,
+                            end
+                        )
+                        break
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // Multiple valid values in [start, end): process leading gap, interior gaps, and trailing gap
+    const firstValidIndex = validIndices[startIndexInValidIndices]
+    if (firstValidIndex > start) {
+        const firstValidValue = valuesSortedByTimeAsc[firstValidIndex]
+        const timeOfFirst = timesAsc[firstValidIndex]
+        if (isInfiniteForwards) {
+            valuesSortedByTimeAsc.fill(firstValidValue, start, firstValidIndex)
+            timesAsc.fill(timeOfFirst, start, firstValidIndex)
+        } else if (timeToleranceForwards === 0) {
+            valuesSortedByTimeAsc.fill(
+                ErrorValueTypes.NoValueWithinTolerance,
+                start,
+                firstValidIndex
+            )
+        } else {
+            for (let index = firstValidIndex - 1; index >= start; index--) {
+                if (timeOfFirst - rowTimesAsc[index] <= timeToleranceForwards) {
+                    valuesSortedByTimeAsc[index] = firstValidValue
+                    timesAsc[index] = timeOfFirst
+                } else {
+                    valuesSortedByTimeAsc.fill(
+                        ErrorValueTypes.NoValueWithinTolerance,
+                        start,
+                        index + 1
+                    )
+                    break
+                }
+            }
+        }
+    }
+
+    const lastValidIndex = validIndices[endIndexInValidIndices - 1]
+    if (lastValidIndex + 1 < end) {
+        const lastValidValue = valuesSortedByTimeAsc[lastValidIndex]
+        const timeOfLast = timesAsc[lastValidIndex]
+        if (isInfiniteBackwards) {
+            valuesSortedByTimeAsc.fill(lastValidValue, lastValidIndex + 1, end)
+            timesAsc.fill(timeOfLast, lastValidIndex + 1, end)
+        } else if (timeToleranceBackwards === 0) {
+            valuesSortedByTimeAsc.fill(
+                ErrorValueTypes.NoValueWithinTolerance,
+                lastValidIndex + 1,
+                end
+            )
+        } else {
+            for (let index = lastValidIndex + 1; index < end; index++) {
+                if (rowTimesAsc[index] - timeOfLast <= timeToleranceBackwards) {
+                    valuesSortedByTimeAsc[index] = lastValidValue
+                    timesAsc[index] = timeOfLast
+                } else {
+                    valuesSortedByTimeAsc.fill(
+                        ErrorValueTypes.NoValueWithinTolerance,
+                        index,
+                        end
+                    )
+                    break
+                }
+            }
+        }
+    }
+
+    // Interior gaps between consecutive valid indices
+    if (isInfiniteBackwards && isInfiniteForwards) {
+        for (
+            let k = startIndexInValidIndices;
+            k < endIndexInValidIndices - 1;
+            k++
+        ) {
+            const prevIdx = validIndices[k]
+            const nextIdx = validIndices[k + 1]
+            if (nextIdx === prevIdx + 1) continue
+
+            const prevVal = valuesSortedByTimeAsc[prevIdx]
+            const timeOfPrev = timesAsc[prevIdx]
+            const nextVal = valuesSortedByTimeAsc[nextIdx]
+            const timeOfNext = timesAsc[nextIdx]
+            const sumTime = timeOfPrev + timeOfNext
+
+            for (let index = prevIdx + 1; index < nextIdx; index++) {
+                // Tie-breaking matches `nextTimeDiff <= prevTimeDiff` -> pick next
+                if (2 * rowTimesAsc[index] >= sumTime) {
+                    valuesSortedByTimeAsc[index] = nextVal
+                    timesAsc[index] = timeOfNext
+                } else {
+                    valuesSortedByTimeAsc[index] = prevVal
+                    timesAsc[index] = timeOfPrev
+                }
+            }
+        }
+        return
+    }
+
+    if (timeToleranceForwards === 0) {
+        for (
+            let k = startIndexInValidIndices;
+            k < endIndexInValidIndices - 1;
+            k++
+        ) {
+            const prevIdx = validIndices[k]
+            const nextIdx = validIndices[k + 1]
+            if (nextIdx === prevIdx + 1) continue
+
+            const prevVal = valuesSortedByTimeAsc[prevIdx]
+            const timeOfPrev = timesAsc[prevIdx]
+            if (isInfiniteBackwards) {
+                valuesSortedByTimeAsc.fill(prevVal, prevIdx + 1, nextIdx)
+                timesAsc.fill(timeOfPrev, prevIdx + 1, nextIdx)
+            } else {
+                for (let index = prevIdx + 1; index < nextIdx; index++) {
+                    if (
+                        rowTimesAsc[index] - timeOfPrev <=
+                        timeToleranceBackwards
+                    ) {
+                        valuesSortedByTimeAsc[index] = prevVal
+                        timesAsc[index] = timeOfPrev
+                    } else {
+                        valuesSortedByTimeAsc.fill(
+                            ErrorValueTypes.NoValueWithinTolerance,
+                            index,
+                            nextIdx
+                        )
+                        break
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    for (
+        let k = startIndexInValidIndices;
+        k < endIndexInValidIndices - 1;
+        k++
+    ) {
+        const prevIdx = validIndices[k]
+        const nextIdx = validIndices[k + 1]
+        if (nextIdx === prevIdx + 1) continue
+
+        const prevVal = valuesSortedByTimeAsc[prevIdx]
+        const timeOfPrev = timesAsc[prevIdx]
+        const nextVal = valuesSortedByTimeAsc[nextIdx]
+        const timeOfNext = timesAsc[nextIdx]
+
+        for (let index = prevIdx + 1; index < nextIdx; index++) {
+            const timeOfCurrent = rowTimesAsc[index]
+            const prevTimeDiff = timeOfCurrent - timeOfPrev
+            const nextTimeDiff = timeOfNext - timeOfCurrent
+
             if (
-                (timeDiff < 0 &&
-                    Math.abs(timeDiff) <= context.timeToleranceBackwards) ||
-                (timeDiff > 0 &&
-                    Math.abs(timeDiff) <= context.timeToleranceForwards)
+                nextTimeDiff <= prevTimeDiff &&
+                nextTimeDiff <= timeToleranceForwards
             ) {
-                valuesSortedByTimeAsc[index] =
-                    valuesSortedByTimeAsc[onlyValidIndex]
-                timesAsc[index] = timeOfOnlyValid
+                valuesSortedByTimeAsc[index] = nextVal
+                timesAsc[index] = timeOfNext
+            } else if (prevTimeDiff <= timeToleranceBackwards) {
+                valuesSortedByTimeAsc[index] = prevVal
+                timesAsc[index] = timeOfPrev
             } else {
                 valuesSortedByTimeAsc[index] =
                     ErrorValueTypes.NoValueWithinTolerance
             }
         }
-        return
-    }
-
-    let currentValidIndexPointer = startIndexInValidIndices
-    let prevNonBlankIndex: number | undefined = undefined
-    let nextNonBlankIndex: number | undefined = undefined
-
-    for (let index = start; index < end; index++) {
-        if (
-            nextNonBlankIndex !== -1 &&
-            (nextNonBlankIndex === undefined || nextNonBlankIndex <= index)
-        ) {
-            nextNonBlankIndex = validIndices[currentValidIndexPointer] ?? -1
-            if (nextNonBlankIndex >= end) {
-                nextNonBlankIndex = -1
-            }
-        }
-
-        // Check whether the current index has a valid value
-        if (index === nextNonBlankIndex) {
-            prevNonBlankIndex = index
-            currentValidIndexPointer++
-            continue
-        }
-
-        const timeOfCurrent = timesAsc[index]
-
-        const timeOfPrevIndex =
-            prevNonBlankIndex !== undefined
-                ? (timesAsc[prevNonBlankIndex] ?? -Infinity)
-                : -Infinity
-        const timeOfNextIndex = timesAsc[nextNonBlankIndex] ?? Infinity
-
-        const prevTimeDiff = timeOfCurrent - timeOfPrevIndex
-        const nextTimeDiff = timeOfNextIndex - timeOfCurrent
-
-        if (
-            nextNonBlankIndex !== undefined &&
-            nextNonBlankIndex !== -1 &&
-            nextTimeDiff <= prevTimeDiff &&
-            nextTimeDiff <= context.timeToleranceForwards
-        ) {
-            valuesSortedByTimeAsc[index] =
-                valuesSortedByTimeAsc[nextNonBlankIndex]
-            timesAsc[index] = timesAsc[nextNonBlankIndex]
-        } else if (
-            prevNonBlankIndex !== undefined &&
-            prevTimeDiff <= context.timeToleranceBackwards
-        ) {
-            valuesSortedByTimeAsc[index] =
-                valuesSortedByTimeAsc[prevNonBlankIndex]
-            timesAsc[index] = timesAsc[prevNonBlankIndex]
-        } else
-            valuesSortedByTimeAsc[index] =
-                ErrorValueTypes.NoValueWithinTolerance
     }
 }
 

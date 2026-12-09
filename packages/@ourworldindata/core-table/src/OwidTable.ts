@@ -30,6 +30,8 @@ import {
     OwidTableSlugs,
     ErrorValue,
     ToleranceOptions,
+    ToleranceRowMode,
+    ColumnToleranceConfig,
     CoreColumnDef,
 } from "@ourworldindata/types"
 import { CoreTable } from "./CoreTable.js"
@@ -934,40 +936,130 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         }
     }
 
-    // TODO generalize `interpolateColumnWithTolerance` and `interpolateColumnLinearly` more
-    // There are finicky details in both of them that complicate this
     interpolateColumnWithTolerance(
         columnSlug: ColumnSlug,
-        { toleranceStrategyOverride, toleranceOverride }: ToleranceOptions = {}
+        options: ToleranceOptions = {}
     ): this {
-        // If the column doesn't exist, return the table unchanged.
-        if (!this.has(columnSlug)) return this
+        return this.interpolateColumnsWithTolerance([
+            { columnSlug, ...options },
+        ])
+    }
 
-        const column = this.get(columnSlug)
-        const columnDef = column.def
-        const tolerance = toleranceOverride ?? column.tolerance ?? 0
-        const toleranceStrategy =
-            toleranceStrategyOverride ??
-            column.toleranceStrategy ??
-            ToleranceStrategy.closest
+    interpolateColumnsWithTolerance(
+        columns: ColumnToleranceConfig[],
+        defaultOptions: ToleranceOptions = {}
+    ): this {
+        if (!columns.length) return this
 
         const timeColumnOfTable = !this.timeColumn.isMissing
             ? this.timeColumn
             : // CovidTable does not have a day or year column so we need to use time.
               this.get(OwidTableSlugs.Time)
 
-        const maybeTimeColumnOfValue =
-            getOriginalTimeColumnSlug(this, columnSlug) ??
-            timeColumnSlugFromColumnDef(columnDef)
-        const timeColumnOfValue = this.get(maybeTimeColumnOfValue)
-        const originalTimeSlug = makeOriginalTimeSlugFromColumnSlug(columnSlug)
+        const activeColumns: Array<{
+            columnSlug: ColumnSlug
+            tolerance: number
+            toleranceStrategy: ToleranceStrategy
+            rowMode: ToleranceRowMode
+            originalTimeSlug: ColumnSlug
+        }> = []
+        const seenSlugs = new Set<ColumnSlug>()
+        let needsComplete = false
 
-        let columnStore: CoreColumnStore
-        if (tolerance) {
-            const withAllRows = this.complete([
-                this.entityNameSlug,
+        for (const config of columns) {
+            const { columnSlug } = config
+            if (seenSlugs.has(columnSlug) || !this.has(columnSlug)) continue
+            seenSlugs.add(columnSlug)
+
+            const column = this.get(columnSlug)
+            const tolerance =
+                config.toleranceOverride ??
+                defaultOptions.toleranceOverride ??
+                column.tolerance ??
+                0
+
+            // Tolerance === 0 is a no-op because `column.originalTimeColumn`
+            // already falls back to `table.timeColumn`.
+            if (!tolerance) continue
+
+            const toleranceStrategy =
+                config.toleranceStrategyOverride ??
+                defaultOptions.toleranceStrategyOverride ??
+                column.toleranceStrategy ??
+                ToleranceStrategy.closest
+            const rowMode =
+                config.rowMode ??
+                defaultOptions.rowMode ??
+                ToleranceRowMode.ExpandRows
+
+            if (rowMode === ToleranceRowMode.ExpandRows) needsComplete = true
+
+            activeColumns.push({
+                columnSlug,
+                tolerance,
+                toleranceStrategy,
+                rowMode,
+                originalTimeSlug:
+                    makeOriginalTimeSlugFromColumnSlug(columnSlug),
+            })
+        }
+
+        if (!activeColumns.length) return this
+
+        // Fast-path: when no column needs `complete()`, check if all active columns
+        // have infinite tolerance with closest strategy and at most 1 valid value
+        // per entity (e.g. continent), which can be filled in O(N) without sorting.
+        if (!needsComplete) {
+            const unsortedResult = this.tryInterpolateSingleValuePerEntity(
+                activeColumns,
                 timeColumnOfTable.slug,
-            ])
+                timeColumnOfTable.def
+            )
+            if (unsortedResult) return unsortedResult
+        }
+
+        const preparedTable = needsComplete
+            ? this.complete([this.entityNameSlug, timeColumnOfTable.slug])
+            : this.sortBy([this.entityNameSlug, timeColumnOfTable.slug])
+
+        const numRows = preparedTable.numRows
+        const rowTimes = preparedTable.get(timeColumnOfTable.slug)
+            .valuesIncludingErrorValues as Time[]
+        const groupBoundaries = preparedTable.groupBoundaries(
+            this.entityNameSlug
+        )
+        const numGroups = groupBoundaries.length - 1
+
+        const updatedColumnStore: CoreColumnStore = {
+            ...preparedTable.columnStore,
+        }
+        const newOriginalTimeDefs: OwidColumnDef[] = []
+        const existingDefSlugs = new Set(preparedTable.columnSlugs)
+
+        for (const {
+            columnSlug,
+            tolerance,
+            toleranceStrategy,
+            originalTimeSlug,
+        } of activeColumns) {
+            const col = preparedTable.get(columnSlug)
+            const validIndices = col.validRowIndices
+            const newValues = col.valuesIncludingErrorValues.slice()
+
+            let newTimes: Time[]
+            if (preparedTable.has(originalTimeSlug)) {
+                const existingOrigTimes =
+                    preparedTable.get(
+                        originalTimeSlug
+                    ).valuesIncludingErrorValues
+                newTimes = new Array<Time>(numRows)
+                for (let r = 0; r < numRows; r++) {
+                    const t = existingOrigTimes[r]
+                    newTimes[r] = isNotErrorValue(t) ? (t as Time) : rowTimes[r]
+                }
+            } else {
+                newTimes = rowTimes.slice()
+            }
 
             const interpolateInBothDirections =
                 !toleranceStrategy ||
@@ -979,45 +1071,148 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
                 interpolateInBothDirections ||
                 toleranceStrategy === ToleranceStrategy.forwards
 
-            const interpolationResult = this.interpolate(
-                withAllRows,
-                columnSlug,
-                timeColumnOfValue.slug,
-                toleranceInterpolation,
-                {
-                    timeToleranceBackwards: interpolateBackwards
-                        ? tolerance
-                        : 0,
-                    timeToleranceForwards: interpolateForwards ? tolerance : 0,
-                }
-            )
-
-            columnStore = {
-                ...withAllRows.columnStore,
-                [columnSlug]: interpolationResult.values,
-                [originalTimeSlug]: interpolationResult.times,
+            const context = {
+                timeToleranceBackwards: interpolateBackwards ? tolerance : 0,
+                timeToleranceForwards: interpolateForwards ? tolerance : 0,
             }
-        } else {
-            // If there is no tolerance still append the tolerance column
-            columnStore = {
-                ...this.columnStore,
-                [originalTimeSlug]:
-                    timeColumnOfValue.valuesIncludingErrorValues,
-            }
-        }
 
-        return this.transform(
-            columnStore,
-            [
-                ...this.defs,
-                {
-                    ...timeColumnOfValue.def,
+            for (let g = 0; g < numGroups; g++) {
+                toleranceInterpolation(
+                    newValues,
+                    newTimes,
+                    validIndices,
+                    context,
+                    groupBoundaries[g],
+                    groupBoundaries[g + 1],
+                    rowTimes
+                )
+            }
+
+            updatedColumnStore[columnSlug] = newValues
+            updatedColumnStore[originalTimeSlug] = newTimes
+
+            if (!existingDefSlugs.has(originalTimeSlug)) {
+                existingDefSlugs.add(originalTimeSlug)
+                newOriginalTimeDefs.push({
+                    ...timeColumnOfTable.def,
                     slug: originalTimeSlug,
                     display: { includeInTable: false },
                     derivedFrom: { columnSlug, relationship: "originalTime" },
-                },
-            ],
-            `Interpolated values in column ${columnSlug} with tolerance ${tolerance} and appended column ${originalTimeSlug} with the original times`,
+                })
+            }
+        }
+
+        const defs = newOriginalTimeDefs.length
+            ? [...preparedTable.defs, ...newOriginalTimeDefs]
+            : preparedTable.defs
+
+        const description =
+            activeColumns.length === 1
+                ? `Interpolated values in column ${activeColumns[0].columnSlug} with tolerance ${activeColumns[0].tolerance} and appended column ${activeColumns[0].originalTimeSlug} with the original times`
+                : `Interpolated values in ${activeColumns.length} columns with tolerance`
+
+        return preparedTable.transform(
+            updatedColumnStore,
+            defs,
+            description,
+            TransformType.UpdateColumnDefs
+        )
+    }
+
+    private tryInterpolateSingleValuePerEntity(
+        activeColumns: Array<{
+            columnSlug: ColumnSlug
+            tolerance: number
+            toleranceStrategy: ToleranceStrategy
+            originalTimeSlug: ColumnSlug
+        }>,
+        timeColumnSlug: ColumnSlug,
+        timeColumnDef: OwidColumnDef
+    ): this | undefined {
+        for (const spec of activeColumns) {
+            if (
+                spec.tolerance !== Infinity ||
+                spec.toleranceStrategy !== ToleranceStrategy.closest
+            ) {
+                return undefined
+            }
+        }
+
+        const entityValues = this.get(this.entityNameSlug)
+            .valuesIncludingErrorValues as EntityName[]
+        const rowTimes = this.get(timeColumnSlug)
+            .valuesIncludingErrorValues as Time[]
+        const numRows = this.numRows
+
+        const indexByEntityPerCol: Map<EntityName, number>[] = []
+        for (const spec of activeColumns) {
+            const col = this.get(spec.columnSlug)
+            const validIndices = col.validRowIndices
+            const indexByEntity = new Map<EntityName, number>()
+            for (const idx of validIndices) {
+                const entity = entityValues[idx]
+                if (indexByEntity.has(entity)) {
+                    return undefined
+                }
+                indexByEntity.set(entity, idx)
+            }
+            indexByEntityPerCol.push(indexByEntity)
+        }
+
+        const updatedColumnStore: CoreColumnStore = { ...this.columnStore }
+        const newOriginalTimeDefs: OwidColumnDef[] = []
+        const existingDefSlugs = new Set(this.columnSlugs)
+
+        for (let ci = 0; ci < activeColumns.length; ci++) {
+            const { columnSlug, originalTimeSlug } = activeColumns[ci]
+            const indexByEntity = indexByEntityPerCol[ci]
+            const srcValues = this.get(columnSlug).valuesIncludingErrorValues
+            const srcOrigTimes = this.has(originalTimeSlug)
+                ? this.get(originalTimeSlug).valuesIncludingErrorValues
+                : undefined
+
+            const newValues = new Array<CoreValueType>(numRows)
+            const newTimes = new Array<Time>(numRows)
+
+            for (let r = 0; r < numRows; r++) {
+                const srcIdx = indexByEntity.get(entityValues[r])
+                if (srcIdx !== undefined) {
+                    newValues[r] = srcValues[srcIdx]
+                    const origT = srcOrigTimes
+                        ? srcOrigTimes[srcIdx]
+                        : undefined
+                    newTimes[r] =
+                        origT !== undefined && isNotErrorValue(origT)
+                            ? (origT as Time)
+                            : rowTimes[srcIdx]
+                } else {
+                    newValues[r] = ErrorValueTypes.NoValueWithinTolerance
+                    newTimes[r] = rowTimes[r]
+                }
+            }
+
+            updatedColumnStore[columnSlug] = newValues
+            updatedColumnStore[originalTimeSlug] = newTimes
+
+            if (!existingDefSlugs.has(originalTimeSlug)) {
+                existingDefSlugs.add(originalTimeSlug)
+                newOriginalTimeDefs.push({
+                    ...timeColumnDef,
+                    slug: originalTimeSlug,
+                    display: { includeInTable: false },
+                    derivedFrom: { columnSlug, relationship: "originalTime" },
+                })
+            }
+        }
+
+        const defs = newOriginalTimeDefs.length
+            ? [...this.defs, ...newOriginalTimeDefs]
+            : this.defs
+
+        return this.transform(
+            updatedColumnStore,
+            defs,
+            `Interpolated ${activeColumns.length} single-value-per-entity column(s) with infinite tolerance`,
             TransformType.UpdateColumnDefs
         )
     }

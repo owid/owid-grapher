@@ -948,6 +948,84 @@ describe("tableAfterColorAndSizeToleranceApplication", () => {
             originalTime: 2004,
         })
     })
+
+    it("does not create new rows when applying color and size tolerance", () => {
+        const sparseTable = new OwidTable(
+            [
+                ["entityName", "year", "x", "y", "size", "color"],
+                ["USA", 2000, 1, 2, 300, null],
+                ["USA", 2015, null, null, null, "North America"],
+                ["France", 2005, 3, 4, 60, null],
+                ["France", 2015, null, null, null, "Europe"],
+            ],
+            [
+                { slug: "color", type: ColumnTypeNames.String },
+                { slug: "size", type: ColumnTypeNames.Numeric },
+            ]
+        )
+        const grapher = makeGrapher(sparseTable, {
+            sizeSlug: "size",
+            colorSlug: "color",
+        })
+
+        const result = grapher.tableAfterColorAndSizeToleranceApplication
+        expect(result.numRows).toBe(sparseTable.numRows)
+        expect(
+            result.get("color").owidRowByEntityNameAndTime.get("USA")?.get(2000)
+        ).toMatchObject({ value: "North America", originalTime: 2015 })
+        expect(
+            result
+                .get("color")
+                .owidRowByEntityNameAndTime.get("France")
+                ?.get(2005)
+        ).toMatchObject({ value: "Europe", originalTime: 2015 })
+    })
+
+    it("still populates size and color on newly created scatter rows after x/y tolerance", () => {
+        const sparseTable = new OwidTable(
+            [
+                ["entityName", "year", "x", "y", "size", "color"],
+                ["USA", 2000, 10, null, 300, null],
+                ["USA", 2002, null, 20, null, null],
+                ["USA", 2015, null, null, null, "North America"],
+                ["France", 2001, 15, 25, 60, null],
+                ["France", 2015, null, null, null, "Europe"],
+            ],
+            [
+                {
+                    slug: "x",
+                    type: ColumnTypeNames.Numeric,
+                    display: { tolerance: 2 },
+                },
+                {
+                    slug: "y",
+                    type: ColumnTypeNames.Numeric,
+                    display: { tolerance: 2 },
+                },
+                { slug: "size", type: ColumnTypeNames.Numeric },
+                { slug: "color", type: ColumnTypeNames.String },
+            ]
+        )
+        const grapher = makeGrapher(sparseTable, {
+            sizeSlug: "size",
+            colorSlug: "color",
+        })
+
+        // USA had no row in 2001 originally, but x/y tolerance creates (USA, 2001)
+        const transformed = grapher.transformedTable
+        expect(
+            transformed
+                .get("color")
+                .owidRowByEntityNameAndTime.get("USA")
+                ?.get(2001)
+        ).toMatchObject({ value: "North America", originalTime: 2015 })
+        expect(
+            transformed
+                .get("size")
+                .owidRowByEntityNameAndTime.get("USA")
+                ?.get(2001)
+        ).toMatchObject({ value: 300, originalTime: 2000 })
+    })
 })
 
 describe("tolerance is not applied twice (issue #4891)", () => {

@@ -151,9 +151,22 @@ export enum ToleranceStrategy {
     forwards = "forwards",
 }
 
+export enum ToleranceRowMode {
+    /** Create missing (entity, time) rows via `complete()` before interpolating. */
+    ExpandRows = "expandRows",
+    /** Only fill gaps on rows that already exist in the table (never call `complete()`). */
+    ExistingRowsOnly = "existingRowsOnly",
+}
+
 export interface ToleranceOptions {
     toleranceOverride?: number
     toleranceStrategyOverride?: ToleranceStrategy
+    /** Defaults to `ToleranceRowMode.ExpandRows`. */
+    rowMode?: ToleranceRowMode
+}
+
+export interface ColumnToleranceConfig extends ToleranceOptions {
+    columnSlug: ColumnSlug
 }
 
 export enum AxisMinMaxValueStr {

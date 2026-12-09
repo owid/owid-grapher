@@ -69,6 +69,7 @@ import {
     OwidTableSlugs,
     OwidEntityCodeColumnDef,
     PeerCountryStrategy,
+    ToleranceRowMode,
 } from "@ourworldindata/types"
 import {
     objectWithPersistablesToObject,
@@ -971,7 +972,7 @@ export class GrapherState
      * by selected entities.
      */
     @computed get tableAfterColorAndSizeToleranceApplication(): OwidTable {
-        let table = this.inputTable
+        const table = this.inputTable
 
         const slugs = excludeUndefined([
             this.hasScatter ? this.inputSizeColumnSlug : undefined,
@@ -980,21 +981,30 @@ export class GrapherState
                 : undefined,
         ])
 
-        for (const slug of slugs) {
+        if (!slugs.length) return table
+
+        const toleranceBySlug = new Map<string, number>()
+        const toleranceConfigs = slugs.map((slug) => {
             const tolerance = table.get(slug)?.display?.tolerance ?? Infinity
-            table = table
-                .interpolateColumnWithTolerance(slug, {
-                    toleranceOverride: tolerance,
-                })
+            toleranceBySlug.set(slug, tolerance)
+            return {
+                columnSlug: slug,
+                toleranceOverride: tolerance,
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            }
+        })
+
+        return (
+            table
+                .interpolateColumnsWithTolerance(toleranceConfigs)
                 // The data table re-applies each column's own tolerance
-                .updateDefs((def) =>
-                    def.slug === slug
+                .updateDefs((def) => {
+                    const tolerance = toleranceBySlug.get(def.slug)
+                    return tolerance !== undefined
                         ? { ...def, display: { ...def.display, tolerance } }
                         : def
-                )
-        }
-
-        return table
+                })
+        )
     }
 
     /**

@@ -14,6 +14,7 @@ import {
     ColorSchemeName,
     ChartErrorInfo,
     TimeRange,
+    ToleranceRowMode,
 } from "@ourworldindata/types"
 import { ColorSchemes } from "../color/ColorSchemes"
 import { ChartState } from "../chart/ChartInterface"
@@ -107,7 +108,9 @@ export class LineChartState implements ChartState, ColorScaleManager {
                 // TODO: remove this filter once we don't have mixed type columns in datasets
                 // Currently we set skipParsing=true on these columns to be backwards-compatible
                 .replaceNonNumericCellsWithErrorValues([this.colorColumnSlug])
-                .interpolateColumnWithTolerance(this.colorColumnSlug)
+                .interpolateColumnWithTolerance(this.colorColumnSlug, {
+                    rowMode: ToleranceRowMode.ExistingRowsOnly,
+                })
         }
 
         // drop all data when the author chose to hide entities with missing data and
