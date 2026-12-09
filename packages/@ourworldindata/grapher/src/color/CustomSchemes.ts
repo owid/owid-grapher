@@ -337,6 +337,7 @@ export const OwidMapColors: Record<string, Color> = {
     SoftMagenta: "#A35C86",
     MutedPlum: "#6B3A62",
     LightPlum: "#C49BC0",
+    LightTaupe: "#DCD7CE",
 } as const
 
 /**
@@ -1176,20 +1177,20 @@ export const MapContinentColors = {
 
     // OECD members
     "OECD countries": OwidMapColors.MutedDenim,
-    "Countries not in the OECD": OwidMapColors.Taupe,
+    "Countries not in the OECD": OwidMapColors.LightTaupe,
 
     // OECD DAC donors
     "DAC countries": OwidMapColors.MutedDenim,
     "Non-DAC countries": OwidMapColors.SoftOrange,
-    "Countries not reporting aid to the OECD": OwidMapColors.Taupe,
+    "Countries not reporting aid to the OECD": OwidMapColors.LightTaupe,
 
     // OECD ODA recipients
     "ODA recipients": OwidMapColors.LeafGreen,
-    "Countries not eligible for ODA": OwidMapColors.Taupe,
+    "Countries not eligible for ODA": OwidMapColors.LightTaupe,
 
     // EU members
     "European Union (27)": OwidMapColors.MutedDenim,
-    "Countries not in the European Union": OwidMapColors.Taupe,
+    "Countries not in the European Union": OwidMapColors.LightTaupe,
 } as const
 
 /**
