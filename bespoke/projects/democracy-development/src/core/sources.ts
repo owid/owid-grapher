@@ -43,7 +43,8 @@ export function sourceLine(
     ]
     const fragments = keys.flatMap((key) =>
         seriesAttributions(feed.indicators[key]?.origins ?? [], {
-            shortName: key in Y_VARS && !!Y_VARS[key as OutcomeKey].citeShortName,
+            shortName:
+                key in Y_VARS && !!Y_VARS[key as OutcomeKey].citeShortName,
             isPopulation: key === "population",
         })
     )
