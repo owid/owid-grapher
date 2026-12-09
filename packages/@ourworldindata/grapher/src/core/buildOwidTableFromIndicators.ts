@@ -58,6 +58,7 @@ import {
     Frame,
     FrameColumn,
     IndicatorFrame,
+    assertUniqueEntityTimeKeys,
     findColumn,
     frameToTable,
     fullJoin,
@@ -275,15 +276,20 @@ const buildIndicatorFrame = (
     const timeDef = TIME_COLUMN_DEF_BY_INTERVAL[interval]
     const valueColumn = buildValueColumn(metadata, dimension, data.values ?? [])
 
-    // Our API serves ids and years as numbers, so they're used without parsing
+    // Our API serves ids and years as integers, so they're used without parsing
     const entityIds = data.entities ?? []
     const years = data.years ?? []
-    assertAllNumbers(entityIds, "entity ids", metadata.id)
-    assertAllNumbers(years, "years", metadata.id)
+    assertAllIntegers(entityIds, "entity ids", metadata.id)
+    assertAllIntegers(years, "years", metadata.id)
+
+    // Checked after converting the times, since snapping sub-yearly times to
+    // their period start could in theory map two rows onto the same time
+    const times = timeValuesFromOwidVariable(metadata, years)
+    assertUniqueEntityTimeKeys(entityIds, times, metadata.id)
 
     return {
         entityIds,
-        times: timeValuesFromOwidVariable(metadata, years),
+        times,
         timeDef,
         valueColumn,
         interval,
@@ -292,16 +298,19 @@ const buildIndicatorFrame = (
 
 // A function declaration, since TS only allows assertion signatures on
 // functions with an explicit type
-function assertAllNumbers(
+function assertAllIntegers(
     values: readonly unknown[],
     what: string,
     variableId: number
 ): asserts values is readonly number[] {
-    for (let i = 0; i < values.length; i++)
-        if (typeof values[i] !== "number")
+    for (let i = 0; i < values.length; i++) {
+        const value = values[i]
+        if (!Number.isInteger(value))
             throw new Error(
-                `Indicator ${variableId} has a non-numeric value in its ${what} at row ${i}: ${JSON.stringify(values[i])}`
+                // JSON.stringify would print NaN as null
+                `Indicator ${variableId} has a non-integer value in its ${what} at row ${i}: ${typeof value === "number" ? value : JSON.stringify(value)}`
             )
+    }
 }
 
 const buildValueColumn = (
@@ -449,7 +458,6 @@ const withYearDerivedFromDay = (frame: Frame): Frame => {
             },
         ],
         numRows: frame.numRows,
-        uniqueKey: frame.uniqueKey,
     }
 }
 

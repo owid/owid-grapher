@@ -13,7 +13,6 @@ import {
     CoreValueType,
     OwidColumnDef,
     OwidEntityIdColumnDef,
-    OwidTableSlugs,
     TimeInterval,
 } from "@ourworldindata/types"
 import { ErrorValueTypes, OwidTable } from "@ourworldindata/core-table"
@@ -27,13 +26,12 @@ export interface Frame {
     /** In output order */
     columns: FrameColumn[]
     numRows: number
-    /** Set when we know that every row has distinct values for this key; e.g. ["entityId", "year"] */
-    uniqueKey?: PairKey
 }
 
 /**
  * A 3-column frame representing a single indicator: `(entityId, time, value)`.
- * Having a fixed shape lets `fullJoin` access the key and value columns
+ * `(entityId, time)` is unique across rows (see `assertUniqueEntityTimeKeys`),
+ * but rows can be in any order. Having a fixed shape lets `fullJoin` access the key and value columns
  * directly without generic slug lookups.
  */
 export interface IndicatorFrame {
@@ -85,50 +83,44 @@ export const frameToTable = (frame: Frame): OwidTable =>
  * 1. Collect all unique `(entityId, time)` keys across all indicators, and give them an incremental output row index.
  * 2. For each frame, create an Int32Array which contains the key index for every row in that frame.
  * 3. For each indicator, start from a value column that's filled with NoMatchingValueAfterJoin values, and write each input row's value into
- *    its output row (the first row wins if a key repeats).
+ *    its output row.
+ *
+ * Every indicator's `(entityId, time)` keys must be unique.
  */
 export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
     if (indicators.length === 0) return EMPTY_FRAME
     if (indicators.length === 1) return indicatorFrameToFrame(indicators[0])
 
-    const [first] = indicators
-    const uniqueKey: PairKey = [OwidTableSlugs.EntityId, first.timeDef.slug]
-
     // Fast path: for multi-indicator charts, indicators often come from the
-    // same dataset and share the exact same unique keys in the same order.
+    // same dataset and share the exact same keys in the same order.
     // Reuse all column arrays directly without copying.
-    if (
-        haveIdenticalKeys(indicators) &&
-        areKeysUniqueByRun(first.entityIds, first.times)
-    )
-        return joinAlignedFrames(indicators, uniqueKey)
+    if (haveIdenticalKeys(indicators)) return joinAlignedFrames(indicators)
 
-    // Pass 1: collect every distinct (entityId, time) key in indicator order
-    const { outEntityIds, outTimes, outRowsByIndicator, firstOwnsAllRows } =
-        collectUniqueKeys(indicators)
+    const [first, ...others] = indicators
+
+    // Pass 1: collect every distinct (entityId, time) key. The first
+    // indicator's rows become output rows 0..n-1 in their original order
+    const { outEntityIds, outTimes, outRowsByOtherIndicator } =
+        collectUniqueKeys(first, others)
     const numOutRows = outTimes.length
 
-    // Pass 2: align each indicator's value column to the output row order
-    const valueColumns: FrameColumn[] = indicators.map(
-        ({ valueColumn }, index) => {
-            // Fast path: if every key appeared uniquely in indicator 0, its
-            // value array is already in output order and can be reused as-is.
-            if (index === 0 && firstOwnsAllRows)
-                return {
-                    def: { ...valueColumn.def },
-                    values: valueColumn.values,
-                }
-
-            return {
-                def: { ...valueColumn.def },
-                values: writeOutputRows(
-                    valueColumn.values,
-                    outRowsByIndicator[index],
-                    numOutRows
-                ),
-            }
-        }
-    )
+    // Pass 2: align each indicator's value column to the output row order.
+    const valueColumns: FrameColumn[] = [
+        {
+            // The first indicator's values are already in output order, so we only need to
+            // fill it up to the correct output length
+            def: { ...first.valueColumn.def },
+            values: padValues(first.valueColumn.values, numOutRows),
+        },
+        ...others.map(({ valueColumn }, index) => ({
+            def: { ...valueColumn.def },
+            values: writeOutputRows(
+                valueColumn.values,
+                outRowsByOtherIndicator[index],
+                numOutRows
+            ),
+        })),
+    ]
 
     return {
         columns: [
@@ -137,15 +129,11 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
             ...valueColumns,
         ],
         numRows: numOutRows,
-        uniqueKey,
     }
 }
 
-/** Zero-copy join when all indicators share identical unique keys in the same order */
-const joinAlignedFrames = (
-    indicators: IndicatorFrame[],
-    uniqueKey: PairKey
-): Frame => {
+/** Zero-copy join when all indicators share identical keys in the same order */
+const joinAlignedFrames = (indicators: IndicatorFrame[]): Frame => {
     const [first] = indicators
     return {
         columns: [
@@ -157,7 +145,6 @@ const joinAlignedFrames = (
             })),
         ],
         numRows: first.entityIds.length,
-        uniqueKey,
     }
 }
 
@@ -166,14 +153,16 @@ const joinAlignedFrames = (
 // ---------------------------------------------------------------------------
 
 /**
- * Attaches `otherFrames` onto `baseFrame`, keeping `baseFrame`'s unique rows
- * (on `baseKey`) as the output index.
+ * Attaches `otherFrames` onto `baseFrame`, keeping `baseFrame`'s rows (unique
+ * on `baseKey`) as the output index.
  *
  * Each secondary frame is matched against `baseFrame` by trying `baseKey` first
  * and then `fallbackKeys` in order (e.g. entity+day, then entity+year, then
- * entity alone). When several rows in a secondary frame share a matching key,
- * the last one wins (usually the most recent time; a proper fix would be a
- * time- and tolerance-aware join).
+ * entity alone). When several rows in a secondary frame share a matching key
+ * (only possible for a fallback key that is shorter than the frame's
+ * `(entityId, time)` key), the last one in row order wins. Rows aren't
+ * guaranteed to be sorted by time, so that isn't necessarily the most recent
+ * time; a proper fix would be a time- and tolerance-aware join.
  */
 export const leftJoinWithFallbacks = (
     baseFrame: Frame,
@@ -183,23 +172,18 @@ export const leftJoinWithFallbacks = (
 ): Frame => {
     if (otherFrames.length === 0) return baseFrame
 
-    const base =
-        baseFrame.numRows === 0 || isUniqueOnKey(baseFrame, baseKey)
-            ? baseFrame
-            : deduplicateOnKey(baseFrame, baseKey)
-
-    const sharedSlugs = getSharedColumnSlugs([base, ...otherFrames])
+    const sharedSlugs = getSharedColumnSlugs([baseFrame, ...otherFrames])
     const sharedSlugSet = new Set(sharedSlugs)
     const lookupKeys: JoinKey[] = [baseKey, ...fallbackKeys]
 
     // Shared columns come first (ordered by the last frame to preserve legacy
-    // column order), followed by base's remaining columns, all reused directly.
+    // column order), followed by baseFrame's remaining columns, all reused directly.
     const outColumns: FrameColumn[] = [
         ...sharedSlugs.map((slug) => {
-            const column = findColumn(base, slug)!
+            const column = findColumn(baseFrame, slug)!
             return { def: { ...column.def }, values: column.values }
         }),
-        ...base.columns
+        ...baseFrame.columns
             .filter((column) => !sharedSlugSet.has(column.def.slug))
             .map((column) => ({
                 def: { ...column.def },
@@ -213,13 +197,17 @@ export const leftJoinWithFallbacks = (
         )
         if (valueColumns.length === 0) continue
 
-        if (base.numRows === 0) {
+        if (baseFrame.numRows === 0) {
             for (const column of valueColumns)
                 outColumns.push({ def: { ...column.def }, values: [] })
             continue
         }
 
-        const matchedRows = matchRowsByFallbacks(base, otherFrame, lookupKeys)
+        const matchedRows = matchRowsByFallbacks(
+            baseFrame,
+            otherFrame,
+            lookupKeys
+        )
         for (const column of valueColumns)
             outColumns.push({
                 def: { ...column.def },
@@ -229,8 +217,7 @@ export const leftJoinWithFallbacks = (
 
     return {
         columns: outColumns,
-        numRows: base.numRows,
-        uniqueKey: baseKey,
+        numRows: baseFrame.numRows,
     }
 }
 
@@ -310,10 +297,6 @@ const gatherColumnValues = (
     return values
 }
 
-const logDuplicateJoinKey = (): void => {
-    console.error("Found more than one matching row for a join key in a frame")
-}
-
 // ---------------------------------------------------------------------------
 // Key alignment, uniqueness & enumeration
 // ---------------------------------------------------------------------------
@@ -322,9 +305,14 @@ const logDuplicateJoinKey = (): void => {
 const haveIdenticalKeys = (indicators: IndicatorFrame[]): boolean => {
     const [first] = indicators
     const numRows = first.entityIds.length
+
+    // First, check whether all indicators have the same number of rows
+    for (let i = 1; i < indicators.length; i++) {
+        if (indicators[i].entityIds.length !== numRows) return false
+    }
+
     for (let i = 1; i < indicators.length; i++) {
         const other = indicators[i]
-        if (other.entityIds.length !== numRows) return false
         if (other.times !== first.times) {
             for (let row = 0; row < numRows; row++)
                 if (other.times[row] !== first.times[row]) return false
@@ -340,21 +328,21 @@ const haveIdenticalKeys = (indicators: IndicatorFrame[]): boolean => {
 /**
  * Cheap check that no two rows share an `(entity, time)` key: succeeds if each
  * entity's rows form a single contiguous run with strictly increasing times
- * (the usual layout of our data). Returning false only means uniqueness wasn't
- * proven cheaply, not that duplicates definitely exist.
+ * (the layout of most of our data). Returning false only means uniqueness
+ * wasn't proven cheaply, not that duplicates definitely exist.
+ *
+ * On 2026-12-09 I (@marcelgerber) ran a check on our data, and roughly 75% of our data files
+ * follow this shape.
  */
 const areKeysUniqueByRun = (
-    entities: readonly CoreValueType[],
-    times: readonly CoreValueType[]
+    entities: readonly number[],
+    times: readonly number[]
 ): boolean => {
     const seenEntities = new Set<number>()
     for (let row = 0; row < entities.length; row++) {
         const entity = entities[row]
-        const time = times[row]
-        if (typeof entity !== "number" || typeof time !== "number") return false
         if (row > 0 && entity === entities[row - 1]) {
-            // Strict `>` also rejects NaN times within a run
-            if (!(time > (times[row - 1] as number))) return false
+            if (times[row] <= times[row - 1]) return false
         } else {
             // A new run starts; the entity must not have appeared earlier
             if (seenEntities.has(entity)) return false
@@ -364,40 +352,62 @@ const areKeysUniqueByRun = (
     return true
 }
 
-const isUniqueOnKey = (frame: Frame, key: PairKey): boolean => {
-    if (frame.uniqueKey?.[0] === key[0] && frame.uniqueKey[1] === key[1])
-        return true
-    const columns = getPairKeyColumns(frame, key)
-    if (!columns) return false
-    return areKeysUniqueByRun(columns[0], columns[1])
+/**
+ * Throws if two rows share an `(entityId, time)` key. The joins in here rely on
+ * every indicator being unique on that key, which our API guarantees for the
+ * raw data.
+ */
+export const assertUniqueEntityTimeKeys = (
+    entityIds: readonly number[],
+    times: readonly number[],
+    indicatorId: number
+): void => {
+    if (areKeysUniqueByRun(entityIds, times)) return
+
+    const seen = new PairMap<number>()
+    for (let row = 0; row < entityIds.length; row++) {
+        const entityId = entityIds[row]
+        const time = times[row]
+        const previousRow = seen.get(entityId, time)
+        if (previousRow !== undefined)
+            throw new Error(
+                `Indicator ${indicatorId} has more than one row for entity ${entityId} at time ${time} (rows ${previousRow} and ${row})`
+            )
+        seen.set(entityId, time, row)
+    }
 }
 
 /**
- * Collects all distinct `(entityId, time)` keys across `indicators` in order
- * and maps each indicator's input rows to their output row index.
+ * Collects all distinct `(entityId, time)` keys across `first` and `others`.
+ *
+ * Since keys are unique within each indicator, `first`'s rows become output
+ * rows 0..n-1 in their original order, so they need no mapping. For each of
+ * `others`, maps its input rows to their output row index.
  */
 const collectUniqueKeys = (
-    indicators: IndicatorFrame[]
+    first: IndicatorFrame,
+    others: IndicatorFrame[]
 ): {
     outEntityIds: CoreValueType[]
     outTimes: number[]
-    outRowsByIndicator: Int32Array[]
-    firstOwnsAllRows: boolean
+    outRowsByOtherIndicator: Int32Array[]
 } => {
     const outIndex = new PairMap<number>()
-    const outEntityIds: CoreValueType[] = []
-    const outTimes: number[] = []
-    let firstHadUniqueKeys = false
+    const outEntityIds: CoreValueType[] = first.entityIds.slice()
+    const outTimes: number[] = first.times.slice()
+    for (let row = 0; row < outTimes.length; row++)
+        outIndex.set(outEntityIds[row], outTimes[row], row)
 
-    const outRowsByIndicator = indicators.map((indicator, indicatorIndex) => {
+    const outRowsByOtherIndicator = others.map((indicator) => {
         const { times, entityIds } = indicator
         const numRows = entityIds.length
         const outRows = new Int32Array(numRows)
         for (let row = 0; row < numRows; row++) {
             const time = times[row]
             const entityId = entityIds[row]
-            // Key by (entityId, time): data is grouped by entity, so consecutive
-            // rows hit the same inner Map and daily data allocates far fewer Maps
+            // Key by (entityId, time): data is mostly grouped by entity, so
+            // consecutive rows hit the same inner Map and daily data allocates
+            // far fewer Maps
             let outRow = outIndex.get(entityId, time)
             if (outRow === undefined) {
                 outRow = outTimes.length
@@ -407,20 +417,32 @@ const collectUniqueKeys = (
             }
             outRows[row] = outRow
         }
-        if (indicatorIndex === 0)
-            firstHadUniqueKeys = outTimes.length === numRows
         return outRows
     })
 
-    const firstOwnsAllRows =
-        firstHadUniqueKeys && outTimes.length === indicators[0].entityIds.length
-    return { outEntityIds, outTimes, outRowsByIndicator, firstOwnsAllRows }
+    return { outEntityIds, outTimes, outRowsByOtherIndicator }
+}
+
+/**
+ * Fills the end of an array up with `NoMatchingValueAfterJoin` values, so that
+ * the returned array always has length `numOutRows`.
+ * If the source is already of the correct length, it returns it directly.
+ */
+const padValues = (
+    source: CoreValueType[],
+    numOutRows: number
+): CoreValueType[] => {
+    if (source.length === numOutRows) return source
+
+    const values: CoreValueType[] = source.slice()
+    values.length = numOutRows
+    values.fill(ErrorValueTypes.NoMatchingValueAfterJoin, source.length)
+    return values
 }
 
 /**
  * Places each input row's value at its output row (`outRows[inputRow]`), with
- * `NoMatchingValueAfterJoin` where no input row maps. The first input row wins
- * for a repeated key, logging once per such key.
+ * `NoMatchingValueAfterJoin` where no input row maps.
  */
 const writeOutputRows = (
     source: CoreValueType[],
@@ -430,63 +452,9 @@ const writeOutputRows = (
     const values: CoreValueType[] = new Array(numOutRows).fill(
         ErrorValueTypes.NoMatchingValueAfterJoin
     )
-    const filled = new Uint8Array(numOutRows)
-    // Allocated lazily since duplicate keys in a single frame are rare
-    let duplicateOutRows: Set<number> | undefined
-    for (let row = 0; row < outRows.length; row++) {
-        const outRow = outRows[row]
-        if (filled[outRow] === 0) {
-            filled[outRow] = 1
-            values[outRow] = source[row]
-        } else {
-            duplicateOutRows ??= new Set()
-            if (!duplicateOutRows.has(outRow)) {
-                duplicateOutRows.add(outRow)
-                logDuplicateJoinKey()
-            }
-        }
-    }
+    for (let row = 0; row < outRows.length; row++)
+        values[outRows[row]] = source[row]
     return values
-}
-
-/** Keeps the first row for each distinct key, logging duplicates once per key */
-const deduplicateOnKey = (frame: Frame, key: PairKey): Frame => {
-    const columns = getPairKeyColumns(frame, key)
-    if (!columns)
-        throw new Error(
-            `Cannot deduplicate frame: missing key columns (${key.join(", ")})`
-        )
-
-    const [firstKey, secondKey] = columns
-    const seen = new PairMap<number>()
-    const keptRows: number[] = []
-    let duplicateRows: Set<number> | undefined
-
-    for (let row = 0; row < frame.numRows; row++) {
-        const existing = seen.get(firstKey[row], secondKey[row])
-        if (existing === undefined) {
-            seen.set(firstKey[row], secondKey[row], row)
-            keptRows.push(row)
-        } else {
-            duplicateRows ??= new Set()
-            if (!duplicateRows.has(existing)) {
-                duplicateRows.add(existing)
-                logDuplicateJoinKey()
-            }
-        }
-    }
-
-    // The frame was already unique on this key before, so we can just return it as-is.
-    if (keptRows.length === frame.numRows) return { ...frame, uniqueKey: key }
-
-    return {
-        columns: frame.columns.map(({ def, values }) => ({
-            def,
-            values: keptRows.map((row) => values[row]),
-        })),
-        numRows: keptRows.length,
-        uniqueKey: key,
-    }
 }
 
 // ---------------------------------------------------------------------------

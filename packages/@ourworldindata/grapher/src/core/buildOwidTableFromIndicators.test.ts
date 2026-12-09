@@ -650,69 +650,6 @@ describe(buildOwidTableFromIndicators, () => {
                 ["World", 2021, 10, 22],
             ])
         })
-
-        it("keeps only the first row of an entity-year repeated further down", () => {
-            const entities = [1, 2, 1]
-            const years = [2020, 2020, 2020]
-            const table = joinVariables(
-                makeVariable(2, { entities, years, values: [8, 9, 10] }),
-                makeVariable(3, { entities, years, values: [20, 21, 22] })
-            )
-            expect(pickValues(table)).toEqual([
-                ["World", 2020, 8, 20],
-                ["High-income", 2020, 9, 21],
-            ])
-        })
-
-        it("keeps only the first row of a repeated entity-year", () => {
-            // Both variables list World 2020 twice. Joining keys rows by
-            // entity-year, so only the first of the two rows is kept
-            const entities = [1, 1, 2]
-            const years = [2020, 2020, 2020]
-            const table = joinVariables(
-                makeVariable(2, { entities, years, values: [8, 9, 10] }),
-                makeVariable(3, { entities, years, values: [20, 21, 22] })
-            )
-            expect(pickValues(table)).toEqual([
-                ["World", 2020, 8, 20],
-                ["High-income", 2020, 10, 22],
-            ])
-        })
-
-        it("keeps only the first row of an entity-year repeated after its times go down", () => {
-            // Times going down and back up can repeat an entity-year without
-            // it ever being adjacent to its copy
-            const entities = [1, 1, 1]
-            const years = [2021, 2020, 2021]
-            const table = joinVariables(
-                makeVariable(2, { entities, years, values: [8, 9, 10] }),
-                makeVariable(3, { entities, years, values: [20, 21, 22] })
-            )
-            expect(pickValues(table)).toEqual([
-                ["World", 2021, 8, 20],
-                ["World", 2020, 9, 21],
-            ])
-        })
-
-        it("keeps only the first row of a repeated NaN year", () => {
-            const years = [2020, NaN, NaN]
-            const table = joinVariables(
-                makeVariable(2, {
-                    entities: [1, 1, 1],
-                    years,
-                    values: [8, 9, 10],
-                }),
-                makeVariable(3, {
-                    entities: [1, 1, 1],
-                    years,
-                    values: [20, 21, 22],
-                })
-            )
-            expect(pickValues(table)).toEqual([
-                ["World", 2020, 8, 20],
-                ["World", NaN, 9, 21],
-            ])
-        })
     })
 
     describe("variables with days", () => {
@@ -851,7 +788,7 @@ describe(buildOwidTableFromIndicators, () => {
                         data: {
                             entities: [1, 1],
                             values: [8, 9],
-                            years: [0, 1],
+                            years: [0, 100],
                         },
                         metadata: {
                             id: 2,
@@ -867,7 +804,7 @@ describe(buildOwidTableFromIndicators, () => {
                                     ],
                                 },
                                 years: {
-                                    values: [{ id: 0 }, { id: 1 }],
+                                    values: [{ id: 0 }, { id: 100 }],
                                 },
                             },
                         },
@@ -1596,17 +1533,17 @@ describe("input validation", () => {
             undefined
         )
 
-    it("accepts numeric entity ids and years", () => {
+    it("accepts integer entity ids and years", () => {
         expect(() =>
             buildTable({ entities: [1, 1], years: [2000, 2001] })
         ).not.toThrow()
     })
 
-    it("throws on a non-numeric entity id", () => {
+    it("throws on a string entity id", () => {
         expect(() =>
             buildTable({ entities: [1, "1"], years: [2000, 2001] })
         ).toThrow(
-            'Indicator 2 has a non-numeric value in its entity ids at row 1: "1"'
+            'Indicator 2 has a non-integer value in its entity ids at row 1: "1"'
         )
     })
 
@@ -1614,7 +1551,40 @@ describe("input validation", () => {
         expect(() =>
             buildTable({ entities: [1, 1], years: [2000, null] })
         ).toThrow(
-            "Indicator 2 has a non-numeric value in its years at row 1: null"
+            "Indicator 2 has a non-integer value in its years at row 1: null"
+        )
+    })
+
+    it("throws on a fractional year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, 2000.5] })
+        ).toThrow(
+            "Indicator 2 has a non-integer value in its years at row 1: 2000.5"
+        )
+    })
+
+    it("throws on a NaN year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, NaN] })
+        ).toThrow(
+            "Indicator 2 has a non-integer value in its years at row 1: NaN"
+        )
+    })
+
+    it("accepts entities and years in any order", () => {
+        expect(() =>
+            buildTable({
+                entities: [2, 1, 2, 1],
+                years: [2001, 2000, 2000, 2001],
+            })
+        ).not.toThrow()
+    })
+
+    it("throws on a repeated entity-year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 2, 1], years: [2000, 2000, 2000] })
+        ).toThrow(
+            "Indicator 2 has more than one row for entity 1 at time 2000 (rows 0 and 2)"
         )
     })
 })
