@@ -105,9 +105,10 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
     const numOutRows = outTimes.length
 
     // Pass 2: align each indicator's value column to the output row order.
-    // The first indicator's values are already in output order
     const valueColumns: FrameColumn[] = [
         {
+            // The first indicator's values are already in output order, so we only need to
+            // fill it up to the correct output length
             def: { ...first.valueColumn.def },
             values: padValues(first.valueColumn.values, numOutRows),
         },
@@ -304,9 +305,14 @@ const gatherColumnValues = (
 const haveIdenticalKeys = (indicators: IndicatorFrame[]): boolean => {
     const [first] = indicators
     const numRows = first.entityIds.length
+
+    // First, check whether all indicators have the same number of rows
+    for (let i = 1; i < indicators.length; i++) {
+        if (indicators[i].entityIds.length !== numRows) return false
+    }
+
     for (let i = 1; i < indicators.length; i++) {
         const other = indicators[i]
-        if (other.entityIds.length !== numRows) return false
         if (other.times !== first.times) {
             for (let row = 0; row < numRows; row++)
                 if (other.times[row] !== first.times[row]) return false
@@ -324,6 +330,9 @@ const haveIdenticalKeys = (indicators: IndicatorFrame[]): boolean => {
  * entity's rows form a single contiguous run with strictly increasing times
  * (the layout of most of our data). Returning false only means uniqueness
  * wasn't proven cheaply, not that duplicates definitely exist.
+ *
+ * On 2026-12-09 I (@marcelgerber) ran a check on our data, and roughly 75% of our data files
+ * follow this shape.
  */
 const areKeysUniqueByRun = (
     entities: readonly number[],
@@ -416,14 +425,16 @@ const collectUniqueKeys = (
 }
 
 /**
- * Returns `source` extended to `numOutRows` with `NoMatchingValueAfterJoin`,
- * or `source` itself when it already has that length.
+ * Fills the end of an array up with `NoMatchingValueAfterJoin` values, so that
+ * the returned array always has length `numOutRows`.
+ * If the source is already of the correct length, it returns it directly.
  */
 const padValues = (
     source: CoreValueType[],
     numOutRows: number
 ): CoreValueType[] => {
     if (source.length === numOutRows) return source
+
     const values: CoreValueType[] = source.slice()
     values.length = numOutRows
     values.fill(ErrorValueTypes.NoMatchingValueAfterJoin, source.length)
