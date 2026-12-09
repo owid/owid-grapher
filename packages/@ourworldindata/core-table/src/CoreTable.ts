@@ -1168,7 +1168,8 @@ export class CoreTable<
     }
 
     /**
-     * Ensure a row exists for all values in columnSlug1 × columnSlug2 × ...
+     * Ensure a row exists for all values in columnSlug1 × columnSlug2,
+     * returning the table sorted by `[columnSlug1, columnSlug2]`.
      *
      * For example, if we have a table:
      *
@@ -1202,64 +1203,80 @@ export class CoreTable<
 
         // The output table will have exactly this many rows, since we assume that [col1, col2] are primary keys
         // (i.e. there are no two rows with the same key), and every combination that doesn't exist yet we will add.
-        const cartesianProductSize = col1.numUniqs * col2.numUniqs
+        const numUniq1 = col1.numUniqs
+        const numUniq2 = col2.numUniqs
+        const cartesianProductSize = numUniq1 * numUniq2
         if (this.numRows >= cartesianProductSize) {
             if (this.numRows > cartesianProductSize)
                 throw new Error("Table has more rows than expected")
 
-            // Table is already complete
-            return this
+            // Table is already complete; ensure sorted by [slug1, slug2] (O(N) no-op if already sorted)
+            return this.sortBy(columnSlugs)
         }
 
-        // Map that points from a value in col1 to a set of values in col2.
-        // It's filled with all the values that already exist in the table, so we
-        // can later take the difference.
-        const existingRowValues = new Map<CoreValueType, Set<CoreValueType>>()
-        for (const index of this.indices) {
-            const val1 = col1.values[index]
-            const val2 = col2.values[index]
-            if (!existingRowValues.has(val1))
-                existingRowValues.set(val1, new Set([val2]))
-            else existingRowValues.get(val1)!.add(val2)
+        const compareValues = (a: CoreValueType, b: CoreValueType): number =>
+            a < b ? -1 : a > b ? 1 : 0
+
+        // Sort the unique key values (tiny: O(E log E) + O(T log T)) so we can scatter
+        // existing rows directly into their final sorted grid index `eIdx * numUniq2 + tIdx`
+        // without concat or an O((E*T) log(E*T)) sort.
+        const uniq1 = Array.from(col1.uniqValuesAsSet).sort(compareValues)
+        const uniq2 = Array.from(col2.uniqValuesAsSet).sort(compareValues)
+
+        const idx1ByVal = new Map<CoreValueType, number>()
+        for (let i = 0; i < numUniq1; i++) idx1ByVal.set(uniq1[i], i)
+
+        const idx2ByVal = new Map<CoreValueType, number>()
+        for (let i = 0; i < numUniq2; i++) idx2ByVal.set(uniq2[i], i)
+
+        const numRows = this.numRows
+        const srcCol1 = this.columnStore[slug1]
+        const srcCol2 = this.columnStore[slug2]
+        const destIndices = new Int32Array(numRows)
+
+        for (let r = 0; r < numRows; r++) {
+            const idx1 = idx1ByVal.get(srcCol1[r])
+            const idx2 = idx2ByVal.get(srcCol2[r])
+            destIndices[r] =
+                idx1 !== undefined && idx2 !== undefined
+                    ? idx1 * numUniq2 + idx2
+                    : -1
         }
 
-        // The below code should be as performant as possible, since it's often iterating over hundreds of thousands of rows.
-        // The below implementation has been benchmarked against a few alternatives (using flatMap, map, and Array.from), and
-        // is the fastest.
-        // See https://jsperf.app/zudoye.
-        const rowsToAddCol1: CoreValueType[] = []
-        const rowsToAddCol2: CoreValueType[] = []
-        const col2UniqValuesCount = col2.uniqValuesAsSet.size
-        // Add rows for all combinations of values that are not contained in `existingRowValues`.
-        for (const val1 of col1.uniqValuesAsSet) {
-            const existingVals2 = existingRowValues.get(val1)
-
-            // perf: if all values in col2 are already present for this value in col1, skip
-            // this iteration. This is a relatively common case, so we can save some time.
-            if (existingVals2?.size === col2UniqValuesCount) continue
-
-            // Find the values in col2 that need to be inserted for this value in col1: col2.uniqValuesAsSet - existingVals2
-            const diff = new Set(col2.uniqValuesAsSet)
-            for (const val2 of existingVals2 || []) diff.delete(val2)
-
-            for (const val2 of diff) {
-                rowsToAddCol1.push(val1)
-                rowsToAddCol2.push(val2)
+        const newCol1 = new Array<CoreValueType>(cartesianProductSize)
+        const newCol2 = new Array<CoreValueType>(cartesianProductSize)
+        for (let i = 0; i < numUniq1; i++) {
+            const offset = i * numUniq2
+            newCol1.fill(uniq1[i], offset, offset + numUniq2)
+            for (let j = 0; j < numUniq2; j++) {
+                newCol2[offset + j] = uniq2[j]
             }
         }
-        const appendColumnStore: CoreColumnStore = {
-            [slug1]: rowsToAddCol1,
-            [slug2]: rowsToAddCol2,
-        }
-        const appendTable = new (this.constructor as typeof CoreTable)(
-            appendColumnStore,
-            this.defs,
-            { parent: this }
-        )
 
-        return this.concat(
-            [appendTable],
-            `Append missing combos of ${columnSlugs}`
+        const newColumnStore: CoreColumnStore = {
+            [slug1]: newCol1,
+            [slug2]: newCol2,
+        }
+
+        const columnSlugsInStore = Object.keys(this.columnStore)
+        for (const slug of columnSlugsInStore) {
+            if (slug === slug1 || slug === slug2) continue
+            const srcCol = this.columnStore[slug]
+            const newCol = new Array<CoreValueType>(cartesianProductSize).fill(
+                ErrorValueTypes.MissingValuePlaceholder
+            )
+            for (let r = 0; r < numRows; r++) {
+                const dest = destIndices[r]
+                if (dest >= 0) newCol[dest] = srcCol[r]
+            }
+            newColumnStore[slug] = newCol
+        }
+
+        return this.transform(
+            newColumnStore,
+            this.defs,
+            `Append missing combos of ${columnSlugs}`,
+            TransformType.Concat
         )
     }
 
