@@ -342,7 +342,13 @@ function CaptionedScatterVariant({
                                     filters={filters}
                                     selected={selected}
                                     hovered={hovered?.eid ?? null}
-                                    hoverContinent={hoverContinent}
+                                    // A hidden continent has no dots to bring forward
+                                    hoverContinent={
+                                        hoverContinent &&
+                                        !mutedContinents.has(hoverContinent)
+                                            ? hoverContinent
+                                            : null
+                                    }
                                     sizeByPopulation={sizeByPopulation}
                                     layout={layout}
                                     sharedLeft={sharedLeft}

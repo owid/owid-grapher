@@ -21,8 +21,11 @@ export function useDismiss(
         const onKeyDown = (event: KeyboardEvent): void => {
             if (event.key !== "Escape") return
             onClose()
-            // Back to the toggle, the anchor's first button, so keyboard users keep their place
-            container.current?.querySelector("button")?.focus()
+            // Back to the toggle, the anchor's first button, so keyboard users keep their place; only
+            // when focus was inside the popover, so an Escape elsewhere doesn't pull focus here
+            const el = container.current
+            if (el && event.composedPath().includes(el))
+                el.querySelector("button")?.focus()
         }
         document.addEventListener("pointerdown", onPointerDown)
         document.addEventListener("keydown", onKeyDown)

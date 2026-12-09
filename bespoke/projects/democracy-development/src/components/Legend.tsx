@@ -42,8 +42,11 @@ export function Legend({
                     aria-pressed={!muted.has(c)}
                     onMouseEnter={() => onHover(c)}
                     onMouseLeave={() => onHover(null)}
-                    // Keyboard focus highlights the continent as hovering does
-                    onFocus={() => onHover(c)}
+                    // Keyboard focus highlights the continent as hovering does; a click's focus doesn't
+                    onFocus={(e) => {
+                        if (e.currentTarget.matches(":focus-visible"))
+                            onHover(c)
+                    }}
                     onBlur={() => onHover(null)}
                     onClick={() => onToggle(c)}
                 >
