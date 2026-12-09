@@ -47,27 +47,18 @@ export function buildMdimViewPatchConfig(
     >,
     view: View<IndicatorsAfterPreProcessing>
 ): GrapherInterface {
-    const viewGrapherConfig: GrapherInterface =
-        migrateGrapherConfigToLatestVersion(
-            getMdimViewConfigWithSchema(config, view) ?? {}
-        )
-
-    const mainGrapherConfig: GrapherInterface = {
-        $schema: defaultGrapherConfig.$schema,
+    const viewGrapherConfig = migrateGrapherConfigToLatestVersion({
+        ...getMdimViewConfigWithSchema(config, view),
         dimensions: MultiDimDataPageConfig.viewToDimensionsConfig(view),
-    }
+    })
 
-    // If the view doesn't define a selection, use the mdim's default selection
-    if (viewGrapherConfig.selectedEntityNames === undefined) {
-        mainGrapherConfig.selectedEntityNames = config.defaultSelection ?? []
-    }
-
-    const patchConfig = mergeGrapherConfigs(
-        viewGrapherConfig,
-        mainGrapherConfig
-    )
-
-    return patchConfig
+    return mergeGrapherConfigs(viewGrapherConfig, {
+        $schema: defaultGrapherConfig.$schema,
+        selectedEntityNames:
+            viewGrapherConfig.selectedEntityNames ??
+            config.defaultSelection ??
+            [],
+    })
 }
 
 /**

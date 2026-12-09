@@ -103,6 +103,30 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         expect(config).not.toHaveProperty("hideLegend")
     })
 
+    it("turns an outdated view's map.columnSlug on its second Y indicator into a map dimension", async () => {
+        await upsertMultiDim([
+            {
+                ...totalView,
+                indicators: { y: [variableId, otherVariableId] },
+                config: {
+                    $schema:
+                        "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
+                    ...totalView.config,
+                    map: { columnSlug: String(otherVariableId) },
+                } as GrapherInterface,
+            },
+        ])
+
+        const viewConfigIds = await getViewConfigIds()
+        const config = await getConfig(viewConfigIds["metric=total"])
+        expect(config.dimensions).toEqual([
+            { property: "y", variableId },
+            { property: "y", variableId: otherVariableId },
+            { property: "map", variableId: otherVariableId },
+        ])
+        expect(config.map).not.toHaveProperty("columnSlug")
+    })
+
     it("keeps a view's map indicator as a map dimension through an indicator config change", async () => {
         const otherCatalogPath = "grapher/test/energy#per_capita"
         await env
