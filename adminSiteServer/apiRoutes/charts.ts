@@ -639,11 +639,16 @@ export async function setChartPublished(
     user: DbPlainUser
 ): Promise<void> {
     const { slug } = chart.config
+    const now = new Date()
     if (!published) {
         await db.knexRaw(
             knex,
-            `UPDATE charts SET published = FALSE WHERE id = ?`,
-            [chart.id]
+            `-- sql
+                UPDATE charts
+                SET published = FALSE, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+                WHERE id = ?
+            `,
+            [now, now, user.id, chart.id]
         )
         await db.knexRaw(
             knex,
@@ -661,8 +666,13 @@ export async function setChartPublished(
     await validateNewGrapherSlug(knex, slug, chart.id)
     await db.knexRaw(
         knex,
-        `UPDATE charts SET publishedAt=?, publishedByUserId=?, published = TRUE WHERE id = ? `,
-        [new Date(), user.id, chart.id]
+        `-- sql
+            UPDATE charts
+            SET published = TRUE, publishedAt=?, publishedByUserId=?,
+                updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+            WHERE id = ?
+        `,
+        [now, user.id, now, now, user.id, chart.id]
     )
     await retrieveChartConfigFromDbAndSaveToR2(knex, chart.configId, {
         directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
