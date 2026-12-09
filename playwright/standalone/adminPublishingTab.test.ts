@@ -295,47 +295,6 @@ test.describe("Tags", () => {
         ])
     })
 
-    test("clicking a tag's key chart icon cycles its key chart level, starting at the top", async ({
-        seedChart,
-        openEditor,
-        request,
-    }) => {
-        const chart = await seedChart(lineChart(indicators.lifeExpectancy))
-        await seedTags(request, chart.id, [
-            { ...health, keyChartLevel: 0, isApproved: true },
-        ])
-        const editor = await openEditor(chart)
-        await editor.openTab("Publishing")
-        const sortingIcon = editor
-            .section("Tags")
-            .locator(".TagBadge", { hasText: health.name })
-            .locator(".TagBadge__sorting")
-
-        let saved = waitForTagSave(editor)
-        await sortingIcon.click()
-        expect(await saved).toMatchObject({ success: true })
-        expect(await chartTags(request, chart.id)).toEqual([
-            {
-                id: health.id,
-                name: health.name,
-                keyChartLevel: 3,
-                isApproved: 1,
-            },
-        ])
-
-        saved = waitForTagSave(editor)
-        await sortingIcon.click()
-        expect(await saved).toMatchObject({ success: true })
-        expect(await chartTags(request, chart.id)).toEqual([
-            {
-                id: health.id,
-                name: health.name,
-                keyChartLevel: 2,
-                isApproved: 1,
-            },
-        ])
-    })
-
     test("approving a suggested tag saves it as approved", async ({
         seedChart,
         openEditor,

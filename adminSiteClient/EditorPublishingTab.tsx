@@ -150,7 +150,6 @@ const TagsSection = (props: {
                         onSave={props.onSaveTags}
                         tags={tags}
                         suggestions={availableTags}
-                        hasKeyChartSupport
                         hasSuggestionsSupport
                         taggable={{
                             type: TaggableType.Charts,
