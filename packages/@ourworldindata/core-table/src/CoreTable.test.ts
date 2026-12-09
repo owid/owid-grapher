@@ -323,6 +323,46 @@ it("sorts an already-complete table when calling complete()", () => {
     ])
 })
 
+it("preserves and aligns multiple data columns when completing a table", () => {
+    const table = new CoreTable([
+        ["country", "year", "gdp", "population"],
+        ["usa", 2002, 11, 288],
+        ["uk", 2001, 2, null],
+        ["usa", 2000, 10, 282],
+    ])
+    const completed = table.complete(["country", "year"])
+
+    expect(completed.numRows).toEqual(6)
+    expect(completed.rows).toEqual([
+        {
+            country: "uk",
+            year: 2000,
+            gdp: ErrorValueTypes.MissingValuePlaceholder,
+            population: ErrorValueTypes.MissingValuePlaceholder,
+        },
+        {
+            country: "uk",
+            year: 2001,
+            gdp: 2,
+            population: ErrorValueTypes.NullButShouldBeNumber,
+        },
+        {
+            country: "uk",
+            year: 2002,
+            gdp: ErrorValueTypes.MissingValuePlaceholder,
+            population: ErrorValueTypes.MissingValuePlaceholder,
+        },
+        { country: "usa", year: 2000, gdp: 10, population: 282 },
+        {
+            country: "usa",
+            year: 2001,
+            gdp: ErrorValueTypes.MissingValuePlaceholder,
+            population: ErrorValueTypes.MissingValuePlaceholder,
+        },
+        { country: "usa", year: 2002, gdp: 11, population: 288 },
+    ])
+})
+
 it("can sort a table", () => {
     const table = new CoreTable([
         ["country", "year", "population"],
