@@ -14,7 +14,7 @@ import {
     ErrorValueTypes,
     OwidTable,
 } from "@ourworldindata/core-table"
-import { legacyToOwidTableAndDimensions } from "./LegacyToOwidTable"
+import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators"
 import {
     MultipleOwidVariableDataDimensionsMap,
     OwidVariableDataMetadataDimensions,
@@ -23,7 +23,7 @@ import {
     dayjs,
 } from "@ourworldindata/utils"
 
-describe(legacyToOwidTableAndDimensions, () => {
+describe(buildOwidTableFromIndicators, () => {
     const legacyVariableEntry: OwidVariableDataMetadataDimensions = {
         data: { entities: [1], values: [8], years: [2020] },
         metadata: {
@@ -51,7 +51,7 @@ describe(legacyToOwidTableAndDimensions, () => {
     }
 
     it("contains the standard entity columns", () => {
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             legacyGrapherConfig.selectedEntityColors
@@ -67,7 +67,7 @@ describe(legacyToOwidTableAndDimensions, () => {
     })
 
     it("adds the config's selected entity colors as a color column", () => {
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             { World: "#123456" }
@@ -79,7 +79,7 @@ describe(legacyToOwidTableAndDimensions, () => {
 
     describe("conversionFactor", () => {
         it("applies the more specific chart-level conversionFactor", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 [
                     {
@@ -97,7 +97,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         })
 
         it("applies the more variable-level conversionFactor if a chart-level one is not present", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 legacyGrapherConfig.dimensions ?? [],
                 legacyGrapherConfig.selectedEntityColors
@@ -126,7 +126,7 @@ describe(legacyToOwidTableAndDimensions, () => {
                         },
                     ],
                 ])
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 variableConfig,
                 [
                     {
@@ -151,7 +151,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         const getAnnotations = (
             metadata: Partial<OwidVariableDataMetadataDimensions["metadata"]>
         ): IndicatorAnnotation[] | undefined =>
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 new Map([
                     [
                         2,
@@ -364,7 +364,7 @@ describe(legacyToOwidTableAndDimensions, () => {
 
     describe("slot display", () => {
         it("copies the slot's color onto the column def", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 [
                     {
@@ -380,7 +380,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         })
 
         it("builds columns for indicator slots only", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 [
                     { variableId: 2, property: DimensionProperty.y },
@@ -433,7 +433,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             const valuesAtTargetYear = (
                 slotDisplay?: OwidVariableDisplayConfigInterface
             ): unknown[] =>
-                legacyToOwidTableAndDimensions(
+                buildOwidTableFromIndicators(
                     variableConfig,
                     [
                         { variableId: 2, property: DimensionProperty.y },
@@ -534,7 +534,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         }
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             legacyGrapherConfig.selectedEntityColors
@@ -607,7 +607,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         const joinVariables = (
             ...variables: OwidVariableDataMetadataDimensions[]
         ): OwidTable =>
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 new Map(variables.map((v) => [v.metadata.id, v])),
                 variables.map((v) => ({
                     variableId: v.metadata.id,
@@ -812,7 +812,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         }
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             {}
@@ -874,7 +874,7 @@ describe(legacyToOwidTableAndDimensions, () => {
                     },
                 ],
             ])
-            return legacyToOwidTableAndDimensions(
+            return buildOwidTableFromIndicators(
                 config,
                 [{ variableId: 2, property: DimensionProperty.y }],
                 {}
@@ -971,7 +971,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         ])
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             config,
             [
                 { variableId: 2, property: DimensionProperty.y },
@@ -1021,7 +1021,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         const buildTable = (
             variables: OwidVariableDataMetadataDimensions[]
         ): OwidTable =>
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 new Map(variables.map((v) => [v.metadata.id, v])),
                 variables.map((v) => ({
                     variableId: v.metadata.id,
@@ -1164,7 +1164,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         }
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             legacyGrapherConfig.selectedEntityColors
@@ -1196,7 +1196,7 @@ describe(legacyToOwidTableAndDimensions, () => {
                     chartTypes: [GRAPHER_CHART_TYPES.ScatterPlot],
                 }
 
-                const table = legacyToOwidTableAndDimensions(
+                const table = buildOwidTableFromIndicators(
                     legacyVariableConfig,
                     scatterLegacyGrapherConfig.dimensions ?? [],
                     legacyGrapherConfig.selectedEntityColors
@@ -1355,7 +1355,7 @@ describe("variables with mixed days & years with missing overlap and multiple po
         ],
     }
 
-    const table = legacyToOwidTableAndDimensions(
+    const table = buildOwidTableFromIndicators(
         legacyVariableConfig,
         legacyGrapherConfig.dimensions ?? [],
         legacyGrapherConfig.selectedEntityColors
@@ -1375,7 +1375,7 @@ describe("variables with mixed days & years with missing overlap and multiple po
 
     describe("join behaviour without target times is sane", () => {
         it("creates a sane table join", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 legacyGrapherConfig.dimensions ?? [],
                 legacyGrapherConfig.selectedEntityColors
@@ -1498,7 +1498,7 @@ describe("creating a table from legacy", () => {
         ...getLegacyGrapherConfig(),
         selectedEntityColors: { "Cape Verde": "blue" },
     }
-    const table = legacyToOwidTableAndDimensions(
+    const table = buildOwidTableFromIndicators(
         getOwidVarSet(),
         config.dimensions ?? [],
         config.selectedEntityColors
@@ -1534,7 +1534,7 @@ describe("creating a table from legacy", () => {
         const varSet = getOwidVarSet()
         varSet.get(3512)!.metadata.display!.conversionFactor = 100
         expect(
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 varSet,
                 getLegacyGrapherConfig().dimensions ?? [],
                 config.selectedEntityColors
@@ -1558,7 +1558,7 @@ Papua New Guinea,1983,5.5,1983,`
     it("passes on the non-redistributable flag", () => {
         const varSet = getOwidVarSet()
         varSet.get(3512)!.metadata.nonRedistributable = true
-        const columnDef = legacyToOwidTableAndDimensions(
+        const columnDef = buildOwidTableFromIndicators(
             varSet,
             getLegacyGrapherConfig().dimensions ?? [],
             config.selectedEntityColors
@@ -1574,7 +1574,7 @@ describe("input validation", () => {
         entities: unknown[]
         years: unknown[]
     }): unknown =>
-        legacyToOwidTableAndDimensions(
+        buildOwidTableFromIndicators(
             new Map([
                 [
                     2,

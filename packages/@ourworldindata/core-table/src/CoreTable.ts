@@ -472,7 +472,7 @@ export class CoreTable<
 
     @imemo get timeColumn(): TimeColumn | MissingColumn {
         // "time" is the canonical time column slug.
-        // See LegacyToOwidTable where this column is injected for all Graphers.
+        // See buildOwidTableFromIndicators where this column is injected for all Graphers.
         const maybeTimeColumn = this.get(OwidTableSlugs.Time)
         if (maybeTimeColumn instanceof ColumnTypeMap.Time)
             return maybeTimeColumn

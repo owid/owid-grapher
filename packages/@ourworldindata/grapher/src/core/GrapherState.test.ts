@@ -46,7 +46,7 @@ import { MapConfig } from "../mapCharts/MapConfig"
 import { TimelineDragTarget } from "../timeline/TimelineController"
 import { SelectionArray } from "../selection/SelectionArray"
 import { latestGrapherConfigSchema } from "./GrapherConstants.js"
-import { legacyToOwidTableAndDimensions } from "./LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators.js"
 import { GrapherProgrammaticInterface } from "./Grapher.js"
 import { GrapherState } from "./GrapherState"
 
@@ -211,7 +211,7 @@ describe("a grapher built from a legacy config", () => {
         owidDataset = makeOwidDataset()
     ): GrapherState => {
         const grapher = new GrapherState(config)
-        grapher.inputTable = legacyToOwidTableAndDimensions(
+        grapher.inputTable = buildOwidTableFromIndicators(
             owidDataset,
             config.dimensions!,
             config.selectedEntityColors
@@ -2979,7 +2979,7 @@ describe("time and year url params", () => {
             maxTime: 5000,
             hasMapTab: true,
         })
-        state.inputTable = legacyToOwidTableAndDimensions(
+        state.inputTable = buildOwidTableFromIndicators(
             dataset,
             state.dimensionConfigs,
             {}
