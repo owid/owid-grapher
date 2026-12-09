@@ -91,6 +91,36 @@ it("combines projected data with its historical counterpart", () => {
     expect(chartState.mapColumnSlug).toEqual(combinedSlug)
 })
 
+it("combines the pair by default when the historical indicator is listed first", () => {
+    const grapherState = new GrapherState({
+        table: SynthesizeProjectedPopulationTable({
+            timeRange: [2000, 2001],
+            entityNames: ["France", "Germany"],
+        }),
+        dimensions: [
+            {
+                slug: SampleColumnSlugs.Population,
+                property: DimensionProperty.y,
+            },
+            {
+                slug: SampleColumnSlugs.ProjectedPopulation,
+                property: DimensionProperty.y,
+            },
+        ],
+        chartTypes: [],
+        hasMapTab: true,
+        tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
+    })
+
+    expect(
+        new MapChartState({ manager: grapherState }).mapColumnInfo
+    ).toMatchObject({
+        type: "historical+projected",
+        historicalSlug: SampleColumnSlugs.Population,
+        projectedSlug: SampleColumnSlugs.ProjectedPopulation,
+    })
+})
+
 describe("not applicable entities", () => {
     // Not-applicable entities are expected to have no data,
     // so they're not included in the table

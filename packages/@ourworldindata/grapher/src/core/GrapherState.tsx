@@ -2760,7 +2760,7 @@ export class GrapherState
         // value and don't try to stitch together a projected and historical
         // column
         if (this.mapDimension) return undefined
-        return this.projectionColumnInfoBySlug.get(this.mapColumnSlug)
+        return this.findProjectionColumnInfo(this.mapColumnSlug)
     }
 
     /**

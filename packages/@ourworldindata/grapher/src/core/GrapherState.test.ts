@@ -667,6 +667,19 @@ describe("projectionColumnInfoBySlug", () => {
             dimensions: OwidChartDimensionInterface[]
         ): GrapherState => new GrapherState({ table, dimensions })
 
+        it("joins the pair as historical then projected when the historical indicator comes first", () => {
+            const grapherState = createGrapherState(
+                createYDimensionsForSlugs([
+                    "population",
+                    "population_projection",
+                ])
+            )
+            expect(grapherState.mapColumnSlugs).toEqual([
+                "population",
+                "population_projection",
+            ])
+        })
+
         it("joins the pair as historical then projected when the projection comes first", () => {
             const grapherState = createGrapherState(
                 createYDimensionsForSlugs([
