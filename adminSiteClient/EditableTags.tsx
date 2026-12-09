@@ -5,7 +5,6 @@ import {
     TaggableType,
     DbChartTagJoin,
     TagGraphRole,
-    UNLISTED_TAG_NAME,
 } from "@ourworldindata/utils"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faEdit, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons"
@@ -33,7 +32,6 @@ interface EditableTagsProps {
     tagGraphRolesById?: ReadonlyMap<number, TagGraphRole>
     onSave: SaveTags
     disabled?: boolean
-    hasKeyChartSupport?: boolean
     hasSuggestionsSupport?: boolean
     taggable?: TaggableItem
     /** Show the suggest and edit actions as icons, named on hover */
@@ -64,22 +62,6 @@ export function EditableTags(props: EditableTagsProps): React.ReactElement {
             // The Admin client displays request errors globally. Recovering from
             // them requires refreshing the page.
         }
-    }
-
-    function handleToggleKey(index: number): void {
-        const nextTags = tags.map((tag, tagIndex) => {
-            if (tagIndex !== index) return tag
-
-            const currentKeyChartLevel = tag.keyChartLevel || KeyChartLevel.None
-            return {
-                ...tag,
-                keyChartLevel:
-                    currentKeyChartLevel === KeyChartLevel.None
-                        ? KeyChartLevel.Top
-                        : currentKeyChartLevel - 1,
-            }
-        })
-        void saveTags(nextTags)
     }
 
     function handleSuggest(): void {
@@ -123,12 +105,7 @@ export function EditableTags(props: EditableTagsProps): React.ReactElement {
         )
     }
 
-    const {
-        disabled,
-        hasKeyChartSupport,
-        hasSuggestionsSupport,
-        iconOnlyActions,
-    } = props
+    const { disabled, hasSuggestionsSupport, iconOnlyActions } = props
     const actionClassName = cx("btn btn-link EditableTags__action", {
         "EditableTags__action--icon-only": iconOnlyActions,
     })
@@ -139,14 +116,6 @@ export function EditableTags(props: EditableTagsProps): React.ReactElement {
             <div>
                 {tags.map((tag, index) => (
                     <TagBadge
-                        onToggleKey={
-                            !isSaving &&
-                            hasKeyChartSupport &&
-                            !isUncategorizedTag(tag) &&
-                            tag.name !== UNLISTED_TAG_NAME
-                                ? () => handleToggleKey(index)
-                                : undefined
-                        }
                         onApprove={
                             !isSaving &&
                             hasSuggestionsSupport &&

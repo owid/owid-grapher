@@ -1089,14 +1089,12 @@ main:not(.ChartEditorPage):not(.GdocsEditPage):not(.MultiDimDetailPage) {
     color: #333;
 }
 
-.TagBadge__sorting,
 .TagBadge__name,
 .TagBadge__approve {
     display: inline-block;
     padding: 6px;
 }
 
-.TagBadge__sorting,
 .TagBadge__approve {
     border-top-right-radius: 5px;
     border-bottom-right-radius: 5px;
