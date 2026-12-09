@@ -281,6 +281,85 @@
       ]
     },
     {
+      "id": "democracy-development",
+      "entryFile": "bespoke/projects/democracy-development/src/index.tsx",
+      "sidecarFile": "bespoke/projects/democracy-development/docs.md",
+      "prose": {
+        "intro": "How four measures of development (incomes, child survival, poverty and education) relate to how democratic countries are, as four scatter panels against a democracy index, one year at a time.",
+        "notes": "The year in the default title follows the time slider. Set `title` to fix the title instead.\n\n```archie\n{.bespoke-component}\n  bundle: democracy-development\n  variant: scatter\n  size: widest\n{}\n```\n\n```archie\n{.bespoke-component}\n  bundle: democracy-development\n  variant: scatter\n  size: widest\n  {.config}\n    index: fh\n    year: 2010\n    countries: India, Brazil, Indonesia\n    sizeByPopulation: true\n  {}\n{}\n```"
+      },
+      "examples": [
+        {
+          "archie": "{.bespoke-component}\n  bundle: democracy-development\n  variant: scatter\n  size: widest\n{}",
+          "flavour": "archie",
+          "section": "notes",
+          "position": 0
+        },
+        {
+          "archie": "{.bespoke-component}\n  bundle: democracy-development\n  variant: scatter\n  size: widest\n  {.config}\n    index: fh\n    year: 2010\n    countries: India, Brazil, Indonesia\n    sizeByPopulation: true\n  {}\n{}",
+          "flavour": "archie",
+          "section": "notes",
+          "position": 1
+        }
+      ],
+      "variants": [
+        {
+          "name": "scatter",
+          "description": "Four scatter panels of development (incomes, child survival, poverty, education) against a democracy index, one year at a time",
+          "defaultSize": "widest",
+          "archie": "{.bespoke-component}\nbundle: democracy-development\nvariant: scatter\nsize: widest\n{}\n"
+        }
+      ],
+      "config": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "Chart title. Defaults to a question that names the year shown, which changes with it"
+        },
+        {
+          "name": "subtitle",
+          "type": "string",
+          "description": "Chart subtitle. Defaults to one describing the democracy index shown, which changes with it"
+        },
+        {
+          "name": "index",
+          "type": "enum",
+          "values": [
+            "libdem",
+            "electdem",
+            "fh"
+          ],
+          "description": "Democracy index shown first: V-Dem's Liberal Democracy Index (libdem), V-Dem's Electoral Democracy Index (electdem) or Freedom House's total score (fh)",
+          "default": "libdem"
+        },
+        {
+          "name": "year",
+          "type": "integer",
+          "description": "Year shown first. Defaults to the latest year with GDP data for at least 100 countries; a year the index doesn't cover moves to the nearest one it does"
+        },
+        {
+          "name": "countries",
+          "type": "string",
+          "description": "Comma-separated names of the countries labeled in every panel, as in the data"
+        },
+        {
+          "name": "sizeByPopulation",
+          "type": "boolean",
+          "description": "Size the bubbles by population"
+        },
+        {
+          "name": "showSmallCountries",
+          "type": "boolean",
+          "description": "Show countries with fewer than 500,000 people"
+        },
+        {
+          "name": "hideControls",
+          "type": "boolean",
+          "description": "Hide the controls box: the index dropdown, country picker, settings and time slider"
+        }
+      ]
+    },
+    {
       "id": "demography",
       "entryFile": "bespoke/projects/demography/src/index.tsx",
       "prose": {

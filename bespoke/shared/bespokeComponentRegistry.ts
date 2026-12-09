@@ -19,6 +19,11 @@ export const BESPOKE_COMPONENT_REGISTRY: Record<
         dataUrl: "forests/latest/deforestation_trade",
         metadataFilename: "deforestation-trade.metadata.json",
     },
+    "democracy-development": {
+        scriptUrl: "/democracy-development/index.js",
+        dataUrl: "democracy/latest/democracy_development",
+        metadataFilename: "democracy-development.metadata.json",
+    },
     demography: {
         scriptUrl: "/demography/index.js",
         dataUrl: "un_wpp/latest/demography",
