@@ -32,6 +32,7 @@ import {
     makeDownloadCodeExamples,
     multiDimDimensionsToViewQueryStr,
     MultiDimViewNotFoundError,
+    resolveMultiDimChoices,
     searchParamsToMultiDimView,
     escapeJSONStringForInlineScript,
 } from "@ourworldindata/utils"
@@ -402,15 +403,14 @@ export function resolveMultiDimViewQueryStr(
 
 /**
  * Resolve the view a multi-dim page request selects, given the views that
- * actually exist (the companion file's keys). Mirrors
- * `filterToAvailableChoices(..., { mode: "fill-unspecified" })` left-to-right
- * (using `defaultDimensions`'s key order): dimensions specified in the URL must
- * match, omitted dimensions prefer the default view's choice when available and
- * otherwise fall back to the first matching view in the companion's sorted key
- * order, and a dimension missing from every remaining view doesn't apply so any
- * URL value for it is ignored (e.g. a stale `per_capita=total` on a metric
- * without a per capita variant). Returns undefined when no existing view
- * matches.
+ * actually exist (the companion file's keys). Uses `resolveMultiDimChoices`
+ * left-to-right in `fill-unspecified` mode (using `defaultDimensions`'s key
+ * order): dimensions specified in the URL must match, omitted dimensions
+ * prefer the default view's choice when available and otherwise fall back to
+ * the first matching view, and a dimension missing from every remaining view
+ * doesn't apply so any URL value for it is ignored (e.g. a stale
+ * `per_capita=total` on a metric without a per capita variant). Returns
+ * undefined when no existing view matches.
  */
 export function resolveMultiDimViewFromCompanion(
     companion: MultiDimPageCompanion,
@@ -425,36 +425,31 @@ export function resolveMultiDimViewFromCompanion(
     const naiveView = companion.views?.[naiveQueryStr]
     if (naiveView) return { viewQueryStr: naiveQueryStr, view: naiveView }
 
-    let matching = Object.entries(companion.views ?? {}).map(
-        ([viewQueryStr, view]) => ({
-            viewQueryStr,
-            view,
-            dims: new URLSearchParams(viewQueryStr),
-        })
-    )
-    // Match specified URL params left-to-right, ignoring any dimension that
-    // doesn't apply to the remaining views (e.g. a stale `per_capita=total` on
-    // a metric without a per capita variant).
-    for (const dim of Object.keys(defaultDimensions)) {
-        if (matching.length === 0) return undefined
-        if (matching.every(({ dims }) => !dims.has(dim))) continue
-        const param = searchParams.get(dim)
-        if (param) {
-            matching = matching.filter(({ dims }) => dims.get(dim) === param)
+    const dimensionSlugs = Object.keys(defaultDimensions)
+    const selectedChoices: MultiDimDimensionChoices = {}
+    for (const dim of dimensionSlugs) {
+        const value = searchParams.get(dim)
+        if (value) selectedChoices[dim] = value
+    }
+    const views = Object.entries(companion.views ?? {}).map(
+        ([viewQueryStr, view]) => {
+            const params = new URLSearchParams(viewQueryStr)
+            const dimensions: MultiDimDimensionChoices = {}
+            for (const dim of dimensionSlugs) {
+                dimensions[dim] = params.get(dim)
+            }
+            return { viewQueryStr, view, dimensions }
         }
-    }
-    if (matching.length === 0) return undefined
-
-    // Among views matching the specified params, prefer default choices for
-    // omitted dimensions.
-    for (const [dim, defaultChoice] of Object.entries(defaultDimensions)) {
-        if (searchParams.get(dim) || !defaultChoice) continue
-        const withDefault = matching.filter(
-            ({ dims }) => dims.get(dim) === defaultChoice
-        )
-        if (withDefault.length > 0) matching = withDefault
-    }
-    const match = matching[0]
+    )
+    const { matchingViews } = resolveMultiDimChoices({
+        dimensionSlugs,
+        views,
+        selectedChoices,
+        mode: "fill-unspecified",
+        preferredChoices: defaultDimensions,
+    })
+    const match = matchingViews[0]
+    if (!match) return undefined
     return { viewQueryStr: match.viewQueryStr, view: match.view }
 }
 

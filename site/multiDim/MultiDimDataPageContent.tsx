@@ -216,7 +216,7 @@ export function DataPageContent({
     const fallbackQueryString = initialViewParams
         ? `?${new URLSearchParams(initialViewParams).toString()}`
         : ""
-    const resolveChoices = useResolveMultiDimChoices(config, displayedSettings)
+    const resolveChoices = useResolveMultiDimChoices(config)
 
     const updateGrapher = useCallback(
         (
@@ -326,11 +326,11 @@ export function DataPageContent({
     )
 
     const handleSettingsChange = useCallback(
-        (settings: MultiDimDimensionChoices) => {
+        (requested: MultiDimDimensionChoices) => {
             const grapher = grapherStateRef.current
             if (!grapher) return
 
-            const selectedChoices = resolveChoices(settings)
+            const selectedChoices = resolveChoices(requested, settings)
             const newSearchParams = withDimensionChoices(
                 grapher.changedParams,
                 selectedChoices
@@ -355,7 +355,7 @@ export function DataPageContent({
             )
             updateGrapher(grapher, selectedChoices, newGrapherParams)
         },
-        [resolveChoices, setSearchParams, updateGrapher]
+        [resolveChoices, settings, setSearchParams, updateGrapher]
     )
 
     useMultiDimAnalytics(settings ? slug : null, config, displayedSettings)

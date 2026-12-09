@@ -4,6 +4,7 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useReducer,
     useRef,
     useState,
 } from "react"
@@ -25,7 +26,7 @@ import {
     MultiDimDimensionChoices,
 } from "@ourworldindata/utils"
 import {
-    useResolveMultiDimChoices,
+    resolveMultiDimTransition,
     withDimensionChoices,
 } from "./multiDimSettings.js"
 import { ArchiveContext } from "@ourworldindata/types"
@@ -121,26 +122,43 @@ export default function MultiDim({
     const hasControls = searchParams.get("hideControls") !== "true"
     const hasHeader = Boolean(explorerTitle) || hasControls
 
-    const [settings, setSettings] = useState(() => {
-        const choices = extractMultiDimChoicesFromSearchParams(
-            searchParams,
-            config
-        )
-        return config.filterToAvailableChoices(choices).selectedChoices
-    })
+    const [{ settings }, dispatchSettingsChange] = useReducer(
+        (
+            state: {
+                settings: MultiDimDimensionChoices
+                previousChoices: MultiDimDimensionChoices
+            },
+            requested: MultiDimDimensionChoices
+        ) => {
+            const next = resolveMultiDimTransition({
+                config,
+                previousChoices: state.previousChoices,
+                currentChoices: state.settings,
+                requested,
+            })
+            return {
+                settings: next.selectedChoices,
+                previousChoices: next.previousChoices,
+            }
+        },
+        undefined,
+        () => {
+            const choices = extractMultiDimChoicesFromSearchParams(
+                searchParams,
+                config
+            )
+            return {
+                settings:
+                    config.filterToAvailableChoices(choices).selectedChoices,
+                previousChoices: {},
+            }
+        }
+    )
     const [viewParams, setViewParams] = useState<ViewParams>({ source: "url" })
 
-    const resolveChoices = useResolveMultiDimChoices(config, settings)
-    const handleBaseSettingsChange = useCallback(
-        (settings: MultiDimDimensionChoices) => {
-            setSettings(resolveChoices(settings))
-        },
-        [resolveChoices]
-    )
-
     const handleSettingsChange = useCallback(
-        (settings: MultiDimDimensionChoices) => {
-            handleBaseSettingsChange(settings)
+        (requested: MultiDimDimensionChoices) => {
+            dispatchSettingsChange(requested)
             const grapherState = grapherStateRef.current
             // Until a view has loaded there are no reader changes to carry
             // over, and the URL still has to be applied
@@ -153,18 +171,18 @@ export default function MultiDim({
                     : prev
             )
         },
-        [handleBaseSettingsChange, grapherStateRef]
+        [grapherStateRef]
     )
 
     const handleGuidedChartSettingsChange = useCallback(
         (
-            settings: MultiDimDimensionChoices,
+            requested: MultiDimDimensionChoices,
             queryParams: GrapherQueryParams
         ) => {
-            handleBaseSettingsChange(settings)
+            dispatchSettingsChange(requested)
             setViewParams({ source: "guidedChart", params: queryParams })
         },
-        [handleBaseSettingsChange]
+        []
     )
 
     useMultiDimAnalytics(slug, config, settings, grapherContainerRef)
