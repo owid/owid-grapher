@@ -593,6 +593,67 @@ describe("projectionColumnInfoBySlug", () => {
         expect(grapherState.projectionColumnInfoBySlug.size).toBe(0)
     })
 
+    describe("findProjectionColumnInfo", () => {
+        const table = createOwidTableForColumns([
+            { slug: "population", display: { name: "Population" } },
+            {
+                slug: "population_projection",
+                display: { name: "Population", isProjection: true },
+            },
+            { slug: "gdp", display: { name: "GDP" } },
+        ])
+        const grapherState = new GrapherState({
+            table,
+            dimensions: createYDimensionsForSlugs([
+                "population",
+                "population_projection",
+                "gdp",
+            ]),
+        })
+
+        it("finds the same pair from either half", () => {
+            const fromHistorical =
+                grapherState.findProjectionColumnInfo("population")
+            expect(fromHistorical).toMatchObject({
+                historicalSlug: "population",
+                projectedSlug: "population_projection",
+            })
+            expect(
+                grapherState.findProjectionColumnInfo("population_projection")
+            ).toEqual(fromHistorical)
+        })
+
+        it("finds nothing for a slug in no pair", () => {
+            expect(grapherState.findProjectionColumnInfo("gdp")).toBeUndefined()
+        })
+
+        it("finds the first pair for a historical slug shared by several projections", () => {
+            const grapherState = new GrapherState({
+                table: createOwidTableForColumns([
+                    { slug: "population", display: { name: "Population" } },
+                    {
+                        slug: "population_projection_low",
+                        display: { isProjection: true },
+                    },
+                    {
+                        slug: "population_projection_high",
+                        display: { isProjection: true },
+                    },
+                ]),
+                dimensions: createYDimensionsForSlugs([
+                    "population",
+                    "population_projection_low",
+                    "population_projection_high",
+                ]),
+            })
+
+            expect(
+                grapherState.findProjectionColumnInfo("population")
+                    ?.projectedSlug
+            ).toBe("population_projection_low")
+        })
+    })
+
     describe("mapColumnSlugs", () => {
         const table = createOwidTableForColumns([
             { slug: "population", display: { name: "Population" } },

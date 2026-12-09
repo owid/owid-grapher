@@ -2459,6 +2459,17 @@ export class GrapherState
         return projectionColumnInfoBySlug
     }
 
+    findProjectionColumnInfo(
+        slug: ColumnSlug
+    ): ProjectionColumnInfo | undefined {
+        return this.projectionColumnInfoBySlug
+            .values()
+            .find(
+                (info) =>
+                    info.projectedSlug === slug || info.historicalSlug === slug
+            )
+    }
+
     @computed get validChartTypes(): GrapherChartType[] {
         const chartTypeSet = new Set(this.chartTypes)
 
