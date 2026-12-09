@@ -74,10 +74,11 @@ export function FetchingGrapher(
                     const migratedConfig =
                         migrateGrapherConfigToLatestVersion(fetchedConfig)
 
-                    const mergedConfig = {
+                    const mergedConfig: GrapherProgrammaticInterface = {
                         ...migratedConfig,
                         ...props.config,
                     }
+                    if (!mergedConfig.slug) mergedConfig.isPublished = false
                     setDownloadedConfig(mergedConfig)
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
