@@ -154,7 +154,6 @@ export function SlideGrapher(props: SlideGrapherProps): React.ReactElement {
                     archiveContext={undefined}
                     queryStr={initialQueryString}
                     externalBounds={bounds}
-                    chartPageBaseUrl={BAKED_GRAPHER_URL}
                 />
             </GuidedChartContext.Provider>
         </div>

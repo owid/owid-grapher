@@ -32,7 +32,7 @@ export function FetchingGrapher(
     >(undefined)
 
     const grapherStateRef = useMaybeGlobalGrapherStateRef({
-        ...withChartPageUrl(props.config ?? {}, props.chartPageBaseUrl),
+        ...addChartPageUrl(props.config ?? {}, props.chartPageBaseUrl),
         additionalDataLoaderFn: (catalogKey) =>
             loadCatalogData(catalogKey, {
                 baseUrl: props.catalogUrl,
@@ -75,7 +75,7 @@ export function FetchingGrapher(
                     const migratedConfig =
                         migrateGrapherConfigToLatestVersion(fetchedConfig)
 
-                    const mergedConfig = withChartPageUrl(
+                    const mergedConfig = addChartPageUrl(
                         { ...migratedConfig, ...props.config },
                         props.chartPageBaseUrl
                     )
@@ -171,10 +171,10 @@ export function FetchingGrapher(
     /* oxlint-enable react/refs */
 }
 
-function withChartPageUrl(
+function addChartPageUrl(
     config: GrapherProgrammaticInterface,
     chartPageBaseUrl: string | undefined
 ): GrapherProgrammaticInterface {
-    if (!chartPageBaseUrl || !config.slug) return config
+    if (config.chartPageUrl || !chartPageBaseUrl || !config.slug) return config
     return { ...config, chartPageUrl: `${chartPageBaseUrl}/${config.slug}` }
 }
