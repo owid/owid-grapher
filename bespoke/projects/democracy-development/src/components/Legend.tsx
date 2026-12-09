@@ -25,7 +25,11 @@ export function Legend({
     maxPop,
 }: ContinentLegendProps): React.ReactElement {
     return (
-        <div className="democracy-development-legend" aria-label="Continents">
+        <div
+            className="democracy-development-legend"
+            role="group"
+            aria-label="Continents"
+        >
             {continents.map((c) => (
                 <button
                     key={c}
@@ -34,8 +38,13 @@ export function Legend({
                         "is-muted": muted.has(c),
                     })}
                     title={`Click to show or hide ${c}`}
+                    // Announced as shown (pressed) or hidden
+                    aria-pressed={!muted.has(c)}
                     onMouseEnter={() => onHover(c)}
                     onMouseLeave={() => onHover(null)}
+                    // Keyboard focus highlights the continent as hovering does
+                    onFocus={() => onHover(c)}
+                    onBlur={() => onHover(null)}
                     onClick={() => onToggle(c)}
                 >
                     <span

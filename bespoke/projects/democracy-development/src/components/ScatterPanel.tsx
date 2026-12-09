@@ -9,6 +9,7 @@ import {
 
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 import { DodText } from "./DodText.js"
+import { stripDods } from "../core/dods.js"
 
 import type { Feed } from "../core/feed.js"
 import { FacetLayout, panelHeight } from "../core/layout.js"
@@ -450,7 +451,8 @@ export function ScatterPanel({
                     viewBox={`0 0 ${w} ${h}`}
                     style={{ fontSize: tickFontSize }}
                     role="img"
-                    aria-label={`${y.title} against ${x.label}`}
+                    // What the plot shows, for screen readers: the dots themselves aren't announced
+                    aria-label={`${y.title} against ${stripDods(x.label)} in ${year}: ${points.length} countries. ${wedgeLabels(x, y).full}.`}
                 >
                     <g className="democracy-development-panel__grid">
                         {ticks.map((t) => {

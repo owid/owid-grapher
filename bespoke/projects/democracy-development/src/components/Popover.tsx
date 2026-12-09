@@ -1,7 +1,8 @@
 import { useEffect } from "react"
 
 /**
- * Close an inline popover on a pointer press outside `container`, or on Escape.
+ * Close an inline popover on a pointer press outside `container`, or on Escape (which also puts focus
+ * back on the toggle).
  *
  * `event.target` is retargeted to the Shadow DOM host by the time the event reaches the document,
  * so the event path is used to detect presses inside the container rather than DOM containment.
@@ -18,7 +19,10 @@ export function useDismiss(
             if (el && !event.composedPath().includes(el)) onClose()
         }
         const onKeyDown = (event: KeyboardEvent): void => {
-            if (event.key === "Escape") onClose()
+            if (event.key !== "Escape") return
+            onClose()
+            // Back to the toggle, the anchor's first button, so keyboard users keep their place
+            container.current?.querySelector("button")?.focus()
         }
         document.addEventListener("pointerdown", onPointerDown)
         document.addEventListener("keydown", onKeyDown)
