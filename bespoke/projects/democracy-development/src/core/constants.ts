@@ -57,16 +57,16 @@ export interface XVar {
     key: IndexKey
     /** The dropdown's label */
     label: string
-    /** The dropdown's second line */
-    optionDesc: string
     axisLabel: string
     domain: [number, number]
     ticks: number[]
     fmtTick: (v: number) => string
     fmt: (v: number) => string
     tooltipName: string
-    /** The main subtitle; `name` is set in bold */
+    /** The main subtitle; `name` is set in bold. The second sentence is the standalone chart's own. */
     subtitle: { pre: string; name: string; post: string }
+    /** How the empty corners describe the countries at the right of the axis */
+    wedgeSubject: string
     /** Legs of the empty-corner triangle, as fractions of the plot, one per panel */
     wedgeLeg: Record<OutcomeKey, number>
 }
@@ -83,9 +83,7 @@ export const X_VARS: Record<IndexKey, XVar> = {
     libdem: {
         key: "libdem",
         label: "V-Dem's Liberal Democracy Index",
-        optionDesc:
-            "V-Dem · 0 to 1 · elections, constraints on power, civil rights",
-        axisLabel: "Liberal Democracy Index (V-Dem) →",
+        axisLabel: "Liberal Democracy Index (V-Dem)",
         domain: [0, 1],
         ticks: [0, 0.2, 0.4, 0.6, 0.8, 1],
         fmtTick: fmtOneDecimal,
@@ -94,8 +92,9 @@ export const X_VARS: Record<IndexKey, XVar> = {
         subtitle: {
             pre: "Each dot is a country, placed by its score on ",
             name: "V-Dem's Liberal Democracy Index",
-            post: ", from 0 (least democratic) to 1 (most democratic). The index covers free and fair elections, constraints on power, and civil rights.",
+            post: ", from 0 (least democratic) to 1 (most democratic). Expert estimates of the extent of voting rights, the freedom and fairness of elections, freedoms of association and expression, civil liberties, and executive constraints.",
         },
+        wedgeSubject: "highly democratic countries",
         wedgeLeg: {
             gdp: 0.55,
             child_mortality: 0.55,
@@ -106,9 +105,7 @@ export const X_VARS: Record<IndexKey, XVar> = {
     electdem: {
         key: "electdem",
         label: "V-Dem's Electoral Democracy Index",
-        optionDesc:
-            "V-Dem · 0 to 1 · free and fair elections under wide suffrage",
-        axisLabel: "Electoral Democracy Index (V-Dem) →",
+        axisLabel: "Electoral Democracy Index (V-Dem)",
         domain: [0, 1],
         ticks: [0, 0.2, 0.4, 0.6, 0.8, 1],
         fmtTick: fmtOneDecimal,
@@ -117,8 +114,9 @@ export const X_VARS: Record<IndexKey, XVar> = {
         subtitle: {
             pre: "Each dot is a country, placed by its score on ",
             name: "V-Dem's Electoral Democracy Index",
-            post: ", from 0 (least democratic) to 1 (most democratic). The index covers the extent to which leaders are chosen in free and fair elections under wide suffrage, with freedom of association and expression.",
+            post: ", from 0 (least democratic) to 1 (most democratic). Expert estimates of the extent to which political leaders are elected under comprehensive voting rights in free and fair elections, and freedoms of association and expression are guaranteed.",
         },
+        wedgeSubject: "highly democratic countries",
         wedgeLeg: {
             gdp: 0.44,
             child_mortality: 0.44,
@@ -128,20 +126,19 @@ export const X_VARS: Record<IndexKey, XVar> = {
     },
     fh: {
         key: "fh",
-        label: "Freedom House total score",
-        optionDesc:
-            "Freedom House · 0 to 100 · political rights and civil liberties, since 2002",
-        axisLabel: "Freedom House total democracy score →",
+        label: "Freedom House's Freedom Score",
+        axisLabel: "Freedom Score (Freedom House)",
         domain: [0, 100],
         ticks: [0, 25, 50, 75, 100],
         fmtTick: (v) => String(v),
         fmt: (v) => String(v),
-        tooltipName: "Freedom House total score",
+        tooltipName: "Freedom Score",
         subtitle: {
-            pre: "Each dot is a country, placed by its ",
-            name: "Freedom House total democracy score",
-            post: ", from 0 (least free) to 100 (most free). The score, from the Freedom in the World report, adds up points on 25 indicators of political rights (up to 40) and civil liberties (up to 60).",
+            pre: "Each dot is a country, placed by its score on ",
+            name: "Freedom House's Freedom Score",
+            post: ", from 0 (least free) to 100 (most free). The score captures the extent of free and fair elections, political pluralism and participation, a functioning government, freedom of expression and association, the rule of law, and personal autonomy.",
         },
+        wedgeSubject: "highly free countries",
         wedgeLeg: {
             gdp: 0.38,
             child_mortality: 0.38,
@@ -171,9 +168,10 @@ export interface YVar {
     fmt: (v: number) => string
     tooltipName: string
     tooltipUnit: string
-    /** The sentence the empty corner makes, and the predicate alone for a corner too small for it */
-    wedgeLabel: string
-    wedgeLabelShort: string
+    /** What the empty corner says no country at the right of the axis has, after "countries" */
+    wedgePredicate: string
+    /** Cite the source by its short name, as the standalone chart does */
+    citeShortName?: boolean
 }
 
 function fmtNum(v: number): string {
@@ -188,53 +186,49 @@ export const Y_VARS: Record<OutcomeKey, YVar> = {
     gdp: {
         key: "gdp",
         title: "Incomes: GDP per capita",
-        unit: "Average income per person, in int-$ at 2021 prices, adjusted for differences in living costs. Log scale.",
+        unit: "GDP per capita is a country's gross domestic product divided by its population. This data is adjusted for inflation and differences in living costs between countries.",
         scale: "log",
         fmtTick: fmtDollars,
         fmt: fmtDollars,
         tooltipName: "GDP per capita",
         tooltipUnit: "international-$ in 2021 prices",
-        wedgeLabel: "There are no poor highly democratic countries",
-        wedgeLabelShort: "Not poor",
+        wedgePredicate: "that have low incomes",
     },
     child_mortality: {
         key: "child_mortality",
         title: "Health: Children surviving to age 5",
-        unit: "Share of newborns who live to their fifth birthday: 100% minus the child mortality rate.",
+        unit: "Estimated share of newborns who survive to age 5: 100% minus the share who die before age 5.",
         scale: "linear",
         transform: (v) => 100 - v,
         fmtTick: (v) => fmtNum(v) + "%",
         fmt: (v) => v.toFixed(1) + "%",
         tooltipName: "Children surviving to age 5",
         tooltipUnit: "share of newborns",
-        wedgeLabel:
-            "Highly democratic countries don't have high child mortality",
-        wedgeLabelShort: "Low child mortality",
+        wedgePredicate: "with high child mortality",
+        citeShortName: true,
     },
     poverty10: {
         key: "poverty10",
         title: "Poverty: People above the poverty line",
-        unit: "Share living on more than $10 a day, at 2021 prices adjusted for differences in living costs: 100% minus the poverty rate.",
+        unit: "Share of people living on more than $10 a day: 100% minus the share living on less. This data is adjusted for inflation and differences in living costs between countries.",
         scale: "linear",
         transform: (v) => 100 - v,
         fmtTick: (v) => fmtNum(v) + "%",
         fmt: (v) => v.toFixed(1) + "%",
         tooltipName: "People living on more than $10 a day",
         tooltipUnit: "share of population",
-        wedgeLabel: "Highly democratic countries don't have widespread poverty",
-        wedgeLabelShort: "No widespread poverty",
+        wedgePredicate: "that have high poverty rates",
     },
     eys: {
         key: "eys",
         title: "Education: Expected years of schooling",
-        unit: "Years of schooling a child starting school today can expect to receive, if current enrollment rates persist.",
+        unit: "For each year, this shows how many years a child starting school then can expect to spend in education across all levels, from pre-primary through tertiary if current enrollment patterns stay the same. It includes repeated grades.",
         scale: "linear",
         fmtTick: fmtNum,
         fmt: (v) => v.toFixed(1) + " years",
         tooltipName: "Expected years of schooling",
         tooltipUnit: "years",
-        wedgeLabel: "High democracy goes together with more education",
-        wedgeLabelShort: "More education",
+        wedgePredicate: "that provide little education",
     },
 }
 
@@ -245,9 +239,17 @@ export const WEDGE_STROKE_OPACITY = 0.28
 
 /** The default title: a question about the year shown */
 export function chartTitle(year: number): string {
-    return `Were more democratic countries richer, healthier, and better educated in ${year}?`
+    return `How incomes, health, poverty, and education compare between more and less democratic countries in ${year}`
 }
 
 export const TOLERANCE_NOTE =
-    "Democracy scores are for the year shown. Where a development measure has no value for that year, the closest year within a few years is shown."
+    "Where an outcome measure has no value for the year selected, the closest year within a few years is shown."
 export const SMALL_COUNTRIES_NOTE = `Countries with fewer than ${SMALL_COUNTRY_POP.toLocaleString("en-US")} people are not shown.`
+
+/** The empty corner's sentence, and the same without "There are" for a corner too small for it */
+export function wedgeLabels(x: XVar, y: YVar): { full: string; short: string } {
+    return {
+        full: `There are no ${x.wedgeSubject} ${y.wedgePredicate}`,
+        short: `No ${x.wedgeSubject} ${y.wedgePredicate}`,
+    }
+}

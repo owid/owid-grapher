@@ -25,6 +25,7 @@ import { useUrlState } from "../../../../hooks/useUrlState.js"
 
 import type { DemocracyDevelopmentConfig } from "../index.js"
 import { Feed, queryClient, useFeed } from "../core/feed.js"
+import { sourceLine } from "../core/sources.js"
 import { maxPopulation, selectedIds } from "../core/points.js"
 import { EntityId, INDEX_KEYS, IndexKey, OUTCOME_KEYS } from "../core/types.js"
 import {
@@ -320,6 +321,7 @@ function CaptionedScatterVariant({
                                     hovered={hovered?.eid ?? null}
                                     hoverContinent={hoverContinent}
                                     sizeByPopulation={sizeByPopulation}
+                                    dynamicTriangle={!!config.dynamicTriangles}
                                     maxPop={maxPop}
                                     onHover={onHover}
                                     onToggle={toggleEntity}
@@ -329,7 +331,10 @@ function CaptionedScatterVariant({
                         <div className="democracy-development-x-axis-label">
                             {x.axisLabel}
                         </div>
-                        <ChartFooter note={note} />
+                        <ChartFooter
+                            note={note}
+                            source={sourceLine(feed, xKey, sizeByPopulation)}
+                        />
                         {hovered && (
                             <Tooltip
                                 feed={feed}

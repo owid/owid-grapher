@@ -69,6 +69,11 @@ export const CONFIG_SPEC = {
         type: "boolean",
         description: "Show countries with fewer than 500,000 people",
     },
+    dynamicTriangles: {
+        type: "boolean",
+        description:
+            "Experimental: size each panel's empty-corner triangle to the year's data, rather than a fixed size per index",
+    },
     hideControls: {
         type: "boolean",
         description:

@@ -10,7 +10,6 @@
  */
 
 export const WEDGE_LABEL_SIZES = [10, 9, 8]
-export const WEDGE_LABEL_SIZES_SMALL = [7, 6.5]
 export const WEDGE_LABEL_PAD = 5
 export const WEDGE_LABEL_WEIGHT = 400
 /** Clear of the hypotenuse */
@@ -87,4 +86,23 @@ export function wrapIntoWedge(
         }
     }
     return null
+}
+
+/** Greedy wrap into lines of at most `maxWidth`, for a label set outside its wedge */
+export function wrapToWidth(
+    text: string,
+    maxWidth: number,
+    px: number = WEDGE_LABEL_SIZES[0]
+): WrappedLabel {
+    const lines: string[] = []
+    let cur = ""
+    for (const word of text.split(" ")) {
+        const cand = cur ? cur + " " + word : word
+        if (cur && textWidth(cand, px) > maxWidth) {
+            lines.push(cur)
+            cur = word
+        } else cur = cand
+    }
+    if (cur) lines.push(cur)
+    return { lines, px, lh: Math.round(px * 1.15 * 10) / 10 }
 }

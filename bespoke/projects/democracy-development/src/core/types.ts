@@ -22,6 +22,7 @@ export interface FeedOrigin {
     producer?: string
     title?: string
     attribution?: string
+    attributionShort?: string
     datePublished?: string
     dateAccessed?: string
     urlMain?: string

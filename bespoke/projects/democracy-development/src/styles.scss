@@ -72,7 +72,6 @@
     white-space: nowrap;
     cursor: pointer;
 
-    &.active,
     svg {
         height: 12px;
         width: 12px;
@@ -83,6 +82,7 @@
     background: $gray-10;
 }
 
+.democracy-development-menu-toggle.active,
 .democracy-development-menu-toggle:active {
     color: $active-text;
     background: $blue-20;
@@ -291,15 +291,6 @@
     background: rgba(219, 229, 240, 0.4);
 }
 
-.democracy-development-selectable-entity__swatch {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    margin-right: 6px;
-    vertical-align: 1px;
-}
-
 .democracy-development-selectable-entity__value {
     color: $gray-70;
     white-space: nowrap;
@@ -494,8 +485,9 @@
     // SCATTER_LABEL_DEFAULT_FONT_SIZE, with a halo
 }
 
+// Grapher's facet titles are bold and up to 15px; these sit a step above, as the panels are large
 .democracy-development-panel__title {
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 700;
     color: $dark-text;
     line-height: 1.25;
@@ -503,7 +495,7 @@
 }
 
 .democracy-development-panel__unit {
-    font-size: 12px;
+    font-size: 13px;
     color: $light-text;
     line-height: 1.25;
     margin: 0 0 4px;
@@ -530,6 +522,13 @@
 .democracy-development-panel__wedge-label {
     letter-spacing: 0;
     pointer-events: none;
+}
+
+.democracy-development-panel__wedge-label--outside {
+    paint-order: stroke;
+    stroke: white;
+    stroke-width: 3px;
+    stroke-linejoin: round;
 }
 
 .democracy-development-panel__point-label {
@@ -578,7 +577,6 @@
 .democracy-development-x-axis-label {
     text-align: center;
     font-size: 12px;
-    font-weight: 700;
     color: $dark-text;
     margin: 6px 0 10px;
 }

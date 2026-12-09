@@ -74,11 +74,6 @@ export function SettingsMenu({
                                 <div className="democracy-development-settings-popover__name">
                                     Bubble size
                                 </div>
-                                <div className="democracy-development-settings-popover__subtitle">
-                                    Size each country's bubble by its
-                                    population, as in our scatter charts, or
-                                    draw every country the same size
-                                </div>
                                 <LabeledSwitch
                                     label="Size bubbles by population"
                                     value={sizeByPopulation}
@@ -93,12 +88,12 @@ export function SettingsMenu({
                                 </div>
                                 <div className="democracy-development-settings-popover__subtitle">
                                     Countries with fewer than {threshold} people
-                                    are hidden by default: their estimates are
-                                    noisier and they crowd the chart without
-                                    changing the picture
+                                    are hidden by default because their
+                                    estimates are noisier without changing the
+                                    picture much.
                                 </div>
                                 <LabeledSwitch
-                                    label={`Show countries with fewer than ${threshold} people`}
+                                    label="Show small countries"
                                     value={showSmallCountries}
                                     onToggle={() =>
                                         onShowSmallCountries(

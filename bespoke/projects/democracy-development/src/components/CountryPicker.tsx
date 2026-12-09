@@ -12,7 +12,7 @@ import { LabeledControl } from "../../../../components/Controls/Controls.js"
 
 import type { Feed } from "../core/feed.js"
 import type { EntityId, IndexKey } from "../core/types.js"
-import { continentColor, SMALL_COUNTRY_POP } from "../core/constants.js"
+import { SMALL_COUNTRY_POP } from "../core/constants.js"
 import { useDismiss } from "./Popover.js"
 
 interface CountryPickerProps {
@@ -83,19 +83,7 @@ export function CountryPicker({
                         checked={selected.has(eid)}
                         disabled={!ok}
                         onChange={() => toggle(eid)}
-                        label={
-                            <>
-                                <span
-                                    className="democracy-development-selectable-entity__swatch"
-                                    style={{
-                                        background: continentColor(
-                                            feed.continentOf[eid]
-                                        ),
-                                    }}
-                                />
-                                {feed.entities[eid]}
-                            </>
-                        }
+                        label={feed.entities[eid]}
                     />
                     <span className="democracy-development-selectable-entity__value">
                         {ok

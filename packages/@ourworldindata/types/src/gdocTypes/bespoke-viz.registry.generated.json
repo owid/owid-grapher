@@ -353,6 +353,11 @@
           "description": "Show countries with fewer than 500,000 people"
         },
         {
+          "name": "dynamicTriangles",
+          "type": "boolean",
+          "description": "Experimental: size each panel's empty-corner triangle to the year's data, rather than a fixed size per index"
+        },
+        {
           "name": "hideControls",
           "type": "boolean",
           "description": "Hide the controls box: the index dropdown, country picker, settings and time slider"
