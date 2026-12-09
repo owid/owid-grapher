@@ -205,8 +205,13 @@ class MultiEmbedder {
                 hideRelatedQuestion: true,
                 hideShareButton: true,
                 hideExploreTheDataButton: false,
-                chartPageUrl: `${BAKED_GRAPHER_URL}/${narrativeChartInfo.parentChartSlug}`,
-                narrativeChartInfo,
+                narrativeChartContext: {
+                    name: narrativeChartInfo.name,
+                    parentChartSlug: narrativeChartInfo.parentChartSlug,
+                    parentChartPageUrl: `${BAKED_GRAPHER_URL}/${narrativeChartInfo.parentChartSlug}`,
+                    parentChartQueryParams:
+                        narrativeChartInfo.queryParamsForParentChart,
+                },
             },
         })
     }

@@ -264,7 +264,9 @@ export function DownloadModalVisTab({
 
     const exported =
         exportState.status === "ready" ? exportState.result : undefined
-    const fallbackPngUrl = `${manager.baseUrl || ""}.png${manager.queryStr || ""}`
+    const fallbackPngUrl = manager.baseUrl
+        ? `${manager.baseUrl}.png${manager.queryStr || ""}`
+        : undefined
     const pngPreviewUrl = useObjectUrl(exported?.blob) || fallbackPngUrl
     const svgPreviewUrl = useObjectUrl(exported?.svgBlob)
 
@@ -303,7 +305,7 @@ export function DownloadModalVisTab({
         const filename = `${manager.displaySlug}.png`
         if (exported) {
             triggerDownloadFromBlob(filename, exported.blob)
-        } else {
+        } else if (fallbackPngUrl) {
             triggerDownloadFromUrl(filename, fallbackPngUrl)
         }
         manager.logImageDownloadEvent?.("chart_download_png")
@@ -358,7 +360,9 @@ export function DownloadModalVisTab({
                             onClick={onPngDownload}
                             imageStyle={imageStyle}
                             trackingNote="chart_download_modal_vis_png"
-                            disabled={isRegenerating}
+                            disabled={
+                                isRegenerating || (!exported && !fallbackPngUrl)
+                            }
                         />
                         <DownloadButton
                             title="Vector graphic (SVG)"
