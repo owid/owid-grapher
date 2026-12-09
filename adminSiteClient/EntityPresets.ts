@@ -41,6 +41,10 @@ export const regionSetLabels: Record<RegionSet, string> = {
     ihme_gbd_1: "IHME GBD (super-regions)",
     ihme_gbd_2: "IHME GBD (regions)",
     ucdp: "UCDP regions",
+    oecd_members: "OECD members",
+    oecd_dac: "OECD DAC donors",
+    oecd_oda: "ODA recipients",
+    eu_members: "EU members",
 }
 
 /**

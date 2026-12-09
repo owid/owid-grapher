@@ -201,6 +201,27 @@ describe(SeriesLabelState, () => {
         ])
     })
 
+    it.each([
+        ["OECD countries", "oecd_members"],
+        ["Non-DAC countries", "oecd_dac"],
+        ["ODA recipients", "oecd_oda"],
+        ["European Union (27)", "eu_members"],
+    ])(
+        "attaches the region tooltip of a membership group (%s) to its name",
+        (text, tooltipKey) => {
+            const label = new SeriesLabelState({
+                text,
+                maxWidth: Infinity,
+                fontSize: FONT_SIZE,
+                showRegionTooltip: true,
+            })
+
+            expect(label.tooltipTargets).toMatchObject([
+                { role: "name", content: { regionTooltip: { tooltipKey } } },
+            ])
+        }
+    )
+
     it("only attaches a tooltip if the suffix names a known region publisher", () => {
         const label = new SeriesLabelState({
             text: "Africa (FAKE)",

@@ -131,7 +131,7 @@ describe(getRegionPublishers, () => {
         expect(keys).not.toContain("fao_1")
         expect(keys).not.toContain("ihme_gbd_1")
 
-        // "European Union (27)" is an aggregate with no `definedBy`, so it has no publisher
+        // "European Union (27)" takes its publisher ("eu") from its membership set, not its suffix
         expect(keys).not.toContain("27")
     })
 })

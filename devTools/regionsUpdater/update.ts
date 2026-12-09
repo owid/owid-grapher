@@ -11,7 +11,10 @@ import { format, type FormatConfig } from "oxfmt"
 import oxfmtConfig from "../../.oxfmtrc.json"
 import * as _ from "lodash-es"
 import * as R from "remeda"
-import { parseRegionNameSuffix } from "@ourworldindata/utils"
+import {
+    MEMBERSHIP_REGION_SET_PUBLISHERS,
+    parseRegionNameSuffix,
+} from "@ourworldindata/utils"
 
 // This is the number of decimal places to round lat/long coordinates to when generating the MapTopology.ts file.
 // at n=2 that's ~1.1km at the equator, more than enough for a world map
@@ -299,7 +302,9 @@ async function main() {
         // `defined_by` per set (fao_1, fao_2, fao_sdg) while its region names share one
         // suffix. Emit that suffix as its own key
         if (entity.defined_by) {
-            entity.publisher = parseRegionNameSuffix(entity.name)?.publisherKey
+            entity.publisher =
+                MEMBERSHIP_REGION_SET_PUBLISHERS[entity.defined_by] ??
+                parseRegionNameSuffix(entity.name)?.publisherKey
             if (!entity.publisher)
                 console.log(
                     `⚠️  ${entity.name} (${entity.code}) is published by ${entity.defined_by} but its name has no "(Publisher)" suffix, so it will be left out of its region set`

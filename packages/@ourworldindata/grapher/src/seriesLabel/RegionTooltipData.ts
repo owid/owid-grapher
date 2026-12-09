@@ -68,6 +68,14 @@ const descriptions: Record<TooltipKey, string> = {
     ihme_gbd_2:
         "The **Institute for Health Metrics and Evaluation (IHME)** groups countries into 21 regions for its Global Burden of Disease (GBD) study:",
     ucdp: "The **Uppsala Conflict Data Program (UCDP)** groups countries into [five world regions](https://ourworldindata.org/world-region-map-definitions#uppsala-conflict-data-program-ucdp):",
+    oecd_members:
+        "The **Organisation for Economic Co-operation and Development (OECD)** has [38 member countries](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
+    oecd_dac:
+        "In its aid data, the **OECD** groups donor countries into the [members of its Development Assistance Committee (DAC), and other countries that report their aid to it](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
+    oecd_oda:
+        "The **OECD** lists the [countries and territories that can receive official development assistance (ODA)](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
+    eu_members:
+        "The **European Union (EU)** has [27 member countries](https://ourworldindata.org/world-region-map-definitions#european-union-eu):",
 }
 
 // Geographic display order: left-to-right on the map
@@ -315,6 +323,14 @@ export const customRegionDisplayOrder: Record<
         "Europe (UCDP)",
         "Asia and Oceania (UCDP)",
     ],
+    oecd_members: ["OECD countries", "Countries not in the OECD"],
+    oecd_dac: [
+        "DAC countries",
+        "Non-DAC countries",
+        "Countries not reporting aid to the OECD",
+    ],
+    oecd_oda: ["ODA recipients", "Countries not eligible for ODA"],
+    eu_members: ["European Union (27)", "Countries not in the European Union"],
 }
 
 export function hasTooltipData(

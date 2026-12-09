@@ -43,6 +43,24 @@ const REGION_SET_BACKFILLS: Partial<Record<RegionSet, SuffixedRegionName[]>> = {
     ],
 }
 
+/**
+ * Region sets of memberships rather than regions. Their names have no "(Publisher)"
+ * suffix (e.g. "OECD countries", "European Union (27)"), so the regions updater takes
+ * their publisher from here, and their hover attaches to the name itself.
+ */
+export const MEMBERSHIP_REGION_SET_PUBLISHERS: Record<string, string> = {
+    oecd_members: "oecd",
+    oecd_dac: "oecd",
+    oecd_oda: "oecd",
+    eu_members: "eu",
+}
+
+export function checkIsMembershipRegionSet(regionSet?: string): boolean {
+    return (
+        regionSet !== undefined && regionSet in MEMBERSHIP_REGION_SET_PUBLISHERS
+    )
+}
+
 export function checkIsCountry(region: Region): region is Country {
     return region.regionType === "country" || region.regionType === "other"
 }

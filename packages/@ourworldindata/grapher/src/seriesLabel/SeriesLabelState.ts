@@ -10,6 +10,7 @@ import {
     EntityName,
     checkIsIncomeGroup,
     checkIsOwidContinent,
+    checkIsMembershipRegionSet,
     Point,
 } from "@ourworldindata/utils"
 import { canAppendTextToLastLine, TextWrap } from "@ourworldindata/components"
@@ -202,8 +203,13 @@ export class SeriesLabelState {
         if (checkIsOwidContinent(region))
             return { tooltipKey: "continents", regionName: region.name }
 
-        // Check if it's a published region set with tooltip data
-        if (this.parsedText.publisherKey && hasTooltipData(region)) {
+        // Check if it's a published region set with tooltip data. Membership groups
+        // (e.g. "OECD countries") are recognised by their set, as they have no suffix
+        if (
+            hasTooltipData(region) &&
+            (this.parsedText.publisherKey ||
+                checkIsMembershipRegionSet(region.definedBy))
+        ) {
             return {
                 tooltipKey: region.definedBy,
                 regionName: region.name,

@@ -36,6 +36,8 @@ export {
     getRegionPublishers,
     parseRegionNameSuffix,
     toPublisherLookupKey,
+    MEMBERSHIP_REGION_SET_PUBLISHERS,
+    checkIsMembershipRegionSet,
     getAggregatesInRegionSet,
     countriesByName,
     incomeGroupsByCode,
