@@ -100,24 +100,27 @@ export const fullJoin = (indicators: IndicatorFrame[]): Frame => {
 
     // Pass 1: collect every distinct (entityId, time) key. The first
     // indicator's rows become output rows 0..n-1 in their original order
-    const { outEntityIds, outTimes, outRowsByIndicator } =
-        collectUniqueKeys(indicators)
+    const others = indicators.slice(1)
+    const { outEntityIds, outTimes, outRowsByOtherIndicator } =
+        collectUniqueKeys(first, others)
     const numOutRows = outTimes.length
 
-    // Pass 2: align each indicator's value column to the output row order
-    const valueColumns: FrameColumn[] = indicators.map(
-        ({ valueColumn }, index) => ({
+    // Pass 2: align each indicator's value column to the output row order.
+    // The first indicator's values are already in output order
+    const valueColumns: FrameColumn[] = [
+        {
+            def: { ...first.valueColumn.def },
+            values: padValues(first.valueColumn.values, numOutRows),
+        },
+        ...others.map(({ valueColumn }, index) => ({
             def: { ...valueColumn.def },
-            values:
-                index === 0
-                    ? padValues(valueColumn.values, numOutRows)
-                    : writeOutputRows(
-                          valueColumn.values,
-                          outRowsByIndicator[index],
-                          numOutRows
-                      ),
-        })
-    )
+            values: writeOutputRows(
+                valueColumn.values,
+                outRowsByOtherIndicator[index],
+                numOutRows
+            ),
+        })),
+    ]
 
     return {
         columns: [
@@ -368,28 +371,27 @@ export const assertUniqueEntityTimeKeys = (
 }
 
 /**
- * Collects all distinct `(entityId, time)` keys across `indicators` and maps
- * each indicator's input rows to their output row index.
+ * Collects all distinct `(entityId, time)` keys across `first` and `others`.
  *
- * Since keys are unique within each indicator, the first indicator's rows map
- * to output rows 0..n-1 in order; `outRowsByIndicator[0]` is left empty.
+ * Since keys are unique within each indicator, `first`'s rows become output
+ * rows 0..n-1 in their original order, so they need no mapping. For each of
+ * `others`, maps its input rows to their output row index.
  */
 const collectUniqueKeys = (
-    indicators: IndicatorFrame[]
+    first: IndicatorFrame,
+    others: IndicatorFrame[]
 ): {
     outEntityIds: CoreValueType[]
     outTimes: number[]
-    outRowsByIndicator: Int32Array[]
+    outRowsByOtherIndicator: Int32Array[]
 } => {
     const outIndex = new PairMap<number>()
-    const [first] = indicators
     const outEntityIds: CoreValueType[] = first.entityIds.slice()
     const outTimes: number[] = first.times.slice()
     for (let row = 0; row < outTimes.length; row++)
         outIndex.set(outEntityIds[row], outTimes[row], row)
 
-    const outRowsByIndicator = indicators.map((indicator, indicatorIndex) => {
-        if (indicatorIndex === 0) return new Int32Array(0)
+    const outRowsByOtherIndicator = others.map((indicator) => {
         const { times, entityIds } = indicator
         const numRows = entityIds.length
         const outRows = new Int32Array(numRows)
@@ -411,7 +413,7 @@ const collectUniqueKeys = (
         return outRows
     })
 
-    return { outEntityIds, outTimes, outRowsByIndicator }
+    return { outEntityIds, outTimes, outRowsByOtherIndicator }
 }
 
 /**
