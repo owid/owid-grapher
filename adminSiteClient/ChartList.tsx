@@ -39,6 +39,7 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
+    describeResults,
     NameCount,
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
@@ -74,6 +75,7 @@ import {
     References,
 } from "./adminChartApi.js"
 import { getChartListItemEtlSource } from "./etlChartSync.js"
+import { LoadMoreTrigger } from "./LoadMoreTrigger.js"
 
 // These properties are coming from OldChart.ts
 export interface ChartListItem {
@@ -112,7 +114,9 @@ export interface ChartListItem {
     etlSlug: string | null
 }
 
-const DEFAULT_PAGE_SIZE = 50
+// Drawing all ~5,000 charts at once freezes the page for seconds, so rows
+// are added in batches as the list is scrolled
+const BATCH_SIZE = 50
 
 export type Highlighter = (
     text: string | null | undefined
@@ -138,6 +142,24 @@ function showChartType(chart: ChartListItem): string {
 
 function compareTimes(a: string | undefined, b: string | undefined): number {
     return new Date(a ?? 0).getTime() - new Date(b ?? 0).getTime()
+}
+
+const COMPARE = {
+    lastEditedAt: (a: ChartListItem, b: ChartListItem) =>
+        compareTimes(a.lastEditedAt, b.lastEditedAt),
+    publishedAt: (a: ChartListItem, b: ChartListItem) =>
+        compareTimes(a.publishedAt, b.publishedAt),
+    grapherViewsPerDay: (a: ChartListItem, b: ChartListItem) =>
+        (a.grapherViewsPerDay ?? 0) - (b.grapherViewsPerDay ?? 0),
+    narrativeChartsCount: (a: ChartListItem, b: ChartListItem) =>
+        (a.narrativeChartsCount ?? 0) - (b.narrativeChartsCount ?? 0),
+    referencesCount: (a: ChartListItem, b: ChartListItem) =>
+        (a.referencesCount ?? 0) - (b.referencesCount ?? 0),
+}
+
+interface ChartSort {
+    key: keyof typeof COMPARE
+    order: "ascend" | "descend" | null
 }
 
 /**
@@ -526,6 +548,7 @@ function createColumns({
     availableTags,
     tagGraphRolesById,
     showInheritanceColumn,
+    sort,
     onDelete,
     onAuthorClick,
     onTogglePublished,
@@ -535,12 +558,17 @@ function createColumns({
     availableTags: MinimalTagWithMetadata[]
     tagGraphRolesById: ReturnType<typeof getTagGraphRolesById>
     showInheritanceColumn: boolean
+    sort: ChartSort
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
 }): TableColumnsType<ChartListItem> {
     // Counts are most useful largest first
     const descendFirst: ("descend" | "ascend")[] = ["descend", "ascend"]
+    // The list sorts all charts itself before showing a batch of them, so the
+    // table only shows which column is sorted
+    const sortOrderOf = (key: ChartSort["key"]): ChartSort["order"] =>
+        sort.key === key ? sort.order : null
 
     return excludeUndefined([
         {
@@ -585,10 +613,9 @@ function createColumns({
         {
             title: "Updated",
             key: "lastEditedAt",
-            sorter: (a, b) => compareTimes(a.lastEditedAt, b.lastEditedAt),
+            sorter: true,
+            sortOrder: sortOrderOf("lastEditedAt"),
             sortDirections: descendFirst,
-            // the API lists charts most recently edited first
-            defaultSortOrder: "descend",
             render: (_, chart) => (
                 <AuthoredTimestampCell
                     time={chart.lastEditedAt}
@@ -601,7 +628,8 @@ function createColumns({
         {
             title: "Published",
             key: "publishedAt",
-            sorter: (a, b) => compareTimes(a.publishedAt, b.publishedAt),
+            sorter: true,
+            sortOrder: sortOrderOf("publishedAt"),
             sortDirections: descendFirst,
             render: (_, chart) => (
                 <div className="chart-list__published">
@@ -627,8 +655,8 @@ function createColumns({
             ),
             key: "grapherViewsPerDay",
             align: "right",
-            sorter: (a, b) =>
-                (a.grapherViewsPerDay ?? 0) - (b.grapherViewsPerDay ?? 0),
+            sorter: true,
+            sortOrder: sortOrderOf("grapherViewsPerDay"),
             sortDirections: descendFirst,
             render: (_, chart) => (
                 <CountCell count={chart.grapherViewsPerDay} />
@@ -638,8 +666,8 @@ function createColumns({
             title: "Narrative charts",
             key: "narrativeChartsCount",
             align: "right",
-            sorter: (a, b) =>
-                (a.narrativeChartsCount ?? 0) - (b.narrativeChartsCount ?? 0),
+            sorter: true,
+            sortOrder: sortOrderOf("narrativeChartsCount"),
             sortDirections: descendFirst,
             render: (_, chart) => (
                 <CountCell count={chart.narrativeChartsCount} />
@@ -654,12 +682,37 @@ function createColumns({
             ),
             key: "referencesCount",
             align: "right",
-            sorter: (a, b) =>
-                (a.referencesCount ?? 0) - (b.referencesCount ?? 0),
+            sorter: true,
+            sortOrder: sortOrderOf("referencesCount"),
             sortDirections: descendFirst,
             render: (_, chart) => <CountCell count={chart.referencesCount} />,
         },
     ])
+}
+
+/**
+ * Lets a cell skip drawing again while its chart is the same object and its
+ * column has drawn it before. Otherwise the table draws every cell each time
+ * it draws, so each batch of rows would draw all the rows above it again.
+ * New columns, e.g. for a new search, draw every cell once more.
+ */
+function drawCellsOnce(
+    columns: TableColumnsType<ChartListItem>
+): TableColumnsType<ChartListItem> {
+    return columns.map((column) => {
+        const { render } = column
+        if (!render) return column
+        const drawn = new WeakSet<ChartListItem>()
+        return {
+            ...column,
+            render: (value, chart, index) => {
+                drawn.add(chart)
+                return render(value, chart, index)
+            },
+            shouldCellUpdate: (chart, prevChart) =>
+                chart !== prevChart || !drawn.has(chart),
+        }
+    })
 }
 
 interface ChartListProps {
@@ -676,19 +729,54 @@ export class ChartList extends React.Component<ChartListProps> {
     declare context: AdminAppContextType
 
     searchInput: string = ""
-    currentPage = 1
-    pageSize = DEFAULT_PAGE_SIZE
+    // The API lists charts most recently edited first
+    sort: ChartSort = { key: "lastEditedAt", order: "descend" }
+    visibleCount = BATCH_SIZE
     availableTags: MinimalTagWithMetadata[] | undefined = undefined
+
+    private foundCache?: {
+        query: string
+        charts: ChartListItem[]
+        result: IComputedValue<ChartListItem[]>
+    }
 
     constructor(props: ChartListProps) {
         super(props)
 
         makeObservable(this, {
             searchInput: observable,
-            currentPage: observable,
-            pageSize: observable,
+            sort: observable.ref,
+            visibleCount: observable,
             availableTags: observable,
         })
+    }
+
+    /**
+     * The charts the search finds, in the table's order. Kept for the last
+     * query, as both the table and the count beside the search ask for them.
+     */
+    @bind findCharts(query: string): ChartListItem[] {
+        const { charts } = this.props
+        if (
+            this.foundCache?.query !== query ||
+            this.foundCache.charts !== charts
+        )
+            this.foundCache = {
+                query,
+                charts,
+                result: computed(() => {
+                    const found = query.trim()
+                        ? charts.filter(
+                              chartSearchFilter(query, charts, searchableChart)
+                          )
+                        : [...charts]
+                    const { key, order } = this.sort
+                    if (!order) return found
+                    const sign = order === "ascend" ? 1 : -1
+                    return found.sort((a, b) => sign * COMPARE[key](a, b))
+                }),
+            }
+        return this.foundCache.result.get()
     }
 
     async fetchRefs(grapherId: number | undefined): Promise<References> {
@@ -809,7 +897,7 @@ export class ChartList extends React.Component<ChartListProps> {
 
     @action.bound onSearchInput(input: string) {
         this.searchInput = input
-        this.currentPage = 1
+        this.visibleCount = BATCH_SIZE
         this.setSearchInputInUrl(input)
     }
 
@@ -817,13 +905,18 @@ export class ChartList extends React.Component<ChartListProps> {
         this.onSearchInput(toggleAuthorFacet(this.searchInput, author))
     }
 
-    @action.bound onPageChange(page: number, pageSize: number) {
-        this.currentPage = page
-        this.pageSize = pageSize
+    @action.bound onSortChange(sort: ChartSort) {
+        this.sort = sort
+        this.visibleCount = BATCH_SIZE
+    }
+
+    @action.bound onShowMore() {
+        this.visibleCount += BATCH_SIZE
     }
 
     override render() {
         const { searchInput, availableTags } = this
+        const loading = this.props.loading || !availableTags
 
         return (
             <div className="chart-list">
@@ -833,15 +926,26 @@ export class ChartList extends React.Component<ChartListProps> {
                     tags={this.tagCounts}
                     authors={this.authorCounts}
                     autoFocus={this.props.autofocusSearchInput}
+                    summary={
+                        !loading && (
+                            <DeferredChartCount
+                                query={searchInput}
+                                total={this.props.charts.length}
+                                findCharts={this.findCharts}
+                            />
+                        )
+                    }
                 />
                 <DeferredChartTable
                     query={searchInput}
                     charts={this.props.charts}
                     availableTags={availableTags}
-                    loading={this.props.loading}
-                    currentPage={this.currentPage}
-                    pageSize={this.pageSize}
-                    onPageChange={this.onPageChange}
+                    loading={loading}
+                    sort={this.sort}
+                    visibleCount={this.visibleCount}
+                    findCharts={this.findCharts}
+                    onSortChange={this.onSortChange}
+                    onShowMore={this.onShowMore}
                     onDelete={this.onDeleteChart}
                     onAuthorClick={this.onAuthorClick}
                     onTogglePublished={this.onTogglePublished}
@@ -851,14 +955,36 @@ export class ChartList extends React.Component<ChartListProps> {
     }
 }
 
+interface ChartCountProps {
+    query: string
+    total: number
+    findCharts: (query: string) => ChartListItem[]
+}
+
+function DeferredChartCount(props: ChartCountProps): React.ReactElement {
+    const query = useDeferredValue(props.query)
+    return <ChartCount {...props} query={query} />
+}
+
+/** How many charts the search found, for beside the search */
+@observer
+class ChartCount extends React.Component<ChartCountProps> {
+    override render(): React.ReactNode {
+        const { query, total, findCharts } = this.props
+        return describeResults(findCharts(query).length, total, "chart")
+    }
+}
+
 interface ChartTableProps {
     query: string
     charts: ChartListItem[]
     availableTags: MinimalTagWithMetadata[] | undefined
-    loading?: boolean
-    currentPage: number
-    pageSize: number
-    onPageChange: (page: number, pageSize: number) => void
+    loading: boolean
+    sort: ChartSort
+    visibleCount: number
+    findCharts: (query: string) => ChartListItem[]
+    onSortChange: (sort: ChartSort) => void
+    onShowMore: () => void
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
@@ -871,77 +997,92 @@ function DeferredChartTable(props: ChartTableProps): React.ReactElement {
 
 @observer
 class ChartTable extends React.Component<ChartTableProps> {
-    private filterCache?: {
-        query: string
-        charts: ChartListItem[]
-        result: IComputedValue<ChartListItem[]>
+    private columnsCache?: {
+        inputs: unknown[]
+        columns: TableColumnsType<ChartListItem>
     }
 
-    private chartsFiltered(): ChartListItem[] {
-        const { query, charts } = this.props
-        if (
-            this.filterCache?.query !== query ||
-            this.filterCache.charts !== charts
-        )
-            this.filterCache = {
-                query,
-                charts,
-                result: computed(() =>
-                    query.trim()
-                        ? charts.filter(
-                              chartSearchFilter(query, charts, searchableChart)
-                          )
-                        : [...charts]
+    /**
+     * The same columns until what they show changes, as new columns draw every
+     * cell again (see `drawCellsOnce`). New ones for each batch of rows would
+     * make every batch slower than the one before.
+     */
+    private columns(): TableColumnsType<ChartListItem> {
+        const { query, charts, availableTags, sort } = this.props
+        const { onDelete, onAuthorClick, onTogglePublished } = this.props
+        const showInheritanceColumn =
+            charts[0]?.isInheritanceEnabled !== undefined
+        const inputs = [
+            query,
+            availableTags,
+            sort,
+            showInheritanceColumn,
+            onDelete,
+            onAuthorClick,
+            onTogglePublished,
+        ]
+        const cached = this.columnsCache
+        if (cached && inputs.every((input, i) => input === cached.inputs[i]))
+            return cached.columns
+
+        const wordsToHighlight = chartSearchWordsToHighlight(query)
+        const columns = drawCellsOnce(
+            createColumns({
+                highlight: highlightFunctionForSearchWords(
+                    wordsToHighlight.inText
                 ),
-            }
-        return this.filterCache.result.get()
+                highlightAuthor: highlightFunctionForSearchWords(
+                    wordsToHighlight.inAuthors
+                ),
+                availableTags: availableTags ?? [],
+                tagGraphRolesById: getTagGraphRolesById(availableTags ?? []),
+                showInheritanceColumn,
+                sort,
+                onDelete,
+                onAuthorClick,
+                onTogglePublished,
+            })
+        )
+        this.columnsCache = { inputs, columns }
+        return columns
     }
 
     override render() {
-        const { query, charts, availableTags } = this.props
-        const chartsFiltered = this.chartsFiltered()
-
-        const showInheritanceColumn =
-            charts[0]?.isInheritanceEnabled !== undefined
-
-        const wordsToHighlight = chartSearchWordsToHighlight(query)
-        const columns = createColumns({
-            highlight: highlightFunctionForSearchWords(wordsToHighlight.inText),
-            highlightAuthor: highlightFunctionForSearchWords(
-                wordsToHighlight.inAuthors
-            ),
-            availableTags: availableTags ?? [],
-            tagGraphRolesById: getTagGraphRolesById(availableTags ?? []),
-            showInheritanceColumn,
-            onDelete: this.props.onDelete,
-            onAuthorClick: this.props.onAuthorClick,
-            onTogglePublished: this.props.onTogglePublished,
-        })
+        const { query, loading, visibleCount } = this.props
+        const found = this.props.findCharts(query)
+        const columns = this.columns()
 
         return (
-            <Table<ChartListItem>
-                className="chart-list__table"
-                size="small"
-                tableLayout="auto"
-                scroll={{ x: true }}
-                rowKey="id"
-                columns={columns}
-                dataSource={availableTags ? chartsFiltered : []}
-                loading={this.props.loading || !availableTags}
-                pagination={{
-                    current: this.props.currentPage,
-                    pageSize: this.props.pageSize,
-                    onChange: this.props.onPageChange,
-                    showSizeChanger: true,
-                    pageSizeOptions: [25, 50, 100, 200],
-                    placement: ["topStart", "bottomEnd"],
-                    showTotal: (total, [from, to]) =>
-                        `${from}–${to} of ${total.toLocaleString()} ${total === 1 ? "chart" : "charts"}` +
-                        (query.trim()
-                            ? ` (${charts.length.toLocaleString()} total)`
-                            : ""),
-                }}
-            />
+            <>
+                <Table<ChartListItem>
+                    className="chart-list__table"
+                    size="small"
+                    tableLayout="auto"
+                    scroll={{ x: true }}
+                    rowKey="id"
+                    columns={columns}
+                    dataSource={loading ? [] : found.slice(0, visibleCount)}
+                    loading={loading}
+                    pagination={false}
+                    onChange={(_pagination, _filters, sorter) => {
+                        const { columnKey, order } = Array.isArray(sorter)
+                            ? sorter[0]
+                            : sorter
+                        this.props.onSortChange({
+                            key: columnKey as ChartSort["key"],
+                            order: order ?? null,
+                        })
+                    }}
+                />
+                {!loading && visibleCount < found.length && (
+                    // Remounted after each batch, so a fresh observer checks
+                    // again whether the end of the list is still in reach
+                    <LoadMoreTrigger
+                        key={visibleCount}
+                        onVisible={this.props.onShowMore}
+                    />
+                )}
+            </>
         )
     }
 }

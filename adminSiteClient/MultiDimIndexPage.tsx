@@ -4,7 +4,13 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query"
-import { useContext, useDeferredValue, useMemo, useState } from "react"
+import {
+    useCallback,
+    useContext,
+    useDeferredValue,
+    useMemo,
+    useState,
+} from "react"
 import {
     Button,
     Dropdown,
@@ -42,6 +48,7 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
+    describeResults,
     SearchableChart,
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
@@ -54,6 +61,7 @@ import {
 } from "./ChartList.js"
 import { plural } from "./variableSearchQuery.js"
 import { useSearchQueryParam } from "./useSearchQueryParam.js"
+import { LoadMoreTrigger } from "./LoadMoreTrigger.js"
 
 type ApiMultiDim = {
     id: number
@@ -94,6 +102,28 @@ type PublishMutation = UseMutationResult<
 type DeleteMutation = UseMutationResult<void, unknown, number, unknown>
 
 const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
+
+// Rows are added in batches as the list is scrolled, as in the charts list
+const BATCH_SIZE = 50
+
+const COMPARE = {
+    updatedAt: (a: MultiDim, b: MultiDim) =>
+        a.updatedAt.getTime() - b.updatedAt.getTime(),
+    // By publish date, so newest first puts the latest published on top
+    published: (a: MultiDim, b: MultiDim) =>
+        new Date(a.publishedAt ?? 0).getTime() -
+        new Date(b.publishedAt ?? 0).getTime(),
+    viewsPerDay: (a: MultiDim, b: MultiDim) => a.viewsPerDay - b.viewsPerDay,
+    narrativeChartsCount: (a: MultiDim, b: MultiDim) =>
+        a.narrativeChartsCount - b.narrativeChartsCount,
+    referencesCount: (a: MultiDim, b: MultiDim) =>
+        a.referencesCount - b.referencesCount,
+}
+
+interface Sort {
+    key: keyof typeof COMPARE
+    order: "ascend" | "descend" | null
+}
 
 /**
  * A published multi-dim's thumbnail comes by slug, as on the public site. An unpublished one isn't served by slug, but its default view's
@@ -361,8 +391,13 @@ function createColumns(
     deleteMutation: DeleteMutation,
     highlight: Highlighter,
     highlightAuthor: Highlighter,
-    onAuthorClick: (author: string) => void
+    onAuthorClick: (author: string) => void,
+    sort: Sort
 ): TableColumnsType<MultiDim> {
+    // The page sorts all rows itself before showing a batch of them, so the
+    // table only shows which column is sorted
+    const sortOrderOf = (key: Sort["key"]) =>
+        sort.key === key ? sort.order : null
     return [
         {
             key: "preview",
@@ -391,7 +426,8 @@ function createColumns(
             title: "Updated",
             dataIndex: "updatedAt",
             key: "updatedAt",
-            defaultSortOrder: "descend",
+            sorter: true,
+            sortOrder: sortOrderOf("updatedAt"),
             sortDirections: DESCEND_FIRST,
             render: (updatedAt: Date, mdim) => (
                 <AuthoredTimestampCell
@@ -401,7 +437,6 @@ function createColumns(
                     onAuthorClick={onAuthorClick}
                 />
             ),
-            sorter: (a, b) => a.updatedAt.getTime() - b.updatedAt.getTime(),
         },
         {
             title: "Published",
@@ -438,9 +473,8 @@ function createColumns(
                     />
                 </div>
             ),
-            sorter: (a, b) =>
-                new Date(a.publishedAt ?? 0).getTime() -
-                new Date(b.publishedAt ?? 0).getTime(),
+            sorter: true,
+            sortOrder: sortOrderOf("published"),
             sortDirections: DESCEND_FIRST,
         },
         {
@@ -455,7 +489,8 @@ function createColumns(
             align: "right",
             sortDirections: DESCEND_FIRST,
             render: (count) => <CountCell count={count} />,
-            sorter: (a, b) => a.viewsPerDay - b.viewsPerDay,
+            sorter: true,
+            sortOrder: sortOrderOf("viewsPerDay"),
         },
         {
             title: "Narrative charts",
@@ -464,7 +499,8 @@ function createColumns(
             align: "right",
             sortDirections: DESCEND_FIRST,
             render: (count) => <CountCell count={count} />,
-            sorter: (a, b) => a.narrativeChartsCount - b.narrativeChartsCount,
+            sorter: true,
+            sortOrder: sortOrderOf("narrativeChartsCount"),
         },
         {
             title: (
@@ -478,7 +514,8 @@ function createColumns(
             align: "right",
             sortDirections: DESCEND_FIRST,
             render: (count) => <CountCell count={count} />,
-            sorter: (a, b) => a.referencesCount - b.referencesCount,
+            sorter: true,
+            sortOrder: sortOrderOf("referencesCount"),
         },
     ]
 }
@@ -584,8 +621,15 @@ export function MultiDimIndexPage() {
     })
 
     const [searchValue, setSearchValue] = useSearchQueryParam()
-    const [currentPage, setCurrentPage] = useState(1)
-    const [pageSize, setPageSize] = useState(50)
+    const [sort, setSort] = useState<Sort>({
+        key: "updatedAt",
+        order: "descend",
+    })
+    const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
+    const showMore = useCallback(
+        () => setVisibleCount((count) => count + BATCH_SIZE),
+        []
+    )
     const mdims = useMemo(() => data ?? [], [data])
     const tagCounts = useMemo(
         () => countNames(mdims, (mdim) => mdim.tags),
@@ -604,6 +648,12 @@ export function MultiDimIndexPage() {
             ),
         [deferredQuery, mdims]
     )
+    const sortedMdims = useMemo(() => {
+        const { key, order } = sort
+        if (!order) return filteredMdims
+        const sign = order === "ascend" ? 1 : -1
+        return [...filteredMdims].sort((a, b) => sign * COMPARE[key](a, b))
+    }, [filteredMdims, sort])
     const wordsToHighlight = useMemo(
         () => chartSearchWordsToHighlight(deferredQuery),
         [deferredQuery]
@@ -611,7 +661,7 @@ export function MultiDimIndexPage() {
 
     function onQueryChange(value: string) {
         setSearchValue(value)
-        setCurrentPage(1)
+        setVisibleCount(BATCH_SIZE)
     }
 
     const columns = createColumns(
@@ -620,7 +670,8 @@ export function MultiDimIndexPage() {
         deleteMutation,
         highlightFunctionForSearchWords(wordsToHighlight.inText),
         highlightFunctionForSearchWords(wordsToHighlight.inAuthors),
-        (author) => onQueryChange(toggleAuthorFacet(searchValue, author))
+        (author) => onQueryChange(toggleAuthorFacet(searchValue, author)),
+        sort
     )
 
     return (
@@ -635,6 +686,14 @@ export function MultiDimIndexPage() {
                     facets={FACETS}
                     searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
                     autoFocus
+                    summary={
+                        data &&
+                        describeResults(
+                            filteredMdims.length,
+                            mdims.length,
+                            "multi-dim"
+                        )
+                    }
                 />
                 <Table
                     className="chart-list__table"
@@ -642,26 +701,26 @@ export function MultiDimIndexPage() {
                     tableLayout="auto"
                     scroll={{ x: true }}
                     columns={columns}
-                    dataSource={filteredMdims}
+                    dataSource={sortedMdims.slice(0, visibleCount)}
                     rowKey={(x) => x.id}
                     loading={!data}
-                    pagination={{
-                        current: currentPage,
-                        pageSize,
-                        onChange: (page, size) => {
-                            setCurrentPage(page)
-                            setPageSize(size)
-                        },
-                        showSizeChanger: true,
-                        pageSizeOptions: [25, 50, 100, 200],
-                        placement: ["topStart", "bottomEnd"],
-                        showTotal: (total, [from, to]) =>
-                            `${from}–${to} of ${plural(total, "multi-dim")}` +
-                            (deferredQuery.trim()
-                                ? ` (${mdims.length} total)`
-                                : ""),
+                    pagination={false}
+                    onChange={(_pagination, _filters, sorter) => {
+                        const { columnKey, order } = Array.isArray(sorter)
+                            ? sorter[0]
+                            : sorter
+                        setSort({
+                            key: columnKey as Sort["key"],
+                            order: order ?? null,
+                        })
+                        setVisibleCount(BATCH_SIZE)
                     }}
                 />
+                {visibleCount < sortedMdims.length && (
+                    // Remounted after each batch, so a fresh observer checks
+                    // again whether the end of the list is still in reach
+                    <LoadMoreTrigger key={visibleCount} onVisible={showMore} />
+                )}
             </main>
         </AdminLayout>
     )
