@@ -78,6 +78,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
      *  "Explore the data" button, share menu, embed code or server-side
      *  downloads. */
     chartPageUrl?: string
+    /** URL of the font stylesheet that SVG exports import, `/fonts.css` by default */
+    fontsCssUrl?: string
     /** @internal */
     adminBaseUrl?: string
     /** @internal */

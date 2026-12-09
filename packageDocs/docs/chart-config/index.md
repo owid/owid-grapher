@@ -27,6 +27,7 @@ A browsable, field-by-field rendering of that schema is available in the [schema
 The config also accepts options that control how the chart is embedded and which parts of its interface are shown, rather than what it shows. They aren't part of the persisted schema; the full list is in the [`GrapherProgrammaticInterface`](../api/reference/interfaces/GrapherProgrammaticInterface.md) reference. The ones you're most likely to need:
 
 - `chartPageUrl` — the URL of the chart's own page, without a query string, which the title and the "Explore the data" button link to and the share menu shares. Grapher adds the reader's current view to these links. Without it, the chart has no such page: the title is then plain text, the "Explore the data" button, share menu and embed code are not shown, and data downloads are built in the browser.
+- `fontsCssUrl` — the stylesheet that downloaded SVGs load their fonts from. Defaults to `/fonts.css`; pass `"https://ourworldindata.org/fonts.css"` to use OWID's fonts.
 - `hideScreenshotButton`, `hideDownloadButton`, `hideShareButton`, `hideDonateButton`, `hideFullscreenButton` — set to `true` to remove these buttons below the chart. The "Donate" button is only shown when the chart is rendered inside an iframe.
 - `hideTitle`, `hideSubtitle`, `hideNote`, `hideEntityControls`, `hasTableTab` — trim parts of the chart's interface.
 

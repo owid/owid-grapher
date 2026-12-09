@@ -43,7 +43,10 @@ import {
     mapGrapherTabNameToQueryParam,
 } from "@ourworldindata/grapher"
 import { hashMd5 } from "../../serverUtils/hash.js"
-import { SVG_TESTER_REPO_PATH } from "../../settings/serverSettings.js"
+import {
+    FONTS_CSS_URL,
+    SVG_TESTER_REPO_PATH,
+} from "../../settings/serverSettings.js"
 import { runInAction } from "mobx"
 import * as R from "remeda"
 import ReactDOMServer from "react-dom/server"
@@ -204,6 +207,7 @@ export function initGrapherForSvgExport(
 ): Grapher {
     const grapher = new Grapher({
         grapherState: new GrapherState({
+            fontsCssUrl: FONTS_CSS_URL,
             ...jsonConfig,
             queryStr,
         }),
@@ -686,6 +690,7 @@ export async function renderSvg({
     const config: GrapherProgrammaticInterface = {
         ...configAndData.config,
         chartPageUrl: `${viewUrl.origin}${viewUrl.pathname}`,
+        fontsCssUrl: `${viewUrl.origin}/fonts.css`,
         ...SVG_RENDER_VARIANT_OPTIONS[variant],
     }
 

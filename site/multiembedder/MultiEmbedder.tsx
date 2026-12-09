@@ -23,6 +23,7 @@ import {
 import { GRAPHER_PREVIEW_CLASS } from "@ourworldindata/types"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
@@ -146,6 +147,7 @@ class MultiEmbedder {
             isEmbeddedInAnOwidPage: true,
             queryStr,
             adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
         }
 
         const fetchedGrapherPageConfig = await fetchWithRetry(configUrl).then(

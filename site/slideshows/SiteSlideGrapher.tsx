@@ -3,6 +3,7 @@ import cx from "clsx"
 import { FetchingGrapher, useElementBounds } from "@ourworldindata/grapher"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     CATALOG_URL,
     DATA_API_URL,
 } from "../../settings/clientSettings.mjs"
@@ -26,6 +27,7 @@ export function SiteSlideGrapher(props: {
     const grapherConfig = useMemo(
         () => ({
             adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
             chartPageUrl,
             ...getSlideshowGrapherConfig({
                 interactiveCharts: interactiveCharts ?? false,

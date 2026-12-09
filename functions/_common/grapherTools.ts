@@ -358,6 +358,7 @@ export async function initGrapher(
         variant: imageRequest.variant,
         labelMode: imageRequest.labelMode,
         chartPageUrl: getChartPageUrl(identifier),
+        fontsCssUrl: `${new URL(grapherBaseUrl).origin}/fonts.css`,
         additionalDataLoaderFn,
     })
     runInAction(() => {

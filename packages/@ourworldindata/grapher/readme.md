@@ -26,7 +26,7 @@ The package has two entry points sharing the same API and type declarations: the
 Two things to include on any page that shows a chart:
 
 - **Styles**: import `@ourworldindata/grapher/grapher.css` (or link it as a stylesheet).
-- **Fonts** (optional but recommended): charts are designed for **Lato** and **Playfair Display** and fall back to system fonts if they're absent. Load them yourself, or include OWID's font stylesheet like the demo pages do: `<link rel="stylesheet" href="https://ourworldindata.org/fonts.css" />`.
+- **Fonts** (optional but recommended): charts are designed for **Lato** and **Playfair Display** and fall back to system fonts if they're absent. Load them yourself, or include OWID's font stylesheet like the demo pages do: `<link rel="stylesheet" href="https://ourworldindata.org/fonts.css" />`. Downloaded SVGs import their fonts from the `fontsCssUrl` config option, `/fonts.css` by default.
 
 ### Quick start
 
