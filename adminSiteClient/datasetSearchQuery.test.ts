@@ -1,25 +1,30 @@
 import { describe, expect, it } from "vitest"
 
 import {
+    facetValuesOf,
     matchesDateFilter,
-    matchesStatuses,
+    matchesFacets,
     parseDatasetQuery,
-    statusesOf,
     withDateFilter,
-    withStatuses,
+    withFacet,
 } from "./datasetSearchQuery.js"
 
 describe(parseDatasetQuery, () => {
     it("separates the filters from the words searched as text", () => {
         const query = parseDatasetQuery(
-            'energy is:unpublished -is:non-redistributable updated:4m created:2026-01-01.. "world bank"'
+            'energy is:unpublished -is:non-redistributable used:multi-dims updated:4m created:2026-01-01.. "world bank"'
         )
         expect(query.words.map((word) => word.word)).toEqual([
             "energy",
             "world bank",
         ])
-        expect(query.statuses).toEqual(["unpublished"])
-        expect(query.excludedStatuses).toEqual(["non-redistributable"])
+        expect(query.facets).toEqual({
+            is: {
+                included: ["unpublished"],
+                excluded: ["non-redistributable"],
+            },
+            used: { included: ["multi-dims"], excluded: [] },
+        })
         expect(query.dates).toEqual({
             updated: { kind: "last", amount: 4, unit: "m" },
             created: { kind: "between", from: "2026-01-01", to: undefined },
@@ -28,29 +33,32 @@ describe(parseDatasetQuery, () => {
 
     it("searches terms that aren't filters as text, so nothing typed is silently dropped", () => {
         const query = parseDatasetQuery(
-            "is:archived updated:soon updated:.. -updated:4m namespace:who"
+            "is:archived used:explorers updated:soon updated:.. -updated:4m namespace:who"
         )
         expect(query.words.map((word) => word.word)).toEqual([
             "is:archived",
+            "used:explorers",
             "updated:soon",
             "updated:..",
             "updated:4m",
             "namespace:who",
         ])
-        expect(query.statuses).toEqual([])
+        expect(query.facets.is.included).toEqual([])
+        expect(query.facets.used.included).toEqual([])
         expect(query.dates).toEqual({})
     })
 })
 
 describe("rewriting the query from a column's filter", () => {
-    it("swaps the statuses and keeps everything else as typed", () => {
+    it("swaps one field's values and keeps everything else as typed", () => {
         expect(
-            withStatuses('"world bank" is:public -is:unpublished updated:4m', [
-                "unpublished",
-                "non-redistributable",
-            ])
+            withFacet(
+                '"world bank" is:public -is:unpublished used:charts updated:4m',
+                "is",
+                ["unpublished", "non-redistributable"]
+            )
         ).toBe(
-            '"world bank" -is:unpublished updated:4m is:unpublished is:non-redistributable'
+            '"world bank" -is:unpublished used:charts updated:4m is:unpublished is:non-redistributable'
         )
     })
 
@@ -69,25 +77,34 @@ describe("rewriting the query from a column's filter", () => {
     })
 })
 
-describe(matchesStatuses, () => {
-    const both = statusesOf({ isPrivate: true, nonRedistributable: true })
+describe(matchesFacets, () => {
+    const dataset = {
+        isPrivate: true,
+        nonRedistributable: true,
+        numCharts: null,
+        numMultiDimViews: 0,
+    }
+    const both = facetValuesOf(dataset)
+    const matches = (query: string, values = both): boolean =>
+        matchesFacets(parseDatasetQuery(query), values)
 
-    it("matches a dataset with any of the statuses, unless one is left out", () => {
-        expect(matchesStatuses(parseDatasetQuery("is:public"), both)).toBe(
-            false
-        )
-        expect(
-            matchesStatuses(
-                parseDatasetQuery("is:public is:non-redistributable"),
-                both
-            )
-        ).toBe(true)
-        expect(
-            matchesStatuses(
-                parseDatasetQuery("is:non-redistributable -is:unpublished"),
-                both
-            )
-        ).toBe(false)
+    it("matches a dataset with any of a field's values, unless one is left out", () => {
+        expect(matches("is:public")).toBe(false)
+        expect(matches("is:public is:non-redistributable")).toBe(true)
+        expect(matches("is:non-redistributable -is:unpublished")).toBe(false)
+    })
+
+    it("needs every field to match", () => {
+        expect(matches("is:unpublished used:none")).toBe(true)
+        expect(matches("is:unpublished used:charts")).toBe(false)
+    })
+
+    it("tells datasets used only by multi-dims from unused ones", () => {
+        const inMultiDims = facetValuesOf({ ...dataset, numMultiDimViews: 12 })
+        expect(matches("used:none", inMultiDims)).toBe(false)
+        expect(matches("used:multi-dims", inMultiDims)).toBe(true)
+        expect(matches("used:charts", inMultiDims)).toBe(false)
+        expect(matches("-used:none", inMultiDims)).toBe(true)
     })
 })
 

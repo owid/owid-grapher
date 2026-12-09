@@ -44,20 +44,20 @@ import {
     highlightFunctionForSearchWords,
 } from "../adminShared/search.js"
 import {
-    DATASET_STATUSES,
+    DATASET_FACETS,
     DatasetQuery,
-    DatasetStatus,
+    Facet,
+    facetValuesOf,
     DateField,
     DateFilter,
     DateUnit,
     formatDateFilter,
     matchesDateFilter,
-    matchesStatuses,
+    matchesFacets,
     parseDatasetQuery,
     parseDateFilter,
-    statusesOf,
     withDateFilter,
-    withStatuses,
+    withFacet,
 } from "./datasetSearchQuery.js"
 import { ADMIN_BASE_URL } from "../settings/clientSettings.mjs"
 
@@ -69,6 +69,8 @@ interface ListedDataset {
     isPrivate: boolean
     nonRedistributable: boolean
     numCharts: number | null
+    numMultiDimViews: number
+    numMultiDims: number
     numIndicators: number | null
     viewsPerDay: number
     lastEditedAt: string
@@ -76,6 +78,10 @@ interface ListedDataset {
     createdAt: string
     createdBy: string
 }
+
+/** Charts, with each view of a multi-dim counted as one */
+const chartCount = (dataset: ListedDataset): number =>
+    (dataset.numCharts ?? 0) + dataset.numMultiDimViews
 
 const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
 
@@ -91,7 +97,7 @@ const COMPARE = {
     viewsPerDay: (a: ListedDataset, b: ListedDataset) =>
         a.viewsPerDay - b.viewsPerDay,
     numCharts: (a: ListedDataset, b: ListedDataset) =>
-        (a.numCharts ?? 0) - (b.numCharts ?? 0),
+        chartCount(a) - chartCount(b),
     numIndicators: (a: ListedDataset, b: ListedDataset) =>
         (a.numIndicators ?? 0) - (b.numIndicators ?? 0),
 }
@@ -470,6 +476,28 @@ function DateFilterDropdown({
     )
 }
 
+/** The charts that use a dataset, and how many of them are multi-dim views */
+function ChartsCell({ dataset }: { dataset: ListedDataset }) {
+    const { numMultiDimViews, numMultiDims } = dataset
+    return (
+        <>
+            <CountCell count={chartCount(dataset)} />
+            {numMultiDims > 0 && (
+                <div className="chart-list__meta">
+                    {numMultiDimViews.toLocaleString()} in {numMultiDims}{" "}
+                    {numMultiDims === 1 ? "multi-dim" : "multi-dims"}
+                </div>
+            )}
+        </>
+    )
+}
+
+/** The field whose terms each column's filter sets */
+const FACET_OF_COLUMN: Record<string, Facet> = {
+    dataset: "is",
+    numCharts: "used",
+}
+
 function createColumns(
     highlight: Highlighter,
     sort: Sort,
@@ -481,6 +509,13 @@ function createColumns(
     const sortOrderOf = (key: Sort["key"]) =>
         sort.key === key ? sort.order : null
     // Likewise filters: they're terms in the search, which the page applies
+    const facetFilterOf = (facet: Facet) => ({
+        filters: DATASET_FACETS[facet].map(({ value, label }) => ({
+            text: label,
+            value,
+        })),
+        filteredValue: query.facets[facet].included,
+    })
     const dateFilterOf = (field: DateField) => {
         const filter = query.dates[field]
         return {
@@ -498,11 +533,7 @@ function createColumns(
         {
             title: "Dataset",
             key: "dataset",
-            filters: DATASET_STATUSES.map(({ value, label }) => ({
-                text: label,
-                value,
-            })),
-            filteredValue: query.statuses,
+            ...facetFilterOf("is"),
             render: (_, dataset) => (
                 <DatasetCell dataset={dataset} highlight={highlight} />
             ),
@@ -545,10 +576,37 @@ function createColumns(
             ),
         },
         {
+            title: "Indicators",
+            key: "numIndicators",
+            filteredValue: null,
+            width: 110,
+            align: "right",
+            sorter: true,
+            sortOrder: sortOrderOf("numIndicators"),
+            sortDirections: DESCEND_FIRST,
+            render: (_, dataset) => <CountCell count={dataset.numIndicators} />,
+        },
+        {
+            title: (
+                <HeaderWithHelp
+                    title="Charts"
+                    help="Charts that use any of its indicators. Each combination of a multi-dim's dropdowns counts as one chart."
+                />
+            ),
+            key: "numCharts",
+            ...facetFilterOf("used"),
+            width: 140,
+            align: "right",
+            sorter: true,
+            sortOrder: sortOrderOf("numCharts"),
+            sortDirections: DESCEND_FIRST,
+            render: (_, dataset) => <ChartsCell dataset={dataset} />,
+        },
+        {
             title: (
                 <HeaderWithHelp
                     title="Views/day"
-                    help="Average daily views of its published charts over the last 365 days"
+                    help="Average daily views of the published charts and multi-dims that use it, over the last 365 days"
                 />
             ),
             key: "viewsPerDay",
@@ -559,33 +617,6 @@ function createColumns(
             sortOrder: sortOrderOf("viewsPerDay"),
             sortDirections: DESCEND_FIRST,
             render: (_, dataset) => <CountCell count={dataset.viewsPerDay} />,
-        },
-        {
-            title: (
-                <HeaderWithHelp
-                    title="Charts"
-                    help="Charts that use any of its indicators"
-                />
-            ),
-            key: "numCharts",
-            filteredValue: null,
-            width: 100,
-            align: "right",
-            sorter: true,
-            sortOrder: sortOrderOf("numCharts"),
-            sortDirections: DESCEND_FIRST,
-            render: (_, dataset) => <CountCell count={dataset.numCharts} />,
-        },
-        {
-            title: "Indicators",
-            key: "numIndicators",
-            filteredValue: null,
-            width: 110,
-            align: "right",
-            sorter: true,
-            sortOrder: sortOrderOf("numIndicators"),
-            sortDirections: DESCEND_FIRST,
-            render: (_, dataset) => <CountCell count={dataset.numIndicators} />,
         },
     ]
 }
@@ -617,7 +648,7 @@ export function DatasetsIndexPage() {
         return (data ?? []).filter(
             (dataset) =>
                 matchesWords(dataset) &&
-                matchesStatuses(query, statusesOf(dataset)) &&
+                matchesFacets(query, facetValuesOf(dataset)) &&
                 (!updated ||
                     matchesDateFilter(updated, dataset.lastEditedAt)) &&
                 (!created || matchesDateFilter(created, dataset.createdAt))
@@ -693,13 +724,24 @@ export function DatasetsIndexPage() {
                     pagination={false}
                     onChange={(_pagination, filters, sorter, { action }) => {
                         if (action === "filter") {
-                            changeSearch(
-                                withStatuses(
-                                    searchValue,
-                                    (filters.dataset ?? []) as DatasetStatus[]
-                                ),
-                                true
-                            )
+                            // Only the column whose filter changed is
+                            // rewritten, so the rest of the search keeps its order
+                            const current = parseDatasetQuery(searchValue)
+                            let next = searchValue
+                            for (const [column, facet] of Object.entries(
+                                FACET_OF_COLUMN
+                            )) {
+                                const values = (filters[column] ?? []).map(
+                                    String
+                                )
+                                const { included } = current.facets[facet]
+                                if (
+                                    values.length !== included.length ||
+                                    values.some((v) => !included.includes(v))
+                                )
+                                    next = withFacet(next, facet, values)
+                            }
+                            changeSearch(next, true)
                             return
                         }
                         const { columnKey, order } = Array.isArray(sorter)

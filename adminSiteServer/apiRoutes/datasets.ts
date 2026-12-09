@@ -34,7 +34,7 @@ export async function getDatasets(
         SELECT
             dc.datasetId,
             COUNT(*) AS numCharts,
-            ROUND(SUM(COALESCE(agv.views_365d, 0)) / 365, 1) AS viewsPerDay
+            SUM(COALESCE(agv.views_365d, 0)) AS views365d
         FROM (
             SELECT DISTINCT v.datasetId, cd.chartId
             FROM chart_dimensions cd
@@ -44,6 +44,28 @@ export async function getDatasets(
         JOIN chart_configs ON chart_configs.id = charts.configId
         LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND chart_configs.config ->> '$.isPublished' = "true")
         GROUP BY dc.datasetId
+    ),
+    multi_dim_counts AS (
+        SELECT
+            dv.datasetId,
+            COUNT(*) AS numMultiDimViews,
+            COUNT(DISTINCT dv.multiDimId) AS numMultiDims,
+            SUM(COALESCE(acv.views_365d, 0)) AS views365d
+        FROM (
+            -- Like a chart, a view uses every indicator in its config, not
+            -- only the y indicator it's linked to
+            SELECT DISTINCT v.datasetId, mdxcc.id, mdxcc.multiDimId, mdxcc.chartConfigId
+            FROM multi_dim_x_chart_configs mdxcc
+            JOIN chart_configs ON chart_configs.id = mdxcc.chartConfigId
+            JOIN JSON_TABLE(
+                chart_configs.config,
+                '$.dimensions[*]' COLUMNS (variableId INT PATH '$.variableId')
+            ) jt ON jt.variableId IS NOT NULL
+            JOIN variables v ON v.id = jt.variableId
+        ) dv
+        JOIN multi_dim_data_pages mdp ON mdp.id = dv.multiDimId
+        LEFT JOIN analytics_chart_views acv ON (acv.type = "multidim" AND acv.view_config_id = dv.chartConfigId AND mdp.published = 1)
+        GROUP BY dv.datasetId
     ),
     indicator_counts AS (
         SELECT datasetId, COUNT(*) AS numIndicators
@@ -58,7 +80,9 @@ export async function getDatasets(
         ad.isPrivate,
         ad.nonRedistributable,
         cc.numCharts,
-        cc.viewsPerDay,
+        COALESCE(mdc.numMultiDimViews, 0) AS numMultiDimViews,
+        COALESCE(mdc.numMultiDims, 0) AS numMultiDims,
+        ROUND((COALESCE(cc.views365d, 0) + COALESCE(mdc.views365d, 0)) / 365, 1) AS viewsPerDay,
         ic.numIndicators,
         GREATEST(ad.dataEditedAt, ad.metadataEditedAt) AS lastEditedAt,
         IF(ad.metadataEditedAt > ad.dataEditedAt, mu.fullName, du.fullName) AS lastEditedBy,
@@ -66,6 +90,7 @@ export async function getDatasets(
         cu.fullName AS createdBy
     FROM active_datasets ad
     LEFT JOIN chart_counts cc ON ad.id = cc.datasetId
+    LEFT JOIN multi_dim_counts mdc ON ad.id = mdc.datasetId
     LEFT JOIN indicator_counts ic ON ad.id = ic.datasetId
     JOIN users du ON du.id=ad.dataEditedByUserId
     JOIN users mu ON mu.id=ad.metadataEditedByUserId

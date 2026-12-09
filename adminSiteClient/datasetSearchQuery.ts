@@ -6,7 +6,8 @@ import { SearchWord, textSearchWords } from "../adminShared/search.js"
  * The datasets list's filters, kept as terms in the search text (and so in
  * the URL), the way the charts list keeps `is:draft` or `tag:Energy`:
  *
- * - `is:public`, `is:unpublished`, `is:non-redistributable`; several match
+ * - `is:public`, `is:unpublished`, `is:non-redistributable`, and
+ *   `used:charts`, `used:multi-dims`, `used:none`; several of a field match
  *   datasets with any of them, and `-is:unpublished` leaves those out
  * - `updated:4m`: last updated in the last 4 months (`d` days, `m` months,
  *   `y` years); `created:` works the same
@@ -14,13 +15,26 @@ import { SearchWord, textSearchWords } from "../adminShared/search.js"
  *   and `updated:..2026-03-31`
  */
 
-export const DATASET_STATUSES = [
-    { value: "public", label: "Public" },
-    { value: "unpublished", label: "Unpublished" },
-    { value: "non-redistributable", label: "Non-redistributable" },
-] as const
+/** Each field's values, in the order its column's filter lists them */
+export const DATASET_FACETS = {
+    is: [
+        { value: "public", label: "Public" },
+        { value: "unpublished", label: "Unpublished" },
+        { value: "non-redistributable", label: "Non-redistributable" },
+    ],
+    used: [
+        { value: "none", label: "Unused" },
+        { value: "charts", label: "In charts" },
+        { value: "multi-dims", label: "In multi-dims" },
+    ],
+} as const
 
-export type DatasetStatus = (typeof DATASET_STATUSES)[number]["value"]
+export type Facet = keyof typeof DATASET_FACETS
+
+export interface FacetFilter {
+    included: string[]
+    excluded: string[]
+}
 
 export type DateField = "updated" | "created"
 
@@ -36,16 +50,15 @@ export type DateFilter =
 export interface DatasetQuery {
     /** The words matched against each dataset's text */
     words: SearchWord[]
-    statuses: DatasetStatus[]
-    excludedStatuses: DatasetStatus[]
+    facets: Record<Facet, FacetFilter>
     dates: Partial<Record<DateField, DateFilter>>
 }
 
 const LAST = /^(\d+)([dmy])$/
 const BETWEEN = /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/
 
-function isStatus(value: string): value is DatasetStatus {
-    return DATASET_STATUSES.some((status) => status.value === value)
+function isFacet(field: string | undefined): field is Facet {
+    return field !== undefined && Object.hasOwn(DATASET_FACETS, field)
 }
 
 export function parseDateFilter(value: string): DateFilter | undefined {
@@ -68,7 +81,9 @@ export function formatDateFilter(filter: DateFilter): string {
         : `${filter.from ?? ""}..${filter.to ?? ""}`
 }
 
-type Filter = { status: DatasetStatus } | { field: DateField; date: DateFilter }
+type Filter =
+    | { facet: Facet; value: string }
+    | { field: DateField; date: DateFilter }
 
 /**
  * The filter a term sets, if it's one of this list's. Any other term, an
@@ -76,7 +91,11 @@ type Filter = { status: DatasetStatus } | { field: DateField; date: DateFilter }
  */
 function filterOfTerm(term: SearchTerm): Filter | undefined {
     const value = term.value.toLowerCase()
-    if (term.field === "is" && isStatus(value)) return { status: value }
+    if (
+        isFacet(term.field) &&
+        DATASET_FACETS[term.field].some((option) => option.value === value)
+    )
+        return { facet: term.field, value }
     // Leaving out a date range would rarely be meant
     if (
         (term.field === "updated" || term.field === "created") &&
@@ -91,16 +110,20 @@ function filterOfTerm(term: SearchTerm): Filter | undefined {
 export function parseDatasetQuery(query: string): DatasetQuery {
     const parsed: DatasetQuery = {
         words: [],
-        statuses: [],
-        excludedStatuses: [],
+        facets: {
+            is: { included: [], excluded: [] },
+            used: { included: [], excluded: [] },
+        },
         dates: {},
     }
     for (const term of parseSearchQuery(query)) {
         const filter = filterOfTerm(term)
         if (!filter) parsed.words.push(...textSearchWords(term))
         else if ("date" in filter) parsed.dates[filter.field] = filter.date
-        else if (term.negate) parsed.excludedStatuses.push(filter.status)
-        else parsed.statuses.push(filter.status)
+        else
+            parsed.facets[filter.facet][
+                term.negate ? "excluded" : "included"
+            ].push(filter.value)
     }
     return parsed
 }
@@ -124,14 +147,15 @@ function rewrite(
     return [...kept, ...added].join(" ")
 }
 
-export function withStatuses(
+export function withFacet(
     query: string,
-    statuses: readonly DatasetStatus[]
+    facet: Facet,
+    values: readonly string[]
 ): string {
     return rewrite(
         query,
-        (filter) => "status" in filter,
-        statuses.map((status) => `is:${status}`)
+        (filter) => "facet" in filter && filter.facet === facet,
+        values.map((value) => `${facet}:${value}`)
     )
 }
 
@@ -147,25 +171,40 @@ export function withDateFilter(
     )
 }
 
-export function statusesOf(dataset: {
+/** The values of each field that describe a dataset */
+export function facetValuesOf(dataset: {
     isPrivate: boolean
     nonRedistributable: boolean
-}): DatasetStatus[] {
-    return [
-        dataset.isPrivate ? "unpublished" : "public",
-        ...(dataset.nonRedistributable ? ["non-redistributable" as const] : []),
+    numCharts: number | null
+    numMultiDimViews: number
+}): Record<Facet, string[]> {
+    const used = [
+        ...(dataset.numCharts ? ["charts"] : []),
+        ...(dataset.numMultiDimViews ? ["multi-dims"] : []),
     ]
+    return {
+        is: [
+            dataset.isPrivate ? "unpublished" : "public",
+            ...(dataset.nonRedistributable ? ["non-redistributable"] : []),
+        ],
+        used: used.length > 0 ? used : ["none"],
+    }
 }
 
-/** Whether a dataset with these statuses passes the query's status filters */
-export function matchesStatuses(
+/** Whether a dataset with these values passes the query's field filters */
+export function matchesFacets(
     query: DatasetQuery,
-    statuses: readonly DatasetStatus[]
+    values: Record<Facet, readonly string[]>
 ): boolean {
-    return (
-        (query.statuses.length === 0 ||
-            query.statuses.some((status) => statuses.includes(status))) &&
-        !query.excludedStatuses.some((status) => statuses.includes(status))
+    return Object.entries(query.facets).every(
+        ([facet, { included, excluded }]) => {
+            const own = values[facet as Facet]
+            return (
+                (included.length === 0 ||
+                    included.some((value) => own.includes(value))) &&
+                !excluded.some((value) => own.includes(value))
+            )
+        }
     )
 }
 
