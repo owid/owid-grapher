@@ -25,12 +25,12 @@ async function isStoredPublished(
     request: APIRequestContext,
     chartId: number
 ): Promise<boolean> {
-    const response = await request.get("/admin/api/charts.json")
+    const response = await request.get(
+        `/admin/api/charts/${chartId}.settings.json`
+    )
     expect(response.ok()).toBe(true)
-    const { charts } = (await response.json()) as {
-        charts: { id: number; isPublished: 0 | 1 }[]
-    }
-    return Boolean(charts.find((chart) => chart.id === chartId)!.isPublished)
+    const { published } = (await response.json()) as { published: boolean }
+    return published
 }
 
 function waitForPublicationPatch(
