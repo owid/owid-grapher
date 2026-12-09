@@ -214,7 +214,10 @@ getPlainRouteWithROTransaction(
                     chart.config,
                     chart.id,
                     trx,
-                    { isPublished: chart.published }
+                    {
+                        isPublished: chart.published,
+                        forceDatapage: chart.forceDatapage,
+                    }
                 )
             res.send(previewDataPageOrGrapherPage)
             return
