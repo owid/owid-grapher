@@ -451,6 +451,9 @@ export function DatasetsIndexPage() {
                     columns={createColumns(highlight, sort)}
                     dataSource={sorted.slice(0, visibleCount)}
                     rowKey={(dataset) => dataset.id}
+                    // Only on the sort arrows, so it never shows alongside a
+                    // header's help, which is on its title
+                    showSorterTooltip={{ target: "sorter-icon" }}
                     loading={!data}
                     pagination={false}
                     onChange={(_pagination, _filters, sorter) => {
