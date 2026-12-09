@@ -22,6 +22,7 @@ import {
     TimestampCell,
 } from "./ChartList.js"
 import { useListSearch } from "./useListSearch.js"
+import { ADMIN_BASE_URL } from "../settings/clientSettings.mjs"
 
 interface ListedDataset {
     id: number
@@ -60,22 +61,44 @@ const searchedText = (dataset: ListedDataset) => [
     dataset.lastEditedBy,
 ]
 
+/** A bare link, so it pastes into docs and chats as a link in their own style */
+function linkHtml(text: string, href: string): string {
+    const link = document.createElement("a")
+    link.href = href
+    link.textContent = text
+    return link.outerHTML
+}
+
+async function copyNameAsLink(dataset: ListedDataset): Promise<void> {
+    const url = `${ADMIN_BASE_URL}/admin/datasets/${dataset.id}`
+    try {
+        await navigator.clipboard.write([
+            new ClipboardItem({
+                "text/plain": new Blob([dataset.name], { type: "text/plain" }),
+                "text/html": new Blob([linkHtml(dataset.name, url)], {
+                    type: "text/html",
+                }),
+            }),
+        ])
+        void message.success("Copied name as a link")
+    } catch {
+        void message.error("Couldn't copy to the clipboard")
+    }
+}
+
 async function copyCatalogPath(catalogPath: string): Promise<void> {
     if (await copyToClipboard(catalogPath))
         void message.success("Copied catalog path")
     else void message.error("Couldn't copy to the clipboard")
 }
 
-/** Keeps a drag across the name, to select it, from opening the dataset */
-function cancelIfSelecting(event: React.MouseEvent): void {
-    if (window.getSelection()?.toString()) event.preventDefault()
-}
-
 /**
- * Copies the selected name as a bare link, so it pastes into docs and chats as
- * a link in their own style, without the list's font and colours
+ * Copies the selected name as a bare link, without the list's font and
+ * colours
  */
-function copyAsLink(event: React.ClipboardEvent<HTMLAnchorElement>): void {
+function copySelectionAsLink(
+    event: React.ClipboardEvent<HTMLAnchorElement>
+): void {
     const selection = window.getSelection()
     const text = selection?.toString()
     if (
@@ -86,12 +109,74 @@ function copyAsLink(event: React.ClipboardEvent<HTMLAnchorElement>): void {
         )
     )
         return
-    const link = document.createElement("a")
-    link.href = event.currentTarget.href
-    link.textContent = text
     event.clipboardData.setData("text/plain", text)
-    event.clipboardData.setData("text/html", link.outerHTML)
+    event.clipboardData.setData(
+        "text/html",
+        linkHtml(text, event.currentTarget.href)
+    )
     event.preventDefault()
+}
+
+/**
+ * The dataset's name as a link whose text can be selected by dragging across
+ * it, which links in the admin otherwise don't allow, and copied as a link
+ */
+function NameLink({
+    dataset,
+    children,
+}: {
+    dataset: ListedDataset
+    children: React.ReactNode
+}) {
+    // Where the pointer went down, to tell a click from a drag that selects
+    const pressedAt = useRef<{ x: number; y: number } | null>(null)
+    return (
+        <Link
+            to={`/datasets/${dataset.id}`}
+            className="dataset-list__name"
+            // Otherwise dragging across it would drag the link
+            draggable={false}
+            onMouseDown={(event) => {
+                pressedAt.current = { x: event.clientX, y: event.clientY }
+            }}
+            onClick={(event) => {
+                const from = pressedAt.current
+                if (
+                    from &&
+                    Math.hypot(event.clientX - from.x, event.clientY - from.y) >
+                        3
+                )
+                    event.preventDefault()
+            }}
+            onCopy={copySelectionAsLink}
+        >
+            {children}
+        </Link>
+    )
+}
+
+/** Shown on hovering the line it ends */
+function CopyButton({
+    what,
+    onClick,
+}: {
+    what: string
+    onClick: () => Promise<void>
+}) {
+    return (
+        <Tooltip title={`Copy ${what}`}>
+            <button
+                type="button"
+                className="dataset-list__copy"
+                aria-label={`Copy ${what}`}
+                onClick={() => {
+                    void onClick()
+                }}
+            >
+                <FontAwesomeIcon icon={faCopy} />
+            </button>
+        </Tooltip>
+    )
 }
 
 /**
@@ -113,43 +198,31 @@ function DatasetCell({
     const { catalogPath } = dataset
     return (
         <>
-            <div
-                className="chart-list__title dataset-list__title dataset-list__line"
-                title={dataset.name}
-            >
-                {labels.length > 0 && (
-                    <span className="chart-list__draft-label dataset-list__label">
-                        {labels.join(", ")}:
-                    </span>
-                )}
-                {/* Not draggable, so that dragging across it selects it */}
-                <Link
-                    to={`/datasets/${dataset.id}`}
-                    className="dataset-list__name"
-                    draggable={false}
-                    onClick={cancelIfSelecting}
-                    onCopy={copyAsLink}
-                >
-                    {highlight(dataset.name)}
-                </Link>
+            <div className="chart-list__title dataset-list__title">
+                <span className="dataset-list__line" title={dataset.name}>
+                    {labels.length > 0 && (
+                        <span className="chart-list__draft-label dataset-list__label">
+                            {labels.join(", ")}:
+                        </span>
+                    )}
+                    <NameLink dataset={dataset}>
+                        {highlight(dataset.name)}
+                    </NameLink>
+                </span>
+                <CopyButton
+                    what="name as a link"
+                    onClick={() => copyNameAsLink(dataset)}
+                />
             </div>
             <div className="chart-list__meta dataset-list__meta">
                 <span className="dataset-list__line">
                     {highlight(catalogPath ?? dataset.namespace)}
                 </span>
                 {catalogPath && (
-                    <Tooltip title="Copy catalog path">
-                        <button
-                            type="button"
-                            className="dataset-list__copy"
-                            aria-label="Copy catalog path"
-                            onClick={() => {
-                                void copyCatalogPath(catalogPath)
-                            }}
-                        >
-                            <FontAwesomeIcon icon={faCopy} />
-                        </button>
-                    </Tooltip>
+                    <CopyButton
+                        what="catalog path"
+                        onClick={() => copyCatalogPath(catalogPath)}
+                    />
                 )}
             </div>
         </>

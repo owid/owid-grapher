@@ -19,27 +19,32 @@
     font-size: 15px;
 }
 
+// As wide as their text, so that only hovering the name or path shows its copy
+// button, and the button stays in view when a long one is cut off
+.dataset-list__title,
+.dataset-list__meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+}
+
 // Links in the admin can't be selected (see `.clickable`); the name can, so it
 // can be copied
 .chart-list__title .dataset-list__name {
     user-select: text;
 }
 
-// The copy button stays in view when a long path is cut off
-.dataset-list__meta {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-// Only shown on the row under the pointer, so the list doesn't repeat it on
-// every line
+// Only shown on hovering the line it ends, so the list doesn't repeat them on
+// every row
 .dataset-list__copy {
     flex-shrink: 0;
     padding: 0 2px;
     border: none;
     background: none;
     color: #999;
+    font-size: 12px;
     line-height: 1;
     opacity: 0;
 
@@ -48,7 +53,8 @@
     }
 }
 
-.ant-table-row:hover .dataset-list__copy,
+.dataset-list__title:hover .dataset-list__copy,
+.dataset-list__meta:hover .dataset-list__copy,
 .dataset-list__copy:focus-visible {
     opacity: 1;
 }
