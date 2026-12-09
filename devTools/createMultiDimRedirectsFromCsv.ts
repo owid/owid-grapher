@@ -271,13 +271,7 @@ async function unpublishChartsForSources(
         }
 
         console.log(`Unpublishing chart '${slug}'`)
-        await setChartPublished(
-            trx,
-            chartConfig.id,
-            chartConfig.config,
-            false,
-            user as DbPlainUser
-        )
+        await setChartPublished(trx, chartConfig, false, user as DbPlainUser)
     }
 }
 
