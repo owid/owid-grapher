@@ -464,42 +464,32 @@
     gap: 12px 20px;
 }
 
-@container (max-width: 640px) {
-    .democracy-development-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-.democracy-development__frame {
-    container-type: inline-size;
-}
-
 .democracy-development-panel {
     position: relative;
     min-width: 0;
-
-    // FACET_LABEL_FONT_WEIGHT
-
-    // Two lines, so the four plots start level
-
-    // SCATTER_LABEL_DEFAULT_FONT_SIZE, with a halo
+    // Title, subtitle and plot share the row's tracks, so the plots of a row start level, as Grapher's facets do
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0;
 }
 
-// Grapher's facet titles are bold and up to 15px; these sit a step above, as the panels are large
+// FACET_LABEL_FONT_WEIGHT; the size, from Grapher's getFacetLabelFontSize, is set inline
 .democracy-development-panel__title {
-    font-size: 16px;
     font-weight: 700;
     color: $dark-text;
-    line-height: 1.25;
-    margin: 0;
+    line-height: 1.2;
+    margin: 0 0 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .democracy-development-panel__unit {
-    font-size: 13px;
     color: $light-text;
     line-height: 1.25;
-    margin: 0 0 4px;
-    min-height: 30px;
+    margin: 0;
+    align-self: start;
 }
 
 .democracy-development-panel__svg {
@@ -511,7 +501,6 @@
 
     text {
         fill: $dark-text;
-        font-size: 12px;
     }
 
     circle {

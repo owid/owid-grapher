@@ -1,9 +1,16 @@
-import { useCallback, useMemo, useRef } from "react"
+import { useCallback, useEffect, useMemo, useRef } from "react"
 import cx from "clsx"
+
+import { BezierArrow } from "@ourworldindata/grapher"
+import {
+    GRAY_70,
+    GRAY_80,
+} from "@ourworldindata/grapher/src/color/ColorConstants.js"
 
 import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 
 import type { Feed } from "../core/feed.js"
+import { FacetLayout, panelHeight } from "../core/layout.js"
 import { panelPoints, PointFilters } from "../core/points.js"
 import type {
     EntityId,
@@ -42,6 +49,7 @@ import {
     WEDGE_LABEL_PAD,
     WEDGE_LABEL_WEIGHT,
     wrapIntoWedge,
+    textWidth,
     wrapToWidth,
 } from "../core/wedge.js"
 
@@ -71,37 +79,19 @@ interface ScatterPanelProps {
     hovered: EntityId | null
     hoverContinent: string | null
     sizeByPopulation: boolean
-    /** Size the empty corner to this year's points instead of the index's fixed size */
-    dynamicTriangle: boolean
+    layout: FacetLayout
+    /** The widest y-axis labels of any panel, so every plot starts at the same x, as Grapher's facets do */
+    sharedLeft: number
+    onLeft: (yKey: OutcomeKey, left: number) => void
     maxPop: number
     onHover: (eid: EntityId | null, context?: HoverContext) => void
     onToggle: (eid: EntityId) => void
 }
 
 /**
- * The legs, as a share of the plot's width and height, of the largest triangle in the bottom-right
- * corner that no bubble enters, less a small gap, and capped so that it never takes over the plot.
- * A point at (dx, dy) from the corner lies inside legs a·W × a·H when dx/W + dy/H < a.
- */
-export function largestEmptyCorner(
-    points: { dx: number; dy: number; r: number }[],
-    W: number,
-    H: number,
-    { gap = 4, max = 0.7 }: { gap?: number; max?: number } = {}
-): number {
-    if (W <= 0 || H <= 0) return 0
-    let a = max
-    for (const { dx, dy, r } of points) {
-        // The bubble's edge nearest the hypotenuse
-        const reach = dx / W + dy / H - (r + gap) * Math.hypot(1 / W, 1 / H)
-        if (reach < a) a = reach
-    }
-    return Math.max(0, a)
-}
-
-/**
- * A wedge label set above its triangle, right-aligned with the plot, with a line from the label down
- * to the middle of the hypotenuse. A white halo keeps it legible over the dots it may cross.
+ * A wedge label set above its triangle, right-aligned with the plot, with a curved arrow down to the
+ * middle of the hypotenuse: the annotation style of our other bespoke charts (gray text and a
+ * gray Grapher BezierArrow, both with a background halo so they stay legible over dots).
  */
 function OutsideWedgeLabel({
     label,
@@ -116,22 +106,40 @@ function OutsideWedgeLabel({
     aW: number
     aH: number
 }): React.ReactElement {
-    const gap = 14
-    const lastBaseline = bottom - aH - gap
     const n = label.lines.length
-    const lineTop = lastBaseline + 4
-    const midX = right - aW / 2
-    const midY = bottom - aH / 2
+    const lastBaseline = bottom - aH - CALLOUT_GAP
+    const textWidest = Math.max(
+        ...label.lines.map((l) => textWidth(l, label.px))
+    )
+    // Out of the triangle, perpendicular to its hypotenuse
+    const len = Math.hypot(aW, aH)
+    const normal = { x: -aH / len, y: -aW / len }
+    const end = {
+        x: right - aW / 2 + normal.x * 3,
+        y: bottom - aH / 2 + normal.y * 3,
+    }
+    const start = {
+        x: Math.max(right - WEDGE_LABEL_PAD - textWidest / 2, end.x - 40),
+        y: lastBaseline + 4,
+    }
+    const reach = Math.hypot(end.x - start.x, end.y - start.y)
+    const arrow = {
+        start,
+        end,
+        startHandleOffset: { x: 0, y: 0.4 * reach },
+        endHandleOffset: {
+            x: normal.x * 0.4 * reach,
+            y: normal.y * 0.4 * reach,
+        },
+        headLength: CALLOUT_ARROW_HEAD_LENGTH,
+    }
     return (
-        <g className="democracy-development-panel__wedge-callout">
-            <line
-                x1={midX.toFixed(1)}
-                y1={midY.toFixed(1)}
-                x2={Math.min(midX + aW / 4, right - 8).toFixed(1)}
-                y2={lineTop.toFixed(1)}
-                stroke={WEDGE_FILL}
-                strokeWidth={1}
-            />
+        <g
+            className="democracy-development-panel__wedge-callout"
+            pointerEvents="none"
+        >
+            <BezierArrow {...arrow} color="white" width={3} />
+            <BezierArrow {...arrow} color={GRAY_70} width={1} />
             {label.lines.map((line, i) => (
                 <text
                     key={i}
@@ -139,7 +147,7 @@ function OutsideWedgeLabel({
                     x={right - WEDGE_LABEL_PAD}
                     y={(lastBaseline - (n - 1 - i) * label.lh).toFixed(1)}
                     textAnchor="end"
-                    fill={WEDGE_FILL}
+                    fill={GRAY_80}
                     style={{
                         fontSize: label.px,
                         fontWeight: WEDGE_LABEL_WEIGHT,
@@ -151,6 +159,9 @@ function OutsideWedgeLabel({
         </g>
     )
 }
+
+const CALLOUT_GAP = 22
+const CALLOUT_ARROW_HEAD_LENGTH = 4
 
 /** Bubble radius: a sqrt scale on [0, maxPop], so area is proportional to population */
 export function radiusOf(
@@ -177,7 +188,9 @@ export function ScatterPanel({
     hovered,
     hoverContinent,
     sizeByPopulation,
-    dynamicTriangle,
+    layout,
+    sharedLeft,
+    onLeft,
     maxPop,
     onHover,
     onToggle,
@@ -188,7 +201,8 @@ export function ScatterPanel({
     const y = Y_VARS[yKey]
 
     const w = width
-    const h = Math.max(180, Math.min(300, Math.round(w * 0.62)))
+    const h = panelHeight(w)
+    const { fontSize, tickFontSize } = layout
 
     const points = useMemo(
         () => panelPoints(feed, xKey, yKey, year, filters),
@@ -223,17 +237,19 @@ export function ScatterPanel({
             ),
         [domain, y.scale, h]
     )
-    const left = Math.max(
+    const ownLeft = Math.max(
         28,
         Math.round(
             Math.max(
                 0,
                 ...ticks
                     .filter((t) => !t.gridLineOnly)
-                    .map((t) => y.fmtTick(t.value).length)
-            ) * 6.6
-        ) + 10
+                    .map((t) => textWidth(y.fmtTick(t.value), tickFontSize))
+            )
+        ) + 6
     )
+    useEffect(() => onLeft(yKey, ownLeft), [onLeft, yKey, ownLeft])
+    const left = Math.max(ownLeft, sharedLeft)
     const right = w - PANEL_MARGIN.right
     const top = PANEL_MARGIN.top
     const bottom = h - PANEL_MARGIN.bottom
@@ -276,19 +292,7 @@ export function ScatterPanel({
         if (w <= 0) return null
         const W = right - left
         const H = bottom - top
-        // Dynamic: the largest corner triangle (legs in proportion to the plot) that no bubble enters.
-        const a = dynamicTriangle
-            ? largestEmptyCorner(
-                  positioned.map((d) => ({
-                      dx: right - d.px,
-                      dy: bottom - d.py,
-                      r: radiusOf(d, sizeByPopulation, maxPop),
-                  })),
-                  W,
-                  H
-              )
-            : x.wedgeLeg[yKey]
-        if (a <= 0) return null
+        const a = x.wedgeLeg[yKey]
         const pts: [number, number][] = [
             [right - a * W, bottom],
             [right, bottom],
@@ -312,20 +316,7 @@ export function ScatterPanel({
             outside,
             fits: wrapped !== null,
         }
-    }, [
-        w,
-        x,
-        yKey,
-        y,
-        left,
-        right,
-        top,
-        bottom,
-        dynamicTriangle,
-        positioned,
-        sizeByPopulation,
-        maxPop,
-    ])
+    }, [w, x, yKey, y, left, right, top, bottom])
 
     const layerMode =
         hovered !== null || selected.size > 0 || hoverContinent !== null
@@ -432,8 +423,23 @@ export function ScatterPanel({
             data-panel={yKey}
             data-wedge-label-fits={wedge?.fits}
         >
-            <h3 className="democracy-development-panel__title">{y.title}</h3>
-            <p className="democracy-development-panel__unit">{y.unit}</p>
+            {/* Grapher's facet titles: bold, one line, sized to the cell, and level with the plot area */}
+            <h3
+                className="democracy-development-panel__title"
+                style={{ fontSize, paddingLeft: left }}
+            >
+                {y.title}
+            </h3>
+            <p
+                className="democracy-development-panel__unit"
+                style={{
+                    fontSize: tickFontSize,
+                    paddingLeft: left,
+                    marginBottom: 0.5 * fontSize,
+                }}
+            >
+                {y.unit}
+            </p>
             {w > 0 && (
                 <svg
                     ref={svgRef}
@@ -441,6 +447,7 @@ export function ScatterPanel({
                     width={w}
                     height={h}
                     viewBox={`0 0 ${w} ${h}`}
+                    style={{ fontSize: tickFontSize }}
                     role="img"
                     aria-label={`${y.title} against ${x.label}`}
                 >

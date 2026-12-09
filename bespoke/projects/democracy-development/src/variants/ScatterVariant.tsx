@@ -22,10 +22,12 @@ import { ChartSkeleton } from "../../../../components/ChartSkeleton/ChartSkeleto
 import { ChartError } from "../../../../components/ChartError/ChartError.js"
 import { BespokeMetadataProvider } from "../../../../components/MetadataModal/BespokeMetadataContext.js"
 import { useUrlState } from "../../../../hooks/useUrlState.js"
+import { useContainerWidth } from "../../../../hooks/useContainerWidth.js"
 
 import type { DemocracyDevelopmentConfig } from "../index.js"
 import { Feed, queryClient, useFeed } from "../core/feed.js"
 import { sourceLine } from "../core/sources.js"
+import { facetLayout } from "../core/layout.js"
 import { maxPopulation, selectedIds } from "../core/points.js"
 import { EntityId, INDEX_KEYS, IndexKey, OUTCOME_KEYS } from "../core/types.js"
 import {
@@ -226,6 +228,17 @@ function CaptionedScatterVariant({
     }, [hovered])
 
     // In state rather than a ref, so the tooltip gets the element once it is mounted
+    const { width: gridWidth, ref: gridRef } = useContainerWidth()
+    const layout = facetLayout(gridWidth)
+    const [panelLefts, setPanelLefts] = useState<Record<string, number>>({})
+    const onPanelLeft = useCallback(
+        (yKey: string, left: number) =>
+            setPanelLefts((prev) =>
+                prev[yKey] === left ? prev : { ...prev, [yKey]: left }
+            ),
+        []
+    )
+    const sharedLeft = Math.max(0, ...Object.values(panelLefts))
     const [frameElement, setFrameElement] = useState<HTMLDivElement | null>(
         null
     )
@@ -306,7 +319,14 @@ function CaptionedScatterVariant({
                             sizeByPopulation={sizeByPopulation}
                             maxPop={maxPop}
                         />
-                        <div className="democracy-development-grid">
+                        <div
+                            ref={gridRef}
+                            className="democracy-development-grid"
+                            style={{
+                                gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+                                gap: Math.round(layout.fontSize),
+                            }}
+                        >
                             {OUTCOME_KEYS.map((yKey) => (
                                 <ScatterPanel
                                     key={yKey}
@@ -321,7 +341,9 @@ function CaptionedScatterVariant({
                                     hovered={hovered?.eid ?? null}
                                     hoverContinent={hoverContinent}
                                     sizeByPopulation={sizeByPopulation}
-                                    dynamicTriangle={!!config.dynamicTriangles}
+                                    layout={layout}
+                                    sharedLeft={sharedLeft}
+                                    onLeft={onPanelLeft}
                                     maxPop={maxPop}
                                     onHover={onHover}
                                     onToggle={toggleEntity}
