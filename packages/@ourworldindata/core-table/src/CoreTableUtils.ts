@@ -204,7 +204,8 @@ export type InterpolationProvider<C extends InterpolationContext> = (
     validIndices: ArrayLike<number>,
     context: C,
     start: number,
-    end: number
+    end: number,
+    rowTimesAsc?: Time[]
 ) => void
 
 export function linearInterpolation(
@@ -296,6 +297,90 @@ export function linearInterpolation(
     }
 }
 
+function fillLeadingGap(
+    valuesSortedByTimeAsc: CoreValueType[],
+    timesAsc: Time[],
+    rowTimesAsc: Time[],
+    start: number,
+    validIndex: number,
+    timeToleranceForwards: number
+): void {
+    if (validIndex <= start) return
+
+    const validValue = valuesSortedByTimeAsc[validIndex]
+    const timeOfValid = timesAsc[validIndex]
+
+    if (timeToleranceForwards === Infinity) {
+        valuesSortedByTimeAsc.fill(validValue, start, validIndex)
+        timesAsc.fill(timeOfValid, start, validIndex)
+        return
+    }
+    if (timeToleranceForwards === 0) {
+        valuesSortedByTimeAsc.fill(
+            ErrorValueTypes.NoValueWithinTolerance,
+            start,
+            validIndex
+        )
+        return
+    }
+
+    for (let index = validIndex - 1; index >= start; index--) {
+        if (timeOfValid - rowTimesAsc[index] <= timeToleranceForwards) {
+            valuesSortedByTimeAsc[index] = validValue
+            timesAsc[index] = timeOfValid
+        } else {
+            valuesSortedByTimeAsc.fill(
+                ErrorValueTypes.NoValueWithinTolerance,
+                start,
+                index + 1
+            )
+            break
+        }
+    }
+}
+
+function fillTrailingGap(
+    valuesSortedByTimeAsc: CoreValueType[],
+    timesAsc: Time[],
+    rowTimesAsc: Time[],
+    validIndex: number,
+    end: number,
+    timeToleranceBackwards: number
+): void {
+    if (validIndex + 1 >= end) return
+
+    const validValue = valuesSortedByTimeAsc[validIndex]
+    const timeOfValid = timesAsc[validIndex]
+
+    if (timeToleranceBackwards === Infinity) {
+        valuesSortedByTimeAsc.fill(validValue, validIndex + 1, end)
+        timesAsc.fill(timeOfValid, validIndex + 1, end)
+        return
+    }
+    if (timeToleranceBackwards === 0) {
+        valuesSortedByTimeAsc.fill(
+            ErrorValueTypes.NoValueWithinTolerance,
+            validIndex + 1,
+            end
+        )
+        return
+    }
+
+    for (let index = validIndex + 1; index < end; index++) {
+        if (rowTimesAsc[index] - timeOfValid <= timeToleranceBackwards) {
+            valuesSortedByTimeAsc[index] = validValue
+            timesAsc[index] = timeOfValid
+        } else {
+            valuesSortedByTimeAsc.fill(
+                ErrorValueTypes.NoValueWithinTolerance,
+                index,
+                end
+            )
+            break
+        }
+    }
+}
+
 export function toleranceInterpolation(
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
@@ -319,7 +404,7 @@ export function toleranceInterpolation(
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
 
-    // If the two indices are the same, then there are no valid values in this range.
+    // No valid values in this range
     if (distBetweenStartAndEnd === 0) {
         valuesSortedByTimeAsc.fill(
             ErrorValueTypes.NoValueWithinTolerance,
@@ -328,7 +413,7 @@ export function toleranceInterpolation(
         )
         return
     }
-    // All values in this range are valid, we can short-circuit
+    // All values in this range are valid
     if (distBetweenStartAndEnd === end - start) {
         return
     }
@@ -337,150 +422,54 @@ export function toleranceInterpolation(
     const isInfiniteBackwards = timeToleranceBackwards === Infinity
     const isInfiniteForwards = timeToleranceForwards === Infinity
 
-    // If the two indices differ by 1, then there is only one valid value in this range.
+    // Only one valid value in this range
     if (distBetweenStartAndEnd === 1) {
         const onlyValidIndex = validIndices[startIndexInValidIndices]
-        const onlyValidValue = valuesSortedByTimeAsc[onlyValidIndex]
-        const timeOfOnlyValid = timesAsc[onlyValidIndex]
-
         if (isInfiniteBackwards && isInfiniteForwards) {
-            valuesSortedByTimeAsc.fill(onlyValidValue, start, end)
-            timesAsc.fill(timeOfOnlyValid, start, end)
+            valuesSortedByTimeAsc.fill(
+                valuesSortedByTimeAsc[onlyValidIndex],
+                start,
+                end
+            )
+            timesAsc.fill(timesAsc[onlyValidIndex], start, end)
             return
         }
-
-        // Fill leading gap [start, onlyValidIndex) using forwards tolerance
-        if (onlyValidIndex > start) {
-            if (isInfiniteForwards) {
-                valuesSortedByTimeAsc.fill(
-                    onlyValidValue,
-                    start,
-                    onlyValidIndex
-                )
-                timesAsc.fill(timeOfOnlyValid, start, onlyValidIndex)
-            } else if (timeToleranceForwards === 0) {
-                valuesSortedByTimeAsc.fill(
-                    ErrorValueTypes.NoValueWithinTolerance,
-                    start,
-                    onlyValidIndex
-                )
-            } else {
-                for (let index = onlyValidIndex - 1; index >= start; index--) {
-                    if (
-                        timeOfOnlyValid - rowTimesAsc[index] <=
-                        timeToleranceForwards
-                    ) {
-                        valuesSortedByTimeAsc[index] = onlyValidValue
-                        timesAsc[index] = timeOfOnlyValid
-                    } else {
-                        valuesSortedByTimeAsc.fill(
-                            ErrorValueTypes.NoValueWithinTolerance,
-                            start,
-                            index + 1
-                        )
-                        break
-                    }
-                }
-            }
-        }
-
-        // Fill trailing gap (onlyValidIndex, end) using backwards tolerance
-        if (onlyValidIndex + 1 < end) {
-            if (isInfiniteBackwards) {
-                valuesSortedByTimeAsc.fill(
-                    onlyValidValue,
-                    onlyValidIndex + 1,
-                    end
-                )
-                timesAsc.fill(timeOfOnlyValid, onlyValidIndex + 1, end)
-            } else if (timeToleranceBackwards === 0) {
-                valuesSortedByTimeAsc.fill(
-                    ErrorValueTypes.NoValueWithinTolerance,
-                    onlyValidIndex + 1,
-                    end
-                )
-            } else {
-                for (let index = onlyValidIndex + 1; index < end; index++) {
-                    if (
-                        rowTimesAsc[index] - timeOfOnlyValid <=
-                        timeToleranceBackwards
-                    ) {
-                        valuesSortedByTimeAsc[index] = onlyValidValue
-                        timesAsc[index] = timeOfOnlyValid
-                    } else {
-                        valuesSortedByTimeAsc.fill(
-                            ErrorValueTypes.NoValueWithinTolerance,
-                            index,
-                            end
-                        )
-                        break
-                    }
-                }
-            }
-        }
+        fillLeadingGap(
+            valuesSortedByTimeAsc,
+            timesAsc,
+            rowTimesAsc,
+            start,
+            onlyValidIndex,
+            timeToleranceForwards
+        )
+        fillTrailingGap(
+            valuesSortedByTimeAsc,
+            timesAsc,
+            rowTimesAsc,
+            onlyValidIndex,
+            end,
+            timeToleranceBackwards
+        )
         return
     }
 
-    // Multiple valid values in [start, end): process leading gap, interior gaps, and trailing gap
-    const firstValidIndex = validIndices[startIndexInValidIndices]
-    if (firstValidIndex > start) {
-        const firstValidValue = valuesSortedByTimeAsc[firstValidIndex]
-        const timeOfFirst = timesAsc[firstValidIndex]
-        if (isInfiniteForwards) {
-            valuesSortedByTimeAsc.fill(firstValidValue, start, firstValidIndex)
-            timesAsc.fill(timeOfFirst, start, firstValidIndex)
-        } else if (timeToleranceForwards === 0) {
-            valuesSortedByTimeAsc.fill(
-                ErrorValueTypes.NoValueWithinTolerance,
-                start,
-                firstValidIndex
-            )
-        } else {
-            for (let index = firstValidIndex - 1; index >= start; index--) {
-                if (timeOfFirst - rowTimesAsc[index] <= timeToleranceForwards) {
-                    valuesSortedByTimeAsc[index] = firstValidValue
-                    timesAsc[index] = timeOfFirst
-                } else {
-                    valuesSortedByTimeAsc.fill(
-                        ErrorValueTypes.NoValueWithinTolerance,
-                        start,
-                        index + 1
-                    )
-                    break
-                }
-            }
-        }
-    }
-
-    const lastValidIndex = validIndices[endIndexInValidIndices - 1]
-    if (lastValidIndex + 1 < end) {
-        const lastValidValue = valuesSortedByTimeAsc[lastValidIndex]
-        const timeOfLast = timesAsc[lastValidIndex]
-        if (isInfiniteBackwards) {
-            valuesSortedByTimeAsc.fill(lastValidValue, lastValidIndex + 1, end)
-            timesAsc.fill(timeOfLast, lastValidIndex + 1, end)
-        } else if (timeToleranceBackwards === 0) {
-            valuesSortedByTimeAsc.fill(
-                ErrorValueTypes.NoValueWithinTolerance,
-                lastValidIndex + 1,
-                end
-            )
-        } else {
-            for (let index = lastValidIndex + 1; index < end; index++) {
-                if (rowTimesAsc[index] - timeOfLast <= timeToleranceBackwards) {
-                    valuesSortedByTimeAsc[index] = lastValidValue
-                    timesAsc[index] = timeOfLast
-                } else {
-                    valuesSortedByTimeAsc.fill(
-                        ErrorValueTypes.NoValueWithinTolerance,
-                        index,
-                        end
-                    )
-                    break
-                }
-            }
-        }
-    }
+    // Multiple valid values: fill leading gap, trailing gap, and interior gaps
+    fillLeadingGap(
+        valuesSortedByTimeAsc,
+        timesAsc,
+        rowTimesAsc,
+        start,
+        validIndices[startIndexInValidIndices],
+        timeToleranceForwards
+    )
+    fillTrailingGap(
+        valuesSortedByTimeAsc,
+        timesAsc,
+        rowTimesAsc,
+        validIndices[endIndexInValidIndices - 1],
+        end,
+        timeToleranceBackwards
+    )
 
     // Interior gaps between consecutive valid indices
     if (isInfiniteBackwards && isInfiniteForwards) {
@@ -523,29 +512,14 @@ export function toleranceInterpolation(
             const nextIdx = validIndices[k + 1]
             if (nextIdx === prevIdx + 1) continue
 
-            const prevVal = valuesSortedByTimeAsc[prevIdx]
-            const timeOfPrev = timesAsc[prevIdx]
-            if (isInfiniteBackwards) {
-                valuesSortedByTimeAsc.fill(prevVal, prevIdx + 1, nextIdx)
-                timesAsc.fill(timeOfPrev, prevIdx + 1, nextIdx)
-            } else {
-                for (let index = prevIdx + 1; index < nextIdx; index++) {
-                    if (
-                        rowTimesAsc[index] - timeOfPrev <=
-                        timeToleranceBackwards
-                    ) {
-                        valuesSortedByTimeAsc[index] = prevVal
-                        timesAsc[index] = timeOfPrev
-                    } else {
-                        valuesSortedByTimeAsc.fill(
-                            ErrorValueTypes.NoValueWithinTolerance,
-                            index,
-                            nextIdx
-                        )
-                        break
-                    }
-                }
-            }
+            fillTrailingGap(
+                valuesSortedByTimeAsc,
+                timesAsc,
+                rowTimesAsc,
+                prevIdx,
+                nextIdx,
+                timeToleranceBackwards
+            )
         }
         return
     }
