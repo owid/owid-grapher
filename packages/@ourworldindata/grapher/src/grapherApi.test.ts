@@ -127,15 +127,16 @@ describe("GrapherLoader chartPageUrl", () => {
         expect(grapherState.isServerSideDownloadAvailable).toBe(false)
     })
 
-    it("points a narrative chart at its parent chart", () => {
+    it("links a narrative chart to its parent chart", () => {
         const { grapherState } = GrapherLoader.fromCsv({
             config: {
                 ...config,
-                chartPageUrl: "https://example.org/grapher/vacancy-rates",
-                narrativeChartInfo: {
+                narrativeChartContext: {
                     name: "vacancies-in-2020",
                     parentChartSlug: "vacancy-rates",
-                    queryParamsForParentChart: { tab: "table" },
+                    parentChartPageUrl:
+                        "https://example.org/grapher/vacancy-rates",
+                    parentChartQueryParams: { tab: "table" },
                 },
             },
             csv,
@@ -144,18 +145,22 @@ describe("GrapherLoader chartPageUrl", () => {
         expect(grapherState.canonicalUrl).toBe(
             "https://example.org/grapher/vacancy-rates?tab=table"
         )
+        expect(grapherState.embedUrl).toBe(
+            "https://example.org/grapher/vacancy-rates?tab=table"
+        )
     })
 
     it("lets the reader's changes override the parent chart's params", () => {
         const { grapherState } = GrapherLoader.fromCsv({
             config: {
                 ...config,
-                chartPageUrl: "https://example.org/grapher/vacancy-rates",
                 queryStr: "?tab=table",
-                narrativeChartInfo: {
+                narrativeChartContext: {
                     name: "vacancies-in-2020",
                     parentChartSlug: "vacancy-rates",
-                    queryParamsForParentChart: { tab: "map", time: "2020" },
+                    parentChartPageUrl:
+                        "https://example.org/grapher/vacancy-rates",
+                    parentChartQueryParams: { tab: "map", time: "2020" },
                 },
             },
             csv,
@@ -164,6 +169,26 @@ describe("GrapherLoader chartPageUrl", () => {
         expect(grapherState.canonicalUrl).toBe(
             "https://example.org/grapher/vacancy-rates?tab=table&time=2020"
         )
+    })
+
+    it("gives a narrative chart no page of its own, even if the host passes one", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config: {
+                ...config,
+                chartPageUrl: "https://example.org/grapher/vacancies-in-2020",
+                narrativeChartContext: {
+                    name: "vacancies-in-2020",
+                    parentChartSlug: "vacancy-rates",
+                    parentChartPageUrl:
+                        "https://example.org/grapher/vacancy-rates",
+                    parentChartQueryParams: { tab: "table" },
+                },
+            },
+            csv,
+            columnDefs,
+        })
+        expect(grapherState.baseUrl).toBeUndefined()
+        expect(grapherState.isServerSideDownloadAvailable).toBe(false)
     })
 
     it("follows chartPageUrl through later config updates", () => {

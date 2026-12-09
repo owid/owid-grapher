@@ -195,7 +195,7 @@ import {
     EntitiesByRegionGroup,
 } from "./RegionGroups.js"
 import {
-    MinimalNarrativeChartInfo,
+    NarrativeChartContext,
     GrapherProgrammaticInterface,
     GrapherManager,
 } from "./Grapher.js"
@@ -551,7 +551,7 @@ export class GrapherState
     isEmbeddedInADataPage?: boolean = false
 
     archiveContext?: ArchiveContext
-    narrativeChartInfo?: MinimalNarrativeChartInfo = undefined
+    narrativeChartContext?: NarrativeChartContext = undefined
 
     analytics: GrapherAnalytics
 
@@ -816,7 +816,7 @@ export class GrapherState
         this.recommendedIframeEmbedHeight = options.recommendedIframeEmbedHeight
         this.staticBounds = options.staticBounds ?? DEFAULT_GRAPHER_BOUNDS
 
-        this.narrativeChartInfo = options.narrativeChartInfo
+        this.narrativeChartContext = options.narrativeChartContext
         this.archiveContext = options.archiveContext
 
         this.populateFromQueryParams(
@@ -3558,7 +3558,7 @@ export class GrapherState
         return {
             slug: ctx?.slug ?? this.slug,
             viewConfigId: ctx?.viewConfigId,
-            narrativeChartName: this.narrativeChartInfo?.name,
+            narrativeChartName: this.narrativeChartContext?.name,
         }
     }
 
@@ -3830,8 +3830,6 @@ export class GrapherState
             !this.isOnArchivalPage &&
             // We're not inside the admin
             getWindowAdmin() === undefined &&
-            // We're not in a narrative chart
-            !this.narrativeChartInfo &&
             // We have a baseUrl to send the request to
             !!this.baseUrl
         )
@@ -4117,16 +4115,21 @@ export class GrapherState
 
     /** Static root URL of the chart, e.g. https://ourworldindata.org/grapher/life-expectancy */
     @computed get baseUrl(): string | undefined {
+        if (this.narrativeChartContext) return undefined
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
 
         return this.chartPageUrl
     }
 
+    @computed private get canonicalBaseUrl(): string | undefined {
+        return this.narrativeChartContext?.parentChartPageUrl ?? this.baseUrl
+    }
+
     @computed private get canonicalQueryStr(): string {
-        if (!this.narrativeChartInfo) return this.queryStr
+        if (!this.narrativeChartContext) return this.queryStr
 
         return queryParamsToStr({
-            ...this.narrativeChartInfo.queryParamsForParentChart,
+            ...this.narrativeChartContext.parentChartQueryParams,
             ...this.changedParams,
         })
     }
@@ -4136,8 +4139,8 @@ export class GrapherState
      * e.g. https://ourworldindata.org/grapher/life-expectancy?tab=map
      */
     @computed get canonicalUrl(): string | undefined {
-        if (!this.baseUrl) return undefined
-        return this.baseUrl + this.canonicalQueryStr
+        if (!this.canonicalBaseUrl) return undefined
+        return this.canonicalBaseUrl + this.canonicalQueryStr
     }
 
     private makeEmbedUrl(baseUrl: string): string {

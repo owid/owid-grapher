@@ -29,7 +29,6 @@ import {
     AnnotationFieldsInTitle,
     GrapherInterface,
     GrapherTooltipAnchor,
-    NarrativeChartInfo,
     ArchiveContext,
     AdditionalGrapherDataFetchFn,
     GrapherVariant,
@@ -157,7 +156,7 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     recommendedIframeEmbedHeight?: number
 
     /** @internal */
-    narrativeChartInfo?: MinimalNarrativeChartInfo
+    narrativeChartContext?: NarrativeChartContext
     /** @internal */
     archiveContext?: ArchiveContext
 
@@ -167,10 +166,12 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     additionalDataLoaderFn?: AdditionalGrapherDataFetchFn
 }
 
-export type MinimalNarrativeChartInfo = Pick<
-    NarrativeChartInfo,
-    "name" | "parentChartSlug" | "queryParamsForParentChart"
->
+export interface NarrativeChartContext {
+    name: string
+    parentChartSlug: string
+    parentChartPageUrl: string
+    parentChartQueryParams: QueryParams
+}
 
 interface AnalyticsContext {
     slug?: string
@@ -507,7 +508,7 @@ export class Grapher extends React.Component<GrapherProps> {
                 data-grapher-url={JSON.stringify({
                     grapherUrl: this.grapherState.canonicalUrl,
                     narrativeChartName:
-                        this.grapherState.narrativeChartInfo?.name,
+                        this.grapherState.narrativeChartContext?.name,
                     viewConfigId:
                         this.grapherState.analyticsContext.viewConfigId,
                 })}
@@ -637,14 +638,14 @@ export class Grapher extends React.Component<GrapherProps> {
                             if (!this.hasLoggedGAViewEvent) {
                                 this.hasLoggedGAViewEvent = true
 
-                                if (this.grapherState.narrativeChartInfo) {
+                                const { narrativeChartContext } =
+                                    this.grapherState
+                                if (narrativeChartContext) {
                                     this.grapherState.analytics.logGrapherView(
-                                        this.grapherState.narrativeChartInfo
-                                            .parentChartSlug,
+                                        narrativeChartContext.parentChartSlug,
                                         {
                                             narrativeChartName:
-                                                this.grapherState
-                                                    .narrativeChartInfo.name,
+                                                narrativeChartContext.name,
                                         }
                                     )
                                     this.hasLoggedGAViewEvent = true
