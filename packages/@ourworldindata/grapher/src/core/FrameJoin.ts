@@ -439,9 +439,11 @@ const writeOutputRows = (
     outRows: Int32Array,
     numOutRows: number
 ): CoreValueType[] => {
-    const values: CoreValueType[] = new Array(numOutRows).fill(
-        ErrorValueTypes.NoMatchingValueAfterJoin
-    )
+    const values: CoreValueType[] = new Array(numOutRows)
+    // Keys are unique within an indicator, so when it has as many rows as the
+    // output, every output row gets written and nothing needs a placeholder
+    if (source.length !== numOutRows)
+        values.fill(ErrorValueTypes.NoMatchingValueAfterJoin)
     for (let row = 0; row < outRows.length; row++)
         values[outRows[row]] = source[row]
     return values
