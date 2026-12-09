@@ -33,7 +33,8 @@ export async function getDatasets(
     WITH chart_counts AS (
         SELECT
             dc.datasetId,
-            COUNT(*) AS numCharts,
+            COUNT(IF(chart_configs.config ->> '$.isPublished' = "true", 1, NULL)) AS numCharts,
+            COUNT(IF(chart_configs.config ->> '$.isPublished' = "true", NULL, 1)) AS numDraftCharts,
             SUM(COALESCE(agv.views_365d, 0)) AS views365d
         FROM (
             SELECT DISTINCT v.datasetId, cd.chartId
@@ -48,8 +49,8 @@ export async function getDatasets(
     multi_dim_counts AS (
         SELECT
             dv.datasetId,
-            COUNT(*) AS numMultiDimViews,
-            COUNT(DISTINCT dv.multiDimId) AS numMultiDims,
+            COUNT(IF(mdp.published = 1, 1, NULL)) AS numMultiDimViews,
+            COUNT(IF(mdp.published = 1, NULL, 1)) AS numDraftMultiDimViews,
             SUM(COALESCE(acv.views_365d, 0)) AS views365d
         FROM (
             -- Like a chart, a view uses every indicator in its config, not
@@ -79,9 +80,10 @@ export async function getDatasets(
         ad.catalogPath,
         ad.isPrivate,
         ad.nonRedistributable,
-        cc.numCharts,
+        COALESCE(cc.numCharts, 0) AS numCharts,
+        COALESCE(cc.numDraftCharts, 0) AS numDraftCharts,
         COALESCE(mdc.numMultiDimViews, 0) AS numMultiDimViews,
-        COALESCE(mdc.numMultiDims, 0) AS numMultiDims,
+        COALESCE(mdc.numDraftMultiDimViews, 0) AS numDraftMultiDimViews,
         ROUND((COALESCE(cc.views365d, 0) + COALESCE(mdc.views365d, 0)) / 365, 1) AS viewsPerDay,
         ic.numIndicators,
         GREATEST(ad.dataEditedAt, ad.metadataEditedAt) AS lastEditedAt,

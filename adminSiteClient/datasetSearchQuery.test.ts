@@ -81,8 +81,10 @@ describe(matchesFacets, () => {
     const dataset = {
         isPrivate: true,
         nonRedistributable: true,
-        numCharts: null,
+        numCharts: 0,
+        numDraftCharts: 0,
         numMultiDimViews: 0,
+        numDraftMultiDimViews: 0,
     }
     const both = facetValuesOf(dataset)
     const matches = (query: string, values = both): boolean =>
@@ -105,6 +107,26 @@ describe(matchesFacets, () => {
         expect(matches("used:multi-dims", inMultiDims)).toBe(true)
         expect(matches("used:charts", inMultiDims)).toBe(false)
         expect(matches("-used:none", inMultiDims)).toBe(true)
+    })
+
+    it("tells datasets only drafts use from unused ones, which drafts would break", () => {
+        const inDrafts = facetValuesOf({
+            ...dataset,
+            numDraftCharts: 2,
+            numDraftMultiDimViews: 30,
+        })
+        expect(matches("used:drafts-only", inDrafts)).toBe(true)
+        expect(matches("used:none", inDrafts)).toBe(false)
+        // Drafts count as charts and multi-dims, as the list counts them
+        expect(matches("used:charts used:multi-dims", inDrafts)).toBe(true)
+        // Published use outweighs drafts
+        const published = facetValuesOf({
+            ...dataset,
+            numCharts: 1,
+            numDraftCharts: 2,
+        })
+        expect(matches("used:drafts-only", published)).toBe(false)
+        expect(matches("used:charts", published)).toBe(true)
     })
 })
 

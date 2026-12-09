@@ -7,7 +7,8 @@ import { SearchWord, textSearchWords } from "../adminShared/search.js"
  * the URL), the way the charts list keeps `is:draft` or `tag:Energy`:
  *
  * - `is:public`, `is:unpublished`, `is:non-redistributable`, and
- *   `used:charts`, `used:multi-dims`, `used:none`; several of a field match
+ *   `used:charts`, `used:multi-dims`, `used:drafts-only`, `used:none`;
+ *   several of a field match
  *   datasets with any of them, and `-is:unpublished` leaves those out
  * - `updated:4m`: last updated in the last 4 months (`d` days, `m` months,
  *   `y` years); `created:` works the same
@@ -22,10 +23,14 @@ export const DATASET_FACETS = {
         { value: "unpublished", label: "Unpublished" },
         { value: "non-redistributable", label: "Non-redistributable" },
     ],
+    // As the list counts them, drafts included. "Only in drafts" is a dataset
+    // nothing published uses, kept apart from "Unused" since deleting it
+    // would break the drafts.
     used: [
-        { value: "none", label: "Unused" },
         { value: "charts", label: "In charts" },
         { value: "multi-dims", label: "In multi-dims" },
+        { value: "drafts-only", label: "Only in drafts" },
+        { value: "none", label: "Unused" },
     ],
 } as const
 
@@ -175,19 +180,26 @@ export function withDateFilter(
 export function facetValuesOf(dataset: {
     isPrivate: boolean
     nonRedistributable: boolean
-    numCharts: number | null
+    numCharts: number
+    numDraftCharts: number
     numMultiDimViews: number
+    numDraftMultiDimViews: number
 }): Record<Facet, string[]> {
-    const used = [
-        ...(dataset.numCharts ? ["charts"] : []),
-        ...(dataset.numMultiDimViews ? ["multi-dims"] : []),
-    ]
+    const inCharts = dataset.numCharts + dataset.numDraftCharts > 0
+    const inMultiDims =
+        dataset.numMultiDimViews + dataset.numDraftMultiDimViews > 0
+    const published = dataset.numCharts + dataset.numMultiDimViews > 0
     return {
         is: [
             dataset.isPrivate ? "unpublished" : "public",
             ...(dataset.nonRedistributable ? ["non-redistributable"] : []),
         ],
-        used: used.length > 0 ? used : ["none"],
+        used: [
+            ...(inCharts ? ["charts"] : []),
+            ...(inMultiDims ? ["multi-dims"] : []),
+            ...((inCharts || inMultiDims) && !published ? ["drafts-only"] : []),
+            ...(!inCharts && !inMultiDims ? ["none"] : []),
+        ],
     }
 }
 

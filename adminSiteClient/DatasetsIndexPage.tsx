@@ -1,4 +1,5 @@
 import {
+    Fragment,
     useCallback,
     useContext,
     useDeferredValue,
@@ -68,9 +69,12 @@ interface ListedDataset {
     catalogPath: string | null
     isPrivate: boolean
     nonRedistributable: boolean
-    numCharts: number | null
+    /** Published ones; drafts are counted apart */
+    numCharts: number
+    numDraftCharts: number
+    /** In published multi-dims; unpublished ones' are drafts */
     numMultiDimViews: number
-    numMultiDims: number
+    numDraftMultiDimViews: number
     numIndicators: number | null
     viewsPerDay: number
     lastEditedAt: string
@@ -79,9 +83,12 @@ interface ListedDataset {
     createdBy: string
 }
 
-/** Charts, with each view of a multi-dim counted as one */
+/** Charts, drafts included, with each view of a multi-dim counted as one */
 const chartCount = (dataset: ListedDataset): number =>
-    (dataset.numCharts ?? 0) + dataset.numMultiDimViews
+    dataset.numCharts +
+    dataset.numDraftCharts +
+    dataset.numMultiDimViews +
+    dataset.numDraftMultiDimViews
 
 const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
 
@@ -476,16 +483,35 @@ function DateFilterDropdown({
     )
 }
 
-/** The charts that use a dataset, and how many of them are multi-dim views */
+/**
+ * All the charts that use a dataset, and below, how many of them are in
+ * multi-dims and how many are drafts, which can overlap
+ */
 function ChartsCell({ dataset }: { dataset: ListedDataset }) {
-    const { numMultiDimViews, numMultiDims } = dataset
+    const inMultiDims = dataset.numMultiDimViews + dataset.numDraftMultiDimViews
+    const drafts = dataset.numDraftCharts + dataset.numDraftMultiDimViews
+    const parts = [
+        ...(inMultiDims > 0
+            ? [`${inMultiDims.toLocaleString()} in multi-dims`]
+            : []),
+        ...(drafts > 0
+            ? [
+                  `${drafts.toLocaleString()} ${drafts === 1 ? "draft" : "drafts"}`,
+              ]
+            : []),
+    ]
     return (
         <>
             <CountCell count={chartCount(dataset)} />
-            {numMultiDims > 0 && (
+            {parts.length > 0 && (
                 <div className="chart-list__meta">
-                    {numMultiDimViews.toLocaleString()} in {numMultiDims}{" "}
-                    {numMultiDims === 1 ? "multi-dim" : "multi-dims"}
+                    {parts.map((part, i) => (
+                        <Fragment key={part}>
+                            {i > 0 && ", "}
+                            {/* Wrapped between the parts, if at all */}
+                            <span className="dataset-list__part">{part}</span>
+                        </Fragment>
+                    ))}
                 </div>
             )}
         </>
@@ -590,12 +616,12 @@ function createColumns(
             title: (
                 <HeaderWithHelp
                     title="Charts"
-                    help="Charts that use any of its indicators. Each combination of a multi-dim's dropdowns counts as one chart."
+                    help="Charts that use any of its indicators, drafts included. Each combination of a multi-dim's dropdowns counts as one chart."
                 />
             ),
             key: "numCharts",
             ...facetFilterOf("used"),
-            width: 140,
+            width: 210,
             align: "right",
             sorter: true,
             sortOrder: sortOrderOf("numCharts"),
