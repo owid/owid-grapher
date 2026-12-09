@@ -386,7 +386,9 @@ describe("chart page URL", () => {
         const editor = makeEditor({ patchConfig, chartPageBaseUrl: "/grapher" })
         editor.markAsSaved(patchConfig)
 
-        expect(editor.grapherState.baseUrl).toBe("/grapher/original")
+        expect(editor.grapherState.effectiveChartPageUrl).toBe(
+            "/grapher/original"
+        )
         expect(editor.patchConfig).not.toHaveProperty("chartPageUrl")
         expect(editor.isModified).toBe(false)
     })
@@ -398,10 +400,14 @@ describe("chart page URL", () => {
         })
 
         runInAction(() => (editor.grapherState.slug = "renamed"))
-        expect(editor.grapherState.baseUrl).toBe("/grapher/renamed")
+        expect(editor.grapherState.effectiveChartPageUrl).toBe(
+            "/grapher/renamed"
+        )
 
         runInAction(() => (editor.grapherState.slug = undefined))
-        expect(editor.grapherState.baseUrl).toBe("/grapher/original-title")
+        expect(editor.grapherState.effectiveChartPageUrl).toBe(
+            "/grapher/original-title"
+        )
     })
 
     it("keeps the page URL when the live config is replaced", () => {
@@ -411,7 +417,9 @@ describe("chart page URL", () => {
         })
 
         editor.updateLiveGrapher({ title: "Edited title", slug: "original" })
-        expect(editor.grapherState.baseUrl).toBe("/grapher/original")
+        expect(editor.grapherState.effectiveChartPageUrl).toBe(
+            "/grapher/original"
+        )
     })
 
     it("gains and loses the page URL as the host publishes and unpublishes", () => {
@@ -427,12 +435,14 @@ describe("chart page URL", () => {
             },
         })
         editor.updateLiveGrapher(editor.originalGrapherConfig)
-        expect(editor.grapherState.baseUrl).toBeUndefined()
+        expect(editor.grapherState.effectiveChartPageUrl).toBeUndefined()
 
         runInAction(() => (host.isPublished = true))
-        expect(editor.grapherState.baseUrl).toBe("/grapher/original")
+        expect(editor.grapherState.effectiveChartPageUrl).toBe(
+            "/grapher/original"
+        )
 
         runInAction(() => (host.isPublished = false))
-        expect(editor.grapherState.baseUrl).toBeUndefined()
+        expect(editor.grapherState.effectiveChartPageUrl).toBeUndefined()
     })
 })

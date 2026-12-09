@@ -139,7 +139,9 @@ describe("explorer page URL", () => {
             })
             await explorer.onChangeChoice(choiceName)(option)
 
-            expect(explorer.grapherState.baseUrl).toEqual(expected)
+            expect(explorer.grapherState.effectiveChartPageUrl).toEqual(
+                expected
+            )
         }
     )
 
@@ -157,7 +159,7 @@ describe("explorer page URL", () => {
         })
         await explorer.onChangeChoice("Gas")("Methane")
 
-        expect(explorer.grapherState.baseUrl).toEqual(
+        expect(explorer.grapherState.effectiveChartPageUrl).toEqual(
             "https://archive.ourworldindata.org/20240101-000000/explorers/test-slug.html"
         )
     })

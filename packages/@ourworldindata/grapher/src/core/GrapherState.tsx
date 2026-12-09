@@ -3830,8 +3830,8 @@ export class GrapherState
             !this.isOnArchivalPage &&
             // We're not inside the admin
             getWindowAdmin() === undefined &&
-            // We have a baseUrl to send the request to
-            !!this.baseUrl
+            // We have a page url to send the request to
+            !!this.effectiveChartPageUrl
         )
     }
 
@@ -4113,16 +4113,11 @@ export class GrapherState
         })
     }
 
-    /** Static root URL of the chart, e.g. https://ourworldindata.org/grapher/life-expectancy */
-    @computed get baseUrl(): string | undefined {
+    /** The chart's own page: chartPageUrl, or the archived copy on an archive page */
+    @computed get effectiveChartPageUrl(): string | undefined {
         if (this.narrativeChartContext) return undefined
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
-
         return this.chartPageUrl
-    }
-
-    @computed private get canonicalBaseUrl(): string | undefined {
-        return this.narrativeChartContext?.parentChartPageUrl ?? this.baseUrl
     }
 
     @computed private get canonicalQueryStr(): string {
@@ -4139,8 +4134,11 @@ export class GrapherState
      * e.g. https://ourworldindata.org/grapher/life-expectancy?tab=map
      */
     @computed get canonicalUrl(): string | undefined {
-        if (!this.canonicalBaseUrl) return undefined
-        return this.canonicalBaseUrl + this.canonicalQueryStr
+        const pageUrl =
+            this.narrativeChartContext?.parentChartPageUrl ??
+            this.effectiveChartPageUrl
+        if (!pageUrl) return undefined
+        return pageUrl + this.canonicalQueryStr
     }
 
     private makeEmbedUrl(baseUrl: string): string {
