@@ -201,7 +201,6 @@ export class Explorer
 {
     analytics = new GrapherAnalytics()
     grapherState: GrapherState
-    isOnArchivalPage: boolean
     inputTableTransformer = (table: OwidTable) => table
 
     constructor(props: ExplorerProps) {
@@ -232,7 +231,6 @@ export class Explorer
         const { archiveContext } = props
         const isOnArchivalPage = archiveContext?.type === "archive-page"
         const assetMaps = isOnArchivalPage ? archiveContext?.assets : undefined
-        this.isOnArchivalPage = isOnArchivalPage
         this.grapherState = new GrapherState({
             staticBounds: props.staticBounds,
             bounds: props.bounds,

@@ -32,11 +32,7 @@ export function FetchingGrapher(
     >(undefined)
 
     const grapherStateRef = useMaybeGlobalGrapherStateRef({
-        ...props.config,
-        chartPageUrl:
-            props.chartPageBaseUrl && props.config?.slug
-                ? `${props.chartPageBaseUrl}/${props.config.slug}`
-                : props.config?.chartPageUrl,
+        ...withChartPageUrl(props.config ?? {}, props.chartPageBaseUrl),
         additionalDataLoaderFn: (catalogKey) =>
             loadCatalogData(catalogKey, {
                 baseUrl: props.catalogUrl,
@@ -79,12 +75,10 @@ export function FetchingGrapher(
                     const migratedConfig =
                         migrateGrapherConfigToLatestVersion(fetchedConfig)
 
-                    const mergedConfig: GrapherProgrammaticInterface = {
-                        ...migratedConfig,
-                        ...props.config,
-                    }
-                    if (props.chartPageBaseUrl && mergedConfig.slug)
-                        mergedConfig.chartPageUrl = `${props.chartPageBaseUrl}/${mergedConfig.slug}`
+                    const mergedConfig = withChartPageUrl(
+                        { ...migratedConfig, ...props.config },
+                        props.chartPageBaseUrl
+                    )
                     setDownloadedConfig(mergedConfig)
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
@@ -175,4 +169,12 @@ export function FetchingGrapher(
         />
     )
     /* oxlint-enable react/refs */
+}
+
+function withChartPageUrl(
+    config: GrapherProgrammaticInterface,
+    chartPageBaseUrl: string | undefined
+): GrapherProgrammaticInterface {
+    if (!chartPageBaseUrl || !config.slug) return config
+    return { ...config, chartPageUrl: `${chartPageBaseUrl}/${config.slug}` }
 }
