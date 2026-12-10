@@ -30,6 +30,7 @@ import MultiDimEmbedSettingsPanel from "./MultiDimEmbedSettingsPanel.js"
 import { useBaseGrapherConfig, useMultiDimAnalytics } from "./hooks.js"
 import { useMobxStateToReactState } from "../hooks.js"
 import {
+    ADMIN_BASE_URL,
     BAKED_GRAPHER_URL,
     FONTS_CSS_URL,
     CATALOG_URL,
@@ -88,6 +89,7 @@ export default function MultiDim({
         archiveContext,
         chartPageUrl:
             slug && isPublished ? `${BAKED_GRAPHER_URL}/${slug}` : undefined,
+        adminBaseUrl: ADMIN_BASE_URL,
         fontsCssUrl: FONTS_CSS_URL,
         isConfigReady: false,
     })

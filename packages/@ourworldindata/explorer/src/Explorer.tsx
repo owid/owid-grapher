@@ -610,7 +610,6 @@ export class Explorer
                 finalGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -675,7 +674,6 @@ export class Explorer
                 partialGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -846,7 +844,6 @@ export class Explorer
 
         const config: GrapherProgrammaticInterface = {
             ...this.explorerProgram.grapherConfig,
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }

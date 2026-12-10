@@ -7,11 +7,7 @@ import {
     ImageMetadata,
 } from "@ourworldindata/utils"
 import { RelatedDataCharts } from "./RelatedDataCharts.js"
-import {
-    ADMIN_BASE_URL,
-    FONTS_CSS_URL,
-    BAKED_GRAPHER_URL,
-} from "../settings/clientSettings.mjs"
+import { BAKED_GRAPHER_URL } from "../settings/clientSettings.mjs"
 import DownloadSection, {
     type DownloadSectionProps,
 } from "./DownloadSection.js"
@@ -81,8 +77,6 @@ export const DataPageV2Content = ({
         () => ({
             ...grapherConfig,
             bindUrlToWindow: typeof window !== "undefined",
-            adminBaseUrl: ADMIN_BASE_URL,
-            fontsCssUrl: FONTS_CSS_URL,
             enableKeyboardShortcuts: typeof window !== "undefined",
             archiveContext,
         }),

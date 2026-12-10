@@ -892,9 +892,6 @@ export const grapherKeysToSerialize = [
     "peerCountryStrategy",
     "dumbbell",
     "swimlane",
-
-    // Internals
-    "adminBaseUrl",
 ]
 
 export enum GrapherVariant {

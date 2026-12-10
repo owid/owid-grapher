@@ -21,7 +21,6 @@ import {
     GDOCS_DONATE_FAQS_DOCUMENT_ID,
 } from "../settings/serverSettings.js"
 import {
-    ADMIN_BASE_URL,
     BAKED_GRAPHER_URL,
     EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
@@ -633,7 +632,6 @@ export const renderExplorerPage = async (
             row.config
         )
         config.id = row.id // Ensure each grapher has an id
-        config.adminBaseUrl = ADMIN_BASE_URL
         return config
     }
     const grapherConfigs = grapherConfigRows.map(parseGrapherConfigFromRow)
