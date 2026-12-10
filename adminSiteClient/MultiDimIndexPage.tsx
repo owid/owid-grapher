@@ -4,21 +4,25 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query"
-import { useContext, useDeferredValue, useMemo, useState } from "react"
+import {
+    ReactNode,
+    useContext,
+    useDeferredValue,
+    useMemo,
+    useState,
+} from "react"
 import {
     Button,
-    Dropdown,
     Popconfirm,
     Switch,
     Table,
     TableColumnsType,
     Tooltip,
     Typography,
-    message,
     notification,
 } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faCopy, faPen, faTrashCan } from "@fortawesome/free-solid-svg-icons"
+import { faPen, faTrashCan } from "@fortawesome/free-solid-svg-icons"
 import cx from "clsx"
 import { Admin } from "./Admin.js"
 import { AdminLayout } from "./AdminLayout.js"
@@ -29,12 +33,7 @@ import {
     BAKED_GRAPHER_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../settings/clientSettings.mjs"
-import {
-    copyToClipboard,
-    excludeNull,
-    excludeUndefined,
-    Json,
-} from "@ourworldindata/utils"
+import { excludeNull, Json } from "@ourworldindata/utils"
 import { Link } from "./Link.js"
 import { highlightFunctionForSearchWords } from "../adminShared/search.js"
 import {
@@ -138,35 +137,63 @@ function liveUrl(mdim: MultiDim): string | undefined {
         : undefined
 }
 
+/**
+ * The thumbnail opens the live page, or for an unpublished multi-dim, its
+ * preview. Below, what kind of multi-dim it is, where the chart list shows
+ * chart types.
+ */
 function PreviewCell({ mdim }: { mdim: MultiDim }) {
     const [failedPath, setFailedPath] = useState<string>()
     const thumbnailPath = getThumbnailPath(mdim)
+    const live = liveUrl(mdim)
     const href =
-        liveUrl(mdim) ??
+        live ??
         urljoin(
             ADMIN_BASE_URL,
             `/admin/grapher/${encodeURIComponent(mdim.catalogPath)}`
         )
     return (
-        <a href={href} target="_blank" rel="noopener">
-            {thumbnailPath && thumbnailPath !== failedPath ? (
-                <img
-                    src={urljoin(GRAPHER_DYNAMIC_THUMBNAIL_URL, thumbnailPath)}
-                    height={600}
-                    width={850}
-                    loading="lazy"
-                    className={cx(
-                        "chart-list__preview chart-list__preview--stacked",
-                        { "chart-list__preview--draft": !mdim.published }
-                    )}
-                    onError={() => setFailedPath(thumbnailPath)}
-                />
-            ) : (
-                <span className="chart-list__preview chart-list__preview--stacked chart-list__preview--empty">
-                    Preview
-                </span>
-            )}
-        </a>
+        <>
+            <a
+                href={href}
+                target="_blank"
+                rel="noopener"
+                className="chart-list__preview-link"
+                data-label={live ? "Live page ↗" : "Preview ↗"}
+            >
+                {thumbnailPath && thumbnailPath !== failedPath ? (
+                    <img
+                        src={urljoin(
+                            GRAPHER_DYNAMIC_THUMBNAIL_URL,
+                            thumbnailPath
+                        )}
+                        height={600}
+                        width={850}
+                        loading="lazy"
+                        className={cx(
+                            "chart-list__preview chart-list__preview--stacked",
+                            { "chart-list__preview--draft": !mdim.published }
+                        )}
+                        onError={() => setFailedPath(thumbnailPath)}
+                    />
+                ) : (
+                    <span className="chart-list__preview chart-list__preview--stacked chart-list__preview--empty">
+                        Preview
+                    </span>
+                )}
+            </a>
+            <div className="chart-list__meta chart-list__kind">
+                <div>
+                    <Tooltip title={mdim.dimensionNames.join(", ")}>
+                        <span className="chart-list__dimensions">
+                            {mdim.dimensionNames.length}-dim
+                        </span>
+                    </Tooltip>{" "}
+                    {mdim.isDataExplorer ? "explorer" : "data page"}
+                </div>
+                <div>{plural(mdim.mdimViews, "view")}</div>
+            </div>
+        </>
     )
 }
 
@@ -174,10 +201,12 @@ function MultiDimCell({
     mdim,
     highlight,
     slugMutation,
+    actions,
 }: {
     mdim: MultiDim
     highlight: Highlighter
     slugMutation: SlugMutation
+    actions: ReactNode
 }) {
     const title = highlight(mdim.title)
     const href = liveUrl(mdim)
@@ -199,17 +228,7 @@ function MultiDimCell({
                     title
                 )}
             </div>
-            {/* What kind of chart it is, as the chart list shows the chart type */}
-            <div className="chart-list__meta">
-                <Tooltip title={mdim.dimensionNames.join(", ")}>
-                    <span className="chart-list__dimensions">
-                        {mdim.dimensionNames.length}-dim
-                    </span>
-                </Tooltip>{" "}
-                {mdim.isDataExplorer ? "explorer" : "data page"}
-                <span className="chart-list__meta-separator">·</span>
-                {plural(mdim.mdimViews, "view")}
-            </div>
+            {actions}
             <div className="chart-list__slug-field">
                 <SlugField
                     id={mdim.id}
@@ -230,11 +249,7 @@ function MultiDimCell({
     )
 }
 
-async function copyText(text: string, what: string): Promise<void> {
-    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
-    else void message.error("Couldn't copy to the clipboard")
-}
-
+/** Delete is always there, so that a published multi-dim says how to delete it */
 function ActionsCell({
     mdim,
     deleteMutation,
@@ -242,22 +257,6 @@ function ActionsCell({
     mdim: MultiDim
     deleteMutation: DeleteMutation
 }) {
-    const href = liveUrl(mdim)
-    // Same Markdown links as the chart list, plus the catalog path
-    const markdownLinks = excludeUndefined([
-        {
-            key: "admin-url",
-            label: "Admin URL",
-            text: `[${mdim.title}](${ADMIN_BASE_URL}/admin/multi-dims/${mdim.id})`,
-        },
-        href
-            ? {
-                  key: "grapher-url",
-                  label: "Grapher URL",
-                  text: `[${mdim.title}](${href})`,
-              }
-            : undefined,
-    ])
     const deleteButton = (
         <Button
             size="small"
@@ -276,64 +275,27 @@ function ActionsCell({
                 <Button
                     type="primary"
                     size="small"
-                    block
                     icon={<FontAwesomeIcon icon={faPen} />}
                 >
                     Edit
                 </Button>
             </Link>
-            <div className="chart-list__secondary-actions">
-                <Dropdown
-                    trigger={["click"]}
-                    menu={{
-                        items: [
-                            {
-                                type: "group",
-                                label: "Copy as Markdown link",
-                                children: markdownLinks.map(
-                                    ({ key, label }) => ({ key, label })
-                                ),
-                            },
-                            { type: "divider" },
-                            { key: "catalog-path", label: "Catalog path" },
-                        ],
-                        onClick: (e) => {
-                            if (e.key === "catalog-path") {
-                                void copyText(mdim.catalogPath, "catalog path")
-                                return
-                            }
-                            const link = markdownLinks.find(
-                                (l) => l.key === e.key
-                            )
-                            if (link) void copyText(link.text, "Markdown link")
-                        },
-                    }}
+            {mdim.published ? (
+                <Tooltip title="Unpublish it to delete it">
+                    {deleteButton}
+                </Tooltip>
+            ) : (
+                <Popconfirm
+                    title="Delete this multi-dim?"
+                    description="This deletes it and its views from the database. Also remove its step from the ETL, or the next ETL run will recreate it."
+                    onConfirm={() => deleteMutation.mutate(mdim.id)}
+                    okText="Delete"
+                    okButtonProps={{ danger: true }}
+                    cancelText="Cancel"
                 >
-                    <Tooltip title="Copy">
-                        <Button
-                            size="small"
-                            aria-label="Copy"
-                            icon={<FontAwesomeIcon icon={faCopy} />}
-                        />
-                    </Tooltip>
-                </Dropdown>
-                {mdim.published ? (
-                    <Tooltip title="Unpublish it to delete it">
-                        {deleteButton}
-                    </Tooltip>
-                ) : (
-                    <Popconfirm
-                        title="Delete this multi-dim?"
-                        description="This deletes it and its views from the database. Also remove its step from the ETL, or the next ETL run will recreate it."
-                        onConfirm={() => deleteMutation.mutate(mdim.id)}
-                        okText="Delete"
-                        okButtonProps={{ danger: true }}
-                        cancelText="Cancel"
-                    >
-                        <Tooltip title="Delete">{deleteButton}</Tooltip>
-                    </Popconfirm>
-                )}
-            </div>
+                    <Tooltip title="Delete">{deleteButton}</Tooltip>
+                </Popconfirm>
+            )}
         </div>
     )
 }
@@ -403,14 +365,13 @@ function createColumns(
                     mdim={mdim}
                     highlight={highlight}
                     slugMutation={slugMutation}
+                    actions={
+                        <ActionsCell
+                            mdim={mdim}
+                            deleteMutation={deleteMutation}
+                        />
+                    }
                 />
-            ),
-        },
-        {
-            key: "actions",
-            width: 100,
-            render: (_, mdim) => (
-                <ActionsCell mdim={mdim} deleteMutation={deleteMutation} />
             ),
         },
         {

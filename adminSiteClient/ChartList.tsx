@@ -16,7 +16,6 @@ import {
     dayjs,
     DbChartTagJoin,
     TaggableType,
-    copyToClipboard,
     excludeUndefined,
     getWindowUrl,
     setWindowUrl,
@@ -26,9 +25,12 @@ import { AdminAppContext, AdminAppContextType } from "./AdminAppContext.js"
 import {
     GRAPHER_CHART_TYPES,
     GRAPHER_TAB_CONFIG_OPTIONS,
+    GRAPHER_TAB_NAMES,
     GrapherChartType,
     GrapherInterface,
+    GrapherTabName,
 } from "@ourworldindata/types"
+import { GrapherTabIcon } from "@ourworldindata/components"
 import {
     getTagGraphRolesById,
     MinimalTagWithMetadata,
@@ -44,18 +46,9 @@ import {
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
-import {
-    Button,
-    Dropdown,
-    Switch,
-    Table,
-    TableColumnsType,
-    Tooltip,
-    message,
-} from "antd"
+import { Button, Switch, Table, TableColumnsType, Tooltip } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
-    faCopy,
     faNoteSticky,
     faPen,
     faTrashCan,
@@ -64,7 +57,6 @@ import { Link } from "./Link.js"
 import { EditableTags } from "./EditableTags.js"
 import { ChartSourceBadge } from "./ChartSourceBadge.js"
 import {
-    ADMIN_BASE_URL,
     BAKED_GRAPHER_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../settings/clientSettings.mjs"
@@ -121,22 +113,21 @@ export type Highlighter = (
     text: string | null | undefined
 ) => string | React.ReactElement
 
-function showChartType(chart: ChartListItem): string {
-    const chartType = chart.type
+/** The chart's map and chart tabs, the one it opens on first */
+function chartTabs(chart: ChartListItem): GrapherTabName[] {
+    const { type } = chart
+    const map = GRAPHER_TAB_NAMES.WorldMap
+    if (!type) return [map]
+    if (chart.tab === GRAPHER_TAB_CONFIG_OPTIONS.map)
+        return chart.hasChartTab ? [map, type] : [map]
+    return chart.hasMapTab ? [type, map] : [type]
+}
 
-    if (!chartType) return "Map"
-
-    const displayType = GRAPHER_CHART_TYPES[chartType]
-        ? lodash.startCase(GRAPHER_CHART_TYPES[chartType])
+function tabLabel(tab: GrapherTabName): string {
+    if (tab === GRAPHER_TAB_NAMES.WorldMap) return "Map"
+    return GRAPHER_CHART_TYPES[tab as GrapherChartType]
+        ? lodash.startCase(tab)
         : "Unknown"
-
-    if (chart.tab === GRAPHER_TAB_CONFIG_OPTIONS.map) {
-        if (chart.hasChartTab) return `Map + ${displayType}`
-        else return "Map"
-    } else {
-        if (chart.hasMapTab) return `${displayType} + Map`
-        else return displayType
-    }
 }
 
 function compareTimes(a: string | undefined, b: string | undefined): number {
@@ -162,7 +153,7 @@ interface ChartSort {
 }
 
 /**
- * Title with the draft flag and a note icon, then the chart type, and tags
+ * Title with the draft flag and a note icon, then Edit and Delete, and tags
  * with an ETL tag at the end of their row. The slug and the note aren't shown,
  * to save room, but are there on hovering the title and the icon.
  * Drafts are greyed out, so the eye goes to the published charts first.
@@ -170,10 +161,12 @@ interface ChartSort {
 function ChartCell({
     chart,
     highlight,
+    actions,
     tags,
 }: {
     chart: ChartListItem
     highlight: Highlighter
+    actions: React.ReactNode
     tags: React.ReactNode
 }): React.ReactElement {
     const etlSource = getChartListItemEtlSource(chart)
@@ -219,7 +212,7 @@ function ChartCell({
                     </Tooltip>
                 )}
             </div>
-            <div className="chart-list__meta">{showChartType(chart)}</div>
+            {actions}
             <div className="chart-list__tags-row">
                 <div className="chart-list__tags">{tags}</div>
                 {/* Admin is the default, so only ETL charts are flagged */}
@@ -235,33 +228,47 @@ function ChartCell({
 }
 
 /**
- * A published chart's thumbnail comes by slug, as on the public site. A draft
- * has no public slug, but every saved config is in R2 by its uuid, so its
- * thumbnail comes from there.
+ * A published chart's thumbnail comes by slug, as on the public site, and
+ * opens the live chart. A draft has no public slug, but every saved config is
+ * in R2 by its uuid, so its thumbnail comes from there; it has no live chart
+ * to open. Below, the chart's types as icons.
  */
 function PreviewCell({ chart }: { chart: ChartListItem }): React.ReactElement {
-    if (chart.isPublished)
-        return (
-            <a href={`${BAKED_GRAPHER_URL}/${chart.slug}`}>
+    const tabs = chartTabs(chart)
+    const label = tabs.map(tabLabel).join(" + ")
+    return (
+        <>
+            {chart.isPublished ? (
+                <a
+                    href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
+                    className="chart-list__preview-link"
+                    data-label="Live chart ↗"
+                >
+                    <img
+                        src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${chart.slug}.png`}
+                        height={600}
+                        width={850}
+                        loading="lazy"
+                        className="chart-list__preview"
+                    />
+                </a>
+            ) : (
                 <img
-                    src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${chart.slug}.png`}
+                    src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/by-uuid/${chart.configId}.png`}
                     height={600}
                     width={850}
                     loading="lazy"
-                    className="chart-list__preview"
+                    className="chart-list__preview chart-list__preview--draft"
                 />
-            </a>
-        )
-    return (
-        <Link to={`/charts/${chart.id}/edit`}>
-            <img
-                src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/by-uuid/${chart.configId}.png`}
-                height={600}
-                width={850}
-                loading="lazy"
-                className="chart-list__preview chart-list__preview--draft"
-            />
-        </Link>
+            )}
+            <Tooltip title={label}>
+                <span className="chart-list__types" aria-label={label}>
+                    {tabs.map((tab) => (
+                        <GrapherTabIcon key={tab} tab={tab} />
+                    ))}
+                </span>
+            </Tooltip>
+        </>
     )
 }
 
@@ -364,22 +371,7 @@ class TagsCell extends React.Component<{
     }
 }
 
-type CopyOptionKey = "admin-url" | "grapher-url"
-
-function makeMarkdownLink(chart: ChartListItem, key: CopyOptionKey): string {
-    switch (key) {
-        case "admin-url":
-            return `[${chart.title}](${ADMIN_BASE_URL}/admin/charts/${chart.id}/edit)`
-        case "grapher-url":
-            return `[${chart.title}](${BAKED_GRAPHER_URL}/${chart.slug})`
-    }
-}
-
-async function copyText(text: string, what: string): Promise<void> {
-    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
-    else void message.error("Couldn't copy to the clipboard")
-}
-
+/** Delete is always there, so that a published chart says how to delete it */
 function ActionsCell({
     chart,
     onDelete,
@@ -387,88 +379,31 @@ function ActionsCell({
     chart: ChartListItem
     onDelete: (chart: ChartListItem) => void
 }): React.ReactElement {
-    const copyOptions: { key: CopyOptionKey; label: string }[] =
-        excludeUndefined([
-            { key: "admin-url", label: "Admin URL" },
-            chart.isPublished
-                ? { key: "grapher-url", label: "Grapher URL" }
-                : undefined,
-        ])
-
     return (
         <div className="chart-list__actions">
             <Link to={`/charts/${chart.id}/edit`}>
                 <Button
                     type="primary"
                     size="small"
-                    block
                     icon={<FontAwesomeIcon icon={faPen} />}
                 >
                     Edit
                 </Button>
             </Link>
-            {/* The rarer actions, as icons, so they don't crowd every row */}
-            <div className="chart-list__secondary-actions">
-                <Dropdown
-                    trigger={["click"]}
-                    menu={{
-                        items: [
-                            {
-                                type: "group",
-                                label: "Copy as Markdown link",
-                                children: copyOptions,
-                            },
-                            // Charts authored in the ETL have one, like multi-dims
-                            ...(chart.etlConfigCatalogPath
-                                ? [
-                                      { type: "divider" as const },
-                                      {
-                                          key: "catalog-path",
-                                          label: "Catalog path",
-                                      },
-                                  ]
-                                : []),
-                        ],
-                        onClick: (e) => {
-                            if (e.key === "catalog-path") {
-                                void copyText(
-                                    chart.etlConfigCatalogPath ?? "",
-                                    "catalog path"
-                                )
-                                return
-                            }
-                            void copyText(
-                                makeMarkdownLink(chart, e.key as CopyOptionKey),
-                                "Markdown link"
-                            )
-                        },
-                    }}
-                >
-                    <Tooltip title="Copy">
-                        <Button
-                            size="small"
-                            aria-label="Copy"
-                            icon={<FontAwesomeIcon icon={faCopy} />}
-                        />
-                    </Tooltip>
-                </Dropdown>
-                <Tooltip
-                    title={
-                        chart.isPublished
-                            ? "Unpublish it to delete it"
-                            : "Delete"
-                    }
-                >
-                    <Button
-                        size="small"
-                        danger
-                        disabled={chart.isPublished}
-                        aria-label="Delete"
-                        icon={<FontAwesomeIcon icon={faTrashCan} />}
-                        onClick={() => onDelete(chart)}
-                    />
-                </Tooltip>
-            </div>
+            <Tooltip
+                title={
+                    chart.isPublished ? "Unpublish it to delete it" : "Delete"
+                }
+            >
+                <Button
+                    size="small"
+                    danger
+                    disabled={chart.isPublished}
+                    aria-label="Delete"
+                    icon={<FontAwesomeIcon icon={faTrashCan} />}
+                    onClick={() => onDelete(chart)}
+                />
+            </Tooltip>
         </div>
     )
 }
@@ -582,6 +517,7 @@ function createColumns({
                 <ChartCell
                     chart={chart}
                     highlight={highlight}
+                    actions={<ActionsCell chart={chart} onDelete={onDelete} />}
                     tags={
                         <TagsCell
                             chart={chart}
@@ -590,15 +526,6 @@ function createColumns({
                         />
                     }
                 />
-            ),
-        },
-        // Next to the chart rather than at the far right: Edit is what most
-        // visits to this list end in
-        {
-            key: "actions",
-            width: 100,
-            render: (_, chart) => (
-                <ActionsCell chart={chart} onDelete={onDelete} />
             ),
         },
         showInheritanceColumn

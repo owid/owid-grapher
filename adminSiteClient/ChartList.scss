@@ -16,6 +16,51 @@
     opacity: 0.6;
 }
 
+// The thumbnail opens the live chart, which a label says on hover, to make it
+// the way there rather than the title
+.chart-list__preview-link {
+    position: relative;
+    display: block;
+    width: fit-content;
+
+    &::after {
+        content: attr(data-label);
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        left: 1px;
+        padding: 1px 0;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+        font-size: 0.75rem;
+        text-align: center;
+        opacity: 0;
+        transition: opacity 0.15s;
+        pointer-events: none;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+        opacity: 1;
+    }
+}
+
+// The chart's tabs as icons, under its thumbnail
+.chart-list__types {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    color: #888;
+    cursor: help;
+}
+
+// A multi-dim's kind and number of views, where a chart has its tabs
+.chart-list__kind {
+    margin-top: 6px;
+    line-height: 1.35;
+}
+
 // Two sheets peeking out from behind the thumbnail, for a chart with many
 // views. Each sheet is a light grey shadow over a darker one 1px larger, its
 // edge. Grey rather than white, so the sheets stand out from the page.
@@ -61,17 +106,17 @@
     gap: 8px;
 }
 
-// A small grey tag the size of a topic pill rather than a coloured badge, so
-// ETL charts are recognisable without drawing the eye
+// Grey text rather than a coloured badge, so ETL charts are recognisable
+// without drawing the eye. No box either, which would make it look like a
+// button: it opens the config, but doesn't change anything
 .chart-list__etl-tag.chart-source-badge {
     flex: none;
     gap: 3px;
     margin-left: auto;
-    padding: 0 5px;
-    border-color: #d0d0d0;
-    border-radius: 4px;
-    background: #fff;
-    color: #666;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #888;
     font-size: 0.75rem;
     font-weight: 500;
     line-height: 18px;
@@ -131,11 +176,6 @@
     margin-top: 2px;
     font-size: 0.85em;
     color: #777;
-}
-
-.chart-list__meta-separator {
-    color: #ccc;
-    padding: 0 5px;
 }
 
 .chart-list__slug-field .ant-typography {
@@ -217,18 +257,10 @@
     }
 }
 
+// Edit and Delete, under the title
 .chart-list__actions {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 4px;
-    width: 72px;
-}
-
-.chart-list__secondary-actions {
-    display: flex;
-    gap: 4px;
-
-    .ant-btn {
-        flex: 1;
-    }
+    margin: 6px 0 2px;
 }
