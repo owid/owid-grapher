@@ -13,6 +13,7 @@
 @import "../../../components/src/ExpandableToggle/ExpandableToggle.scss";
 
 @import "../../../components/src/LabeledSwitch/LabeledSwitch.scss";
+@import "../../../components/src/DualLabeledSwitch/DualLabeledSwitch.scss";
 @import "../../../components/src/IndicatorSources/IndicatorSources.scss";
 @import "../../../components/src/IndicatorProcessing/IndicatorProcessing.scss";
 @import "../../../components/src/detailsOnDemand.scss";
@@ -36,6 +37,7 @@
     @import "../controls/CommandPalette.scss";
     @import "../controls/Controls.scss";
     @import "../controls/SettingsMenu.scss";
+    @import "../controls/controlsRow/PromotedSetting.scss";
     @import "../controls/MapRegionDropdown.scss";
     @import "../captionedChart/CaptionedChart.scss";
     @import "../timeline/TimelineComponent.scss";
@@ -44,6 +46,7 @@
     @import "../controls/ContentSwitchers.scss";
     @import "../controls/ActionButtons.scss";
     @import "../controls/ShareMenu.scss";
+    @import "../controls/ScreenshotMenu.scss";
     @import "../modal/Modal.scss";
     @import "../modal/EmbedModal.scss";
     @import "../modal/DownloadModal.scss";
@@ -209,6 +212,14 @@
 
 .Tooltip {
     z-index: $zindex-tooltip;
+}
+
+// Tippy portals into <body>, so its tooltips don't inherit grapher's font on
+// pages that don't set it globally (e.g. when grapher is embedded elsewhere).
+// "light" is the default theme of our Tippy wrapper; the other grapher themes
+// below set their font themselves.
+.tippy-box[data-theme~="light"] {
+    font-family: $sans-serif-font-stack;
 }
 
 // white background tooltip for longer explanations

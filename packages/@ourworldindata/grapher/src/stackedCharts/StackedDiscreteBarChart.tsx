@@ -429,15 +429,14 @@ export class StackedDiscreteBarChart
         const { innerBounds, barHeight, barSpacing, yAxis, x0 } = this
 
         const topYOffset = innerBounds.top + barHeight / 2 + barSpacing / 2
+        const place = yAxis.placer
 
         return this.sizedRows.map((d, i) => ({
             ...d,
             yPosition: topYOffset + (barHeight + barSpacing) * i,
             placedBars: d.bars.map((bar) => {
-                let barX = yAxis.place(x0 + bar.point.valueOffset)
-                const barWidth = Math.abs(
-                    yAxis.place(bar.point.value) - yAxis.place(x0)
-                )
+                let barX = place(x0 + bar.point.valueOffset)
+                const barWidth = Math.abs(place(bar.point.value) - place(x0))
                 if (bar.point.value < 0) barX -= barWidth
                 return { ...bar, x: barX, barWidth }
             }),

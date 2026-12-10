@@ -15,7 +15,7 @@ import { INAPPLICABLE_COLOR } from "../color/ColorScale"
 import { renderToStaticMarkup } from "react-dom/server"
 import { GrapherState } from "../core/GrapherState"
 import { legacyMapGrapher, legacyMapGrapherData } from "./MapChart.sample"
-import { legacyToOwidTableAndDimensions } from "../core/LegacyToOwidTable"
+import { buildOwidTableFromIndicators } from "../core/buildOwidTableFromIndicators"
 import {
     ColumnTypeNames,
     DimensionProperty,
@@ -182,7 +182,7 @@ describe("not applicable entities", () => {
                     }),
                 },
             })
-            grapherState.inputTable = legacyToOwidTableAndDimensions(
+            grapherState.inputTable = buildOwidTableFromIndicators(
                 legacyMapGrapherData,
                 legacyMapGrapher.dimensions!,
                 legacyMapGrapher.selectedEntityColors

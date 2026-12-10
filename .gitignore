@@ -1,5 +1,6 @@
 **/node_modules
 /bakedSite
+*.bake-state.json*
 logs/
 .idea/
 db.sqlite3
@@ -88,3 +89,6 @@ packageDocs/docs/schema-reference/
 packageDocs/site/
 packageDocs/.venv/
 packageDocs/.cache/
+
+# Email notification previews from `yarn sendEmailNotifications --dry-run`
+.email-notifications-preview/

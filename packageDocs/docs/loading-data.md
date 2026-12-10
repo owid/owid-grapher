@@ -165,9 +165,20 @@ GrapherLoader.fromCsv({
                         "Cow Census Institute (2024). Global Cow Census.",
                 },
             ],
+            // notes shown on the chart's series (see below)
+            annotations: [
+                {
+                    text: "Census method changed",
+                    timeScope: "point",
+                    time: 2010,
+                    entityNames: ["Germany"],
+                },
+            ],
         },
     ],
 }).mount(container)
 ```
 
 The footer's attribution line is assembled from `sourceName` and the origins' producers (or set it directly via the config's `sourceDesc`). `additionalInfo`, `descriptionFromProducer`, and `presentation` (e.g. `titlePublic`, `attributionShort`) are also supported — see the `OwidColumnDef` type for the full surface.
+
+`annotations` attaches notes to the indicator's series. Each one has a `text` and a `timeScope`: `"all"` for the whole series, `"point"` with a `time`, or `"range"` with a `startTime` and an `endTime`. `entityNames` lists the entities it applies to; charts only show annotations that have it.

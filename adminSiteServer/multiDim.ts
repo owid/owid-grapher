@@ -210,7 +210,8 @@ async function retrieveMultiDimConfigFromDbAndSaveToR2(
 async function upsertMultiDimConfig(
     knex: db.KnexReadWriteTransaction,
     catalogPath: string,
-    config: MultiDimDataPageConfigEnriched
+    config: MultiDimDataPageConfigEnriched,
+    userId: number | undefined
 ) {
     const id = await upsertMultiDimDataPage(knex, {
         catalogPath,
@@ -229,6 +230,12 @@ async function upsertMultiDimConfig(
             .first()
         return result!.id
     }
+    // Set apart from the upsert above, so that an unchanged config pushed by
+    // someone else still counts as no change
+    if (userId !== undefined)
+        await knex(MultiDimDataPagesTableName)
+            .where({ id })
+            .update({ lastEditedByUserId: userId })
     await retrieveMultiDimConfigFromDbAndSaveToR2(knex, id)
     return id
 }
@@ -266,15 +273,12 @@ async function cleanUpOrphanedChartConfigs(
 export async function upsertMultiDim(
     knex: db.KnexReadWriteTransaction,
     catalogPath: string,
-    rawConfig: MultiDimDataPageConfigRaw
+    rawConfig: MultiDimDataPageConfigRaw,
+    userId?: number
 ): Promise<number> {
-    // Lock the multi-dim's row first, so that concurrent upserts of the same
-    // multi-dim (e.g. an ETL retry while the first request is still running)
-    // run one after another. Without it, both work out the same orphaned views
-    // and the second one fails deep in the upsert, waiting on the first one's
-    // row locks. A multi-dim that doesn't exist yet has no row to lock.
-    // Publishing and deleting lock the row first too (see
-    // getMultiDimDataPageByIdForUpdate), so the writers can't deadlock.
+    // Lock the row first so concurrent writers on the same multi-dim serialize
+    // instead of racing on its views (publishing and deleting do the same via
+    // getMultiDimDataPageByIdForUpdate).
     const existingMultiDim = await knex<DbPlainMultiDimDataPage>(
         MultiDimDataPagesTableName
     )
@@ -363,7 +367,8 @@ export async function upsertMultiDim(
     const multiDimId = await upsertMultiDimConfig(
         knex,
         catalogPath,
-        enrichedConfig
+        enrichedConfig,
+        userId
     )
     for (const view of enrichedConfig.views) {
         const viewId = dimensionsToViewId(view.dimensions)
@@ -426,7 +431,8 @@ async function getViewChartConfigs(
 export async function setMultiDimPublished(
     knex: db.KnexReadWriteTransaction,
     multiDim: DbEnrichedMultiDimDataPage,
-    published: boolean
+    published: boolean,
+    userId: number
 ) {
     const viewConfigs = await getViewChartConfigs(
         knex,
@@ -450,7 +456,14 @@ export async function setMultiDimPublished(
 
     await knex(MultiDimDataPagesTableName)
         .where({ id: multiDim.id })
-        .update({ published })
+        .update({
+            published,
+            lastEditedByUserId: userId,
+            ...(published && {
+                publishedAt: new Date(),
+                publishedByUserId: userId,
+            }),
+        })
     if (published) {
         await retrieveMultiDimConfigFromDbAndSaveToR2(knex, multiDim.id)
     } else if (multiDim.slug) {
@@ -465,11 +478,12 @@ export async function setMultiDimPublished(
 export async function setMultiDimSlug(
     knex: db.KnexReadWriteTransaction,
     multiDim: DbEnrichedMultiDimDataPage,
-    slug: string
+    slug: string,
+    userId: number
 ) {
     await knex(MultiDimDataPagesTableName)
         .where({ id: multiDim.id })
-        .update({ slug })
+        .update({ slug, lastEditedByUserId: userId })
     await deleteGrapherConfigFromR2(
         R2GrapherConfigDirectory.multiDim,
         `${multiDim.slug}.json`

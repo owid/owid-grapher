@@ -52,6 +52,10 @@ import {
     getResearchAndWritingOrphans,
 } from "./apiRoutes/gdocs.js"
 import {
+    getEmailNotificationsPreview,
+    getEmailNotificationsPreviewTopics,
+} from "./apiRoutes/emailNotifications.js"
+import {
     createGdocArchieMl,
     getGdocArchieMl,
     putGdocArchieMl,
@@ -110,7 +114,7 @@ import {
     extractTextFromImage,
 } from "./apiRoutes/suggest.js"
 import {
-    handleGetFlatTagGraph,
+    handleGetTagGraph,
     handleGetTopicTagGraph,
     handlePostTagGraph,
 } from "./apiRoutes/tagGraph.js"
@@ -437,6 +441,16 @@ getRouteWithROTransaction(
 )
 getRouteWithROTransaction(
     apiRouter,
+    "/email-notifications-preview",
+    getEmailNotificationsPreview
+)
+getRouteWithROTransaction(
+    apiRouter,
+    "/email-notifications-preview/topics",
+    getEmailNotificationsPreviewTopics
+)
+getRouteWithROTransaction(
+    apiRouter,
     "/gdocs/:id/records",
     getPreviewGdocIndexRecords
 )
@@ -488,10 +502,14 @@ getRouteWithROTransaction(
     "/multi-dims/:id/records",
     getMdimRecordsJson
 )
+// Runs at READ COMMITTED so locking a missing catalogPath with SELECT ... FOR
+// UPDATE doesn't take a gap lock and deadlock concurrent creates of new
+// multi-dims.
 putRouteWithRWTransaction(
     apiRouter,
     "/multi-dims/:catalogPath",
-    handlePutMultiDim
+    handlePutMultiDim,
+    { isolationLevel: "read committed" }
 )
 patchRouteWithRWTransaction(apiRouter, "/multi-dims/:id", handlePatchMultiDim)
 deleteRouteWithRWTransaction(apiRouter, "/multi-dims/:id", handleDeleteMultiDim)
@@ -618,11 +636,7 @@ getRouteWithROTransaction(
 )
 
 // Tag graph routes
-getRouteWithROTransaction(
-    apiRouter,
-    "/flatTagGraph.json",
-    handleGetFlatTagGraph
-)
+getRouteWithROTransaction(apiRouter, "/tagGraph.json", handleGetTagGraph)
 getRouteWithROTransaction(
     apiRouter,
     "/topicTagGraph.json",

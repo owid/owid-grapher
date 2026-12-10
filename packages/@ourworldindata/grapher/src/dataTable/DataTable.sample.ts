@@ -10,7 +10,7 @@ import {
     createOwidTestDataset,
     fakeEntities,
 } from "../testData/OwidTestData"
-import { legacyToOwidTableAndDimensions } from "../core/LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "../core/buildOwidTableFromIndicators.js"
 
 export const childMortalityGrapher = (
     props: Partial<GrapherInterface> = {}
@@ -53,11 +53,7 @@ export const childMortalityGrapher = (
         dimensions,
         ...props,
     })
-    state.inputTable = legacyToOwidTableAndDimensions(
-        owidDataset,
-        dimensions,
-        {}
-    )
+    state.inputTable = buildOwidTableFromIndicators(owidDataset, dimensions, {})
     return state
 }
 
@@ -75,7 +71,7 @@ export const GrapherStartingAtZero = (): GrapherState => {
         tab: GRAPHER_TAB_CONFIG_OPTIONS.table,
         selectedEntityNames: ["Iceland"],
         dimensions,
-        table: legacyToOwidTableAndDimensions(
+        table: buildOwidTableFromIndicators(
             createOwidTestDataset([{ metadata, data }]),
             dimensions,
             {}
@@ -84,7 +80,8 @@ export const GrapherStartingAtZero = (): GrapherState => {
 }
 
 export const GrapherWithIncompleteData = (
-    props: Partial<GrapherInterface> = {}
+    props: Partial<GrapherInterface> = {},
+    { tolerance = 1 }: { tolerance?: number } = {}
 ): GrapherState => {
     const indicatorId = 3512
     const metadata = { id: indicatorId, shortUnit: "%" }
@@ -101,7 +98,7 @@ export const GrapherWithIncompleteData = (
             display: {
                 name: "",
                 unit: "% of children under 5",
-                tolerance: 1,
+                tolerance,
                 isProjection: false,
             },
         },
@@ -112,12 +109,12 @@ export const GrapherWithIncompleteData = (
             display: {
                 name: "Children in 2010",
                 unit: "% of children under 5",
-                tolerance: 1,
+                tolerance,
                 isProjection: false,
             },
         },
     ]
-    const inputTable = legacyToOwidTableAndDimensions(
+    const inputTable = buildOwidTableFromIndicators(
         createOwidTestDataset([{ metadata, data }]),
         dimensions,
         {}
@@ -163,7 +160,7 @@ export const GrapherWithAggregates = (
             property: DimensionProperty.y,
         },
     ]
-    const inputTable = legacyToOwidTableAndDimensions(
+    const inputTable = buildOwidTableFromIndicators(
         createOwidTestDataset([
             { metadata: childMortalityMetadata, data: childMortalityData },
         ]),
@@ -212,7 +209,7 @@ export const GrapherWithMultipleVariablesAndMultipleYears = (
             { year: 2019, entity: fakeEntities.World, value: 10 },
         ],
     }
-    const inputTable = legacyToOwidTableAndDimensions(
+    const inputTable = buildOwidTableFromIndicators(
         createOwidTestDataset([
             abovePovertyLineDataset,
             belowPovertyLineDataset,
@@ -249,7 +246,7 @@ export const GrapherWithStaggeredSeries = (
         dimensions,
         ...props,
     })
-    state.inputTable = legacyToOwidTableAndDimensions(
+    state.inputTable = buildOwidTableFromIndicators(
         createOwidTestDataset([{ metadata: { id: indicatorId }, data }]),
         dimensions,
         {}

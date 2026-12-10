@@ -53,7 +53,6 @@ export {
     type DataValue,
     valuesByEntityAtTimes,
     diffDatesInDays,
-    getYearFromISOStringAndDayOffset,
     parseIntOrUndefined,
     anyToString,
     scrollIntoViewIfNeeded,
@@ -89,6 +88,7 @@ export {
     extractGdocPageData,
     deserializeOwidGdocPageData,
     formatDate,
+    hasClipboardWriteApi,
     canWriteToClipboard,
     isNegativeInfinity,
     isPositiveInfinity,
@@ -127,9 +127,6 @@ export {
     removeTrailingParenthetical,
     commafyNumber,
     isFiniteWithGuard,
-    createTagGraph,
-    getAllChildrenOfArea,
-    flattenNonTopicNodes,
     formatInlineList,
     formatAuthors,
     formatAuthorsForBibtex,
@@ -137,10 +134,10 @@ export {
     getParentIndicatorIdFromChartConfig,
     isArrayDifferentFromReference,
     readFromAssetMap,
-    getUniqueNamesFromTagHierarchies,
     getUserNavigatorLanguages,
     getUserNavigatorLanguagesNonEnglish,
     convertDaysSinceEpochToDate,
+    getYearFromDaysSinceEpoch,
     convertDateToDaysSinceEpoch,
     plainUtcTimestamp,
     epochDate,
@@ -182,6 +179,8 @@ export {
     prepareSourcesForDisplay,
     formatSourceDate,
     getDateRange,
+    getDateRangeLabel,
+    parseTimespan,
     getIndicatorCitations,
 } from "./metadataHelpers.js"
 
@@ -407,11 +406,7 @@ export {
     parseArchivalDate,
 } from "./archival/archivalDate.js"
 
-export {
-    experiments,
-    isUrlInActiveExperiment,
-    isDataPageMetadataRedesignActive,
-} from "./experiments/config.js"
+export { experiments, isUrlInActiveExperiment } from "./experiments/config.js"
 export {
     Experiment,
     validateUniqueExperimentIds,
@@ -425,8 +420,6 @@ export {
 export {
     EXPERIMENT_ARM_SEPARATOR,
     EXPERIMENT_PREFIX,
-    DATA_PAGE_METADATA_EXPERIMENT_ID,
-    DATA_PAGE_METADATA_EXPERIMENT_TREATMENT_ARM,
     LATEST_STICKY_FILTERS_EXPERIMENT_ID,
     LATEST_STICKY_FILTERS_ARMS,
     LATEST_DATA_INSIGHTS_EXPERIMENT_ID,
@@ -489,3 +482,9 @@ export {
 } from "./QueryParamDecisionTree.js"
 
 export { SENTRY_DATA_COLLECTION } from "./sentry.js"
+
+export {
+    TagGraph,
+    validateTagGraphEdges,
+    type TagGraphValidationResult,
+} from "./tagGraph/TagGraph.js"

@@ -7,7 +7,7 @@
 import * as _ from "lodash-es"
 import {
     GrapherState,
-    legacyToOwidTableAndDimensions,
+    buildOwidTableFromIndicators,
 } from "@ourworldindata/grapher"
 import {
     ChartsXEntitiesTableName,
@@ -106,7 +106,7 @@ const obtainAvailableEntitiesForGrapherConfig = async (
         ])
     )
     // TODO: Daniel grapher state refactoring: check if this works as expected
-    grapher.inputTable = legacyToOwidTableAndDimensions(
+    grapher.inputTable = buildOwidTableFromIndicators(
         variableData,
         grapher.dimensionConfigs,
         grapher.selectedEntityColors

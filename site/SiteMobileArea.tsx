@@ -2,11 +2,11 @@ import * as React from "react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCaretDown } from "@fortawesome/free-solid-svg-icons"
 import { SiteNavigationTopic } from "./SiteNavigationTopic.js"
-import { TagGraphNode, getAllChildrenOfArea } from "@ourworldindata/utils"
+import { PublicTagGraphArea } from "@ourworldindata/types"
 import { getPrefersReducedMotion } from "@ourworldindata/components"
 import { MOBILE_MENU_DETAILS_NAME } from "./SiteConstants.js"
 
-export const SiteMobileArea = ({ area }: { area: TagGraphNode }) => {
+export const SiteMobileArea = ({ area }: { area: PublicTagGraphArea }) => {
     const scrollAreaIntoView = (
         event: React.ToggleEvent<HTMLDetailsElement>
     ) => {
@@ -35,8 +35,8 @@ export const SiteMobileArea = ({ area }: { area: TagGraphNode }) => {
                 </summary>
                 <div className="SiteMobileMenu__dropdown">
                     <ul>
-                        {getAllChildrenOfArea(area)
-                            .filter((topic) => topic.slug)
+                        {area.topics
+                            .filter((topic) => topic.slug !== null)
                             .map((topic) => (
                                 <SiteNavigationTopic
                                     key={topic.id}

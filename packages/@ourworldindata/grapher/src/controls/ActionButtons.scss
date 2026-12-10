@@ -94,5 +94,12 @@ div.ActionButton {
             color: $active-text;
             background-color: var(--active-fill);
         }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: default;
+            color: var(--text-color);
+            background-color: var(--light-fill);
+        }
     }
 }

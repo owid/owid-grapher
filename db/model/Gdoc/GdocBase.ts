@@ -252,6 +252,7 @@ export class GdocBase implements OwidGdocBaseInterface {
         OwidGdocPublicationContext.listed
     breadcrumbs: BreadcrumbItem[] | null = null
     manualBreadcrumbs: BreadcrumbItem[] | null = null
+    topicArea: string | undefined = undefined
     tags: DbPlainTag[] | null = null
     errors: OwidGdocErrorMessage[] = []
     donors: string[] = []
@@ -1509,6 +1510,45 @@ export async function getMinimalAuthorsByNames(
            AND published = 1`,
         { names }
     )
+}
+
+export interface TeamPagePhoto {
+    name: string
+    image: string
+    updatedAt: Date
+}
+
+export async function getTeamPagePhotos(
+    knex: db.KnexReadonlyTransaction
+): Promise<TeamPagePhoto[]> {
+    const teamPage = await db.knexRawFirst<{
+        body: string | null
+        updatedAt: Date
+    }>(
+        knex,
+        `-- sql
+            SELECT
+                content->'$.body' AS body,
+                COALESCE(NULLIF(updatedAt, '1970-01-01'), createdAt) updatedAt
+            FROM posts_gdocs
+            WHERE type = :type AND slug = 'team' AND published = 1`,
+        { type: OwidGdocType.AboutPage }
+    )
+    if (!teamPage?.body) return []
+
+    const photos: TeamPagePhoto[] = []
+    const body: OwidEnrichedGdocBlock[] = JSON.parse(teamPage.body)
+    for (const block of body) {
+        traverseEnrichedBlock(block, (node) => {
+            if (node.type === "person" && node.image)
+                photos.push({
+                    name: node.name,
+                    image: node.image,
+                    updatedAt: teamPage.updatedAt,
+                })
+        })
+    }
+    return photos
 }
 
 export async function makeGrapherLinkedChart(

@@ -1,4 +1,8 @@
 import * as Sentry from "@sentry/cloudflare"
+import {
+    MAILCHIMP_API_SERVER,
+    MAILCHIMP_DONOR_LIST_ID,
+} from "@ourworldindata/types"
 import { Stripe } from "stripe"
 import { Env } from "../_common/env.js"
 import {
@@ -42,7 +46,7 @@ const constructMessage = (data: MessageData): string => {
             `We really appreciate your ongoing support! You’ll receive a receipt each time after your payment is processed. If you’d like to cancel your recurring donation at any point, you can do so at ${STRIPE_CUSTOMER_PORTAL_URL} or just email us at donate@ourworldindata.org and we’ll take care of that for you.`,
         data.showOnList &&
             "In recognition of your support, we will be delighted to include your name as part of our List of Supporters: https://ourworldindata.org/funding. We will add your name the next time we update the list, which we do every few months. The amount of your donation will not be disclosed.",
-        "Stay connected with our work: Follow us on social media or sign up for one of our newsletters here: https://ourworldindata.org/#subscribe (As a valued donor, we may also share an occasional donor-only update with you, from which you may unsubscribe at any time.)",
+        "Stay connected with our work: Follow us on social media or get our newsletter and topic updates: https://ourworldindata.org/subscribe (As a valued donor, we may also share an occasional donor-only update with you, from which you may unsubscribe at any time.)",
         "Are you a UK taxpayer? If so, you can increase the value of your donation to us by 25% — at no extra cost to you — through the UK government’s Gift Aid scheme. Simply enter your name and address and tick a box on this form to confirm your UK taxpayer status, and we’ll take care of the rest:",
         `https://docs.google.com/forms/d/e/1FAIpQLSe7Mgm70-3UiRfh_aEJCusWCabdBFPN7hXoXMnby_6aAJsJVg/viewform?usp=pp_url&entry.2044643286=gcdl_${data.customerId}`,
         "Let us know if you have any questions: donate@ourworldindata.org",
@@ -84,9 +88,9 @@ function constructHtmlMessage(data: MessageData): string {
         }
         <p>
             <strong>Stay connected with our work:</strong> Follow us on social
-            media or sign up for one of our newsletters here:
-            <a href="https://ourworldindata.org/#subscribe"
-                >https://ourworldindata.org/#subscribe</a
+            media or get our newsletter and topic updates:
+            <a href="https://ourworldindata.org/subscribe"
+                >https://ourworldindata.org/subscribe</a
             >
             (As a valued donor, we may also share an occasional donor-only
             update with you, from which you may unsubscribe at any time.)
@@ -138,7 +142,7 @@ async function subscribeToNewsletter(env: Env, email: string): Promise<void> {
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("")
     const response = await fetch(
-        `https://${env.MAILCHIMP_API_SERVER}.api.mailchimp.com/3.0/lists/${env.MAILCHIMP_DONOR_LIST_ID}/members/${subscriberHash}`,
+        `https://${MAILCHIMP_API_SERVER}.api.mailchimp.com/3.0/lists/${MAILCHIMP_DONOR_LIST_ID}/members/${subscriberHash}`,
         {
             method: "PUT",
             headers: {

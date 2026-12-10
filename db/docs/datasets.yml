@@ -23,15 +23,15 @@ fields:
   isPrivate:
     description: Whether the dataset is private and restricted from public access
   createdByUserId:
-    description: Foreign key to users table. Tracks who created the dataset.
+    description: Foreign key to users table. Tracks who created the dataset. For datasets the ETL created, the author of the PR that first added the dataset's ETL step (backfilled from git history for datasets created before the ETL credited people); "ETL" when that can't be told.
   metadataEditedAt:
     description: Timestamp when dataset metadata was last edited
   metadataEditedByUserId:
-    description: Foreign key to users table. Tracks who last edited the dataset metadata.
+    description: Foreign key to users table. Tracks who last edited the dataset metadata. For ETL pushes, the author of the PR the ETL deploy shipped, or "ETL" for automatic updates; backfilled for pushes since September 2025, older ones stay "ETL".
   dataEditedAt:
     description: Timestamp when dataset data was last edited
   dataEditedByUserId:
-    description: Foreign key to users table. Tracks who last edited the dataset data.
+    description: Foreign key to users table. Tracks who last edited the dataset data. For ETL pushes, the author of the PR the ETL deploy shipped, or "ETL" for automatic updates; backfilled for pushes since September 2025, older ones stay "ETL".
   nonRedistributable:
     description: Whether the dataset cannot be redistributed due to licensing restrictions
   isArchived:

@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type SubmitEvent } from "react"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 import { Button, Modal } from "antd"
 import { AdminLayout } from "./AdminLayout.js"
 import { TagBadge } from "./TagBadge.js"
@@ -54,7 +54,7 @@ export function TagsIndexPage(): ReactElement {
                 <p>
                     This is every single tag we have in the database. To
                     organise them hierarchically, see the{" "}
-                    <Link to="tag-graph">tag graph</Link>.
+                    <Link to="/tag-graph">tag graph</Link>.
                 </p>
                 {tags.map((tag) => (
                     <TagBadge

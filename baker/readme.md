@@ -8,4 +8,6 @@ Admin edits don't bake anything themselves. A route that changes something the s
 
 Nothing is requested unless `BAKE_ON_CHANGE` is set, which it isn't in local dev: the dev server renders pages on demand, and `make local-bake` bakes the whole site.
 
+For repeated bakes after database or content edits, `yarn buildLocalBake <url> <dir> --incremental` re-renders only the chart, multi-dim, explorer, gdoc and country profile pages whose database inputs changed since the last bake into `<dir>` (`bakeInputChecksums.ts`), and runs the other steps in full. It doesn't see code changes, so after changing the code, bake in full.
+
 The admin's `/deploys` page lists the pipeline's recent builds and has a button to request one.

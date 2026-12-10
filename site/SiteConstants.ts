@@ -7,6 +7,7 @@ import {
     faGithub,
     faBluesky,
     faFacebook,
+    faSubstack,
 } from "@fortawesome/free-brands-svg-icons"
 
 export const PROD_URL = "https://ourworldindata.org"
@@ -74,6 +75,11 @@ export const SOCIALS = [
         title: "Bluesky",
         url: "https://bsky.app/profile/ourworldindata.org",
         icon: faBluesky,
+    },
+    {
+        title: "Substack",
+        url: "https://substack.com/@ourworldindata",
+        icon: faSubstack,
     },
     {
         title: "GitHub",

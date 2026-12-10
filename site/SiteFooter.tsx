@@ -209,6 +209,7 @@ export const SiteFooter = (props: SiteFooterProps) => {
                             <a
                                 href={social.url}
                                 key={social.url}
+                                aria-label={social.title}
                                 data-track-note="footer_social"
                             >
                                 <FontAwesomeIcon icon={social.icon} />
@@ -216,6 +217,7 @@ export const SiteFooter = (props: SiteFooterProps) => {
                         ))}
                         <a
                             href="/subscribe"
+                            aria-label="Subscribe by email"
                             data-track-note="footer_social_email"
                         >
                             <FontAwesomeIcon icon={faInbox} />

@@ -3,7 +3,7 @@ import {
     SearchState,
     SynonymMap,
     TemplateConfig,
-    TagGraphRoot,
+    PublicTagGraphArea,
     SearchActions,
 } from "@ourworldindata/types"
 import { LiteClient } from "algoliasearch/lite"
@@ -14,7 +14,7 @@ interface SearchContextType {
     actions: SearchActions
     liteSearchClient: LiteClient
     templateConfig: TemplateConfig
-    topicTagGraph: TagGraphRoot
+    topicTagGraph: PublicTagGraphArea[]
     synonymMap: SynonymMap
     analytics: SiteAnalytics
 }
