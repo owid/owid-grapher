@@ -279,10 +279,6 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         return slugs.some((slug) => this.get(slug).numValues === 0)
     }
 
-    dropAllRows(): this {
-        return this.dropRowsAt(this.indices, "Drop all rows")
-    }
-
     dropRowsWithErrorValuesForColumn(slug: ColumnSlug): this {
         return this.columnFilter(
             slug,

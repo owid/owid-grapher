@@ -67,7 +67,9 @@ describe("stackedbar chart with entities as series", () => {
     })
 
     it("can handle a missing row", () => {
-        const table = SynthesizeGDPTable({ entityCount: 5 }).dropRowsAt([2])
+        const table = SynthesizeGDPTable({ entityCount: 5 }).dropRowsAt(
+            Int32Array.of(2)
+        )
         const chartState = makeStackedBarChart(table, {
             yColumnSlugs: [SampleColumnSlugs.Population],
         })

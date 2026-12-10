@@ -905,19 +905,23 @@ export class CoreTable<
         )
     }
 
-    isRowEmpty(index: number): boolean {
-        const { columnStore } = this
-        return (
-            this.columnSlugs
-                .map((slug) => columnStore[slug][index])
-                .filter((value) => isNotErrorValue(value) && value !== "")
-                .length === 0
+    /** Drops rows in which every cell is an ErrorValue or an empty string */
+    dropEmptyRows(): this {
+        return this.filterByMask(
+            FilterMask.keepingRowsWithValidValues(
+                this.numRows,
+                this.columnsForSlugs(this.columnSlugs),
+                "some",
+                (value) => isNotErrorValue(value) && value !== ""
+            ),
+            "Drop empty rows"
         )
     }
 
-    dropEmptyRows(): this {
-        return this.dropRowsAt(
-            this.indices.filter((index) => this.isRowEmpty(index))
+    dropAllRows(): this {
+        return this.filterByMask(
+            FilterMask.droppingAll(this.numRows),
+            "Drop all rows"
         )
     }
 
@@ -987,10 +991,7 @@ export class CoreTable<
         )
     }
 
-    dropRowsAt(
-        indices: readonly number[] | Int32Array,
-        message?: string
-    ): this {
+    dropRowsAt(indices: Int32Array, message?: string): this {
         const mask = FilterMask.dropping(this.numRows, indices)
         if (mask.isNoop())
             return this.noopTransform(message ?? `Dropping 0 rows`)
@@ -1312,13 +1313,14 @@ class FilterMask {
     }
 
     /**
-     * Keeps a row if `every` / `some` of the given columns hold a non-ErrorValue in it.
-     * Missing columns (undefined) count as non-ErrorValues.
+     * Keeps a row if `every` / `some` of the given columns hold a valid value in it
+     * (by default: a non-ErrorValue). Missing columns (undefined) count as valid.
      */
     static keepingRowsWithValidValues(
         numRows: number,
         columns: (CoreValueType[] | undefined)[],
-        mode: "every" | "some"
+        mode: "every" | "some",
+        isValid: (value: CoreValueType) => boolean = isNotErrorValue
     ): FilterMask {
         const presentColumns = columns.filter(
             (column): column is CoreValueType[] => column !== undefined
@@ -1329,23 +1331,24 @@ class FilterMask {
             mask.fill(1)
             for (const column of presentColumns)
                 for (let i = 0; i < numRows; i++)
-                    if (mask[i] && !isNotErrorValue(column[i])) mask[i] = 0
+                    if (mask[i] && !isValid(column[i])) mask[i] = 0
         } else if (presentColumns.length < columns.length) {
             // A missing column is valid in every row
             mask.fill(1)
         } else {
             for (const column of presentColumns)
                 for (let i = 0; i < numRows; i++)
-                    if (!mask[i] && isNotErrorValue(column[i])) mask[i] = 1
+                    if (!mask[i] && isValid(column[i])) mask[i] = 1
         }
 
         return new FilterMask(mask)
     }
 
-    static dropping(
-        numRows: number,
-        indicesToDrop: readonly number[] | Int32Array
-    ): FilterMask {
+    static droppingAll(numRows: number): FilterMask {
+        return new FilterMask(new Uint8Array(numRows))
+    }
+
+    static dropping(numRows: number, indicesToDrop: Int32Array): FilterMask {
         const mask = new Uint8Array(numRows).fill(1)
         for (const index of indicesToDrop) mask[index] = 0
         return new FilterMask(mask)

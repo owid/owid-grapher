@@ -172,6 +172,12 @@ population,Population in 2020`
         expect(table.dropEmptyRows().numRows).toEqual(1)
     })
 
+    it("can drop all rows", () => {
+        const table = new CoreTable(sampleRows).dropAllRows()
+        expect(table.numRows).toEqual(0)
+        expect(table.columnSlugs).toEqual(["country", "population"])
+    })
+
     it("can create a table from columns", () => {
         const table = new CoreTable({
             scores: [0, 1, 2],
@@ -413,7 +419,7 @@ describe("adding rows", () => {
 
     it("can drop rows", () => {
         const table = new CoreTable(sampleRows)
-        expect(table.dropRowsAt([0, 1, 3]).numRows).toEqual(1)
+        expect(table.dropRowsAt(Int32Array.of(0, 1, 3)).numRows).toEqual(1)
     })
 })
 
