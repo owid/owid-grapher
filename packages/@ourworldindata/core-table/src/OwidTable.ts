@@ -217,7 +217,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
         // perf: if the time range is greater than the table's time range, we can skip the filter
         if (adjustedStart <= minTime && adjustedEnd >= maxTime)
-            return this.noopTransform(description).sortedByTime
+            return this.noopTransform(description)
 
         return this.columnFilter(
             timeColumnSlug,
@@ -225,10 +225,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
                 (time as number) >= adjustedStart &&
                 (time as number) <= adjustedEnd,
             description
-
-            // Sorting by time, because incidentally some parts of the code depended on this method
-            // returning sorted rows.
-        ).sortedByTime
+        )
     }
 
     filterByTargetTimes(targetTimes: Time[], tolerance = 0): this {
@@ -729,7 +726,9 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     }): string {
         const {
             excludeColumns = [this.entityIdSlug],
-            sortBy = [this.entityNameSlug],
+            sortBy = this.timeColumn.isMissing
+                ? [this.entityNameSlug]
+                : [this.entityNameSlug, this.timeColumn.slug],
             useShortNames = false,
         } = options ?? {}
 

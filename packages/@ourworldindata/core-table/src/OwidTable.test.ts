@@ -222,6 +222,23 @@ describe("time filtering", () => {
         expect(table.filterByTimeRange(-Infinity, Infinity).numRows).toBe(10)
     })
 
+    it("preserves row order when filtering by time range", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "value"],
+            ["usa", 2003, 3],
+            ["usa", 2001, 1],
+            ["usa", 2002, 2],
+            ["usa", 2000, 0],
+        ])
+
+        expect(table.filterByTimeRange(2001, 2003).timeColumn.values).toEqual([
+            2003, 2001, 2002,
+        ])
+        expect(
+            table.filterByTimeRange(-Infinity, Infinity).timeColumn.values
+        ).toEqual([2003, 2001, 2002, 2000])
+    })
+
     it("can filter by time target", () => {
         const table = SynthesizeGDPTable(
             {
@@ -878,19 +895,21 @@ describe("toPrettyCsv", () => {
         expect(csv).toContain("COVID Cases")
     })
 
-    it("sorts by entityName by default", () => {
+    it("sorts by entityName and time by default", () => {
         const table = new OwidTable([
             ["entityName", "entityCode", "year", "value"],
             ["Zambia", "ZMB", 2020, 10],
+            ["Algeria", "DZA", 2021, 21],
             ["Algeria", "DZA", 2020, 20],
             ["Brazil", "BRA", 2020, 30],
         ])
 
         const csv = table.toPrettyCsv()
         const lines = csv.split("\n")
-        expect(lines[1]).toContain("Algeria")
-        expect(lines[2]).toContain("Brazil")
-        expect(lines[3]).toContain("Zambia")
+        expect(lines[1]).toContain("Algeria,DZA,2020")
+        expect(lines[2]).toContain("Algeria,DZA,2021")
+        expect(lines[3]).toContain("Brazil,BRA,2020")
+        expect(lines[4]).toContain("Zambia,ZMB,2020")
     })
 
     it("allows custom sort order", () => {
