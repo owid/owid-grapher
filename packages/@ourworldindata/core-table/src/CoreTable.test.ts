@@ -97,7 +97,11 @@ population,Population in 2020`
             it("runs transforms once", () => {
                 expect(
                     table
-                        .rowFilter((row, index) => !!index, "drop first")
+                        .columnFilter(
+                            "country",
+                            (_, index) => !!index,
+                            "drop first"
+                        )
                         .appendColumns([
                             { slug: "test", values: [1, 1, 1, 1, 1, 1] },
                         ])
@@ -516,17 +520,6 @@ describe("searching", () => {
         ).toEqual(0)
     })
 
-    it("can do grep like searching to find rows", () => {
-        expect(table.grep("Germany").numRows).toEqual(2)
-        expect(table.grep("USA").numRows).toEqual(1)
-        expect(table.grep("USA").numRows).toEqual(1)
-        expect(table.grep("Missing").numRows).toEqual(0)
-        expect(table.grep("200").numRows).toEqual(2)
-        expect(table.grep(/20\d+/).numRows).toEqual(2)
-
-        expect(table.grep(/(1999|2000)/).numRows).toEqual(2)
-    })
-
     it("can get the domain across all columns", () => {
         const table = new CoreTable(
             [
@@ -560,40 +553,6 @@ describe("searching", () => {
 })
 
 describe("filtering", () => {
-    describe("row filter", () => {
-        const rootTable = new CoreTable(sampleRows)
-        const filteredTable = rootTable.rowFilter(
-            (row) => parseInt(row.population) > 40,
-            "Pop filter"
-        )
-        it("can filter", () => {
-            expect(rootTable.get("country").values[3]).toEqual("canada")
-            const parsedValues = filteredTable.get("country").values
-            expect(parsedValues[0]).toEqual("france")
-            expect(parsedValues[1]).toEqual("usa")
-        })
-
-        it("can chain filters", () => {
-            const filteredTwiceTable = filteredTable.rowFilter(
-                (row: any) => (row.country as string).startsWith("u"),
-                "Letter filter"
-            )
-            const parsedValues = filteredTwiceTable.get("country").values
-            expect(parsedValues[0]).toEqual("usa")
-            expect(parsedValues[1]).toEqual(undefined)
-        })
-
-        it("can filter all", () => {
-            const table = new CoreTable([
-                ["country", "pop"],
-                ["usa", 123],
-                ["can", 333],
-            ])
-            const allFiltered = table.rowFilter(() => false, "filter all")
-            expect(allFiltered.get("pop").values).toEqual([])
-        })
-    })
-
     describe("column filter", () => {
         const rootTable = new CoreTable(sampleRows)
         const filteredTable = rootTable.columnFilter(

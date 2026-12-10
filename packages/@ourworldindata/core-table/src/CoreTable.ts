@@ -567,26 +567,6 @@ export class CoreTable<
         return map
     }
 
-    grep(searchStringOrRegex: string | RegExp): this {
-        return this.rowFilter((row) => {
-            const line = Object.values(row).join(" ")
-            return typeof searchStringOrRegex === "string"
-                ? line.includes(searchStringOrRegex)
-                : searchStringOrRegex.test(line)
-        }, `Kept rows that matched '${searchStringOrRegex.toString()}'`)
-    }
-
-    rowFilter(
-        predicate: (row: ROW_TYPE, index: number) => boolean,
-        opName: string
-    ): this {
-        // Warning: this will be slow
-        return this.filterByMask(
-            FilterMask.fromPredicate(this.rows, predicate),
-            opName
-        )
-    }
-
     private filterByMask(mask: FilterMask, opName: string): this {
         if (mask.isNoop()) return this.noopTransform(opName)
 
@@ -604,18 +584,12 @@ export class CoreTable<
         predicate: (value: CoreValueType, index: number) => boolean,
         opName: string
     ): this {
-        const mask = FilterMask.fromPredicate(
-            this.get(columnSlug).valuesIncludingErrorValues,
-            predicate
-        )
-        if (mask.isNoop()) return this.noopTransform(opName)
-
-        return this.transform(
-            this.columnStore,
-            this.defs,
-            opName,
-            TransformType.FilterRows,
-            mask
+        return this.filterByMask(
+            FilterMask.fromPredicate(
+                this.get(columnSlug).valuesIncludingErrorValues,
+                predicate
+            ),
+            opName
         )
     }
 
