@@ -115,7 +115,7 @@ const renderDatapageIfApplicable = async (
 }
 
 /**
- * Render a published chart's datapage if available, otherwise its grapher page
+ * Render a chart's datapage if available, otherwise its grapher page
  */
 export const renderDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
