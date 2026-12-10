@@ -1295,10 +1295,9 @@ class FilterMask {
     private readonly mask: Uint8Array
     private readonly numKept: number
 
-    private constructor(mask: Uint8Array) {
+    /** `numKept` must equal the number of 1s in `mask` */
+    private constructor(mask: Uint8Array, numKept: number) {
         this.mask = mask
-        let numKept = 0
-        for (const keep of mask) numKept += keep
         this.numKept = numKept
     }
 
@@ -1307,9 +1306,14 @@ class FilterMask {
         predicate: (item: T, index: number) => boolean
     ): FilterMask {
         const mask = new Uint8Array(items.length)
-        for (let i = 0; i < items.length; i++)
-            if (predicate(items[i], i)) mask[i] = 1
-        return new FilterMask(mask)
+        let numKept = 0
+        for (let i = 0; i < items.length; i++) {
+            if (predicate(items[i], i)) {
+                mask[i] = 1
+                numKept++
+            }
+        }
+        return new FilterMask(mask, numKept)
     }
 
     /**
@@ -1326,32 +1330,50 @@ class FilterMask {
             (column): column is CoreValueType[] => column !== undefined
         )
         const mask = new Uint8Array(numRows)
+        let numKept = 0
 
         if (mode === "every") {
             mask.fill(1)
-            for (const column of presentColumns)
-                for (let i = 0; i < numRows; i++)
-                    if (mask[i] && !isValid(column[i])) mask[i] = 0
+            numKept = numRows
+            for (const column of presentColumns) {
+                for (let i = 0; i < numRows; i++) {
+                    if (mask[i] && !isValid(column[i])) {
+                        mask[i] = 0
+                        numKept--
+                    }
+                }
+            }
         } else if (presentColumns.length < columns.length) {
             // A missing column is valid in every row
             mask.fill(1)
+            numKept = numRows
         } else {
-            for (const column of presentColumns)
-                for (let i = 0; i < numRows; i++)
-                    if (!mask[i] && isValid(column[i])) mask[i] = 1
+            for (const column of presentColumns) {
+                for (let i = 0; i < numRows; i++) {
+                    if (!mask[i] && isValid(column[i])) {
+                        mask[i] = 1
+                        numKept++
+                    }
+                }
+            }
         }
 
-        return new FilterMask(mask)
+        return new FilterMask(mask, numKept)
     }
 
     static droppingAll(numRows: number): FilterMask {
-        return new FilterMask(new Uint8Array(numRows))
+        return new FilterMask(new Uint8Array(numRows), 0)
     }
 
     static dropping(numRows: number, indicesToDrop: Int32Array): FilterMask {
         const mask = new Uint8Array(numRows).fill(1)
-        for (const index of indicesToDrop) mask[index] = 0
-        return new FilterMask(mask)
+        let numKept = numRows
+        for (const index of indicesToDrop) {
+            // Only count each row once, even if it's listed several times
+            numKept -= mask[index]
+            mask[index] = 0
+        }
+        return new FilterMask(mask, numKept)
     }
 
     isNoop(): boolean {
