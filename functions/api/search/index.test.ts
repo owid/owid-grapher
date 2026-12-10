@@ -3,6 +3,13 @@ import { onRequestGet } from "./index.js"
 import * as turbopufferSearch from "./turbopufferSearch.js"
 import * as searchApi from "./searchApi.js"
 import type { Env } from "../../_common/env.js"
+import * as Sentry from "@sentry/cloudflare"
+import { TurbopufferQueryError } from "@ourworldindata/utils"
+
+vi.mock(import("@sentry/cloudflare"), async (importOriginal) => ({
+    ...(await importOriginal()),
+    captureException: vi.fn(),
+}))
 
 // The searches themselves are stubbed; turbopufferSearch.test.ts and
 // searchApi.integration.test.ts test them
@@ -815,6 +822,54 @@ describe("Search API endpoint", () => {
             expect(body.error).toBe(
                 "An error occurred while processing the search request"
             )
+        })
+    })
+
+    describe("turbopuffer rate limiting", () => {
+        it("answers busy with Retry-After instead of an error when turbopuffer returns 429", async () => {
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockRejectedValue(
+                new TurbopufferQueryError(
+                    "aws-eu-central-1",
+                    429,
+                    "too many requests"
+                )
+            )
+
+            const request = new Request(
+                "http://localhost/api/search?engine=turbopuffer&q=test"
+            )
+            const response = await onRequestGet({
+                request,
+                env: mockEnv,
+            } as any)
+
+            expect(response.status).toBe(503)
+            expect(response.headers.get("Retry-After")).toBe("5")
+            expect(response.headers.get("Cache-Control")).toBe("no-store")
+            expect(Sentry.captureException).not.toHaveBeenCalled()
+        })
+
+        it("still reports other turbopuffer failures as errors", async () => {
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockRejectedValue(
+                new TurbopufferQueryError("aws-eu-central-1", 500, "oops")
+            )
+
+            const request = new Request(
+                "http://localhost/api/search?engine=turbopuffer&q=test"
+            )
+            const response = await onRequestGet({
+                request,
+                env: mockEnv,
+            } as any)
+
+            expect(response.status).toBe(500)
+            expect(Sentry.captureException).toHaveBeenCalled()
         })
     })
 

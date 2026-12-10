@@ -24,6 +24,7 @@ import {
     lazy,
     parseTurbopufferRegions,
     turbopufferRegionsForContinent,
+    TurbopufferQueryError,
 } from "@ourworldindata/utils"
 import {
     recommendTopicPagesTurbopuffer,
@@ -42,6 +43,8 @@ const MAX_QUERY_LENGTH = 512
 // would let one URL send an arbitrarily large query
 const MAX_FILTERS = 50
 const MAX_FILTER_NAME_LENGTH = 200
+// How long a client is asked to wait when turbopuffer is rate limiting us
+const BUSY_RETRY_AFTER_SECONDS = 5
 
 // topics recommends topic pages for a query, like the site's topic cards
 const SEARCH_TYPES = ["charts", "pages", "topics"] as const
@@ -472,6 +475,29 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     headers: {
                         "Content-Type": "application/json",
                         "Access-Control-Allow-Origin": "*",
+                    },
+                }
+            )
+        }
+
+        // turbopuffer limits how many queries run at once per namespace,
+        // and embeddings and reranks per minute for the whole org. Past
+        // that, every caller is turned away until the burst passes: a busy
+        // answer the client can retry, not an error, and not one Sentry
+        // event per request of a burst.
+        if (error instanceof TurbopufferQueryError && error.status === 429) {
+            console.warn("Search API: turbopuffer is rate limiting", error)
+            return new Response(
+                JSON.stringify({
+                    error: "Search is busy. Please try again in a few seconds.",
+                }),
+                {
+                    status: 503,
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Access-Control-Allow-Origin": "*",
+                        "Cache-Control": "no-store",
+                        "Retry-After": String(BUSY_RETRY_AFTER_SECONDS),
                     },
                 }
             )
