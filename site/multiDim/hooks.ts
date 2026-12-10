@@ -8,7 +8,7 @@ import {
 import { MultiDimDimensionChoices } from "@ourworldindata/types"
 import { MultiDimDataPageConfig } from "@ourworldindata/utils"
 import { useQuery } from "@tanstack/react-query"
-import { ADMIN_BASE_URL, DATA_API_URL } from "../../settings/clientSettings.mjs"
+import { DATA_API_URL } from "../../settings/clientSettings.mjs"
 import { getMultiDimConfigBySlug } from "./api.js"
 
 export const analytics = new GrapherAnalytics()
@@ -22,7 +22,6 @@ export const useBaseGrapherConfig = (
 ) => {
     return useMemo(() => {
         return {
-            adminBaseUrl: ADMIN_BASE_URL,
             dataApiUrl: DATA_API_URL,
             canHideExternalControlsInEmbed: true,
             // Iframe embeds are 600px tall when external controls are hidden.

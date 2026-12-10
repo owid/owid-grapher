@@ -135,6 +135,7 @@ export function DataPageContent({
                 slug && isPublished
                     ? `${BAKED_GRAPHER_URL}/${slug}`
                     : undefined,
+            adminBaseUrl: ADMIN_BASE_URL,
             fontsCssUrl: FONTS_CSS_URL,
             isConfigReady: false,
         })
@@ -363,7 +364,6 @@ export function DataPageContent({
         }
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
-        grapher.adminBaseUrl = ADMIN_BASE_URL
         updateGrapher(grapher, settings, queryParams)
         // NOTE (Martin): This is the only way I was able to set the initial
         // state on page load. Reconsider after the Grapher state refactor, i.e.

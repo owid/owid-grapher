@@ -112,7 +112,6 @@ async function fetchExplorerDataForViews(
             row.config
         )
         config.id = row.id // Ensure each grapher has an id
-        config.adminBaseUrl = ADMIN_BASE_URL
         return config
     }
     const grapherConfigs = grapherConfigRows.map(parseGrapherConfigFromRow)

@@ -17,12 +17,7 @@ import {
 } from "@ourworldindata/utils"
 import { MarkdownTextWrap } from "@ourworldindata/components"
 import urljoin from "url-join"
-import {
-    ADMIN_BASE_URL,
-    FONTS_CSS_URL,
-    BAKED_GRAPHER_URL,
-    DATA_API_URL,
-} from "../settings/clientSettings.mjs"
+import { BAKED_GRAPHER_URL, DATA_API_URL } from "../settings/clientSettings.mjs"
 import {
     DataPageV2Content,
     OWID_DATAPAGE_CONTENT_ROOT_ID,
@@ -100,8 +95,6 @@ export const DataPageV2 = (props: {
     // which we don't want to happen.
     const grapherConfig: GrapherProgrammaticInterface = {
         ...mergedGrapherConfig,
-        adminBaseUrl: ADMIN_BASE_URL,
-        fontsCssUrl: FONTS_CSS_URL,
         chartPageUrl: isPublished
             ? `${BAKED_GRAPHER_URL}/${mergedGrapherConfig.slug}`
             : undefined,
