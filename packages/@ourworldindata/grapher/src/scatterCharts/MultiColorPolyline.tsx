@@ -1,5 +1,4 @@
 import * as React from "react"
-import * as R from "remeda"
 import { computed, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import { roundForSvg } from "@ourworldindata/utils"
@@ -20,51 +19,46 @@ interface Segment {
     color: string
 }
 
-function getMidpoint(a: Point, b: Point): Point {
-    return {
-        x: roundForSvg((a.x + b.x) / 2),
-        y: roundForSvg((a.y + b.y) / 2),
-    }
-}
-
-function toPoint(point: MultiColorPolylinePoint): Point {
-    return {
-        x: roundForSvg(point.x),
-        y: roundForSvg(point.y),
-    }
-}
-
-function isSamePoint(a: Point, b: Point): boolean {
-    return a.x === b.x && a.y === b.y
-}
-
 export function getSegmentsFromPoints(
     points: MultiColorPolylinePoint[]
 ): Segment[] {
-    const segments: Segment[] = []
-    for (const currentPoint of points) {
-        const currentSegment = R.last(segments)
-        const point = toPoint(currentPoint)
-        if (currentSegment === undefined) {
-            segments.push({
-                points: [point],
-                color: currentPoint.color,
-            })
-        } else if (currentSegment.color === currentPoint.color) {
-            // Skip consecutive duplicate points to keep the SVG smaller and speed up DOM rendering
-            const lastPoint = R.last(currentSegment.points)!
-            if (!isSamePoint(lastPoint, point)) {
-                currentSegment.points.push(point)
-            }
-        } else {
-            const midPoint = getMidpoint(R.last(currentSegment.points)!, point)
-            currentSegment.points.push(midPoint)
-            segments.push({
-                points: [midPoint, point],
-                color: currentPoint.color,
-            })
-        }
+    if (points.length === 0) return []
+
+    const first = points[0]
+    let lastX = roundForSvg(first.x)
+    let lastY = roundForSvg(first.y)
+    let currentSegment: Segment = {
+        points: [{ x: lastX, y: lastY }],
+        color: first.color,
     }
+    const segments: Segment[] = [currentSegment]
+
+    for (let i = 1; i < points.length; i++) {
+        const currentPoint = points[i]
+        const x = roundForSvg(currentPoint.x)
+        const y = roundForSvg(currentPoint.y)
+
+        if (currentSegment.color === currentPoint.color) {
+            // Skip consecutive duplicate points to keep the SVG smaller and speed up DOM rendering
+            if (x === lastX && y === lastY) continue
+            currentSegment.points.push({ x, y })
+        } else {
+            const midPoint: Point = {
+                x: roundForSvg((lastX + x) / 2),
+                y: roundForSvg((lastY + y) / 2),
+            }
+            currentSegment.points.push(midPoint)
+            currentSegment = {
+                points: [midPoint, { x, y }],
+                color: currentPoint.color,
+            }
+            segments.push(currentSegment)
+        }
+
+        lastX = x
+        lastY = y
+    }
+
     return segments
 }
 
