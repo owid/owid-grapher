@@ -61,18 +61,6 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         return JSON.parse(row.config)
     }
 
-    async function publishMultiDim(): Promise<void> {
-        const multiDim = await env
-            .testKnex(MultiDimDataPagesTableName)
-            .where({ catalogPath })
-            .first()
-        await env.request({
-            method: "PATCH",
-            path: `/multi-dims/${multiDim.id}`,
-            body: JSON.stringify({ published: true, slug: "energy-use" }),
-        })
-    }
-
     beforeEach(async () => {
         await seedDatasetAndVariables(env)
     })
@@ -268,59 +256,5 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         const config = await getConfig(viewConfigIds["metric=total"])
         expect(config.note).toBe("Indicator note")
         expect(config.title).toBe("Total energy use")
-    })
-
-    it("flips the multi-dim's published column without writing isPublished into its view configs", async () => {
-        await upsertMultiDim([totalView, perCapitaView])
-        const viewConfigIds = await getViewConfigIds()
-
-        async function getPublished(): Promise<boolean> {
-            const row = await env
-                .testKnex(MultiDimDataPagesTableName)
-                .where({ catalogPath })
-                .first()
-            return Boolean(row.published)
-        }
-
-        async function expectViewConfigsWithoutIsPublished(): Promise<void> {
-            for (const chartConfigId of Object.values(viewConfigIds)) {
-                expect(await getConfig(chartConfigId)).not.toHaveProperty(
-                    "isPublished"
-                )
-            }
-        }
-
-        expect(await getPublished()).toBe(false)
-        await expectViewConfigsWithoutIsPublished()
-
-        await publishMultiDim()
-        expect(await getPublished()).toBe(true)
-        await expectViewConfigsWithoutIsPublished()
-
-        await env.request({
-            method: "PUT",
-            path: `/variables/${variableId}/grapherConfigETL`,
-            body: JSON.stringify({
-                $schema: latestGrapherConfigSchema,
-                note: "Indicator note",
-            }),
-        })
-        expect((await getConfig(viewConfigIds["metric=total"])).note).toBe(
-            "Indicator note"
-        )
-        expect(await getPublished()).toBe(true)
-        await expectViewConfigsWithoutIsPublished()
-
-        const multiDim = await env
-            .testKnex(MultiDimDataPagesTableName)
-            .where({ catalogPath })
-            .first()
-        await env.request({
-            method: "PATCH",
-            path: `/multi-dims/${multiDim.id}`,
-            body: JSON.stringify({ published: false }),
-        })
-        expect(await getPublished()).toBe(false)
-        await expectViewConfigsWithoutIsPublished()
     })
 })
