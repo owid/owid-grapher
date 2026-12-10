@@ -3,7 +3,6 @@ import {
     ColumnSlug,
     EntityName,
     IndicatorTitleWithFragments,
-    OwidVariableRow,
     SortOrder,
     Time,
 } from "@ourworldindata/types"
@@ -125,13 +124,18 @@ export enum RangeColumnKey {
     deltaRatio = "deltaRatio",
 }
 
+export interface SparklineSeries {
+    originalTimes: Time[]
+    values: number[]
+}
+
 /**
  * PointValuesForEntity holds data for a single entity within a data table dimension
  * when TargetTimeMode is set to 'point' (single time selection).
  */
 export type PointValuesForEntity = Partial<
     Record<PointColumnKey, MinimalOwidRow> &
-        Record<SparklineKey, OwidVariableRow<number>[]>
+        Record<SparklineKey, SparklineSeries>
 >
 
 /**
@@ -141,7 +145,7 @@ export type PointValuesForEntity = Partial<
  */
 export type RangeValuesForEntity = Partial<
     Record<RangeColumnKey, MinimalOwidRow> &
-        Record<SparklineKey, OwidVariableRow<number>[]>
+        Record<SparklineKey, SparklineSeries>
 >
 
 export type DataTableValuesForEntity =

@@ -2,7 +2,7 @@ import * as React from "react"
 import { scaleLinear } from "d3-scale"
 import { extent } from "d3-array"
 import { Bounds, pointsToPath, roundForSvg } from "@ourworldindata/utils"
-import { OwidVariableRow } from "@ourworldindata/types"
+import { Time } from "@ourworldindata/types"
 import { GRAPHER_DENIM } from "../color/ColorConstants"
 
 const WIDTH = 75
@@ -10,21 +10,22 @@ const HEIGHT = 18
 const DOT_RADIUS = 3
 
 export function Sparkline({
-    owidRows,
+    originalTimes,
+    values,
     strokeStyle,
 }: {
-    owidRows: OwidVariableRow<number>[]
+    originalTimes: Time[]
+    values: number[]
     strokeStyle: "solid" | "dotted"
 }): React.ReactElement | null {
-    if (owidRows.length <= 1) return null
+    if (originalTimes.length <= 1) return null
 
     // add a little padding so the dots don't overflow
     const bounds = new Bounds(0, 0, WIDTH, HEIGHT).padWidth(DOT_RADIUS)
 
-    const firstRow = owidRows[0]
-    const lastRow = owidRows[owidRows.length - 1]
-    const minTime = firstRow.originalTime
-    const maxTime = lastRow.originalTime
+    const lastIndex = originalTimes.length - 1
+    const minTime = originalTimes[0]
+    const maxTime = originalTimes[lastIndex]
 
     // calculate x-scale
     const xScale = scaleLinear()
@@ -32,15 +33,15 @@ export function Sparkline({
         .range([bounds.left, bounds.right])
 
     // calculate y-scale
-    const yDomain = extent(owidRows.map((row) => row.value)) as [number, number]
+    const yDomain = extent(values) as [number, number]
     const yScale = scaleLinear()
         .domain(yDomain)
         .range([bounds.bottom, bounds.top])
 
     const path = pointsToPath(
-        owidRows.map((row) => ({
-            x: xScale(row.originalTime),
-            y: yScale(row.value),
+        originalTimes.map((time, i) => ({
+            x: xScale(time),
+            y: yScale(values[i]),
         }))
     )
 
@@ -61,11 +62,11 @@ export function Sparkline({
                 strokeDasharray={strokeDasharray}
             />
 
-            {[firstRow, lastRow].map((row) => (
+            {[0, lastIndex].map((index) => (
                 <circle
-                    key={row.originalTime}
-                    cx={roundForSvg(xScale(row.originalTime))}
-                    cy={roundForSvg(yScale(row.value))}
+                    key={index}
+                    cx={roundForSvg(xScale(originalTimes[index]))}
+                    cy={roundForSvg(yScale(values[index]))}
                     r={DOT_RADIUS}
                     fill={GRAPHER_DENIM}
                 />
