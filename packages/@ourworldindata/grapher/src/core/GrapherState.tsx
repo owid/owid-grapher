@@ -1194,7 +1194,9 @@ export class GrapherState
             // so restrict the download to that range as well
             const { startTime, endTime } = this
             if (startTime !== undefined && endTime !== undefined) {
-                table = table.filterByTimeRange(startTime, endTime)
+                table = table.filterByTimeRange(startTime, endTime, {
+                    sortByTime: false,
+                })
             }
 
             return this.prepareTableForDownload(table)

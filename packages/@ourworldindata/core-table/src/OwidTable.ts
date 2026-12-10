@@ -734,7 +734,9 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     }): string {
         const {
             excludeColumns = [this.entityIdSlug],
-            sortBy = [this.entityNameSlug],
+            sortBy = this.timeColumn.isMissing
+                ? [this.entityNameSlug]
+                : [this.entityNameSlug, this.timeColumn.slug],
             useShortNames = false,
         } = options ?? {}
 
