@@ -9,9 +9,12 @@
             cursor: pointer;
             align-self: start;
 
+            // Hide the default expand/collapse icon of the <summary> element.
+            // Safari before 18.4 ignores `content` on its webkit marker.
+            list-style: none;
             &::marker,
             &::-webkit-details-marker {
-                content: "";
+                display: none;
             }
         }
 
@@ -42,10 +45,6 @@
 
         .ExpandableToggle__content {
             padding: 16px;
-        }
-
-        &[open] {
-            background-color: $blue-20;
         }
     }
 }

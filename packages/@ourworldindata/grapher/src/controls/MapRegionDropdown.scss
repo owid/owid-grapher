@@ -1,3 +1,11 @@
 .map-region-dropdown {
     flex: 0 1 155px;
+
+    &.map-region-dropdown--compact {
+        flex-basis: 120px;
+    }
+}
+
+.map-region-dropdown-menu {
+    min-width: 155px;
 }

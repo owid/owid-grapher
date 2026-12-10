@@ -359,6 +359,7 @@ export class DumbbellChart
     }
 
     @computed private get placedSeries(): PlacedDumbbellSeries[] {
+        const place = this.axis.placer
         return this.sizedSeries
             .map((series) => {
                 const centerY = this.verticalScale(series.seriesName)
@@ -385,11 +386,11 @@ export class DumbbellChart
                     annotationPosition,
                     start: {
                         ...series.start,
-                        x: this.axis.place(series.start.value),
+                        x: place(series.start.value),
                     },
                     end: {
                         ...series.end,
-                        x: this.axis.place(series.end.value),
+                        x: place(series.end.value),
                     },
                 }
             })

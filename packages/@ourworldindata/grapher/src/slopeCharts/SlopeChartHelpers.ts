@@ -52,9 +52,10 @@ export function toPlacedSlopeChartSeries(
         endX,
     }: { yAxis: VerticalAxis; startX: number; endX: number }
 ): PlacedSlopeChartSeries[] {
+    const placeY = yAxis.placer
     return series.map((series) => {
-        const startY = yAxis.place(series.start.value)
-        const endY = yAxis.place(series.end.value)
+        const startY = placeY(series.start.value)
+        const endY = placeY(series.end.value)
 
         const startPoint = new PointVector(startX, startY)
         const endPoint = new PointVector(endX, endY)

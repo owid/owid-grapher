@@ -325,6 +325,15 @@ export function setFacetValues(
     )
 }
 
+/** Filters by just this author, or clears the filter if it already does */
+export function toggleAuthorFacet(query: string, author: string): string {
+    const current = getFacetValues(query, "author")
+    const isOnlyAuthor =
+        current.length === 1 &&
+        current[0].toLowerCase() === author.toLowerCase()
+    return setFacetValues(query, "author", isOnlyAuthor ? [] : [author])
+}
+
 export function hasChartFilters(query: string): boolean {
     return parseSearchQuery(query).some(
         (term) => term.value !== "" && facetOfTerm(term) !== undefined
