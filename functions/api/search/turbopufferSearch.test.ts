@@ -6,10 +6,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { onRequestGet } from "./index.js"
-import type { PublicTagGraphArea } from "@ourworldindata/types"
 import type { Env } from "../../_common/env.js"
 import type { SearchApiResponse, SearchPagesApiResponse } from "./searchApi.js"
-import type { SearchAutocompleteResponse } from "@ourworldindata/types"
+import type {
+    PublicTagGraphArea,
+    SearchAutocompleteResponse,
+} from "@ourworldindata/types"
 
 const env = {
     ENV: "development",
@@ -509,7 +511,10 @@ describe("/api/search on turbopuffer", () => {
             expect(charts.queries).toBeUndefined()
             // Synonyms widen which titles match ("CO₂") without scoring
             expect(JSON.stringify(charts.filters)).toContain(
-                '["title","ContainsAnyToken","co₂ c02 carbon"]'
+                '["title","ContainsTokenSequence","co₂"]'
+            )
+            expect(JSON.stringify(charts.filters)).toContain(
+                '["title","ContainsTokenSequence","carbon dioxide"]'
             )
             expect(JSON.stringify(charts.filters)).toContain(
                 '["isFM","Eq",false]'
@@ -763,7 +768,7 @@ describe("/api/search on turbopuffer", () => {
                         "uk",
                         { last_as_prefix: true },
                     ],
-                    ["title", "ContainsAllTokens", "united kingdom"],
+                    ["title", "ContainsTokenSequence", "united kingdom"],
                 ],
             ])
         })

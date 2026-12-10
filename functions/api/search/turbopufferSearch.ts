@@ -5,7 +5,7 @@ import {
     SearchAutocompletePageHit,
     SearchAutocompleteResponse,
     SearchTitleHighlights,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import * as R from "remeda"
 import {

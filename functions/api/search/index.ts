@@ -18,7 +18,7 @@ import {
     SearchUrlParam,
     ALL_GDOC_TYPES,
     SearchAutocompleteResponse,
-    TagGraphRoot,
+    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import {
     getRegionByNameOrVariantName,
