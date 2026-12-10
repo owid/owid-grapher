@@ -388,7 +388,7 @@ describe("Search API endpoint", () => {
             ])
         })
 
-        it("warns that type=topics filters by country only with a query", async () => {
+        it("warns that type=topics doesn't filter by country", async () => {
             const topicsResponse = {
                 query: "",
                 results: [],
@@ -417,12 +417,14 @@ describe("Search API endpoint", () => {
                     "type=topics&countries=France&requireAllCountries=true&topics=Health"
                 )
             ).toEqual([
-                'Ignored parameter "countries": type=topics filters by country only when charts match a query.',
-                'Ignored parameter "requireAllCountries": type=topics filters by country only when charts match a query.',
+                'Ignored parameter "countries": type=topics does not filter by country.',
+                'Ignored parameter "requireAllCountries": type=topics does not filter by country.',
             ])
             expect(
                 await warningsFor("type=topics&q=gdp&countries=France")
-            ).toBeUndefined()
+            ).toEqual([
+                'Ignored parameter "countries": type=topics does not filter by country.',
+            ])
         })
 
         it("doesn't warn about a parameter sent without a value", async () => {
@@ -488,7 +490,7 @@ describe("Search API endpoint", () => {
             length: 20,
         }
 
-        it("answers type=topics from the matching charts, with the filters", async () => {
+        it("answers type=topics from the topic page search, filtered by topic and not by country", async () => {
             const mockSearchTopicPages = vi
                 .spyOn(turbopufferSearch, "recommendTopicPagesTurbopuffer")
                 .mockResolvedValue(emptyPagesResponse)
@@ -498,26 +500,27 @@ describe("Search API endpoint", () => {
             )
 
             const request = new Request(
-                "http://localhost/api/search?engine=turbopuffer&q=gdp&type=topics&countries=France"
+                "http://localhost/api/search?engine=turbopuffer&q=gdp&type=topics&countries=France&requireAllCountries=true&topics=Health"
             )
-            await onRequestGet({ request, env: envWithAssets } as any)
+            const response = await onRequestGet({
+                request,
+                env: envWithAssets,
+            } as any)
+            expect(response.status).toBe(200)
 
             expect(mockSearchTopicPages).toHaveBeenCalledWith(
                 expect.anything(),
                 {
                     query: "gdp",
-                    filters: [{ type: "country", name: "France" }],
+                    filters: [{ type: "topic", name: "Health" }],
                     requireAllCountries: false,
                 },
-                expect.any(Function),
                 0,
                 20,
                 "http://localhost"
             )
             expect(mockSearchPages).not.toHaveBeenCalled()
-
-            const loadTagGraph = mockSearchTopicPages.mock.calls[0][2]
-            expect(await loadTagGraph()).toEqual(tagGraph)
+            // Nothing matched, so the topic was checked against the tag graph
             expect(
                 (envWithAssets.ASSETS.fetch as any).mock.calls[0][0].toString()
             ).toBe("http://localhost/topicTagGraph.json")

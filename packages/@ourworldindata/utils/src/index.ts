@@ -475,6 +475,7 @@ export {
     type TurbopufferIndex,
     TURBOPUFFER_CHARTS_INDEX,
     TURBOPUFFER_PAGES_INDEX,
+    TURBOPUFFER_TOPIC_PAGES_INDEX,
     TURBOPUFFER_INDEXES,
     type TurbopufferIndexName,
     prefixedIndex,

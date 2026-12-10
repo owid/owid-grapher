@@ -75,7 +75,7 @@ One row per record, featured-metric (FM) copies included: typed searches exclude
 
 ### Pages
 
-One row per record of the Algolia pages index (a page's content chunk): about 18,000 rows for 2,000 pages, most of them profile pages instantiated per country. `path` groups a page's chunks, like Algolia's `distinct` on `path` (a data insight and an article can share a slug). `title`, `excerpt`, `content` and `tags` are full-text and stemmed, `authors` full-text. `search_text` is the title, excerpt and chunk. `popularity` is the record score (1,000 × importance + 7-day views), log-scaled to 0–1 like the charts' views. Importance is set per page type (topic pages 3, profiles and the about page 1, articles and data insights 0), so it keeps the editorial ordering by page type that Algolia's score had.
+One row per record of the Algolia pages index (a page's content chunk): about 18,000 rows for 2,000 pages, most of them profile pages instantiated per country. `path` groups a page's chunks, like Algolia's `distinct` on `path` (a data insight and an article can share a slug). `title`, `excerpt`, `content` and `tags` are full-text and stemmed, `authors` full-text. `search_text` is the title, excerpt and chunk. A topic page's rows also carry `chartTitles` (full-text, stemmed, and appended to `search_text`): the titles of its topic's featured metrics in their order, then of its most popular charts, ten at most (`topChartTitlesByTopic`). Topic pages are mostly charts whose text isn't indexed, so their own text often lacks the words a search for them uses ("gdp" appears nowhere in the Economic Growth page's text); the chart titles say what they cover. Building them takes the chart rows too, so `--index pages` builds those as well. `popularity` is the record score (1,000 × importance + 7-day views), log-scaled to 0–1 like the charts' views. Importance is set per page type (topic pages 3, profiles and the about page 1, articles and data insights 0), so it keeps the editorial ordering by page type that Algolia's score had.
 
 ## Popularity and featured metrics
 
@@ -101,6 +101,10 @@ Without a query, rows come in the index's browse order. Every shape returns one 
 yarn queryTurbopuffer --index pages --check   # post-load checks
 yarn queryTurbopuffer --index charts --region aws-us-west-2 "co2" "poulation"
 ```
+
+### Topic recommendations
+
+`/api/search?type=topics` (`recommendTopicPagesTurbopuffer`) searches topic pages as the pages search does, a text match and a vector search reranked by zerank-2, with a pool of 10 each (there are about 130 topic pages), and a text match on title, excerpt, tags and `chartTitles` but not `content`: a topic page's few paragraphs mention many subjects in passing. On 32 frequent and test searches its first topic matched the earlier chart-voting recommendation (the topics of the 50 best-ranked charts, weighted by rank) on all but four, where it was as good or better ("nuclear safety" → Nuclear Energy rather than Nuclear Weapons; "gni" → Economic Growth), at about 125 ms of server time and one query instead of a chart rerank, the tag graph and a pages query in sequence. Countries don't filter it.
 
 ### Search bar autocomplete
 

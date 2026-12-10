@@ -5,23 +5,20 @@ import {
     SearchAutocompletePageHit,
     SearchAutocompleteResponse,
     SearchTitleHighlights,
-    PublicTagGraphArea,
 } from "@ourworldindata/types"
 import * as R from "remeda"
 import {
     chartFilters,
     countTurbopuffer,
     getFilterNamesOfType,
-    getPrefixedGdocPath,
     normalizePinnedSearch,
     pageFilters,
     prefixedIndex,
     queryTurbopuffer,
-    rankTopicsOfChartHits,
     TOPIC_PAGE_TYPES,
-    TOPIC_VOTING_CHART_HITS,
     TURBOPUFFER_CHARTS_INDEX,
     TURBOPUFFER_PAGES_INDEX,
+    TURBOPUFFER_TOPIC_PAGES_INDEX,
     type TurbopufferHighlight,
     type TurbopufferIndex,
     type TurbopufferQuery,
@@ -71,6 +68,8 @@ const SEARCH_TUNING = {
     // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
     // and the vector half already finds typos
     pages: { rerank: true, poolSize: 20 },
+    // Topic pages are few (about 130), so a smaller pool finds them
+    topics: { rerank: true, poolSize: 10 },
 } as const satisfies Record<string, Partial<TurbopufferQuery>>
 
 /**
@@ -167,8 +166,7 @@ function relevantRows(rows: Row[]): Row[] {
 
 /**
  * The ranked rows of a search with a query, cached for a while: its later
- * pages, and the topic recommendations voted by the same chart search, reuse
- * them instead of paying for the rerank again
+ * pages reuse them instead of paying for the rerank again
  */
 async function rankedRows(
     request: TurbopufferRequest,
@@ -182,6 +180,8 @@ async function rankedRows(
             // Every region holds the same rows, so a failover's answer is
             // cached under the preferred region like any other
             region: request.regions[0],
+            // Indexes on one namespace can match different attributes
+            textFields: index.textFields,
             params,
         }),
         ROWS_CACHE_SECONDS,
@@ -352,68 +352,74 @@ export async function searchPagesTurbopuffer(
     }
 }
 
+/** The topic pages index as it was before the indexer added `chartTitles` */
+const TOPIC_PAGES_INDEX_WITHOUT_CHART_TITLES: TurbopufferIndex = {
+    ...TURBOPUFFER_TOPIC_PAGES_INDEX,
+    textFields: TURBOPUFFER_TOPIC_PAGES_INDEX.textFields.filter(
+        ([field]) => field !== "chartTitles"
+    ),
+}
+
 /**
- * The topic pages to recommend for a search. With a query, the best-ranked
- * charts vote for their topics (see rankTopicsOfChartHits), reusing the chart
- * search's own ranked rows. Without a query, or when no chart has a topic
- * with a page, topic pages are searched by their own text.
+ * turbopuffer's 400 for a query on an attribute the namespace lacks, which
+ * names the attribute: "filter error in key `chartTitles`: attribute not
+ * found" for the text match's filter, "attribute `chartTitles` does not exist
+ * in namespace" for a ranking on it
+ */
+const isMissingChartTitlesError = (error: unknown): boolean =>
+    error instanceof Error && /: 400 .*`chartTitles`/.test(error.message)
+
+/**
+ * The topic pages to recommend for a search: topic pages searched like any
+ * other pages (a text match and a vector search, reranked), on their title,
+ * excerpt, tags and the titles of their topic's top charts. Topic pages are
+ * mostly charts whose text isn't indexed, so their own text often lacks the
+ * words a search for them uses ("gdp" for Economic Growth); the indexer gives
+ * each topic page's rows its charts' titles for that (see `chartTitles` in
+ * baker/turbopuffer/readme.md). Countries don't filter topic pages.
  */
 export async function recommendTopicPagesTurbopuffer(
     request: TurbopufferRequest,
     state: SearchState,
-    loadTagGraph: () => Promise<PublicTagGraphArea[]>,
     offset: number,
     length: number,
     baseUrl: string
 ): Promise<SearchPagesApiResponse> {
     const [topic] = getFilterNamesOfType(state.filters, FilterType.TOPIC)
-    const searchTopicPages = (): Promise<SearchPagesApiResponse> =>
-        searchPagesTurbopuffer(
+    const query = state.query.trim() ? state.query : ""
+    const filters = pageFilters({ pageTypes: TOPIC_PAGE_TYPES, topic })
+    const search = (
+        index: TurbopufferIndex
+    ): Promise<{ rows: Row[]; nbHits: number }> =>
+        searchIndex(
             request,
-            { query: state.query, pageTypes: TOPIC_PAGE_TYPES, topic },
+            index,
+            {
+                ...SEARCH_TUNING.topics,
+                query,
+                filters,
+                limit: MAX_RANKED_RESULTS,
+            },
             offset,
             length,
-            baseUrl
+            { filters, distinct: true }
         )
-    if (!state.query.trim()) return searchTopicPages()
-
-    const params = chartsQuery(state)
-    const charts = await rankedRows(request, TURBOPUFFER_CHARTS_INDEX, params)
-    if (charts.rows.length === 0) return searchTopicPages()
-    const rankedTopics = rankTopicsOfChartHits(
-        charts.rows
-            .slice(0, TOPIC_VOTING_CHART_HITS)
-            .map((row) => ({ tags: row.tags as string[] | undefined })),
-        await loadTagGraph()
-    )
-    if (rankedTopics.length === 0) return searchTopicPages()
-
-    // Both layouts of topic page bake to the same path
-    const paths = rankedTopics.map((topic) =>
-        getPrefixedGdocPath("", {
-            slug: topic.slug,
-            content: { type: OwidGdocType.TopicPage },
-        })
-    )
-    const pages = await queryIndex(request, TURBOPUFFER_PAGES_INDEX, {
-        query: "",
-        filters: [
-            ...pageFilters({ pageTypes: TOPIC_PAGE_TYPES }),
-            ["path", "In", paths],
-        ],
-        limit: rankedTopics.length,
-    })
-    const rowBySlug = new Map(pages.rows.map((row) => [row.slug, row]))
-    const orderedRows = rankedTopics.flatMap(
-        (topic) => rowBySlug.get(topic.slug) ?? []
+    const { rows, nbHits } = await search(TURBOPUFFER_TOPIC_PAGES_INDEX).catch(
+        (error: unknown) => {
+            // TODO: remove once every region's pages namespace has been
+            // reindexed with chartTitles. Until then turbopuffer rejects a text
+            // match on the attribute, so match without it.
+            if (!isMissingChartTitlesError(error)) throw error
+            console.warn(
+                "turbopuffer: the pages namespace has no chartTitles yet; recommending topic pages without them"
+            )
+            return search(TOPIC_PAGES_INDEX_WITHOUT_CHART_TITLES)
+        }
     )
     return {
         query: state.query,
-        results: toPageHits(
-            orderedRows.slice(offset, offset + length),
-            baseUrl
-        ),
-        nbHits: orderedRows.length,
+        results: toPageHits(rows, baseUrl),
+        nbHits,
         offset,
         length,
     }

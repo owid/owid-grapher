@@ -26,6 +26,7 @@ import {
     parseTurbopufferRegions,
     prefixedIndex,
     TURBOPUFFER_INDEXES,
+    TOPIC_PAGE_TYPES,
     TURBOPUFFER_REGIONS,
     type TurbopufferIndex,
     type TurbopufferIndexName,
@@ -45,15 +46,19 @@ import {
 import {
     CHARTS_SCHEMA,
     CHARTS_VOLATILE_ATTRIBUTES,
+    type ChartRow,
     getTurbopufferClient,
     IndexRow,
     PAGES_SCHEMA,
     PAGES_VOLATILE_ATTRIBUTES,
+    type PageRow,
     toChartRow,
     toPageRow,
+    topChartTitlesByTopic,
     uniqueById,
     withOwnViews,
 } from "./namespaces.js"
+import { type DbPlainTag, TagsTableName } from "@ourworldindata/types"
 
 // turbopuffer embeds at most 256 rows per write when an attribute has `embed`
 const BATCH_SIZE = 256
@@ -75,48 +80,90 @@ interface IndexSource {
     ) => Promise<IndexRow[]>
 }
 
+/**
+ * Charts, explorer views and multi-dim views, plus the featured-metric copies
+ * the Algolia index also gets
+ */
+async function buildChartRows(
+    trx: db.KnexReadonlyTransaction,
+    indexedAt: number
+): Promise<ChartRow[]> {
+    const records = withOwnViews(
+        await getChartIndexRecords(trx),
+        (await getChartViewsMap(trx)).byConfigId
+    )
+    // Logs each featured metric it can't find; the Algolia indexer reports
+    // them to Slack
+    const { records: fmRecords, rankings } = await createFeaturedMetricRecords(
+        trx,
+        records
+    )
+    const maxViews = _.max(records.map((r) => r.views_7d)) ?? 0
+    const isBoosted = makeIsBoostedRecord(
+        await getBoostedFeaturedMetricUrls(trx)
+    )
+    return [...records, ...fmRecords].map((record) =>
+        toChartRow(record, {
+            indexedAt,
+            maxViews,
+            fmRank: rankings.get(record.objectID),
+            boosted: isBoosted(record),
+        })
+    )
+}
+
+/**
+ * The Algolia pages index's records: one per content chunk of each page. A
+ * topic page's rows also carry the titles of its topic's top charts, which
+ * takes building the chart rows too.
+ */
+async function buildPageRows(
+    trx: db.KnexReadonlyTransaction,
+    indexedAt: number
+): Promise<PageRow[]> {
+    const records = await getPagesRecords(trx)
+    const maxScore = _.max(records.map((r) => r.score)) ?? 0
+    const isTopicPage = (record: { type: string }): boolean =>
+        (TOPIC_PAGE_TYPES as readonly string[]).includes(record.type)
+    const titlesByTopic = records.some(isTopicPage)
+        ? topChartTitlesByTopic(await buildChartRows(trx, indexedAt))
+        : new Map<string, string[]>()
+    // A topic page's slug is its tag's
+    const tagNameBySlug = new Map(
+        (
+            await trx<DbPlainTag>(TagsTableName)
+                .select("name", "slug")
+                .whereNotNull("slug")
+        ).map((tag) => [tag.slug, tag.name])
+    )
+    const missing = new Set<string>()
+    const rows = records.map((record) => {
+        if (!isTopicPage(record))
+            return toPageRow(record, { indexedAt, maxScore })
+        const tag = tagNameBySlug.get(record.slug)
+        const chartTitles = tag ? titlesByTopic.get(tag) : undefined
+        if (!chartTitles) missing.add(record.slug)
+        return toPageRow(record, { indexedAt, maxScore, chartTitles })
+    })
+    if (missing.size > 0)
+        console.warn(
+            `Topic pages without charts to describe them: ${[...missing].join(", ")}`
+        )
+    return rows
+}
+
 const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
-    // Charts, explorer views and multi-dim views, plus the featured-metric
-    // copies the Algolia index also gets
     charts: {
         index: TURBOPUFFER_INDEXES.charts,
         schema: CHARTS_SCHEMA,
         volatile: CHARTS_VOLATILE_ATTRIBUTES,
-        buildRows: async (trx, indexedAt) => {
-            const records = withOwnViews(
-                await getChartIndexRecords(trx),
-                (await getChartViewsMap(trx)).byConfigId
-            )
-            // Logs each featured metric it can't find; the Algolia indexer
-            // reports them to Slack
-            const { records: fmRecords, rankings } =
-                await createFeaturedMetricRecords(trx, records)
-            const maxViews = _.max(records.map((r) => r.views_7d)) ?? 0
-            const isBoosted = makeIsBoostedRecord(
-                await getBoostedFeaturedMetricUrls(trx)
-            )
-            return [...records, ...fmRecords].map((record) =>
-                toChartRow(record, {
-                    indexedAt,
-                    maxViews,
-                    fmRank: rankings.get(record.objectID),
-                    boosted: isBoosted(record),
-                })
-            )
-        },
+        buildRows: buildChartRows,
     },
-    // The Algolia pages index's records: one per content chunk of each page
     pages: {
         index: TURBOPUFFER_INDEXES.pages,
         schema: PAGES_SCHEMA,
         volatile: PAGES_VOLATILE_ATTRIBUTES,
-        buildRows: async (trx, indexedAt) => {
-            const records = await getPagesRecords(trx)
-            const maxScore = _.max(records.map((r) => r.score)) ?? 0
-            return records.map((record) =>
-                toPageRow(record, { indexedAt, maxScore })
-            )
-        },
+        buildRows: buildPageRows,
     },
 }
 
