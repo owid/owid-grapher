@@ -357,7 +357,7 @@ mockSiteRouter.get("/preferences", (_, res) => {
     res.send(renderEmailNotificationsPreferencesPage())
 })
 
-// Prototype of a page for a whole dataset, e.g. /datasets/energy/owid-energy
+// The page of a whole dataset, e.g. /datasets/energy/owid-energy
 getPlainRouteWithROTransaction(
     mockSiteRouter,
     "/datasets/:namespace/:shortName",

@@ -552,7 +552,7 @@ export const renderExplorerIndexPage = async (
 }
 
 /**
- * Prototype: renders the page of a dataset from the page files the ETL
+ * Renders the page of a dataset from the page files the ETL
  * publishes for it, with the charts that use its indicators. Returns undefined
  * if the dataset has no page files.
  */
