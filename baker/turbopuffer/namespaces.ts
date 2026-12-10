@@ -62,15 +62,24 @@ export type ChartRow = {
     popularity: number
     /** An FM copy's rank among its topic's featured metrics (1 first); 0 on other rows */
     fmRank: number
-    /** Start time (ms) of the indexing run that wrote the row; older rows are deleted at the end of a run */
+    /** Start time (ms) of the indexing run that last wrote the row (upserted or patched it) */
     indexed_at: number
 }
 
-/** A schema entry for each of the row's attributes, so the two can't drift; turbopuffer handles `id` itself */
-type RowSchema<Row> = Record<keyof Omit<Row, "id">, AttributeSchema>
+/** A schema entry for each row attribute plus the indexer's `content_hash`, so they can't drift; turbopuffer handles `id` */
+type RowSchema<Row> = Record<
+    keyof Omit<Row, "id"> | "content_hash",
+    AttributeSchema
+>
 
 // Plurals and other word forms match, like Algolia's `ignorePlurals`
 const STEMMED = { stemming: true }
+
+/** Attributes that move on most runs: patched, not re-upserted (see `incremental.ts`) */
+export const CHARTS_VOLATILE_ATTRIBUTES = [
+    "popularity",
+    "fmRank",
+] as const satisfies readonly (keyof ChartRow)[]
 
 export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     chart_key: "string",
@@ -108,6 +117,7 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     popularity: "float",
     fmRank: "uint",
     indexed_at: "uint",
+    content_hash: { type: "string", filterable: false },
 }
 
 function rowId(objectID: string): string {
@@ -261,6 +271,10 @@ export type PageRow = {
     indexed_at: number
 }
 
+export const PAGES_VOLATILE_ATTRIBUTES = [
+    "popularity",
+] as const satisfies readonly (keyof PageRow)[]
+
 export const PAGES_SCHEMA: RowSchema<PageRow> = {
     path: "string",
     type: "string",
@@ -284,6 +298,7 @@ export const PAGES_SCHEMA: RowSchema<PageRow> = {
     },
     popularity: "float",
     indexed_at: "uint",
+    content_hash: { type: "string", filterable: false },
 }
 
 export function toPageRow(
