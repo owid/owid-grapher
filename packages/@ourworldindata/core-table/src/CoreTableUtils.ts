@@ -1,7 +1,13 @@
 import * as _ from "lodash-es"
 import { dsvFormat } from "d3-dsv"
 import * as R from "remeda"
-import { sampleFrom, slugifySameCase, ColumnSlug } from "@ourworldindata/utils"
+import {
+    binarySearchSortedIndex,
+    int32Range,
+    sampleFrom,
+    slugifySameCase,
+    ColumnSlug,
+} from "@ourworldindata/utils"
 import {
     CoreColumnStore,
     CoreRow,
@@ -190,26 +196,6 @@ export interface LinearInterpolationContext extends InterpolationContext {
 export interface ToleranceInterpolationContext extends InterpolationContext {
     timeToleranceForwards: number
     timeToleranceBackwards: number
-}
-
-/**
- * Binary search: returns the index of the first element in the ascending `arr` that is
- * >= `value`, or `arr.length` if there is none. That's where `value` would be inserted to
- * keep `arr` sorted (equivalent to remeda's `sortedIndex`, which only accepts plain arrays,
- * not TypedArrays).
- */
-export const binarySearchSortedIndex = (
-    arr: ArrayLike<number>,
-    value: number
-): number => {
-    let lo = 0
-    let hi = arr.length
-    while (lo < hi) {
-        const mid = (lo + hi) >>> 1
-        if (arr[mid] < value) lo = mid + 1
-        else hi = mid
-    }
-    return lo
 }
 
 export type InterpolationProvider<C extends InterpolationContext> = (
@@ -731,12 +717,6 @@ export const trimArray = (arr: any[]): any[] => {
 const COUNTING_SORT_MAX_RANGE = 100_000
 // Below this length, a direct TypedArray comparison sort beats counting/dictionary setup overhead
 const SMALL_SORT_THRESHOLD = 64
-
-export const int32Range = (len: number): Int32Array => {
-    const arr = new Int32Array(len)
-    for (let i = 0; i < len; i++) arr[i] = i
-    return arr
-}
 
 const applyNewSortOrder = (
     arr: CoreValueType[],

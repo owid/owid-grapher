@@ -1,6 +1,7 @@
 import * as _ from "lodash-es"
 import {
     intersection,
+    int32Range,
     ColumnSlug,
     PrimitiveType,
     imemo,
@@ -45,7 +46,6 @@ import {
     sortColumnStore,
     emptyColumnsInFirstRowInDelimited,
     truncate,
-    int32Range,
 } from "./CoreTableUtils.js"
 import {
     ErrorValueTypes,

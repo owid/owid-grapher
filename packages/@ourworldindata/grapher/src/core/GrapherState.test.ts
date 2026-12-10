@@ -2075,7 +2075,7 @@ describe("time domain tests", () => {
     })
 
     it("get the default time domain from the primary dimensions", () => {
-        expect(grapher.times).toEqual([2003, 2004, 2008])
+        expect(grapher.times).toEqual(Int32Array.of(2003, 2004, 2008))
         expect(grapher.startHandleTimeBound).toEqual(-Infinity)
         expect(grapher.endHandleTimeBound).toEqual(Infinity)
     })
