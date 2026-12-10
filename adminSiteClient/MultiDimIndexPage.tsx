@@ -199,21 +199,24 @@ function MultiDimCell({
                 "chart-list__chart--draft": !mdim.published,
             })}
         >
-            <div className="chart-list__title" title={mdim.catalogPath}>
-                {!mdim.published && (
-                    <span className="chart-list__draft-label">Draft</span>
-                )}
-                {href ? (
-                    <a href={href} target="_blank" rel="noopener">
-                        {title}
-                    </a>
-                ) : (
-                    title
-                )}
-            </div>
-            {/* What kind of multi-dim it is, where the chart list shows chart types */}
-            <div className="chart-list__action-row">
+            <div className="chart-list__head">
+                <div className="chart-list__title" title={mdim.catalogPath}>
+                    {!mdim.published && (
+                        <span className="chart-list__draft-label">Draft</span>
+                    )}
+                    {href ? (
+                        <a href={href} target="_blank" rel="noopener">
+                            {title}
+                        </a>
+                    ) : (
+                        title
+                    )}
+                </div>
                 {actions}
+            </div>
+            {/* What kind of multi-dim it is, where the chart list shows chart
+                types, then its tags */}
+            <div className="chart-list__tags-row chart-list__tags-row--wrap">
                 <div className="chart-list__meta chart-list__kind">
                     <Tooltip title={mdim.dimensionNames.join(", ")}>
                         <span className="chart-list__dimensions">
@@ -224,6 +227,15 @@ function MultiDimCell({
                     <span className="chart-list__meta-separator">·</span>
                     {plural(mdim.mdimViews, "view")}
                 </div>
+                {mdim.tags.length > 0 && (
+                    <div className="chart-list__tags">
+                        {mdim.tags.map((tag) => (
+                            <span key={tag} className="TagBadge">
+                                <span className="TagBadge__name">{tag}</span>
+                            </span>
+                        ))}
+                    </div>
+                )}
             </div>
             <div className="chart-list__slug-field">
                 <SlugField
@@ -232,15 +244,6 @@ function MultiDimCell({
                     slugMutation={slugMutation}
                 />
             </div>
-            {mdim.tags.length > 0 && (
-                <div className="chart-list__tags">
-                    {mdim.tags.map((tag) => (
-                        <span key={tag} className="TagBadge">
-                            <span className="TagBadge__name">{tag}</span>
-                        </span>
-                    ))}
-                </div>
-            )}
         </div>
     )
 }

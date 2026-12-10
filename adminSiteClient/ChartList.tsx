@@ -168,10 +168,10 @@ interface ChartSort {
 }
 
 /**
- * Title with the draft flag and a note icon, then Edit and Delete with the
- * chart's types at the end of their row, and tags with an ETL tag at the end
- * of theirs. The slug and the note aren't shown, to save room, but are there
- * on hovering the title and the icon.
+ * Title with the draft flag and a note icon, and Edit and Delete at its
+ * right. Below, the chart's types as icons, its tags, and an ETL tag at the
+ * end of their row. The slug and the note aren't shown, to save room, but are
+ * there on hovering the title and the icon.
  * Drafts are greyed out, so the eye goes to the published charts first.
  */
 function ChartCell({
@@ -193,46 +193,46 @@ function ChartCell({
                 "chart-list__chart--draft": !chart.isPublished,
             })}
         >
-            <div className="chart-list__title">
-                {!chart.isPublished && (
-                    <span className="chart-list__draft-label">Draft</span>
-                )}
-                {chart.isPublished ? (
-                    <a
-                        href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
-                        title={chart.slug}
-                    >
-                        {title}
-                    </a>
-                ) : (
-                    <span title={chart.slug}>{title}</span>
-                )}
-                {chart.variantName && (
-                    <span className="chart-list__variant">
-                        {" "}
-                        ({highlight(chart.variantName)})
-                    </span>
-                )}
-                {chart.internalNotes && (
-                    <Tooltip
-                        styles={{ root: { maxWidth: 360 } }}
-                        title={
-                            <span className="chart-list__note-text">
-                                {highlight(chart.internalNotes)}
-                            </span>
-                        }
-                    >
-                        <span className="chart-list__note">
-                            <FontAwesomeIcon icon={faNoteSticky} />
+            <div className="chart-list__head">
+                <div className="chart-list__title">
+                    {!chart.isPublished && (
+                        <span className="chart-list__draft-label">Draft</span>
+                    )}
+                    {chart.isPublished ? (
+                        <a
+                            href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
+                            title={chart.slug}
+                        >
+                            {title}
+                        </a>
+                    ) : (
+                        <span title={chart.slug}>{title}</span>
+                    )}
+                    {chart.variantName && (
+                        <span className="chart-list__variant">
+                            {" "}
+                            ({highlight(chart.variantName)})
                         </span>
-                    </Tooltip>
-                )}
-            </div>
-            <div className="chart-list__action-row">
+                    )}
+                    {chart.internalNotes && (
+                        <Tooltip
+                            styles={{ root: { maxWidth: 360 } }}
+                            title={
+                                <span className="chart-list__note-text">
+                                    {highlight(chart.internalNotes)}
+                                </span>
+                            }
+                        >
+                            <span className="chart-list__note">
+                                <FontAwesomeIcon icon={faNoteSticky} />
+                            </span>
+                        </Tooltip>
+                    )}
+                </div>
                 {actions}
-                <ChartTypes chart={chart} />
             </div>
             <div className="chart-list__tags-row">
+                <ChartTypes chart={chart} />
                 <div className="chart-list__tags">{tags}</div>
                 {/* Admin is the default, so only ETL charts are flagged */}
                 {etlSource && (

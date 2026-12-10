@@ -83,11 +83,20 @@
     color: #b5524b;
 }
 
-// The topic tags, with the ETL tag at the end of their first line
+// What kind of chart it is, then the topic tags, with the ETL tag at the end
+// of their first line
 .chart-list__tags-row {
     display: flex;
     align-items: baseline;
     gap: 8px;
+    margin-top: 6px;
+}
+
+// A multi-dim's kind is long, so its tags go to the next line rather than
+// squeeze beside it
+.chart-list__tags-row--wrap {
+    flex-wrap: wrap;
+    row-gap: 0;
 }
 
 // Grey text rather than a coloured badge, so ETL charts are recognisable
@@ -111,26 +120,36 @@
 }
 
 .chart-list__tags {
-    margin-top: 6px;
-
     // Tighter pills than elsewhere in the admin, as tags are one line of many
-    // in this cell
+    // in this cell. Round and of one colour, without the white end the admin
+    // gives the key-chart toggle, so they don't look like the buttons in the
+    // row, which are boxes with a border
     .TagBadge {
+        // A long name wraps beside its key-chart toggle, not above it, and
+        // the pill rounds by half its height, so on two lines it stays a pill
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
         margin-right: 4px;
         margin-bottom: 4px;
-        border-radius: 4px;
+        border-radius: 11px;
     }
 
     .TagBadge__name,
     .TagBadge__approve {
-        padding: 1px 6px;
+        padding: 1px 8px;
         vertical-align: middle;
     }
 
     .TagBadge__approve {
-        padding: 1px 5px;
-        border-top-right-radius: 4px;
-        border-bottom-right-radius: 4px;
+        padding: 1px 7px 1px 0;
+        border-top-right-radius: 11px;
+        border-bottom-right-radius: 11px;
+    }
+
+    .TagBadge__sorting,
+    .TagBadge__sorting:hover {
+        background: none;
     }
 }
 
@@ -246,30 +265,38 @@
     }
 }
 
-// Edit and Delete under the title, then at the end of their row what kind of
-// chart it is, above the ETL tag
-.chart-list__action-row {
+// The title, with Edit and Delete at its right
+.chart-list__head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 12px;
-    margin: 6px 0 2px;
+}
+
+.chart-list__head .chart-list__title {
+    flex: 1;
 }
 
 .chart-list__actions {
     display: flex;
+    flex: none;
     gap: 4px;
 }
 
-// What kind of chart it is: a chart's tabs, or a multi-dim's kind and views
-.chart-list__types,
-.chart-list__kind {
-    margin: 0 0 0 auto;
-}
-
-// The chart's tabs as icons
+// The chart's tabs as icons, at the start of the tags' row. Not a flex box,
+// so the icons sit on the tags' line as icons in text do
 .chart-list__types {
-    display: inline-flex;
-    gap: 6px;
+    flex: none;
+    white-space: nowrap;
     color: #888;
     cursor: help;
+
+    svg + svg {
+        margin-left: 6px;
+    }
+}
+
+// A multi-dim's kind and views, where a chart has its tabs
+.chart-list__kind {
+    flex: none;
+    margin: 0;
 }
