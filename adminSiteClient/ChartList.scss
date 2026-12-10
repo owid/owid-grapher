@@ -121,12 +121,12 @@
 
 .chart-list__tags {
     // Tighter pills than elsewhere in the admin, as tags are one line of many
-    // in this cell. Round and of one colour, without the white end the admin
-    // gives the key-chart toggle, so they don't look like the buttons in the
-    // row, which are boxes with a border
+    // in this cell. Round, so they don't look like the buttons in the row,
+    // which are boxes with a border
     .TagBadge {
-        // A long name wraps beside its key-chart toggle, not above it, and
-        // the pill rounds by half its height, so on two lines it stays a pill
+        // A long name wraps beside a pending tag's approve clock, not above
+        // it, and the pill rounds by half its height, so on two lines it
+        // stays a pill
         display: inline-flex;
         align-items: center;
         max-width: 100%;
@@ -142,14 +142,9 @@
     }
 
     .TagBadge__approve {
-        padding: 1px 7px 1px 0;
+        padding: 1px 7px;
         border-top-right-radius: 11px;
         border-bottom-right-radius: 11px;
-    }
-
-    .TagBadge__sorting,
-    .TagBadge__sorting:hover {
-        background: none;
     }
 }
 
