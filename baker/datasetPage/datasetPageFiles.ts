@@ -123,6 +123,12 @@ export interface DatasetPageFiles {
 
 const PRODUCTION_DATASET_PAGES_URL = "https://catalog.ourworldindata.org"
 
+// A staging server only has the pages of the datasets its branch changed, so
+// it falls back to production's. Production reads its own address once.
+const DATASET_PAGES_BASE_URLS = [
+    ...new Set([DATASET_PAGES_URL, PRODUCTION_DATASET_PAGES_URL]),
+]
+
 async function fetchText(url: string): Promise<string> {
     const response = await fetch(url)
     if (!response.ok)
@@ -138,7 +144,7 @@ export async function fetchDatasetPageFiles(
     namespace: string,
     shortName: string
 ): Promise<DatasetPageFiles | undefined> {
-    for (const baseUrl of [DATASET_PAGES_URL, PRODUCTION_DATASET_PAGES_URL]) {
+    for (const baseUrl of DATASET_PAGES_BASE_URLS) {
         const folderUrl = `${baseUrl.replace(/\/+$/, "")}/${namespace}/${shortName}`
         const manifestUrl = `${folderUrl}/manifest.json`
         const response = await fetch(manifestUrl)
@@ -196,7 +202,7 @@ export function parseDatasetPageKeys(
  */
 export async function fetchDatasetPageKeys(): Promise<string[]> {
     const keys = new Set<string>()
-    for (const baseUrl of [DATASET_PAGES_URL, PRODUCTION_DATASET_PAGES_URL]) {
+    for (const baseUrl of DATASET_PAGES_BASE_URLS) {
         const sitemapUrl = `${baseUrl.replace(/\/+$/, "")}/sitemap.xml`
         const response = await fetch(sitemapUrl)
         if (response.status === 404) continue
