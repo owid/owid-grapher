@@ -1137,11 +1137,7 @@ export class Explorer
     }
 
     @computed private get fontsCssUrl(): string {
-        try {
-            return `${new URL(this.bakedBaseUrl).origin}/fonts.css`
-        } catch {
-            return "/fonts.css"
-        }
+        return `${this.bakedBaseUrl}/fonts.css`
     }
 
     @computed get grapherTable() {
