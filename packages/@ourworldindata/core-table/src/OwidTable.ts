@@ -289,51 +289,69 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
     // Drop _all rows_ for an entity if there is any column that has no valid values for that entity.
     dropEntitiesThatHaveNoDataInSomeColumn(columnSlugs: ColumnSlug[]): this {
-        const indexesByEntityName = this.rowIndicesByEntityName
-
-        // Iterate over all entities, and remove them as we go if they have no data in some column
-        const entityNamesToKeep = new Set(indexesByEntityName.keys())
-
-        for (const slug of columnSlugs) {
-            const col = this.get(slug)
-
-            // Optimization, if there are no error values in this column, we can skip this column
-            if (col.numErrorValues === 0) continue
-
-            for (const entityName of entityNamesToKeep) {
-                const indicesForEntityName = indexesByEntityName.get(entityName)
-                if (!indicesForEntityName)
-                    throw new Error("Unexpected: entity not found in index map")
-
-                // Optimization: We don't care about the number of valid/error values, we just need
-                // to know if there is at least one valid value
-                const hasSomeValidValueForEntityInCol =
-                    indicesForEntityName.some((index) =>
-                        isNotErrorValue(col.valuesIncludingErrorValues[index])
-                    )
-
-                // Optimization: If we find a column that this entity has no data in we can remove
-                // it immediately, no need to iterate over other columns also
-                if (!hasSomeValidValueForEntityInCol)
-                    entityNamesToKeep.delete(entityName)
-            }
+        const entityNameSlug = this.entityNameSlug
+        const numRows = this.numRows
+        const presentSlugs = columnSlugs.filter((slug) => this.has(slug))
+        if (
+            numRows === 0 ||
+            presentSlugs.length === 0 ||
+            !this.has(entityNameSlug)
+        ) {
+            return this.noopTransform(
+                `Drop entities that have no data in some column`
+            )
         }
 
-        const entityNamesToDrop =
-            this.availableEntityNameSet.difference(entityNamesToKeep)
-        const droppedEntitiesStr =
-            entityNamesToDrop.size > 0
-                ? [...entityNamesToDrop].join(", ")
-                : "(None)"
+        const entityNames = this.columnStore[entityNameSlug]
+        const allEntities = new Set<string>()
+        let entityNamesToKeep = new Set<string>()
 
+        for (let colIdx = 0; colIdx < presentSlugs.length; colIdx++) {
+            const values = this.columnStore[presentSlugs[colIdx]]
+            const entitiesWithData = new Set<string>()
+            const isFirstCol = colIdx === 0
+
+            let lastEntity: CoreValueType | undefined
+            let skipCurrent = false
+
+            for (let i = 0; i < numRows; i++) {
+                const entity = entityNames[i]
+                if (entity === lastEntity) {
+                    if (skipCurrent) continue
+                } else {
+                    if (isFirstCol) {
+                        if (!isNotErrorValue(entity)) continue
+                        allEntities.add(entity as string)
+                        skipCurrent = entitiesWithData.has(entity as string)
+                    } else {
+                        skipCurrent =
+                            !entityNamesToKeep.has(entity as string) ||
+                            entitiesWithData.has(entity as string)
+                    }
+                    lastEntity = entity
+                    if (skipCurrent) continue
+                }
+
+                if (isNotErrorValue(values[i])) {
+                    entitiesWithData.add(entity as string)
+                    skipCurrent = true
+                }
+            }
+
+            entityNamesToKeep = entitiesWithData
+            if (entityNamesToKeep.size === 0) break
+        }
+
+        const entityNamesToDrop = allEntities.difference(entityNamesToKeep)
         if (entityNamesToDrop.size === 0) {
             return this.noopTransform(
                 `Drop entities that have no data in some column`
             )
         }
 
+        const droppedEntitiesStr = [...entityNamesToDrop].join(", ")
         return this.columnFilter(
-            this.entityNameSlug,
+            entityNameSlug,
             (rowEntityName) => entityNamesToKeep.has(rowEntityName as string),
             `Drop ${entityNamesToDrop.size} entities that have no data in some column: ${columnSlugs.join(", ")}.\nDropped entities: ${droppedEntitiesStr}`
         )
