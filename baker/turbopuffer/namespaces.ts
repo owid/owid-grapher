@@ -66,10 +66,13 @@ export type ChartRow = {
     indexed_at: number
 }
 
+/** A schema entry for each of the row's attributes, so the two can't drift; turbopuffer handles `id` itself */
+type RowSchema<Row> = Record<keyof Omit<Row, "id">, AttributeSchema>
+
 // Plurals and other word forms match, like Algolia's `ignorePlurals`
 const STEMMED = { stemming: true }
 
-export const CHARTS_SCHEMA: Record<string, AttributeSchema> = {
+export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     chart_key: "string",
     type: "string",
     slug: { type: "string", filterable: false },
@@ -260,7 +263,7 @@ export type PageRow = {
     indexed_at: number
 }
 
-export const PAGES_SCHEMA: Record<string, AttributeSchema> = {
+export const PAGES_SCHEMA: RowSchema<PageRow> = {
     path: "string",
     type: "string",
     slug: { type: "string", filterable: false },
