@@ -183,8 +183,15 @@ async function getRecords(
                 keyChartForTags: [],
                 tags,
                 availableEntities,
-                publishedAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
+                // The multi-dim's own dates, not the build time: a record
+                // that changes on every build gets re-embedded by the
+                // incremental turbopuffer indexer on every run
+                publishedAt: (multiDim.createdAt ?? new Date(0)).toISOString(),
+                updatedAt: (
+                    multiDim.updatedAt ??
+                    multiDim.createdAt ??
+                    new Date(0)
+                ).toISOString(),
                 numDimensions: chartConfig.dimensions?.length ?? 0,
                 titleLength: title.length,
                 numRelatedArticles: viewNumRelatedArticles,
