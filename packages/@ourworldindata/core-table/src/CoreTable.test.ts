@@ -655,6 +655,56 @@ describe("filtering", () => {
             expect(allFiltered.get("pop").values).toEqual([])
         })
     })
+
+    describe("dropping rows with error values", () => {
+        // Each row is valid in neither, only a, only b, or both columns
+        const table = new CoreTable(
+            [
+                ["id", "a", "b"],
+                ["neither", null, null],
+                ["onlyA", 1, null],
+                ["onlyB", null, 2],
+                ["both", 1, 2],
+            ],
+            [
+                { slug: "id", type: ColumnTypeNames.String },
+                { slug: "a", type: ColumnTypeNames.Numeric },
+                { slug: "b", type: ColumnTypeNames.Numeric },
+            ]
+        )
+        const ids = (t: CoreTable): string[] => t.get("id").values as string[]
+
+        it("drops rows with an error value in any of the columns", () => {
+            expect(
+                ids(table.dropRowsWithErrorValuesForAnyColumn(["a", "b"]))
+            ).toEqual(["both"])
+        })
+
+        it("drops rows with error values in all of the columns", () => {
+            expect(
+                ids(table.dropRowsWithErrorValuesForAllColumns(["a", "b"]))
+            ).toEqual(["onlyA", "onlyB", "both"])
+        })
+
+        it("treats a missing column as valid in every row", () => {
+            expect(
+                ids(table.dropRowsWithErrorValuesForAnyColumn(["a", "missing"]))
+            ).toEqual(["onlyA", "both"])
+            expect(
+                table.dropRowsWithErrorValuesForAllColumns(["b", "missing"])
+                    .numRows
+            ).toEqual(4)
+        })
+
+        it("keeps all rows for no slugs when any, drops all when all", () => {
+            expect(
+                table.dropRowsWithErrorValuesForAnyColumn([]).numRows
+            ).toEqual(4)
+            expect(
+                table.dropRowsWithErrorValuesForAllColumns([]).numRows
+            ).toEqual(0)
+        })
+    })
 })
 
 describe("debug tools", () => {

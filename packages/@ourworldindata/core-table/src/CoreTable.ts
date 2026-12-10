@@ -580,7 +580,14 @@ export class CoreTable<
         predicate: (row: ROW_TYPE, index: number) => boolean,
         opName: string
     ): this {
-        const mask = FilterMask.fromPredicate(this.rows, predicate) // Warning: this will be slow
+        // Warning: this will be slow
+        return this.filterByMask(
+            FilterMask.fromPredicate(this.rows, predicate),
+            opName
+        )
+    }
+
+    private filterByMask(mask: FilterMask, opName: string): this {
         if (mask.isNoop()) return this.noopTransform(opName)
 
         return this.transform(
@@ -941,8 +948,12 @@ export class CoreTable<
     }
 
     dropRowsWithErrorValuesForAnyColumn(slugs: ColumnSlug[]): this {
-        return this.rowFilter(
-            (row) => slugs.every((slug) => isNotErrorValue(row[slug])),
+        return this.filterByMask(
+            FilterMask.keepingRowsWithValidValues(
+                this.numRows,
+                this.columnsForSlugs(slugs),
+                "every"
+            ),
             `Drop rows with empty or ErrorValues in any column: ${slugs.join(
                 ", "
             )}`
@@ -950,12 +961,26 @@ export class CoreTable<
     }
 
     dropRowsWithErrorValuesForAllColumns(slugs: ColumnSlug[]): this {
-        return this.rowFilter(
-            (row) => slugs.some((slug) => isNotErrorValue(row[slug])),
+        return this.filterByMask(
+            FilterMask.keepingRowsWithValidValues(
+                this.numRows,
+                this.columnsForSlugs(slugs),
+                "some"
+            ),
             `Drop rows with empty or ErrorValues in every column: ${slugs.join(
                 ", "
             )}`
         )
+    }
+
+    /**
+     * The value arrays for the given slugs. A slug missing from the column store
+     * yields undefined, which (like a missing cell) doesn't count as an ErrorValue.
+     */
+    private columnsForSlugs(
+        slugs: ColumnSlug[]
+    ): (CoreValueType[] | undefined)[] {
+        return slugs.map((slug) => this.columnStore[slug])
     }
 
     renameColumn(oldSlug: ColumnSlug, newSlug: ColumnSlug): this {
@@ -1309,6 +1334,37 @@ class FilterMask {
         const mask = new Uint8Array(items.length)
         for (let i = 0; i < items.length; i++)
             if (predicate(items[i], i)) mask[i] = 1
+        return new FilterMask(mask)
+    }
+
+    /**
+     * Keeps a row if `every` / `some` of the given columns hold a non-ErrorValue in it.
+     * Missing columns (undefined) count as non-ErrorValues.
+     */
+    static keepingRowsWithValidValues(
+        numRows: number,
+        columns: (CoreValueType[] | undefined)[],
+        mode: "every" | "some"
+    ): FilterMask {
+        const presentColumns = columns.filter(
+            (column): column is CoreValueType[] => column !== undefined
+        )
+        const mask = new Uint8Array(numRows)
+
+        if (mode === "every") {
+            mask.fill(1)
+            for (const column of presentColumns)
+                for (let i = 0; i < numRows; i++)
+                    if (mask[i] && !isNotErrorValue(column[i])) mask[i] = 0
+        } else if (presentColumns.length < columns.length) {
+            // A missing column is valid in every row
+            mask.fill(1)
+        } else {
+            for (const column of presentColumns)
+                for (let i = 0; i < numRows; i++)
+                    if (!mask[i] && isNotErrorValue(column[i])) mask[i] = 1
+        }
+
         return new FilterMask(mask)
     }
 
