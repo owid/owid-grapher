@@ -1472,7 +1472,7 @@ export function DatasetPageContent({ dataset }: DatasetPageProps) {
     // The page shows the first table for now
     const table = dataset.tables[0]
 
-    // Support linking directly to a source, e.g. /datasets/energy/owid_energy#source-3
+    // Support linking directly to a source, e.g. /datasets/energy/owid-energy#source-3
     useEffect(() => {
         const match = window.location.hash.match(/^#source-(\d+)$/)
         if (!match) return
