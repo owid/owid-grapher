@@ -1373,6 +1373,7 @@ class FilterMask {
         const mask = new Uint8Array(numRows).fill(1)
         let numKept = numRows
         for (const index of indicesToDrop) {
+            if (index < 0 || index >= numRows) continue
             // Only count each row once, even if it's listed several times
             numKept -= mask[index]
             mask[index] = 0

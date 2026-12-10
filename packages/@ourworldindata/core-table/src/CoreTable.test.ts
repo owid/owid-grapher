@@ -421,6 +421,12 @@ describe("adding rows", () => {
         const table = new CoreTable(sampleRows)
         expect(table.dropRowsAt(Int32Array.of(0, 1, 3)).numRows).toEqual(1)
     })
+
+    it("ignores out-of-bounds and duplicate indices when dropping rows", () => {
+        const table = new CoreTable(sampleRows)
+        expect(table.dropRowsAt(Int32Array.of(-1, 1, 1, 99)).numRows).toEqual(3)
+        expect(table.dropRowsAt(Int32Array.of(-5, 99)).numRows).toEqual(4)
+    })
 })
 
 describe("column operations", () => {
