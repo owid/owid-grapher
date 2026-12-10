@@ -23,6 +23,7 @@ import {
 } from "@ourworldindata/grapher"
 import { EditorFeatures } from "./EditorFeatures.js"
 import { IndicatorStore } from "./indicatorStores.js"
+import { ADMIN_BASE_URL } from "../settings/clientSettings.mjs"
 
 const PUBLIC_CATALOG_URL = "https://catalog.ourworldindata.org"
 
@@ -123,6 +124,7 @@ export class ConfigEditor {
         this.store = this.manager.store
 
         this.grapherState = new GrapherState({
+            adminBaseUrl: ADMIN_BASE_URL,
             additionalDataLoaderFn: (catalogKey) =>
                 loadCatalogData(catalogKey, {
                     baseUrl: this.manager.catalogUrl ?? PUBLIC_CATALOG_URL,
