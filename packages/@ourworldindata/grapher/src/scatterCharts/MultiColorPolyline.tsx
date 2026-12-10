@@ -22,50 +22,54 @@ interface Segment {
 
 function getMidpoint(a: Point, b: Point): Point {
     return {
-        x: (a.x + b.x) / 2,
-        y: (a.y + b.y) / 2,
+        x: roundForSvg((a.x + b.x) / 2),
+        y: roundForSvg((a.y + b.y) / 2),
     }
 }
 
 function toPoint(point: MultiColorPolylinePoint): Point {
     return {
-        x: point.x,
-        y: point.y,
+        x: roundForSvg(point.x),
+        y: roundForSvg(point.y),
     }
+}
+
+function isSamePoint(a: Point, b: Point): boolean {
+    return a.x === b.x && a.y === b.y
 }
 
 export function getSegmentsFromPoints(
     points: MultiColorPolylinePoint[]
 ): Segment[] {
     const segments: Segment[] = []
-    points.forEach((currentPoint) => {
+    for (const currentPoint of points) {
         const currentSegment = R.last(segments)
+        const point = toPoint(currentPoint)
         if (currentSegment === undefined) {
             segments.push({
-                points: [toPoint(currentPoint)],
+                points: [point],
                 color: currentPoint.color,
             })
         } else if (currentSegment.color === currentPoint.color) {
-            currentSegment.points.push(toPoint(currentPoint))
+            // Skip consecutive duplicate points to keep the SVG smaller and speed up DOM rendering
+            const lastPoint = R.last(currentSegment.points)!
+            if (!isSamePoint(lastPoint, point)) {
+                currentSegment.points.push(point)
+            }
         } else {
-            const midPoint = getMidpoint(
-                R.last(currentSegment.points)!,
-                currentPoint
-            )
+            const midPoint = getMidpoint(R.last(currentSegment.points)!, point)
             currentSegment.points.push(midPoint)
             segments.push({
-                points: [midPoint, toPoint(currentPoint)],
+                points: [midPoint, point],
                 color: currentPoint.color,
             })
         }
-    })
+    }
     return segments
 }
 
 function toSvgPoints(points: Point[]): string {
-    return points
-        .map((p) => `${roundForSvg(p.x)},${roundForSvg(p.y)}`)
-        .join(" ")
+    return points.map((p) => `${p.x},${p.y}`).join(" ")
 }
 
 type MultiColorPolylineProps = Omit<
