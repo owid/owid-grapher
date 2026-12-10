@@ -1360,9 +1360,13 @@ class FilterMask {
         if (this.isNoop()) return columnStore
 
         const { mask, numKept } = this
-        const keepIndexes = new Int32Array(numKept)
+        // Branchless: always write i, but only advance past it if the row is kept.
+        // This avoids mispredicted branches on irregular masks. The +1 slot absorbs
+        // the write after the last kept row.
+        const keepIndexes = new Int32Array(numKept + 1)
         for (let i = 0, j = 0; i < mask.length; i++) {
-            if (mask[i]) keepIndexes[j++] = i
+            keepIndexes[j] = i
+            j += mask[i]
         }
 
         const columnsObject: CoreColumnStore = {}
