@@ -7,6 +7,7 @@ import {
     MultiDimDataPagesTableName,
     MultiDimViewDimensionsTableName,
     MultiDimXChartConfigsTableName,
+    VariablesTableName,
     View,
 } from "@ourworldindata/types"
 import { latestGrapherConfigSchema } from "@ourworldindata/grapher"
@@ -112,6 +113,46 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         expect(config.$schema).toBe(latestGrapherConfigSchema)
         expect(config.hideSeriesLabels).toBe(true)
         expect(config).not.toHaveProperty("hideLegend")
+    })
+
+    it("keeps a view's map indicator as a map dimension through an indicator config change", async () => {
+        const otherCatalogPath = "grapher/test/energy#per_capita"
+        await env
+            .testKnex(VariablesTableName)
+            .where({ id: otherVariableId })
+            .update({ catalogPath: otherCatalogPath })
+        await upsertMultiDim([
+            {
+                ...totalView,
+                indicators: {
+                    y: [variableId, otherVariableId],
+                    map: otherCatalogPath,
+                },
+            },
+        ])
+        const expectedDimensions = [
+            { property: "y", variableId },
+            { property: "y", variableId: otherVariableId },
+            { property: "map", variableId: otherVariableId },
+        ]
+
+        const viewConfigIds = await getViewConfigIds()
+        const viewConfigId = viewConfigIds["metric=total"]
+        expect((await getConfig(viewConfigId)).dimensions).toEqual(
+            expectedDimensions
+        )
+
+        await env.request({
+            method: "PUT",
+            path: `/variables/${variableId}/grapherConfigETL`,
+            body: JSON.stringify({
+                $schema: latestGrapherConfigSchema,
+                note: "Indicator note",
+            }),
+        })
+        const remergedConfig = await getConfig(viewConfigId)
+        expect(remergedConfig.note).toBe("Indicator note")
+        expect(remergedConfig.dimensions).toEqual(expectedDimensions)
     })
 
     it("rejects a view config that declares no schema version", async () => {

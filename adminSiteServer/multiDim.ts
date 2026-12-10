@@ -63,7 +63,7 @@ function catalogPathFromIndicatorEntry(
 function getAllCatalogPaths(views: View<IndicatorsBeforePreProcessing>[]) {
     const paths = []
     for (const view of views) {
-        const { y, x, size, color } = view.indicators
+        const { y, x, size, color, map } = view.indicators
         if (y) {
             if (Array.isArray(y)) {
                 paths.push(...y.map(catalogPathFromIndicatorEntry))
@@ -71,7 +71,7 @@ function getAllCatalogPaths(views: View<IndicatorsBeforePreProcessing>[]) {
                 paths.push(catalogPathFromIndicatorEntry(y))
             }
         }
-        for (const entry of [x, size, color]) {
+        for (const entry of [x, size, color, map]) {
             if (entry) paths.push(catalogPathFromIndicatorEntry(entry))
         }
     }
@@ -150,6 +150,7 @@ async function resolveMultiDimDataPageCatalogPathsToIndicatorIds(
                 x: resolveSingleField(view.indicators.x),
                 size: resolveSingleField(view.indicators.size),
                 color: resolveSingleField(view.indicators.color),
+                map: resolveSingleField(view.indicators.map),
             },
         })),
     }

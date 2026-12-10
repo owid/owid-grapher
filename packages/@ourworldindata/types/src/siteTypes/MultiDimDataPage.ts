@@ -112,6 +112,7 @@ export interface IndicatorsBeforePreProcessing {
     x?: IndicatorEntryBeforePreProcessing
     size?: IndicatorEntryBeforePreProcessing
     color?: IndicatorEntryBeforePreProcessing
+    map?: IndicatorEntryBeforePreProcessing
 }
 
 export interface IndicatorsAfterPreProcessing {
@@ -119,6 +120,7 @@ export interface IndicatorsAfterPreProcessing {
     x?: IndicatorEntryAfterPreProcessing
     size?: IndicatorEntryAfterPreProcessing
     color?: IndicatorEntryAfterPreProcessing
+    map?: IndicatorEntryAfterPreProcessing
 }
 
 export interface View<IndicatorsType extends Record<string, any>> {
