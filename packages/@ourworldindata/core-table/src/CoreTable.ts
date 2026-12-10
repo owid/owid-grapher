@@ -584,7 +584,7 @@ export class CoreTable<
         predicate: (row: ROW_TYPE, index: number) => boolean,
         opName: string
     ): this {
-        const mask = new FilterMask(this.numRows, this.rows.map(predicate)) // Warning: this will be slow
+        const mask = FilterMask.fromPredicate(this.rows, predicate) // Warning: this will be slow
         if (mask.isNoop()) return this.noopTransform(opName)
 
         return this.transform(
@@ -601,9 +601,9 @@ export class CoreTable<
         predicate: (value: CoreValueType, index: number) => boolean,
         opName: string
     ): this {
-        const mask = new FilterMask(
-            this.numRows,
-            this.get(columnSlug).valuesIncludingErrorValues.map(predicate)
+        const mask = FilterMask.fromPredicate(
+            this.get(columnSlug).valuesIncludingErrorValues,
+            predicate
         )
         if (mask.isNoop()) return this.noopTransform(opName)
 
@@ -993,8 +993,11 @@ export class CoreTable<
         )
     }
 
-    dropRowsAt(indices: number[], message?: string): this {
-        const mask = new FilterMask(this.numRows, indices, false)
+    dropRowsAt(
+        indices: readonly number[] | Int32Array,
+        message?: string
+    ): this {
+        const mask = FilterMask.dropping(this.numRows, indices)
         if (mask.isNoop())
             return this.noopTransform(message ?? `Dropping 0 rows`)
 
@@ -1293,43 +1296,55 @@ export class CoreTable<
 }
 
 class FilterMask {
-    private readonly mask: boolean[]
-    private readonly numRows: number
-    constructor(
+    /** 1 for rows to keep, 0 for rows to drop */
+    private readonly mask: Uint8Array
+    private readonly numKept: number
+
+    private constructor(mask: Uint8Array) {
+        this.mask = mask
+        let numKept = 0
+        for (const keep of mask) numKept += keep
+        this.numKept = numKept
+    }
+
+    static fromPredicate<T>(
+        items: readonly T[],
+        predicate: (item: T, index: number) => boolean
+    ): FilterMask {
+        const mask = new Uint8Array(items.length)
+        for (let i = 0; i < items.length; i++)
+            if (predicate(items[i], i)) mask[i] = 1
+        return new FilterMask(mask)
+    }
+
+    static dropping(
         numRows: number,
-        input: boolean[] | number[],
-        keepThese = true
-    ) {
-        this.numRows = numRows
-        if (typeof input[0] === "boolean") this.mask = input as boolean[]
-        else {
-            const set = new Set(input as number[])
-            this.mask = _.range(0, numRows).map((index) =>
-                set.has(index) ? keepThese : !keepThese
-            )
-        }
+        indicesToDrop: readonly number[] | Int32Array
+    ): FilterMask {
+        const mask = new Uint8Array(numRows).fill(1)
+        for (const index of indicesToDrop) mask[index] = 0
+        return new FilterMask(mask)
     }
 
     isNoop(): boolean {
-        return this.mask.every((value) => value)
+        return this.numKept === this.mask.length
     }
 
     apply(columnStore: CoreColumnStore): CoreColumnStore {
-        const columnsObject: CoreColumnStore = {}
-        const keepIndexes: number[] = []
-        for (let i = 0; i < this.numRows; i++) {
-            if (this.mask[i]) keepIndexes.push(i)
-        }
-
         // Optimization: early return if we're keeping all rows
-        if (keepIndexes.length === this.numRows) {
-            return columnStore
+        if (this.isNoop()) return columnStore
+
+        const { mask, numKept } = this
+        const keepIndexes = new Int32Array(numKept)
+        for (let i = 0, j = 0; i < mask.length; i++) {
+            if (mask[i]) keepIndexes[j++] = i
         }
 
+        const columnsObject: CoreColumnStore = {}
         Object.keys(columnStore).forEach((slug) => {
             const originalColumn = columnStore[slug]
-            const newColumn: CoreValueType[] = new Array(keepIndexes.length)
-            for (let i = 0; i < keepIndexes.length; i++) {
+            const newColumn: CoreValueType[] = new Array(numKept)
+            for (let i = 0; i < numKept; i++) {
                 newColumn[i] = originalColumn[keepIndexes[i]]
             }
 
