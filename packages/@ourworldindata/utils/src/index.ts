@@ -500,3 +500,5 @@ export {
     validateTagGraphEdges,
     type TagGraphValidationResult,
 } from "./tagGraph/TagGraph.js"
+
+export { binarySearchSortedIndex, int32Range } from "./TypedArrayUtils.js"
