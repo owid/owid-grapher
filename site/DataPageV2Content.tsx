@@ -1,6 +1,10 @@
 import { useMemo } from "react"
+import cx from "clsx"
 import { GrapherProgrammaticInterface } from "@ourworldindata/grapher"
-import { DATAPAGE_ABOUT_THIS_DATA_SECTION_ID } from "@ourworldindata/components"
+import {
+    DATAPAGE_ABOUT_THIS_DATA_SECTION_ID,
+    DATAPAGE_RELATED_CHARTS_SECTION_ID,
+} from "@ourworldindata/components"
 import {
     DataPageV2ContentFields,
     GrapherInterface,
@@ -22,6 +26,8 @@ import { useWindowQueryParams } from "./useSearchParams.js"
 import IndicatorMetadataBox from "./IndicatorMetadataBox.js"
 import TopicNewsletterCard from "./TopicNewsletterCard.js"
 import DataPageResearchAndWriting from "./DataPageResearchAndWriting.js"
+import { DataPerspectives } from "./dataPerspectives/DataPerspectives.js"
+import { getPerspectivePage } from "./dataPerspectives/perspectivePages.js"
 
 declare global {
     interface Window {
@@ -74,6 +80,12 @@ export const DataPageV2Content = ({
     const slug = grapherConfig.slug
     const queryStr =
         typeof window !== "undefined" ? window?.location?.search : undefined
+    // Data perspectives beta: set on the few pages that have perspectives.
+    // Archived snapshots are left out, the experiment doesn't run on them.
+    const perspectivePage =
+        archiveContext?.type === "archive-page"
+            ? undefined
+            : getPerspectivePage(slug)
 
     // Initialize the grapher for client-side rendering
     const mergedGrapherConfig: GrapherProgrammaticInterface = useMemo(
@@ -106,6 +118,20 @@ export const DataPageV2Content = ({
         />
     ) : undefined
 
+    const renderPageChart = (chartQueryStr: string | undefined) => (
+        <GrapherWithFallback
+            slug={grapherConfig.slug}
+            config={mergedGrapherConfig}
+            useProvidedConfigOnly
+            id="explore-the-data"
+            queryStr={chartQueryStr}
+            enablePopulatingUrlParams
+            isEmbeddedInADataPage={true}
+            isEmbeddedInAnOwidPage={false}
+            isPreviewing={isPreviewing}
+        />
+    )
+
     return (
         <AttachmentsContext.Provider
             value={{
@@ -136,22 +162,27 @@ export const DataPageV2Content = ({
                 <div className="DataPageContent grid grid-cols-12-full-width">
                     <div className="span-cols-14 grid grid-cols-12-full-width full-width--border">
                         <div
-                            className="chart-key-info chart-key-info--chart-only col-start-2 span-cols-12"
+                            className={cx(
+                                "chart-key-info chart-key-info--chart-only col-start-2 span-cols-12",
+                                { "data-perspectives": perspectivePage }
+                            )}
                             data-dod-track-note="grapher"
                         >
-                            {grapherConfig.slug && (
-                                <GrapherWithFallback
-                                    slug={grapherConfig.slug}
-                                    config={mergedGrapherConfig}
-                                    useProvidedConfigOnly
-                                    id="explore-the-data"
-                                    queryStr={queryStr}
-                                    enablePopulatingUrlParams
-                                    isEmbeddedInADataPage={true}
-                                    isEmbeddedInAnOwidPage={false}
-                                    isPreviewing={isPreviewing}
-                                />
-                            )}
+                            {grapherConfig.slug &&
+                                (perspectivePage ? (
+                                    <DataPerspectives
+                                        page={perspectivePage}
+                                        queryStr={queryStr}
+                                        hasRelatedCharts={
+                                            datapageData.relatedCharts.length >
+                                            0
+                                        }
+                                    >
+                                        {renderPageChart}
+                                    </DataPerspectives>
+                                ) : (
+                                    renderPageChart(queryStr)
+                                ))}
                         </div>
                         <IndicatorMetadataBox
                             datapageData={datapageData}
@@ -177,7 +208,10 @@ export const DataPageV2Content = ({
                         )}
                         {datapageData.relatedCharts.length > 0 && (
                             <>
-                                <h2 className="datapage-v2__related-charts-heading span-cols-12 col-start-2 h2-bold">
+                                <h2
+                                    className="datapage-v2__related-charts-heading span-cols-12 col-start-2 h2-bold"
+                                    id={DATAPAGE_RELATED_CHARTS_SECTION_ID}
+                                >
                                     Related charts
                                 </h2>
                                 <div className="span-cols-14 grid grid-cols-12-full-width">

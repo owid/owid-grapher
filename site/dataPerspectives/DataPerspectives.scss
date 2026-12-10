@@ -1,0 +1,216 @@
+// Data perspectives beta: how the chart section of a beta data page lays out
+// in each experiment arm.
+//
+// The experiments middleware adds `exp-data-perspectives-v1--<arm>` to <body>
+// (outside production, `?perspectivesArm=<arm>` sets the same class; see
+// getPreviewScript). The markup is the same in every arm, and everything
+// here is inert until a panel arm's class is present: the wrapper is
+// `display: contents` and the heading and panel are hidden, so the control
+// arm, the lead-default arm and narrow screens lay out exactly as a page
+// without perspectives.
+
+// Keep in sync with DATA_PERSPECTIVES_MIN_WIDTH in perspectivesArm.ts, which
+// explains the number
+$data-perspectives-min-width: 1248px;
+$data-perspectives-rail-width: 40px;
+
+// Styles for the two arms that show the panel, on wide screens, with
+// JavaScript (the panel's entries only render in the browser)
+@mixin data-perspectives-with-panel {
+    @media (min-width: $data-perspectives-min-width) {
+        .js-enabled body.exp-data-perspectives-v1--panel &,
+        .js-enabled body.exp-data-perspectives-v1--panel-lead-default & {
+            @content;
+        }
+    }
+}
+
+// The strip layout is a staging-only comparison; it only changes how a shown
+// panel is arranged
+@mixin data-perspectives-strip-layout {
+    $strip: 'body[data-perspectives-layout="strip"]';
+    @media (min-width: $data-perspectives-min-width) {
+        .js-enabled #{$strip}.exp-data-perspectives-v1--panel &,
+        .js-enabled #{$strip}.exp-data-perspectives-v1--panel-lead-default & {
+            @content;
+        }
+    }
+}
+
+// Previewing only (the attribute is never set in production): say why a
+// previewed arm does nothing in a window that is too narrow for the beta
+@media (max-width: #{$data-perspectives-min-width - 1px}) {
+    body[data-perspectives-preview*="perspectivesArm="]:not(
+            .exp-data-perspectives-v1--control
+        )
+        .data-perspectives::before {
+        content: "Data perspectives preview: this arm only takes effect in windows at least #{$data-perspectives-min-width} wide. Widen the window and reload.";
+        @include note-13-medium;
+        display: block;
+        margin-bottom: 8px;
+        padding: 8px 12px;
+        border-left: 3px solid $blue-40;
+        background: $blue-5;
+        color: $blue-90;
+    }
+}
+
+// The chart section becomes a tinted band across the page. Only the chart
+// stays white: the panel and Grapher's entity selector recede into the band,
+// and the chosen perspective turns white, joined to the chart like a tab.
+.DataPageContent .data-perspectives {
+    $tint: $gray-10;
+    // Grapher's hover colours are made for a white background; these are
+    // one step up, to show on the tint (the panel's entries use the same)
+    $hover: $blue-20;
+    // Rows with a bar: a tone that shows the bar, which is $blue-20 here
+    $hover-strong: rgba($blue-30, 0.4);
+
+    @include data-perspectives-with-panel {
+        grid-column: 1 / -1;
+        padding: 16px max(24px, calc((100% - 1800px) / 2));
+        background: $tint;
+
+        .GrapherComponent {
+            background: transparent;
+            border-color: transparent;
+        }
+        .side-panel {
+            border-left-color: transparent;
+        }
+        .entity-selector__content li {
+            background: transparent;
+        }
+        // The entity selector's colours are too close to the tint
+        .entity-selector__content .selectable-entity {
+            border-color: $gray-30;
+            &:hover {
+                background: $hover;
+            }
+            .bar {
+                background: $blue-20;
+            }
+        }
+        .entity-selector__content .selectable-entity--with-bar:hover {
+            background: $hover-strong;
+        }
+        .entity-selector button.sort {
+            background: $gray-30;
+            &:hover:not(:disabled) {
+                background: $gray-50;
+            }
+        }
+    }
+}
+
+.data-perspectives__layout {
+    display: contents;
+
+    @include data-perspectives-with-panel {
+        display: grid;
+        // Grapher's entity selector takes 3 of the chart's 12 columns, so a
+        // 1:4 split makes the panel as wide as the entity selector
+        grid-template-columns: minmax(240px, 1fr) minmax(0, 4fr);
+        grid-template-areas:
+            "panel chart"
+            ". next";
+        align-items: stretch;
+        min-width: 0;
+
+        .GrapherWithFallback {
+            grid-area: chart;
+            min-width: 0;
+            // Tuck the chart's transparent border under the panel, so the
+            // chosen perspective touches the white chart area
+            margin: 0 0 0 -1px;
+            scroll-margin-top: 24px;
+        }
+    }
+
+    @include data-perspectives-strip-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "panel"
+            "chart"
+            "next";
+
+        .GrapherWithFallback {
+            margin: -1px 0 0;
+        }
+    }
+}
+
+// The reader collapsed the panel: it becomes a rail, and the chart takes
+// the room
+.data-perspectives__layout--collapsed {
+    @include data-perspectives-with-panel {
+        grid-template-columns: $data-perspectives-rail-width minmax(0, 1fr);
+
+        .data-perspectives__panel {
+            display: none;
+        }
+    }
+}
+
+.data-perspectives__panel {
+    display: none;
+
+    @include data-perspectives-with-panel {
+        display: flex;
+        grid-area: panel;
+        // Let the chart set the row height, however many perspectives there
+        // are; the list scrolls inside the panel
+        contain: size;
+    }
+
+    @include data-perspectives-strip-layout {
+        contain: none;
+    }
+}
+
+// The collapsed panel: a narrow button the height of the chart that brings
+// the panel back
+.data-perspectives__rail {
+    display: none;
+
+    @include data-perspectives-with-panel {
+        display: flex;
+        grid-area: panel;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        // Line the icon up with the collapse button it replaces
+        padding: 18px 0 0;
+        border: 0;
+        border-radius: 4px 0 0 4px;
+        background: transparent;
+        color: $blue-60;
+        font-size: 12px;
+        cursor: pointer;
+
+        &:hover {
+            background: $blue-20;
+            color: $blue-90;
+        }
+        &:focus-visible {
+            outline-offset: -2px;
+        }
+    }
+}
+
+.data-perspectives__rail-label {
+    @include overline-black-caps;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+}
+
+.data-perspectives__next {
+    display: none;
+
+    @include data-perspectives-with-panel {
+        display: block;
+        grid-area: next;
+        min-width: 0;
+    }
+}

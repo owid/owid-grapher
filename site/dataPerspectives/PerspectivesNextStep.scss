@@ -1,0 +1,115 @@
+// The link to an article, offered after a perspective is chosen. One block;
+// the designs differ in where DataPerspectives places the link and in how
+// much of the article it shows.
+.perspectives-next-step {
+    display: block;
+    color: $blue-90;
+    text-decoration: none;
+
+    &:hover .perspectives-next-step__title {
+        text-decoration: underline;
+    }
+    // The site-wide focus ring, drawn inside the link so the panel doesn't
+    // clip it
+    &:focus-visible {
+        outline-offset: -2px;
+    }
+}
+
+.perspectives-next-step__text {
+    display: block;
+    min-width: 0;
+}
+
+.perspectives-next-step__label {
+    @include note-1-regular;
+    display: block;
+    color: $blue-60;
+}
+
+.perspectives-next-step__title {
+    @include body-3-medium;
+    line-height: 1.4;
+}
+
+.perspectives-next-step__icon {
+    margin-left: 6px;
+    font-size: 0.75rem;
+}
+
+.perspectives-next-step__byline {
+    @include note-1-regular;
+    display: block;
+    margin-top: 2px;
+    color: $blue-60;
+}
+
+.perspectives-next-step__excerpt {
+    @include note-1-regular;
+    display: -webkit-box;
+    margin-top: 4px;
+    overflow: hidden;
+    color: $blue-90;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+// Right below the chosen perspective, outside its white card: as wide as
+// the entry and indented, with an arrow that branches off the entry
+.perspectives-next-step--in-dp,
+.perspectives-next-step--in-dp-detail {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 8px 12px 20px;
+}
+
+.perspectives-next-step__branch {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: $blue-40;
+}
+
+// At the end of the panel: after a perspective is chosen, or always
+.perspectives-next-step--below-list,
+.perspectives-next-step--static {
+    padding: 12px 8px;
+    border-top: 1px solid $gray-30;
+}
+
+// A bar below the chart
+.perspectives-next-step--below-chart {
+    margin-top: 8px;
+    padding: 12px 16px;
+    background: white;
+
+    .perspectives-next-step__text {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+    }
+    .perspectives-next-step__label {
+        flex-shrink: 0;
+    }
+}
+
+// Strip layout (staging-only comparison): one line below the row of cards
+body[data-perspectives-layout="strip"] {
+    .perspectives-next-step--below-list,
+    .perspectives-next-step--static,
+    .perspectives-next-step--in-dp,
+    .perspectives-next-step--in-dp-detail {
+        padding: 8px;
+        border-top: 0;
+    }
+    .perspectives-next-step__text {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+    }
+    .perspectives-next-step__branch {
+        display: none;
+    }
+}

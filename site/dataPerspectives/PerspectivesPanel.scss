@@ -1,0 +1,241 @@
+// The panel of perspectives. It sits on the tinted band that
+// DataPerspectives.scss gives the chart section, as a sidebar by default:
+// a heading, a list that scrolls, and a footer that stays in place.
+.perspectives-panel {
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+// As tall as the header of Grapher's entity selector on the chart's other
+// side, so the two panels start their content on the same line
+.perspectives-panel__header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    // Tight, so that heading, flag and button fit one line in the
+    // narrowest panel (240px)
+    gap: 4px;
+    min-height: 48px;
+    padding: 0 0 0 8px;
+}
+
+.perspectives-panel__heading {
+    @include overline-black-caps;
+    margin: 0;
+    color: $blue-60;
+    white-space: nowrap;
+}
+
+// Collapses the panel to a rail (see .data-perspectives__rail)
+.perspectives-panel__collapse {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: $blue-60;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover {
+        background: $blue-20;
+        color: $blue-90;
+    }
+}
+
+.perspectives-panel__scroller {
+    @include thin-scrollbar;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.perspectives-panel__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.perspectives-panel__item {
+    margin: 0;
+}
+
+.perspectives-panel__button {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 8px;
+    border: 0;
+    border-radius: 4px 0 0 4px;
+    background: transparent;
+    color: $blue-90;
+    text-align: left;
+    cursor: pointer;
+
+    // The row hover of our search results and country selector, one step
+    // up to show on the tinted band
+    @media (hover: hover) {
+        &:hover {
+            background: $blue-20;
+        }
+    }
+    // The chosen perspective is a white card that reaches the chart
+    &[aria-pressed="true"],
+    &[aria-pressed="true"]:hover {
+        background: white;
+    }
+}
+
+// The site-wide focus ring, drawn inside the button: the panel clips
+// anything that sticks out. (Doubled class to outrank that site-wide rule.)
+.perspectives-panel__button.perspectives-panel__button:focus-visible,
+.perspectives-panel__action.perspectives-panel__action:focus-visible,
+.perspectives-panel__collapse.perspectives-panel__collapse:focus-visible {
+    outline-offset: -2px;
+}
+
+// In the markup the title comes first, as the button's name; a thumbnail
+// next to it shows on its left
+.perspectives-panel__title {
+    @include body-3-medium;
+    order: 2;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.4;
+}
+
+// Chart thumbnails keep the proportions they are rendered in (300 x 160)
+.perspectives-panel__thumbnail {
+    order: 1;
+    flex-shrink: 0;
+    width: 96px;
+    aspect-ratio: 300 / 160;
+    overflow: hidden;
+    border: 1px solid $gray-20;
+    background: white;
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.perspectives-panel__footer {
+    flex-shrink: 0;
+
+    &:not(:empty) {
+        margin-top: 4px;
+        padding-top: 4px;
+        border-top: 1px solid $gray-30;
+    }
+}
+
+// The panel's small actions: show more, back to the previous view, the
+// link to related charts
+.perspectives-panel__action {
+    @include note-13-medium;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    line-height: 1.4;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+
+    svg {
+        flex-shrink: 0;
+        width: 12px;
+    }
+
+    &:hover {
+        color: $blue-90;
+        text-decoration: underline;
+    }
+}
+
+// Thumbnail designs we are comparing: the title above a thumbnail the size
+// of those in the all-charts block, or no thumbnail at all
+body[data-perspectives-thumbnails="stacked"] {
+    .perspectives-panel__button {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .perspectives-panel__title {
+        order: 1;
+        flex: none;
+    }
+    .perspectives-panel__thumbnail {
+        order: 2;
+        width: 158px;
+    }
+}
+
+body[data-perspectives-thumbnails="none"] {
+    .perspectives-panel__thumbnail {
+        display: none;
+    }
+}
+
+// Strip layout (staging-only comparison): the same list as a row of cards
+// above the chart
+body[data-perspectives-layout="strip"] {
+    .perspectives-panel__collapse {
+        display: none;
+    }
+    .perspectives-panel__scroller {
+        display: flex;
+        align-items: stretch;
+        overflow: visible;
+    }
+    .perspectives-panel__list {
+        display: flex;
+        gap: 8px;
+        min-width: 0;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+    .perspectives-panel__item {
+        flex: 0 0 176px;
+    }
+    .perspectives-panel__button {
+        height: 100%;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 8px;
+        border-radius: 4px 4px 0 0;
+    }
+    .perspectives-panel__title {
+        order: 1;
+        flex: none;
+    }
+    .perspectives-panel__thumbnail {
+        order: 2;
+        width: 158px;
+    }
+    .perspectives-panel__footer {
+        display: flex;
+        align-items: baseline;
+        gap: 24px;
+        margin-top: 0;
+        border-top: 0;
+    }
+    .perspectives-panel__action {
+        width: auto;
+    }
+}

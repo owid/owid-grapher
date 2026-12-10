@@ -8,3 +8,36 @@
         display: none;
     }
 }
+
+// A side panel the reader can collapse has its own button where the close
+// button of a drawer or modal would be
+.side-panel--collapsible {
+    position: relative;
+
+    .overlay-header {
+        padding-right: 48px;
+    }
+}
+
+.side-panel__collapse {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: $gray-70;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover {
+        background: $gray-20;
+        color: $gray-80;
+    }
+}

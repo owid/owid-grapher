@@ -30,6 +30,8 @@ import { Head } from "./Head.js"
 import { SiteFooter } from "./SiteFooter.js"
 import { SiteHeader } from "./SiteHeader.js"
 import { IFrameDetector } from "./IframeDetector.js"
+import { DataPerspectivesPreviewScript } from "./dataPerspectives/DataPerspectivesPreviewScript.js"
+import { getPerspectivePage } from "./dataPerspectives/perspectivePages.js"
 import { DebugProvider } from "./gdocs/DebugProvider.js"
 import { Html } from "./Html.js"
 import { ArchiveContext, Distribution } from "@ourworldindata/types"
@@ -160,6 +162,9 @@ export const DataPageV2 = (props: {
                 />
             </Head>
             <body className="DataPage">
+                {!isOnArchivalPage && getPerspectivePage(grapher?.slug) && (
+                    <DataPerspectivesPreviewScript />
+                )}
                 <SiteHeader
                     archiveInfo={isOnArchivalPage ? archiveContext : undefined}
                 />

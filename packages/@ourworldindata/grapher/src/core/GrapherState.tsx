@@ -595,6 +595,13 @@ export class GrapherState
     seriesColorMap: SeriesColorMap = new Map()
 
     isEntitySelectorModalOrDrawerOpen = false
+    /**
+     * Lets the reader collapse the entity selector's side panel. Off unless
+     * the page embedding the chart turns it on.
+     */
+    isEntitySelectorPanelCollapsible = false
+    /** The reader collapsed the entity selector's side panel */
+    isEntitySelectorPanelCollapsed = false
     activeModal?: GrapherModal
     activeDownloadModalTab: DownloadModalTabName = DownloadModalTabName.Vis
     activeActionMenu?: ActionMenu
@@ -779,6 +786,8 @@ export class GrapherState
             timelineDragTarget: observable.ref,
             frozenToleranceNotice: observable.ref,
             isEntitySelectorModalOrDrawerOpen: observable.ref,
+            isEntitySelectorPanelCollapsible: observable.ref,
+            isEntitySelectorPanelCollapsed: observable.ref,
             activeModal: observable.ref,
             activeDownloadModalTab: observable.ref,
             shouldIncludeDetailsInStaticExport: observable,
@@ -4386,8 +4395,38 @@ export class GrapherState
         )
     }
 
+    @computed private get hasRoomForEntitySelectorPanel(): boolean {
+        return this.frameBounds.width > 940
+    }
+
+    /**
+     * The chart has room for the side panel, but the reader collapsed it.
+     * The entity selection toggle then brings the panel back.
+     */
+    @computed get canExpandEntitySelectorPanel(): boolean {
+        return (
+            this.hasRoomForEntitySelectorPanel &&
+            this.isEntitySelectorPanelCollapsible &&
+            this.isEntitySelectorPanelCollapsed
+        )
+    }
+
+    @action.bound collapseEntitySelectorPanel(): void {
+        this.isEntitySelectorPanelCollapsed = true
+        this.logEntitySelectorEvent("collapse")
+    }
+
+    @action.bound expandEntitySelectorPanel(): void {
+        this.isEntitySelectorPanelCollapsed = false
+        this.logEntitySelectorEvent("expand")
+    }
+
     @computed get shouldShowEntitySelectorAs(): GrapherWindowType {
-        if (this.frameBounds.width > 940) return GrapherWindowType.panel
+        if (
+            this.hasRoomForEntitySelectorPanel &&
+            !this.canExpandEntitySelectorPanel
+        )
+            return GrapherWindowType.panel
 
         return this.isSemiNarrow
             ? GrapherWindowType.modal

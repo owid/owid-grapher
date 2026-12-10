@@ -1,0 +1,39 @@
+// A small tag next to the panel's heading; hovering or focusing it explains
+// that the panel is an experiment.
+.perspectives-beta-flag {
+    @include note-1-regular;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border: 1px solid $blue-30;
+    border-radius: 2px;
+    background: white;
+    color: $blue-60;
+    font-weight: 700;
+    cursor: help;
+
+    &:hover {
+        border-color: $blue-60;
+    }
+}
+
+// The tooltip is attached to <body>, so it isn't nested under the flag
+.perspectives-beta-flag__tooltip {
+    @include body-3-medium;
+    max-width: 280px;
+    padding: 4px;
+    font-weight: 400;
+
+    p {
+        margin: 0;
+    }
+    p + p {
+        margin-top: 8px;
+    }
+    a {
+        color: $blue-90;
+        font-weight: 500;
+        text-decoration: underline;
+    }
+}

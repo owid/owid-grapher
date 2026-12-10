@@ -28,6 +28,9 @@ export interface EntitySelectionManager {
     isOnMapTab?: boolean
     hideEntityControls?: boolean
     shouldShowEntitySelectorAs?: GrapherWindowType
+    /** The reader collapsed the side panel; the toggle brings it back */
+    canExpandEntitySelectorPanel?: boolean
+    expandEntitySelectorPanel?: () => void
 }
 
 interface EntitySelectionLabel extends EntityLabelParts {
@@ -140,8 +143,10 @@ export class EntitySelectionToggle extends React.Component<EntitySelectionToggle
                 <button
                     className={classnames("menu-toggle", { active })}
                     onClick={action((e): void => {
-                        this.props.manager.isEntitySelectorModalOrDrawerOpen =
-                            !active
+                        const { manager } = this.props
+                        if (manager.canExpandEntitySelectorPanel)
+                            manager.expandEntitySelectorPanel?.()
+                        else manager.isEntitySelectorModalOrDrawerOpen = !active
                         e.stopPropagation()
                     })}
                     type="button"

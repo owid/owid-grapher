@@ -90,6 +90,53 @@ export class SiteAnalytics extends GrapherAnalytics {
         )
     }
 
+    /**
+     * Data perspectives beta (site/dataPerspectives). Every event is a site
+     * click, whose action and target already reach GA4. What the analysis
+     * needs is in `eventTarget`, kept well under GA4's 100 characters. The
+     * visitor's arm also rides on every event through the experiment params.
+     *
+     * `eventAction` is `data_perspectives_<name>`:
+     * - `eligible`: once per page view, in EVERY arm including control, when
+     *   the screen is wide enough for the beta. The target is the arm. This
+     *   is the population to compare arms on.
+     * - `shown`: once per page view, when the panel comes on screen. The
+     *   target lists its first batch of entries in order, e.g.
+     *   `china:q|map:c` (id, then `q` for a question title or `c` for a
+     *   claim).
+     * - `more`: the reader reveals the next batch. The target lists the
+     *   revealed entries, in the same form as `shown`.
+     * - `click`: a perspective is chosen. `<id>:<q|c>:<position, from 1>`.
+     * - `undo`: the reader goes back to the view they had before.
+     *   `<id>:<toggle|button>` (pressed the chosen entry again, or the
+     *   back button).
+     * - `article_click`: the next-step link is followed.
+     *   `<id, or - if none is chosen>:<next-step design>`.
+     * - `related_click`: the link to the page's related charts is followed.
+     *   The target is the number of entries on show.
+     * - `collapse`, `expand`: the reader hides or brings back the panel.
+     *   The target is `panel`.
+     */
+    logDataPerspectives(
+        name:
+            | "eligible"
+            | "shown"
+            | "more"
+            | "click"
+            | "undo"
+            | "article_click"
+            | "related_click"
+            | "collapse"
+            | "expand",
+        target: string
+    ) {
+        this.logToGA({
+            event: EventCategory.SiteClick,
+            eventAction: `data_perspectives_${name}`,
+            eventTarget: target,
+        })
+    }
+
     logDodShown(id: string, location?: string) {
         this.logToGA({
             event: EventCategory.DetailOnDemand,
