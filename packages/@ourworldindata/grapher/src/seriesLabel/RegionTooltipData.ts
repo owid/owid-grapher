@@ -72,7 +72,7 @@ const descriptions: Record<TooltipKey, string> = {
     oecd_members:
         "The **Organisation for Economic Co-operation and Development (OECD)** has [38 member countries](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
     oecd_dac:
-        'The **OECD** groups donors into [Development Assistance Committee (DAC) countries](https://ourworldindata.org/world-region-map-definitions#oecd-development-assistance-committee-dac-donors) and non-DAC countries that report their aid to it. "DAC members" also include the EU institutions:',
+        "The **OECD** groups donors into [Development Assistance Committee (DAC) countries](https://ourworldindata.org/world-region-map-definitions#oecd-development-assistance-committee-dac-donors) and non-DAC countries that report their aid to it. DAC _members_ also include the EU institutions:",
     oecd_oda:
         "The **OECD** lists the [countries and territories eligible for official development assistance (ODA)](https://ourworldindata.org/world-region-map-definitions#oecd-development-assistance-committee-dac-aid-recipients). Its totals also include aid not assigned to a single country:",
     eu_members:
