@@ -122,6 +122,14 @@ export const ALGOLIA_SECRET_KEY: string =
     serverSettings.ALGOLIA_SECRET_KEY ?? ""
 export const ALGOLIA_INDEXING: boolean =
     serverSettings.ALGOLIA_INDEXING === "true"
+export const TURBOPUFFER_API_KEY: string =
+    serverSettings.TURBOPUFFER_API_KEY ?? ""
+// Lets indexToTurbopuffer write production's namespaces (baker/turbopuffer/readme.md)
+export const TURBOPUFFER_INDEXING: boolean =
+    serverSettings.TURBOPUFFER_INDEXING === "true"
+// Gives each staging server its own namespaces (baker/turbopuffer/readme.md)
+export const TURBOPUFFER_NAMESPACE_PREFIX: string =
+    serverSettings.TURBOPUFFER_NAMESPACE_PREFIX ?? ""
 
 export const UNCATEGORIZED_TAG_ID: number =
     parseIntOrUndefined(serverSettings.UNCATEGORIZED_TAG_ID) ?? 375
