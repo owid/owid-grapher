@@ -51,7 +51,6 @@ export {
     findClosestTime,
     es6mapValues,
     type DataValue,
-    valuesByEntityAtTimes,
     diffDatesInDays,
     parseIntOrUndefined,
     anyToString,

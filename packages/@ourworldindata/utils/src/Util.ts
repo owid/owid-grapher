@@ -866,31 +866,6 @@ export interface DataValue {
     value: number | string | undefined
 }
 
-const valuesAtTimes = (
-    valueByTime: Map<number, string | number>,
-    targetTimes: Time[],
-    tolerance = 0
-): { time: number | undefined; value: string | number | undefined }[] => {
-    const timesAsc = sortNumeric(Array.from(valueByTime.keys()))
-    return targetTimes.map((targetTime) => {
-        const time = findClosestTime(timesAsc, targetTime, tolerance)
-        const value = time === undefined ? undefined : valueByTime.get(time)
-        return {
-            time,
-            value,
-        }
-    })
-}
-
-export const valuesByEntityAtTimes = (
-    valueByEntityAndTime: Map<string, Map<number, string | number>>,
-    targetTimes: Time[],
-    tolerance = 0
-): Map<string, DataValue[]> =>
-    es6mapValues(valueByEntityAndTime, (valueByTime) =>
-        valuesAtTimes(valueByTime, targetTimes, tolerance)
-    )
-
 export const diffDatesInDays = (a: dayjs.Dayjs, b: dayjs.Dayjs): number => {
     const aUtc = toStartOfDayUtc(a)
     const bUtc = toStartOfDayUtc(b)

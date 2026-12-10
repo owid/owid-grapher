@@ -61,18 +61,70 @@ it("can drop random cells", () => {
     ).toBe(3)
 })
 
-it("can group data by entity and time", () => {
-    const table = SynthesizeGDPTable({
-        timeRange: [2000, 2010],
-        entityCount: 5,
+describe("valuesByEntityNameAtOriginalTimes and originalTimesAndValuesByEntityName", () => {
+    it("finds closest values at target times in a single pass and extracts sparkline series", () => {
+        const table = new OwidTable({
+            entityName: ["A", "A", "A", "B", "B"],
+            year: [2010, 2012, 2015, 2010, 2020],
+            val: [10, 12, 15, 100, 200],
+        })
+        const col = table.get("val")
+
+        // tolerance = 0: exact matches only
+        const exact = col.valuesByEntityNameAtOriginalTimes([2010, 2011], 0)
+        expect(exact.get("A")).toEqual([
+            { time: 2010, value: 10 },
+            { time: undefined, value: undefined },
+        ])
+        expect(exact.get("B")).toEqual([
+            { time: 2010, value: 100 },
+            { time: undefined, value: undefined },
+        ])
+
+        // tolerance = 2: tie at 2011 prefers later time 2012; 2018 is outside tolerance for A
+        const withTol = col.valuesByEntityNameAtOriginalTimes(
+            [2011, 2013, 2018],
+            2
+        )
+        expect(withTol.get("A")).toEqual([
+            { time: 2012, value: 12 },
+            { time: 2012, value: 12 },
+            { time: undefined, value: undefined },
+        ])
+        expect(withTol.get("B")).toEqual([
+            { time: 2010, value: 100 },
+            { time: undefined, value: undefined },
+            { time: 2020, value: 200 },
+        ])
+
+        // Entities with no rows inside the target window are omitted
+        const singleOutOfWindow = col.valuesByEntityNameAtOriginalTimes(
+            [2018],
+            2
+        )
+        expect(singleOutOfWindow.get("A")).toBeUndefined()
+        expect(singleOutOfWindow.get("B")).toEqual([{ time: 2020, value: 200 }])
+
+        // ±Infinity target times return earliest and latest original times
+        const unbounded = col.valuesByEntityNameAtOriginalTimes(
+            [-Infinity, Infinity],
+            0
+        )
+        expect(unbounded.get("A")).toEqual([
+            { time: 2010, value: 10 },
+            { time: 2015, value: 15 },
+        ])
+
+        // originalTimesAndValuesByEntityName returns parallel arrays per entity
+        expect(col.originalTimesAndValuesByEntityName.get("A")).toEqual({
+            originalTimes: [2010, 2012, 2015],
+            values: [10, 12, 15],
+        })
+        expect(col.originalTimesAndValuesByEntityName.get("B")).toEqual({
+            originalTimes: [2010, 2020],
+            values: [100, 200],
+        })
     })
-
-    const timeValues = Array.from(
-        table.get("Population").valueByEntityNameAndOriginalTime.values()
-    ).flatMap((value) => Array.from(value.values()))
-
-    expect(timeValues.length).toEqual(50)
-    expect(timeValues.filter((value) => isNaN(value as number))).toEqual([])
 })
 
 describe("timeColumn", () => {
