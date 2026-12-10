@@ -564,7 +564,7 @@ function createColumns(
         {
             title: (
                 <HeaderWithHelp
-                    title="Last updated"
+                    title="Updated"
                     help="When the data or metadata last changed, and by whom"
                 />
             ),
