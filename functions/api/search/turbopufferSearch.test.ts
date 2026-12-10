@@ -93,7 +93,7 @@ function respond(
 const search = async (
     params: string,
     searchEnv: Env = env,
-    continent?: string
+    location?: { country?: string; continent?: string }
 ): Promise<Response> =>
     onRequestGet({
         request: Object.assign(
@@ -101,7 +101,7 @@ const search = async (
             new Request(
                 `http://localhost/api/search?${params}&engine=turbopuffer`
             ),
-            { cf: { continent } }
+            { cf: location }
         ),
         env: searchEnv,
     } as any)
@@ -442,34 +442,41 @@ describe("/api/search on turbopuffer", () => {
 
     describe("regions", () => {
         const hostsAsked = async (
-            continent: string,
+            location: { country: string; continent: string },
             searchEnv: Env
         ): Promise<string[]> => {
             fetchMock.mockClear()
-            await search("q=life", searchEnv, continent)
+            await search("q=life", searchEnv, location)
             return fetchMock.mock.calls.map(
                 ([url]) => new URL(url as string).host
             )
         }
 
-        it("queries Frankfurt from every continent while it's the only region", async () => {
-            expect(await hostsAsked("NA", env)).toEqual([
+        const US = { country: "US", continent: "NA" }
+        const DE = { country: "DE", continent: "EU" }
+        const JP = { country: "JP", continent: "AS" }
+
+        it("queries Frankfurt from everywhere while it's the only region", async () => {
+            expect(await hostsAsked(US, env)).toEqual([
                 "aws-eu-central-1.turbopuffer.com",
             ])
-            expect(await hostsAsked("EU", env)).toEqual([
+            expect(await hostsAsked(DE, env)).toEqual([
                 "aws-eu-central-1.turbopuffer.com",
             ])
         })
 
-        it("queries the Americas from N. Virginia once it's configured", async () => {
+        it("queries the Americas and East Asia from Oregon once it's configured", async () => {
             const both = {
                 ...env,
-                TURBOPUFFER_REGIONS: "aws-eu-central-1,aws-us-east-1",
+                TURBOPUFFER_REGIONS: "aws-eu-central-1,aws-us-west-2",
             }
-            expect(await hostsAsked("NA", both)).toEqual([
-                "aws-us-east-1.turbopuffer.com",
+            expect(await hostsAsked(US, both)).toEqual([
+                "aws-us-west-2.turbopuffer.com",
             ])
-            expect(await hostsAsked("EU", both)).toEqual([
+            expect(await hostsAsked(JP, both)).toEqual([
+                "aws-us-west-2.turbopuffer.com",
+            ])
+            expect(await hostsAsked(DE, both)).toEqual([
                 "aws-eu-central-1.turbopuffer.com",
             ])
         })
