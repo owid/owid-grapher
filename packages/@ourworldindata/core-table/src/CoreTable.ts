@@ -1336,6 +1336,7 @@ class FilterMask {
                 mask.fill(1)
                 numKept = numRows
                 for (const column of presentColumns) {
+                    if (numKept === 0) break
                     for (let i = 0; i < numRows; i++) {
                         if (mask[i] && !isValid(column[i])) {
                             mask[i] = 0
@@ -1352,6 +1353,7 @@ class FilterMask {
                     break
                 }
                 for (const column of presentColumns) {
+                    if (numKept === numRows) break
                     for (let i = 0; i < numRows; i++) {
                         if (!mask[i] && isValid(column[i])) {
                             mask[i] = 1
