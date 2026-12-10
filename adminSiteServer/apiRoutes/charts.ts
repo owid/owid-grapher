@@ -655,10 +655,11 @@ export async function setChartPublished(
             `DELETE FROM chart_slug_redirects WHERE chart_id = ?`,
             [chart.id]
         )
-        await deleteGrapherConfigFromR2(
-            R2GrapherConfigDirectory.publishedGrapherBySlug,
-            `${slug}.json`
-        )
+        if (slug)
+            await deleteGrapherConfigFromR2(
+                R2GrapherConfigDirectory.publishedGrapherBySlug,
+                `${slug}.json`
+            )
         enqueueDeployChange(user, `Unpublishing chart ${slug}`)
         return
     }
