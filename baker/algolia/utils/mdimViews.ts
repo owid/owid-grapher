@@ -183,8 +183,13 @@ async function getRecords(
                 keyChartForTags: [],
                 tags,
                 availableEntities,
-                publishedAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
+                // Not the build time, or every build changes every record
+                publishedAt: (multiDim.createdAt ?? new Date(0)).toISOString(),
+                updatedAt: (
+                    multiDim.updatedAt ??
+                    multiDim.createdAt ??
+                    new Date(0)
+                ).toISOString(),
                 numDimensions: chartConfig.dimensions?.length ?? 0,
                 titleLength: title.length,
                 numRelatedArticles: viewNumRelatedArticles,

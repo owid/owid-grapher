@@ -10,7 +10,7 @@ Charts and pages indexes in [turbopuffer](https://turbopuffer.com), built from t
 
 ```bash
 # needs TURBOPUFFER_API_KEY in .env; STAGING=<branch> reads that staging server's database
-STAGING=master yarn indexToTurbopuffer --index pages --dry-run   # rows + stats to tmp/, no upload
+STAGING=master yarn indexToTurbopuffer --index pages --dry-run   # rows + stats to tmp/ and each region's plan, no writes
 yarn indexToTurbopuffer --index pages --from-file tmp/owid-pages-v1.json --namespace owid-pages-test --batches 1 --regions aws-eu-central-1
 TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the production namespace, every region in TURBOPUFFER_REGIONS
 ```
@@ -21,7 +21,22 @@ Every reader shares one set of namespaces, so writing the index's own namespace 
 
 `TURBOPUFFER_NAMESPACE_PREFIX` works like `ALGOLIA_INDEX_PREFIX`: with it set, the indexer, `queryTurbopuffer` and `/api/search` all use `<prefix>-owid-charts-v1` and `<prefix>-owid-pages-v1` (`prefixedIndex` in `turbopuffer.ts`) instead of production's names, and writing them needs no `TURBOPUFFER_INDEXING`. A staging server gets it from the `staging-turbopuffer` PR label: the ops scripts set the prefix to the server's name, give it a key to the `Staging` turbopuffer organisation, index both namespaces on every push and delete them when the server goes (`yarn indexToTurbopuffer --index <name> --delete`). Without the label, a staging server searches production's namespaces with a read-only key and can't index.
 
-A full run upserts every row (turbopuffer re-embeds it) and then deletes the rows an earlier run wrote, like Algolia's `replaceAllObjects`, in each region in turn. A full run of both indexes costs about $0.40 per region.
+### Incremental runs
+
+A run writes only what changed since the last one (`incremental.ts`), instead of re-embedding every row. Every row carries `content_hash`, a hash of all its attributes but the volatile ones (`popularity`, and `fmRank` for charts) and of the schema. For each region, the run reads every row's id, hash and volatile attributes back from the namespace, then:
+
+- upserts the rows that are new or whose hash changed: turbopuffer embeds these, which is most of a write's cost;
+- patches the volatile attributes of the other rows where they moved: a patch isn't re-embedded and is billed by its bytes;
+- deletes the ids it no longer builds.
+
+The comparison happens in the indexer because turbopuffer's conditional upserts still bill the embedding of every row they're sent.
+
+- **First run, schema change**: a namespace written before hashes existed, or after a change to the schema (which is part of the hash), gets every row upserted once. `--full` upserts every row anyway, for a change the hash can't see, such as turbopuffer's embedding model.
+- **Failures**: upserts go first and deletes last, and every run plans from what the namespace holds, so a run that fails partway is finished by the next one. Each region is planned on its own, so a region that missed a run catches up.
+- **Mass deletes**: a run that would delete over 10% of a namespace (and over 500 rows) stops before writing to any region, since that's more likely a build that came back short than content going away. Check the build, then rerun with `--allow-mass-delete`.
+- **Unstable attributes**: an attribute whose value differs between two builds of the same content (an array in another order, say) would re-embed its rows on every run. `--dry-run` with `TURBOPUFFER_API_KEY` set prints each region's plan and which attributes changed on a sample of the rows it would upsert.
+
+A full write of both indexes costs about $0.40 per region.
 
 A schema change gets a new namespace (bump the `-v1` suffix in `turbopuffer.ts`) instead of a change in place: load the new one, switch the readers, then delete the old one.
 
@@ -51,7 +66,8 @@ One row per record, featured-metric (FM) copies included: typed searches exclude
 | `search_text`                                        | `baai/bge-m3` embedding, fuzzy               | title (variant), container title, the first 300 characters of the subtitle, and tags                                                       |
 | `popularity`                                         |                                              | log-scaled `views_7d`, 0–1; an FM copy carries its chart's, without the boost                                                              |
 | `isFM`, `isIncomeGroupSpecificFM`, `fmRank`          | `isFM`, `isIncomeGroupSpecificFM` filterable | whether the row is an FM copy, whether that copy is for one income group, and the copy's `ranking` in its topic (1 first; 0 on other rows) |
-| `indexed_at`                                         |                                              | the start time of the run that wrote the row, for deleting stale rows                                                                      |
+| `indexed_at`                                         |                                              | the start time of the run that last upserted or patched the row                                                                            |
+| `content_hash`                                       |                                              | a hash of the row but its volatile attributes, so an unchanged row isn't upserted again                                                    |
 
 `search_text` gathers everything that says what a chart is about: a bare title like "Population" embeds close to every query.
 
