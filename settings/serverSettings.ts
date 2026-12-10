@@ -68,6 +68,9 @@ export const ADMIN_SERVER_PORT: number = clientSettings.ADMIN_SERVER_PORT
 export const ADMIN_SERVER_HOST: string = clientSettings.ADMIN_SERVER_HOST
 export const DATA_API_FOR_ADMIN_UI: string | undefined =
     serverSettings.DATA_API_FOR_ADMIN_UI
+/** OWID agents server (e.g. https://agents.owid.io). Unset: no agent drawer in the admin. */
+export const AGENTS_SERVER_URL: string | undefined =
+    serverSettings.AGENTS_SERVER_URL || undefined
 export const BAKED_BASE_URL: string = clientSettings.BAKED_BASE_URL
 
 export const ARCHIVE_BASE_URL: string | null = clientSettings.ARCHIVE_BASE_URL
