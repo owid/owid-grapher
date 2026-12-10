@@ -1,4 +1,5 @@
 import { csvParse } from "d3-dsv"
+import { PRODUCTION_CATALOG_URL } from "@ourworldindata/types"
 import { DATASET_PAGES_URL } from "../../settings/serverSettings.js"
 
 // The "page files" the ETL publishes for a dataset, in one folder per dataset:
@@ -121,12 +122,10 @@ export interface DatasetPageFiles {
     jsonLd?: Record<string, unknown>
 }
 
-const PRODUCTION_DATASET_PAGES_URL = "https://catalog.ourworldindata.org"
-
 // A staging server only has the pages of the datasets its branch changed, so
 // it falls back to production's. Production reads its own address once.
 const DATASET_PAGES_BASE_URLS = [
-    ...new Set([DATASET_PAGES_URL, PRODUCTION_DATASET_PAGES_URL]),
+    ...new Set([DATASET_PAGES_URL, PRODUCTION_CATALOG_URL]),
 ]
 
 async function fetchText(url: string): Promise<string> {
