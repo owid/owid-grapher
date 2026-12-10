@@ -768,7 +768,7 @@ describe("/api/search on turbopuffer", () => {
                         "uk",
                         { last_as_prefix: true },
                     ],
-                    ["title", "ContainsAllTokens", "united kingdom"],
+                    ["title", "ContainsTokenSequence", "united kingdom"],
                 ],
             ])
         })

@@ -392,7 +392,7 @@ const allWordsFilter = (index: TurbopufferIndex, query: string): Filter => {
                         : [field, "ContainsAnyToken", word],
                     ...synonyms.map((synonym): Filter => [
                         field,
-                        "ContainsAllTokens",
+                        "ContainsTokenSequence",
                         synonym,
                     ]),
                 ],
