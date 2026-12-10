@@ -361,13 +361,15 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
     ): Promise<GrapherInterface | void> {
         const { grapherState } = editor
         const isNew = grapherState.id === undefined
+        const savedSlug = this.savedPatchConfig.slug
 
+        const editedSlug =
+            patch.slug ||
+            (this.published ? grapherState.displaySlug : undefined)
         const body: GrapherInterface = {
             ...patch,
             title: patch.title || grapherState.effectiveTitle,
-            ...(this.published && !patch.slug
-                ? { slug: grapherState.displaySlug }
-                : {}),
+            slug: isNew ? patch.slug : savedSlug,
         }
 
         const query = this.saveQuery()
@@ -393,7 +395,21 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                 this.savedPatchConfig = json.savedPatch
             }
         })
-        return json.savedPatch
+        if (isNew || !editedSlug || editedSlug === savedSlug)
+            return json.savedPatch
+
+        const renameJson = await this.admin.requestJSON(
+            `/api/charts/${grapherState.id}`,
+            { slug: editedSlug },
+            "PATCH"
+        )
+        if (!renameJson.success)
+            throw new Error(renameJson.errorMsg ?? "Renaming failed")
+        runInAction(() => {
+            grapherState.version += 1
+            this.savedPatchConfig = { ...json.savedPatch, slug: editedSlug }
+        })
+        return this.savedPatchConfig
     }
 
     private async setPublished(
@@ -401,10 +417,16 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         published: boolean
     ): Promise<void> {
         const { grapherState } = editor
+        const slugToSave =
+            published && !this.savedPatchConfig.slug
+                ? grapherState.displaySlug
+                : undefined
         try {
             await this.admin.requestJSON(
                 `/api/charts/${grapherState.id}`,
-                { published },
+                slugToSave === undefined
+                    ? { published }
+                    : { slug: slugToSave, published },
                 "PATCH"
             )
         } catch {
@@ -412,6 +434,14 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         }
         runInAction(() => {
             this.published = published
+            if (slugToSave !== undefined) {
+                this.savedPatchConfig = {
+                    ...this.savedPatchConfig,
+                    slug: slugToSave,
+                }
+                grapherState.slug = slugToSave
+                editor.markAsSaved()
+            }
         })
     }
 
@@ -464,10 +494,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                         grapherState.displaySlug
                     )
                     if (!window.confirm(message)) return
-                    if (!grapherState.slug)
-                        runInAction(
-                            () => (grapherState.slug = grapherState.displaySlug)
-                        )
                     if (editor.isModified) {
                         const saved = await editor.saveGrapher()
                         if (!saved) return
