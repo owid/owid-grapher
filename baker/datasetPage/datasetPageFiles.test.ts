@@ -21,7 +21,7 @@ describe(parseDatasetPageKeys, () => {
 
     it("lists the datasets that have a page under the base address", () => {
         expect(
-            parseDatasetPageKeys(sitemap, "https://catalog.ourworldindata.org/")
+            parseDatasetPageKeys(sitemap, "https://catalog.ourworldindata.org")
         ).toEqual(["emissions/owid_co2", "energy/owid_energy"])
     })
 
