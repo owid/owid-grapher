@@ -925,7 +925,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
             const withAllRows = this.complete([
                 this.entityNameSlug,
                 timeColumnOfTable.slug,
-            ]).sortBy([this.entityNameSlug, timeColumnOfTable.slug])
+            ])
 
             const interpolateInBothDirections =
                 !toleranceStrategy ||
@@ -1009,7 +1009,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         const withAllRows = this.complete([
             this.entityNameSlug,
             timeColumn.slug,
-        ]).sortBy([this.entityNameSlug, timeColumn.slug])
+        ])
 
         const interpolationResult = this.interpolate(
             withAllRows,
@@ -1073,7 +1073,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         const withAllRows = this.complete([
             this.entityNameSlug,
             this.timeColumn.slug,
-        ]).sortBy([this.entityNameSlug, this.timeColumn.slug])
+        ])
 
         // Existing columns
         const valuesA = withAllRows.get(columnA.slug).valuesIncludingErrorValues

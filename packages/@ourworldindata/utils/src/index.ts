@@ -53,7 +53,6 @@ export {
     type DataValue,
     valuesByEntityAtTimes,
     diffDatesInDays,
-    getYearFromISOStringAndDayOffset,
     parseIntOrUndefined,
     anyToString,
     scrollIntoViewIfNeeded,
@@ -89,6 +88,7 @@ export {
     extractGdocPageData,
     deserializeOwidGdocPageData,
     formatDate,
+    hasClipboardWriteApi,
     canWriteToClipboard,
     isNegativeInfinity,
     isPositiveInfinity,
@@ -137,6 +137,7 @@ export {
     getUserNavigatorLanguages,
     getUserNavigatorLanguagesNonEnglish,
     convertDaysSinceEpochToDate,
+    getYearFromDaysSinceEpoch,
     convertDateToDaysSinceEpoch,
     plainUtcTimestamp,
     epochDate,
@@ -178,6 +179,7 @@ export {
     prepareSourcesForDisplay,
     formatSourceDate,
     getDateRange,
+    getDateRangeLabel,
     parseTimespan,
     getIndicatorCitations,
 } from "./metadataHelpers.js"
@@ -404,11 +406,7 @@ export {
     parseArchivalDate,
 } from "./archival/archivalDate.js"
 
-export {
-    experiments,
-    isUrlInActiveExperiment,
-    isDataPageMetadataRedesignActive,
-} from "./experiments/config.js"
+export { experiments, isUrlInActiveExperiment } from "./experiments/config.js"
 export {
     Experiment,
     validateUniqueExperimentIds,
@@ -422,8 +420,6 @@ export {
 export {
     EXPERIMENT_ARM_SEPARATOR,
     EXPERIMENT_PREFIX,
-    DATA_PAGE_METADATA_EXPERIMENT_ID,
-    DATA_PAGE_METADATA_EXPERIMENT_TREATMENT_ARM,
     LATEST_STICKY_FILTERS_EXPERIMENT_ID,
     LATEST_STICKY_FILTERS_ARMS,
     LATEST_DATA_INSIGHTS_EXPERIMENT_ID,
@@ -487,6 +483,18 @@ export {
     pageFilters,
     queryTurbopuffer,
     countTurbopuffer,
+} from "./search/turbopuffer.js"
+export {
+    TURBOPUFFER_REGIONS,
+    type TurbopufferRegion,
+    DEFAULT_TURBOPUFFER_REGION,
+    isTurbopufferRegion,
+    type TurbopufferIndex,
+    TURBOPUFFER_CHARTS_INDEX,
+    TURBOPUFFER_PAGES_INDEX,
+    TURBOPUFFER_INDEXES,
+    type TurbopufferIndexName,
+    prefixedIndex,
 } from "./search/turbopuffer.js"
 export {
     type AlgoliaHostOption,

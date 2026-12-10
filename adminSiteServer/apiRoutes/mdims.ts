@@ -378,9 +378,16 @@ export async function handleGetMultiDims(
         const results = await db.knexRaw<
             Pick<
                 DbPlainMultiDimDataPage,
-                "id" | "catalogPath" | "slug" | "updatedAt" | "published"
+                | "id"
+                | "catalogPath"
+                | "slug"
+                | "updatedAt"
+                | "published"
+                | "publishedAt"
             > & {
                 title: string
+                lastEditedBy: string | null
+                publishedBy: string | null
                 isDataExplorer: number | null
                 dimensionNames: string
                 tags: string
@@ -405,7 +412,10 @@ export async function handleGetMultiDims(
                 COALESCE(mdp.config->'$.topicTags', JSON_ARRAY()) as tags,
                 mdp.config->>'$.views[0].fullConfigId' as defaultViewConfigId,
                 mdp.updatedAt,
+                lastEditedByUser.fullName as lastEditedBy,
                 mdp.published,
+                mdp.publishedAt,
+                publishedByUser.fullName as publishedBy,
                 mdp.config->>'$.presentation.pageType' = 'data-explorer' as isDataExplorer,
                 COALESCE(JSON_LENGTH(mdp.config, '$.views'), 0) as mdimViews,
                 ROUND(COALESCE(agv.views_365d, 0) / 365, 1) as viewsPerDay,
@@ -438,6 +448,10 @@ export async function handleGetMultiDims(
                     WHERE sv.grapherSlug = mdp.slug
                 ) as referencesCount
             FROM ${MultiDimDataPagesTableName} mdp
+            LEFT JOIN users lastEditedByUser
+                ON lastEditedByUser.id = mdp.lastEditedByUserId
+            LEFT JOIN users publishedByUser
+                ON publishedByUser.id = mdp.publishedByUserId
             LEFT JOIN analytics_grapher_views agv ON (
                 agv.grapher_slug = mdp.slug
                 AND agv.day = (SELECT MAX(day) FROM analytics_grapher_views)
@@ -493,7 +507,12 @@ export async function handlePutMultiDim(
     const { config: rawConfig } = req.body as {
         config: MultiDimDataPageConfigRaw
     }
-    const id = await upsertMultiDim(trx, catalogPath, rawConfig)
+    const id = await upsertMultiDim(
+        trx,
+        catalogPath,
+        rawConfig,
+        res.locals.user.id
+    )
 
     const { slug: publishedSlug } =
         (await trx<DbPlainMultiDimDataPage>(MultiDimDataPagesTableName)
@@ -528,7 +547,12 @@ export async function handlePatchMultiDim(
         await validateNewGrapherSlug(trx, slug)
         const newSlugSource = `/grapher/${slug}`
         await validatePathIsNotRedirectSource(trx, newSlugSource)
-        multiDim = await setMultiDimSlug(trx, multiDim, slug)
+        multiDim = await setMultiDimSlug(
+            trx,
+            multiDim,
+            slug,
+            res.locals.user.id
+        )
         if (multiDim.published) {
             action = "publish"
         }
@@ -557,7 +581,12 @@ export async function handlePatchMultiDim(
                 )
             }
         }
-        multiDim = await setMultiDimPublished(trx, multiDim, published)
+        multiDim = await setMultiDimPublished(
+            trx,
+            multiDim,
+            published,
+            res.locals.user.id
+        )
         action = published ? "publish" : "unpublish"
     }
     if (action) {

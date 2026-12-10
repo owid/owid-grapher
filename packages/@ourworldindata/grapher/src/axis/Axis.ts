@@ -575,16 +575,32 @@ abstract class AbstractAxis {
         return options
     }
 
-    place(value: number): number {
-        if (!this.range) {
-            console.error(
-                "Can't place value on scale without a defined output range"
-            )
-            return value
-        } else if (this.isLogScale && value <= 0) {
+    /**
+     * Returns a performant function that places values on this axis.
+     * It reads the MobX observables once upfront, and then constructs a
+     * simple (non-reactive) function that places points on the axis.
+     * This is >10x faster than the alternative of reading the observable
+     * state every single time.
+     * Use it whenever you need to place 10+ points in a loop.
+     */
+    @computed get placer(): (value: number) => number {
+        const { range, isLogScale } = this
+        if (!range) {
+            return (value: number): number => {
+                console.error(
+                    "Can't place value on scale without a defined output range"
+                )
+                return value
+            }
+        }
+
+        const rejectNonPositive = (value: number): number => {
             console.error(`Can't have ${value} which is <= 0 on a log scale`)
             return value
-        } else if (this.domain[0] === this.domain[1]) {
+        }
+
+        const { domain } = this
+        if (domain[0] === domain[1]) {
             // When the domain is a single value, the D3 scale will by default place
             // the value at the middle of the range.
             // We instead want to customize what happens - sometimes we want to place the point
@@ -592,22 +608,41 @@ abstract class AbstractAxis {
             // see https://github.com/owid/owid-grapher/pull/1367#issuecomment-1090845181.
             //
             // -@marcelgerber, 2022-04-12
-            switch (this.config.singleValueAxisPointAlign) {
-                case AxisAlign.start:
-                    return this.range[0]
-                case AxisAlign.end:
-                    return this.range[1]
-                case AxisAlign.middle:
-                case undefined:
-                    return (this.range[0] + this.range[1]) / 2
+            const placedValue = this.placeOnSingleValueDomain(range)
+            if (placedValue !== undefined)
+                return (value: number): number =>
+                    isLogScale && value <= 0
+                        ? rejectNonPositive(value)
+                        : placedValue
+        }
+
+        const scale = this.d3_scale
+        return (value: number): number => {
+            if (isLogScale && value <= 0) return rejectNonPositive(value)
+            const placedValue = scale(value)
+            if (placedValue === undefined) {
+                console.error(`Placed value is undefined for ${value}`)
+                return value
             }
+            return placedValue
         }
-        const placedValue = this.d3_scale(value)
-        if (placedValue === undefined) {
-            console.error(`Placed value is undefined for ${value}`)
-            return value
+    }
+
+    private placeOnSingleValueDomain(range: ValueRange): number | undefined {
+        switch (this.config.singleValueAxisPointAlign) {
+            case AxisAlign.start:
+                return range[0]
+            case AxisAlign.end:
+                return range[1]
+            case AxisAlign.middle:
+            case undefined:
+                return (range[0] + range[1]) / 2
         }
-        return placedValue
+        return undefined
+    }
+
+    place(value: number): number {
+        return this.placer(value)
     }
 
     /** This function returns the inverse of place - i.e. given a screen space

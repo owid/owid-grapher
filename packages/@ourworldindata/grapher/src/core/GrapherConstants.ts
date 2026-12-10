@@ -180,6 +180,11 @@ export enum GrapherModal {
     Embed = "embed",
 }
 
+export enum ActionMenu {
+    Share = "share",
+    Screenshot = "screenshot",
+}
+
 export const CHART_TYPES_THAT_SHOW_ALL_ENTITIES: GrapherChartType[] = [
     GRAPHER_CHART_TYPES.ScatterPlot,
     GRAPHER_CHART_TYPES.Marimekko,

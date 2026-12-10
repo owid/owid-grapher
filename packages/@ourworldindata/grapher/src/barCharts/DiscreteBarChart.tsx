@@ -225,13 +225,13 @@ export class DiscreteBarChart
     /** Where a row's entity label ends on the given axis */
     private getEntityLabelRightEdge(
         series: DiscreteBarSeries,
-        axis: HorizontalAxis
+        place: (value: number) => number
     ): number {
-        if (series.value >= 0) return axis.place(this.x0) - BAR_LABEL_GAP
+        if (series.value >= 0) return place(this.x0) - BAR_LABEL_GAP
         if (!this.shouldShowValueLabels)
-            return axis.place(series.value) - BAR_LABEL_GAP
+            return place(series.value) - BAR_LABEL_GAP
         return (
-            axis.place(series.value) -
+            place(series.value) -
             this.formatValue(series).width -
             ENTITY_VALUE_LABEL_GAP
         )
@@ -247,8 +247,9 @@ export class DiscreteBarChart
                 leftLabelsWidth,
                 this.bounds.width - this.rightValueLabelsWidth,
             ])
+            const place = axis.placer
             return this.series.map((series) =>
-                this.getEntityLabelRightEdge(series, axis)
+                this.getEntityLabelRightEdge(series, place)
             )
         })
         return atZero.map((intercept, index) => ({
@@ -306,21 +307,17 @@ export class DiscreteBarChart
     @computed get placedSeries(): PlacedDiscreteBarSeries[] {
         const yOffset =
             this.innerBounds.top + this.barHeight / 2 + this.barSpacing / 2
+        const place = this.yAxis.placer
         return this.sizedSeries.map((series, index) => {
             const barY = yOffset + index * (this.barHeight + this.barSpacing)
             const isNegative = series.value < 0
-            const barX = isNegative
-                ? this.yAxis.place(series.value)
-                : this.yAxis.place(this.x0)
+            const barX = isNegative ? place(series.value) : place(this.x0)
             const barWidth = isNegative
-                ? this.yAxis.place(this.x0) - barX
-                : this.yAxis.place(series.value) - barX
-            const entityLabelX = this.getEntityLabelRightEdge(
-                series,
-                this.yAxis
-            )
+                ? place(this.x0) - barX
+                : place(series.value) - barX
+            const entityLabelX = this.getEntityLabelRightEdge(series, place)
             const valueLabelX =
-                this.yAxis.place(series.value) +
+                place(series.value) +
                 (isNegative ? -BAR_LABEL_GAP : BAR_LABEL_GAP)
 
             const { labelY: entityLabelY, annotationY } =
