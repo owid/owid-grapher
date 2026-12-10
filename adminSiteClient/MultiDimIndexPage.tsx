@@ -139,8 +139,7 @@ function liveUrl(mdim: MultiDim): string | undefined {
 
 /**
  * The thumbnail opens the live page, or for an unpublished multi-dim, its
- * preview. Below, what kind of multi-dim it is, where the chart list shows
- * chart types.
+ * preview
  */
 function PreviewCell({ mdim }: { mdim: MultiDim }) {
     const [failedPath, setFailedPath] = useState<string>()
@@ -153,47 +152,31 @@ function PreviewCell({ mdim }: { mdim: MultiDim }) {
             `/admin/grapher/${encodeURIComponent(mdim.catalogPath)}`
         )
     return (
-        <>
-            <a
-                href={href}
-                target="_blank"
-                rel="noopener"
-                className="chart-list__preview-link"
-                data-label={live ? "Live page ↗" : "Preview ↗"}
-            >
-                {thumbnailPath && thumbnailPath !== failedPath ? (
-                    <img
-                        src={urljoin(
-                            GRAPHER_DYNAMIC_THUMBNAIL_URL,
-                            thumbnailPath
-                        )}
-                        height={600}
-                        width={850}
-                        loading="lazy"
-                        className={cx(
-                            "chart-list__preview chart-list__preview--stacked",
-                            { "chart-list__preview--draft": !mdim.published }
-                        )}
-                        onError={() => setFailedPath(thumbnailPath)}
-                    />
-                ) : (
-                    <span className="chart-list__preview chart-list__preview--stacked chart-list__preview--empty">
-                        Preview
-                    </span>
-                )}
-            </a>
-            <div className="chart-list__meta chart-list__kind">
-                <div>
-                    <Tooltip title={mdim.dimensionNames.join(", ")}>
-                        <span className="chart-list__dimensions">
-                            {mdim.dimensionNames.length}-dim
-                        </span>
-                    </Tooltip>{" "}
-                    {mdim.isDataExplorer ? "explorer" : "data page"}
-                </div>
-                <div>{plural(mdim.mdimViews, "view")}</div>
-            </div>
-        </>
+        <a
+            href={href}
+            target="_blank"
+            rel="noopener"
+            className="chart-list__preview-link"
+            data-label={live ? "Live page ↗" : "Preview ↗"}
+        >
+            {thumbnailPath && thumbnailPath !== failedPath ? (
+                <img
+                    src={urljoin(GRAPHER_DYNAMIC_THUMBNAIL_URL, thumbnailPath)}
+                    height={600}
+                    width={850}
+                    loading="lazy"
+                    className={cx(
+                        "chart-list__preview chart-list__preview--stacked",
+                        { "chart-list__preview--draft": !mdim.published }
+                    )}
+                    onError={() => setFailedPath(thumbnailPath)}
+                />
+            ) : (
+                <span className="chart-list__preview chart-list__preview--stacked chart-list__preview--empty">
+                    Preview
+                </span>
+            )}
+        </a>
     )
 }
 
@@ -228,7 +211,20 @@ function MultiDimCell({
                     title
                 )}
             </div>
-            {actions}
+            {/* What kind of multi-dim it is, where the chart list shows chart types */}
+            <div className="chart-list__action-row">
+                {actions}
+                <div className="chart-list__meta chart-list__kind">
+                    <Tooltip title={mdim.dimensionNames.join(", ")}>
+                        <span className="chart-list__dimensions">
+                            {mdim.dimensionNames.length}-dim
+                        </span>
+                    </Tooltip>{" "}
+                    {mdim.isDataExplorer ? "explorer" : "data page"}
+                    <span className="chart-list__meta-separator">·</span>
+                    {plural(mdim.mdimViews, "view")}
+                </div>
+            </div>
             <div className="chart-list__slug-field">
                 <SlugField
                     id={mdim.id}

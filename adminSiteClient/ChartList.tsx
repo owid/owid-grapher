@@ -130,6 +130,21 @@ function tabLabel(tab: GrapherTabName): string {
         : "Unknown"
 }
 
+/** The chart's tabs as icons, named on hover */
+function ChartTypes({ chart }: { chart: ChartListItem }): React.ReactElement {
+    const tabs = chartTabs(chart)
+    const label = tabs.map(tabLabel).join(" + ")
+    return (
+        <Tooltip title={label}>
+            <span className="chart-list__types" aria-label={label}>
+                {tabs.map((tab) => (
+                    <GrapherTabIcon key={tab} tab={tab} />
+                ))}
+            </span>
+        </Tooltip>
+    )
+}
+
 function compareTimes(a: string | undefined, b: string | undefined): number {
     return new Date(a ?? 0).getTime() - new Date(b ?? 0).getTime()
 }
@@ -153,9 +168,10 @@ interface ChartSort {
 }
 
 /**
- * Title with the draft flag and a note icon, then Edit and Delete, and tags
- * with an ETL tag at the end of their row. The slug and the note aren't shown,
- * to save room, but are there on hovering the title and the icon.
+ * Title with the draft flag and a note icon, then Edit and Delete with the
+ * chart's types at the end of their row, and tags with an ETL tag at the end
+ * of theirs. The slug and the note aren't shown, to save room, but are there
+ * on hovering the title and the icon.
  * Drafts are greyed out, so the eye goes to the published charts first.
  */
 function ChartCell({
@@ -212,7 +228,10 @@ function ChartCell({
                     </Tooltip>
                 )}
             </div>
-            {actions}
+            <div className="chart-list__action-row">
+                {actions}
+                <ChartTypes chart={chart} />
+            </div>
             <div className="chart-list__tags-row">
                 <div className="chart-list__tags">{tags}</div>
                 {/* Admin is the default, so only ETL charts are flagged */}
@@ -231,44 +250,33 @@ function ChartCell({
  * A published chart's thumbnail comes by slug, as on the public site, and
  * opens the live chart. A draft has no public slug, but every saved config is
  * in R2 by its uuid, so its thumbnail comes from there; it has no live chart
- * to open. Below, the chart's types as icons.
+ * to open.
  */
 function PreviewCell({ chart }: { chart: ChartListItem }): React.ReactElement {
-    const tabs = chartTabs(chart)
-    const label = tabs.map(tabLabel).join(" + ")
-    return (
-        <>
-            {chart.isPublished ? (
-                <a
-                    href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
-                    className="chart-list__preview-link"
-                    data-label="Live chart ↗"
-                >
-                    <img
-                        src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${chart.slug}.png`}
-                        height={600}
-                        width={850}
-                        loading="lazy"
-                        className="chart-list__preview"
-                    />
-                </a>
-            ) : (
+    if (chart.isPublished)
+        return (
+            <a
+                href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
+                className="chart-list__preview-link"
+                data-label="Live chart ↗"
+            >
                 <img
-                    src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/by-uuid/${chart.configId}.png`}
+                    src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${chart.slug}.png`}
                     height={600}
                     width={850}
                     loading="lazy"
-                    className="chart-list__preview chart-list__preview--draft"
+                    className="chart-list__preview"
                 />
-            )}
-            <Tooltip title={label}>
-                <span className="chart-list__types" aria-label={label}>
-                    {tabs.map((tab) => (
-                        <GrapherTabIcon key={tab} tab={tab} />
-                    ))}
-                </span>
-            </Tooltip>
-        </>
+            </a>
+        )
+    return (
+        <img
+            src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/by-uuid/${chart.configId}.png`}
+            height={600}
+            width={850}
+            loading="lazy"
+            className="chart-list__preview chart-list__preview--draft"
+        />
     )
 }
 

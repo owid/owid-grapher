@@ -45,22 +45,6 @@
     }
 }
 
-// The chart's tabs as icons, under its thumbnail
-.chart-list__types {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-    color: #888;
-    cursor: help;
-}
-
-// A multi-dim's kind and number of views, where a chart has its tabs
-.chart-list__kind {
-    margin-top: 6px;
-    line-height: 1.35;
-}
-
 // Two sheets peeking out from behind the thumbnail, for a chart with many
 // views. Each sheet is a light grey shadow over a darker one 1px larger, its
 // edge. Grey rather than white, so the sheets stand out from the page.
@@ -178,6 +162,11 @@
     color: #777;
 }
 
+.chart-list__meta-separator {
+    color: #ccc;
+    padding: 0 5px;
+}
+
 .chart-list__slug-field .ant-typography {
     font-family: monospace;
     font-size: 0.85em;
@@ -257,10 +246,30 @@
     }
 }
 
-// Edit and Delete, under the title
-.chart-list__actions {
+// Edit and Delete under the title, then at the end of their row what kind of
+// chart it is, above the ETL tag
+.chart-list__action-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 12px;
     margin: 6px 0 2px;
+}
+
+.chart-list__actions {
+    display: flex;
+    gap: 4px;
+}
+
+// What kind of chart it is: a chart's tabs, or a multi-dim's kind and views
+.chart-list__types,
+.chart-list__kind {
+    margin: 0 0 0 auto;
+}
+
+// The chart's tabs as icons
+.chart-list__types {
+    display: inline-flex;
+    gap: 6px;
+    color: #888;
+    cursor: help;
 }
