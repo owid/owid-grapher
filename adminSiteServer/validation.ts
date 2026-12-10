@@ -98,6 +98,17 @@ export async function validateDraftGrapherSlug(
     return slug
 }
 
+/** Validates a chart's slug; drafts may have an empty slug */
+export async function validateChartSlug(
+    knex: db.KnexReadonlyTransaction,
+    slug: string | undefined,
+    chartId: number | undefined,
+    published: boolean
+): Promise<void> {
+    if (published) await validateNewGrapherSlug(knex, slug, chartId)
+    else if (slug) await validateDraftGrapherSlug(knex, slug, chartId)
+}
+
 /**
  * Validates an existing slug of a multidimensional data page,
  * e.g. before publishing.

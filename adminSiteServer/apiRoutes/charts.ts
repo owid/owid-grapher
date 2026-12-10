@@ -75,7 +75,7 @@ import { HandlerResponse } from "../FunctionalRouter.js"
 import { DataInsightMinimalInformation } from "../../adminShared/AdminTypes.js"
 import {
     validateNewGrapherSlug,
-    validateDraftGrapherSlug,
+    validateChartSlug,
     isValidCatalogPath,
 } from "../validation.js"
 
@@ -535,33 +535,19 @@ export const saveGrapher = async (
     const published = existingChart?.published ?? false
     newConfig = ingestGrapherConfig(newConfig)
 
-    // Validate slug if:
-    // 1. Publishing - slug is required
-    // 2. Draft with non-empty slug - prevent duplicates (empty slugs are allowed for drafts)
-    if (published) {
-        await validateNewGrapherSlug(knex, newConfig.slug, existingConfig?.id)
-        if (existingConfig && existingConfig.slug !== newConfig.slug) {
-            await db.knexRaw(
-                knex,
-                `DELETE FROM chart_slug_redirects WHERE chart_id = ? AND slug IN (?, ?)`,
-                [existingConfig.id, existingConfig.slug, newConfig.slug]
-            )
-            await db.knexRaw(
-                knex,
-                `INSERT INTO chart_slug_redirects (chart_id, slug) VALUES (?, ?)`,
-                [existingConfig.id, existingConfig.slug]
-            )
-            // When we rename grapher configs, make sure to delete the old one (the new one will be saved below)
-            await deleteGrapherConfigFromR2(
-                R2GrapherConfigDirectory.publishedGrapherBySlug,
-                `${existingConfig.slug}.json`
-            )
-        }
-    } else if (newConfig.slug && newConfig.slug.length > 0) {
-        // Only validate non-empty slugs for drafts (empty slugs are allowed for drafts)
-        // Use draft-specific validation that skips redirect checks
-        await validateDraftGrapherSlug(knex, newConfig.slug, existingConfig?.id)
-    }
+    if (existingConfig && existingConfig.slug !== newConfig.slug)
+        await setChartSlug(
+            knex,
+            { id: existingConfig.id!, slug: existingConfig.slug, published },
+            newConfig.slug
+        )
+    else
+        await validateChartSlug(
+            knex,
+            newConfig.slug,
+            existingConfig?.id,
+            published
+        )
 
     if (existingConfig)
         // Bump chart version, very important for cachebusting
@@ -629,6 +615,31 @@ export const saveGrapher = async (
         enqueueDeployChange(user, `Updating chart ${fullConfig.slug}`)
 
     return { chartId, savedPatch: patchConfig }
+}
+
+/** Validates a chart's new slug and redirects its old one when published */
+export async function setChartSlug(
+    knex: db.KnexReadWriteTransaction,
+    chart: { id: number; slug: string | undefined; published: boolean },
+    newSlug: string | undefined
+): Promise<void> {
+    await validateChartSlug(knex, newSlug, chart.id, chart.published)
+    if (!chart.published) return
+
+    await db.knexRaw(
+        knex,
+        `DELETE FROM chart_slug_redirects WHERE chart_id = ? AND slug IN (?, ?)`,
+        [chart.id, chart.slug, newSlug]
+    )
+    await db.knexRaw(
+        knex,
+        `INSERT INTO chart_slug_redirects (chart_id, slug) VALUES (?, ?)`,
+        [chart.id, chart.slug]
+    )
+    await deleteGrapherConfigFromR2(
+        R2GrapherConfigDirectory.publishedGrapherBySlug,
+        `${chart.slug}.json`
+    )
 }
 
 export async function setChartPublished(
