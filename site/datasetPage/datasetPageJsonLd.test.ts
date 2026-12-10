@@ -13,12 +13,12 @@ describe(makeDatasetPageJsonLd, () => {
         expect(
             makeDatasetPageJsonLd(
                 jsonLd,
-                "https://ourworldindata.org/datasets/energy/owid_energy"
+                "https://ourworldindata.org/datasets/energy/owid-energy"
             )
         ).toEqual({
             ...jsonLd,
-            "@id": "https://ourworldindata.org/datasets/energy/owid_energy#dataset",
-            url: "https://ourworldindata.org/datasets/energy/owid_energy",
+            "@id": "https://ourworldindata.org/datasets/energy/owid-energy#dataset",
+            url: "https://ourworldindata.org/datasets/energy/owid-energy",
         })
     })
 })

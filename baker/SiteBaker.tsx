@@ -116,7 +116,10 @@ import { getDods, getParsedDodsDictionary } from "../db/model/Dod.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 import { getLatestArchivedMultiDimPageVersionsIfEnabled } from "../db/model/ArchivedMultiDimVersion.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
-import { fetchDatasetPageKeys } from "./datasetPage/datasetPageFiles.js"
+import {
+    fetchDatasetPageKeys,
+    getDatasetPageSlug,
+} from "./datasetPage/datasetPageFiles.js"
 import { PostArchivalManifest } from "../serverUtils/archivalUtils.js"
 import {
     BakeState,
@@ -1144,7 +1147,7 @@ export class SiteBaker {
                     )
                     if (page)
                         await this.stageWrite(
-                            `${this.bakedSiteDir}/datasets/${key}.html`,
+                            `${this.bakedSiteDir}/datasets/${getDatasetPageSlug(key)}.html`,
                             page
                         )
                 } catch (e) {

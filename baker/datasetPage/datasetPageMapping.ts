@@ -31,6 +31,7 @@ import {
     DatasetPageFiles,
     DatasetPageFilesTable,
     DatasetPageManifestTable,
+    getDatasetPageSlug,
 } from "./datasetPageFiles.js"
 
 // Maps the page files the ETL publishes for a dataset to the input of the
@@ -378,7 +379,9 @@ export function makeDatasetPageData(
     const [owner] = manifest.owners ?? []
     const stepPath = manifest.catalog_path.split("/").slice(0, -1).join("/")
     return {
-        slug: `${manifest.namespace}/${manifest.short_name}`,
+        slug: getDatasetPageSlug(
+            `${manifest.namespace}/${manifest.short_name}`
+        ),
         title: manifest.title,
         description: manifest.description,
         managedBy: owner

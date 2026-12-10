@@ -117,7 +117,7 @@ export interface DatasetTable {
 }
 
 export interface DatasetPageData {
-    /** e.g. "energy/owid_energy" */
+    /** e.g. "energy/owid-energy" */
     slug: string
     title: string
     description: string

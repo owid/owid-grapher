@@ -374,7 +374,7 @@ describe("makeDatasetPageData, for a manifest without the new fields", () => {
     it("maps the dataset's fields", () => {
         const dataset = makeDatasetWithoutCharts(manifestWithoutNewFields)
         expect(dataset).toMatchObject({
-            slug: "energy/owid_energy",
+            slug: "energy/owid-energy",
             title: "Energy dataset",
             description: "Our complete energy data in one table.",
             managedBy: {

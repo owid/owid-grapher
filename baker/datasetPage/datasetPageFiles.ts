@@ -175,6 +175,19 @@ export async function fetchDatasetPageFiles(
 }
 
 /**
+ * The page's address under /datasets/, from its "<namespace>/<short_name>":
+ * the ETL's names use underscores, our URLs hyphens.
+ */
+export function getDatasetPageSlug(key: string): string {
+    return key.replaceAll("_", "-")
+}
+
+/** The reverse of getDatasetPageSlug, for a page rendered from its URL */
+export function getDatasetPageKey(slug: string): string {
+    return slug.replaceAll("-", "_")
+}
+
+/**
  * The datasets listed in a sitemap that the ETL publishes at `baseUrl`, as
  * "<namespace>/<short_name>". The sitemap has one address per dataset page,
  * e.g. "<baseUrl>/energy/owid_energy/".
