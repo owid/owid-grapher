@@ -728,6 +728,10 @@ export function DatasetsIndexPage() {
                 <Table
                     size="small"
                     tableLayout="fixed"
+                    // Narrower than this, the other columns' titles and dates
+                    // don't fit, so the table scrolls sideways instead, as the
+                    // charts list does
+                    scroll={{ x: 1000 }}
                     columns={createColumns(
                         highlight,
                         sort,
