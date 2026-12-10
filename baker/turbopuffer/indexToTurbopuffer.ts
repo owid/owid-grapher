@@ -124,8 +124,8 @@ Builds an index's records, the same ones the Algolia index gets, and writes
 them to its turbopuffer namespace in every region (${TURBOPUFFER_REGIONS.join(", ")}).
 
 Only what changed is written: new and changed rows are upserted (and
-re-embedded), rows whose popularity alone changed are patched, and rows that
-are gone are deleted. See incremental.ts.
+re-embedded), rows whose popularity or FM rank alone changed are patched, and
+rows that are gone are deleted. See readme.md, "Incremental runs".
 
 Options:
   --index <name>     charts (charts, explorer views, multi-dim views and
@@ -216,11 +216,14 @@ async function planRegion(
             `${plan.upserts.length} to upsert, ${plan.patches.length} to patch, ` +
             `${plan.deletes.length} to delete, ${plan.unchanged} unchanged`
     )
-    if (!allowMassDelete && isMassDelete(plan.deletes.length, existing.size))
-        throw new Error(
-            `${region}: refusing to delete ${plan.deletes.length} of ${existing.size} rows in ${namespace}, ` +
-                `which looks like a build that came back short. Check the build, then rerun with --allow-mass-delete if it's right.`
-        )
+    if (isMassDelete(plan.deletes.length, existing.size)) {
+        const message = `${region}: deleting ${plan.deletes.length} of ${existing.size} rows in ${namespace} looks like a build that came back short`
+        if (!allowMassDelete)
+            throw new Error(
+                `${message}. Check the build, then rerun with --allow-mass-delete if it's right.`
+            )
+        console.warn(`${message} (allowed by --allow-mass-delete or --dry-run)`)
+    }
     return { ...plan, existing }
 }
 
@@ -249,9 +252,7 @@ async function writePlan(
         )
     }
 
-    // Upserts first and deletes last: a run that fails partway leaves every
-    // row it built in place, and the next run picks up the rest, since it
-    // plans from what the namespace holds
+    // Deletes last, so a run that fails partway leaves the next to finish it
     const upserts = _.chunk(plan.upserts, BATCH_SIZE).slice(0, maxBatches)
     for (const [i, batch] of upserts.entries())
         await write(`upsert ${i + 1}/${upserts.length}`, {
@@ -390,8 +391,7 @@ const indexToTurbopuffer = async (): Promise<void> => {
     // With nothing built, every row in the namespace would be deleted
     if (hashed.length === 0) throw new Error("No rows to upload")
     const maxBatches = values.batches ? Number(values.batches) : undefined
-    // Plan every region before writing to any, so a refused mass delete
-    // stops the run before the regions drift apart
+    // Plan every region first, so a refused mass delete writes to none
     const plans: { region: TurbopufferRegion; plan: RegionPlan }[] = []
     for (const region of regions)
         plans.push({

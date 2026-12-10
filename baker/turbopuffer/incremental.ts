@@ -6,23 +6,8 @@ import {
     type Namespace,
 } from "@turbopuffer/turbopuffer"
 
-/**
- * Incremental indexing: a run writes only what changed since the last one.
- *
- * Every row carries `content_hash`, a hash of all its attributes except the
- * volatile ones (popularity and the like, which move on every run) and of the
- * namespace schema. A run reads the ids, hashes and volatile attributes already
- * in the namespace, then
- *
- * - upserts the rows that are new or whose hash changed (turbopuffer embeds
- *   these, which is most of a write's cost),
- * - patches the volatile attributes of the other rows where they changed (a
- *   patch isn't re-embedded and is billed by the bytes it sends),
- * - deletes the rows it no longer builds.
- *
- * turbopuffer's conditional writes (`upsert_condition`) still bill the
- * embedding of every row they're sent, so the comparison happens here.
- */
+// Incremental indexing: upsert new or changed rows, patch volatile attributes,
+// delete what's gone. See readme.md, "Incremental runs".
 
 const PAGE_SIZE = 10_000
 
@@ -40,11 +25,7 @@ const stableStringify = (value: unknown): string =>
             : v
     )
 
-/**
- * The row's hash over everything an upsert would change and a patch of the
- * volatile attributes wouldn't. The schema is part of it, so a changed
- * schema (a new full-text setting, say) rewrites every row.
- */
+/** Hash of the row minus its volatile attributes, plus the schema, so a schema change rewrites every row */
 export function contentHash(
     row: Record<string, unknown>,
     schema: Record<string, AttributeSchema>,
@@ -71,7 +52,7 @@ export function withContentHash<T extends Record<string, unknown>>(
 export interface WritePlan<T> {
     /** New rows and rows whose content changed */
     upserts: T[]
-    /** Rows whose content is unchanged but a volatile attribute isn't: id, those attributes and `indexed_at` */
+    /** Unchanged rows whose volatile attributes moved: id, those attributes and `indexed_at` */
     patches: ({ id: string } & Record<string, unknown>)[]
     /** Ids in the namespace that this run didn't build */
     deletes: string[]
@@ -119,10 +100,9 @@ export function planWrites<
 }
 
 /**
- * Every row's id, hash and volatile attributes, paged by id. An attribute the
- * namespace doesn't have yet (`content_hash` before the first incremental
- * run) reads as missing, so those rows are upserted. A missing namespace
- * reads as empty.
+ * Every row's id, hash and volatile attributes, paged by id. Attributes the
+ * namespace lacks read as missing (so its rows get upserted); a missing
+ * namespace reads as empty.
  */
 export async function readExistingRows(
     ns: Namespace,
@@ -155,12 +135,8 @@ export async function readExistingRows(
     }
 }
 
-/**
- * A run that would delete more than this share of a namespace (and more than
- * `MIN_DELETES_TO_CHECK` rows) stops before writing anything: more likely a
- * build that came back short (a failed query, a broken join) than that much
- * content going away overnight.
- */
+// Deleting more than this share (and count) of a namespace more likely means
+// a build that came back short than content that went away
 const MAX_DELETE_SHARE = 0.1
 const MIN_DELETES_TO_CHECK = 500
 
@@ -170,12 +146,7 @@ export function isMassDelete(deletes: number, existing: number): boolean {
     )
 }
 
-/**
- * Which attributes changed on the upserted rows that already exist, counted
- * over a sample of them: the way to tell a real content change from an
- * attribute whose value isn't stable between builds (an array in a different
- * order, say), which would re-embed its rows on every run.
- */
+/** Counts which attributes changed on a sample of upserted rows that already exist, to spot unstable attributes */
 export async function countChangedAttributes(
     ns: Namespace,
     upserts: Record<string, unknown>[],

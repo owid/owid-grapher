@@ -183,9 +183,7 @@ async function getRecords(
                 keyChartForTags: [],
                 tags,
                 availableEntities,
-                // The multi-dim's own dates, not the build time: a record
-                // that changes on every build gets re-embedded by the
-                // incremental turbopuffer indexer on every run
+                // Not the build time, or every build changes every record
                 publishedAt: (multiDim.createdAt ?? new Date(0)).toISOString(),
                 updatedAt: (
                     multiDim.updatedAt ??

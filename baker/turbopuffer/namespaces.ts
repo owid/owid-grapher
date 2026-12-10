@@ -66,11 +66,7 @@ export type ChartRow = {
     indexed_at: number
 }
 
-/**
- * A schema entry for each of the row's attributes, plus the `content_hash`
- * the indexer adds (`withContentHash`), so the two can't drift; turbopuffer
- * handles `id` itself
- */
+/** A schema entry for each row attribute plus the indexer's `content_hash`, so they can't drift; turbopuffer handles `id` */
 type RowSchema<Row> = Record<
     keyof Omit<Row, "id"> | "content_hash",
     AttributeSchema
@@ -79,12 +75,11 @@ type RowSchema<Row> = Record<
 // Plurals and other word forms match, like Algolia's `ignorePlurals`
 const STEMMED = { stemming: true }
 
-/**
- * Attributes that change on most runs without changing what a row is about:
- * the indexer patches them, which turbopuffer doesn't re-embed, instead of
- * upserting the row (see `incremental.ts`)
- */
-export const CHARTS_VOLATILE_ATTRIBUTES = ["popularity", "fmRank"] as const
+/** Attributes that move on most runs: patched, not re-upserted (see `incremental.ts`) */
+export const CHARTS_VOLATILE_ATTRIBUTES = [
+    "popularity",
+    "fmRank",
+] as const satisfies readonly (keyof ChartRow)[]
 
 export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     chart_key: "string",
@@ -276,7 +271,9 @@ export type PageRow = {
     indexed_at: number
 }
 
-export const PAGES_VOLATILE_ATTRIBUTES = ["popularity"] as const
+export const PAGES_VOLATILE_ATTRIBUTES = [
+    "popularity",
+] as const satisfies readonly (keyof PageRow)[]
 
 export const PAGES_SCHEMA: RowSchema<PageRow> = {
     path: "string",
