@@ -486,18 +486,6 @@ export {
     countTurbopuffer,
 } from "./search/turbopuffer.js"
 export {
-    TURBOPUFFER_REGIONS,
-    type TurbopufferRegion,
-    DEFAULT_TURBOPUFFER_REGION,
-    isTurbopufferRegion,
-    type TurbopufferIndex,
-    TURBOPUFFER_CHARTS_INDEX,
-    TURBOPUFFER_PAGES_INDEX,
-    TURBOPUFFER_INDEXES,
-    type TurbopufferIndexName,
-    prefixedIndex,
-} from "./search/turbopuffer.js"
-export {
     type AlgoliaHostOption,
     getAlgoliaBaseUrl,
     getAlgoliaHostClientOptions,
