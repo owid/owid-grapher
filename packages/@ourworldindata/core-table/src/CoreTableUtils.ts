@@ -192,8 +192,16 @@ export interface ToleranceInterpolationContext extends InterpolationContext {
     timeToleranceBackwards: number
 }
 
-/** Index of the first element in the ascending `arr` that is >= `value` */
-const lowerBound = (arr: ArrayLike<number>, value: number): number => {
+/**
+ * Binary search: returns the index of the first element in the ascending `arr` that is
+ * >= `value`, or `arr.length` if there is none. That's where `value` would be inserted to
+ * keep `arr` sorted (equivalent to remeda's `sortedIndex`, which only accepts plain arrays,
+ * not TypedArrays).
+ */
+const binarySearchSortedIndex = (
+    arr: ArrayLike<number>,
+    value: number
+): number => {
     let lo = 0
     let hi = arr.length
     while (lo < hi) {
@@ -223,8 +231,11 @@ export function linearInterpolation(
 ): void {
     if (!valuesSortedByTimeAsc.length) return
 
-    const startIndexInValidIndices = lowerBound(validIndices, start)
-    const endIndexInValidIndices = lowerBound(validIndices, end)
+    const startIndexInValidIndices = binarySearchSortedIndex(
+        validIndices,
+        start
+    )
+    const endIndexInValidIndices = binarySearchSortedIndex(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
@@ -312,8 +323,11 @@ export function toleranceInterpolation(
     // `validIndices` contains the indexes of all non-error values in `valuesSortedByTimeAsc`.
     // Here, we find the *indexes* of where `start` and `end` appear in `validIndices` (note that
     // `start` and `end` themselves are indexes into `valuesSortedByTimeAsc`).
-    const startIndexInValidIndices = lowerBound(validIndices, start)
-    const endIndexInValidIndices = lowerBound(validIndices, end)
+    const startIndexInValidIndices = binarySearchSortedIndex(
+        validIndices,
+        start
+    )
+    const endIndexInValidIndices = binarySearchSortedIndex(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
