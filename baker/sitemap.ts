@@ -33,8 +33,9 @@ import { getCanonicalUrl } from "@ourworldindata/components"
 import { gdocFromJSON } from "../db/model/Gdoc/GdocFactory.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
 import {
-    fetchDatasetPageKeys,
+    fetchDatasetPageList,
     getDatasetPageSlug,
+    type DatasetPageListEntry,
 } from "./datasetPage/datasetPageFiles.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 
@@ -135,9 +136,9 @@ export const makeSitemap = async (
 
     // Like the bake step, leave the dataset pages out rather than fail if the
     // ETL's list of them can't be read
-    let datasetPageKeys: string[] = []
+    let datasetPages: DatasetPageListEntry[] = []
     try {
-        datasetPageKeys = await fetchDatasetPageKeys()
+        datasetPages = await fetchDatasetPageList()
     } catch (e) {
         await logErrorAndMaybeCaptureInSentry(
             new Error(`Error reading the list of dataset pages: ${e}`)
@@ -218,12 +219,13 @@ export const makeSitemap = async (
             }))
         )
         .concat(
-            datasetPageKeys.map((key) => ({
+            datasetPages.map(({ key, lastmod }) => ({
                 loc: urljoin(
                     BAKED_BASE_URL,
                     "datasets",
                     getDatasetPageSlug(key)
                 ),
+                lastmod,
             }))
         )
 
