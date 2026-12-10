@@ -992,7 +992,7 @@ export class CoreTable<
         )
     }
 
-    dropRowsAt(indices: Int32Array, message?: string): this {
+    dropRowsAt(indices: ArrayLike<number>, message?: string): this {
         const mask = FilterMask.dropping(this.numRows, indices)
         if (mask.isNoop())
             return this.noopTransform(message ?? `Dropping 0 rows`)
@@ -1369,10 +1369,15 @@ class FilterMask {
         return new FilterMask(new Uint8Array(numRows), 0)
     }
 
-    static dropping(numRows: number, indicesToDrop: Int32Array): FilterMask {
+    static dropping(
+        numRows: number,
+        indicesToDrop: ArrayLike<number>
+    ): FilterMask {
         const mask = new Uint8Array(numRows).fill(1)
         let numKept = numRows
-        for (const index of indicesToDrop) {
+        // oxlint-disable-next-line typescript/prefer-for-of
+        for (let i = 0; i < indicesToDrop.length; i++) {
+            const index = indicesToDrop[i]
             if (index < 0 || index >= numRows) continue
             // Only count each row once, even if it's listed several times
             numKept -= mask[index]
