@@ -117,8 +117,9 @@ import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/Archive
 import { getLatestArchivedMultiDimPageVersionsIfEnabled } from "../db/model/ArchivedMultiDimVersion.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
 import {
-    fetchDatasetPageKeys,
+    fetchDatasetPageList,
     getDatasetPageSlug,
+    type DatasetPageListEntry,
 } from "./datasetPage/datasetPageFiles.js"
 import { PostArchivalManifest } from "../serverUtils/archivalUtils.js"
 import {
@@ -1413,15 +1414,15 @@ export class SiteBaker {
         if (!this.bakeSteps.has("datasetPages")) return
         this.progressBar.tick({ name: "Baking dataset pages" })
         // Which datasets have a page is decided in the ETL, which publishes the list
-        let datasetPageKeys: string[] = []
+        let datasetPages: DatasetPageListEntry[] = []
         try {
-            datasetPageKeys = await fetchDatasetPageKeys()
+            datasetPages = await fetchDatasetPageList()
         } catch (e) {
             await logErrorAndMaybeCaptureInSentry(
                 new Error(`Error reading the list of dataset pages: ${e}`)
             )
         }
-        for (const key of datasetPageKeys) {
+        for (const { key } of datasetPages) {
             const [namespace, shortName] = key.split("/")
             try {
                 const page = await renderDatasetPage(knex, namespace, shortName)
