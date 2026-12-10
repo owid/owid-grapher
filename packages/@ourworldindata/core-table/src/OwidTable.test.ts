@@ -222,6 +222,28 @@ describe("time filtering", () => {
         expect(table.filterByTimeRange(-Infinity, Infinity).numRows).toBe(10)
     })
 
+    it("can skip sorting by time when filtering by time range", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "value"],
+            ["usa", 2003, 3],
+            ["usa", 2001, 1],
+            ["usa", 2002, 2],
+            ["usa", 2000, 0],
+        ])
+
+        expect(table.filterByTimeRange(2001, 2003).timeColumn.values).toEqual([
+            2001, 2002, 2003,
+        ])
+        expect(
+            table.filterByTimeRange(2001, 2003, { sortByTime: false })
+                .timeColumn.values
+        ).toEqual([2003, 2001, 2002])
+        expect(
+            table.filterByTimeRange(-Infinity, Infinity, { sortByTime: false })
+                .timeColumn.values
+        ).toEqual([2003, 2001, 2002, 2000])
+    })
+
     it("can filter by time target", () => {
         const table = SynthesizeGDPTable(
             {

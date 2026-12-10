@@ -1023,7 +1023,8 @@ export class GrapherState
             return table
         return table.filterByTimeRange(
             this.timelineMinTime ?? -Infinity,
-            this.timelineMaxTime ?? Infinity
+            this.timelineMaxTime ?? Infinity,
+            { sortByTime: false }
         )
     }
 
