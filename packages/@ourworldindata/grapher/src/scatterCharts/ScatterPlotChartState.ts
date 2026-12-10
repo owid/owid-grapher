@@ -149,7 +149,8 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
             table.originalTimeDomainFor([this.xColumnSlug, this.yColumnSlug])
         table = table.filterByTimeRange(
             originalTimeDomainStart ?? -Infinity,
-            originalTimeDomainEnd ?? Infinity
+            originalTimeDomainEnd ?? Infinity,
+            { sortByTime: true }
         )
 
         return table

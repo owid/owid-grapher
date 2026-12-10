@@ -183,8 +183,12 @@ describe("time filtering", () => {
         })
 
         expect(table.numRows).toBe(10)
-        expect(table.filterByTimeRange(2000, 2003).numRows).toBe(8)
-        expect(table.filterByTimeRange(2000, 2000).numRows).toBe(2)
+        expect(
+            table.filterByTimeRange(2000, 2003, { sortByTime: true }).numRows
+        ).toBe(8)
+        expect(
+            table.filterByTimeRange(2000, 2000, { sortByTime: true }).numRows
+        ).toBe(2)
     })
 
     it("can get time options", () => {
@@ -217,9 +221,18 @@ describe("time filtering", () => {
         })
 
         expect(table.numRows).toBe(10)
-        expect(table.filterByTimeRange(Infinity, Infinity).numRows).toBe(2)
-        expect(table.filterByTimeRange(-Infinity, -Infinity).numRows).toBe(2)
-        expect(table.filterByTimeRange(-Infinity, Infinity).numRows).toBe(10)
+        expect(
+            table.filterByTimeRange(Infinity, Infinity, { sortByTime: true })
+                .numRows
+        ).toBe(2)
+        expect(
+            table.filterByTimeRange(-Infinity, -Infinity, { sortByTime: true })
+                .numRows
+        ).toBe(2)
+        expect(
+            table.filterByTimeRange(-Infinity, Infinity, { sortByTime: true })
+                .numRows
+        ).toBe(10)
     })
 
     it("can skip sorting by time when filtering by time range", () => {
@@ -231,9 +244,10 @@ describe("time filtering", () => {
             ["usa", 2000, 0],
         ])
 
-        expect(table.filterByTimeRange(2001, 2003).timeColumn.values).toEqual([
-            2001, 2002, 2003,
-        ])
+        expect(
+            table.filterByTimeRange(2001, 2003, { sortByTime: true }).timeColumn
+                .values
+        ).toEqual([2001, 2002, 2003])
         expect(
             table.filterByTimeRange(2001, 2003, { sortByTime: false })
                 .timeColumn.values

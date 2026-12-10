@@ -1089,7 +1089,7 @@ export class GrapherState
         if (this.isOnSlopeChartTab || this.isOnDumbbellTab)
             return table.filterByTargetTimes([startTime, endTime])
 
-        return table.filterByTimeRange(startTime, endTime)
+        return table.filterByTimeRange(startTime, endTime, { sortByTime: true })
     }
 
     /** The final transformed table ready for chart rendering */

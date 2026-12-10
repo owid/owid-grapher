@@ -203,7 +203,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     filterByTimeRange(
         start: TimeBound,
         end: TimeBound,
-        { sortByTime = true }: { sortByTime?: boolean } = {}
+        { sortByTime }: { sortByTime: boolean }
     ): this {
         if (this.isBlank) return this
 

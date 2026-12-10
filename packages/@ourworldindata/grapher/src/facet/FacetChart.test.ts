@@ -52,7 +52,9 @@ it("uses the transformed data for display in country mode", () => {
     const table = SynthesizeGDPTable({ timeRange: [2000, 2010] })
     const { chart } = makeFacetChart(table, {
         // simulate the transformation that is done by Grapher on the data
-        transformedTable: table.filterByTimeRange(2002, 2008),
+        transformedTable: table.filterByTimeRange(2002, 2008, {
+            sortByTime: true,
+        }),
         facetStrategy: FacetStrategy.entity,
     })
 
