@@ -8,8 +8,8 @@ text: Explore Data on Energy
 level: 1
 {}
 {.chart}
-url: https://ourworldindata.org/explorers/energy?Total+or+Breakdown=Total&Energy+or+Electricity=Primary+energy&Metric=Per+capita+consumption&country=USA~GBR~CHN~OWID_WRL~IND~BRA~ZAF&tab=map&hideControls=false
-size: wide
+url: https://ourworldindata.org/grapher/energy-mix?metric=per_capita&source=total&country=USA~GBR~CHN~OWID_WRL~IND~BRA~ZAF&tab=map&hideControls=false
+size: widest
 {}
 []
 ```

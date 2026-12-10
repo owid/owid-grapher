@@ -664,7 +664,7 @@ export interface GrapherEntitySelectorParams {
  * @change 2026-03 `viewConfigId` reaches GA4 from 2026-03-26. Before, GTM didn't forward it, so it was sent but not collected
  */
 export interface ExplorerViewParams {
-    /** Explorer path (e.g., '/explorers/migration') */
+    /** Explorer path (e.g., '/explorers/poverty-explorer') */
     explorerPath: string
     /** JSON string of the explorer view state */
     explorerView: string

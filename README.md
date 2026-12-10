@@ -45,7 +45,7 @@ All grapher data is stored in a MySQL database that contains both JSON configura
 
 ### [Explorer](explorer/)
 
-A Grapher-based tool that creates more complex [data visualization user interfaces](https://ourworldindata.org/explorers/migration).
+A Grapher-based tool that creates more complex [data visualization user interfaces](https://ourworldindata.org/explorers/poverty-explorer).
 
 Each explorer can be configured via a [panel](explorerAdminServer/) in the admin client.
 
