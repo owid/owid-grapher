@@ -568,6 +568,47 @@ describe("projectionColumnInfoBySlug", () => {
 
         expect(grapherState.projectionColumnInfoBySlug.size).toBe(0)
     })
+
+    describe("mapColumnSlugs", () => {
+        const table = createOwidTableForColumns([
+            { slug: "population", display: { name: "Population" } },
+            {
+                slug: "population_projection",
+                display: { name: "Population", isProjection: true },
+            },
+        ])
+
+        const createGrapherState = (
+            dimensions: OwidChartDimensionInterface[]
+        ): GrapherState => new GrapherState({ table, dimensions })
+
+        it("joins the pair as historical then projected when the projection comes first", () => {
+            const grapherState = createGrapherState(
+                createYDimensionsForSlugs([
+                    "population_projection",
+                    "population",
+                ])
+            )
+            expect(grapherState.mapColumnSlugs).toEqual([
+                "population",
+                "population_projection",
+            ])
+        })
+
+        it.each(["population", "population_projection"])(
+            "draws only %s when it is the map dimension",
+            (mapSlug) => {
+                const grapherState = createGrapherState([
+                    ...createYDimensionsForSlugs([
+                        "population",
+                        "population_projection",
+                    ]),
+                    { slug: mapSlug, property: DimensionProperty.map },
+                ])
+                expect(grapherState.mapColumnSlugs).toEqual([mapSlug])
+            }
+        )
+    })
 })
 
 describe("tableForSelection", () => {
