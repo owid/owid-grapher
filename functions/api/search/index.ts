@@ -23,7 +23,7 @@ import {
     getRegionByNameOrVariantName,
     lazy,
     parseTurbopufferRegions,
-    turbopufferRegionsForContinent,
+    turbopufferRegionsForReader,
 } from "@ourworldindata/utils"
 import {
     recommendTopicPagesTurbopuffer,
@@ -352,8 +352,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             const tpuf: TurbopufferRequest = {
                 apiKey: env.TURBOPUFFER_API_KEY,
                 namespacePrefix: env.TURBOPUFFER_NAMESPACE_PREFIX ?? "",
-                regions: turbopufferRegionsForContinent(
-                    request.cf?.continent,
+                regions: turbopufferRegionsForReader(
+                    request.cf,
                     parseTurbopufferRegions(env.TURBOPUFFER_REGIONS)
                 ),
                 cache: { origin: url.origin, waitUntil },
