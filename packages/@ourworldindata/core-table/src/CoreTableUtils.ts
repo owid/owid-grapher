@@ -718,7 +718,7 @@ const COUNTING_SORT_MAX_RANGE = 100_000
 // Below this length, a direct TypedArray comparison sort beats counting/dictionary setup overhead
 const SMALL_SORT_THRESHOLD = 64
 
-const int32Range = (len: number): Int32Array => {
+export const int32Range = (len: number): Int32Array => {
     const arr = new Int32Array(len)
     for (let i = 0; i < len; i++) arr[i] = i
     return arr

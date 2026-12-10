@@ -1,7 +1,6 @@
 import * as _ from "lodash-es"
 import {
     intersection,
-    isPresent,
     ColumnSlug,
     PrimitiveType,
     imemo,
@@ -46,6 +45,7 @@ import {
     sortColumnStore,
     emptyColumnsInFirstRowInDelimited,
     truncate,
+    int32Range,
 } from "./CoreTableUtils.js"
 import {
     ErrorValueTypes,
@@ -402,8 +402,8 @@ export class CoreTable<
         return columnStoreToRows(this.columnStore) as ROW_TYPE[]
     }
 
-    @imemo get indices(): number[] {
-        return _.range(0, this.numRows)
+    @imemo get indices(): Int32Array {
+        return int32Range(this.numRows)
     }
 
     *[Symbol.iterator](): Generator<CoreRow, void, unknown> {
@@ -823,9 +823,10 @@ export class CoreTable<
         }
     }
 
-    rowsAt(indices: number[]): ROW_TYPE[] {
+    rowsAt(indices: ArrayLike<number>): ROW_TYPE[] {
         const { columnStore } = this
-        return indices.map(
+        return Array.from(
+            indices,
             (index) => makeRowFromColumnStore(index, columnStore) as ROW_TYPE
         )
     }
@@ -935,9 +936,7 @@ export class CoreTable<
 
     dropEmptyRows(): this {
         return this.dropRowsAt(
-            this.indices
-                .map((index) => (this.isRowEmpty(index) ? index : null))
-                .filter(isPresent)
+            this.indices.filter((index) => this.isRowEmpty(index))
         )
     }
 
@@ -1032,7 +1031,7 @@ export class CoreTable<
     ): this {
         if (columnSlugs.length === 0) return this
         const newStore: CoreColumnStore = { ...this.columnStore }
-        newStore[def.slug] = this.indices.map((index) => {
+        newStore[def.slug] = Array.from(this.indices, (index) => {
             const time = this.timeColumn.valuesIncludingErrorValues[index]
 
             const row: Record<

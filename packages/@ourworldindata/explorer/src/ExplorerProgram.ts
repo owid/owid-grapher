@@ -346,7 +346,7 @@ export class ExplorerProgram extends GridProgram {
             .appendColumns([
                 {
                     slug: ColumnGrammar.notes.keyword,
-                    values: newCols.indices.map(() => `Unreviewed`),
+                    values: Array.from(newCols.indices, () => `Unreviewed`),
                 },
             ])
             .select([
