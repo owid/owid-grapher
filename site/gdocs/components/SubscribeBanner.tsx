@@ -28,13 +28,13 @@ export default function SubscribeBanner({
                 <div className="subscribe-banner__header">
                     <FontAwesomeIcon icon={faEnvelopeOpenText} />
                     <h5 className="h4-semibold">
-                        Subscribe to our newsletters
+                        Get our latest work by email
                     </h5>
                 </div>
                 <p className="subscribe-banner__p body-3-medium">
-                    We send two regular newsletters so you can stay up to date
-                    on our work and receive curated highlights from across Our
-                    World in Data.
+                    Follow topics to hear when we publish new work on them, or
+                    get The OWID Brief, our highlights from across Our World in
+                    Data.
                 </p>
             </div>
             <Button

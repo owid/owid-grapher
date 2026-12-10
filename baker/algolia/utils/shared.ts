@@ -36,7 +36,7 @@ import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import {
     GRAPHER_ROUTE_FOLDER,
     GrapherState,
-    legacyToOwidTableAndDimensions,
+    buildOwidTableFromIndicators,
 } from "@ourworldindata/grapher"
 import * as db from "../../../db/db.js"
 
@@ -572,7 +572,7 @@ export async function loadGrapherStateWithMetadata(
             { data: { values: [], years: [], entities: [] }, metadata },
         ])
     )
-    grapherState.inputTable = legacyToOwidTableAndDimensions(
+    grapherState.inputTable = buildOwidTableFromIndicators(
         dataByIndicatorId,
         grapherState.dimensionConfigs,
         grapherState.selectedEntityColors

@@ -15,8 +15,9 @@ import {
     FilterType,
     type LatestState,
     type LatestPageChronologicalRecord,
-    type UserSurveyExperimentArm,
     type UserSurveyRoleAnswer,
+    type SiteUserSurveyParams,
+    type TrackNote,
 } from "@ourworldindata/types"
 import { getFilterNamesOfType } from "./search/searchUtils.js"
 import {
@@ -293,146 +294,79 @@ export class SiteAnalytics extends GrapherAnalytics {
         })
     }
 
-    logUserSurveyRoleShow({
+    /** Survey events that only pass their fields through. */
+    logUserSurvey({
+        eventAction,
         surveyName,
         responseId,
         experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
+    }: Extract<
+        SiteUserSurveyParams,
+        {
+            eventAction:
+                | "user_role_show"
+                | "thank_you_show"
+                | "feedback_submit"
+                | "user_role_dismiss"
+                | "thank_you_dismiss"
+        }
+    >): void {
         this.logToGA({
             event: EventCategory.SiteUserSurvey,
-            eventAction: "user_role_show",
+            eventAction,
             surveyName,
             responseId,
             experimentArm,
         })
     }
 
-    logUserSurveyThankYouShow({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "thank_you_show",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    logUserSurveyFeedbackSubmit({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "feedback_submit",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    logUserSurveyRoleDismiss({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "user_role_dismiss",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    logUserSurveyThankYouDismiss({
-        surveyName,
-        responseId,
-        experimentArm,
-    }: {
-        surveyName: string
-        responseId: string
-        experimentArm: UserSurveyExperimentArm
-    }): void {
-        this.logToGA({
-            event: EventCategory.SiteUserSurvey,
-            eventAction: "thank_you_dismiss",
-            surveyName,
-            responseId,
-            experimentArm,
-        })
-    }
-
-    startClickTracking(): void {
+    /** Returns a function that removes the listener. */
+    startClickTracking(): () => void {
         // we use a data-track-note attr on elements to indicate that clicks on them should be tracked, and what to send
         const dataTrackAttr = "data-track-note"
         // we set a data-grapher-url attr on grapher charts to indicate the URL of the chart.
         // this is helpful for tracking clicks on charts that are embedded in articles, where we would like to know
         // which chart the user is interacting with
         const dataGrapherUrlAttr = "data-grapher-url"
-        document.addEventListener(
-            "click",
-            async (ev) => {
-                const targetElement = ev.target as HTMLElement
-                const trackedElement = findDOMParent(
-                    targetElement,
-                    (el: HTMLElement) => el.getAttribute(dataTrackAttr) !== null
-                )
-                if (!trackedElement) return
-                const grapherUrlRaw = trackedElement
-                    .closest(`[${dataGrapherUrlAttr}]`)
-                    ?.getAttribute(dataGrapherUrlAttr)
-                if (grapherUrlRaw) {
-                    let grapherUrlObj:
-                        | {
-                              grapherUrl: string
-                              narrativeChartName: string
-                              viewConfigId?: string
-                          }
-                        | undefined
-                    try {
-                        grapherUrlObj = JSON.parse(grapherUrlRaw)
-                    } catch (e) {
-                        console.warn("failed to parse grapherUrl", e)
-                    }
-                    this.logGrapherClick(
-                        trackedElement.getAttribute(dataTrackAttr) || undefined,
-                        {
-                            label: trackedElement.innerText,
-                            grapherUrl: grapherUrlObj?.grapherUrl,
-                            narrativeChartName:
-                                grapherUrlObj?.narrativeChartName,
-                            viewConfigId: grapherUrlObj?.viewConfigId,
-                        }
-                    )
-                } else
-                    this.logSiteClick(
-                        trackedElement.getAttribute(dataTrackAttr) || undefined,
-                        trackedElement.innerText
-                    )
-            },
-            { capture: true, passive: true }
-        )
+        const onClick = async (ev: MouseEvent): Promise<void> => {
+            const targetElement = ev.target as HTMLElement
+            const trackedElement = findDOMParent(
+                targetElement,
+                (el: HTMLElement) => el.getAttribute(dataTrackAttr) !== null
+            )
+            if (!trackedElement) return
+            // Read back from the DOM as a string. The JSX attribute type
+            // checks it where it is written.
+            const action = trackedElement.getAttribute(
+                dataTrackAttr
+            ) as TrackNote
+            const grapherUrlRaw = trackedElement
+                .closest(`[${dataGrapherUrlAttr}]`)
+                ?.getAttribute(dataGrapherUrlAttr)
+            if (grapherUrlRaw) {
+                let grapherUrlObj:
+                    | {
+                          grapherUrl: string
+                          narrativeChartName: string
+                          viewConfigId?: string
+                      }
+                    | undefined
+                try {
+                    grapherUrlObj = JSON.parse(grapherUrlRaw)
+                } catch (e) {
+                    console.warn("failed to parse grapherUrl", e)
+                }
+                this.logGrapherClick(action, {
+                    label: trackedElement.innerText,
+                    grapherUrl: grapherUrlObj?.grapherUrl,
+                    narrativeChartName: grapherUrlObj?.narrativeChartName,
+                    viewConfigId: grapherUrlObj?.viewConfigId,
+                })
+            } else this.logSiteClick(action, trackedElement.innerText)
+        }
+        const options = { capture: true, passive: true }
+        document.addEventListener("click", onClick, options)
+        return () => document.removeEventListener("click", onClick, options)
     }
 
     startPrintTracking(): void {

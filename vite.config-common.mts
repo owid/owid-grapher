@@ -92,6 +92,10 @@ export const defineViteConfigForEntrypoint = (
                         excludeDebugStatements: true,
                     },
 
+                    // Prefer COMMIT_SHA when set, otherwise fall back to SENTRY_RELEASE / git rev-parse HEAD.
+                    // Injected into the bundle as window.SENTRY_RELEASE (picked up automatically by Sentry.init).
+                    release: { name: process.env.COMMIT_SHA },
+
                     // When running inside Bundlemon, we want the output file size to be totally deterministic, and
                     // therefore don't want sentry to inject any release or _sentryDebugIdIdentifier information.
                     ...(isBundlemon

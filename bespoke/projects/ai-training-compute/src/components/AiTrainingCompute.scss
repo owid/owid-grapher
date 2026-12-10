@@ -101,7 +101,14 @@
 }
 
 .y-scale-switch {
+    display: flex;
     margin-left: auto;
+
+    // Sized to match INFO_ICON_WIDTH in YScaleSwitch.tsx
+    .dual-labeled-switch__tooltip-trigger svg {
+        font-size: 0.875em;
+        height: 1em;
+    }
 }
 
 .ai-training-compute__controls--y-scale-only {

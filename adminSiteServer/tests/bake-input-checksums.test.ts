@@ -12,6 +12,7 @@ import {
     MultiDimRedirectsTableName,
     PostsGdocsLinksTableName,
     PostsGdocsTableName,
+    RelatedChartsTableName,
     TagsTableName,
     UsersTableName,
     VariablesTableName,
@@ -35,8 +36,8 @@ let testKnex: Knex<any, unknown[]>
 
 const userId = 1
 const datasetId = 1
-// Charts 1 and 2 share indicator A, so each one's data page lists the other
-// as a related chart; chart 3 shows indicator B
+// Charts 1 and 2 share indicator A, and chart 2's data page lists chart 1 as
+// a related chart (a coview); chart 3 shows indicator B
 const indicatorA = 1
 const indicatorB = 2
 const tagId = 1
@@ -194,6 +195,13 @@ beforeEach(async () => {
         chart2: chart2.configId,
         chart3: chart3.configId,
     }
+    await testKnex(RelatedChartsTableName).insert({
+        chartId: chart2.chartId,
+        relatedChartId: chart1.chartId,
+        label: "good",
+        reviewer: "production",
+        score: 1,
+    })
 
     await insertArticle(linkingArticle, "Linking article")
     await insertArticle(otherArticle, "Unrelated article")

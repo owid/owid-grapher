@@ -99,7 +99,7 @@
 }
 
 .topic-newsletter-card--datapage-metadata {
-    margin-top: -$indicator-metadata-box-pull-up;
+    margin-top: $indicator-metadata-box-margin-top;
     margin-bottom: 48px;
 
     @include md-down {

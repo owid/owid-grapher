@@ -15,7 +15,6 @@ import {
 } from "@ourworldindata/utils"
 import {
     PlacedStackedAreaSeries,
-    StackedPoint,
     StackedPointPositionType,
     StackedSeries,
     PlacedStackedBarSeries,
@@ -147,17 +146,6 @@ export function getXAxisConfigDefaultsForStackedBar(
     return { hideGridlines: true, bandValues: chartState.xValues }
 }
 
-function placeStackedAreaPoint(
-    point: StackedPoint<number>,
-    dualAxis: DualAxis
-): Point {
-    const { horizontalAxis, verticalAxis } = dualAxis
-    return {
-        x: horizontalAxis.place(point.position),
-        y: verticalAxis.place(point.value + point.valueOffset),
-    }
-}
-
 // This places a whole series, but the points only represent the top of the area.
 // Later steps are necessary to display them as a filled area.
 function placeStackedAreaSeries(
@@ -167,9 +155,12 @@ function placeStackedAreaSeries(
     const { horizontalAxis, verticalAxis } = dualAxis
 
     if (series.points.length > 1) {
-        return series.points.map((point) =>
-            placeStackedAreaPoint(point, dualAxis)
-        )
+        const placeX = horizontalAxis.placer,
+            placeY = verticalAxis.placer
+        return series.points.map((point) => ({
+            x: placeX(point.position),
+            y: placeY(point.value + point.valueOffset),
+        }))
     } else if (series.points.length === 1) {
         // We only have one point, so make it so it stretches out over the whole x axis range
         // There are two cases here that we need to consider:
@@ -251,13 +242,15 @@ export function toPlacedStackedBarSeries(
 ): readonly PlacedStackedBarSeries<Time>[] {
     const { horizontalAxis, verticalAxis } = dualAxis
     const barWidth = (horizontalAxis.bandWidth ?? 0) * 0.8
+    const placeX = horizontalAxis.placer,
+        placeY = verticalAxis.placer
 
     return series.map((series) => ({
         ...series,
         placedPoints: series.points.map((bar) => {
-            const x = horizontalAxis.place(bar.position) - barWidth / 2
-            const y1 = verticalAxis.place(bar.valueOffset)
-            const y2 = verticalAxis.place(bar.value + bar.valueOffset)
+            const x = placeX(bar.position) - barWidth / 2
+            const y1 = placeY(bar.valueOffset)
+            const y2 = placeY(bar.value + bar.valueOffset)
             const y = Math.min(y1, y2)
             const barHeight = Math.abs(y2 - y1)
             return { ...bar, x, y, barWidth, barHeight }
@@ -322,11 +315,12 @@ function toInitialAnchoredLabelSeries(
         ) => number
     }
 ): InitialAnchoredLabelSeries[] {
+    const placeY = dualAxis.verticalAxis.placer
     const anchoredSeries = labelsSeries.map((series) => ({
         ...series,
         position: {
             x: dualAxis.bounds.right,
-            y: dualAxis.verticalAxis.place(series.value),
+            y: placeY(series.value),
         },
     }))
 

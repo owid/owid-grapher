@@ -13,9 +13,11 @@ import {
 } from "react-aria-components"
 import {
     EntityName,
+    FacetAxisDomain,
     GRAPHER_CHART_TYPES,
     FacetStrategy,
     GrapherChartType,
+    ScaleType,
 } from "@ourworldindata/types"
 import { OverlayHeader } from "@ourworldindata/components"
 import { SelectionArray } from "../selection/SelectionArray"
@@ -40,16 +42,21 @@ import {
 } from "./settings/NoDataAreaToggle"
 import { GRAPHER_SETTINGS_CLASS } from "../core/GrapherConstants"
 import { LONG_CHART_TYPE_LABEL } from "../chart/ChartTabs"
+import {
+    measureIconOnlyMenuToggleWidth,
+    measureMenuToggleWidth,
+    SettingsLabelMode,
+} from "./controlsRow/ControlsRowHelpers"
+import {
+    DrawerState,
+    SettingId,
+    SettingsContext,
+    SettingsGroupId,
+    isSettingInGroup,
+    listVisibleSettings,
+} from "./SettingsMenuHelpers"
 
-const {
-    LineChart,
-    ScatterPlot,
-    StackedArea,
-    StackedDiscreteBar,
-    StackedBar,
-    Marimekko,
-    SlopeChart,
-} = GRAPHER_CHART_TYPES
+const SETTINGS_LABEL = "Settings"
 
 export interface SettingsMenuManager
     extends
@@ -60,31 +67,26 @@ export interface SettingsMenuManager
         FacetStrategySelectionManager {
     // ArchieML directives
     hideFacetControl?: boolean
-    hideRelativeToggle?: boolean
-    hideEntityControls?: boolean
 
     // chart state
     activeChartType?: GrapherChartType
     isRelativeMode?: boolean
     selection?: SelectionArray | EntityName[]
-    canChangeAddOrHighlightEntities?: boolean
     filledDimensions: ChartDimension[]
     xColumnSlug?: string
     xOverrideTime?: number
     hasTimeline?: boolean
-    canToggleRelativeMode: boolean
+    isRelativeModeAllowedByChart?: boolean
     isOnChartTab?: boolean
 
     // linear/log scales
     yAxis: AxisConfig
     xAxis: AxisConfig
-
-    // TODO: show intermediate scatterplot points
-    compareEndPointsOnly?: boolean
 }
 
 interface SettingsMenuProps {
     manager: SettingsMenuManager
+    labelMode: SettingsLabelMode
     popoverMaxWidth?: number
     popoverMaxHeight?: number
 }
@@ -100,124 +102,24 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
     }
 
     static shouldShow(manager: SettingsMenuManager): boolean {
-        const test = new SettingsMenu({ manager })
-        return test.showSettingsMenuToggle
+        return listVisibleSettingsFromManager(manager).length > 0
+    }
+
+    static measureWidth(
+        manager: SettingsMenuManager,
+        labelMode: SettingsLabelMode
+    ): number | undefined {
+        if (!SettingsMenu.shouldShow(manager)) return undefined
+        if (labelMode === "icon") return measureIconOnlyMenuToggleWidth()
+        return measureMenuToggleWidth(SETTINGS_LABEL)
     }
 
     @computed get chartType(): GrapherChartType {
         return this.manager.activeChartType ?? GRAPHER_CHART_TYPES.LineChart
     }
 
-    @computed get showYScaleToggle(): boolean | undefined {
-        if (this.manager.isRelativeMode) return false
-        if (
-            [
-                GRAPHER_CHART_TYPES.StackedArea,
-                GRAPHER_CHART_TYPES.StackedBar,
-                GRAPHER_CHART_TYPES.DiscreteBar,
-                GRAPHER_CHART_TYPES.StackedDiscreteBar,
-                GRAPHER_CHART_TYPES.Marimekko,
-                GRAPHER_CHART_TYPES.Dumbbell,
-                GRAPHER_CHART_TYPES.Swimlane,
-            ].includes(this.chartType as any)
-        )
-            return false // We currently do not have these charts with log scale
-        return this.manager.yAxis.canChangeScaleType
-    }
-
-    @computed private get showXScaleToggle(): boolean | undefined {
-        if (this.manager.isRelativeMode) return false
-        if (this.chartType !== ScatterPlot) return false
-        return this.manager.xAxis.canChangeScaleType
-    }
-
-    @computed private get showFacetYDomainToggle(): boolean {
-        // don't offer to make the y range relative if the range is discrete
-        return (
-            this.manager.facetStrategy !== FacetStrategy.none &&
-            this.chartType !== StackedDiscreteBar
-        )
-    }
-
-    @computed get showZoomToggle(): boolean {
-        return (
-            this.chartType === ScatterPlot && this.selectionArray.hasSelection
-        )
-    }
-
-    @computed get showNoDataAreaToggle(): boolean {
-        return (
-            this.chartType === Marimekko &&
-            this.manager.xColumnSlug !== undefined
-        )
-    }
-
-    @computed private get showAbsRelToggle(): boolean {
-        const { canToggleRelativeMode, hasTimeline, xOverrideTime } =
-            this.manager
-        if (!canToggleRelativeMode) return false
-        if (this.chartType === ScatterPlot)
-            return xOverrideTime === undefined && !!hasTimeline
-        return [
-            StackedArea,
-            StackedBar,
-            StackedDiscreteBar,
-            ScatterPlot,
-            LineChart,
-            Marimekko,
-            SlopeChart,
-        ].includes(this.chartType as any)
-    }
-
-    @computed private get showFacetControl(): boolean {
-        const {
-            filledDimensions,
-            availableFacetStrategies,
-            hideFacetControl,
-            isOnChartTab,
-        } = this.manager
-
-        // if there's no choice to be made, don't display a lone button
-        if (availableFacetStrategies.length <= 1) return false
-
-        // heuristic: if the chart doesn't make sense unfaceted, then it probably
-        // also makes sense to let the user switch between entity/metric facets
-        if (!availableFacetStrategies.includes(FacetStrategy.none)) return true
-
-        const showFacetControlChartType = [
-            StackedArea,
-            StackedBar,
-            StackedDiscreteBar,
-            LineChart,
-            SlopeChart,
-        ].includes(this.chartType as any)
-
-        const hasProjection = filledDimensions.some(
-            (dim) => dim.display.isProjection
-        )
-
-        return (
-            showFacetControlChartType &&
-            !hideFacetControl &&
-            !hasProjection &&
-            !!isOnChartTab
-        )
-    }
-
-    @computed private get showSettingsMenuToggle(): boolean {
-        if (!this.manager.isOnChartTab) return false
-
-        return !!(
-            this.showYScaleToggle ||
-            this.showXScaleToggle ||
-            this.showFacetYDomainToggle ||
-            this.showZoomToggle ||
-            this.showNoDataAreaToggle ||
-            this.showFacetControl ||
-            this.showAbsRelToggle
-        )
-
-        // TODO: add a showCompareEndPointsOnlyToggle to complement compareEndPointsOnly
+    @computed private get visibleSettings(): SettingId[] {
+        return listVisibleSettingsFromManager(this.manager)
     }
 
     @action.bound private toggleVisibility(open?: boolean): void {
@@ -228,29 +130,14 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
         return this.props.manager
     }
 
-    @computed private get selectionArray(): SelectionArray {
-        return makeSelectionArray(this.manager.selection)
-    }
-
     @computed private get menuContentsChart(): React.ReactElement {
-        const {
-            manager,
-            showYScaleToggle,
-            showXScaleToggle,
-            showZoomToggle,
-            showNoDataAreaToggle,
-            showFacetControl,
-            showFacetYDomainToggle,
-            showAbsRelToggle,
-        } = this
+        const { manager, visibleSettings } = this
+        const isVisible = (id: SettingId): boolean =>
+            visibleSettings.includes(id)
+        const isGroupVisible = (group: SettingsGroupId): boolean =>
+            visibleSettings.some((id) => isSettingInGroup(id, group))
 
-        const {
-            yAxis,
-            xAxis,
-            // compareEndPointsOnly,
-            filledDimensions,
-            isOnChartTab,
-        } = manager
+        const { yAxis, xAxis, filledDimensions } = manager
 
         const yLabel =
                 filledDimensions.find((d: ChartDimension) => d.property === "y")
@@ -259,53 +146,45 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
                 filledDimensions.find((d: ChartDimension) => d.property === "x")
                     ?.display.name ?? "X axis",
             omitLoneAxisLabel =
-                showYScaleToggle && !showXScaleToggle && yLabel === "Y axis"
+                isVisible("yScale") &&
+                !isVisible("xScale") &&
+                yLabel === "Y axis"
 
         return (
             <>
                 <SettingsGroup
                     title="Chart view"
-                    active={
-                        isOnChartTab &&
-                        (showAbsRelToggle ||
-                            showZoomToggle ||
-                            showNoDataAreaToggle ||
-                            showFacetControl ||
-                            showFacetYDomainToggle)
-                    }
+                    active={isGroupVisible("chartView")}
                 >
-                    {showFacetControl && (
+                    {isVisible("facetStrategy") && (
                         <FacetStrategySelector manager={manager} />
                     )}
-                    {showFacetYDomainToggle && (
+                    {isVisible("facetYDomain") && (
                         <FacetYDomainToggle manager={manager} />
                     )}
-                    {showAbsRelToggle && <AbsRelToggle manager={manager} />}
-                    {showNoDataAreaToggle && (
+                    {isVisible("relative") && (
+                        <AbsRelToggle manager={manager} />
+                    )}
+                    {isVisible("noDataArea") && (
                         <NoDataAreaToggle manager={manager} />
                     )}
-                    {showZoomToggle && <ZoomToggle manager={manager} />}
+                    {isVisible("zoom") && <ZoomToggle manager={manager} />}
                 </SettingsGroup>
                 <SettingsGroup
                     title="Axis scale"
-                    active={
-                        isOnChartTab && (showYScaleToggle || showXScaleToggle)
-                    }
+                    active={isGroupVisible("axisScale")}
                 >
-                    {showYScaleToggle && (
+                    {isVisible("yScale") && (
                         <AxisScaleToggle
                             axis={yAxis}
                             subtitle={omitLoneAxisLabel ? "" : yLabel}
                         />
                     )}
-                    {showXScaleToggle && (
+                    {isVisible("xScale") && (
                         <AxisScaleToggle axis={xAxis} subtitle={xLabel} />
                     )}
                     <div className="config-subtitle">
-                        A linear scale evenly spaces values, where each
-                        increment represents a consistent change. A logarithmic
-                        scale uses multiples of the starting value, with each
-                        increment representing the same percentage increase.
+                        {AxisScaleToggle.makeSetting(yAxis).description}
                     </div>
                 </SettingsGroup>
             </>
@@ -318,6 +197,7 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
 
     private renderSettingsButtonAndPopup(): React.ReactElement {
         const { active } = this
+        const { labelMode } = this.props
 
         return (
             <div className="settings-menu">
@@ -326,12 +206,17 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
                     onOpenChange={this.toggleVisibility}
                 >
                     <Button
-                        className={classnames("menu-toggle", { active })}
+                        className={classnames("menu-toggle", {
+                            active,
+                            "menu-toggle--icon-only": labelMode === "icon",
+                        })}
                         data-track-note="chart_settings_menu_toggle"
                         aria-label="Chart settings"
                     >
                         <FontAwesomeIcon icon={faGear} />
-                        <span className="label">Settings</span>
+                        {labelMode === "label" && (
+                            <span className="label">{SETTINGS_LABEL}</span>
+                        )}
                     </Button>
                     <Popover
                         className={GRAPHER_SETTINGS_CLASS}
@@ -364,14 +249,8 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
     }
 
     override render(): React.ReactElement | null {
-        const {
-            manager: { isOnChartTab },
-            showSettingsMenuToggle,
-        } = this
-
-        return isOnChartTab && showSettingsMenuToggle
-            ? this.renderSettingsButtonAndPopup()
-            : null
+        if (this.visibleSettings.length === 0) return null
+        return this.renderSettingsButtonAndPopup()
     }
 }
 
@@ -395,5 +274,47 @@ class SettingsGroup extends React.Component<SettingsGroupProps> {
                 {children}
             </section>
         )
+    }
+}
+
+export function buildSettingsContext(
+    manager: SettingsMenuManager
+): SettingsContext {
+    return {
+        isOnChartTab: !!manager.isOnChartTab,
+        chartType: manager.activeChartType ?? GRAPHER_CHART_TYPES.LineChart,
+        canChangeYScaleType: !!manager.yAxis.canChangeScaleType,
+        canChangeXScaleType: !!manager.xAxis.canChangeScaleType,
+        isFaceted: manager.facetStrategy !== FacetStrategy.none,
+        availableFacetStrategies: manager.availableFacetStrategies,
+        hideFacetControl: !!manager.hideFacetControl,
+        hasProjection: manager.filledDimensions.some(
+            (dimension) => dimension.display.isProjection
+        ),
+        hasSelection: makeSelectionArray(manager.selection).hasSelection,
+        hasXColumn: manager.xColumnSlug !== undefined,
+        isRelativeModeAllowedByChart: !!manager.isRelativeModeAllowedByChart,
+        hasTimeline: !!manager.hasTimeline,
+        hasXOverrideTime: manager.xOverrideTime !== undefined,
+    }
+}
+
+function listVisibleSettingsFromManager(
+    manager: SettingsMenuManager
+): SettingId[] {
+    return listVisibleSettings(
+        buildSettingsContext(manager),
+        readDrawerState(manager)
+    )
+}
+
+export function readDrawerState(manager: SettingsMenuManager): DrawerState {
+    return {
+        isRelativeMode: !!manager.isRelativeMode,
+        yScaleType: manager.yAxis.scaleType ?? ScaleType.linear,
+        xScaleType: manager.xAxis.scaleType ?? ScaleType.linear,
+        zoomToSelection: !!manager.zoomToSelection,
+        showNoDataArea: !!manager.showNoDataArea,
+        yAxisFacetDomain: manager.yAxis.facetDomain ?? FacetAxisDomain.shared,
     }
 }
