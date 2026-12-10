@@ -721,6 +721,11 @@ export {
     PostsGdocsLinksTableName,
 } from "./dbTypes/PostsGdocsLinks.js"
 export {
+    type DbPlainPostGdocMigrationTarget,
+    type DbInsertPostGdocMigrationTarget,
+    PostsGdocsMigrationTargetsTableName,
+} from "./dbTypes/PostsGdocsMigrationTargets.js"
+export {
     type DbInsertPostGdocTombstone,
     type DbPlainPostGdocTombstone,
 } from "./dbTypes/PostsGdocsTombstones.js"

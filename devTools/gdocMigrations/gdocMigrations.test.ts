@@ -631,4 +631,50 @@ describe("propertyPatcher end to end", () => {
             "cannot-delete-final-newline",
         ])
     })
+
+    it("fails closed when deleting a property on a derived native heading block", async () => {
+        const document = buildDoc([
+            "[+body]",
+            { segments: ["My heading"], heading: 2 },
+            "[]",
+        ])
+        const patch = await applyTransformToDoc(
+            document,
+            "heading",
+            removeProperty("level")
+        )
+        expect(patch.requests).toEqual([])
+        expect(patch.flags.map((f) => f.reason)).toEqual([
+            "derived-or-synthetic-target-line",
+        ])
+    })
+
+    it("fails closed when deleting a derived native heading block", async () => {
+        const document = buildDoc([
+            "[+body]",
+            { segments: ["My heading"], heading: 2 },
+            "[]",
+        ])
+        const patch = await applyTransformToDoc(document, "heading", () => null)
+        expect(patch.requests).toEqual([])
+        expect(patch.flags.map((f) => f.reason)).toEqual([
+            "block-open-or-close-line-not-patchable",
+        ])
+    })
+
+    it("still deletes an explicit block that contains a native heading", async () => {
+        const document = buildDoc([
+            "[+body]",
+            "{.callout}",
+            "[.text]",
+            { segments: ["Nested heading"], heading: 2 },
+            "[]",
+            "{}",
+            "[]",
+        ])
+        const patch = await applyTransformToDoc(document, "callout", () => null)
+        expect(patch.flags).toEqual([])
+        const result = simulateRequests(document, patch.requests)
+        expect(result).toEqual("[+body]\n[]\n")
+    })
 })
