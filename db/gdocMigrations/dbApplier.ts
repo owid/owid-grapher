@@ -197,6 +197,24 @@ function buildGdocForDerivedUpdates(
     }
 }
 
+async function batchInsert(
+    queryRunner: ContentQueryRunner,
+    table: string,
+    columns: string[],
+    rows: unknown[][]
+): Promise<void> {
+    if (rows.length === 0) return
+    const rowPlaceholder = `(${columns.map(() => "?").join(", ")})`
+    const columnList = columns.join(", ")
+    for (const chunk of _.chunk(rows, INSERT_CHUNK_SIZE)) {
+        const placeholders = chunk.map(() => rowPlaceholder).join(", ")
+        await queryRunner.query(
+            `INSERT INTO ${table} (${columnList}) VALUES ${placeholders}`,
+            chunk.flat()
+        )
+    }
+}
+
 async function refreshComponentsForGdoc(
     queryRunner: ContentQueryRunner,
     gdocId: string,
@@ -221,19 +239,12 @@ async function refreshComponentsForGdoc(
         `DELETE FROM ${PostsGdocsComponentsTableName} WHERE gdocId = ?`,
         [gdocId]
     )
-    for (const chunk of _.chunk(components, INSERT_CHUNK_SIZE)) {
-        const placeholders = chunk.map(() => "(?, ?, ?, ?)").join(", ")
-        const params = chunk.flatMap((component) => [
-            component.gdocId,
-            component.config,
-            component.parent,
-            component.path,
-        ])
-        await queryRunner.query(
-            `INSERT INTO ${PostsGdocsComponentsTableName} (gdocId, config, parent, path) VALUES ${placeholders}`,
-            params
-        )
-    }
+    await batchInsert(
+        queryRunner,
+        PostsGdocsComponentsTableName,
+        ["gdocId", "config", "parent", "path"],
+        components.map((c) => [c.gdocId, c.config, c.parent, c.path])
+    )
 }
 
 async function refreshLinksForGdoc(
@@ -257,10 +268,20 @@ async function refreshLinksForGdoc(
         `DELETE FROM ${PostsGdocsLinksTableName} WHERE sourceId = ?`,
         [gdoc.id]
     )
-    if (!published || links.length === 0) return
-    for (const chunk of _.chunk(links, INSERT_CHUNK_SIZE)) {
-        const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ")
-        const params = chunk.flatMap((link) => [
+    if (!published) return
+    await batchInsert(
+        queryRunner,
+        PostsGdocsLinksTableName,
+        [
+            "sourceId",
+            "target",
+            "linkType",
+            "componentType",
+            "text",
+            "queryString",
+            "hash",
+        ],
+        links.map((link) => [
             link.sourceId,
             link.target,
             link.linkType,
@@ -269,11 +290,7 @@ async function refreshLinksForGdoc(
             link.queryString,
             link.hash,
         ])
-        await queryRunner.query(
-            `INSERT INTO ${PostsGdocsLinksTableName} (sourceId, target, linkType, componentType, text, queryString, hash) VALUES ${placeholders}`,
-            params
-        )
-    }
+    )
 }
 
 /**
@@ -343,16 +360,16 @@ async function* iterateContentBatches(
     }
 }
 
-async function scanAndTransformRows(
+type RowTransformer = (
+    row: ContentRow,
+    before: unknown
+) => Promise<{ after: unknown; changed: boolean }>
+
+function buildRowTransformer(
     queryRunner: ContentQueryRunner,
     migration: GdocMigration,
-    options: DbPlanOptions,
-    onChange: (change: DbRowChange, row: ContentRow) => void | Promise<void>
-): Promise<number> {
-    const direction = options.direction ?? "up"
-    const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE
-
-    // Validate before touching the DB so missing transforms fail fast
+    direction: DbMigrationDirection
+): RowTransformer {
     if (migration.mode === "frontmatter") {
         const ops = direction === "up" ? migration.ops : migration.downOps
         if (!ops) {
@@ -360,18 +377,15 @@ async function scanAndTransformRows(
                 `migration "${migration.name}" has no downOps — its DB side is not reversible`
             )
         }
-        let scanned = 0
-        for await (const batch of iterateContentBatches(
-            queryRunner,
-            options.ids,
-            batchSize
-        )) {
-            scanned += batch.length
-            for (const { change, row } of planFrontmatterRows(batch, ops)) {
-                await onChange(change, row)
-            }
+        return async (_row, before) => {
+            if (!_.isPlainObject(before))
+                return { after: before, changed: false }
+            const { content, changed } = applyFrontmatterOpsToContent(
+                before as Record<string, unknown>,
+                ops
+            )
+            return { after: content, changed }
         }
-        return scanned
     }
 
     const dbTransform =
@@ -385,6 +399,31 @@ async function scanAndTransformRows(
     }
     const query: SqlQueryFn = (sql, parameters) =>
         queryRunner.query(sql, parameters)
+    return async (row, before) => {
+        const context: MigrationContext = { gdocId: row.id, query }
+        const result = await transformNode(
+            before,
+            migration,
+            dbTransform,
+            context
+        )
+        return { after: result.node, changed: result.changed }
+    }
+}
+
+async function scanAndTransformRows(
+    queryRunner: ContentQueryRunner,
+    migration: GdocMigration,
+    options: DbPlanOptions,
+    onChange: (change: DbRowChange, row: ContentRow) => void | Promise<void>
+): Promise<number> {
+    const direction = options.direction ?? "up"
+    const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE
+
+    // Build the per-row transformer first so missing transforms/ops fail fast
+    // before touching the DB.
+    const transformRow = buildRowTransformer(queryRunner, migration, direction)
+
     let scanned = 0
     for await (const batch of iterateContentBatches(
         queryRunner,
@@ -393,52 +432,13 @@ async function scanAndTransformRows(
     )) {
         scanned += batch.length
         for (const row of batch) {
-            const content = JSON.parse(row.content) as unknown
-            const context: MigrationContext = { gdocId: row.id, query }
-            const result = await transformNode(
-                content,
-                migration,
-                dbTransform,
-                context
-            )
+            const before = JSON.parse(row.content) as unknown
+            const result = await transformRow(row, before)
             if (!result.changed) continue
-            await onChange(
-                {
-                    id: row.id,
-                    before: content,
-                    after: result.node,
-                },
-                row
-            )
+            await onChange({ id: row.id, before, after: result.after }, row)
         }
     }
     return scanned
-}
-
-function planFrontmatterRows(
-    rows: ContentRow[],
-    ops: FrontmatterOp[]
-): Array<{ change: DbRowChange; row: ContentRow }> {
-    const results: Array<{ change: DbRowChange; row: ContentRow }> = []
-    for (const row of rows) {
-        const parsed = JSON.parse(row.content) as unknown
-        if (!_.isPlainObject(parsed)) continue
-        const { content, changed } = applyFrontmatterOpsToContent(
-            parsed as Record<string, unknown>,
-            ops
-        )
-        if (!changed) continue
-
-        results.push({
-            change: {
-                id: row.id,
-                before: parsed,
-                after: content,
-            },
-            row,
-        })
-    }
-    return results
 }
 
 /** Mirrors the frontmatter parser's boolean coercion for stored values */
@@ -450,11 +450,7 @@ function coerceDbScalar(value: string | boolean | number): unknown {
     return value
 }
 
-/**
- * Applies frontmatter ops to a parsed posts_gdocs.content object. Exported
- * for tests; pure.
- */
-export function applyFrontmatterOpsToContent(
+function applyFrontmatterOpsToContent(
     original: Record<string, unknown>,
     ops: FrontmatterOp[]
 ): { content: Record<string, unknown>; changed: boolean } {

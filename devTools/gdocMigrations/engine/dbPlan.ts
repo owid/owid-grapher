@@ -1,11 +1,16 @@
-import * as db from "../../../db/db.js"
 import {
     DbMigrationDirection,
     DbRowChange,
     planGdocMigrationDb,
 } from "../../../db/gdocMigrations/dbApplier.js"
-import { GdocMigration } from "../types.js"
+import { GdocMigration, SqlQueryFn } from "../types.js"
 import { describeJsonDiff, diffShape, JsonDiffLine } from "./jsonDiff.js"
+import {
+    createDbQuery,
+    formatIdSample,
+    printShapeGroups,
+    runDiscoverQuery,
+} from "./runner.js"
 
 export interface DbPlanRunnerOptions {
     migration: GdocMigration
@@ -16,8 +21,6 @@ export interface DbPlanRunnerOptions {
     direction: DbMigrationDirection
 }
 
-const MAX_IDS_SHOWN = 10
-
 /**
  * Dry-runs the migration's DB side (dbTransform / frontmatter ops) against
  * the local posts_gdocs table and prints what would change, grouped by diff
@@ -26,17 +29,13 @@ const MAX_IDS_SHOWN = 10
  * to describe the same docs.
  */
 export async function runDbPlan(options: DbPlanRunnerOptions): Promise<void> {
-    const knex = db.knexInstance()
-    const queryRunner = {
-        query: (sql: string, parameters?: unknown[]) =>
-            db.knexRaw(knex, sql, parameters),
-    }
+    const query = createDbQuery()
     console.log(
         `Planning the DB side of "${options.migration.name}" (${options.direction})` +
             (options.ids ? ` for ${options.ids.length} doc(s)` : "") +
             "…"
     )
-    const plan = await planGdocMigrationDb(queryRunner, options.migration, {
+    const plan = await planGdocMigrationDb({ query }, options.migration, {
         ids: options.ids,
         direction: options.direction,
     })
@@ -49,26 +48,12 @@ export async function runDbPlan(options: DbPlanRunnerOptions): Promise<void> {
         `\nDB plan: scanned ${plan.scanned} posts_gdocs row(s), ${changes.length} would change`
     )
 
-    const groups = new Map<string, { ids: string[]; shape: string[] }>()
-    for (const change of changes) {
-        const shape = diffShape(change.diff)
-        const key = shape.join("\n")
-        const group = groups.get(key) ?? { ids: [], shape }
-        group.ids.push(change.id)
-        groups.set(key, group)
-    }
-    let groupNumber = 1
-    for (const group of [...groups.values()].sort(
-        (a, b) => b.ids.length - a.ids.length
-    )) {
-        console.log(`\nGroup ${groupNumber++} — ${group.ids.length} doc(s):`)
-        for (const line of group.shape) console.log(`  ${line}`)
-        const shown = group.ids.slice(0, MAX_IDS_SHOWN)
-        const more = group.ids.length - shown.length
-        console.log(
-            `  ids: ${shown.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`
-        )
-    }
+    printShapeGroups(
+        changes.map((change) => ({
+            id: change.id,
+            shape: diffShape(change.diff),
+        }))
+    )
 
     if (changes.length > 0) {
         const shown = changes.slice(0, options.limit)
@@ -80,7 +65,7 @@ export async function runDbPlan(options: DbPlanRunnerOptions): Promise<void> {
 
     // discover describes the *forward* migration's docs
     if (!options.ids && options.direction === "up")
-        await printDiscoverCrossCheck(options.migration, changes)
+        await printDiscoverCrossCheck(query, options.migration, changes)
 }
 
 function printChange(change: DbRowChange & { diff: JsonDiffLine[] }): void {
@@ -96,17 +81,12 @@ function printChange(change: DbRowChange & { diff: JsonDiffLine[] }): void {
  * only needs to be a superset) but worth a look.
  */
 async function printDiscoverCrossCheck(
+    query: SqlQueryFn,
     migration: GdocMigration,
     changes: DbRowChange[]
 ): Promise<void> {
-    const rows = await db.knexRaw<Record<string, unknown>>(
-        db.knexInstance(),
-        migration.discover
-    )
     const discovered = new Set(
-        rows
-            .map((row) => Object.values(row)[0])
-            .filter((value): value is string => typeof value === "string")
+        await runDiscoverQuery(query, migration.discover)
     )
     const changed = new Set(changes.map((change) => change.id))
     const changedNotDiscovered = [...changed].filter(
@@ -129,11 +109,7 @@ async function printDiscoverCrossCheck(
         console.log(
             `  · ${discoveredNotChanged.length} discovered doc(s) don't change in the DB (fine if discover is a deliberate superset):`
         )
-        const shown = discoveredNotChanged.slice(0, MAX_IDS_SHOWN)
-        const more = discoveredNotChanged.length - shown.length
-        console.log(
-            `    ${shown.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`
-        )
+        console.log(`    ${formatIdSample(discoveredNotChanged)}`)
     }
     if (changedNotDiscovered.length === 0 && discoveredNotChanged.length === 0)
         console.log("  ✓ discover and the DB plan agree exactly")

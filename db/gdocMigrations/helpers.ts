@@ -14,7 +14,7 @@ export class RenameCollisionError extends Error {
     }
 }
 
-export function renameObjectKey(
+function renameObjectKey(
     object: Record<string, unknown>,
     from: string,
     to: string

@@ -49,6 +49,16 @@ function isMissingTableError(error: unknown): boolean {
     return code === "ER_NO_SUCH_TABLE" || errno === 1146
 }
 
+export async function runDiscoverQuery(
+    query: SqlQueryFn,
+    discoverSql: string
+): Promise<string[]> {
+    const rows = (await query(discoverSql)) as Array<Record<string, unknown>>
+    return rows
+        .map((row) => Object.values(row)[0])
+        .filter((value): value is string => typeof value === "string")
+}
+
 export async function resolveIdsWithQuery(
     options: Pick<RunnerOptions, "migration" | "ids" | "publishedOnly">,
     query: SqlQueryFn
@@ -70,12 +80,10 @@ export async function resolveIdsWithQuery(
         if (!isMissingTableError(error)) throw error
     }
 
-    const rows = (await query(options.migration.discover)) as Array<
-        Record<string, unknown>
-    >
-    const discoveredIds = rows
-        .map((row) => Object.values(row)[0])
-        .filter((value): value is string => typeof value === "string")
+    const discoveredIds = await runDiscoverQuery(
+        query,
+        options.migration.discover
+    )
     let ids = [...new Set([...recordedIds, ...discoveredIds])]
 
     if (options.publishedOnly && ids.length > 0) {
@@ -105,7 +113,7 @@ export async function teardownDb(): Promise<void> {
  * One function instance is created per run so helpers like
  * resolveOwidUrlToGdoc can cache results per run via WeakMap.
  */
-function createDbQuery(): SqlQueryFn {
+export function createDbQuery(): SqlQueryFn {
     return (sql, parameters) => db.knexRaw(db.knexInstance(), sql, parameters)
 }
 
@@ -404,10 +412,38 @@ function printDocLine(result: DocResult): void {
 
 const MAX_IDS_SHOWN = 10
 
+export function formatIdSample(ids: string[], max = MAX_IDS_SHOWN): string {
+    const shown = ids.slice(0, max)
+    const more = ids.length - shown.length
+    return `${shown.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`
+}
+
 /**
- * Groups docs by the shape of their edits so a 200-doc migration reads as a
- * handful of groups plus outliers, instead of 200 individual diffs.
+ * Groups items by their summary shape and prints groups largest-first so a
+ * 200-doc migration reads as a handful of groups instead of 200 individual
+ * diffs. Shared by `plan` and `db-plan`.
  */
+export function printShapeGroups(
+    items: Array<{ id: string; shape: string[] }>
+): void {
+    const groups = new Map<string, { ids: string[]; shape: string[] }>()
+    for (const item of items) {
+        const key = item.shape.join("\n")
+        const group = groups.get(key) ?? { ids: [], shape: item.shape }
+        group.ids.push(item.id)
+        groups.set(key, group)
+    }
+
+    let groupNumber = 1
+    for (const group of [...groups.values()].sort(
+        (a, b) => b.ids.length - a.ids.length
+    )) {
+        console.log(`\nGroup ${groupNumber++} — ${group.ids.length} doc(s):`)
+        for (const line of group.shape) console.log(`  ${line}`)
+        console.log(`  ids: ${formatIdSample(group.ids)}`)
+    }
+}
+
 function printPlanReport(results: DocResult[]): void {
     const withEdits = results.filter((result) => result.status === "planned")
     const flagged = results.filter((result) => result.status === "flagged")
@@ -419,29 +455,12 @@ function printPlanReport(results: DocResult[]): void {
             `${noMatch.length} without matches, ${failed.length} failed`
     )
 
-    const groups = new Map<string, { gdocIds: string[]; shape: string[] }>()
-    for (const result of withEdits) {
-        const shape = [...new Set(result.plan?.editSummaries ?? [])].sort()
-        const key = shape.join("\n")
-        const group = groups.get(key) ?? { gdocIds: [], shape }
-        group.gdocIds.push(result.gdocId)
-        groups.set(key, group)
-    }
-
-    let groupNumber = 1
-    for (const group of [...groups.values()].sort(
-        (a, b) => b.gdocIds.length - a.gdocIds.length
-    )) {
-        console.log(
-            `\nGroup ${groupNumber++} — ${group.gdocIds.length} doc(s):`
-        )
-        for (const summary of group.shape) console.log(`  ${summary}`)
-        const shown = group.gdocIds.slice(0, MAX_IDS_SHOWN)
-        const more = group.gdocIds.length - shown.length
-        console.log(
-            `  ids: ${shown.join(", ")}${more > 0 ? ` (+${more} more)` : ""}`
-        )
-    }
+    printShapeGroups(
+        withEdits.map((result) => ({
+            id: result.gdocId,
+            shape: [...new Set(result.plan?.editSummaries ?? [])].sort(),
+        }))
+    )
 
     if (flagged.length > 0) {
         console.log("\nFlagged (manual handling needed):")

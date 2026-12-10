@@ -18,12 +18,12 @@ import {
 import { gdocToSourceMappedLines } from "./sourceMap.js"
 import {
     BlockMatch,
+    extractRawBlock,
     PropertyLine,
     ScanResult,
     scanScopes,
     structuralLineText,
 } from "./scopeScanner.js"
-import { extractRawBlock } from "./extractBlock.js"
 import {
     buildPatches,
     diffBlockValues,
@@ -62,7 +62,7 @@ interface ModePlan {
  * query the DB) — calling context.query then fails loudly instead of silently
  * misplanning.
  */
-export const NO_DB_QUERY: SqlQueryFn = () => {
+const NO_DB_QUERY: SqlQueryFn = () => {
     throw new Error(
         "context.query needs DB access — run via the CLI, which injects a DB-backed query function"
     )
@@ -227,8 +227,7 @@ function blockDocRange(
 // Frontmatter mode
 // ---------------------------------------------------------------------------
 
-const RAW_FRONTMATTER_VALUE = /^[ \t]*[A-Za-z0-9-_.]+[ \t]*:(.*)$/
-const STRUCTURAL_FRONTMATTER_VALUE = /^[A-Za-z0-9-_.]+[ \t]*:(.*)$/
+const FRONTMATTER_VALUE = /^[ \t]*[A-Za-z0-9-_.]+[ \t]*:(.*)$/
 
 function extractFrontmatterValue(
     lines: SourceLine[],
@@ -236,8 +235,8 @@ function extractFrontmatterValue(
 ): string {
     const firstLineText = lines[property.lineIndex].text
     const firstMatch =
-        firstLineText.match(RAW_FRONTMATTER_VALUE) ??
-        structuralLineText(firstLineText).match(STRUCTURAL_FRONTMATTER_VALUE)
+        firstLineText.match(FRONTMATTER_VALUE) ??
+        structuralLineText(firstLineText).match(FRONTMATTER_VALUE)
     const firstValue = (firstMatch?.[1] ?? "").trim()
     if (!property.multiline) return firstValue
     const continuation = lines
@@ -416,7 +415,7 @@ function truncate(value: string): string {
         : value
 }
 
-export function describeEdit(label: string, edit: PropertyEdit): string {
+function describeEdit(label: string, edit: PropertyEdit): string {
     switch (edit.kind) {
         case "rename-key":
             return `${label}: rename "${edit.oldKey}" → "${edit.newKey}"`

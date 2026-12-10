@@ -140,7 +140,7 @@ export type GdocMigration = ComponentGdocMigration | FrontmatterGdocMigration
  * Structured top-level sections that the ArchieML serializer cannot
  * round-trip — migrations must not touch them.
  */
-export const FORBIDDEN_FRONTMATTER_KEYS = ["refs", "faqs", "details"]
+const FORBIDDEN_FRONTMATTER_KEYS = ["refs", "faqs", "details"]
 
 export function frontmatterOpKeys(op: FrontmatterOp): string[] {
     return op.kind === "rename-key" ? [op.from, op.to] : [op.key]

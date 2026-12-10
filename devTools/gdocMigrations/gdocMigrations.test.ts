@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest"
 import { type docs_v1 } from "@googleapis/docs"
 import { gdocToArchie } from "@ourworldindata/gdoc-pipeline"
 import { gdocToSourceMappedLines, joinSourceLines } from "./engine/sourceMap.js"
-import { scanScopes } from "./engine/scopeScanner.js"
-import { extractRawBlock } from "./engine/extractBlock.js"
+import { extractRawBlock, scanScopes } from "./engine/scopeScanner.js"
 import {
     buildPatches,
     diffBlockValues,
