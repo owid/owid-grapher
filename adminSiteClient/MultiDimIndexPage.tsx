@@ -388,7 +388,7 @@ function createColumns(
             ),
         },
         {
-            title: "Last updated",
+            title: "Updated",
             dataIndex: "updatedAt",
             key: "updatedAt",
             defaultSortOrder: "descend",
@@ -637,6 +637,7 @@ export function MultiDimIndexPage() {
                     autoFocus
                 />
                 <Table
+                    className="chart-list__table"
                     size="small"
                     tableLayout="auto"
                     scroll={{ x: true }}

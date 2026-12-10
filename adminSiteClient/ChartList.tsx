@@ -583,7 +583,7 @@ function createColumns({
               }
             : undefined,
         {
-            title: "Last updated",
+            title: "Updated",
             key: "lastEditedAt",
             sorter: (a, b) => compareTimes(a.lastEditedAt, b.lastEditedAt),
             sortDirections: descendFirst,
@@ -920,6 +920,7 @@ class ChartTable extends React.Component<ChartTableProps> {
 
         return (
             <Table<ChartListItem>
+                className="chart-list__table"
                 size="small"
                 tableLayout="auto"
                 scroll={{ x: true }}

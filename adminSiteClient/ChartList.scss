@@ -1,3 +1,10 @@
+// Column titles stay on one line. Columns are sized to their content, and the
+// long chart titles squeeze the others, which would break a two-word title
+// like "Narrative charts" in two
+.chart-list__table .ant-table-thead > tr > th {
+    white-space: nowrap;
+}
+
 .chart-list__preview {
     display: block;
     width: 104px;
