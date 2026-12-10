@@ -724,7 +724,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
     toPrettyCsv(options?: {
         excludeColumns?: ColumnSlug[]
-        sortBy?: ColumnSlug[]
+        sortBy?: [ColumnSlug] | [ColumnSlug, ColumnSlug]
         useShortNames?: boolean
     }): string {
         const {

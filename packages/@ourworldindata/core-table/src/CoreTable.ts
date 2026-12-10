@@ -616,7 +616,7 @@ export class CoreTable<
         )
     }
 
-    sortBy(slugs: ColumnSlug[]): this {
+    sortBy(slugs: [ColumnSlug] | [ColumnSlug, ColumnSlug]): this {
         const description = `Sort by ${slugs.join(",")}`
         const sorted = sortColumnStore(this.columnStore, slugs)
 
