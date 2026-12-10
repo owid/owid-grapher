@@ -1326,36 +1326,39 @@ class FilterMask {
         mode: "every" | "some",
         isValid: (value: CoreValueType) => boolean = isNotErrorValue
     ): FilterMask {
-        const presentColumns = columns.filter(
-            (column): column is CoreValueType[] => column !== undefined
-        )
+        const presentColumns = columns.filter((column) => column !== undefined)
         const mask = new Uint8Array(numRows)
         let numKept = 0
 
-        if (mode === "every") {
-            mask.fill(1)
-            numKept = numRows
-            for (const column of presentColumns) {
-                for (let i = 0; i < numRows; i++) {
-                    if (mask[i] && !isValid(column[i])) {
-                        mask[i] = 0
-                        numKept--
+        switch (mode) {
+            case "every":
+                mask.fill(1)
+                numKept = numRows
+                for (const column of presentColumns) {
+                    for (let i = 0; i < numRows; i++) {
+                        if (mask[i] && !isValid(column[i])) {
+                            mask[i] = 0
+                            numKept--
+                        }
                     }
                 }
-            }
-        } else if (presentColumns.length < columns.length) {
-            // A missing column is valid in every row
-            mask.fill(1)
-            numKept = numRows
-        } else {
-            for (const column of presentColumns) {
-                for (let i = 0; i < numRows; i++) {
-                    if (!mask[i] && isValid(column[i])) {
-                        mask[i] = 1
-                        numKept++
+                break
+            case "some":
+                if (presentColumns.length < columns.length) {
+                    // A missing column is valid in every row
+                    mask.fill(1)
+                    numKept = numRows
+                    break
+                }
+                for (const column of presentColumns) {
+                    for (let i = 0; i < numRows; i++) {
+                        if (!mask[i] && isValid(column[i])) {
+                            mask[i] = 1
+                            numKept++
+                        }
                     }
                 }
-            }
+                break
         }
 
         return new FilterMask(mask, numKept)
@@ -1385,6 +1388,14 @@ class FilterMask {
         if (this.isNoop()) return columnStore
 
         const { mask, numKept } = this
+
+        // Optimization: no need to scan the mask if we're dropping all rows
+        if (numKept === 0) {
+            const emptyColumns: CoreColumnStore = {}
+            for (const slug of Object.keys(columnStore)) emptyColumns[slug] = []
+            return emptyColumns
+        }
+
         // Branchless: always write i, but only advance past it if the row is kept.
         // This avoids mispredicted branches on irregular masks. The +1 slot absorbs
         // the write after the last kept row.
