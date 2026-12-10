@@ -1089,7 +1089,15 @@ export class GrapherState
         if (this.isOnSlopeChartTab || this.isOnDumbbellTab)
             return table.filterByTargetTimes([startTime, endTime])
 
-        return table.filterByTimeRange(startTime, endTime, { sortByTime: true })
+        const filtered = table.filterByTimeRange(startTime, endTime, {
+            sortByTime: false,
+        })
+        return filtered.timeColumn.isMissing
+            ? filtered
+            : filtered.sortBy([
+                  filtered.entityNameSlug,
+                  filtered.timeColumn.slug,
+              ])
     }
 
     /** The final transformed table ready for chart rendering */

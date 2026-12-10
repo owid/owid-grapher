@@ -150,8 +150,11 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
         table = table.filterByTimeRange(
             originalTimeDomainStart ?? -Infinity,
             originalTimeDomainEnd ?? Infinity,
-            { sortByTime: true }
+            { sortByTime: false }
         )
+        if (!table.timeColumn.isMissing) {
+            table = table.sortBy([table.entityNameSlug, table.timeColumn.slug])
+        }
 
         return table
     }

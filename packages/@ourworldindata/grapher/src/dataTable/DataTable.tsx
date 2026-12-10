@@ -112,8 +112,11 @@ export class DataTable extends React.Component<DataTableProps> {
         table = table.filterByTimeRange(
             this.manager.closestTimelineMinTime ?? -Infinity,
             this.manager.closestTimelineMaxTime ?? Infinity,
-            { sortByTime: true }
+            { sortByTime: false }
         )
+        if (!table.timeColumn.isMissing) {
+            table = table.sortBy([table.entityNameSlug, table.timeColumn.slug])
+        }
 
         return table
     }

@@ -53,7 +53,7 @@ it("uses the transformed data for display in country mode", () => {
     const { chart } = makeFacetChart(table, {
         // simulate the transformation that is done by Grapher on the data
         transformedTable: table.filterByTimeRange(2002, 2008, {
-            sortByTime: true,
+            sortByTime: false,
         }),
         facetStrategy: FacetStrategy.entity,
     })
