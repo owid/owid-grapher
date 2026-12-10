@@ -937,6 +937,13 @@ export const sortColumnStore = (
     const len = firstCol.length
     if (len <= 1) return columnStore
 
+    // Fail loudly on a misspelled slug rather than silently sorting by fewer columns
+    for (const slug of slugs) {
+        if (!(slug in columnStore))
+            throw new Error(
+                `Can't sort by column "${slug}": not in column store`
+            )
+    }
     const col1 = columnStore[slugs[0]]
     const col2 = slugs.length === 2 ? columnStore[slugs[1]] : undefined
 

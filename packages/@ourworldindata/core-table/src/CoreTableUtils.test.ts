@@ -773,6 +773,14 @@ describe(sortColumnStore, () => {
         }
     })
 
+    it("throws when a sort column is missing from the store", () => {
+        const store = { a: [2, 1], b: [1, 2] }
+        expect(() => sortColumnStore(store, ["a", "missing"])).toThrow(
+            /missing/
+        )
+        expect(() => sortColumnStore(store, ["missing"])).toThrow(/missing/)
+    })
+
     it("falls back cleanly on Infinity and ErrorValues", () => {
         const n = 100
         const withInf = Array.from({ length: n }, (_, i) =>
