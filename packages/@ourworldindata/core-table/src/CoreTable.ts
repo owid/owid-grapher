@@ -1,7 +1,6 @@
 import * as _ from "lodash-es"
 import {
     intersection,
-    isPresent,
     ColumnSlug,
     PrimitiveType,
     imemo,
@@ -46,6 +45,7 @@ import {
     sortColumnStore,
     emptyColumnsInFirstRowInDelimited,
     truncate,
+    int32Range,
 } from "./CoreTableUtils.js"
 import {
     ErrorValueTypes,
@@ -402,8 +402,8 @@ export class CoreTable<
         return columnStoreToRows(this.columnStore) as ROW_TYPE[]
     }
 
-    @imemo get indices(): number[] {
-        return _.range(0, this.numRows)
+    @imemo get indices(): Int32Array {
+        return int32Range(this.numRows)
     }
 
     *[Symbol.iterator](): Generator<CoreRow, void, unknown> {
@@ -413,17 +413,19 @@ export class CoreTable<
         }
     }
 
-    getTimesAtIndices(indices: number[]): number[] {
+    getTimesAtIndices(indices: ArrayLike<number>): number[] {
         if (!indices.length) return []
         return this.getValuesAtIndices(this.timeColumn.slug, indices) as Time[]
     }
 
     getValuesAtIndices(
         columnSlug: ColumnSlug,
-        indices: number[]
+        indices: ArrayLike<number>
     ): CoreValueType[] {
         const values = this.get(columnSlug).valuesIncludingErrorValues
-        return indices.map((index) => values[index])
+        const result: CoreValueType[] = new Array(indices.length)
+        for (let i = 0; i < indices.length; i++) result[i] = values[indices[i]]
+        return result
     }
 
     @imemo get firstRow(): ROW_TYPE {
@@ -554,37 +556,19 @@ export class CoreTable<
     ): Map<PrimitiveType, PrimitiveType> {
         const indexCol = this.get(indexColumnSlug)
         const valueCol = this.get(valueColumnSlug)
+        const map = new Map<PrimitiveType, PrimitiveType>()
+        if (indexCol.isMissing || valueCol.isMissing) return map
         const indexValues = indexCol.valuesIncludingErrorValues
         const valueValues = valueCol.valuesIncludingErrorValues
-        const valueIndices = new Set(valueCol.validRowIndices)
-        const intersection = indexCol.validRowIndices.filter((index) =>
-            valueIndices.has(index)
-        )
-
-        const map = new Map<PrimitiveType, PrimitiveType>()
-        intersection.forEach((index) => {
-            map.set(
-                indexValues[index] as PrimitiveType,
-                valueValues[index] as PrimitiveType
-            )
+        indexCol.validRowIndices.forEach((index) => {
+            const value = valueValues[index]
+            if (!isNotErrorValue(value)) return
+            map.set(indexValues[index] as PrimitiveType, value)
         })
         return map
     }
 
-    grep(searchStringOrRegex: string | RegExp): this {
-        return this.rowFilter((row) => {
-            const line = Object.values(row).join(" ")
-            return typeof searchStringOrRegex === "string"
-                ? line.includes(searchStringOrRegex)
-                : searchStringOrRegex.test(line)
-        }, `Kept rows that matched '${searchStringOrRegex.toString()}'`)
-    }
-
-    rowFilter(
-        predicate: (row: ROW_TYPE, index: number) => boolean,
-        opName: string
-    ): this {
-        const mask = new FilterMask(this.numRows, this.rows.map(predicate)) // Warning: this will be slow
+    private filterByMask(mask: FilterMask, opName: string): this {
         if (mask.isNoop()) return this.noopTransform(opName)
 
         return this.transform(
@@ -601,18 +585,12 @@ export class CoreTable<
         predicate: (value: CoreValueType, index: number) => boolean,
         opName: string
     ): this {
-        const mask = new FilterMask(
-            this.numRows,
-            this.get(columnSlug).valuesIncludingErrorValues.map(predicate)
-        )
-        if (mask.isNoop()) return this.noopTransform(opName)
-
-        return this.transform(
-            this.columnStore,
-            this.defs,
-            opName,
-            TransformType.FilterRows,
-            mask
+        return this.filterByMask(
+            FilterMask.fromPredicate(
+                this.get(columnSlug).valuesIncludingErrorValues,
+                predicate
+            ),
+            opName
         )
     }
 
@@ -827,9 +805,10 @@ export class CoreTable<
         }
     }
 
-    rowsAt(indices: number[]): ROW_TYPE[] {
+    rowsAt(indices: ArrayLike<number>): ROW_TYPE[] {
         const { columnStore } = this
-        return indices.map(
+        return Array.from(
+            indices,
             (index) => makeRowFromColumnStore(index, columnStore) as ROW_TYPE
         )
     }
@@ -927,27 +906,33 @@ export class CoreTable<
         )
     }
 
-    isRowEmpty(index: number): boolean {
-        const { columnStore } = this
-        return (
-            this.columnSlugs
-                .map((slug) => columnStore[slug][index])
-                .filter((value) => isNotErrorValue(value) && value !== "")
-                .length === 0
+    /** Drops rows in which every cell is an ErrorValue or an empty string */
+    dropEmptyRows(): this {
+        return this.filterByMask(
+            FilterMask.keepingRowsWithValidValues(
+                this.numRows,
+                this.columnsForSlugs(this.columnSlugs),
+                "some",
+                (value) => isNotErrorValue(value) && value !== ""
+            ),
+            "Drop empty rows"
         )
     }
 
-    dropEmptyRows(): this {
-        return this.dropRowsAt(
-            this.indices
-                .map((index) => (this.isRowEmpty(index) ? index : null))
-                .filter(isPresent)
+    dropAllRows(): this {
+        return this.filterByMask(
+            FilterMask.droppingAll(this.numRows),
+            "Drop all rows"
         )
     }
 
     dropRowsWithErrorValuesForAnyColumn(slugs: ColumnSlug[]): this {
-        return this.rowFilter(
-            (row) => slugs.every((slug) => isNotErrorValue(row[slug])),
+        return this.filterByMask(
+            FilterMask.keepingRowsWithValidValues(
+                this.numRows,
+                this.columnsForSlugs(slugs),
+                "every"
+            ),
             `Drop rows with empty or ErrorValues in any column: ${slugs.join(
                 ", "
             )}`
@@ -955,12 +940,26 @@ export class CoreTable<
     }
 
     dropRowsWithErrorValuesForAllColumns(slugs: ColumnSlug[]): this {
-        return this.rowFilter(
-            (row) => slugs.some((slug) => isNotErrorValue(row[slug])),
+        return this.filterByMask(
+            FilterMask.keepingRowsWithValidValues(
+                this.numRows,
+                this.columnsForSlugs(slugs),
+                "some"
+            ),
             `Drop rows with empty or ErrorValues in every column: ${slugs.join(
                 ", "
             )}`
         )
+    }
+
+    /**
+     * The value arrays for the given slugs. A slug missing from the column store
+     * yields undefined, which (like a missing cell) doesn't count as an ErrorValue.
+     */
+    private columnsForSlugs(
+        slugs: ColumnSlug[]
+    ): (CoreValueType[] | undefined)[] {
+        return slugs.map((slug) => this.columnStore[slug])
     }
 
     renameColumn(oldSlug: ColumnSlug, newSlug: ColumnSlug): this {
@@ -993,8 +992,8 @@ export class CoreTable<
         )
     }
 
-    dropRowsAt(indices: number[], message?: string): this {
-        const mask = new FilterMask(this.numRows, indices, false)
+    dropRowsAt(indices: ArrayLike<number>, message?: string): this {
+        const mask = FilterMask.dropping(this.numRows, indices)
         if (mask.isNoop())
             return this.noopTransform(message ?? `Dropping 0 rows`)
 
@@ -1033,7 +1032,7 @@ export class CoreTable<
     ): this {
         if (columnSlugs.length === 0) return this
         const newStore: CoreColumnStore = { ...this.columnStore }
-        newStore[def.slug] = this.indices.map((index) => {
+        newStore[def.slug] = Array.from(this.indices, (index) => {
             const time = this.timeColumn.valuesIncludingErrorValues[index]
 
             const row: Record<
@@ -1293,43 +1292,133 @@ export class CoreTable<
 }
 
 class FilterMask {
-    private readonly mask: boolean[]
-    private readonly numRows: number
-    constructor(
-        numRows: number,
-        input: boolean[] | number[],
-        keepThese = true
-    ) {
-        this.numRows = numRows
-        if (typeof input[0] === "boolean") this.mask = input as boolean[]
-        else {
-            const set = new Set(input as number[])
-            this.mask = _.range(0, numRows).map((index) =>
-                set.has(index) ? keepThese : !keepThese
-            )
+    /** 1 for rows to keep, 0 for rows to drop */
+    private readonly mask: Uint8Array
+    private readonly numKept: number
+
+    /** `numKept` must equal the number of 1s in `mask` */
+    private constructor(mask: Uint8Array, numKept: number) {
+        this.mask = mask
+        this.numKept = numKept
+    }
+
+    static fromPredicate<T>(
+        items: readonly T[],
+        predicate: (item: T, index: number) => boolean
+    ): FilterMask {
+        const mask = new Uint8Array(items.length)
+        let numKept = 0
+        for (let i = 0; i < items.length; i++) {
+            if (predicate(items[i], i)) {
+                mask[i] = 1
+                numKept++
+            }
         }
+        return new FilterMask(mask, numKept)
+    }
+
+    /**
+     * Keeps a row if `every` / `some` of the given columns hold a valid value in it
+     * (by default: a non-ErrorValue). Missing columns (undefined) count as valid.
+     */
+    static keepingRowsWithValidValues(
+        numRows: number,
+        columns: (CoreValueType[] | undefined)[],
+        mode: "every" | "some",
+        isValid: (value: CoreValueType) => boolean = isNotErrorValue
+    ): FilterMask {
+        const presentColumns = columns.filter((column) => column !== undefined)
+        const mask = new Uint8Array(numRows)
+        let numKept = 0
+
+        switch (mode) {
+            case "every":
+                mask.fill(1)
+                numKept = numRows
+                for (const column of presentColumns) {
+                    if (numKept === 0) break
+                    for (let i = 0; i < numRows; i++) {
+                        if (mask[i] && !isValid(column[i])) {
+                            mask[i] = 0
+                            numKept--
+                        }
+                    }
+                }
+                break
+            case "some":
+                if (presentColumns.length < columns.length) {
+                    // A missing column is valid in every row
+                    mask.fill(1)
+                    numKept = numRows
+                    break
+                }
+                for (const column of presentColumns) {
+                    if (numKept === numRows) break
+                    for (let i = 0; i < numRows; i++) {
+                        if (!mask[i] && isValid(column[i])) {
+                            mask[i] = 1
+                            numKept++
+                        }
+                    }
+                }
+                break
+        }
+
+        return new FilterMask(mask, numKept)
+    }
+
+    static droppingAll(numRows: number): FilterMask {
+        return new FilterMask(new Uint8Array(numRows), 0)
+    }
+
+    static dropping(
+        numRows: number,
+        indicesToDrop: ArrayLike<number>
+    ): FilterMask {
+        const mask = new Uint8Array(numRows).fill(1)
+        let numKept = numRows
+        // oxlint-disable-next-line typescript/prefer-for-of
+        for (let i = 0; i < indicesToDrop.length; i++) {
+            const index = indicesToDrop[i]
+            if (index < 0 || index >= numRows) continue
+            // Only count each row once, even if it's listed several times
+            numKept -= mask[index]
+            mask[index] = 0
+        }
+        return new FilterMask(mask, numKept)
     }
 
     isNoop(): boolean {
-        return this.mask.every((value) => value)
+        return this.numKept === this.mask.length
     }
 
     apply(columnStore: CoreColumnStore): CoreColumnStore {
-        const columnsObject: CoreColumnStore = {}
-        const keepIndexes: number[] = []
-        for (let i = 0; i < this.numRows; i++) {
-            if (this.mask[i]) keepIndexes.push(i)
-        }
-
         // Optimization: early return if we're keeping all rows
-        if (keepIndexes.length === this.numRows) {
-            return columnStore
+        if (this.isNoop()) return columnStore
+
+        const { mask, numKept } = this
+
+        // Optimization: no need to scan the mask if we're dropping all rows
+        if (numKept === 0) {
+            const emptyColumns: CoreColumnStore = {}
+            for (const slug of Object.keys(columnStore)) emptyColumns[slug] = []
+            return emptyColumns
         }
 
+        // Branchless: always write i, but only advance past it if the row is kept.
+        // This avoids mispredicted branches on irregular masks. The +1 slot absorbs
+        // the write after the last kept row.
+        const keepIndexes = new Int32Array(numKept + 1)
+        for (let i = 0, j = 0; i < mask.length; i++) {
+            keepIndexes[j] = i
+            j += mask[i]
+        }
+
+        const columnsObject: CoreColumnStore = {}
         Object.keys(columnStore).forEach((slug) => {
             const originalColumn = columnStore[slug]
-            const newColumn: CoreValueType[] = new Array(keepIndexes.length)
-            for (let i = 0; i < keepIndexes.length; i++) {
+            const newColumn: CoreValueType[] = new Array(numKept)
+            for (let i = 0; i < numKept; i++) {
                 newColumn[i] = originalColumn[keepIndexes[i]]
             }
 

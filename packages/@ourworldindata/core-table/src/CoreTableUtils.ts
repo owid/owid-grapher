@@ -192,10 +192,30 @@ export interface ToleranceInterpolationContext extends InterpolationContext {
     timeToleranceBackwards: number
 }
 
+/**
+ * Binary search: returns the index of the first element in the ascending `arr` that is
+ * >= `value`, or `arr.length` if there is none. That's where `value` would be inserted to
+ * keep `arr` sorted (equivalent to remeda's `sortedIndex`, which only accepts plain arrays,
+ * not TypedArrays).
+ */
+export const binarySearchSortedIndex = (
+    arr: ArrayLike<number>,
+    value: number
+): number => {
+    let lo = 0
+    let hi = arr.length
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1
+        if (arr[mid] < value) lo = mid + 1
+        else hi = mid
+    }
+    return lo
+}
+
 export type InterpolationProvider<C extends InterpolationContext> = (
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: C,
     start: number,
     end: number
@@ -204,15 +224,18 @@ export type InterpolationProvider<C extends InterpolationContext> = (
 export function linearInterpolation(
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: LinearInterpolationContext,
     start: number = 0,
     end: number = valuesSortedByTimeAsc.length
 ): void {
     if (!valuesSortedByTimeAsc.length) return
 
-    const startIndexInValidIndices = R.sortedIndex(validIndices, start)
-    const endIndexInValidIndices = R.sortedIndex(validIndices, end)
+    const startIndexInValidIndices = binarySearchSortedIndex(
+        validIndices,
+        start
+    )
+    const endIndexInValidIndices = binarySearchSortedIndex(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
@@ -290,7 +313,7 @@ export function linearInterpolation(
 export function toleranceInterpolation(
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: ToleranceInterpolationContext,
     start: number = 0,
     end: number = valuesSortedByTimeAsc.length
@@ -300,8 +323,11 @@ export function toleranceInterpolation(
     // `validIndices` contains the indexes of all non-error values in `valuesSortedByTimeAsc`.
     // Here, we find the *indexes* of where `start` and `end` appear in `validIndices` (note that
     // `start` and `end` themselves are indexes into `valuesSortedByTimeAsc`).
-    const startIndexInValidIndices = R.sortedIndex(validIndices, start)
-    const endIndexInValidIndices = R.sortedIndex(validIndices, end)
+    const startIndexInValidIndices = binarySearchSortedIndex(
+        validIndices,
+        start
+    )
+    const endIndexInValidIndices = binarySearchSortedIndex(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
@@ -706,7 +732,7 @@ const COUNTING_SORT_MAX_RANGE = 100_000
 // Below this length, a direct TypedArray comparison sort beats counting/dictionary setup overhead
 const SMALL_SORT_THRESHOLD = 64
 
-const int32Range = (len: number): Int32Array => {
+export const int32Range = (len: number): Int32Array => {
     const arr = new Int32Array(len)
     for (let i = 0; i < len; i++) arr[i] = i
     return arr
