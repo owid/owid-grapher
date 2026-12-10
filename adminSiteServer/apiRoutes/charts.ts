@@ -381,14 +381,24 @@ const saveNewChart = async (
                 configId,
                 patchConfigId,
                 isInheritanceEnabled,
+                slug,
                 createdAt,
                 updatedAt,
                 lastEditedAt,
                 lastEditedByUserId
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `,
-        [chartConfigId, patchConfigId, shouldInherit, now, now, now, user.id]
+        [
+            chartConfigId,
+            patchConfigId,
+            shouldInherit,
+            fullConfig.slug ?? null,
+            now,
+            now,
+            now,
+            user.id,
+        ]
     )
 
     // The chart config itself has an id field that should store the id of the
@@ -534,6 +544,7 @@ export const saveGrapher = async (
     const existingConfig = existingChart?.config
     const published = existingChart?.published ?? false
     newConfig = ingestGrapherConfig(newConfig)
+    if (newConfig.slug === "") delete newConfig.slug
 
     if (existingConfig && existingConfig.slug !== newConfig.slug)
         await setChartSlug(
@@ -624,6 +635,10 @@ export async function setChartSlug(
     newSlug: string | undefined
 ): Promise<void> {
     await validateChartSlug(knex, newSlug, chart.id, chart.published)
+    await db.knexRaw(knex, `UPDATE charts SET slug = ? WHERE id = ?`, [
+        newSlug ?? null,
+        chart.id,
+    ])
     if (!chart.published) return
 
     await db.knexRaw(

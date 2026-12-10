@@ -60,3 +60,8 @@ fields:
     description: Foreign key to users table. Tracks who published the chart.
   published:
     description: Whether the chart is published.
+  slug:
+    description: |
+      URL-friendly identifier for the chart, used in URLs like /grapher/[slug]. Unique across charts, and NULL for drafts that have none. Changed only by a rename, which also records the old slug in chart_slug_redirects when the chart is published.
+
+      As of 2026-12 the rendered config still carries the same value as `slug`, mirrored into chart_configs.slug, and the two are kept equal.

@@ -119,6 +119,7 @@ export async function insertTestChart(
         lastEditedAt: new Date(),
         lastEditedByUserId,
         published,
+        slug: config?.slug ?? null,
     }
     const [chartId] = await knexInstance(ChartsTableName).insert(row)
     return { chartId, configId, patchConfigId }

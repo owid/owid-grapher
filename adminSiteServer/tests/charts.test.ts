@@ -1696,6 +1696,87 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
     })
 })
 
+describe("charts.slug", { timeout: 15000 }, () => {
+    const config = {
+        $schema: latestGrapherConfigSchema,
+        title: "Chart with a slug column",
+        chartTypes: ["LineChart"],
+    }
+
+    const readSlugs = async (
+        chartId: number
+    ): Promise<{ column: string | null; config: string | null }> => {
+        const row = await env
+            .testKnex("charts")
+            .join("chart_configs", "chart_configs.id", "charts.configId")
+            .where("charts.id", chartId)
+            .first("charts.slug as column", "chart_configs.slug as config")
+        return { column: row.column, config: row.config }
+    }
+
+    const putSlug = async (chartId: number, slug: string): Promise<void> => {
+        const response = await env.request({
+            method: "PUT",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ ...config, slug }),
+        })
+        expect(response.success).toBe(true)
+    }
+
+    it("follows the slug through creation, PUT and PATCH renames", async () => {
+        const { chartId } = await env.request({
+            method: "POST",
+            path: "/charts",
+            body: JSON.stringify({ ...config, slug: "slug-column-a" }),
+        })
+        expect(await readSlugs(chartId)).toEqual({
+            column: "slug-column-a",
+            config: "slug-column-a",
+        })
+
+        await putSlug(chartId, "slug-column-b")
+        expect(await readSlugs(chartId)).toEqual({
+            column: "slug-column-b",
+            config: "slug-column-b",
+        })
+
+        await setChartPublished(env, chartId, true)
+        await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ slug: "slug-column-c" }),
+        })
+        expect(await readSlugs(chartId)).toEqual({
+            column: "slug-column-c",
+            config: "slug-column-c",
+        })
+
+        await putSlug(chartId, "slug-column-d")
+        expect(await readSlugs(chartId)).toEqual({
+            column: "slug-column-d",
+            config: "slug-column-d",
+        })
+    })
+
+    it("stores no slug for drafts saved with an empty one", async () => {
+        const createDraft = async (): Promise<number> => {
+            const { chartId } = await env.request({
+                method: "POST",
+                path: "/charts",
+                body: JSON.stringify({ ...config, slug: "" }),
+            })
+            return chartId
+        }
+        const first = await createDraft()
+        const second = await createDraft()
+        await putSlug(second, "slug-column-draft")
+        await putSlug(second, "")
+
+        expect(await readSlugs(first)).toEqual({ column: null, config: null })
+        expect(await readSlugs(second)).toEqual({ column: null, config: null })
+    })
+})
+
 describe("Chart addressing by config UUID", { timeout: 15000 }, () => {
     const testChartConfig: GrapherInterface = {
         $schema: latestGrapherConfigSchema,
