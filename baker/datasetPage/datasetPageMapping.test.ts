@@ -17,7 +17,7 @@ import {
     DatasetPageManifestTable,
     DatasetPageSourcesRow,
 } from "./datasetPageFiles.js"
-import { DatasetPageData } from "../../site/datasetPage/datasetPageTypes.js"
+import { DatasetPageData } from "@ourworldindata/types"
 import { DatasetPageChartLookup } from "../../db/model/DatasetPageCharts.js"
 
 // The dataset page is built from the page files the ETL publishes (a manifest
