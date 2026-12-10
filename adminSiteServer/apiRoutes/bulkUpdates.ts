@@ -118,19 +118,27 @@ export async function updateBulkChartConfigs(
         `,
         [chartIds.values().toArray()]
     )
-    const configMap = new Map<number, GrapherInterface>(
-        configsAndIds.map((item: any) => [
+    const existingChartById = new Map<
+        number,
+        { config: GrapherInterface; published: boolean }
+    >(
+        configsAndIds.map((item) => [
             item.id,
-            // make sure that the id is set, otherwise the update behaviour is weird
-            // TODO: discuss if this has unintended side effects
-            item.config
-                ? { ...parseAndMigrateChartConfig(item.config), id: item.id }
-                : {},
+            {
+                // make sure that the id is set, otherwise the update behaviour is weird
+                // TODO: discuss if this has unintended side effects
+                config: item.config
+                    ? {
+                          ...parseAndMigrateChartConfig(item.config),
+                          id: item.id,
+                      }
+                    : {},
+                published: Boolean(item.published),
+            },
         ])
     )
-    const oldValuesConfigMap = new Map(configMap)
-    const publishedByChartId = new Map(
-        configsAndIds.map((item) => [item.id, Boolean(item.published)])
+    const configMap = new Map(
+        existingChartById.entries().map(([id, chart]) => [id, chart.config])
     )
     // console.log("ids", configsAndIds.map((item : any) => item.id))
     for (const patchSet of patchesList) {
@@ -143,8 +151,7 @@ export async function updateBulkChartConfigs(
         await saveGrapher(trx, {
             user: res.locals.user,
             newConfig,
-            existingConfig: oldValuesConfigMap.get(id),
-            published: publishedByChartId.get(id) ?? false,
+            existingChart: existingChartById.get(id),
         })
     }
 

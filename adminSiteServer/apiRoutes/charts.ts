@@ -515,8 +515,7 @@ const updateExistingChart = async (
 interface SaveGrapherParams {
     user: DbPlainUser
     newConfig: GrapherInterface
-    existingConfig?: GrapherInterface
-    published: boolean
+    existingChart?: { config: GrapherInterface; published: boolean }
     /** Turns inheritance on or off; undefined keeps the chart's current setting */
     shouldInherit?: boolean
     chartConfigId?: string
@@ -527,12 +526,13 @@ export const saveGrapher = async (
     {
         user,
         newConfig,
-        existingConfig,
-        published,
+        existingChart,
         shouldInherit,
         chartConfigId: providedChartConfigId,
     }: SaveGrapherParams
 ): Promise<{ chartId: number; savedPatch: GrapherInterface }> => {
+    const existingConfig = existingChart?.config
+    const published = existingChart?.published ?? false
     newConfig = ingestGrapherConfig(newConfig)
 
     // Validate slug if:
@@ -930,7 +930,6 @@ export async function createChart(
         const { chartId } = await saveGrapher(trx, {
             user: res.locals.user,
             newConfig: req.body,
-            published: false,
             shouldInherit,
             chartConfigId,
         })
@@ -975,8 +974,7 @@ export async function updateChart(
         const { chartId, savedPatch } = await saveGrapher(trx, {
             user: res.locals.user,
             newConfig: req.body,
-            existingConfig: existingChart.config,
-            published: existingChart.published,
+            existingChart,
             shouldInherit,
         })
 
@@ -1227,7 +1225,6 @@ export async function upsertEtlConfigByChartConfigId(
                     $schema: defaultGrapherConfig.$schema,
                     slug: etlConfig.slug,
                 },
-                published: false,
                 chartConfigId,
             })
         ).chartId
