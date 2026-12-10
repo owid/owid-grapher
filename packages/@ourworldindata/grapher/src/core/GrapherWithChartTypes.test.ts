@@ -30,7 +30,7 @@ describe("grapher and map charts", () => {
         expect(grapher.mapColumnSlug).toBe("3512")
         expect(grapher.inputTable.minTime).toBe(2000)
         expect(grapher.inputTable.maxTime).toBe(2010)
-        expect(grapher.times).toEqual([2000, 2010])
+        expect(grapher.times).toEqual(Int32Array.of(2000, 2010))
 
         // Todo: not actually clear what the desired behavior is here (we have a query string time not actually an available time.)
         it("sets correct time handles", () => {

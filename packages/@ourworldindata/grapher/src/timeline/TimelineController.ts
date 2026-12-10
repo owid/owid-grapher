@@ -3,6 +3,7 @@ import { Time } from "@ourworldindata/types"
 import {
     TimeBound,
     TimeBoundValue,
+    binarySearchSortedIndex,
     sleep,
     findClosestTime,
     rollingMap,
@@ -28,7 +29,7 @@ export interface TimelineManager {
     isTimelineAnimationActive?: boolean
     disableChartRowAnimation?: boolean
     animationStartTime?: Time
-    times: Time[]
+    times: Int32Array
     startHandleTimeBound: TimeBound
     endHandleTimeBound: TimeBound
     areHandlesOnSameTimeBeforeAnimation?: boolean
@@ -46,7 +47,7 @@ export class TimelineController {
         this.manager = manager
     }
 
-    get timesAsc(): number[] {
+    get timesAsc(): Int32Array {
         // Note: assumes times is sorted in asc
         return this.manager.times
     }
@@ -67,7 +68,7 @@ export class TimelineController {
     }
 
     get maxTime(): number {
-        return R.last(this.timesAsc)!
+        return this.timesAsc[this.timesAsc.length - 1]
     }
 
     get timespan(): number {
@@ -157,7 +158,7 @@ export class TimelineController {
     // Finds the index of `time` in the `timesAsc` array.
     // Assumes the input time to be present in the array, and will throw otherwise.
     private findIndexOfTime(time: number): number {
-        const index = R.sortedIndex(this.timesAsc, time)
+        const index = binarySearchSortedIndex(this.timesAsc, time)
         if (this.timesAsc[index] === time) return index
         else throw new Error(`Time ${time} not found in available times`)
     }
@@ -385,10 +386,6 @@ export class TimelineController {
         return this.dragOffsets[0] === this.dragOffsets[1]
     }
 
-    private timeToIndex(time: Time): number {
-        return R.sortedIndex(this.timesAsc, time)
-    }
-
     private indexToTimeBound(index: number): TimeBound {
         const minIndex = 0
         const maxIndex = this.timesAsc.length - 1
@@ -413,9 +410,9 @@ export class TimelineController {
     private setDragOffsetsEqualSpacing(inputTime: number): void {
         const closestTime =
             findClosestTime(this.timesAsc, inputTime) ?? inputTime
-        const clickIndex = this.timeToIndex(closestTime)
-        const startIndex = this.timeToIndex(this.startTime)
-        const endIndex = this.timeToIndex(this.endTime)
+        const clickIndex = this.findIndexOfTime(closestTime)
+        const startIndex = this.findIndexOfTime(this.startTime)
+        const endIndex = this.findIndexOfTime(this.endTime)
 
         this.dragOffsets = [startIndex - clickIndex, endIndex - clickIndex]
     }
@@ -447,7 +444,7 @@ export class TimelineController {
 
     private dragRangeToTimeEqualSpacing(time: Time): void {
         const closestTime = findClosestTime(this.timesAsc, time) ?? time
-        const currentIndex = this.timeToIndex(closestTime)
+        const currentIndex = this.findIndexOfTime(closestTime)
 
         // Apply index offsets
         let startIndex = currentIndex + this.dragOffsets[0]

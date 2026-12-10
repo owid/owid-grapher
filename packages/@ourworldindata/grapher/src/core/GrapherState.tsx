@@ -1815,7 +1815,7 @@ export class GrapherState
         return isInIFrame()
     }
 
-    @computed get times(): Time[] {
+    @computed get times(): Int32Array {
         const { mapColumnSlug, projectionColumnInfoBySlug, yColumnSlugs } = this
 
         // If the map shows historical and projected data, then the time range
@@ -1835,7 +1835,9 @@ export class GrapherState
         const table = this.isOnTableTab
             ? this.tableForDisplayBeforeEntityFilter
             : this.tableAfterAuthorTimelineAndActiveChartTransform
-        return table.getTimesUniqSortedAscForColumns(columnSlugs)
+        return new Int32Array(
+            table.getTimesUniqSortedAscForColumns(columnSlugs)
+        )
     }
 
     /** Plots time on the x-axis */
