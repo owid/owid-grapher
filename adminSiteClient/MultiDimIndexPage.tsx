@@ -37,12 +37,15 @@ import { excludeNull, Json } from "@ourworldindata/utils"
 import { Link } from "./Link.js"
 import { highlightFunctionForSearchWords } from "../adminShared/search.js"
 import {
+    ChartDateField,
     ChartSearchFacet,
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
     describeResults,
+    getDateFilter,
     SearchableChart,
+    setDateFilter,
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
@@ -55,6 +58,8 @@ import {
 import { plural } from "./variableSearchQuery.js"
 import { useSearchQueryParam } from "./useSearchQueryParam.js"
 import { InBatches } from "./InBatches.js"
+import { DateFilter, formatDateFilter } from "./dateFilter.js"
+import { DateFilterDropdown } from "./DateFilterDropdown.js"
 
 type ApiMultiDim = {
     id: number
@@ -346,12 +351,31 @@ function createColumns(
     highlight: Highlighter,
     highlightAuthor: Highlighter,
     onAuthorClick: (author: string) => void,
-    sort: Sort
+    sort: Sort,
+    query: string,
+    onDateFilterChange: (
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) => void
 ): TableColumnsType<MultiDim> {
     // The page sorts all rows itself before showing a batch of them, so the
     // table only shows which column is sorted
     const sortOrderOf = (key: Sort["key"]) =>
         sort.key === key ? sort.order : null
+    // Kept in the search, as the charts list keeps its date filters
+    const dateFilterOf = (field: ChartDateField) => {
+        const filter = getDateFilter(query, field)
+        return {
+            filteredValue: filter ? [formatDateFilter(filter)] : null,
+            filterDropdown: ({ close }: { close: () => void }) => (
+                <DateFilterDropdown
+                    value={filter}
+                    onChange={(next) => onDateFilterChange(field, next)}
+                    close={close}
+                />
+            ),
+        }
+    }
     return [
         {
             // The thumbnail and the title read as one cell, so the header
@@ -388,6 +412,7 @@ function createColumns(
             sorter: true,
             sortOrder: sortOrderOf("updatedAt"),
             sortDirections: DESCEND_FIRST,
+            ...dateFilterOf("updated"),
             render: (updatedAt: Date, mdim) => (
                 <AuthoredTimestampCell
                     time={updatedAt.toISOString()}
@@ -435,6 +460,7 @@ function createColumns(
             sorter: true,
             sortOrder: sortOrderOf("published"),
             sortDirections: DESCEND_FIRST,
+            ...dateFilterOf("published"),
         },
         {
             title: (
@@ -526,6 +552,8 @@ function searchableMultiDim(mdim: MultiDim): SearchableChart {
         isDataExplorer: mdim.isDataExplorer,
         tags: mdim.tags,
         authors: excludeNull([mdim.lastEditedBy, mdim.publishedBy]),
+        updatedAt: mdim.updatedAt.toISOString(),
+        publishedAt: mdim.publishedAt ?? undefined,
     }
 }
 
@@ -624,7 +652,10 @@ export function MultiDimIndexPage() {
         highlightFunctionForSearchWords(wordsToHighlight.inText),
         highlightFunctionForSearchWords(wordsToHighlight.inAuthors),
         (author) => onQueryChange(toggleAuthorFacet(searchValue, author)),
-        sort
+        sort,
+        searchValue,
+        (field, filter) =>
+            onQueryChange(setDateFilter(searchValue, field, filter))
     )
 
     return (

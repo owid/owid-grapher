@@ -75,6 +75,21 @@ const FILTER_HELP: (SearchHelpRow & { facet: ChartSearchFacet })[] = [
     },
 ]
 
+const DATE_HELP: SearchHelpRow[] = [
+    {
+        example: "updated:4m",
+        meaning: "Updated in the last 4 months (d days, m months, y years)",
+    },
+    {
+        example: "published:2026-01-01..2026-03-31",
+        meaning: "Published between these days",
+    },
+    {
+        example: "published:2026-01-01..",
+        meaning: "Published on this day or later",
+    },
+]
+
 const COMBINING_HELP: SearchHelpRow[] = [
     {
         example: "tag:Energy tag:Health",
@@ -406,6 +421,7 @@ export function ChartSearchToolbar({
                                 facets.includes(row.facet)
                             )}
                         />
+                        <SearchHelpTable heading="Dates" rows={DATE_HELP} />
                         <SearchHelpTable
                             heading="Combining"
                             rows={COMBINING_HELP}
