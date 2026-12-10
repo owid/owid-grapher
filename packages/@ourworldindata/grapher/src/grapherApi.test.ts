@@ -187,7 +187,7 @@ describe("GrapherLoader chartPageUrl", () => {
             csv,
             columnDefs,
         })
-        expect(grapherState.effectiveChartPageUrl).toBeUndefined()
+        expect(grapherState.chartPageUrl).toBeUndefined()
         expect(grapherState.isServerSideDownloadAvailable).toBe(false)
     })
 

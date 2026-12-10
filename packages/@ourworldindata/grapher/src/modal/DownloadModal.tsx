@@ -76,7 +76,7 @@ export interface DownloadModalManager {
     rasterize: GrapherRasterizeFn
     staticBounds?: Bounds
     staticBoundsWithDetails?: Bounds
-    effectiveChartPageUrl?: string
+    chartPageUrl?: string
     queryStr?: string
     externalQueryParams?: QueryParams
     tableForDownload: OwidTable
@@ -264,8 +264,8 @@ export function DownloadModalVisTab({
 
     const exported =
         exportState.status === "ready" ? exportState.result : undefined
-    const fallbackPngUrl = manager.effectiveChartPageUrl
-        ? `${manager.effectiveChartPageUrl}.png${manager.queryStr || ""}`
+    const fallbackPngUrl = manager.chartPageUrl
+        ? `${manager.chartPageUrl}.png${manager.queryStr || ""}`
         : undefined
     const pngPreviewUrl = useObjectUrl(exported?.blob) || fallbackPngUrl
     const svgPreviewUrl = useObjectUrl(exported?.svgBlob)
@@ -610,7 +610,7 @@ export const DownloadModalDataTab = (props: DownloadModalProps) => {
             slug: props.manager.displaySlug,
             searchParams: new URLSearchParams(props.manager.queryStr),
             externalSearchParams,
-            baseUrl: props.manager.effectiveChartPageUrl ?? "",
+            baseUrl: props.manager.chartPageUrl ?? "",
 
             // BlankOwidTable is a factory function, not a component
             /* oxlint-disable react/capitalized-calls */
@@ -621,7 +621,7 @@ export const DownloadModalDataTab = (props: DownloadModalProps) => {
             inputColumnSlugs: props.manager.inputColumnSlugs,
         }
     }, [
-        props.manager.effectiveChartPageUrl,
+        props.manager.chartPageUrl,
         props.manager.displaySlug,
         props.manager.queryStr,
         props.manager.externalQueryParams,

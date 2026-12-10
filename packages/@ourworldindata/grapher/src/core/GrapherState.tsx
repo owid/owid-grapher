@@ -544,7 +544,7 @@ export class GrapherState
     sizeSlug: ColumnSlug | undefined = undefined
     tableSlugs: ColumnSlugs | undefined = undefined
 
-    chartPageUrl: string | undefined = undefined
+    _chartPageUrl: string | undefined = undefined
     fontsCssUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
 
@@ -750,7 +750,7 @@ export class GrapherState
             windowInnerWidth: observable.ref,
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
-            chartPageUrl: observable,
+            _chartPageUrl: observable,
             fontsCssUrl: observable,
             externalQueryParams: observable.ref,
             _inputTable: observable.ref,
@@ -3834,7 +3834,7 @@ export class GrapherState
             // We're not inside the admin
             getWindowAdmin() === undefined &&
             // We have a page url to send the request to
-            !!this.effectiveChartPageUrl
+            !!this.chartPageUrl
         )
     }
 
@@ -4116,11 +4116,14 @@ export class GrapherState
         })
     }
 
-    /** The chart's own page: chartPageUrl, or the archived copy on an archive page */
-    @computed get effectiveChartPageUrl(): string | undefined {
+    @computed get chartPageUrl(): string | undefined {
         if (this.narrativeChartContext) return undefined
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
-        return this.chartPageUrl
+        return this._chartPageUrl
+    }
+
+    set chartPageUrl(url: string | undefined) {
+        this._chartPageUrl = url
     }
 
     @computed private get canonicalQueryStr(): string {
@@ -4138,8 +4141,7 @@ export class GrapherState
      */
     @computed get canonicalUrl(): string | undefined {
         const pageUrl =
-            this.narrativeChartContext?.parentChartPageUrl ??
-            this.effectiveChartPageUrl
+            this.narrativeChartContext?.parentChartPageUrl ?? this.chartPageUrl
         if (!pageUrl) return undefined
         return pageUrl + this.canonicalQueryStr
     }
