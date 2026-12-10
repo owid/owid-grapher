@@ -1,17 +1,9 @@
-// The catalog path stays on one line; the full path shows on hovering it
+// The catalog path stays on one line, and in the rare case it doesn't fit, ends
+// in "…"; its copy button copies it whole
 .dataset-list__line {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-// A long name wraps to a second line rather than being cut off, and only one
-// longer than that ends in "…"; the full name shows on hovering it
-.dataset-list__title-text {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
 }
 
 // Not selectable, so that selecting the name leaves it out, and a drag can

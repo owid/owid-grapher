@@ -264,9 +264,8 @@ function CopyButton({
 }
 
 /**
- * The name on up to two lines, with the full name on hovering it, and the
- * catalog path below. Datasets made before the ETL have no catalog path, so their
- * namespace stands in for it.
+ * The name, on as many lines as it needs, and the catalog path below. Datasets
+ * made before the ETL have no catalog path, so their namespace stands in for it.
  */
 function DatasetCell({
     dataset,
@@ -283,7 +282,7 @@ function DatasetCell({
     return (
         <>
             <div className="chart-list__title dataset-list__title">
-                <span className="dataset-list__title-text" title={dataset.name}>
+                <span>
                     {labels.length > 0 && (
                         <span className="chart-list__draft-label dataset-list__label">
                             {labels.join(", ")}:
@@ -556,6 +555,8 @@ function createColumns(
         {
             title: "Dataset",
             key: "dataset",
+            // The other columns share the rest equally
+            width: "45%",
             ...facetFilterOf("is"),
             render: (_, dataset) => (
                 <DatasetCell dataset={dataset} highlight={highlight} />
@@ -569,7 +570,6 @@ function createColumns(
                 />
             ),
             key: "lastEditedAt",
-            width: 170,
             ...dateFilterOf("updated"),
             sorter: true,
             sortOrder: sortOrderOf("lastEditedAt"),
@@ -585,7 +585,6 @@ function createColumns(
         {
             title: "Created",
             key: "createdAt",
-            width: 170,
             ...dateFilterOf("created"),
             sorter: true,
             sortOrder: sortOrderOf("createdAt"),
@@ -607,7 +606,6 @@ function createColumns(
             ),
             key: "numCharts",
             ...facetFilterOf("used"),
-            width: 110,
             align: "right",
             sorter: true,
             sortOrder: sortOrderOf("numCharts"),
@@ -618,7 +616,6 @@ function createColumns(
             title: "Indicators",
             key: "numIndicators",
             filteredValue: null,
-            width: 110,
             align: "right",
             sorter: true,
             sortOrder: sortOrderOf("numIndicators"),
@@ -634,7 +631,6 @@ function createColumns(
             ),
             key: "viewsPerDay",
             filteredValue: null,
-            width: 110,
             align: "right",
             sorter: true,
             sortOrder: sortOrderOf("viewsPerDay"),
