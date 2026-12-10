@@ -72,7 +72,7 @@ const descriptions: Record<TooltipKey, string> = {
     oecd_members:
         "The **Organisation for Economic Co-operation and Development (OECD)** has [38 member countries](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
     oecd_dac:
-        "In its aid data, the **OECD** groups donor countries into the [members of its Development Assistance Committee (DAC), and other countries that report their aid to it](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
+        'In its aid data, the **OECD** groups donor countries into the [members of its Development Assistance Committee (DAC), and other countries that report their aid to it](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd). Its "DAC members" also include the EU institutions, which aren\'t on the map:',
     oecd_oda:
         "The **OECD** lists the [countries and territories that can receive official development assistance (ODA)](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
     eu_members:
@@ -332,6 +332,18 @@ export const customRegionDisplayOrder: Record<
     ],
     oecd_oda: ["ODA recipients", "Countries not eligible for ODA"],
     eu_members: ["European Union (27)", "Countries not in the European Union"],
+}
+
+// Entities that aren't regions themselves but show the hover of the region they
+// map onto, e.g. "DAC members" are the DAC countries plus the EU institutions
+const tooltipRegionAliases: Record<EntityName, SuffixedRegionName> = {
+    "DAC members": "DAC countries",
+}
+
+export function getTooltipRegionAlias(
+    entityName: EntityName
+): SuffixedRegionName | undefined {
+    return tooltipRegionAliases[entityName]
 }
 
 // Map region the hover's mini map zooms to; the whole world unless listed

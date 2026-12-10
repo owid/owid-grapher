@@ -16,7 +16,11 @@ import {
 import { canAppendTextToLastLine, TextWrap } from "@ourworldindata/components"
 import { ParsedLabel, parseLabel } from "../core/RegionGroups.js"
 import { FontSettings } from "../core/GrapherConstants.js"
-import { hasTooltipData, TooltipKey } from "./RegionTooltipData.js"
+import {
+    getTooltipRegionAlias,
+    hasTooltipData,
+    TooltipKey,
+} from "./RegionTooltipData.js"
 
 export interface SeriesLabelAnnotation {
     heading?: string
@@ -190,9 +194,11 @@ export class SeriesLabelState {
         | undefined {
         if (!this.options.showRegionTooltip) return
 
+        const alias = getTooltipRegionAlias(this.options.text)
         const region =
             getRegionByName(this.options.text) ??
-            getRegionByShortName(this.options.text)
+            getRegionByShortName(this.options.text) ??
+            (alias ? getRegionByName(alias) : undefined)
         if (!region) return
 
         // Check if the region is an income group

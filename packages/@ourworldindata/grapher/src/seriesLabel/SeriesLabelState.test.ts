@@ -203,7 +203,9 @@ describe(SeriesLabelState, () => {
 
     it.each([
         ["OECD countries", "oecd_members"],
+        ["DAC countries", "oecd_dac"],
         ["Non-DAC countries", "oecd_dac"],
+        ["DAC members", "oecd_dac"],
         ["ODA recipients", "oecd_oda"],
         ["European Union (27)", "eu_members"],
     ])(
