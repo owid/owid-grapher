@@ -1663,6 +1663,37 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
         )
         expect(fullConfig.title).toBe("Chart 2 Updated")
     })
+
+    it("leaves no redirect from the slug a chart is renamed back to", async () => {
+        const config = {
+            $schema: latestGrapherConfigSchema,
+            slug: "rename-back-a",
+            title: "Renamed back",
+            chartTypes: ["LineChart"],
+        }
+        const { chartId } = await env.request({
+            method: "POST",
+            path: "/charts",
+            body: JSON.stringify(config),
+        })
+        await setChartPublished(env, chartId, true)
+
+        const renameTo = async (slug: string): Promise<string[]> => {
+            const response = await env.request({
+                method: "PUT",
+                path: `/charts/${chartId}`,
+                body: JSON.stringify({ ...config, slug }),
+            })
+            expect(response.success).toBe(true)
+            return env
+                .testKnex("chart_slug_redirects")
+                .where({ chart_id: chartId })
+                .pluck("slug")
+        }
+
+        expect(await renameTo("rename-back-b")).toEqual(["rename-back-a"])
+        expect(await renameTo("rename-back-a")).toEqual(["rename-back-b"])
+    })
 })
 
 describe("Chart addressing by config UUID", { timeout: 15000 }, () => {
