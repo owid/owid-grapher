@@ -17,6 +17,7 @@ import { ArticleBlocks } from "../components/ArticleBlocks.js"
 import { getGridColumns, getLayout } from "../components/layout.js"
 import { BespokeComponent } from "../components/BespokeComponent.js"
 import { BespokeMetadataBox } from "../components/BespokeMetadataBox.js"
+import { BESPOKE_COMPONENT_REGISTRY } from "../../../bespoke/shared/bespokeComponentRegistry.js"
 import { Byline } from "../components/Byline.js"
 import { CitationSection } from "../components/CitationSection.js"
 import { LicenseSection } from "../components/LicenseSection.js"
@@ -83,7 +84,7 @@ export function FeaturedViz({ content, publishedAt, slug }: FeaturedVizProps) {
                     />
                     {bespokeMetadata && (
                         <BespokeMetadataBox
-                            className={getMetadataBoxColumns(hero.size)}
+                            className={getMetadataBoxColumns(hero)}
                             metadata={bespokeMetadata}
                             citationUrl={canonicalUrl}
                             pageCitation={
@@ -155,9 +156,18 @@ function FeaturedVizHeader({
 /**
  * The box tracks the hero's width, except that a `widest` hero would give it
  * lines too long to read comfortably. It takes the hero's columns without the
- * hero's block class, which carries a bespoke component's min-height.
+ * hero's block class, which carries a bespoke component's min-height. A
+ * variant whose chart doesn't fill the component sets its own columns in the
+ * bespoke registry, so the box lines up with the chart.
  */
-function getMetadataBoxColumns(heroSize: BlockSize | undefined): string {
+function getMetadataBoxColumns(hero: EnrichedBlockBespokeComponent): string {
+    const variantColumns = hero.variant
+        ? BESPOKE_COMPONENT_REGISTRY[hero.bundle]?.variants?.[hero.variant]
+              ?.metadataBoxColumns
+        : undefined
+    if (variantColumns) return variantColumns
+
+    const heroSize = hero.size
     const size = heroSize === BlockSize.Widest ? BlockSize.Wide : heroSize
     return getGridColumns(size ? `bespoke-component--${size}` : "default")
 }

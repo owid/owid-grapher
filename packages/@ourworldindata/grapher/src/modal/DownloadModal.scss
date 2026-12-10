@@ -71,31 +71,6 @@
         }
     }
 
-    .download-modal__copy-button {
-        display: flex;
-        padding: 8px 12px;
-        margin-right: 0;
-        margin-left: auto;
-        gap: 4px;
-        font-size: 11px;
-        width: auto;
-        color: $blue-90;
-        background-color: $download-button-fill;
-        text-align: left;
-        cursor: pointer;
-        border: none;
-
-        &:hover,
-        &:active {
-            background-color: $hover-fill;
-        }
-
-        &:disabled {
-            cursor: not-allowed;
-            opacity: 0.8;
-        }
-    }
-
     .download-api-options__config-list {
         gap: 16px;
 

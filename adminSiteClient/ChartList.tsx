@@ -39,9 +39,8 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
-    getFacetValues,
     NameCount,
-    setFacetValues,
+    toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
 import {
@@ -256,7 +255,7 @@ export function TimestampCell({
     )
 }
 
-function AuthoredTimestampCell({
+export function AuthoredTimestampCell({
     time,
     by,
     highlight,
@@ -274,7 +273,7 @@ function AuthoredTimestampCell({
                     <button
                         type="button"
                         className="chart-list__author"
-                        title={`Only charts by ${by}`}
+                        title={`Filter by ${by}`}
                         onClick={() => onAuthorClick(by)}
                     >
                         {highlight(by)}
@@ -342,12 +341,8 @@ function makeMarkdownLink(chart: ChartListItem, key: CopyOptionKey): string {
     }
 }
 
-async function copyMarkdownLink(
-    chart: ChartListItem,
-    key: CopyOptionKey
-): Promise<void> {
-    const ok = await copyToClipboard(makeMarkdownLink(chart, key))
-    if (ok) void message.success("Copied Markdown link")
+async function copyText(text: string, what: string): Promise<void> {
+    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
     else void message.error("Couldn't copy to the clipboard")
 }
 
@@ -389,16 +384,36 @@ function ActionsCell({
                                 label: "Copy as Markdown link",
                                 children: copyOptions,
                             },
+                            // Charts authored in the ETL have one, like multi-dims
+                            ...(chart.etlConfigCatalogPath
+                                ? [
+                                      { type: "divider" as const },
+                                      {
+                                          key: "catalog-path",
+                                          label: "Catalog path",
+                                      },
+                                  ]
+                                : []),
                         ],
                         onClick: (e) => {
-                            void copyMarkdownLink(chart, e.key as CopyOptionKey)
+                            if (e.key === "catalog-path") {
+                                void copyText(
+                                    chart.etlConfigCatalogPath ?? "",
+                                    "catalog path"
+                                )
+                                return
+                            }
+                            void copyText(
+                                makeMarkdownLink(chart, e.key as CopyOptionKey),
+                                "Markdown link"
+                            )
                         },
                     }}
                 >
-                    <Tooltip title="Copy link">
+                    <Tooltip title="Copy">
                         <Button
                             size="small"
-                            aria-label="Copy link"
+                            aria-label="Copy"
                             icon={<FontAwesomeIcon icon={faCopy} />}
                         />
                     </Tooltip>
@@ -786,17 +801,7 @@ export class ChartList extends React.Component<ChartListProps> {
     }
 
     @action.bound onAuthorClick(author: string) {
-        const current = getFacetValues(this.searchInput, "author")
-        const isOnlyAuthor =
-            current.length === 1 &&
-            current[0].toLowerCase() === author.toLowerCase()
-        this.onSearchInput(
-            setFacetValues(
-                this.searchInput,
-                "author",
-                isOnlyAuthor ? [] : [author]
-            )
-        )
+        this.onSearchInput(toggleAuthorFacet(this.searchInput, author))
     }
 
     @action.bound onPageChange(page: number, pageSize: number) {

@@ -9,6 +9,9 @@ export interface DbInsertMultiDimDataPage {
     published?: boolean
     createdAt?: Date
     updatedAt?: Date
+    lastEditedByUserId?: number | null
+    publishedAt?: Date | null
+    publishedByUserId?: number | null
 }
 
 export type DbPlainMultiDimDataPage = Required<DbInsertMultiDimDataPage> & {

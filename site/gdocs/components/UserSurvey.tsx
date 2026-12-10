@@ -433,7 +433,8 @@ function ThankYouStep({
             roleAnswer,
         })
             .then(() => {
-                siteAnalytics.logUserSurveyFeedbackSubmit({
+                siteAnalytics.logUserSurvey({
+                    eventAction: "feedback_submit",
                     surveyName,
                     responseId,
                     experimentArm: roleAnswer.experimentArm,
@@ -743,13 +744,15 @@ export default function UserSurvey() {
 
     useEffect(() => {
         if (surveyState.phase === "role") {
-            siteAnalytics.logUserSurveyRoleShow({
+            siteAnalytics.logUserSurvey({
+                eventAction: "user_role_show",
                 surveyName: USER_SURVEY_NAME,
                 responseId,
                 experimentArm: surveyState.experimentArm,
             })
         } else if (surveyState.phase === "thankYou") {
-            siteAnalytics.logUserSurveyThankYouShow({
+            siteAnalytics.logUserSurvey({
+                eventAction: "thank_you_show",
                 surveyName: USER_SURVEY_NAME,
                 responseId,
                 experimentArm: surveyState.roleAnswer.experimentArm,
@@ -770,13 +773,15 @@ export default function UserSurvey() {
         if (surveyState.phase === "hidden") return
         if (surveyState.phase === "role") {
             markUserSurveyDismissed()
-            siteAnalytics.logUserSurveyRoleDismiss({
+            siteAnalytics.logUserSurvey({
+                eventAction: "user_role_dismiss",
                 surveyName: USER_SURVEY_NAME,
                 responseId,
                 experimentArm: surveyState.experimentArm,
             })
         } else {
-            siteAnalytics.logUserSurveyThankYouDismiss({
+            siteAnalytics.logUserSurvey({
+                eventAction: "thank_you_dismiss",
                 surveyName: USER_SURVEY_NAME,
                 responseId,
                 experimentArm: surveyState.roleAnswer.experimentArm,

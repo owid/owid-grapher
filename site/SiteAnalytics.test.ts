@@ -2,14 +2,63 @@
  * @vitest-environment happy-dom
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { EventCategory } from "@ourworldindata/types"
+import type { HTMLAttributes } from "react"
+import type { ToggleButtonProps } from "react-aria-components"
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    expectTypeOf,
+    it,
+} from "vitest"
+import { EventCategory, type TrackNote } from "@ourworldindata/types"
 import { SiteAnalytics } from "./SiteAnalytics.js"
 
 // The `dataLayer` global is typed inside the grapher package, not here
 const gtmWindow = window as unknown as {
     dataLayer: Record<string, unknown>[]
 }
+
+describe("click tracking", () => {
+    it("only accepts listed track notes on HTML elements and react-aria components", () => {
+        // Checked by `yarn typecheck`, through trackNoteAttribute.d.ts. The
+        // react-aria case fails if an upgrade renames the type it extends.
+        expectTypeOf<
+            HTMLAttributes<HTMLElement>["data-track-note"]
+        >().toEqualTypeOf<TrackNote | undefined>()
+        expectTypeOf<ToggleButtonProps["data-track-note"]>().toEqualTypeOf<
+            TrackNote | undefined
+        >()
+    })
+
+    let stop: (() => void) | undefined
+
+    afterEach(() => {
+        stop?.()
+        document.body.innerHTML = ""
+    })
+
+    it("logs a click on a tracked element inside a chart as a grapher click", () => {
+        gtmWindow.dataLayer = []
+        stop = new SiteAnalytics().startClickTracking()
+        const grapherUrl = "https://ourworldindata.org/grapher/life-expectancy"
+        document.body.innerHTML = `
+            <figure data-grapher-url='${JSON.stringify({ grapherUrl })}'>
+                <a data-track-note="chart_click_sources"><span>Sources</span></a>
+            </figure>`
+
+        document.querySelector("span")!.click()
+
+        expect(gtmWindow.dataLayer).toEqual([
+            expect.objectContaining({
+                event: EventCategory.GrapherClick,
+                eventAction: "chart_click_sources",
+                grapherPath: "/grapher/life-expectancy",
+            }),
+        ])
+    })
+})
 
 // happy-dom reports a non-Apple platform, so `$mod` is Ctrl in these tests
 describe("find-in-page tracking", () => {

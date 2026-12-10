@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useUserCountryInformation } from "./useUserCountryInformation.js"
 import { useEmbedOptions } from "./useEmbedOptions.js"
 
-const USER_LOCATION_CONFIG_OPTION = "userLocation"
+export const USER_LOCATION_CONFIG_OPTION = "userLocation"
 
 export function isUserLocationCountry(
     configCountry: string | undefined
