@@ -42,12 +42,14 @@ A schema change gets a new namespace (bump the `-v1` suffix in `turbopuffer.ts`)
 
 ## Regions
 
-turbopuffer has no cross-region replication or geo-routing: each region is its own endpoint (`https://<region>.turbopuffer.com`) with its own copy of every namespace. `TURBOPUFFER_REGIONS` lists the regions in use, comma-separated, out of Frankfurt (`aws-eu-central-1`) and N. Virginia (`aws-us-east-1`); unset, it's Frankfurt alone (`parseTurbopufferRegions` in `turbopuffer.ts`).
+turbopuffer has no cross-region replication or geo-routing: each region is its own endpoint (`https://<region>.turbopuffer.com`) with its own copy of every namespace. `TURBOPUFFER_REGIONS` lists the regions in use, comma-separated, out of Frankfurt (`aws-eu-central-1`) and Oregon (`aws-us-west-2`); unset, it's Frankfurt alone (`parseTurbopufferRegions` in `turbopuffer.ts`).
+
+Why these two: the embedding (`baai/bge-m3`) and rerank (`zeroentropy/zerank-2`) models aren't offered in any Asian, Australian or South American region, so a write or query there fails with a 400 (checked December 2026). N. Virginia offers them but took ~60 ms longer to embed a query than Frankfurt or Oregon, which cancels most of its shorter round trip for the US East Coast; Oregon is about as fast for the East Coast and much nearer the West Coast and East Asia.
 
 - The indexer writes the same rows to every listed region, one after the other (`--regions` overrides the list for one run).
-- `/api/search` tries the listed region nearer the reader first: N. Virginia for readers Cloudflare places in North or South America (`request.cf.continent`), Frankfurt for everyone else. If that region fails (no response within 2 s, a missing namespace, a 429 or a 5xx), the query goes to the next listed region (`postQuery`).
+- `/api/search` tries the listed region nearer the reader first: Oregon for readers Cloudflare places in the Americas, Oceania or East Asia (`request.cf.continent` and `country`, see `turbopufferRegionsForReader`), Frankfurt for everyone else. A 400 isn't retried elsewhere, so a region whose models are missing breaks search. If that region fails (no response within 2 s, a missing namespace, a 429 or a 5xx), the query goes to the next listed region (`postQuery`).
 
-To add a region, load it first (`TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index <name> --regions aws-us-east-1` for both indexes), then add it to `TURBOPUFFER_REGIONS` for the scheduled indexer and for the Cloudflare Pages project. A second region doubles the storage and write cost but not the query cost, since each search goes to one region unless it fails over.
+To add a region, load it first (`TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index <name> --regions aws-us-west-2` for both indexes), then add it to `TURBOPUFFER_REGIONS` for the scheduled indexer and for the Cloudflare Pages project. A second region doubles the storage and write cost but not the query cost, since each search goes to one region unless it fails over.
 
 ## Rows
 
@@ -97,7 +99,7 @@ Without a query, rows come in the index's browse order. Every shape returns one 
 
 ```bash
 yarn queryTurbopuffer --index pages --check   # post-load checks
-yarn queryTurbopuffer --index charts --region aws-us-east-1 "co2" "poulation"
+yarn queryTurbopuffer --index charts --region aws-us-west-2 "co2" "poulation"
 ```
 
 ### Algolia settings not ported
