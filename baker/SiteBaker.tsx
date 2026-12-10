@@ -10,7 +10,7 @@ import ProgressBar from "progress"
 import { stringify } from "safe-stable-stringify"
 import * as db from "../db/db.js"
 import { BASE_DIR } from "../settings/serverSettings.js"
-import { ENV, FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
+import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 
 import {
     renderFrontPage,
@@ -1125,36 +1125,28 @@ export class SiteBaker {
                 renderEmailNotificationsPreferencesPage
             )
         }
-        // Dataset pages are a prototype, so they're only baked outside
-        // production (e.g. on staging servers)
-        if (ENV !== "production") {
-            // Which datasets have a page is decided in the ETL, which publishes the list
-            let datasetPageKeys: string[] = []
+        // Which datasets have a page is decided in the ETL, which publishes the list
+        let datasetPageKeys: string[] = []
+        try {
+            datasetPageKeys = await fetchDatasetPageKeys()
+        } catch (e) {
+            await logErrorAndMaybeCaptureInSentry(
+                new Error(`Error reading the list of dataset pages: ${e}`)
+            )
+        }
+        for (const key of datasetPageKeys) {
+            const [namespace, shortName] = key.split("/")
             try {
-                datasetPageKeys = await fetchDatasetPageKeys()
+                const page = await renderDatasetPage(knex, namespace, shortName)
+                if (page)
+                    await this.stageWrite(
+                        `${this.bakedSiteDir}/datasets/${getDatasetPageSlug(key)}.html`,
+                        page
+                    )
             } catch (e) {
                 await logErrorAndMaybeCaptureInSentry(
-                    new Error(`Error reading the list of dataset pages: ${e}`)
+                    new Error(`Error baking the dataset page ${key}: ${e}`)
                 )
-            }
-            for (const key of datasetPageKeys) {
-                const [namespace, shortName] = key.split("/")
-                try {
-                    const page = await renderDatasetPage(
-                        knex,
-                        namespace,
-                        shortName
-                    )
-                    if (page)
-                        await this.stageWrite(
-                            `${this.bakedSiteDir}/datasets/${getDatasetPageSlug(key)}.html`,
-                            page
-                        )
-                } catch (e) {
-                    await logErrorAndMaybeCaptureInSentry(
-                        new Error(`Error baking the dataset page ${key}: ${e}`)
-                    )
-                }
             }
         }
         await this.bakeSpecialPage(`${this.bakedSiteDir}/404.html`, () =>
