@@ -26,10 +26,12 @@ import {
 /**
  * Every index is kept in each configured region, so readers query the nearer
  * copy. A region holds its own namespaces; the indexer writes every one.
+ * Oregon rather than N. Virginia, which embeds queries ~60 ms slower. No Asian
+ * region offers turbopuffer's embedding or rerank models (December 2026).
  */
 export const TURBOPUFFER_REGIONS = [
     "aws-eu-central-1",
-    "aws-us-east-1",
+    "aws-us-west-2",
 ] as const
 export type TurbopufferRegion = (typeof TURBOPUFFER_REGIONS)[number]
 export const DEFAULT_TURBOPUFFER_REGION: TurbopufferRegion = "aws-eu-central-1"
@@ -61,20 +63,43 @@ export function parseTurbopufferRegions(
     return [...new Set(names as TurbopufferRegion[])]
 }
 
+/** Cloudflare's guess at where a reader is (`request.cf`) */
+export interface ReaderLocation {
+    /** ISO 3166-1 alpha-2 code */
+    country?: string
+    /** NA, SA, EU, AF, AS, OC or AN */
+    continent?: string
+}
+
+const CONTINENTS_NEARER_OREGON = new Set(["NA", "SA", "OC"])
+/** East Asia and the Philippines, ~100–130 ms from Oregon and ~200+ from Frankfurt */
+const COUNTRIES_NEARER_OREGON = new Set([
+    "CN",
+    "HK",
+    "JP",
+    "KP",
+    "KR",
+    "MN",
+    "MO",
+    "PH",
+    "TW",
+])
+
 /**
- * The configured regions in the order a reader on this continent
- * (Cloudflare's `request.cf.continent`) should try them: N. Virginia first
- * for the Americas, Frankfurt first for everyone else, then the others as
- * fallbacks
+ * The configured regions in the order a reader there should try them: Oregon
+ * first for the Americas, Oceania and East Asia, Frankfurt first for everyone
+ * else, then the others as fallbacks
  */
-export function turbopufferRegionsForContinent(
-    continent: string | undefined,
+export function turbopufferRegionsForReader(
+    location: ReaderLocation | undefined,
     regions: readonly TurbopufferRegion[]
 ): TurbopufferRegion[] {
-    const nearer: TurbopufferRegion =
-        continent === "NA" || continent === "SA"
-            ? "aws-us-east-1"
-            : DEFAULT_TURBOPUFFER_REGION
+    const nearOregon =
+        CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
+        COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
+    const nearer: TurbopufferRegion = nearOregon
+        ? "aws-us-west-2"
+        : DEFAULT_TURBOPUFFER_REGION
     return regions.includes(nearer)
         ? [nearer, ...regions.filter((region) => region !== nearer)]
         : [...regions]
