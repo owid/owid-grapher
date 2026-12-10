@@ -12,6 +12,7 @@ import {
     setFacetValues,
     splitOffCurrentTerm,
     suggestChartSearchTerms,
+    toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 
 function chart(
@@ -169,6 +170,12 @@ describe("the filter controls' rewrites", () => {
         const rewritten = setFacetValues("", "author", ["Ada Lovelace"])
         expect(getFacetValues(rewritten, "author")).toEqual(["Ada Lovelace"])
         expect(ids(rewritten)).toEqual([1, 2, 3])
+    })
+
+    it("toggle filtering by a single author", () => {
+        const byAda = toggleAuthorFacet("energy", "Ada Lovelace")
+        expect(getFacetValues(byAda, "author")).toEqual(["Ada Lovelace"])
+        expect(toggleAuthorFacet(byAda, "ada lovelace")).toBe("energy")
     })
 
     it("tell a query with filters from one of plain words", () => {

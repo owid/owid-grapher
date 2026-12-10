@@ -8,7 +8,6 @@ import {
     faLink,
     faEdit,
     faPanorama,
-    faImage,
 } from "@fortawesome/free-solid-svg-icons"
 import {
     canWriteToClipboard,
@@ -16,9 +15,12 @@ import {
     isAndroid,
     isIOS,
 } from "@ourworldindata/utils"
-import { GrapherModal } from "../core/GrapherConstants"
-import { isTargetOutsideElement } from "../chart/ChartUtils.js"
-import { GrapherRasterizeFn } from "../captionedChart/StaticChartRasterizer.js"
+import { Dialog } from "react-aria-components"
+import {
+    GRAPHER_FRAME_PADDING_HORIZONTAL,
+    GrapherModal,
+} from "../core/GrapherConstants"
+import { PortaledPopover } from "./PortaledPopover"
 
 export interface ShareMenuManager {
     slug?: string
@@ -27,24 +29,34 @@ export interface ShareMenuManager {
     editUrl?: string
     createNarrativeChartUrl?: string
     activeModal?: GrapherModal
-    rasterize: GrapherRasterizeFn
+    base: React.RefObject<HTMLDivElement | null>
 }
 
 interface ShareMenuProps {
     manager: ShareMenuManager
-    onDismiss?: () => void
-    right?: number
+    triggerRef: React.RefObject<Element | null>
+    isOpen: boolean
+    onOpenChange: (isOpen: boolean) => void
+    widthRightOfTrigger: number
 }
 
-interface ShareMenuState {
+const SHARE_MENU_WIDTH = 200
+
+interface ShareMenuItemsProps {
+    manager: ShareMenuManager
+    onDismiss: () => void
+}
+
+interface ShareMenuItemsState {
     canWriteToClipboard: boolean
     copiedLink: boolean
-    copiedPng: boolean
 }
 
 type ShareApiManager = Pick<ShareMenuManager, "canonicalUrl" | "fullTitle">
 
-const getShareData = (manager: ShareApiManager): ShareData | undefined => {
+export const getShareData = (
+    manager: ShareApiManager
+): ShareData | undefined => {
     if (!manager.canonicalUrl) return undefined
 
     return {
@@ -53,16 +65,12 @@ const getShareData = (manager: ShareApiManager): ShareData | undefined => {
     }
 }
 
-const canUseShareApi = (manager: ShareApiManager): boolean => {
-    const shareData = getShareData(manager)
-    if (!shareData) return false
+export type ShareOutcome = "shared" | "dismissed" | "failed"
 
-    return (
-        "share" in navigator &&
-        "canShare" in navigator &&
-        navigator.canShare(shareData)
-    )
-}
+const canUseShareApi = (shareData: ShareData): boolean =>
+    "share" in navigator &&
+    "canShare" in navigator &&
+    navigator.canShare(shareData)
 
 // On mobile OSs, the system-level share API does a way better job of providing
 // relevant options to the user than our own <ShareMenu> does - for example,
@@ -72,29 +80,29 @@ const canUseShareApi = (manager: ShareApiManager): boolean => {
 // own menu.
 // See https://github.com/owid/owid-grapher/issues/3446
 // -@marcelgerber, 2024-04-24
-export const shouldShareUsingShareApi = (manager: ShareApiManager): boolean =>
-    (isAndroid() || isIOS()) && canUseShareApi(manager)
+export const shouldUseShareApi = (shareData: ShareData): boolean =>
+    (isAndroid() || isIOS()) && canUseShareApi(shareData)
 
 export const shareUsingShareApi = async (
-    manager: ShareApiManager
-): Promise<void> => {
-    if (!navigator.share) return
-
-    const shareData = getShareData(manager)
-    if (!shareData) return
-
+    shareData: ShareData
+): Promise<ShareOutcome> => {
     try {
         await navigator.share(shareData)
+        return "shared"
     } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError")
+            return "dismissed"
         console.error("couldn't share using navigator.share", err)
+        return "failed"
     }
 }
 
 @observer
-export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
-    private readonly menuRef = React.createRef<HTMLDivElement>()
-
-    constructor(props: ShareMenuProps) {
+class ShareMenuItems extends React.Component<
+    ShareMenuItemsProps,
+    ShareMenuItemsState
+> {
+    constructor(props: ShareMenuItemsProps) {
         super(props)
 
         makeObservable(this)
@@ -102,76 +110,42 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
         this.state = {
             canWriteToClipboard: false,
             copiedLink: false,
-            copiedPng: false,
         }
     }
 
-    static shouldShow(manager: ShareMenuManager): boolean {
-        const test = new ShareMenu({ manager })
-        return test.showShareMenu
-    }
-
-    @computed get manager(): ShareMenuManager {
+    @computed private get manager(): ShareMenuManager {
         return this.props.manager
     }
 
-    @computed get title(): string {
-        return this.manager.fullTitle ?? ""
-    }
-
-    @computed get showShareMenu(): boolean {
-        return !!this.canonicalUrl || !!this.manager.editUrl
-    }
-
-    @computed get canonicalUrl(): string | undefined {
+    @computed private get canonicalUrl(): string | undefined {
         return this.manager.canonicalUrl
     }
 
-    @action.bound dismiss(): void {
-        this.props.onDismiss?.()
-    }
-
-    @action.bound onClickSomewhere(e: Event): void {
-        if (
-            this.menuRef.current &&
-            e.target &&
-            isTargetOutsideElement(e.target, this.menuRef.current)
-        ) {
-            this.dismiss()
-        }
-    }
-
     override componentDidMount(): void {
-        document.addEventListener("click", this.onClickSomewhere)
         void canWriteToClipboard().then((canWriteToClipboard) =>
             this.setState({ canWriteToClipboard })
         )
     }
 
-    override componentWillUnmount(): void {
-        document.removeEventListener("click", this.onClickSomewhere)
+    @action.bound private onEmbed(): void {
+        if (!this.canonicalUrl) return
+        this.manager.activeModal = GrapherModal.Embed
+        this.props.onDismiss()
     }
 
-    @action.bound onEmbed(e: React.MouseEvent): void {
-        const { canonicalUrl, manager } = this
-        if (!canonicalUrl) return
-        manager.activeModal = GrapherModal.Embed
-        this.dismiss()
-        e.stopPropagation()
+    @action.bound private async onNavigatorShare(): Promise<void> {
+        if (!this.shareData) return
+        await shareUsingShareApi(this.shareData)
     }
 
-    @action.bound async onNavigatorShare(): Promise<void> {
-        await shareUsingShareApi(this.manager)
-    }
-
-    @action.bound async onCopyUrl(): Promise<void> {
+    @action.bound private async onCopyUrl(): Promise<void> {
         if (!this.canonicalUrl) return
 
         try {
-            this.setState({ copiedLink: false, copiedPng: false })
+            this.setState({ copiedLink: false })
             const success = await copyToClipboard(this.canonicalUrl)
             if (success) {
-                this.setState({ copiedLink: true, copiedPng: false })
+                this.setState({ copiedLink: true })
             } else {
                 console.error("Failed to copy link to clipboard")
             }
@@ -183,126 +157,140 @@ export class ShareMenu extends React.Component<ShareMenuProps, ShareMenuState> {
         }
     }
 
-    @action.bound async onCopyPng(): Promise<void> {
-        const { manager } = this
-
-        try {
-            this.setState({ copiedLink: false, copiedPng: false })
-
-            const rasterizePromise = manager.rasterize({
-                // Don't include DoDs in the static export when copying PNG to clipboard
-                includeDetails: false,
-            })
-
-            // Safari needs the clipboard.write call to happen without a delay after the user interaction,
-            // so it's important that we pass a promise to ClipboardItem, not await the rasterization first
-            // see https://stackoverflow.com/a/68241516/10670163
-            await navigator.clipboard.write([
-                new ClipboardItem({
-                    "image/png": rasterizePromise.then(({ blob }) => blob),
-                }),
-            ])
-
-            this.setState({ copiedLink: false, copiedPng: true })
-        } catch (err) {
-            console.error("couldn't copy PNG to clipboard", err)
-        }
+    @computed private get shareData(): ShareData | undefined {
+        return getShareData(this.manager)
     }
 
-    @computed get canUseShareApi(): boolean {
-        return canUseShareApi(this.manager)
-    }
-
-    @computed get showCopyPngButton(): boolean {
-        return this.state.canWriteToClipboard
+    @computed private get canUseShareApi(): boolean {
+        return this.shareData !== undefined && canUseShareApi(this.shareData)
     }
 
     override render(): React.ReactElement {
-        const { canUseShareApi, manager, showCopyPngButton } = this
+        const { canUseShareApi, manager } = this
         const { editUrl, createNarrativeChartUrl } = manager
 
-        const width = 200
-        const right = this.props.right ?? 0
-        const style: React.CSSProperties = {
-            width,
-            right: Math.max(-width * 0.5, -right),
-        }
-
         return (
-            <div className="ShareMenu" ref={this.menuRef} style={style}>
-                <h2>Share</h2>
+            <>
+                <h2 className="share-menu__title">Share</h2>
                 {this.canonicalUrl && (
                     <a
-                        className="embed"
+                        className="share-menu__item share-menu__item--embed"
                         title="Embed this interactive visualization in another HTML document, e.g. a blog post or website"
                         data-track-note="chart_share_embed"
                         onClick={this.onEmbed}
                     >
-                        <FontAwesomeIcon className="icon" icon={faCode} />
-                        <span className="label">Embed this chart</span>
+                        <FontAwesomeIcon
+                            className="share-menu__icon"
+                            icon={faCode}
+                        />
+                        Embed this chart
                     </a>
                 )}
                 {canUseShareApi && (
                     <a
+                        className="share-menu__item"
                         title="Share this visualization with an app on your device"
                         data-track-note="chart_share_navigator"
                         onClick={this.onNavigatorShare}
                     >
-                        <FontAwesomeIcon className="icon" icon={faShareAlt} />
-                        <span className="label">Share via&hellip;</span>
-                    </a>
-                )}
-                {showCopyPngButton && (
-                    <a
-                        title="Copy an image of this chart to the clipboard"
-                        data-track-note="chart_share_copy_png"
-                        onClick={this.onCopyPng}
-                    >
-                        <FontAwesomeIcon className="icon" icon={faImage} />
-                        <span className="label">
-                            {this.state.copiedPng
-                                ? "Chart copied!"
-                                : "Copy chart as image"}
-                        </span>
+                        <FontAwesomeIcon
+                            className="share-menu__icon"
+                            icon={faShareAlt}
+                        />
+                        Share via&hellip;
                     </a>
                 )}
                 {this.state.canWriteToClipboard && this.canonicalUrl && (
                     <a
+                        className="share-menu__item"
                         title="Copy a link to this chart to the clipboard"
                         data-track-note="chart_share_copylink"
                         onClick={this.onCopyUrl}
                     >
-                        <FontAwesomeIcon className="icon" icon={faLink} />
-                        <span className="label">
-                            {this.state.copiedLink
-                                ? "Link copied!"
-                                : "Copy link to chart"}
-                        </span>
+                        <FontAwesomeIcon
+                            className="share-menu__icon"
+                            icon={faLink}
+                        />
+                        {this.state.copiedLink
+                            ? "Link copied!"
+                            : "Copy link to chart"}
                     </a>
                 )}
                 {editUrl && (
                     <a
+                        className="share-menu__item"
                         title="Edit chart"
                         href={editUrl}
                         target="_blank"
                         rel="noopener"
                     >
-                        <FontAwesomeIcon className="icon" icon={faEdit} />
-                        <span className="label">Edit</span>
+                        <FontAwesomeIcon
+                            className="share-menu__icon"
+                            icon={faEdit}
+                        />
+                        Edit
                     </a>
                 )}
                 {createNarrativeChartUrl && (
                     <a
+                        className="share-menu__item"
                         title="Create a narrative chart"
                         href={createNarrativeChartUrl}
                         target="_blank"
                         rel="noopener"
                     >
-                        <FontAwesomeIcon className="icon" icon={faPanorama} />
-                        <span className="label">Create narrative chart</span>
+                        <FontAwesomeIcon
+                            className="share-menu__icon"
+                            icon={faPanorama}
+                        />
+                        Create narrative chart
                     </a>
                 )}
-            </div>
+            </>
+        )
+    }
+}
+
+@observer
+export class ShareMenu extends React.Component<ShareMenuProps> {
+    static shouldShow(manager: ShareMenuManager): boolean {
+        return !!manager.canonicalUrl || !!manager.editUrl
+    }
+
+    private readonly shouldCloseOnInteractOutside = (
+        element: Element
+    ): boolean => !this.props.triggerRef.current?.contains(element)
+
+    private readonly dismiss = (): void => this.props.onOpenChange(false)
+
+    override render(): React.ReactElement {
+        const { manager, triggerRef, isOpen, onOpenChange } = this.props
+        const { widthRightOfTrigger } = this.props
+        const base = manager.base.current ?? undefined
+        return (
+            <PortaledPopover
+                className="share-menu"
+                style={{ width: SHARE_MENU_WIDTH }}
+                portalContainer={base}
+                triggerRef={triggerRef}
+                isOpen={isOpen}
+                onOpenChange={onOpenChange}
+                placement="top end"
+                offset={4}
+                crossOffset={Math.min(
+                    SHARE_MENU_WIDTH / 2,
+                    widthRightOfTrigger
+                )}
+                containerPadding={GRAPHER_FRAME_PADDING_HORIZONTAL}
+                shouldCloseOnInteractOutside={this.shouldCloseOnInteractOutside}
+            >
+                <Dialog className="share-menu__dialog" aria-label="Share">
+                    <ShareMenuItems
+                        manager={manager}
+                        onDismiss={this.dismiss}
+                    />
+                </Dialog>
+            </PortaledPopover>
         )
     }
 }

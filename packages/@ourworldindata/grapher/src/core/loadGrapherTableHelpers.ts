@@ -7,21 +7,21 @@ import {
     OwidVariableDataMetadataDimensions,
     SelectedEntityColors,
 } from "@ourworldindata/utils"
-import { legacyToOwidTableAndDimensions } from "./LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators.js"
 import {
     loadVariablesDataSite,
     loadVariableDataAndMetadata,
 } from "./loadVariable.js"
 import { toJS } from "mobx"
 
-const measuredLegacyToOwidTableAndDimensions = (
+const measuredBuildOwidTableFromIndicators = (
     slug: string | undefined,
-    ...args: Parameters<typeof legacyToOwidTableAndDimensions>
+    ...args: Parameters<typeof buildOwidTableFromIndicators>
 ): OwidTable => {
     const startMark = performance.now()
-    const table = legacyToOwidTableAndDimensions(...args)
+    const table = buildOwidTableFromIndicators(...args)
     try {
-        performance.measure("legacyToOwidTableAndDimensions", {
+        performance.measure("buildOwidTableFromIndicators", {
             start: startMark,
             end: performance.now(),
             detail: {
@@ -66,7 +66,7 @@ export const fetchInputTableForConfig: FetchInputTableForConfigFn = async (
         args.noCache,
         args.loadMetadataOnly
     )
-    const inputTable = measuredLegacyToOwidTableAndDimensions(
+    const inputTable = measuredBuildOwidTableFromIndicators(
         args.slug,
         variablesDataMap,
         indicatorDimensions,
@@ -141,7 +141,7 @@ export function getCachingInputTableFetcher({
             variables.map((v) => [v, cache.get(v)!])
         )
 
-        const inputTable = measuredLegacyToOwidTableAndDimensions(
+        const inputTable = measuredBuildOwidTableFromIndicators(
             slug,
             variablesDataMap,
             indicatorDimensions,

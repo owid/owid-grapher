@@ -330,30 +330,6 @@ function validateDataInsightImage(
     }
 }
 
-function validateAtomFields(
-    gdoc: OwidGdocPostInterface,
-    errors: OwidGdocErrorMessage[]
-) {
-    const rssTitle = gdoc.content["atom-title"]
-    const rssExcerpt = gdoc.content["atom-excerpt"]
-
-    if (rssTitle && typeof rssTitle !== "string") {
-        errors.push({
-            property: "atom-title",
-            message: "atom-title must be a string",
-            type: OwidGdocErrorMessageType.Error,
-        })
-    }
-
-    if (rssExcerpt && typeof rssExcerpt !== "string") {
-        errors.push({
-            property: "atom-excerpt",
-            message: "atom-excerpt must be a string",
-            type: OwidGdocErrorMessageType.Error,
-        })
-    }
-}
-
 function validateSocials(
     gdoc: OwidGdocAuthorInterface,
     errors: OwidGdocErrorMessage[]
@@ -390,7 +366,6 @@ export const getErrors = (gdoc: OwidGdoc): OwidGdocErrorMessage[] => {
     if (checkIsGdocPost(gdoc)) {
         validateExcerpt(gdoc, errors)
         validateManualBreadcrumbs(gdoc, errors)
-        validateAtomFields(gdoc, errors)
     } else if (checkIsDataInsight(gdoc)) {
         validateGrapherUrl(gdoc, errors)
         validateDataInsightImage(gdoc, errors)

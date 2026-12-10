@@ -31,7 +31,12 @@ import {
     BAKED_GRAPHER_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../settings/clientSettings.mjs"
-import { copyToClipboard, excludeUndefined, Json } from "@ourworldindata/utils"
+import {
+    copyToClipboard,
+    excludeNull,
+    excludeUndefined,
+    Json,
+} from "@ourworldindata/utils"
 import { Link } from "./Link.js"
 import { highlightFunctionForSearchWords } from "../adminShared/search.js"
 import {
@@ -40,13 +45,14 @@ import {
     chartSearchWordsToHighlight,
     countNames,
     SearchableChart,
+    toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
 import {
+    AuthoredTimestampCell,
     CountCell,
     HeaderWithHelp,
     Highlighter,
-    TimestampCell,
 } from "./ChartList.js"
 import { plural } from "./variableSearchQuery.js"
 import { useSearchQueryParam } from "./useSearchQueryParam.js"
@@ -57,7 +63,10 @@ type ApiMultiDim = {
     title: string
     slug: string | null
     updatedAt: string
+    lastEditedBy: string | null
     published: boolean
+    publishedAt: string | null
+    publishedBy: string | null
     isDataExplorer: boolean
     mdimViews: number
     dimensionNames: string[]
@@ -209,8 +218,8 @@ function MultiDimCell({
     )
 }
 
-async function copyText(text: string): Promise<void> {
-    if (await copyToClipboard(text)) void message.success("Copied")
+async function copyText(text: string, what: string): Promise<void> {
+    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
     else void message.error("Couldn't copy to the clipboard")
 }
 
@@ -222,20 +231,20 @@ function ActionsCell({
     deleteMutation: DeleteMutation
 }) {
     const href = liveUrl(mdim)
-    const copyItems = excludeUndefined([
+    // Same Markdown links as the chart list, plus the catalog path
+    const markdownLinks = excludeUndefined([
         {
             key: "admin-url",
-            label: "Admin URL as Markdown",
+            label: "Admin URL",
             text: `[${mdim.title}](${ADMIN_BASE_URL}/admin/multi-dims/${mdim.id})`,
         },
         href
             ? {
-                  key: "live-url",
-                  label: "Live URL as Markdown",
+                  key: "grapher-url",
+                  label: "Grapher URL",
                   text: `[${mdim.title}](${href})`,
               }
             : undefined,
-        { key: "catalog-path", label: "Catalog path", text: mdim.catalogPath },
     ])
     const deleteButton = (
         <Button
@@ -265,13 +274,26 @@ function ActionsCell({
                 <Dropdown
                     trigger={["click"]}
                     menu={{
-                        items: copyItems.map(({ key, label }) => ({
-                            key,
-                            label,
-                        })),
+                        items: [
+                            {
+                                type: "group",
+                                label: "Copy as Markdown link",
+                                children: markdownLinks.map(
+                                    ({ key, label }) => ({ key, label })
+                                ),
+                            },
+                            { type: "divider" },
+                            { key: "catalog-path", label: "Catalog path" },
+                        ],
                         onClick: (e) => {
-                            const item = copyItems.find((i) => i.key === e.key)
-                            if (item) void copyText(item.text)
+                            if (e.key === "catalog-path") {
+                                void copyText(mdim.catalogPath, "catalog path")
+                                return
+                            }
+                            const link = markdownLinks.find(
+                                (l) => l.key === e.key
+                            )
+                            if (link) void copyText(link.text, "Markdown link")
                         },
                     }}
                 >
@@ -338,7 +360,9 @@ function createColumns(
     slugMutation: SlugMutation,
     publishMutation: PublishMutation,
     deleteMutation: DeleteMutation,
-    highlight: Highlighter
+    highlight: Highlighter,
+    highlightAuthor: Highlighter,
+    onAuthorClick: (author: string) => void
 ): TableColumnsType<MultiDim> {
     return [
         {
@@ -370,8 +394,13 @@ function createColumns(
             key: "updatedAt",
             defaultSortOrder: "descend",
             sortDirections: DESCEND_FIRST,
-            render: (updatedAt: Date) => (
-                <TimestampCell time={updatedAt.toISOString()} />
+            render: (updatedAt: Date, mdim) => (
+                <AuthoredTimestampCell
+                    time={updatedAt.toISOString()}
+                    by={mdim.lastEditedBy ?? undefined}
+                    highlight={highlightAuthor}
+                    onAuthorClick={onAuthorClick}
+                />
             ),
             sorter: (a, b) => a.updatedAt.getTime() - b.updatedAt.getTime(),
         },
@@ -379,28 +408,36 @@ function createColumns(
             title: "Published",
             dataIndex: "published",
             key: "published",
-            align: "center",
             render: (published, record) => (
-                <Popconfirm
-                    title={`Are you sure you want to ${published ? "unpublish" : "publish"} this page?`}
-                    onConfirm={() =>
-                        publishMutation.mutate({
-                            id: record.id,
-                            published: !published,
-                        })
-                    }
-                    okText="Yes"
-                    cancelText="No"
-                >
-                    <Switch
-                        checked={published}
-                        disabled={
-                            !record.slug ||
-                            (publishMutation.isPending &&
-                                publishMutation.variables?.id === record.id)
+                <div className="chart-list__published">
+                    <Popconfirm
+                        title={`Are you sure you want to ${published ? "unpublish" : "publish"} this page?`}
+                        onConfirm={() =>
+                            publishMutation.mutate({
+                                id: record.id,
+                                published: !published,
+                            })
                         }
+                        okText="Yes"
+                        cancelText="No"
+                    >
+                        <Switch
+                            size="small"
+                            checked={published}
+                            disabled={
+                                !record.slug ||
+                                (publishMutation.isPending &&
+                                    publishMutation.variables?.id === record.id)
+                            }
+                        />
+                    </Popconfirm>
+                    <AuthoredTimestampCell
+                        time={record.publishedAt ?? undefined}
+                        by={record.publishedBy ?? undefined}
+                        highlight={highlightAuthor}
+                        onAuthorClick={onAuthorClick}
                     />
-                </Popconfirm>
+                </div>
             ),
             sorter: (a, b) => Number(b.published) - Number(a.published),
         },
@@ -471,7 +508,7 @@ async function deleteMultiDim(admin: Admin, id: number): Promise<void> {
     await admin.requestJSON(`/api/multi-dims/${id}`, {}, "DELETE")
 }
 
-const FACETS: readonly ChartSearchFacet[] = ["status", "type", "tag"]
+const FACETS: readonly ChartSearchFacet[] = ["status", "type", "tag", "author"]
 
 function searchableMultiDim(mdim: MultiDim): SearchableChart {
     return {
@@ -482,13 +519,15 @@ function searchableMultiDim(mdim: MultiDim): SearchableChart {
             `${mdim.id}`,
             ...mdim.dimensionNames,
             ...mdim.tags,
+            mdim.lastEditedBy ?? undefined,
+            mdim.publishedBy ?? undefined,
         ],
         isPublished: mdim.published,
         isEtl: true,
         isDrifted: false,
         isDataExplorer: mdim.isDataExplorer,
         tags: mdim.tags,
-        authors: [],
+        authors: excludeNull([mdim.lastEditedBy, mdim.publishedBy]),
     }
 }
 
@@ -550,6 +589,11 @@ export function MultiDimIndexPage() {
         () => countNames(mdims, (mdim) => mdim.tags),
         [mdims]
     )
+    const authorCounts = useMemo(
+        () =>
+            countNames(mdims, (mdim) => [mdim.lastEditedBy, mdim.publishedBy]),
+        [mdims]
+    )
     const deferredQuery = useDeferredValue(searchValue)
     const filteredMdims = useMemo(
         () =>
@@ -558,19 +602,23 @@ export function MultiDimIndexPage() {
             ),
         [deferredQuery, mdims]
     )
-    const highlight = useMemo(
-        () =>
-            highlightFunctionForSearchWords(
-                chartSearchWordsToHighlight(deferredQuery).inText
-            ),
+    const wordsToHighlight = useMemo(
+        () => chartSearchWordsToHighlight(deferredQuery),
         [deferredQuery]
     )
+
+    function onQueryChange(value: string) {
+        setSearchValue(value)
+        setCurrentPage(1)
+    }
 
     const columns = createColumns(
         slugMutation,
         publishMutation,
         deleteMutation,
-        highlight
+        highlightFunctionForSearchWords(wordsToHighlight.inText),
+        highlightFunctionForSearchWords(wordsToHighlight.inAuthors),
+        (author) => onQueryChange(toggleAuthorFacet(searchValue, author))
     )
 
     return (
@@ -580,14 +628,11 @@ export function MultiDimIndexPage() {
                 <Flex justify="space-between" align="start" gap={24}>
                     <ChartSearchToolbar
                         query={searchValue}
-                        onQueryChange={(value) => {
-                            setSearchValue(value)
-                            setCurrentPage(1)
-                        }}
+                        onQueryChange={onQueryChange}
                         tags={tagCounts}
-                        authors={[]}
+                        authors={authorCounts}
                         facets={FACETS}
-                        searchedIn="the title, slug, catalog path, id, dimensions and tags"
+                        searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
                         autoFocus
                     />
                     <Space className="chart-list__page-links">

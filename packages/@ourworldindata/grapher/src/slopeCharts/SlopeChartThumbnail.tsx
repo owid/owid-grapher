@@ -329,10 +329,11 @@ export class SlopeChartThumbnail
         if (!this.manager.showSeriesLabels || !this.seriesLabelText.end)
             return undefined
 
+        const placeY = yAxis.placer
         const series = this.endLabelsSeries.map((series) => {
             const position = {
                 x: endX,
-                y: yAxis.place(series.value),
+                y: placeY(series.value),
             }
 
             return { ...series, position }
@@ -391,10 +392,11 @@ export class SlopeChartThumbnail
         if (!this.manager.showSeriesLabels || !this.seriesLabelText.start)
             return undefined
 
+        const placeY = yAxis.placer
         const series = this.startLabelsSeries.map((series) => {
             const position = {
                 x: startX,
-                y: yAxis.place(series.value),
+                y: placeY(series.value),
             }
 
             return { ...series, position }

@@ -296,17 +296,71 @@ it("can complete a table", () => {
     const completed = table.complete(["country", "year"])
 
     expect(completed.numRows).toEqual(6)
-    expect(completed.rows).toEqual(
-        expect.arrayContaining([
-            // compare in any order
-            { country: "usa", year: 2000 },
-            { country: "usa", year: 2001 },
-            { country: "usa", year: 2002 },
-            { country: "uk", year: 2000 },
-            { country: "uk", year: 2001 },
-            { country: "uk", year: 2002 },
-        ])
-    )
+    expect(completed.rows).toEqual([
+        { country: "uk", year: 2000 },
+        { country: "uk", year: 2001 },
+        { country: "uk", year: 2002 },
+        { country: "usa", year: 2000 },
+        { country: "usa", year: 2001 },
+        { country: "usa", year: 2002 },
+    ])
+})
+
+it("sorts an already-complete table when calling complete()", () => {
+    const table = new CoreTable([
+        ["country", "year", "gdp"],
+        ["usa", 2001, 2],
+        ["uk", 2000, 3],
+        ["usa", 2000, 1],
+        ["uk", 2001, 4],
+    ])
+    const completed = table.complete(["country", "year"])
+    expect(completed.rows).toEqual([
+        { country: "uk", year: 2000, gdp: 3 },
+        { country: "uk", year: 2001, gdp: 4 },
+        { country: "usa", year: 2000, gdp: 1 },
+        { country: "usa", year: 2001, gdp: 2 },
+    ])
+})
+
+it("preserves and aligns multiple data columns when completing a table", () => {
+    const table = new CoreTable([
+        ["country", "year", "gdp", "population"],
+        ["usa", 2003, 11, 288],
+        ["uk", 2001, 2, null],
+        ["usa", 2000, 10, 282],
+    ])
+    const completed = table.complete(["country", "year"])
+
+    expect(completed.numRows).toEqual(6)
+    expect(completed.rows).toEqual([
+        {
+            country: "uk",
+            year: 2000,
+            gdp: ErrorValueTypes.MissingValuePlaceholder,
+            population: ErrorValueTypes.MissingValuePlaceholder,
+        },
+        {
+            country: "uk",
+            year: 2001,
+            gdp: 2,
+            population: ErrorValueTypes.NullButShouldBeNumber,
+        },
+        {
+            country: "uk",
+            year: 2003,
+            gdp: ErrorValueTypes.MissingValuePlaceholder,
+            population: ErrorValueTypes.MissingValuePlaceholder,
+        },
+        { country: "usa", year: 2000, gdp: 10, population: 282 },
+        {
+            country: "usa",
+            year: 2001,
+            gdp: ErrorValueTypes.MissingValuePlaceholder,
+            population: ErrorValueTypes.MissingValuePlaceholder,
+        },
+        { country: "usa", year: 2003, gdp: 11, population: 288 },
+    ])
 })
 
 it("can sort a table", () => {
