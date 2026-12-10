@@ -101,19 +101,9 @@
     border-top: 1px solid #f0f0f0;
 }
 
-// Only as wide as the counts, so that only hovering them shows what they are
-.dataset-list__breakdown {
-    width: fit-content;
-    max-width: 100%;
-    margin-left: auto;
+// Faint, as nearly half the counts have one: it only says there's more to see
+// on hovering
+.dataset-list__chart-count {
+    border-bottom: 1px dotted #b5b5b5;
     cursor: help;
-}
-
-.dataset-list__part {
-    white-space: nowrap;
-}
-
-.dataset-list__icon {
-    margin-right: 3px;
-    color: #999;
 }

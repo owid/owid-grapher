@@ -21,7 +21,7 @@ import {
 } from "antd"
 import { Dayjs } from "dayjs"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faClone, faCopy, faPencil } from "@fortawesome/free-solid-svg-icons"
+import { faCopy } from "@fortawesome/free-solid-svg-icons"
 import {
     copyToClipboard,
     dayjs,
@@ -483,14 +483,15 @@ function DateFilterDropdown({
 }
 
 /**
- * All the charts that use a dataset, and below, how many of them are in
- * multi-dims and how many are drafts, which can overlap. The icons keep the
- * column narrow, and hovering them spells the counts out.
+ * All the charts that use a dataset. When some of them are drafts or views of
+ * multi-dims, a dotted underline marks the count, and hovering it says how
+ * many, without adding a line to every such row.
  */
 function ChartsCell({ dataset }: { dataset: ListedDataset }) {
     const charts = dataset.numCharts + dataset.numDraftCharts
     const inMultiDims = dataset.numMultiDimViews + dataset.numDraftMultiDimViews
-    const drafts = dataset.numDraftCharts + dataset.numDraftMultiDimViews
+    const count = <CountCell count={chartCount(dataset)} />
+    if (dataset.numDraftCharts === 0 && inMultiDims === 0) return count
     const breakdown = [
         charts > 0 &&
             `${charts.toLocaleString()} ${charts === 1 ? "chart" : "charts"}` +
@@ -504,42 +505,13 @@ function ChartsCell({ dataset }: { dataset: ListedDataset }) {
                     : ""),
     ]
     return (
-        <>
-            <CountCell count={chartCount(dataset)} />
-            {(inMultiDims > 0 || drafts > 0) && (
-                <Tooltip
-                    title={breakdown.map(
-                        (line) => line && <div key={line}>{line}</div>
-                    )}
-                >
-                    <div className="chart-list__meta dataset-list__breakdown">
-                        {inMultiDims > 0 && (
-                            <span className="dataset-list__part">
-                                <FontAwesomeIcon
-                                    icon={faClone}
-                                    className="dataset-list__icon"
-                                />
-                                {inMultiDims.toLocaleString()}
-                            </span>
-                        )}
-                        {inMultiDims > 0 && drafts > 0 && (
-                            <span className="chart-list__meta-separator">
-                                ·
-                            </span>
-                        )}
-                        {drafts > 0 && (
-                            <span className="dataset-list__part">
-                                <FontAwesomeIcon
-                                    icon={faPencil}
-                                    className="dataset-list__icon"
-                                />
-                                {drafts.toLocaleString()}
-                            </span>
-                        )}
-                    </div>
-                </Tooltip>
+        <Tooltip
+            title={breakdown.map(
+                (line) => line && <div key={line}>{line}</div>
             )}
-        </>
+        >
+            <span className="dataset-list__chart-count">{count}</span>
+        </Tooltip>
     )
 }
 
@@ -630,7 +602,7 @@ function createColumns(
             title: (
                 <HeaderWithHelp
                     title="Charts"
-                    help="Charts that use any of its indicators, drafts included. Each combination of a multi-dim's dropdowns counts as one chart."
+                    help="Charts that use any of its indicators, drafts included. Each combination of a multi-dim's dropdowns counts as one chart. Hover an underlined count to see how many are drafts or multi-dim views."
                 />
             ),
             key: "numCharts",
