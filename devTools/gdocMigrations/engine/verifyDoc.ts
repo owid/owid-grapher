@@ -131,7 +131,7 @@ function renameBlockTypeInText(
     newType: string
 ): string | null {
     const pattern = new RegExp(
-        `^(\\s*\\{[.+]+)${_.escapeRegExp(oldType)}(\\}\\s*)$`
+        `^(\\s*\\{\\s*[.+]+\\s*)${_.escapeRegExp(oldType)}(\\s*\\}\\s*)$`
     )
     if (!pattern.test(text)) return null
     return text.replace(pattern, `$1${newType}$2`)

@@ -17,7 +17,7 @@ export type PropertyEdit =
     | { kind: "rename-block-type"; oldType: string; newType: string }
     | { kind: "delete-block" }
 
-export interface BlockDiff {
+interface BlockDiff {
     edits: PropertyEdit[]
     flags: PatchFlag[]
 }

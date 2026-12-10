@@ -19,7 +19,7 @@ export interface JournalDocEntry {
     error?: string
 }
 
-export interface JournalData {
+interface JournalData {
     migration: string
     startedAt: string
     updatedAt: string

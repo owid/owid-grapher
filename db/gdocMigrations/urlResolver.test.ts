@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { createOwidUrlResolver, SqlQueryFn } from "./urlResolver.js"
+import { SqlQueryFn } from "./types.js"
+import { createOwidUrlResolver } from "./urlResolver.js"
 
 interface FakeGdoc {
     id: string

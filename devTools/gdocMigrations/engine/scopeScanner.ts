@@ -1,4 +1,5 @@
-import { SourceLine } from "../types.js"
+import { load } from "archieml"
+import { RawBlockJson, SourceLine } from "../types.js"
 
 export interface PropertyLine {
     key: string
@@ -95,9 +96,9 @@ type Scope =
  *
  * This is a structural scanner, not a full ArchieML parser: it understands
  * exactly enough (block/array tags, key lines, :end multiline markers) to
- * locate edit targets. The engine independently validates every planned edit
- * by simulating it and re-parsing, so a mis-scan surfaces as a flagged doc,
- * never as a wrong write.
+ * locate edit targets. Matched blocks are parsed with ArchieML before
+ * planning, scope imbalances fail closed, and post-apply verification checks
+ * both exact untouched lines and a re-plan no-op.
  */
 export function scanScopes(lines: SourceLine[]): ScanResult {
     const blocks: BlockMatch[] = []
@@ -109,17 +110,21 @@ export function scanScopes(lines: SourceLine[]): ScanResult {
     let pendingProperty: PropertyLine | null = null
     let skipping = false
 
-    // In ArchieML, any scope without a "." flag resets to the global scope.
-    // Record imbalances for any unclosed blocks on the stack before clearing.
-    const resetStackForTopLevelScope = (): void => {
+    const recordUnclosedBlocks = (): void => {
         for (const scope of stack) {
             if (scope.kind === "block") {
                 imbalances.push({
                     lineIndex: scope.openLineIndex,
-                    detail: `"{${scope.isComponent ? "." : ""}${scope.type}}" opened at line ${scope.openLineIndex} is never closed`,
+                    detail: `"${describeScope(scope)}" opened at line ${scope.openLineIndex} is never closed`,
                 })
             }
         }
+    }
+
+    // In ArchieML, any scope without a "." flag resets to the global scope.
+    // Record imbalances for any unclosed blocks on the stack before clearing.
+    const resetStackForTopLevelScope = (): void => {
+        recordUnclosedBlocks()
         stack.length = 0
     }
 
@@ -231,21 +236,36 @@ export function scanScopes(lines: SourceLine[]): ScanResult {
     // Unclosed blocks endanger line attribution and get reported. Unclosed
     // arrays at EOF are tolerated, as ArchieML tolerates them (and
     // gdocToArchie itself leaves a trailing bullet list's [.list] unclosed).
-    for (const scope of stack) {
-        if (scope.kind === "block") {
-            imbalances.push({
-                lineIndex: scope.openLineIndex,
-                detail: `"{.${scope.type}}" opened at line ${scope.openLineIndex} is never closed`,
-            })
-        }
-    }
+    recordUnclosedBlocks()
 
     return { blocks, frontmatter, imbalances }
 }
 
+/**
+ * Parses a matched block's ArchieML lines into a RawBlockJson — the value a
+ * migration transform receives. Returns null when the block doesn't parse to
+ * an object (e.g. an empty or malformed block), which callers treat as
+ * "no match here".
+ */
+export function extractRawBlock(
+    lines: SourceLine[],
+    match: BlockMatch
+): RawBlockJson | null {
+    const text = lines
+        .slice(match.openLineIndex, match.closeLineIndex + 1)
+        .map((line) => line.text)
+        .join("\n")
+    const parsed = load(text) as Record<string, unknown>
+    const value = parsed?.[match.type]
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null
+    return { type: match.type, value: value as Record<string, unknown> }
+}
+
 function describeScope(scope: Scope | undefined): string {
     if (!scope) return "document root"
-    return scope.kind === "block" ? `{.${scope.type}}` : `[${scope.name}]`
+    return scope.kind === "block"
+        ? `{${scope.isComponent ? "." : ""}${scope.type}}`
+        : `[${scope.name}]`
 }
 
 export function rawLineText(line: SourceLine): string {

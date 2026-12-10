@@ -2,8 +2,6 @@ import { OwidGdocType } from "@ourworldindata/types"
 import { formatArchieLink } from "./helpers.js"
 import { SqlQueryFn } from "./types.js"
 
-export type { SqlQueryFn }
-
 export interface ResolvedGdocLink {
     id: string
     /** Plain docs.google.com URL — use this in `dbTransform` */
@@ -140,16 +138,12 @@ async function resolveOwidUrl(
     // Follow exact-match redirects. Wildcard redirect rules are not
     // evaluated — a URL that only resolves through one returns null.
     const seen = new Set<string>([path])
-    let resolvedRedirects = false
     for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
         const rows = (await query(
             "SELECT target FROM redirects WHERE source = ?",
             [`/${path}`]
         )) as Array<{ target: string }>
-        if (rows.length === 0) {
-            resolvedRedirects = true
-            break
-        }
+        if (rows.length === 0) break
         if (hop === MAX_REDIRECT_HOPS) return null
         const target = rows[0].target.trim()
         let targetUrl: URL
@@ -166,7 +160,6 @@ async function resolveOwidUrl(
         seen.add(nextPath)
         path = nextPath
     }
-    if (!resolvedRedirects) return null
 
     if (NON_GDOC_PATH_PREFIXES.some((prefix) => path.startsWith(prefix)))
         return null
