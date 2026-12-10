@@ -42,7 +42,6 @@ import {
     dayjs,
     diffDatesInDays,
     epochDate,
-    findClosestTimeIndex,
     findFinestCommonTimeInterval,
     getTimeInterval,
     getYearFromDaysSinceEpoch,
@@ -405,31 +404,30 @@ const findRowsMatchingTargetTime = (
         return rows
     }
 
-    // For each entity, find the row closest to the target time within tolerance
-    const rowsByEntity = new Map<number, number[]>()
+    // For each entity, find the row closest to the target time within tolerance.
+    // On equal distance, prefer the later time (matching findClosestTimeIndex).
+    const bestRowByEntity = new Map<number, number>()
     for (let row = 0; row < times.length; row++) {
-        const entityId = entityIds[row]
-        const rows = rowsByEntity.get(entityId)
-        if (rows) rows.push(row)
-        else rowsByEntity.set(entityId, [row])
-    }
+        const time = times[row]
+        const diff = Math.abs(time - targetTime)
+        if (diff > tolerance) continue
 
-    const keptRowSet = new Set<number>()
-    for (const rows of rowsByEntity.values()) {
-        const sortedRows = rows.sort((a, b) => times[a] - times[b])
-        const index = findClosestTimeIndex(
-            sortedRows.map((row) => times[row]),
-            targetTime,
-            tolerance
-        )
-        if (index !== undefined) keptRowSet.add(sortedRows[index])
+        const entityId = entityIds[row]
+        const prevRow = bestRowByEntity.get(entityId)
+        if (prevRow === undefined) {
+            bestRowByEntity.set(entityId, row)
+            continue
+        }
+
+        const prevTime = times[prevRow]
+        const prevDiff = Math.abs(prevTime - targetTime)
+        if (diff < prevDiff || (diff === prevDiff && time > prevTime)) {
+            bestRowByEntity.set(entityId, row)
+        }
     }
 
     // Preserve original row order
-    const keptRows: number[] = []
-    for (let row = 0; row < times.length; row++)
-        if (keptRowSet.has(row)) keptRows.push(row)
-    return keptRows
+    return Array.from(bestRowByEntity.values()).sort((a, b) => a - b)
 }
 
 /** Appends a year column, computed from the frame's day column */
