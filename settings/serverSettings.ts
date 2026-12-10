@@ -124,17 +124,10 @@ export const ALGOLIA_INDEXING: boolean =
     serverSettings.ALGOLIA_INDEXING === "true"
 export const TURBOPUFFER_API_KEY: string =
     serverSettings.TURBOPUFFER_API_KEY ?? ""
-// Lets indexToTurbopuffer write the namespaces /api/search reads, which only
-// the scheduled indexer should. Keys are scoped per turbopuffer organisation,
-// so this only matters where a key can write production's: there, a run by
-// hand against a local or staging database would replace what readers get
-// with stale rows, and then delete the newer ones as left over from an
-// earlier run. A safety catch, like ALGOLIA_INDEXING; staging servers'
-// prefixed namespaces don't need it.
+// Lets indexToTurbopuffer write production's namespaces (baker/turbopuffer/readme.md)
 export const TURBOPUFFER_INDEXING: boolean =
     serverSettings.TURBOPUFFER_INDEXING === "true"
-// Puts the indexer and queryTurbopuffer on their own copy of each namespace
-// (prefixedIndex), as /api/search does with the same setting in .dev.vars
+// Gives each staging server its own namespaces (baker/turbopuffer/readme.md)
 export const TURBOPUFFER_NAMESPACE_PREFIX: string =
     serverSettings.TURBOPUFFER_NAMESPACE_PREFIX ?? ""
 // The regions the indexer writes by default, comma-separated: Frankfurt
