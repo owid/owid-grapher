@@ -29,7 +29,7 @@ export interface TimelineManager {
     isTimelineAnimationActive?: boolean
     disableChartRowAnimation?: boolean
     animationStartTime?: Time
-    times: ArrayLike<number> & Iterable<number>
+    times: ArrayLike<number>
     startHandleTimeBound: TimeBound
     endHandleTimeBound: TimeBound
     areHandlesOnSameTimeBeforeAnimation?: boolean
@@ -47,7 +47,7 @@ export class TimelineController {
         this.manager = manager
     }
 
-    get timesAsc(): ArrayLike<number> & Iterable<number> {
+    get timesAsc(): ArrayLike<number> {
         // Note: assumes times is sorted in asc
         return this.manager.times
     }
