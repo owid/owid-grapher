@@ -207,7 +207,7 @@ describe(SeriesLabelState, () => {
         ["Non-DAC countries", "oecd_dac"],
         ["DAC members", "oecd_dac"],
         ["All recipient countries", "oecd_oda"],
-        ["All recipients (countries and organizations)", "oecd_oda"],
+        ["All recipients", "oecd_oda"],
         ["European Union (27)", "eu_members"],
     ])(
         "attaches the region tooltip of a membership group (%s) to its name",

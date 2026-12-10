@@ -338,7 +338,7 @@ export const customRegionDisplayOrder: Record<
 // map onto, e.g. "DAC members" are the DAC countries plus the EU institutions
 const tooltipRegionAliases: Record<EntityName, SuffixedRegionName> = {
     "DAC members": "DAC countries",
-    "All recipients (countries and organizations)": "All recipient countries",
+    "All recipients": "All recipient countries",
 }
 
 export function getTooltipRegionAlias(
