@@ -29,7 +29,7 @@ export interface TimelineManager {
     isTimelineAnimationActive?: boolean
     disableChartRowAnimation?: boolean
     animationStartTime?: Time
-    times: Int32Array
+    times: ArrayLike<number> & Iterable<number>
     startHandleTimeBound: TimeBound
     endHandleTimeBound: TimeBound
     areHandlesOnSameTimeBeforeAnimation?: boolean
@@ -47,7 +47,7 @@ export class TimelineController {
         this.manager = manager
     }
 
-    get timesAsc(): Int32Array {
+    get timesAsc(): ArrayLike<number> & Iterable<number> {
         // Note: assumes times is sorted in asc
         return this.manager.times
     }
@@ -117,8 +117,8 @@ export class TimelineController {
     timeToProgress(time: Time): number {
         if (this.shouldUseEqualSpacing) {
             // Equal spacing: each time point gets equal visual space
-            const index = this.timesAsc.indexOf(time)
-            if (index === -1) return 0
+            const index = binarySearchSortedIndex(this.timesAsc, time)
+            if (this.timesAsc[index] !== time) return 0
             return this.timesAsc.length > 1
                 ? index / (this.timesAsc.length - 1)
                 : 0

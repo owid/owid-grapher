@@ -11,7 +11,7 @@ import {
 it("can play a timeline", async () => {
     let wasPlayed = false
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(2000, 2010)),
+        times: _.range(2000, 2010),
         startHandleTimeBound: 2000,
         endHandleTimeBound: 2005,
         isTimelineAnimationPlaying: false,
@@ -55,7 +55,7 @@ it("can play a timeline", async () => {
 
 it("can handle when an end handle is dragged past a start handle", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(1900, 2010)),
+        times: _.range(1900, 2010),
         startHandleTimeBound: 2000,
         endHandleTimeBound: 2005,
     }
@@ -68,7 +68,7 @@ it("can handle when an end handle is dragged past a start handle", () => {
 
 it("can report correct progress with Infinity values", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(1900, 2010)),
+        times: _.range(1900, 2010),
         startHandleTimeBound: -Infinity,
         endHandleTimeBound: Infinity,
     }
@@ -80,7 +80,7 @@ it("can report correct progress with Infinity values", () => {
 
 it("pins time to unboundedLeft or unboundedRight when range is dragged beyond end of timeline", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(1900, 2010)),
+        times: _.range(1900, 2010),
         startHandleTimeBound: 2000,
         endHandleTimeBound: 2005,
     }
@@ -105,7 +105,7 @@ it("pins time to unboundedLeft or unboundedRight when range is dragged beyond en
 
 it("pins time to unboundedLeft or unboundedRight when marker is dragged beyond end of timeline", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(1900, 2010)),
+        times: _.range(1900, 2010),
         startHandleTimeBound: 2005,
         endHandleTimeBound: 2005,
     }
@@ -119,7 +119,7 @@ it("pins time to unboundedLeft or unboundedRight when marker is dragged beyond e
 
 it("prevents handles from being on the same time when onlyTimeRangeSelectionPossible is true", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(2000, 2010)),
+        times: _.range(2000, 2010),
         startHandleTimeBound: 2000,
         endHandleTimeBound: 2005,
         onlyTimeRangeSelectionPossible: true,
@@ -146,7 +146,7 @@ it("prevents handles from being on the same time when onlyTimeRangeSelectionPoss
 
 it("allows handles on same time when onlyTimeRangeSelectionPossible is false", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(2000, 2010)),
+        times: _.range(2000, 2010),
         startHandleTimeBound: 2000,
         endHandleTimeBound: 2005,
         onlyTimeRangeSelectionPossible: false,
@@ -162,7 +162,7 @@ it("allows handles on same time when onlyTimeRangeSelectionPossible is false", (
 
 it("prevents keyboard navigation from putting handles on same time when onlyTimeRangeSelectionPossible is true", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(2000, 2010)),
+        times: _.range(2000, 2010),
         startHandleTimeBound: 2003,
         endHandleTimeBound: 2004,
         onlyTimeRangeSelectionPossible: true,
@@ -190,7 +190,7 @@ it("prevents keyboard navigation from putting handles on same time when onlyTime
 
 it("prevents large step keyboard navigation from putting handles on same time when onlyTimeRangeSelectionPossible is true", () => {
     const manager: TimelineManager = {
-        times: new Int32Array(_.range(2000, 2010)),
+        times: _.range(2000, 2010),
         startHandleTimeBound: 2003,
         endHandleTimeBound: 2004,
         onlyTimeRangeSelectionPossible: true,
@@ -214,7 +214,7 @@ it("prevents large step keyboard navigation from putting handles on same time wh
 describe("setStartAndEndTimeFromInput", () => {
     it("sets both handles to the same time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -227,7 +227,7 @@ describe("setStartAndEndTimeFromInput", () => {
 
     it("clamps to positive infinity when beyond max time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -244,7 +244,7 @@ describe("setStartAndEndTimeFromInput", () => {
 
     it("clamps to negative infinity when below min time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -263,7 +263,7 @@ describe("setStartAndEndTimeFromInput", () => {
 describe("setStartTimeFromInput", () => {
     it("sets start time to valid value within range", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -276,7 +276,7 @@ describe("setStartTimeFromInput", () => {
 
     it("clamps to positive infinity when beyond max time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -291,7 +291,7 @@ describe("setStartTimeFromInput", () => {
 
     it("clamps to negative infinity when below min time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2003,
             endHandleTimeBound: 2005,
         }
@@ -306,7 +306,7 @@ describe("setStartTimeFromInput", () => {
 
     it("prevents setting start time equal to end time when onlyTimeRangeSelectionPossible is true", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
             onlyTimeRangeSelectionPossible: true,
@@ -322,7 +322,7 @@ describe("setStartTimeFromInput", () => {
 
     it("allows setting start time equal to end time when onlyTimeRangeSelectionPossible is false", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
             onlyTimeRangeSelectionPossible: false,
@@ -336,7 +336,7 @@ describe("setStartTimeFromInput", () => {
 
     it("swaps handles when start time is set beyond end time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -349,7 +349,7 @@ describe("setStartTimeFromInput", () => {
 
     it("swaps handles even when onlyTimeRangeSelectionPossible is true", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2004,
             onlyTimeRangeSelectionPossible: true,
@@ -367,7 +367,7 @@ describe("setStartTimeFromInput", () => {
 describe("setEndTimeFromInput", () => {
     it("sets end time to valid value within range", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -380,7 +380,7 @@ describe("setEndTimeFromInput", () => {
 
     it("clamps to positive infinity when beyond max time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2000,
             endHandleTimeBound: 2005,
         }
@@ -395,7 +395,7 @@ describe("setEndTimeFromInput", () => {
 
     it("clamps to negative infinity when below min time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2003,
             endHandleTimeBound: 2005,
         }
@@ -410,7 +410,7 @@ describe("setEndTimeFromInput", () => {
 
     it("prevents setting end time equal to start time when onlyTimeRangeSelectionPossible is true", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2005,
             endHandleTimeBound: 2009,
             onlyTimeRangeSelectionPossible: true,
@@ -426,7 +426,7 @@ describe("setEndTimeFromInput", () => {
 
     it("allows setting end time equal to start time when onlyTimeRangeSelectionPossible is false", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2005,
             endHandleTimeBound: 2009,
             onlyTimeRangeSelectionPossible: false,
@@ -440,7 +440,7 @@ describe("setEndTimeFromInput", () => {
 
     it("swaps handles when end time is set below start time", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2005,
             endHandleTimeBound: 2009,
         }
@@ -453,7 +453,7 @@ describe("setEndTimeFromInput", () => {
 
     it("swaps handles even when onlyTimeRangeSelectionPossible is true", () => {
         const manager: TimelineManager = {
-            times: new Int32Array(_.range(2000, 2010)),
+            times: _.range(2000, 2010),
             startHandleTimeBound: 2006,
             endHandleTimeBound: 2009,
             onlyTimeRangeSelectionPossible: true,
@@ -470,15 +470,12 @@ describe("setEndTimeFromInput", () => {
 
 describe("progress calculations", () => {
     const proportionalController = new TimelineController({
-        times: Int32Array.of(1950, 1990, 2000, 2010, 2020),
+        times: [1950, 1990, 2000, 2010, 2020],
         startHandleTimeBound: 1950,
         endHandleTimeBound: 2020,
     })
     const equalSpacingController = new TimelineController({
-        times: new Int32Array([
-            ..._.range(-10000, -8000, 20),
-            ..._.range(1900, 2021, 1),
-        ]),
+        times: [..._.range(-10000, -8000, 20), ..._.range(1900, 2021, 1)],
         startHandleTimeBound: -10000,
         endHandleTimeBound: 2020,
     })
@@ -514,10 +511,7 @@ describe("progress calculations", () => {
 
 it("preserves visual distance when dragging range in equal spacing mode", () => {
     // Timeline with large gaps in ancient times and small gaps in modern times
-    const times = new Int32Array([
-        ..._.range(-10000, -8000, 20),
-        ..._.range(1900, 2021, 1),
-    ])
+    const times = [..._.range(-10000, -8000, 20), ..._.range(1900, 2021, 1)]
     const manager: TimelineManager = {
         times,
         startHandleTimeBound: 1910, // Index 110
