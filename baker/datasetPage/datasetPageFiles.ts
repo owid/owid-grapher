@@ -124,8 +124,13 @@ export interface DatasetPageFiles {
 
 // A staging server only has the pages of the datasets its branch changed, so
 // it falls back to production's. Production reads its own address once.
+// Without a trailing slash, so paths can be appended with "/".
 const DATASET_PAGES_BASE_URLS = [
-    ...new Set([DATASET_PAGES_URL, PRODUCTION_CATALOG_URL]),
+    ...new Set(
+        [DATASET_PAGES_URL, PRODUCTION_CATALOG_URL].map((url) =>
+            url.replace(/\/+$/, "")
+        )
+    ),
 ]
 
 async function fetchText(url: string): Promise<string> {
@@ -144,7 +149,7 @@ export async function fetchDatasetPageFiles(
     shortName: string
 ): Promise<DatasetPageFiles | undefined> {
     for (const baseUrl of DATASET_PAGES_BASE_URLS) {
-        const folderUrl = `${baseUrl.replace(/\/+$/, "")}/${namespace}/${shortName}`
+        const folderUrl = `${baseUrl}/${namespace}/${shortName}`
         const manifestUrl = `${folderUrl}/manifest.json`
         const response = await fetch(manifestUrl)
         if (response.status === 404) continue
@@ -188,7 +193,8 @@ export function getDatasetPageKey(slug: string): string {
 }
 
 /**
- * The datasets listed in a sitemap that the ETL publishes at `baseUrl`, as
+ * The datasets listed in a sitemap that the ETL publishes at `baseUrl` (without
+ * a trailing slash), as
  * "<namespace>/<short_name>". The sitemap has one address per dataset page,
  * e.g. "<baseUrl>/energy/owid_energy/".
  */
@@ -196,7 +202,7 @@ export function parseDatasetPageKeys(
     sitemapXml: string,
     baseUrl: string
 ): string[] {
-    const prefix = `${baseUrl.replace(/\/+$/, "")}/`
+    const prefix = `${baseUrl}/`
     const keys: string[] = []
     for (const match of sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
         const url = match[1].trim()
@@ -215,7 +221,7 @@ export function parseDatasetPageKeys(
 export async function fetchDatasetPageKeys(): Promise<string[]> {
     const keys = new Set<string>()
     for (const baseUrl of DATASET_PAGES_BASE_URLS) {
-        const sitemapUrl = `${baseUrl.replace(/\/+$/, "")}/sitemap.xml`
+        const sitemapUrl = `${baseUrl}/sitemap.xml`
         const response = await fetch(sitemapUrl)
         if (response.status === 404) continue
         if (!response.ok)
