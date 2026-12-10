@@ -89,6 +89,8 @@ export function FetchingGrapher(
                     unstable_batchedUpdates(() => {
                         grapherStateRef.current.reset()
                         grapherStateRef.current.updateFromObject(mergedConfig)
+                        grapherStateRef.current.chartPageUrl =
+                            mergedConfig.chartPageUrl
                         grapherStateRef.current.legacyConfigAsAuthored =
                             mergedConfig
                         grapherStateRef.current.isConfigReady = true

@@ -131,6 +131,11 @@ export function DataPageContent({
                 }),
             manager: managerRef.current,
             archiveContext,
+            chartPageUrl:
+                slug && isPublished
+                    ? `${BAKED_GRAPHER_URL}/${slug}`
+                    : undefined,
+            fontsCssUrl: FONTS_CSS_URL,
             isConfigReady: false,
         })
     )
@@ -257,11 +262,7 @@ export function DataPageContent({
                         if (inputTable) grapherState.inputTable = inputTable
                     })
 
-                    if (slug) {
-                        grapherConfigWithBase.slug = slug
-                        if (isPublished)
-                            grapherConfigWithBase.chartPageUrl = `${BAKED_GRAPHER_URL}/${slug}`
-                    }
+                    if (slug) grapherConfigWithBase.slug = slug
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
                     // multiple times while flashing.
@@ -363,7 +364,6 @@ export function DataPageContent({
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
         grapher.adminBaseUrl = ADMIN_BASE_URL
-        grapher.fontsCssUrl = FONTS_CSS_URL
         updateGrapher(grapher, settings, queryParams)
         // NOTE (Martin): This is the only way I was able to set the initial
         // state on page load. Reconsider after the Grapher state refactor, i.e.

@@ -116,7 +116,7 @@ export class ChartEditorView extends React.Component<ChartEditorViewProps> {
         // never report it through onChange
         const { editor } = this.manager
         runInAction(() => {
-            editor.updateGrapherFromConfig(editor.originalGrapherConfig)
+            editor.grapherState.updateFromObject(editor.originalGrapherConfig)
             this.isConfigApplied = true
             // Also before the await, so loading never counts as an edit
             editor.markAsSaved()

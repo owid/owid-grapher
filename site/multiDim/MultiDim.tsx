@@ -31,6 +31,7 @@ import { useBaseGrapherConfig, useMultiDimAnalytics } from "./hooks.js"
 import { useMobxStateToReactState } from "../hooks.js"
 import {
     BAKED_GRAPHER_URL,
+    FONTS_CSS_URL,
     CATALOG_URL,
     DATA_API_URL,
 } from "../../settings/clientSettings.mjs"
@@ -85,6 +86,9 @@ export default function MultiDim({
                 assetMap,
             }),
         archiveContext,
+        chartPageUrl:
+            slug && isPublished ? `${BAKED_GRAPHER_URL}/${slug}` : undefined,
+        fontsCssUrl: FONTS_CSS_URL,
         isConfigReady: false,
     })
     /* oxlint-enable react/refs */
@@ -238,11 +242,7 @@ export default function MultiDim({
                     ...baseGrapherConfig,
                     ...localGrapherConfig,
                 }
-                if (slug) {
-                    grapherConfig.slug = slug
-                    if (isPublished)
-                        grapherConfig.chartPageUrl = `${BAKED_GRAPHER_URL}/${slug}`
-                }
+                if (slug) grapherConfig.slug = slug
                 runInAction(() => {
                     grapherState.setAuthoredVersion(grapherConfig)
                     grapherState.reset()
