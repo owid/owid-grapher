@@ -541,11 +541,10 @@ export const saveGrapher = async (
     if (published) {
         await validateNewGrapherSlug(knex, newConfig.slug, existingConfig?.id)
         if (existingConfig && existingConfig.slug !== newConfig.slug) {
-            // Changing slug of an existing chart, delete any old redirect and create new one
             await db.knexRaw(
                 knex,
-                `DELETE FROM chart_slug_redirects WHERE chart_id = ? AND slug = ?`,
-                [existingConfig.id, existingConfig.slug]
+                `DELETE FROM chart_slug_redirects WHERE chart_id = ? AND slug IN (?, ?)`,
+                [existingConfig.id, existingConfig.slug, newConfig.slug]
             )
             await db.knexRaw(
                 knex,
