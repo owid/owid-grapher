@@ -44,11 +44,13 @@ goal is retiring old syntax) or published docs only.
 Then explain the two-sided model in your own words: every gdoc migration
 changes the same thing in two places. The **DB side** rewrites
 `posts_gdocs.content` at deploy time through a normal `db/migration` file,
-so the stored content flips in lockstep with the code that renders it. The
-**gdoc side** edits the source Google Docs afterwards through the
-`yarn gdocMigration` CLI, with surgical per-line `batchUpdate` requests that
-leave everything else in the doc untouched. Between the two, a parser alias
-keeps un-migrated docs working.
+so the stored content flips in lockstep with the code that renders it — it
+also refreshes derived DB state (`markdown`, `posts_gdocs_components`,
+`posts_gdocs_links`) and records every updated doc ID in
+`posts_gdocs_migration_targets`. The **gdoc side** edits the source Google
+Docs afterwards through the `yarn gdocMigration` CLI, with surgical per-line
+`batchUpdate` requests that leave everything else in the doc untouched.
+Between the two, a parser alias keeps un-migrated docs working.
 
 Check the prerequisites before continuing:
 
@@ -82,15 +84,19 @@ and walk the user through each field:
 
 Things to explain as you go:
 
-- **`discover`** is SQL that lists candidate docs. It only needs to be a
-  superset: the engine re-checks every doc against the live fetch. Query
-  `posts_gdocs_components` (`config` = enriched block JSON,
-  `config->>'$.type'` = block type) for components, `posts_gdocs.content`
-  for frontmatter. Read `db/docs/posts_gdocs_components.yml` first. Beware:
-  parse-time aliases hide legacy raw syntax from the DB (`byline:` is
-  stored as `authors`), so such syntax can't be discovered by SQL; and
-  `posts_gdocs_components` only indexes `body`, so blocks inside `faqs`
-  need a `posts_gdocs.content` query.
+- **`discover`** is SQL that lists candidate docs before the DB migration
+  runs (used by `db-plan`, `create-test-doc`, and pre-deploy `plan`). It only
+  needs to be a superset: the engine re-checks every doc against the live
+  fetch. After deploy, `plan` and `apply` union `discover` with the doc IDs
+  recorded in `posts_gdocs_migration_targets` by the deploy-time DB migration,
+  so post-deploy runs still find every doc that needs patching even after
+  `posts_gdocs` has moved to the new shape. Query `posts_gdocs_components`
+  (`config` = enriched block JSON, `config->>'$.type'` = block type) for
+  components, `posts_gdocs.content` for frontmatter. Read
+  `db/docs/posts_gdocs_components.yml` first. Beware: parse-time aliases hide
+  legacy raw syntax from the DB (`byline:` is stored as `authors`), so such
+  syntax can't be discovered by SQL; and `posts_gdocs_components` only
+  indexes `body`, so blocks inside `faqs` need a `posts_gdocs.content` query.
 - **`transform`** sees the raw ArchieML block as loose JSON
   (`{ type, value }`) and returns the new block, the same block for no-op,
   or `null` to delete it. It must be **idempotent** — running it on its own
@@ -163,6 +169,10 @@ export class GdocMigration<Name><timestamp> implements MigrationInterface {
 
 If the migration has no `dbDownTransform`/`downOps`, leave `down()` empty
 with a comment. Skip the wrapper only when there is no `dbTransform` at all.
+Note that `applyGdocMigrationToDb` automatically refreshes `posts_gdocs.markdown`,
+`posts_gdocs_components`, and `posts_gdocs_links` (for published docs) on
+every row it updates, and records `(migration.name, gdocId)` in
+`posts_gdocs_migration_targets` for the post-deploy CLI run.
 
 ## Step 5 — unit tests
 
@@ -297,15 +307,15 @@ plan surfaced (this repo is public — no real doc content). In the
 prod runner:
 
 ```
-After deploy (runs the DB migration and re-bakes):
-1. yarn regenerateGdocMarkdown && yarn reconstructPostsGdocsComponents
-   (Note: neither script rebuilds `posts_gdocs_links` — if the migration rewrites URLs, update `posts_gdocs_links` separately or republish affected docs so incremental bake checksums track the new targets.)
-2. yarn gdocMigration plan   --migration <name>     # review the grouped report
-3. yarn gdocMigration apply  --migration <name> --all   # --all confirms writing to every discovered doc
-4. yarn gdocMigration verify --migration <name>
-5. Confirm zero old syntax: <the SQL from discover, or a stricter one>
-6. Chase flagged docs by hand (status: yarn gdocMigration status --migration <name>)
-7. Schema-changing only: open the cleanup PR removing the deprecated property and alias.
+After deploy (runs the DB migration — which updates posts_gdocs, refreshes
+markdown / posts_gdocs_components / posts_gdocs_links, and records affected
+doc IDs in posts_gdocs_migration_targets — and re-bakes):
+1. yarn gdocMigration plan   --migration <name>         # review the grouped report
+2. yarn gdocMigration apply  --migration <name> --all   # --all confirms writing to every target doc
+3. yarn gdocMigration verify --migration <name>
+4. Confirm zero old syntax: <the SQL from discover, or a stricter one>
+5. Chase flagged docs by hand (status: yarn gdocMigration status --migration <name>)
+6. Schema-changing only: open the cleanup PR removing the deprecated property and alias.
 ```
 
 Remind the user to delete the test doc, or leave it for the prod runner.

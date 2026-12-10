@@ -1,5 +1,6 @@
 import fs from "fs"
 import path from "path"
+import { PostsGdocsMigrationTargetsTableName } from "@ourworldindata/types"
 import * as db from "../../../db/db.js"
 import { GdocMigration, SqlQueryFn } from "../types.js"
 import { gdocToSourceMappedLines } from "./sourceMap.js"
@@ -42,31 +43,56 @@ export async function mapConcurrent<T, R>(
     return results
 }
 
-export async function resolveIds(
-    options: Pick<RunnerOptions, "migration" | "ids" | "publishedOnly">
+function isMissingTableError(error: unknown): boolean {
+    if (typeof error !== "object" || error === null) return false
+    const { code, errno } = error as { code?: unknown; errno?: unknown }
+    return code === "ER_NO_SUCH_TABLE" || errno === 1146
+}
+
+export async function resolveIdsWithQuery(
+    options: Pick<RunnerOptions, "migration" | "ids" | "publishedOnly">,
+    query: SqlQueryFn
 ): Promise<string[]> {
     if (options.ids?.length) return options.ids
 
-    const knex = db.knexInstance()
-    const rows = await db.knexRaw<Record<string, unknown>>(
-        knex,
-        options.migration.discover
-    )
-    let ids = rows
+    let recordedIds: string[] = []
+    try {
+        const targetRows = (await query(
+            `SELECT gdocId FROM ${PostsGdocsMigrationTargetsTableName} WHERE migrationName = ? ORDER BY gdocId`,
+            [options.migration.name]
+        )) as Array<{ gdocId: string }>
+        recordedIds = targetRows
+            .map((row) => row.gdocId)
+            .filter((value): value is string => typeof value === "string")
+    } catch (error) {
+        // Local dev DBs may not have run the migration that creates this table
+        // yet; fall back to migration.discover alone.
+        if (!isMissingTableError(error)) throw error
+    }
+
+    const rows = (await query(options.migration.discover)) as Array<
+        Record<string, unknown>
+    >
+    const discoveredIds = rows
         .map((row) => Object.values(row)[0])
         .filter((value): value is string => typeof value === "string")
-    ids = [...new Set(ids)]
+    let ids = [...new Set([...recordedIds, ...discoveredIds])]
 
     if (options.publishedOnly && ids.length > 0) {
-        const published = await db.knexRaw<{ id: string }>(
-            knex,
+        const published = (await query(
             `SELECT id FROM posts_gdocs WHERE published = 1 AND id IN (${ids.map(() => "?").join(",")})`,
             ids
-        )
+        )) as Array<{ id: string }>
         const publishedIds = new Set(published.map((row) => row.id))
         ids = ids.filter((id) => publishedIds.has(id))
     }
     return ids
+}
+
+export async function resolveIds(
+    options: Pick<RunnerOptions, "migration" | "ids" | "publishedOnly">
+): Promise<string[]> {
+    return resolveIdsWithQuery(options, createDbQuery())
 }
 
 export async function teardownDb(): Promise<void> {

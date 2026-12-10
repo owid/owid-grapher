@@ -1,4 +1,15 @@
 import * as _ from "lodash-es"
+import { getGdocComponentsWithoutChildren } from "@ourworldindata/gdoc-pipeline"
+import {
+    DbInsertPostGdocComponent,
+    DbInsertPostGdocLink,
+    OwidEnrichedGdocBlock,
+    PostsGdocsComponentsTableName,
+    PostsGdocsLinksTableName,
+    PostsGdocsMigrationTargetsTableName,
+    PostsGdocsTableName,
+} from "@ourworldindata/types"
+import { AnyGdoc, gdocFromJSON } from "../model/Gdoc/GdocFactory.js"
 import { applyFrontmatterOps } from "./helpers.js"
 import {
     ComponentGdocMigration,
@@ -47,6 +58,7 @@ export interface DbPlanOptions {
 }
 
 const DEFAULT_BATCH_SIZE = 100
+const INSERT_CHUNK_SIZE = 200
 
 /**
  * Applies a gdoc migration's dbTransform to every posts_gdocs.content row,
@@ -64,11 +76,12 @@ const DEFAULT_BATCH_SIZE = 100
  * enriched↔raw conversion, which by deploy time no longer understands the
  * old-shape content this migration exists to rewrite.
  *
- * Derived state is NOT regenerated here: run `yarn regenerateGdocMarkdown`
- * and `yarn reconstructPostsGdocsComponents` after deploying to refresh
- * `markdown` and `posts_gdocs_components`. Note that neither script rebuilds
- * `posts_gdocs_links`, so migrations that rewrite URLs also need
- * `posts_gdocs_links` updated separately (or affected docs republished).
+ * For every row that changes, also refreshes the pure derived DB state —
+ * `posts_gdocs.markdown`, `posts_gdocs_components`, and `posts_gdocs_links`
+ * (delete-and-insert for published docs, delete-only for unpublished) — and
+ * records `(migration.name, id)` in `posts_gdocs_migration_targets` so the
+ * post-deploy CLI knows which source Google Docs still need to be patched
+ * even after `posts_gdocs` has moved to the new shape.
  */
 export async function applyGdocMigrationToDb(
     queryRunner: ContentQueryRunner,
@@ -104,14 +117,57 @@ async function writeDbPlan(
         queryRunner,
         migration,
         { direction },
-        async (change) => {
+        async (change, row) => {
+            const contentJson = JSON.stringify(change.after)
+            const gdoc = buildGdocForDerivedUpdates(
+                row,
+                change.after,
+                migration.name
+            )
+
             // Assign updatedAt = updatedAt so MySQL's ON UPDATE
             // CURRENT_TIMESTAMP does not bump timestamps on structural
             // migrations.
-            await queryRunner.query(
-                "UPDATE posts_gdocs SET content = ?, updatedAt = updatedAt WHERE id = ?",
-                [JSON.stringify(change.after), change.id]
+            if (gdoc) {
+                gdoc.updateMarkdown()
+                await queryRunner.query(
+                    `UPDATE ${PostsGdocsTableName} SET content = ?, markdown = ?, updatedAt = updatedAt WHERE id = ?`,
+                    [contentJson, gdoc.markdown ?? null, change.id]
+                )
+            } else {
+                await queryRunner.query(
+                    `UPDATE ${PostsGdocsTableName} SET content = ?, updatedAt = updatedAt WHERE id = ?`,
+                    [contentJson, change.id]
+                )
+            }
+
+            await refreshComponentsForGdoc(
+                queryRunner,
+                change.id,
+                change.after,
+                migration.name
             )
+
+            if (gdoc) {
+                await refreshLinksForGdoc(
+                    queryRunner,
+                    gdoc,
+                    Boolean(row.published),
+                    migration.name
+                )
+            }
+
+            if (direction === "up") {
+                await queryRunner.query(
+                    `INSERT INTO ${PostsGdocsMigrationTargetsTableName} (migrationName, gdocId) VALUES (?, ?) ON DUPLICATE KEY UPDATE migratedAt = CURRENT_TIMESTAMP`,
+                    [migration.name, change.id]
+                )
+            } else {
+                await queryRunner.query(
+                    `DELETE FROM ${PostsGdocsMigrationTargetsTableName} WHERE migrationName = ? AND gdocId = ?`,
+                    [migration.name, change.id]
+                )
+            }
             updated++
         }
     )
@@ -119,6 +175,105 @@ async function writeDbPlan(
         `gdoc migration "${migration.name}" (${direction}): scanned ${scanned} posts_gdocs rows, updated ${updated}`
     )
     return { scanned, updated }
+}
+
+function buildGdocForDerivedUpdates(
+    row: ContentRow,
+    afterContent: unknown,
+    migrationName: string
+): AnyGdoc | null {
+    try {
+        return gdocFromJSON({
+            id: row.id,
+            slug: row.slug,
+            content: afterContent,
+            published: Boolean(row.published),
+        })
+    } catch (error) {
+        console.warn(
+            `gdoc migration "${migrationName}": skipping markdown/links refresh for ${row.id} (${error instanceof Error ? error.message : String(error)})`
+        )
+        return null
+    }
+}
+
+async function refreshComponentsForGdoc(
+    queryRunner: ContentQueryRunner,
+    gdocId: string,
+    afterContent: unknown,
+    migrationName: string
+): Promise<void> {
+    if (!_.isPlainObject(afterContent)) return
+    const rawBody = (afterContent as Record<string, unknown>).body
+    const body = Array.isArray(rawBody)
+        ? (rawBody as OwidEnrichedGdocBlock[])
+        : undefined
+    let components: DbInsertPostGdocComponent[]
+    try {
+        components = getGdocComponentsWithoutChildren(gdocId, body)
+    } catch (error) {
+        console.warn(
+            `gdoc migration "${migrationName}": skipping ${PostsGdocsComponentsTableName} refresh for ${gdocId} (${error instanceof Error ? error.message : String(error)})`
+        )
+        return
+    }
+    await queryRunner.query(
+        `DELETE FROM ${PostsGdocsComponentsTableName} WHERE gdocId = ?`,
+        [gdocId]
+    )
+    for (const chunk of _.chunk(components, INSERT_CHUNK_SIZE)) {
+        const placeholders = chunk.map(() => "(?, ?, ?, ?)").join(", ")
+        const params = chunk.flatMap((component) => [
+            component.gdocId,
+            component.config,
+            component.parent,
+            component.path,
+        ])
+        await queryRunner.query(
+            `INSERT INTO ${PostsGdocsComponentsTableName} (gdocId, config, parent, path) VALUES ${placeholders}`,
+            params
+        )
+    }
+}
+
+async function refreshLinksForGdoc(
+    queryRunner: ContentQueryRunner,
+    gdoc: AnyGdoc,
+    published: boolean,
+    migrationName: string
+): Promise<void> {
+    let links: DbInsertPostGdocLink[] = []
+    if (published) {
+        try {
+            links = gdoc.links
+        } catch (error) {
+            console.warn(
+                `gdoc migration "${migrationName}": skipping ${PostsGdocsLinksTableName} refresh for ${gdoc.id} (${error instanceof Error ? error.message : String(error)})`
+            )
+            return
+        }
+    }
+    await queryRunner.query(
+        `DELETE FROM ${PostsGdocsLinksTableName} WHERE sourceId = ?`,
+        [gdoc.id]
+    )
+    if (!published || links.length === 0) return
+    for (const chunk of _.chunk(links, INSERT_CHUNK_SIZE)) {
+        const placeholders = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ")
+        const params = chunk.flatMap((link) => [
+            link.sourceId,
+            link.target,
+            link.linkType,
+            link.componentType,
+            link.text,
+            link.queryString,
+            link.hash,
+        ])
+        await queryRunner.query(
+            `INSERT INTO ${PostsGdocsLinksTableName} (sourceId, target, linkType, componentType, text, queryString, hash) VALUES ${placeholders}`,
+            params
+        )
+    }
 }
 
 /**
@@ -146,7 +301,9 @@ export async function planGdocMigrationDb(
 
 interface ContentRow {
     id: string
+    slug: string
     content: string
+    published: number | boolean
 }
 
 async function* iterateContentBatches(
@@ -158,7 +315,7 @@ async function* iterateContentBatches(
         if (ids.length === 0) return
         for (const idChunk of _.chunk(ids, batchSize)) {
             const rows = (await queryRunner.query(
-                `SELECT id, content FROM posts_gdocs WHERE content IS NOT NULL AND id IN (${idChunk.map(() => "?").join(",")}) ORDER BY id`,
+                `SELECT id, slug, content, published FROM ${PostsGdocsTableName} WHERE content IS NOT NULL AND id IN (${idChunk.map(() => "?").join(",")}) ORDER BY id`,
                 idChunk
             )) as ContentRow[]
             if (rows.length > 0) yield rows
@@ -171,11 +328,11 @@ async function* iterateContentBatches(
         const rows = (
             lastId === null
                 ? await queryRunner.query(
-                      "SELECT id, content FROM posts_gdocs WHERE content IS NOT NULL ORDER BY id LIMIT ?",
+                      `SELECT id, slug, content, published FROM ${PostsGdocsTableName} WHERE content IS NOT NULL ORDER BY id LIMIT ?`,
                       [batchSize]
                   )
                 : await queryRunner.query(
-                      "SELECT id, content FROM posts_gdocs WHERE content IS NOT NULL AND id > ? ORDER BY id LIMIT ?",
+                      `SELECT id, slug, content, published FROM ${PostsGdocsTableName} WHERE content IS NOT NULL AND id > ? ORDER BY id LIMIT ?`,
                       [lastId, batchSize]
                   )
         ) as ContentRow[]
@@ -190,7 +347,7 @@ async function scanAndTransformRows(
     queryRunner: ContentQueryRunner,
     migration: GdocMigration,
     options: DbPlanOptions,
-    onChange: (change: DbRowChange) => void | Promise<void>
+    onChange: (change: DbRowChange, row: ContentRow) => void | Promise<void>
 ): Promise<number> {
     const direction = options.direction ?? "up"
     const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE
@@ -210,8 +367,8 @@ async function scanAndTransformRows(
             batchSize
         )) {
             scanned += batch.length
-            for (const change of planFrontmatterRows(batch, ops)) {
-                await onChange(change)
+            for (const { change, row } of planFrontmatterRows(batch, ops)) {
+                await onChange(change, row)
             }
         }
         return scanned
@@ -245,11 +402,14 @@ async function scanAndTransformRows(
                 context
             )
             if (!result.changed) continue
-            await onChange({
-                id: row.id,
-                before: content,
-                after: result.node,
-            })
+            await onChange(
+                {
+                    id: row.id,
+                    before: content,
+                    after: result.node,
+                },
+                row
+            )
         }
     }
     return scanned
@@ -258,8 +418,8 @@ async function scanAndTransformRows(
 function planFrontmatterRows(
     rows: ContentRow[],
     ops: FrontmatterOp[]
-): DbRowChange[] {
-    const changes: DbRowChange[] = []
+): Array<{ change: DbRowChange; row: ContentRow }> {
+    const results: Array<{ change: DbRowChange; row: ContentRow }> = []
     for (const row of rows) {
         const parsed = JSON.parse(row.content) as unknown
         if (!_.isPlainObject(parsed)) continue
@@ -269,13 +429,16 @@ function planFrontmatterRows(
         )
         if (!changed) continue
 
-        changes.push({
-            id: row.id,
-            before: parsed,
-            after: content,
+        results.push({
+            change: {
+                id: row.id,
+                before: parsed,
+                after: content,
+            },
+            row,
         })
     }
-    return changes
+    return results
 }
 
 /** Mirrors the frontmatter parser's boolean coercion for stored values */

@@ -14,7 +14,7 @@ import {
 } from "./engine/suggestions.js"
 import { gdocToSourceMappedLines } from "./engine/sourceMap.js"
 import { Journal } from "./engine/journal.js"
-import { runVerify } from "./engine/runner.js"
+import { resolveIdsWithQuery, runVerify } from "./engine/runner.js"
 import {
     RevisionMismatchError,
     ThrottledDocsClient,
@@ -438,6 +438,66 @@ describe(runVerify, () => {
         } finally {
             fs.rmSync(dir, { recursive: true, force: true })
         }
+    })
+})
+
+describe(resolveIdsWithQuery, () => {
+    it("unions recorded migration targets with discover results even when discover is empty post-deploy", async () => {
+        const ids = await resolveIdsWithQuery(
+            { migration: renameMigration },
+            async (sql, parameters) => {
+                if (sql.includes("posts_gdocs_migration_targets")) {
+                    expect(parameters).toEqual([renameMigration.name])
+                    return [{ gdocId: "doc-1" }, { gdocId: "doc-2" }]
+                }
+                return []
+            }
+        )
+        expect(ids).toEqual(["doc-1", "doc-2"])
+    })
+
+    it("deduplicates overlapping ids and filters by publishedOnly", async () => {
+        const ids = await resolveIdsWithQuery(
+            { migration: renameMigration, publishedOnly: true },
+            async (sql, parameters) => {
+                if (sql.includes("posts_gdocs_migration_targets")) {
+                    return [{ gdocId: "doc-1" }, { gdocId: "doc-2" }]
+                }
+                if (sql.includes("WHERE published = 1")) {
+                    expect(parameters).toEqual(["doc-1", "doc-2", "doc-3"])
+                    return [{ id: "doc-1" }, { id: "doc-3" }]
+                }
+                return [{ gdocId: "doc-2" }, { gdocId: "doc-3" }]
+            }
+        )
+        expect(ids).toEqual(["doc-1", "doc-3"])
+    })
+
+    it("falls back to discover when posts_gdocs_migration_targets does not exist yet", async () => {
+        const ids = await resolveIdsWithQuery(
+            { migration: renameMigration },
+            async (sql) => {
+                if (sql.includes("posts_gdocs_migration_targets")) {
+                    const err = new Error("Table does not exist") as Error & {
+                        code: string
+                    }
+                    err.code = "ER_NO_SUCH_TABLE"
+                    throw err
+                }
+                return [{ gdocId: "doc-only-discovered" }]
+            }
+        )
+        expect(ids).toEqual(["doc-only-discovered"])
+    })
+
+    it("returns explicit ids without querying the database", async () => {
+        const ids = await resolveIdsWithQuery(
+            { migration: renameMigration, ids: ["explicit-1"] },
+            async () => {
+                throw new Error("should not query DB")
+            }
+        )
+        expect(ids).toEqual(["explicit-1"])
     })
 })
 

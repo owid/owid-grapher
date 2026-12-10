@@ -16,30 +16,47 @@ import { defineGdocMigration, EnrichedBlockJson } from "./types.js"
 
 interface FakeRow {
     id: string
+    slug?: string
     content: string
+    published?: number | boolean
 }
 
 interface CapturedUpdate {
     id: string
     content: string
+    markdown?: string | null
+}
+
+interface CapturedQuery {
+    sql: string
+    parameters: unknown[]
 }
 
 function fakeQueryRunner(rows: FakeRow[]): {
     runner: ContentQueryRunner
     updates: CapturedUpdate[]
     sqls: string[]
+    queries: CapturedQuery[]
 } {
     const updates: CapturedUpdate[] = []
     const sqls: string[] = []
+    const queries: CapturedQuery[] = []
+    const normalizedRows = rows.map((row) => ({
+        id: row.id,
+        slug: row.slug ?? row.id,
+        content: row.content,
+        published: row.published ?? 0,
+    }))
     const runner: ContentQueryRunner = {
-        query: async (sql: string, parameters?: unknown[]) => {
+        query: async (sql: string, parameters: unknown[] = []) => {
             sqls.push(sql)
+            queries.push({ sql, parameters })
             if (sql.startsWith("SELECT")) {
-                const sorted = [...rows].sort((a, b) =>
+                const sorted = [...normalizedRows].sort((a, b) =>
                     a.id.localeCompare(b.id)
                 )
                 if (sql.includes("AND id IN")) {
-                    const idSet = new Set((parameters ?? []).map(String))
+                    const idSet = new Set(parameters.map(String))
                     return sorted.filter((row) => idSet.has(row.id))
                 }
                 if (sql.includes("AND id > ?")) {
@@ -55,17 +72,29 @@ function fakeQueryRunner(rows: FakeRow[]): {
                 return sorted
             }
             if (sql.startsWith("UPDATE")) {
-                const [content, id] = parameters!
-                updates.push({
-                    id: String(id),
-                    content: String(content),
-                })
+                if (sql.includes("markdown = ?")) {
+                    const [content, markdown, id] = parameters
+                    updates.push({
+                        id: String(id),
+                        content: String(content),
+                        markdown: markdown === null ? null : String(markdown),
+                    })
+                } else {
+                    const [content, id] = parameters
+                    updates.push({
+                        id: String(id),
+                        content: String(content),
+                    })
+                }
+                return undefined
+            }
+            if (sql.startsWith("DELETE") || sql.startsWith("INSERT")) {
                 return undefined
             }
             throw new Error(`unexpected sql: ${sql}`)
         },
     }
-    return { runner, updates, sqls }
+    return { runner, updates, sqls, queries }
 }
 
 const captionSpans = [{ spanType: "span-simple-text", text: "A caption" }]
@@ -351,6 +380,150 @@ describe(applyGdocMigrationToDb, () => {
         await expect(applyGdocMigrationToDb(runner, migration)).rejects.toThrow(
             /already exists/
         )
+    })
+
+    it("refreshes markdown, posts_gdocs_components, posts_gdocs_links, and records migration targets", async () => {
+        const linkRewrite = defineGdocMigration({
+            name: "2026-07-prominent-link-test",
+            mode: "component",
+            blockType: "prominent-link",
+            discover: "SELECT 1",
+            transform: (block) => block,
+            dbTransform: (block) => ({
+                ...block,
+                url: "https://docs.google.com/document/d/target-gdoc-id/edit",
+            }),
+            dbDownTransform: (block) => ({
+                ...block,
+                url: "https://ourworldindata.org/smallpox",
+            }),
+        })
+        const publishedContent = {
+            type: "article",
+            title: "Health",
+            authors: ["Alice"],
+            body: [
+                {
+                    type: "text",
+                    value: [{ spanType: "span-simple-text", text: "Intro" }],
+                    parseErrors: [],
+                },
+                {
+                    type: "prominent-link",
+                    url: "https://ourworldindata.org/smallpox",
+                    title: "Smallpox",
+                    parseErrors: [],
+                },
+            ],
+        }
+        const draftContent = {
+            ...publishedContent,
+            title: "Draft Health",
+        }
+        const { runner, updates, queries } = fakeQueryRunner([
+            {
+                id: "pub-1",
+                slug: "health",
+                published: 1,
+                content: JSON.stringify(publishedContent),
+            },
+            {
+                id: "draft-1",
+                slug: "draft-health",
+                published: 0,
+                content: JSON.stringify(draftContent),
+            },
+        ])
+
+        const result = await applyGdocMigrationToDb(runner, linkRewrite)
+        expect(result).toEqual({ scanned: 2, updated: 2 })
+        expect(updates).toHaveLength(2)
+        expect(updates[0].markdown).toContain("Intro")
+
+        // Components deleted + reinserted for both docs with the new URL
+        const componentInserts = queries.filter((q) =>
+            q.sql.startsWith("INSERT INTO posts_gdocs_components")
+        )
+        expect(componentInserts).toHaveLength(2)
+        expect(componentInserts[0].parameters.join(" ")).toContain(
+            "https://docs.google.com/document/d/target-gdoc-id/edit"
+        )
+
+        // Links: delete+insert for published doc, delete-only for draft
+        const linkDeletes = queries.filter((q) =>
+            q.sql.startsWith("DELETE FROM posts_gdocs_links")
+        )
+        expect(linkDeletes.map((q) => q.parameters)).toEqual([
+            ["draft-1"],
+            ["pub-1"],
+        ])
+        const linkInserts = queries.filter((q) =>
+            q.sql.startsWith("INSERT INTO posts_gdocs_links")
+        )
+        expect(linkInserts).toHaveLength(1)
+        expect(linkInserts[0].parameters).toEqual([
+            "pub-1",
+            "target-gdoc-id",
+            "gdoc",
+            "prominent-link",
+            "Smallpox",
+            "",
+            "",
+        ])
+
+        // Recorded in posts_gdocs_migration_targets for both docs
+        const targetInserts = queries.filter((q) =>
+            q.sql.startsWith("INSERT INTO posts_gdocs_migration_targets")
+        )
+        expect(targetInserts.map((q) => q.parameters)).toEqual([
+            ["2026-07-prominent-link-test", "draft-1"],
+            ["2026-07-prominent-link-test", "pub-1"],
+        ])
+
+        // Reverting removes the recorded targets
+        const migratedPub = {
+            ...publishedContent,
+            body: [
+                publishedContent.body[0],
+                {
+                    ...publishedContent.body[1],
+                    url: "https://docs.google.com/document/d/target-gdoc-id/edit",
+                },
+            ],
+        }
+        const downRun = fakeQueryRunner([
+            {
+                id: "pub-1",
+                slug: "health",
+                published: 1,
+                content: JSON.stringify(migratedPub),
+            },
+        ])
+        await revertGdocMigrationInDb(downRun.runner, linkRewrite)
+        const targetDeletes = downRun.queries.filter((q) =>
+            q.sql.startsWith("DELETE FROM posts_gdocs_migration_targets")
+        )
+        expect(targetDeletes.map((q) => q.parameters)).toEqual([
+            ["2026-07-prominent-link-test", "pub-1"],
+        ])
+    })
+
+    it("still updates content and records targets when a draft row has no content.type", async () => {
+        const content = {
+            body: [{ type: "chart", caption: captionSpans, parseErrors: [] }],
+        }
+        const { runner, updates, queries } = fakeQueryRunner([
+            { id: "draft-no-type", content: JSON.stringify(content) },
+        ])
+        const result = await applyGdocMigrationToDb(runner, migration)
+        expect(result).toEqual({ scanned: 1, updated: 1 })
+        expect(updates).toHaveLength(1)
+        expect(updates[0].markdown).toBeUndefined()
+        expect(
+            queries.some((q) =>
+                q.sql.startsWith("INSERT INTO posts_gdocs_migration_targets")
+            )
+        ).toBe(true)
     })
 })
 

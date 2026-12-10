@@ -504,10 +504,12 @@ function buildDeleteProperty(
         property.lineIndex,
         property.extentEndLineIndex + 1
     )
-    if (extent.some((line) => line.range === null)) {
+    if (
+        extent.some((line) => line.kind !== "paragraph" || line.range === null)
+    ) {
         flags.push({
             reason: "derived-or-synthetic-target-line",
-            detail: `the value of "${edit.key}" spans lines without a doc range`,
+            detail: `the value of "${edit.key}" spans derived or synthetic lines that cannot be deleted in place`,
         })
         return null
     }
@@ -560,10 +562,15 @@ function buildDeleteBlock(
 ): EditGroup | null {
     const openLine = lines[match.openLineIndex]
     const closeLine = lines[match.closeLineIndex]
-    if (openLine.range === null || closeLine.range === null) {
+    if (
+        openLine.kind !== "paragraph" ||
+        openLine.range === null ||
+        closeLine.kind !== "paragraph" ||
+        closeLine.range === null
+    ) {
         flags.push({
             reason: "block-open-or-close-line-not-patchable",
-            detail: `cannot delete {.${match.type}} block: its open or close tag has no doc range`,
+            detail: `cannot delete {.${match.type}} block: its open or close tag is not a patchable paragraph`,
         })
         return null
     }
