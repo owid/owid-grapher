@@ -940,3 +940,28 @@ describe("toPrettyCsv", () => {
         expect(csv.trim()).toBe("")
     })
 })
+
+describe("entityNameColorIndex", () => {
+    it("returns an empty map when the entityColor column is missing", () => {
+        const table = new OwidTable(sampleRows)
+        expect(table.entityNameColorIndex.size).toEqual(0)
+    })
+
+    it("maps entity names to colors and skips error values", () => {
+        const table = new OwidTable(
+            [
+                ["year", "entityName", "entityColor"],
+                [2020, "United States", "#ff0000"],
+                [2020, "France", null],
+            ],
+            [
+                { slug: "year", type: ColumnTypeNames.Year },
+                { slug: "entityName", type: ColumnTypeNames.EntityName },
+                { slug: "entityColor", type: ColumnTypeNames.Color },
+            ]
+        )
+        expect(Array.from(table.entityNameColorIndex.entries())).toEqual([
+            ["United States", "#ff0000"],
+        ])
+    })
+})

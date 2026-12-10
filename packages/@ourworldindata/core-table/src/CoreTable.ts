@@ -556,9 +556,10 @@ export class CoreTable<
     ): Map<PrimitiveType, PrimitiveType> {
         const indexCol = this.get(indexColumnSlug)
         const valueCol = this.get(valueColumnSlug)
+        const map = new Map<PrimitiveType, PrimitiveType>()
+        if (indexCol.isMissing || valueCol.isMissing) return map
         const indexValues = indexCol.valuesIncludingErrorValues
         const valueValues = valueCol.valuesIncludingErrorValues
-        const map = new Map<PrimitiveType, PrimitiveType>()
         indexCol.validRowIndices.forEach((index) => {
             const value = valueValues[index]
             if (!isNotErrorValue(value)) return
