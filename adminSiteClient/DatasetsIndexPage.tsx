@@ -39,6 +39,7 @@ import {
     TimestampCell,
 } from "./ChartList.js"
 import { useSearchQueryParam } from "./useSearchQueryParam.js"
+import { describeResults } from "./chartSearchQuery.js"
 import {
     filterFunctionForSearchWords,
     highlightFunctionForSearchWords,
@@ -719,9 +720,11 @@ export function DatasetsIndexPage() {
                     />
                     {data && (
                         <span>
-                            {filtered.length === data.length
-                                ? `${data.length.toLocaleString()} datasets`
-                                : `${filtered.length.toLocaleString()} of ${data.length.toLocaleString()} datasets`}
+                            {describeResults(
+                                filtered.length,
+                                data.length,
+                                "dataset"
+                            )}
                         </span>
                     )}
                 </div>
