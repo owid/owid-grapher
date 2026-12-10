@@ -15,7 +15,7 @@ yarn indexToTurbopuffer --index pages --from-file tmp/owid-pages-v1.json --names
 TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the production namespace, every region
 ```
 
-Every reader shares one set of namespaces, so writing the index's own namespace takes `TURBOPUFFER_INDEXING=true`, which only the scheduled indexer sets (like `ALGOLIA_INDEXING`); anything else writes another namespace with `--namespace`.
+Every reader shares one set of namespaces, so writing the index's own namespace takes `TURBOPUFFER_INDEXING=true`, which only the scheduled indexer sets (like `ALGOLIA_INDEXING`); anything else writes another namespace with `--namespace`. Keys are scoped per turbopuffer organisation, so the catch only matters where a key can write production's: there, a run by hand against a local or staging database would replace what readers get with stale rows, and then delete the newer ones as left over from an earlier run.
 
 ### Staging servers
 
