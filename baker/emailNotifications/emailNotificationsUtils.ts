@@ -204,3 +204,61 @@ export function areWebhooksMissing({
         return false
     return !lastWebhookAt || lastWebhookAt < lastSentAt
 }
+
+/**
+ * Identifies email notification visits in Google Analytics, apart from the
+ * Mailchimp newsletters' "OWID Newsletter".
+ */
+export const EMAIL_NOTIFICATIONS_UTM_SOURCE = "OWID Topic Notifications"
+
+export interface LinkTrackingOptions {
+    /** Links on this origin get UTM parameters; other sites are left alone. */
+    baseUrl: string
+    /** Which send the link is in, see makeUtmCampaign. */
+    campaign: string
+    /** Which part of the email the link is in: an item's slug, or e.g. "footer". */
+    content: string
+}
+
+/** The send's frequency and UTC date, e.g. "daily-2026-12-07". */
+export function makeUtmCampaign(
+    frequency: EmailNotificationsFrequency,
+    now: Date
+): string {
+    return `${frequency}-${now.toISOString().slice(0, 10)}`
+}
+
+/**
+ * Add UTM parameters to a link to our site, so Google Analytics can attribute
+ * the visit to the email. Links to other sites, links that already carry
+ * their own UTM parameters, and anything that isn't an absolute URL are
+ * returned unchanged.
+ *
+ * The parameters are appended to the existing query string rather than
+ * reserialized with it, so the rest of the link stays byte for byte.
+ */
+export function addUtmParams(
+    href: string,
+    tracking: LinkTrackingOptions
+): string {
+    let url: URL
+    try {
+        url = new URL(href)
+    } catch {
+        return href
+    }
+    if (url.origin !== new URL(tracking.baseUrl).origin) return href
+    if (url.searchParams.has("utm_source")) return href
+    const params = Object.entries({
+        utm_source: EMAIL_NOTIFICATIONS_UTM_SOURCE,
+        utm_medium: "email",
+        utm_campaign: tracking.campaign,
+        utm_content: tracking.content,
+    })
+        // encodeURIComponent rather than URLSearchParams, which encodes
+        // spaces as "+"
+        .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+        .join("&")
+    url.search = url.search ? `${url.search}&${params}` : params
+    return url.toString()
+}

@@ -414,6 +414,10 @@ export const formatSourceDate = (
     return parsedDate.format(format)
 }
 
+/**
+ * The years of a range like "1990-2020" (BCE years negative). A single year
+ * like "2023" is not a range.
+ */
 export const parseTimespan = (
     timespan: string
 ): { firstYear: number; lastYear: number } | undefined => {
@@ -442,16 +446,40 @@ export const parseTimespan = (
     }
 }
 
+/** The years of "1990-2020", or of a single year like "2023" */
+const parseYears = (
+    timespan: string
+): { firstYear: number; lastYear: number } | undefined => {
+    const range = parseTimespan(timespan)
+    if (range) return range
+    const year = timespan.match(/^\s*(?<year>-?\d+)\s*$/)?.groups?.year
+    if (!year) return undefined
+    return { firstYear: parseInt(year, 10), lastYear: parseInt(year, 10) }
+}
+
+const isSingleYearTimespan = (timespan: string): boolean => {
+    const years = parseYears(timespan)
+    return !!years && years.firstYear === years.lastYear
+}
+
+export const getDateRangeLabel = (timespan: string): string =>
+    isSingleYearTimespan(timespan) ? "Year" : "Date range"
+
+const formatYear = (year: number, withEra = false): string =>
+    year < 0 ? `${Math.abs(year)} BCE` : withEra ? `${year} CE` : `${year}`
+
 export const getDateRange = (timespan: string): string | null => {
-    const years = parseTimespan(timespan)
+    const years = parseYears(timespan)
     if (!years) return null
-
     const { firstYear, lastYear } = years
-    if (firstYear >= 0 && lastYear >= 0) return `${firstYear}–${lastYear}`
 
-    const formattedFirstYear =
-        firstYear < 0 ? `${Math.abs(firstYear)} BCE` : `${firstYear}`
-    const formattedLastYear =
-        lastYear < 0 ? `${Math.abs(lastYear)} BCE` : `${lastYear} CE`
-    return `${formattedFirstYear} – ${formattedLastYear}`
+    if (firstYear === lastYear) return formatYear(firstYear)
+
+    // "500 BCE – 2000 CE"
+    const spansEras = firstYear < 0 || lastYear < 0
+    const formattedRange = [
+        formatYear(firstYear),
+        formatYear(lastYear, firstYear < 0),
+    ]
+    return formattedRange.join(spansEras ? " – " : "–")
 }
