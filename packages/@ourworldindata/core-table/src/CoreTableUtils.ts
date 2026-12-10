@@ -192,10 +192,22 @@ export interface ToleranceInterpolationContext extends InterpolationContext {
     timeToleranceBackwards: number
 }
 
+/** Index of the first element in the ascending `arr` that is >= `value` */
+const lowerBound = (arr: ArrayLike<number>, value: number): number => {
+    let lo = 0
+    let hi = arr.length
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1
+        if (arr[mid] < value) lo = mid + 1
+        else hi = mid
+    }
+    return lo
+}
+
 export type InterpolationProvider<C extends InterpolationContext> = (
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: C,
     start: number,
     end: number
@@ -204,15 +216,15 @@ export type InterpolationProvider<C extends InterpolationContext> = (
 export function linearInterpolation(
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: LinearInterpolationContext,
     start: number = 0,
     end: number = valuesSortedByTimeAsc.length
 ): void {
     if (!valuesSortedByTimeAsc.length) return
 
-    const startIndexInValidIndices = R.sortedIndex(validIndices, start)
-    const endIndexInValidIndices = R.sortedIndex(validIndices, end)
+    const startIndexInValidIndices = lowerBound(validIndices, start)
+    const endIndexInValidIndices = lowerBound(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
@@ -290,7 +302,7 @@ export function linearInterpolation(
 export function toleranceInterpolation(
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: ToleranceInterpolationContext,
     start: number = 0,
     end: number = valuesSortedByTimeAsc.length
@@ -300,8 +312,8 @@ export function toleranceInterpolation(
     // `validIndices` contains the indexes of all non-error values in `valuesSortedByTimeAsc`.
     // Here, we find the *indexes* of where `start` and `end` appear in `validIndices` (note that
     // `start` and `end` themselves are indexes into `valuesSortedByTimeAsc`).
-    const startIndexInValidIndices = R.sortedIndex(validIndices, start)
-    const endIndexInValidIndices = R.sortedIndex(validIndices, end)
+    const startIndexInValidIndices = lowerBound(validIndices, start)
+    const endIndexInValidIndices = lowerBound(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices

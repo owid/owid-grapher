@@ -413,17 +413,19 @@ export class CoreTable<
         }
     }
 
-    getTimesAtIndices(indices: number[]): number[] {
+    getTimesAtIndices(indices: ArrayLike<number>): number[] {
         if (!indices.length) return []
         return this.getValuesAtIndices(this.timeColumn.slug, indices) as Time[]
     }
 
     getValuesAtIndices(
         columnSlug: ColumnSlug,
-        indices: number[]
+        indices: ArrayLike<number>
     ): CoreValueType[] {
         const values = this.get(columnSlug).valuesIncludingErrorValues
-        return indices.map((index) => values[index])
+        const result: CoreValueType[] = new Array(indices.length)
+        for (let i = 0; i < indices.length; i++) result[i] = values[indices[i]]
+        return result
     }
 
     @imemo get firstRow(): ROW_TYPE {
@@ -556,17 +558,11 @@ export class CoreTable<
         const valueCol = this.get(valueColumnSlug)
         const indexValues = indexCol.valuesIncludingErrorValues
         const valueValues = valueCol.valuesIncludingErrorValues
-        const valueIndices = new Set(valueCol.validRowIndices)
-        const intersection = indexCol.validRowIndices.filter((index) =>
-            valueIndices.has(index)
-        )
-
         const map = new Map<PrimitiveType, PrimitiveType>()
-        intersection.forEach((index) => {
-            map.set(
-                indexValues[index] as PrimitiveType,
-                valueValues[index] as PrimitiveType
-            )
+        indexCol.validRowIndices.forEach((index) => {
+            const value = valueValues[index]
+            if (!isNotErrorValue(value)) return
+            map.set(indexValues[index] as PrimitiveType, value)
         })
         return map
     }

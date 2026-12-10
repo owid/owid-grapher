@@ -376,14 +376,17 @@ export abstract class AbstractCoreColumn<
         return table.has(slug) ? table.columnStore[slug] : []
     }
 
-    @imemo get validRowIndices(): number[] {
+    @imemo get validRowIndices(): Int32Array {
         // Read the memoized getter once; going through it per element is slow
         const allValues = this.valuesIncludingErrorValues
-        const indices: number[] = []
+        const indices = new Int32Array(allValues.length)
+        let numValid = 0
         for (let i = 0; i < allValues.length; i++) {
-            if (isNotErrorValue(allValues[i])) indices.push(i)
+            if (isNotErrorValue(allValues[i])) indices[numValid++] = i
         }
-        return indices
+        return numValid === indices.length
+            ? indices
+            : indices.slice(0, numValid)
     }
 
     @imemo get values(): JS_TYPE[] {
