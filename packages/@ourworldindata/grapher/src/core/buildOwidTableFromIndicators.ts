@@ -393,7 +393,7 @@ const pinToTargetTime = (
 }
 
 const findRowsMatchingTargetTime = (
-    entityIds: CoreValueType[],
+    entityIds: number[],
     times: number[],
     targetTime: Time,
     tolerance: number
@@ -406,7 +406,7 @@ const findRowsMatchingTargetTime = (
     }
 
     // For each entity, find the row closest to the target time within tolerance
-    const rowsByEntity = new Map<CoreValueType, number[]>()
+    const rowsByEntity = new Map<number, number[]>()
     for (let row = 0; row < times.length; row++) {
         const entityId = entityIds[row]
         const rows = rowsByEntity.get(entityId)
