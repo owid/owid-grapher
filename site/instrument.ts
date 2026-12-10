@@ -7,12 +7,7 @@
 
 import * as Sentry from "@sentry/react"
 import { TimeoutError, SENTRY_DATA_COLLECTION } from "@ourworldindata/utils"
-import {
-    COMMIT_SHA,
-    ENV,
-    SENTRY_DSN,
-    LOAD_SENTRY,
-} from "../settings/clientSettings.mjs"
+import { ENV, SENTRY_DSN, LOAD_SENTRY } from "../settings/clientSettings.mjs"
 import {
     getSessionSampleRate,
     hasSessionBeenSampled,
@@ -36,7 +31,7 @@ if (LOAD_SENTRY) {
         dataCollection: SENTRY_DATA_COLLECTION,
         dsn: SENTRY_DSN,
         environment: ENV,
-        release: COMMIT_SHA,
+        // `release` is injected into the bundle at build time by sentryVitePlugin (via window.SENTRY_RELEASE).
         integrations: [
             Sentry.browserTracingIntegration(),
             // Records performance.measure() calls (e.g. Grapher's) as spans

@@ -16,7 +16,6 @@ const parseIntOrUndefined = (value: string | undefined): number | undefined => {
 type Environment = "development" | "staging" | "production"
 export const ENV: Environment = (process.env.ENV as Environment) || "production"
 export const IS_ARCHIVE: boolean = process.env.IS_ARCHIVE === "true"
-export const COMMIT_SHA = process.env.COMMIT_SHA
 
 export const SENTRY_DSN: string | undefined = process.env.SENTRY_DSN
 export const SENTRY_ADMIN_DSN: string | undefined = process.env.SENTRY_ADMIN_DSN

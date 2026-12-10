@@ -14,7 +14,7 @@ import {
     GrapherIdentifier,
     initGrapher,
 } from "./grapherTools.js"
-import { GRAPHER_TAB_NAMES } from "@ourworldindata/types"
+import { type DetailDictionary, GRAPHER_TAB_NAMES } from "@ourworldindata/types"
 import {
     fetchInputTableForConfig,
     type ImageRequest,
@@ -24,6 +24,30 @@ import ReactDOMServer from "react-dom/server"
 
 declare global {
     var window: any
+}
+
+const DODS_PATH = "/dods.json"
+
+// dods.json is baked with the site and served via the deployment's ASSETS
+// binding, which is immutable per deploy (and every bake creates a new Pages
+// deploy with fresh isolates), so fetching it once per isolate always matches
+// the deploy. A failed fetch isn't cached, so the next request retries.
+let dodsPromise: Promise<DetailDictionary> | undefined
+
+function getDods(env: Env): Promise<DetailDictionary> {
+    dodsPromise ??= env.ASSETS.fetch(new URL(DODS_PATH, env.url))
+        .then((response) => {
+            if (!response.ok)
+                throw new Error(
+                    `Fetching ${DODS_PATH} failed: ${response.status}`
+                )
+            return response.json<DetailDictionary>()
+        })
+        .catch((error) => {
+            dodsPromise = undefined
+            throw error
+        })
+    return dodsPromise
 }
 
 async function fetchAndRenderGrapherToSvg(
@@ -57,11 +81,9 @@ async function fetchAndRenderGrapherToSvg(
         grapher.grapherState.shouldIncludeDetailsInStaticExport &&
         grapher.grapherState.detailsOrderedByReference.length
     ) {
-        fetchDodsPromise = fetch("https://ourworldindata.org/dods.json")
-            .then((r) => r.json())
-            .then((details) => {
-                globalThis.window = { details }
-            })
+        fetchDodsPromise = getDods(env).then((details) => {
+            globalThis.window = { details }
+        })
     }
 
     const inputTable = await fetchTablePromise // Run these (potentially) two fetches in parallel

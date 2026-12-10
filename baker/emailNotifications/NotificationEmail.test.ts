@@ -277,7 +277,27 @@ describe(renderNotificationEmail, () => {
             "The largest cause of deforestation is farmland expansion."
         )
         // Links the excerpt carries survive into the email.
-        expect(html).toContain(`href="${BASE_URL}/palm-oil"`)
+        expect(html).toContain(`href="${BASE_URL}/palm-oil?`)
+    })
+
+    it("tags links to the site with the send and the part of the email they're in", async () => {
+        const { html, text } = await renderFixture()
+        const utm = (content: string) =>
+            `utm_source=OWID%20Topic%20Notifications&amp;utm_medium=email&amp;utm_campaign=weekly-2026-08-07&amp;utm_content=${content}`
+        // An item's links, its excerpt's included, name the item.
+        expect(html).toContain(
+            `href="${BASE_URL}/deforestation-drivers?${utm("deforestation-drivers")}"`
+        )
+        expect(html).toContain(
+            `href="${BASE_URL}/palm-oil?${utm("deforestation-drivers")}"`
+        )
+        expect(html).toContain(`href="${BASE_URL}/?${utm("header")}"`)
+        expect(html).toContain(`href="${BASE_URL}/donate?${utm("footer")}"`)
+        expect(text).toContain(`${BASE_URL}/latest?utm_source=`)
+        // The preferences link isn't a site page.
+        expect(html).toContain(
+            `href="${API_BASE_URL}/request-link?token=${SUBSCRIBER.token}"`
+        )
     })
 
     it("shows an announcement's whole body, not its excerpt", async () => {

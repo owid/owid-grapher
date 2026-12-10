@@ -128,16 +128,37 @@ export type Pair<T> = [T, T]
 // nicer but can cause issues when copy-pasting values into a spreadsheet or script.
 // For that reason we change that back to a plain old hyphen.
 // See https://observablehq.com/@d3/d3v6-migration-guide#minus
+//
+// Building a locale and parsing a specifier is expensive relative to formatting
+// a number, and formatValue asks for a formatter on every call, so both the
+// locale (per currency) and the compiled formatter (per specifier) are cached.
+const formattersByCurrency = new Map<string, FormatLocaleObject["format"]>()
 export const createFormatter = (
-    currency: string = "$"
-): FormatLocaleObject["format"] =>
-    formatLocale({
+    currency: string = ""
+): FormatLocaleObject["format"] => {
+    const cached = formattersByCurrency.get(currency)
+    if (cached) return cached
+
+    const { format } = formatLocale({
         decimal: ".",
         thousands: ",",
         grouping: [3],
         minus: "-",
         currency: [currency, ""],
-    }).format
+    })
+    type NumberFormatter = ReturnType<FormatLocaleObject["format"]>
+    const formatsBySpecifier = new Map<string, NumberFormatter>()
+    const memoizedFormat = (specifier: string): NumberFormatter => {
+        let formatNumber = formatsBySpecifier.get(specifier)
+        if (!formatNumber) {
+            formatNumber = format(specifier)
+            formatsBySpecifier.set(specifier, formatNumber)
+        }
+        return formatNumber
+    }
+    formattersByCurrency.set(currency, memoizedFormat)
+    return memoizedFormat
+}
 
 const getRootSVG = (
     element: Element | SVGGraphicsElement | SVGSVGElement
@@ -242,6 +263,16 @@ export const toStartOfDayUtc = (date: dayjs.Dayjs): dayjs.Dayjs =>
 export function convertDaysSinceEpochToDate(dayAsYear: number): dayjs.Dayjs {
     // Same as epochDate().add(dayAsYear, "days"), but faster!
     return dayjs.utc(epochTimestamp() + Math.round(dayAsYear) * MS_PER_DAY)
+}
+
+/**
+ * The UTC year of a day given as days since the epoch. Same as
+ * convertDaysSinceEpochToDate(day).year(), without creating a dayjs object
+ */
+export function getYearFromDaysSinceEpoch(daysSinceEpoch: number): number {
+    return new Date(
+        epochTimestamp() + Math.round(daysSinceEpoch) * MS_PER_DAY
+    ).getUTCFullYear()
 }
 
 // Inverse of convertDaysSinceEpochToDate.
@@ -863,14 +894,6 @@ export const diffDatesInDays = (a: dayjs.Dayjs, b: dayjs.Dayjs): number => {
     const aUtc = toStartOfDayUtc(a)
     const bUtc = toStartOfDayUtc(b)
     return Math.trunc((aUtc.valueOf() - bUtc.valueOf()) / MS_PER_DAY)
-}
-
-export const getYearFromISOStringAndDayOffset = (
-    epoch: string,
-    daysOffset: number
-): number => {
-    const date = dayjs.utc(epoch).add(daysOffset, "day")
-    return date.year()
 }
 
 export const sleep = (ms: number): Promise<void> =>
@@ -1517,6 +1540,17 @@ export function deserializeOwidGdocPageData(
         updatedAt: json.updatedAt ? new Date(json.updatedAt) : null,
     } as OwidGdocPageProps
 }
+
+// Synchronous feature check for writing rich items (e.g. PNG images) to the
+// clipboard. Notably, `ClipboardItem` only landed in Firefox 127+, while we
+// still support older Firefox versions (see docs/browser-support.md).
+// Follow up with `canWriteToClipboard()` when you also need to detect denied
+// permissions (such as iframes without `allow="clipboard-write"`).
+export const hasClipboardWriteApi = (): boolean =>
+    typeof navigator !== "undefined" &&
+    "clipboard" in navigator &&
+    typeof navigator.clipboard?.write === "function" &&
+    typeof ClipboardItem !== "undefined"
 
 // Checking whether we have clipboard write access is surprisingly complicated.
 // For example, if a chart is embedded in an iframe, then Chrome will prevent the

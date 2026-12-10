@@ -108,13 +108,7 @@ export const GdocPostSettings = ({
         <form className="GdocsSettingsForm">
             <GdocCommonErrors
                 errors={errors}
-                errorsToFilter={[
-                    "excerpt",
-                    "cover-image",
-                    "featured-image",
-                    "atom-title",
-                    "atom-excerpt",
-                ]}
+                errorsToFilter={["excerpt", "cover-image", "featured-image"]}
             />
             <GdocCommonSettings
                 gdoc={gdoc}
@@ -157,18 +151,6 @@ export const GdocPostSettings = ({
                 <GdocsPublicationContext
                     gdoc={gdoc}
                     setCurrentGdoc={setCurrentGdoc}
-                />
-                <GdocsSettingsContentField
-                    property="atom-title"
-                    gdoc={gdoc}
-                    errors={errors}
-                    description="An optional property to override the title of this post in our atom feed, which is used for the newsletter"
-                />
-                <GdocsSettingsContentField
-                    property="atom-excerpt"
-                    gdoc={gdoc}
-                    errors={errors}
-                    description="An optional property to override the excerpt of this post in our atom feed, which is used for the newsletter"
                 />
                 <GdocsManualBreadcrumbsInput
                     gdoc={gdoc}
