@@ -10,6 +10,7 @@ import type {
     RankByText,
     Row,
 } from "@turbopuffer/turbopuffer"
+import * as R from "remeda"
 import { findQuerySynonyms, getSynonymMap } from "./synonyms.js"
 
 /**
@@ -198,8 +199,55 @@ const DEFAULT_LIMIT = 30
 /** What a row's popularity (0 to 1) adds to its text match score */
 const POPULARITY_WEIGHT = 2
 
-const querySynonyms = (query: string): string =>
-    findQuerySynonyms(query, getSynonymMap()).join(" ")
+const querySynonyms = (query: string): string[] =>
+    findQuerySynonyms(query, getSynonymMap())
+
+/**
+ * Rows containing any one synonym, each as a whole phrase: "one year old"
+ * (an "infant" synonym) mustn't match every row with "year" in it. A token
+ * sequence also isn't hit by a turbopuffer bug where a token filter next to
+ * a `last_as_prefix` one on the same field can match as a prefix ("ai"
+ * finding "air pollution").
+ */
+const synonymFilters = (
+    index: TurbopufferIndex,
+    synonyms: string[]
+): Filter[] =>
+    index.textFields.flatMap(([field]) =>
+        synonyms.map((synonym): Filter => [
+            field,
+            "ContainsTokenSequence",
+            synonym,
+        ])
+    )
+
+/**
+ * The query as the rerank model reads it, with what its abbreviations stand
+ * for. The model scores rows against the query alone, so without the
+ * expansion it reads "tfr" as total factor productivity and "dtm" as
+ * democracy; an abbreviation here is a word of 2 to 5 characters with a
+ * synonym of several words, and the longest such synonym is added.
+ */
+export function rerankQuery(query: string): string {
+    const expansions = query
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((word) => word.length >= 2 && word.length <= 5)
+        .flatMap((word): string | never[] => {
+            const phrases = (getSynonymMap().get(word) ?? []).filter(
+                (synonym) => synonym.includes(" ")
+            )
+            return (
+                R.firstBy(phrases, [
+                    (phrase): number => phrase.length,
+                    "desc",
+                ]) ?? []
+            )
+        })
+    return expansions.length > 0
+        ? `${query} (${R.unique(expansions).join(", ")})`
+        : query
+}
 
 // turbopuffer treats a float attribute as signed and takes it in rank_by only
 // clamped at 0, which the SDK's types can't express
@@ -359,12 +407,12 @@ function buildTextQuery(
     })
     // Synonyms match like the query's own words, without the prefix match
     const synonyms = querySynonyms(query)
-    if (synonyms) {
-        const synonymClauses = textClauses(index, synonyms, {
+    if (synonyms.length > 0) {
+        const synonymClauses = textClauses(index, synonyms.join(" "), {
             lastAsPrefix: false,
         })
         terms.push(...synonymClauses.terms)
-        matchFilters.push(...synonymClauses.filters)
+        matchFilters.push(...synonymFilters(index, synonyms))
     }
     terms.push(["Product", POPULARITY_WEIGHT, POPULARITY])
     if (params.fuzzy) {
@@ -411,7 +459,7 @@ function buildRerankedQuery(
         rerank_by: {
             model: RERANK_MODEL,
             attribute: "search_text",
-            query: params.query,
+            query: rerankQuery(params.query),
         },
         limit: 2 * poolSize,
     }
