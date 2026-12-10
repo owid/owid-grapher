@@ -201,6 +201,8 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     }
 
     filterByTimeRange(start: TimeBound, end: TimeBound): this {
+        // perf: an unbounded range keeps every row, so skip computing the time range
+        if (start === -Infinity && end === Infinity) return this
         if (this.isBlank) return this
 
         // Nothing to filter by if the table has no times
