@@ -178,6 +178,7 @@ const nonWordpressSteps = [
     "dataInsights",
     "authors",
     "slideshows",
+    "datasetPages",
 ] as const
 
 const otherSteps = ["removeDeletedPosts"] as const
@@ -1125,30 +1126,6 @@ export class SiteBaker {
                 renderEmailNotificationsPreferencesPage
             )
         }
-        // Which datasets have a page is decided in the ETL, which publishes the list
-        let datasetPageKeys: string[] = []
-        try {
-            datasetPageKeys = await fetchDatasetPageKeys()
-        } catch (e) {
-            await logErrorAndMaybeCaptureInSentry(
-                new Error(`Error reading the list of dataset pages: ${e}`)
-            )
-        }
-        for (const key of datasetPageKeys) {
-            const [namespace, shortName] = key.split("/")
-            try {
-                const page = await renderDatasetPage(knex, namespace, shortName)
-                if (page)
-                    await this.stageWrite(
-                        `${this.bakedSiteDir}/datasets/${getDatasetPageSlug(key)}.html`,
-                        page
-                    )
-            } catch (e) {
-                await logErrorAndMaybeCaptureInSentry(
-                    new Error(`Error baking the dataset page ${key}: ${e}`)
-                )
-            }
-        }
         await this.bakeSpecialPage(`${this.bakedSiteDir}/404.html`, () =>
             renderNotFoundPage()
         )
@@ -1432,6 +1409,35 @@ export class SiteBaker {
         await bakeAllPublishedSlideshows(this.bakedSiteDir, knex)
     }
 
+    private async bakeDatasetPages(knex: db.KnexReadonlyTransaction) {
+        if (!this.bakeSteps.has("datasetPages")) return
+        this.progressBar.tick({ name: "Baking dataset pages" })
+        // Which datasets have a page is decided in the ETL, which publishes the list
+        let datasetPageKeys: string[] = []
+        try {
+            datasetPageKeys = await fetchDatasetPageKeys()
+        } catch (e) {
+            await logErrorAndMaybeCaptureInSentry(
+                new Error(`Error reading the list of dataset pages: ${e}`)
+            )
+        }
+        for (const key of datasetPageKeys) {
+            const [namespace, shortName] = key.split("/")
+            try {
+                const page = await renderDatasetPage(knex, namespace, shortName)
+                if (page)
+                    await this.stageWrite(
+                        `${this.bakedSiteDir}/datasets/${getDatasetPageSlug(key)}.html`,
+                        page
+                    )
+            } catch (e) {
+                await logErrorAndMaybeCaptureInSentry(
+                    new Error(`Error baking the dataset page ${key}: ${e}`)
+                )
+            }
+        }
+    }
+
     // Bake the blog index
     private async bakeBlogIndex(knex: db.KnexReadonlyTransaction) {
         if (!this.bakeSteps.has("blogIndex")) return
@@ -1609,6 +1615,7 @@ export class SiteBaker {
         await this.bakeDataInsights(knex)
         await this.bakeAuthors(knex)
         await this.bakeSlideshows(knex)
+        await this.bakeDatasetPages(knex)
     }
 
     async bakeNonWordpressPages(knex: db.KnexReadonlyTransaction) {
