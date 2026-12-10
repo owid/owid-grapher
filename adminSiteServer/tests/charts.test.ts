@@ -2236,7 +2236,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(fullConfig.version).toBe(1)
     })
 
-    it("rejects a body with neither published nor forceDatapage", async () => {
+    it("rejects a body with no valid setting", async () => {
         const chartId = await createDraft()
 
         await env.request({
@@ -2250,6 +2250,13 @@ describe("Chart publishing", { timeout: 15000 }, () => {
             method: "PATCH",
             path: `/charts/${chartId}`,
             body: JSON.stringify({ published: "yes" }),
+            expectStatus: 400,
+        })
+
+        await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify({ slug: "" }),
             expectStatus: 400,
         })
     })

@@ -132,4 +132,87 @@ describe("Chart configs stored by slug", { timeout: 15000 }, () => {
             .first()
         expect(row.published).toBe(0)
     })
+
+    async function patchChart(
+        chartId: number,
+        body: Record<string, unknown>,
+        expectStatus?: number
+    ): Promise<void> {
+        await env.request({
+            method: "PATCH",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify(body),
+            expectStatus,
+        })
+    }
+
+    async function getRedirectSlugs(chartId: number): Promise<string[]> {
+        const rows = await env
+            .testKnex("chart_slug_redirects")
+            .where("chart_id", chartId)
+        return rows.map((row) => row.slug)
+    }
+
+    async function getRenderedConfig(
+        chartId: number
+    ): Promise<{ slug: string; version: number }> {
+        return await env.fetchJson(`/charts/${chartId}.config.json`)
+    }
+
+    it("moves a published chart to its new slug through PATCH", async () => {
+        const chartId = await createDraft()
+        await setChartPublished(env, chartId, true)
+        vi.mocked(saveGrapherConfigToR2).mockClear()
+
+        await patchChart(chartId, { slug: "patched-slug" })
+
+        expect((await getRenderedConfig(chartId)).slug).toBe("patched-slug")
+        expect(await getRedirectSlugs(chartId)).toEqual([slug])
+        expect(getBySlugDeletes()).toEqual([`${slug}.json`])
+        expect(getBySlugWrites()).toEqual([
+            { filename: "patched-slug.json", title: config.title },
+        ])
+    })
+
+    it("publishes a draft under the slug it is renamed to in the same PATCH", async () => {
+        const chartId = await createDraft()
+
+        await patchChart(chartId, { slug: "renamed-draft", published: true })
+
+        expect((await getRenderedConfig(chartId)).slug).toBe("renamed-draft")
+        expect(await getRedirectSlugs(chartId)).toEqual([])
+        expect(getBySlugDeletes()).toEqual([])
+        expect(getBySlugWrites()).toEqual([
+            { filename: "renamed-draft.json", title: config.title },
+        ])
+    })
+
+    it("changes nothing when PATCH renames to another chart's slug", async () => {
+        const chartId = await createDraft()
+        await setChartPublished(env, chartId, true)
+        await env.request({
+            method: "POST",
+            path: "/charts",
+            body: JSON.stringify({ ...config, slug: "other-chart" }),
+        })
+        vi.mocked(saveGrapherConfigToR2).mockClear()
+
+        await patchChart(chartId, { slug: "other-chart" }, 400)
+
+        expect((await getRenderedConfig(chartId)).slug).toBe(slug)
+        expect(await getRedirectSlugs(chartId)).toEqual([])
+        expect(getBySlugDeletes()).toEqual([])
+        expect(getBySlugWrites()).toEqual([])
+    })
+
+    it("saves nothing when PATCH sends the chart's current slug", async () => {
+        const chartId = await createDraft()
+        await setChartPublished(env, chartId, true)
+        vi.mocked(saveGrapherConfigToR2).mockClear()
+
+        await patchChart(chartId, { slug })
+
+        expect((await getRenderedConfig(chartId)).version).toBe(1)
+        expect(getBySlugWrites()).toEqual([])
+    })
 })

@@ -644,11 +644,20 @@ export async function setChartSlug(
 
 export async function setChartPublished(
     knex: db.KnexReadWriteTransaction,
-    chart: ChartRowWithConfig,
-    published: boolean,
-    user: DbPlainUser
+    {
+        chartId,
+        configId,
+        slug,
+        published,
+        user,
+    }: {
+        chartId: number
+        configId: string
+        slug: string | undefined
+        published: boolean
+        user: DbPlainUser
+    }
 ): Promise<void> {
-    const { slug } = chart.config
     const now = new Date()
     if (!published) {
         await db.knexRaw(
@@ -658,12 +667,12 @@ export async function setChartPublished(
                 SET published = FALSE, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
                 WHERE id = ?
             `,
-            [now, now, user.id, chart.id]
+            [now, now, user.id, chartId]
         )
         await db.knexRaw(
             knex,
             `DELETE FROM chart_slug_redirects WHERE chart_id = ?`,
-            [chart.id]
+            [chartId]
         )
         if (slug)
             await deleteGrapherConfigFromR2(
@@ -674,7 +683,7 @@ export async function setChartPublished(
         return
     }
 
-    await validateNewGrapherSlug(knex, slug, chart.id)
+    await validateNewGrapherSlug(knex, slug, chartId)
     await db.knexRaw(
         knex,
         `-- sql
@@ -683,9 +692,9 @@ export async function setChartPublished(
                 updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
             WHERE id = ?
         `,
-        [now, user.id, now, now, user.id, chart.id]
+        [now, user.id, now, now, user.id, chartId]
     )
-    await retrieveChartConfigFromDbAndSaveToR2(knex, chart.configId, {
+    await retrieveChartConfigFromDbAndSaveToR2(knex, configId, {
         directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
         filename: `${slug}.json`,
     })
@@ -1052,6 +1061,7 @@ async function replaceChartDimensions(
 const chartPatchBodySchema = z.object({
     published: z.boolean().optional(),
     forceDatapage: z.boolean().optional(),
+    slug: z.string().min(1).optional(),
 })
 
 export async function patchChart(
@@ -1066,10 +1076,14 @@ export async function patchChart(
             400
         )
     }
-    const { published, forceDatapage } = parseResult.data
-    if (published === undefined && forceDatapage === undefined) {
+    const { published, forceDatapage, slug } = parseResult.data
+    if (
+        published === undefined &&
+        forceDatapage === undefined &&
+        slug === undefined
+    ) {
         throw new JsonError(
-            "Expected published or forceDatapage in the request body",
+            "Expected published, forceDatapage or slug in the request body",
             400
         )
     }
@@ -1077,8 +1091,8 @@ export async function patchChart(
     const chartId = await expectChartId(trx, req.params.chartId)
     const chartRow = await expectChartRowById(trx, chartId)
     const {
-        config: chart,
-        published: isPublished,
+        config: existingConfig,
+        published: storedPublished,
         forceDatapage: storedForceDatapage,
     } = chartRow
     const user = res.locals.user
@@ -1088,12 +1102,26 @@ export async function patchChart(
     if (forceDatapageChanged)
         await setChartForceDatapage(trx, chartId, forceDatapage, user)
 
+    const renamed = slug !== undefined && slug !== existingConfig.slug
+    if (renamed)
+        await saveGrapher(trx, {
+            user,
+            newConfig: { ...existingConfig, slug },
+            existingChart: chartRow,
+        })
+
     const publicationChanged =
-        published !== undefined && published !== isPublished
+        published !== undefined && published !== storedPublished
     if (publicationChanged)
-        await setChartPublished(trx, chartRow, published, user)
-    else if (forceDatapageChanged && isPublished)
-        enqueueDeployChange(user, `Updating chart ${chart.slug}`)
+        await setChartPublished(trx, {
+            chartId,
+            configId: chartRow.configId,
+            slug: slug ?? existingConfig.slug,
+            published,
+            user,
+        })
+    else if (forceDatapageChanged && storedPublished && !renamed)
+        enqueueDeployChange(user, `Updating chart ${existingConfig.slug}`)
 
     return { success: true }
 }
