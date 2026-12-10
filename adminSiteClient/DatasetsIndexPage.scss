@@ -1,9 +1,17 @@
-// One line each, so long names don't make rows uneven; the full name shows on
-// hovering it
+// The catalog path stays on one line; the full path shows on hovering it
 .dataset-list__line {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+// A long name wraps to a second line rather than being cut off, and only one
+// longer than that ends in "…"; the full name shows on hovering it
+.dataset-list__title-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 // Not selectable, so that selecting the name leaves it out, and a drag can
@@ -93,6 +101,19 @@
     border-top: 1px solid #f0f0f0;
 }
 
+// Only as wide as the counts, so that only hovering them shows what they are
+.dataset-list__breakdown {
+    width: fit-content;
+    max-width: 100%;
+    margin-left: auto;
+    cursor: help;
+}
+
 .dataset-list__part {
     white-space: nowrap;
+}
+
+.dataset-list__icon {
+    margin-right: 3px;
+    color: #999;
 }

@@ -1,5 +1,4 @@
 import {
-    Fragment,
     useCallback,
     useContext,
     useDeferredValue,
@@ -22,7 +21,7 @@ import {
 } from "antd"
 import { Dayjs } from "dayjs"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faCopy } from "@fortawesome/free-solid-svg-icons"
+import { faClone, faCopy, faPencil } from "@fortawesome/free-solid-svg-icons"
 import {
     copyToClipboard,
     dayjs,
@@ -265,8 +264,8 @@ function CopyButton({
 }
 
 /**
- * The name on one line, with the full name on hovering it, and the catalog
- * path below. Datasets made before the ETL have no catalog path, so their
+ * The name on up to two lines, with the full name on hovering it, and the
+ * catalog path below. Datasets made before the ETL have no catalog path, so their
  * namespace stands in for it.
  */
 function DatasetCell({
@@ -284,7 +283,7 @@ function DatasetCell({
     return (
         <>
             <div className="chart-list__title dataset-list__title">
-                <span className="dataset-list__line" title={dataset.name}>
+                <span className="dataset-list__title-text" title={dataset.name}>
                     {labels.length > 0 && (
                         <span className="chart-list__draft-label dataset-list__label">
                             {labels.join(", ")}:
@@ -485,34 +484,60 @@ function DateFilterDropdown({
 
 /**
  * All the charts that use a dataset, and below, how many of them are in
- * multi-dims and how many are drafts, which can overlap
+ * multi-dims and how many are drafts, which can overlap. The icons keep the
+ * column narrow, and hovering them spells the counts out.
  */
 function ChartsCell({ dataset }: { dataset: ListedDataset }) {
+    const charts = dataset.numCharts + dataset.numDraftCharts
     const inMultiDims = dataset.numMultiDimViews + dataset.numDraftMultiDimViews
     const drafts = dataset.numDraftCharts + dataset.numDraftMultiDimViews
-    const parts = [
-        ...(inMultiDims > 0
-            ? [`${inMultiDims.toLocaleString()} in multi-dims`]
-            : []),
-        ...(drafts > 0
-            ? [
-                  `${drafts.toLocaleString()} ${drafts === 1 ? "draft" : "drafts"}`,
-              ]
-            : []),
+    const breakdown = [
+        charts > 0 &&
+            `${charts.toLocaleString()} ${charts === 1 ? "chart" : "charts"}` +
+                (dataset.numDraftCharts > 0
+                    ? ` (${dataset.numDraftCharts.toLocaleString()} ${dataset.numDraftCharts === 1 ? "draft" : "drafts"})`
+                    : ""),
+        inMultiDims > 0 &&
+            `${inMultiDims.toLocaleString()} multi-dim ${inMultiDims === 1 ? "view" : "views"}` +
+                (dataset.numDraftMultiDimViews > 0
+                    ? ` (${dataset.numDraftMultiDimViews.toLocaleString()} unpublished)`
+                    : ""),
     ]
     return (
         <>
             <CountCell count={chartCount(dataset)} />
-            {parts.length > 0 && (
-                <div className="chart-list__meta">
-                    {parts.map((part, i) => (
-                        <Fragment key={part}>
-                            {i > 0 && ", "}
-                            {/* Wrapped between the parts, if at all */}
-                            <span className="dataset-list__part">{part}</span>
-                        </Fragment>
-                    ))}
-                </div>
+            {(inMultiDims > 0 || drafts > 0) && (
+                <Tooltip
+                    title={breakdown.map(
+                        (line) => line && <div key={line}>{line}</div>
+                    )}
+                >
+                    <div className="chart-list__meta dataset-list__breakdown">
+                        {inMultiDims > 0 && (
+                            <span className="dataset-list__part">
+                                <FontAwesomeIcon
+                                    icon={faClone}
+                                    className="dataset-list__icon"
+                                />
+                                {inMultiDims.toLocaleString()}
+                            </span>
+                        )}
+                        {inMultiDims > 0 && drafts > 0 && (
+                            <span className="chart-list__meta-separator">
+                                ·
+                            </span>
+                        )}
+                        {drafts > 0 && (
+                            <span className="dataset-list__part">
+                                <FontAwesomeIcon
+                                    icon={faPencil}
+                                    className="dataset-list__icon"
+                                />
+                                {drafts.toLocaleString()}
+                            </span>
+                        )}
+                    </div>
+                </Tooltip>
             )}
         </>
     )
@@ -602,6 +627,22 @@ function createColumns(
             ),
         },
         {
+            title: (
+                <HeaderWithHelp
+                    title="Charts"
+                    help="Charts that use any of its indicators, drafts included. Each combination of a multi-dim's dropdowns counts as one chart."
+                />
+            ),
+            key: "numCharts",
+            ...facetFilterOf("used"),
+            width: 110,
+            align: "right",
+            sorter: true,
+            sortOrder: sortOrderOf("numCharts"),
+            sortDirections: DESCEND_FIRST,
+            render: (_, dataset) => <ChartsCell dataset={dataset} />,
+        },
+        {
             title: "Indicators",
             key: "numIndicators",
             filteredValue: null,
@@ -611,22 +652,6 @@ function createColumns(
             sortOrder: sortOrderOf("numIndicators"),
             sortDirections: DESCEND_FIRST,
             render: (_, dataset) => <CountCell count={dataset.numIndicators} />,
-        },
-        {
-            title: (
-                <HeaderWithHelp
-                    title="Charts"
-                    help="Charts that use any of its indicators, drafts included. Each combination of a multi-dim's dropdowns counts as one chart."
-                />
-            ),
-            key: "numCharts",
-            ...facetFilterOf("used"),
-            width: 210,
-            align: "right",
-            sorter: true,
-            sortOrder: sortOrderOf("numCharts"),
-            sortDirections: DESCEND_FIRST,
-            render: (_, dataset) => <ChartsCell dataset={dataset} />,
         },
         {
             title: (
