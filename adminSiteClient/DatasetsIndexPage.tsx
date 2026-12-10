@@ -1,11 +1,4 @@
-import {
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from "react"
+import { useCallback, useContext, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Input, message, Table, TableColumnsType, Tooltip } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
@@ -15,6 +8,7 @@ import { copyToClipboard, hasClipboardWriteApi } from "@ourworldindata/utils"
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { Link } from "./Link.js"
+import { LoadMoreTrigger } from "./LoadMoreTrigger.js"
 import {
     CountCell,
     HeaderWithHelp,
@@ -278,22 +272,6 @@ function AuthoredTimeCell({
             <div className="chart-list__meta">{highlight(by)}</div>
         </TimestampCell>
     )
-}
-
-/** Calls `onVisible` once it scrolls within reach of the viewport */
-function LoadMoreTrigger({ onVisible }: { onVisible: () => void }) {
-    const ref = useRef<HTMLDivElement>(null)
-    useEffect(() => {
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                if (entry.isIntersecting) onVisible()
-            },
-            { rootMargin: "600px" }
-        )
-        if (ref.current) observer.observe(ref.current)
-        return () => observer.disconnect()
-    }, [onVisible])
-    return <div ref={ref} />
 }
 
 function createColumns(
