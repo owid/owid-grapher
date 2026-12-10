@@ -198,7 +198,7 @@ export interface ToleranceInterpolationContext extends InterpolationContext {
  * keep `arr` sorted (equivalent to remeda's `sortedIndex`, which only accepts plain arrays,
  * not TypedArrays).
  */
-const binarySearchSortedIndex = (
+export const binarySearchSortedIndex = (
     arr: ArrayLike<number>,
     value: number
 ): number => {
