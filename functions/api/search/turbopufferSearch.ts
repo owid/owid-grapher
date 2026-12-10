@@ -1,4 +1,8 @@
-import { FilterType, OwidGdocType, TagGraphRoot } from "@ourworldindata/types"
+import {
+    FilterType,
+    OwidGdocType,
+    PublicTagGraphArea,
+} from "@ourworldindata/types"
 import {
     chartFilters,
     countTurbopuffer,
@@ -340,7 +344,7 @@ export async function searchPagesTurbopuffer(
 export async function recommendTopicPagesTurbopuffer(
     request: TurbopufferRequest,
     state: SearchState,
-    loadTagGraph: () => Promise<TagGraphRoot>,
+    loadTagGraph: () => Promise<PublicTagGraphArea[]>,
     offset: number,
     length: number,
     baseUrl: string

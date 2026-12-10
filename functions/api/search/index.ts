@@ -23,7 +23,7 @@ import {
     getRegionByNameOrVariantName,
     lazy,
     parseTurbopufferRegions,
-    turbopufferRegionsForContinent,
+    turbopufferRegionsForReader,
 } from "@ourworldindata/utils"
 import {
     recommendTopicPagesTurbopuffer,
@@ -114,7 +114,10 @@ const PARAM_HINTS = new Map<string, string>([
  * to serve it from, so in development production's stands in, as it does for
  * thumbnails.
  */
-async function fetchTagGraph(env: Env, baseUrl: string): Promise<TagGraphRoot> {
+async function fetchTagGraph(
+    env: Env,
+    baseUrl: string
+): Promise<PublicTagGraphArea[]> {
     const path = "/topicTagGraph.json"
     let response = await env.ASSETS.fetch(new URL(path, baseUrl))
     if (response.status === 404 && env.ENV === "development")
@@ -349,8 +352,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             const tpuf: TurbopufferRequest = {
                 apiKey: env.TURBOPUFFER_API_KEY,
                 namespacePrefix: env.TURBOPUFFER_NAMESPACE_PREFIX ?? "",
-                regions: turbopufferRegionsForContinent(
-                    request.cf?.continent,
+                regions: turbopufferRegionsForReader(
+                    request.cf,
                     parseTurbopufferRegions(env.TURBOPUFFER_REGIONS)
                 ),
                 cache: { origin: url.origin, waitUntil },
