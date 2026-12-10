@@ -1,25 +1,9 @@
 import { useContext, useDeferredValue, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import {
-    Button,
-    DatePicker,
-    Input,
-    InputNumber,
-    message,
-    Radio,
-    Select,
-    Table,
-    TableColumnsType,
-    Tooltip,
-} from "antd"
-import { Dayjs } from "dayjs"
+import { Input, message, Table, TableColumnsType, Tooltip } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCopy } from "@fortawesome/free-solid-svg-icons"
-import {
-    copyToClipboard,
-    dayjs,
-    hasClipboardWriteApi,
-} from "@ourworldindata/utils"
+import { copyToClipboard, hasClipboardWriteApi } from "@ourworldindata/utils"
 
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
@@ -43,16 +27,17 @@ import {
     Facet,
     facetValuesOf,
     DateField,
-    DateFilter,
-    DateUnit,
-    formatDateFilter,
-    matchesDateFilter,
     matchesFacets,
     parseDatasetQuery,
-    parseDateFilter,
     withDateFilter,
     withFacet,
 } from "./datasetSearchQuery.js"
+import {
+    DateFilter,
+    formatDateFilter,
+    matchesDateFilter,
+} from "./dateFilter.js"
+import { DateFilterDropdown } from "./DateFilterDropdown.js"
 import { ADMIN_BASE_URL } from "../settings/clientSettings.mjs"
 
 interface ListedDataset {
@@ -315,159 +300,6 @@ function AuthoredTimeCell({
         <TimestampCell time={time}>
             <div className="chart-list__meta">{highlight(by)}</div>
         </TimestampCell>
-    )
-}
-
-const DATE_PRESETS = [
-    { value: "7d", label: "Last 7 days" },
-    { value: "30d", label: "Last 30 days" },
-    { value: "3m", label: "Last 3 months" },
-    { value: "6m", label: "Last 6 months" },
-    { value: "12m", label: "Last 12 months" },
-]
-
-const UNIT_OPTIONS: { value: DateUnit; label: string }[] = [
-    { value: "d", label: "days" },
-    { value: "m", label: "months" },
-    { value: "y", label: "years" },
-]
-
-/**
- * A date column's filter: a preset applies on picking it, a number of days,
- * months or years of one's own or a range of days on pressing OK
- */
-function DateFilterDropdown({
-    value,
-    onChange,
-    close,
-}: {
-    value: DateFilter | undefined
-    onChange: (filter: DateFilter | undefined) => void
-    close: () => void
-}) {
-    const preset =
-        value &&
-        DATE_PRESETS.find((p) => p.value === formatDateFilter(value))?.value
-    const [choice, setChoice] = useState(preset ?? value?.kind ?? "any")
-    const [amount, setAmount] = useState<number | null>(
-        value?.kind === "last" ? value.amount : 4
-    )
-    const [unit, setUnit] = useState<DateUnit>(
-        value?.kind === "last" ? value.unit : "m"
-    )
-    const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(
-        value?.kind === "between"
-            ? [
-                  value.from ? dayjs(value.from) : null,
-                  value.to ? dayjs(value.to) : null,
-              ]
-            : null
-    )
-
-    const apply = (filter: DateFilter | undefined) => {
-        onChange(filter)
-        close()
-    }
-    const chosenFilter = (): DateFilter | undefined => {
-        if (choice === "last")
-            return amount ? { kind: "last", amount, unit } : undefined
-        if (choice === "between") {
-            const [from, to] = (range ?? [null, null]).map((day) =>
-                day?.format("YYYY-MM-DD")
-            )
-            return from || to ? { kind: "between", from, to } : undefined
-        }
-        return parseDateFilter(choice)
-    }
-
-    return (
-        <div className="dataset-list__date-filter">
-            <Radio.Group
-                vertical
-                value={choice}
-                onChange={(event) => {
-                    const next: string = event.target.value
-                    setChoice(next)
-                    if (next !== "last" && next !== "between")
-                        apply(parseDateFilter(next))
-                }}
-            >
-                <Radio value="any">Any time</Radio>
-                {DATE_PRESETS.map((p) => (
-                    <Radio key={p.value} value={p.value}>
-                        {p.label}
-                    </Radio>
-                ))}
-                <div className="dataset-list__date-filter-row">
-                    <Radio value="last">Last</Radio>
-                    <InputNumber
-                        className="dataset-list__date-amount"
-                        size="small"
-                        min={1}
-                        value={amount}
-                        onFocus={() => setChoice("last")}
-                        onChange={(next) => {
-                            setAmount(next)
-                            setChoice("last")
-                        }}
-                        onPressEnter={() =>
-                            apply(
-                                amount
-                                    ? { kind: "last", amount, unit }
-                                    : undefined
-                            )
-                        }
-                    />
-                    <Select
-                        className="dataset-list__date-unit"
-                        size="small"
-                        value={unit}
-                        options={UNIT_OPTIONS}
-                        onFocus={() => setChoice("last")}
-                        onChange={(next) => {
-                            setUnit(next)
-                            setChoice("last")
-                        }}
-                        // Within the dropdown, so picking one doesn't close it
-                        getPopupContainer={(trigger) =>
-                            trigger.parentElement ?? document.body
-                        }
-                    />
-                </div>
-                <Radio value="between">Between</Radio>
-            </Radio.Group>
-            <DatePicker.RangePicker
-                className="dataset-list__date-range"
-                size="small"
-                value={range}
-                allowEmpty={[true, true]}
-                onFocus={() => setChoice("between")}
-                onChange={(next) => {
-                    setRange(next)
-                    setChoice("between")
-                }}
-                getPopupContainer={(trigger) =>
-                    trigger.parentElement ?? document.body
-                }
-            />
-            <div className="dataset-list__date-filter-buttons">
-                <Button
-                    type="link"
-                    size="small"
-                    disabled={!value}
-                    onClick={() => apply(undefined)}
-                >
-                    Reset
-                </Button>
-                <Button
-                    type="primary"
-                    size="small"
-                    onClick={() => apply(chosenFilter())}
-                >
-                    OK
-                </Button>
-            </div>
-        </div>
     )
 }
 

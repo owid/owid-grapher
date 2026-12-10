@@ -59,40 +59,6 @@
     opacity: 1;
 }
 
-.dataset-list__date-filter {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 8px 12px 0;
-}
-
-.dataset-list__date-filter-row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.dataset-list__date-amount {
-    width: 56px;
-}
-
-.dataset-list__date-unit {
-    width: 84px;
-}
-
-.dataset-list__date-range {
-    width: 240px;
-    margin-left: 24px;
-}
-
-.dataset-list__date-filter-buttons {
-    display: flex;
-    justify-content: space-between;
-    margin: 0 -12px;
-    padding: 7px 8px;
-    border-top: 1px solid #f0f0f0;
-}
-
 // Faint, as nearly half the counts have one: it only says there's more to see
 // on hovering
 .dataset-list__chart-count {

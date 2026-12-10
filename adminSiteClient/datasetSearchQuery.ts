@@ -1,6 +1,6 @@
-import { dayjs } from "@ourworldindata/utils"
 import { parseSearchQuery, SearchTerm } from "../adminShared/variableSearch.js"
 import { SearchWord, textSearchWords } from "../adminShared/search.js"
+import { DateFilter, formatDateFilter, parseDateFilter } from "./dateFilter.js"
 
 /**
  * The datasets list's filters, kept as terms in the search text (and so in
@@ -43,15 +43,6 @@ export interface FacetFilter {
 
 export type DateField = "updated" | "created"
 
-export const DATE_UNITS = { d: "day", m: "month", y: "year" } as const
-
-export type DateUnit = keyof typeof DATE_UNITS
-
-/** Within the last few days, months or years, or between two days */
-export type DateFilter =
-    | { kind: "last"; amount: number; unit: DateUnit }
-    | { kind: "between"; from?: string; to?: string }
-
 export interface DatasetQuery {
     /** The words matched against each dataset's text */
     words: SearchWord[]
@@ -59,31 +50,8 @@ export interface DatasetQuery {
     dates: Partial<Record<DateField, DateFilter>>
 }
 
-const LAST = /^(\d+)([dmy])$/
-const BETWEEN = /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/
-
 function isFacet(field: string | undefined): field is Facet {
     return field !== undefined && Object.hasOwn(DATASET_FACETS, field)
-}
-
-export function parseDateFilter(value: string): DateFilter | undefined {
-    const last = LAST.exec(value)
-    if (last)
-        return {
-            kind: "last",
-            amount: Number(last[1]),
-            unit: last[2] as DateUnit,
-        }
-    const between = BETWEEN.exec(value)
-    if (between && (between[1] || between[2]))
-        return { kind: "between", from: between[1], to: between[2] }
-    return undefined
-}
-
-export function formatDateFilter(filter: DateFilter): string {
-    return filter.kind === "last"
-        ? `${filter.amount}${filter.unit}`
-        : `${filter.from ?? ""}..${filter.to ?? ""}`
 }
 
 type Filter =
@@ -217,21 +185,5 @@ export function matchesFacets(
                 !excluded.some((value) => own.includes(value))
             )
         }
-    )
-}
-
-export function matchesDateFilter(
-    filter: DateFilter,
-    time: string,
-    now: Date = new Date()
-): boolean {
-    const at = dayjs(time)
-    if (filter.kind === "last")
-        return !at.isBefore(
-            dayjs(now).subtract(filter.amount, DATE_UNITS[filter.unit])
-        )
-    return (
-        (!filter.from || !at.isBefore(dayjs(filter.from).startOf("day"))) &&
-        (!filter.to || !at.isAfter(dayjs(filter.to).endOf("day")))
     )
 }
