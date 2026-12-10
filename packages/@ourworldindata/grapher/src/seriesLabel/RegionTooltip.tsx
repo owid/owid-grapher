@@ -16,7 +16,7 @@ export function RegionTooltip({
     description: string
     regions: readonly TooltipRegion[]
     mapRegion?: MapRegionName
-    initiallyHighlightedRegion: string
+    initiallyHighlightedRegion?: string
 }): React.ReactElement {
     const [activeRegion, setActiveRegion, clearActiveRegion] =
         useStateWithDebouncedClear(initiallyHighlightedRegion)

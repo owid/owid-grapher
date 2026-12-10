@@ -74,7 +74,7 @@ const descriptions: Record<TooltipKey, string> = {
     oecd_dac:
         'The **OECD** groups donors into [Development Assistance Committee (DAC) countries](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd) and non-DAC countries that report their aid to it. "DAC members" also include the EU institutions:',
     oecd_oda:
-        "The **OECD** lists the [countries and territories that can receive official development assistance (ODA)](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
+        "The **OECD** lists the [countries and territories eligible for official development assistance (ODA)](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd). Its totals also include aid not assigned to a single country:",
     eu_members:
         "The **European Union (EU)** has [27 member countries](https://ourworldindata.org/world-region-map-definitions#european-union-eu):",
 }
@@ -324,26 +324,38 @@ export const customRegionDisplayOrder: Record<
         "Europe (UCDP)",
         "Asia and Oceania (UCDP)",
     ],
-    oecd_members: ["OECD countries", "Countries not in the OECD"],
+    oecd_members: ["OECD countries", "Not in the OECD"],
     oecd_dac: [
         "DAC countries",
         "Non-DAC countries",
-        "Countries not reporting aid to the OECD",
+        "Not reporting aid to the OECD",
     ],
-    oecd_oda: ["ODA recipients", "Countries not eligible for ODA"],
-    eu_members: ["European Union (27)", "Countries not in the European Union"],
+    oecd_oda: ["All recipient countries", "Not eligible for ODA"],
+    eu_members: ["European Union (27)", "Not in the European Union"],
 }
 
 // Entities that aren't regions themselves but show the hover of the region they
 // map onto, e.g. "DAC members" are the DAC countries plus the EU institutions
 const tooltipRegionAliases: Record<EntityName, SuffixedRegionName> = {
     "DAC members": "DAC countries",
+    "All recipients (countries and organizations)": "All recipient countries",
 }
 
 export function getTooltipRegionAlias(
     entityName: EntityName
 ): SuffixedRegionName | undefined {
     return tooltipRegionAliases[entityName]
+}
+
+// Entities that stand for a whole region set, so their hover highlights no region
+const tooltipSetAliases: Record<EntityName, TooltipKey> = {
+    "Official donors": "oecd_dac",
+}
+
+export function getTooltipSetAlias(
+    entityName: EntityName
+): TooltipKey | undefined {
+    return tooltipSetAliases[entityName]
 }
 
 // Map region the hover's mini map zooms to; the whole world unless listed

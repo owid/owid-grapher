@@ -18,6 +18,7 @@ import { ParsedLabel, parseLabel } from "../core/RegionGroups.js"
 import { FontSettings } from "../core/GrapherConstants.js"
 import {
     getTooltipRegionAlias,
+    getTooltipSetAlias,
     hasTooltipData,
     TooltipKey,
 } from "./RegionTooltipData.js"
@@ -54,7 +55,8 @@ export type SpanLine = TextSpan[]
 
 export interface RegionTooltipTarget {
     tooltipKey: TooltipKey
-    regionName: EntityName
+    // The region to highlight; none for entities that stand for a whole set
+    regionName?: EntityName
 }
 
 interface TextFragment extends TextSpan {
@@ -193,6 +195,11 @@ export class SeriesLabelState {
         | RegionTooltipTarget
         | undefined {
         if (!this.options.showRegionTooltip) return
+
+        // Entities that stand for a whole set (e.g. "Official donors") show its
+        // hover without highlighting a region
+        const setAlias = getTooltipSetAlias(this.options.text)
+        if (setAlias) return { tooltipKey: setAlias }
 
         const alias = getTooltipRegionAlias(this.options.text)
         const region =

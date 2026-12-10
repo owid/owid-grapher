@@ -450,7 +450,7 @@ function TooltipTrigger({
                 onHidden={() => setTooltipRemountKey((k) => !k)}
                 content={
                     <>
-                        {tooltipKey && regionName && (
+                        {tooltipKey && (
                             <RegionTooltip
                                 key={tooltipRemountKey.toString()}
                                 description={getDescriptionForKey(tooltipKey)}
