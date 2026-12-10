@@ -22,7 +22,7 @@ export interface GrapherFigureViewProps {
     isEmbeddedInAnOwidPage: boolean
     isEmbeddedInADataPage: boolean
     isPreviewing?: boolean
-    isPublished?: boolean
+    isPublished: boolean
 }
 
 export function GrapherFigureView(

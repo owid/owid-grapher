@@ -170,6 +170,7 @@ export const DataPageV2 = (props: {
                                     datapageData,
                                     topicArea,
                                     faqEntries,
+                                    isPublished,
                                     canonicalUrl,
                                     imageMetadata,
                                     distribution,
@@ -185,6 +186,7 @@ export const DataPageV2 = (props: {
                                 grapherConfig={grapherConfig}
                                 imageMetadata={imageMetadata}
                                 isPreviewing={isPreviewing}
+                                isPublished={isPublished}
                                 faqEntries={faqEntries}
                                 canonicalUrl={canonicalUrl}
                                 archiveContext={archiveContext}

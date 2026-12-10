@@ -81,6 +81,7 @@ export interface DataPageV2ContentFields {
     faqEntries: FaqEntryData | undefined
     // TODO: add gdocs for FAQs
     isPreviewing?: boolean
+    isPublished: boolean
     canonicalUrl: string
     imageMetadata: Record<string, ImageMetadata>
     archiveContext?: ArchiveContext
