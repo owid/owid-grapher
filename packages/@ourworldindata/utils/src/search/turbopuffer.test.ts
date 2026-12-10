@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
     countTurbopuffer,
     parseTurbopufferRegions,
+    rerankQuery,
     TURBOPUFFER_CHARTS_INDEX,
     turbopufferRegionsForContinent,
 } from "./turbopuffer.js"
@@ -163,5 +164,17 @@ describe("region failover", () => {
         await expect(
             count(["aws-us-east-1", "aws-eu-central-1"])
         ).rejects.toThrow(/aws-eu-central-1: 502 also down/)
+    })
+})
+
+describe(rerankQuery, () => {
+    it("spells out the abbreviations the rerank model can't read", () => {
+        expect(rerankQuery("tfr")).toBe("tfr (total fertility rate)")
+        expect(rerankQuery("imr by sex")).toBe("imr by sex (infant mortality)")
+    })
+
+    it("leaves other queries as they are", () => {
+        expect(rerankQuery("income")).toBe("income")
+        expect(rerankQuery("death rate")).toBe("death rate")
     })
 })
