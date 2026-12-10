@@ -191,21 +191,32 @@ describe("GrapherLoader chartPageUrl", () => {
         expect(grapherState.isServerSideDownloadAvailable).toBe(false)
     })
 
-    it("follows chartPageUrl through later config updates", () => {
+    it("takes a chartPageUrl set after construction", () => {
         const { grapherState } = GrapherLoader.fromCsv({
             config,
             csv,
             columnDefs,
         })
 
-        grapherState.updateFromObject({
-            ...config,
-            chartPageUrl: "https://example.org/vacancies",
-        })
+        grapherState.chartPageUrl = "https://example.org/vacancies"
         expect(grapherState.canonicalUrl).toBe("https://example.org/vacancies")
 
-        grapherState.updateFromObject(config)
+        grapherState.chartPageUrl = undefined
         expect(grapherState.canonicalUrl).toBeUndefined()
+    })
+
+    it("keeps chartPageUrl through config updates", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config: {
+                ...config,
+                chartPageUrl: "https://example.org/vacancies",
+            },
+            csv,
+            columnDefs,
+        })
+
+        grapherState.updateFromObject({ ...config, title: "Vacancies" })
+        expect(grapherState.canonicalUrl).toBe("https://example.org/vacancies")
     })
 })
 

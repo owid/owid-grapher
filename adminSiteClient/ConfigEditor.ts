@@ -164,7 +164,11 @@ export class ConfigEditor {
                 () => this.isModified,
                 (isModified) => this.manager.onModifiedChange?.(isModified)
             ),
-            reaction(() => this.chartPageUrl, this.applyChartPageUrl)
+            reaction(
+                () => this.chartPageUrl,
+                (url) => (this.grapherState.chartPageUrl = url),
+                { fireImmediately: true }
+            )
         )
         if (this.manager.syncTabWithUrl)
             this.disposers.push(
@@ -269,18 +273,9 @@ export class ConfigEditor {
         return `${chartPageBaseUrl}/${this.grapherState.displaySlug}`
     }
 
-    @action.bound private applyChartPageUrl(): void {
-        this.grapherState.chartPageUrl = this.chartPageUrl
-    }
-
-    @action.bound updateGrapherFromConfig(config: GrapherInterface): void {
-        this.grapherState.updateFromObject(config)
-        this.applyChartPageUrl()
-    }
-
     @action.bound updateLiveGrapher(config: GrapherInterface): void {
         this.grapherState.reset()
-        this.updateGrapherFromConfig(config)
+        this.grapherState.updateFromObject(config)
         this.grapherState.updateAuthoredVersion(config)
     }
 

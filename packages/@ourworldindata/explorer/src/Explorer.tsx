@@ -238,6 +238,8 @@ export class Explorer
             manager: this,
             isEmbeddedInAnOwidPage: this.props.isEmbeddedInAnOwidPage,
             adminBaseUrl: this.adminBaseUrl,
+            chartPageUrl: this.chartPageUrl,
+            fontsCssUrl: this.fontsCssUrl,
             canHideExternalControlsInEmbed: true,
             // Iframe embeds are 600px tall when external controls are hidden.
             // Explorer controls need another 96px, so the embed code we
@@ -608,8 +610,6 @@ export class Explorer
                 finalGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            chartPageUrl: this.chartPageUrl,
-            fontsCssUrl: this.fontsCssUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
@@ -675,8 +675,6 @@ export class Explorer
                 partialGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            chartPageUrl: this.chartPageUrl,
-            fontsCssUrl: this.fontsCssUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
@@ -848,8 +846,6 @@ export class Explorer
 
         const config: GrapherProgrammaticInterface = {
             ...this.explorerProgram.grapherConfig,
-            chartPageUrl: this.chartPageUrl,
-            fontsCssUrl: this.fontsCssUrl,
             adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,

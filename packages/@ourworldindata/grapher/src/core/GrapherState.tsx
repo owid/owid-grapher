@@ -802,6 +802,7 @@ export class GrapherState
         this.updateFromObject(options)
 
         this.additionalDataLoaderFn = options.additionalDataLoaderFn
+        this.chartPageUrl = options.chartPageUrl
         this.isEmbeddedInAnOwidPage = options.isEmbeddedInAnOwidPage ?? false
         this.isEmbeddedInADataPage = options.isEmbeddedInADataPage ?? false
 
@@ -835,10 +836,6 @@ export class GrapherState
         if (!obj) return
 
         updatePersistables(this, obj)
-
-        this.bindUrlToWindow = obj.bindUrlToWindow ?? false
-        this.chartPageUrl = obj.chartPageUrl
-        this.fontsCssUrl = obj.fontsCssUrl
 
         // Update selection
         if (obj.selectedEntityNames)
