@@ -1023,8 +1023,7 @@ export class GrapherState
             return table
         return table.filterByTimeRange(
             this.timelineMinTime ?? -Infinity,
-            this.timelineMaxTime ?? Infinity,
-            { sortByTime: false }
+            this.timelineMaxTime ?? Infinity
         )
     }
 
@@ -1089,9 +1088,7 @@ export class GrapherState
         if (this.isOnSlopeChartTab || this.isOnDumbbellTab)
             return table.filterByTargetTimes([startTime, endTime])
 
-        const filtered = table.filterByTimeRange(startTime, endTime, {
-            sortByTime: false,
-        })
+        const filtered = table.filterByTimeRange(startTime, endTime)
         return filtered.timeColumn.isMissing
             ? filtered
             : filtered.sortBy([
@@ -1202,9 +1199,7 @@ export class GrapherState
             // so restrict the download to that range as well
             const { startTime, endTime } = this
             if (startTime !== undefined && endTime !== undefined) {
-                table = table.filterByTimeRange(startTime, endTime, {
-                    sortByTime: false,
-                })
+                table = table.filterByTimeRange(startTime, endTime)
             }
 
             return this.prepareTableForDownload(table)

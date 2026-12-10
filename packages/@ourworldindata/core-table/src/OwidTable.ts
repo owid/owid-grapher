@@ -200,11 +200,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         return this.sortBy([this.timeColumn.slug])
     }
 
-    filterByTimeRange(
-        start: TimeBound,
-        end: TimeBound,
-        { sortByTime }: { sortByTime: boolean }
-    ): this {
+    filterByTimeRange(start: TimeBound, end: TimeBound): this {
         if (this.isBlank) return this
 
         // Nothing to filter by if the table has no times
@@ -220,20 +216,16 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         const description = `Keep only rows with Time between ${adjustedStart} - ${adjustedEnd}`
 
         // perf: if the time range is greater than the table's time range, we can skip the filter
-        const filtered =
-            adjustedStart <= minTime && adjustedEnd >= maxTime
-                ? this.noopTransform(description)
-                : this.columnFilter(
-                      timeColumnSlug,
-                      (time) =>
-                          (time as number) >= adjustedStart &&
-                          (time as number) <= adjustedEnd,
-                      description
-                  )
+        if (adjustedStart <= minTime && adjustedEnd >= maxTime)
+            return this.noopTransform(description)
 
-        // Sorting by time, because incidentally some parts of the code depended on this method
-        // returning sorted rows.
-        return sortByTime ? filtered.sortedByTime : filtered
+        return this.columnFilter(
+            timeColumnSlug,
+            (time) =>
+                (time as number) >= adjustedStart &&
+                (time as number) <= adjustedEnd,
+            description
+        )
     }
 
     filterByTargetTimes(targetTimes: Time[], tolerance = 0): this {

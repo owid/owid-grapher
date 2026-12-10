@@ -111,8 +111,7 @@ export class DataTable extends React.Component<DataTableProps> {
         // make sure the given table doesn't contain any rows outside of the time range
         table = table.filterByTimeRange(
             this.manager.closestTimelineMinTime ?? -Infinity,
-            this.manager.closestTimelineMaxTime ?? Infinity,
-            { sortByTime: false }
+            this.manager.closestTimelineMaxTime ?? Infinity
         )
         if (!table.timeColumn.isMissing) {
             table = table.sortBy([table.entityNameSlug, table.timeColumn.slug])

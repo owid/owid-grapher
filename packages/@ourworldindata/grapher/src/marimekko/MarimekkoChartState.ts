@@ -71,8 +71,7 @@ export class MarimekkoChartState implements ChartState, ColorScaleManager {
         const [timeDomainStart, timeDomainEnd] = table.timeDomainFor(xySlugs)
         table = table.filterByTimeRange(
             timeDomainStart ?? -Infinity,
-            timeDomainEnd ?? Infinity,
-            { sortByTime: false }
+            timeDomainEnd ?? Infinity
         )
 
         table = table.interpolateColumnWithTolerance(yColumnSlug)

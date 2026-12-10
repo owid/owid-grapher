@@ -112,8 +112,7 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
         ])
         table = table.filterByTimeRange(
             timeDomainStart ?? -Infinity,
-            timeDomainEnd ?? Infinity,
-            { sortByTime: false }
+            timeDomainEnd ?? Infinity
         )
 
         if (this.xOverrideTime !== undefined) {
@@ -149,8 +148,7 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
             table.originalTimeDomainFor([this.xColumnSlug, this.yColumnSlug])
         table = table.filterByTimeRange(
             originalTimeDomainStart ?? -Infinity,
-            originalTimeDomainEnd ?? Infinity,
-            { sortByTime: false }
+            originalTimeDomainEnd ?? Infinity
         )
         if (!table.timeColumn.isMissing) {
             table = table.sortBy([table.entityNameSlug, table.timeColumn.slug])
@@ -525,8 +523,7 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
 
         let table = inputTable.filterByTimeRange(
             animationStartTime,
-            animationEndTime,
-            { sortByTime: false }
+            animationEndTime
         )
 
         if (this.manager.matchingEntitiesOnly && !this.colorColumn.isMissing) {
