@@ -32,7 +32,7 @@ import {
     DatasetSource,
     DatasetTable,
     INDEX_COLUMNS_GROUP_ID,
-} from "./datasetPageTypes.js"
+} from "@ourworldindata/types"
 
 export const DATASET_PAGE_CONTENT_ROOT_ID = "dataset-page-root"
 export const DATASET_PAGE_PROPS_KEY = "_OWID_DATASET_PAGE_PROPS"

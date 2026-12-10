@@ -914,6 +914,22 @@ export type {
     ViewEnriched,
 } from "./siteTypes/MultiDimDataPage.js"
 export { MULTI_DIM_COMPANION_FILE_SUFFIX } from "./siteTypes/MultiDimDataPage.js"
+export {
+    type DatasetIndicator,
+    type DatasetIndicatorGroup,
+    type DatasetChartView,
+    type DatasetChart,
+    type DatasetSource,
+    type DatasetSourceDownload,
+    type DatasetChangelogEntry,
+    type DatasetRelatedResearch,
+    type DatasetDownloadFormat,
+    type DatasetDownloadFile,
+    type DatasetAuxiliaryFile,
+    type DatasetTable,
+    type DatasetPageData,
+    INDEX_COLUMNS_GROUP_ID,
+} from "./domainTypes/DatasetPage.js"
 
 export {
     GRAPHER_PREVIEW_CLASS,

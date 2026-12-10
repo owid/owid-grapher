@@ -3,18 +3,6 @@ import {
     GRAPHER_TAB_NAMES,
     GrapherChartType,
     GrapherTabName,
-} from "@ourworldindata/types"
-import { dayjs } from "@ourworldindata/utils"
-import {
-    makeLabelForGrapherTab,
-    mapGrapherTabNameToQueryParam,
-} from "@ourworldindata/grapher"
-import {
-    CatalogPathsByColumn,
-    DatasetPageChartLookup,
-    DatasetPageRelatedPage,
-} from "../../db/model/DatasetPageCharts.js"
-import {
     DatasetAuxiliaryFile,
     DatasetChart,
     DatasetChartView,
@@ -27,7 +15,17 @@ import {
     DatasetSource,
     DatasetTable,
     INDEX_COLUMNS_GROUP_ID,
-} from "../../site/datasetPage/datasetPageTypes.js"
+} from "@ourworldindata/types"
+import { dayjs } from "@ourworldindata/utils"
+import {
+    makeLabelForGrapherTab,
+    mapGrapherTabNameToQueryParam,
+} from "@ourworldindata/grapher"
+import {
+    CatalogPathsByColumn,
+    DatasetPageChartLookup,
+    DatasetPageRelatedPage,
+} from "../../db/model/DatasetPageCharts.js"
 import {
     DatasetPageCodebookRow,
     DatasetPageFiles,
