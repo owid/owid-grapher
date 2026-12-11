@@ -159,6 +159,9 @@ function PreviewCell({ mdim }: { mdim: MultiDim }) {
             className="chart-list__preview-link"
             data-label={live ? "Live page ↗" : "Preview ↗"}
         >
+            {mdim.isDataExplorer && (
+                <span className="chart-list__preview-badge">Explorer</span>
+            )}
             {thumbnailPath && thumbnailPath !== failedPath ? (
                 <img
                     src={urljoin(GRAPHER_DYNAMIC_THUMBNAIL_URL, thumbnailPath)}
@@ -214,16 +217,15 @@ function MultiDimCell({
                 </div>
                 {actions}
             </div>
-            {/* What kind of multi-dim it is, where the chart list shows chart
-                types, then its tags */}
+            {/* Its dimensions and views, where the chart list shows chart
+                types, then its tags. An explorer says so on its thumbnail. */}
             <div className="chart-list__tags-row chart-list__tags-row--wrap">
                 <div className="chart-list__meta chart-list__kind">
                     <Tooltip title={mdim.dimensionNames.join(", ")}>
                         <span className="chart-list__dimensions">
-                            {mdim.dimensionNames.length}-dim
+                            {plural(mdim.dimensionNames.length, "dim")}
                         </span>
-                    </Tooltip>{" "}
-                    {mdim.isDataExplorer ? "explorer" : "data page"}
+                    </Tooltip>
                     <span className="chart-list__meta-separator">·</span>
                     {plural(mdim.mdimViews, "view")}
                 </div>

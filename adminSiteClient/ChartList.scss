@@ -45,6 +45,21 @@
     }
 }
 
+// Marks a multi-dim that is an explorer, in the thumbnail's top-left corner
+.chart-list__preview-badge {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    z-index: 1;
+    padding: 0 5px;
+    border-bottom-right-radius: 3px;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-size: 0.7rem;
+    line-height: 16px;
+    pointer-events: none;
+}
+
 // Two sheets peeking out from behind the thumbnail, for a chart with many
 // views. Each sheet is a light grey shadow over a darker one 1px larger, its
 // edge. Grey rather than white, so the sheets stand out from the page.
@@ -187,9 +202,11 @@
     padding: 0 5px;
 }
 
+// Smaller than the line above it: monospace letters are wider, so at the same
+// size the slug looks larger
 .chart-list__slug-field .ant-typography {
     font-family: monospace;
-    font-size: 0.85em;
+    font-size: 0.8em;
     color: #777;
 }
 
