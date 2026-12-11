@@ -39,8 +39,6 @@ export type ChartRow = {
     containerTitle: string
     tags: string[]
     availableEntities: string[]
-    /** Featured-metric copies only: the chart's entities before the income-group filter, else [] */
-    originalAvailableEntities: string[]
     titleVariant: string
     availableTabs: string[]
     chartConfigId: string
@@ -54,18 +52,13 @@ export type ChartRow = {
     datasetVersions: string[]
     datasetProducts: string[]
     datasetProducers: string[]
-    /** A featured-metric copy: listed first when browsing its topic, left out of typed searches */
-    isFM: boolean
-    isIncomeGroupSpecificFM: boolean
     /** Title, variant, container, the start of the subtitle and tags: embedded, fuzzy-matched, and the text a reranker would score */
     search_text: string
-    /** Log-scaled 7-day views plus editorial credit (`popularityViews`), 0 to 1 (see `logScaledPopularity`); FM copies carry their chart's */
+    /** Log-scaled 7-day views plus editorial credit (`popularityViews`), 0 to 1 (see `logScaledPopularity`) */
     popularity: number
-    /** An FM copy's rank among its topic's featured metrics (1 first); 0 on other rows */
-    fmRank: number
     /**
      * The topic pick lists (featured metrics) the chart is on, as
-     * `<topic>|<income group>`; [] on FM copies. Browsing a topic looks its
+     * `<topic>|<income group>`. Browsing a topic looks its
      * picks up by this (see `topicPicks.ts` in utils).
      */
     pickedFor: string[]
@@ -87,7 +80,6 @@ const STEMMED = { stemming: true }
 /** Attributes that move on most runs: patched, not re-upserted (see `incremental.ts`) */
 export const CHARTS_VOLATILE_ATTRIBUTES = [
     "popularity",
-    "fmRank",
     // Editors reorder picks without the chart changing
     "pickedFor",
     "pickOrder",
@@ -106,7 +98,6 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     // Full-text attributes aren't filterable by default, but tags are also a topic filter
     tags: { type: "[]string", full_text_search: STEMMED, filterable: true },
     availableEntities: "[]string",
-    originalAvailableEntities: { type: "[]string", filterable: false },
     titleVariant: { type: "string", filterable: false },
     availableTabs: { type: "[]string", filterable: false },
     chartConfigId: { type: "string", filterable: false },
@@ -118,8 +109,6 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     datasetVersions: "[]string",
     datasetProducts: "[]string",
     datasetProducers: "[]string",
-    isFM: "bool",
-    isIncomeGroupSpecificFM: "bool",
     search_text: {
         type: "string",
         embed: EMBEDDING_MODEL,
@@ -127,7 +116,6 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
         filterable: false,
     },
     popularity: "float",
-    fmRank: "uint",
     pickedFor: "[]string",
     pickOrder: { type: "[]string", filterable: false },
     indexed_at: "uint",
@@ -213,17 +201,13 @@ export function withOwnViews(
     )
 }
 
-/**
- * One row per record. Featured-metric (FM) copies share their chart's
- * `chart_key`, so the distinct limit keeps one of the two.
- */
+/** One row per record, with the topic pick lists it's on */
 export function toChartRow(
     record: ChartRecord,
     {
         indexedAt,
         maxViews,
         views = record.views_7d,
-        fmRank = 0,
         picks,
     }: {
         indexedAt: number
@@ -231,9 +215,7 @@ export function toChartRow(
         maxViews: number
         /** The views popularity is scaled from (`popularityViews`) */
         views?: number
-        /** An FM copy's rank among its topic's featured metrics */
-        fmRank?: number
-        /** The topic pick lists the chart is on (not given for FM copies) */
+        /** The topic pick lists the chart is on */
         picks?: ChartPicks
     }
 ): ChartRow {
@@ -250,7 +232,6 @@ export function toChartRow(
         containerTitle: record.containerTitle ?? "",
         tags: record.tags,
         availableEntities: record.availableEntities,
-        originalAvailableEntities: record.originalAvailableEntities ?? [],
         titleVariant: record.titleVariant ?? "",
         availableTabs: record.availableTabs,
         chartConfigId: record.chartConfigId ?? "",
@@ -264,13 +245,10 @@ export function toChartRow(
         datasetVersions: record.datasetVersions,
         datasetProducts: record.datasetProducts,
         datasetProducers: record.datasetProducers,
-        isFM: record.isFM,
-        isIncomeGroupSpecificFM: record.isIncomeGroupSpecificFM,
         search_text: makeSearchText(record),
         // Views rather than Algolia's `score`, whose weights and offsets were
         // set by hand (see readme.md, "Popularity and featured metrics")
         popularity: logScaledPopularity(views, maxViews),
-        fmRank,
         pickedFor: picks?.pickedFor ?? [],
         pickOrder: picks?.pickOrder ?? [],
         indexed_at: indexedAt,
