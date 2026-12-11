@@ -10,7 +10,7 @@ import {
     SECTION_IDS,
 } from "./datasetPageUtils.js"
 
-export function DatasetHeader({
+export function DatasetPageHeader({
     dataset,
     table,
 }: {
@@ -29,30 +29,33 @@ export function DatasetHeader({
     )
 
     return (
-        <header className="dataset-page__header grid grid-cols-12-full-width">
-            <div className="dataset-page__header-main col-start-2 span-cols-8 col-md-start-2 span-md-cols-12">
-                <h1 className="dataset-page__title">{dataset.title}</h1>
-                <p className="dataset-page__description">
+        <header className="dataset-page-header grid grid-cols-12-full-width">
+            <div className="dataset-page-header__main col-start-2 span-cols-8 col-md-start-2 span-md-cols-12">
+                <h1 className="dataset-page-header__title">{dataset.title}</h1>
+                <p className="dataset-page-header__description">
                     <SimpleMarkdownText
                         text={dataset.description}
                         useParagraphs={false}
                     />
                 </p>
                 {dataset.managedBy && (
-                    <p className="dataset-page__byline">
-                        <span className="dataset-page__byline-label">
+                    <p className="dataset-page-header__byline">
+                        <span className="dataset-page-header__byline-label">
                             Managed by:
                         </span>
                         {dataset.managedBy.imageUrl ? (
                             <img
-                                className="dataset-page__avatar"
+                                className="dataset-page-header__avatar"
                                 src={dataset.managedBy.imageUrl}
                                 alt=""
                                 width={24}
                                 height={24}
                             />
                         ) : (
-                            <span className="dataset-page__avatar" aria-hidden>
+                            <span
+                                className="dataset-page-header__avatar"
+                                aria-hidden
+                            >
                                 {dataset.managedBy.name
                                     .split(" ")
                                     .map((part) => part[0])
@@ -69,8 +72,8 @@ export function DatasetHeader({
                     </p>
                 )}
                 {shownProducers.length > 0 && (
-                    <p className="dataset-page__byline">
-                        <span className="dataset-page__byline-label">
+                    <p className="dataset-page-header__byline">
+                        <span className="dataset-page-header__byline-label">
                             Sources:
                         </span>
                         {numOtherSources > 0 ? (
@@ -94,7 +97,7 @@ export function DatasetHeader({
                         )}
                     </p>
                 )}
-                <dl className="dataset-page__key-info">
+                <dl className="dataset-page-header__key-info">
                     {table.dateRange && (
                         <div>
                             <dt>Date range</dt>
@@ -131,28 +134,28 @@ export function DatasetHeader({
                     )}
                 </dl>
             </div>
-            <aside className="dataset-page__quick-download col-start-10 span-cols-4 col-md-start-2 span-md-cols-12">
+            <aside className="dataset-page-header__quick-download col-start-10 span-cols-4 col-md-start-2 span-md-cols-12">
                 <div className="dataset-page__overline">Quick download</div>
-                <h2 className="dataset-page__quick-download-title">
+                <h2 className="dataset-page-header__quick-download-title">
                     Download the dataset
                 </h2>
-                <p className="dataset-page__quick-download-description">
+                <p className="dataset-page-header__quick-download-description">
                     {describeTableRows(table)}
                 </p>
-                <div className="dataset-page__quick-download-buttons">
+                <div className="dataset-page-header__quick-download-buttons">
                     {quickDownloads.map((file) => (
                         <a
                             key={file.format}
-                            className="dataset-page__quick-download-button"
+                            className="dataset-page__download-button"
                             href={file.latestUrl}
                             download
                             data-track-note={`dataset_page_quick_download_${file.format}`}
                         >
                             <span>
-                                <span className="dataset-page__quick-download-label">
+                                <span className="dataset-page-header__quick-download-label">
                                     Download {FORMAT_NAMES[file.format]}
                                 </span>{" "}
-                                <span className="dataset-page__quick-download-meta">
+                                <span className="dataset-page-header__quick-download-meta">
                                     {formatFileSize(file.sizeBytes)}
                                 </span>
                             </span>
@@ -160,7 +163,7 @@ export function DatasetHeader({
                         </a>
                     ))}
                 </div>
-                <div className="dataset-page__quick-download-links">
+                <div className="dataset-page-header__quick-download-links">
                     <a href={`#${SECTION_IDS.advancedDownload}`}>
                         Advanced download
                     </a>

@@ -13,7 +13,7 @@ import {
     DatasetPageData,
     DatasetTable,
 } from "@ourworldindata/types"
-import { SectionWithSideHeading } from "./DatasetPageBlocks.js"
+import { DatasetPageSectionWithSideHeading } from "./DatasetPageSectionWithSideHeading.js"
 import {
     describeTableRows,
     FORMAT_NAMES,
@@ -56,7 +56,7 @@ function DownloadSection({
     )
 
     const renderLinks = (links: { label: string; url: string }[]) => (
-        <ul className="dataset-page__file-links">
+        <ul className="dataset-page-reuse__file-links">
             {links.map((link) => (
                 <li key={link.label}>
                     <a href={link.url} download>
@@ -70,7 +70,7 @@ function DownloadSection({
 
     return (
         <>
-            <div className="dataset-page__download-block">
+            <div className="dataset-page-reuse__download-block">
                 <h4 className="dataset-page__overline">Quick download</h4>
                 <p className="dataset-page__body-text dataset-page__body-text--tight">
                     {describeTableRows(table)}
@@ -78,25 +78,25 @@ function DownloadSection({
                     {table.numRows.toLocaleString("en-US")} rows ×{" "}
                     {table.numColumns} columns
                 </p>
-                <div className="dataset-page__download-buttons">
+                <div className="dataset-page-reuse__download-buttons">
                     {table.downloads.map((file) => (
                         <a
                             key={file.format}
-                            className="dataset-page__download-button"
+                            className="dataset-page__download-button dataset-page-reuse__download-button"
                             href={file.latestUrl}
                             download
                             data-track-note={`dataset_page_download_${file.format}`}
                         >
-                            <span className="dataset-page__download-button-format">
+                            <span className="dataset-page-reuse__download-button-format">
                                 <FontAwesomeIcon
                                     icon={FORMAT_ICONS[file.format]}
                                 />
                             </span>
-                            <span className="dataset-page__download-button-text">
-                                <span className="dataset-page__download-button-title">
+                            <span className="dataset-page-reuse__download-button-text">
+                                <span className="dataset-page-reuse__download-button-title">
                                     Download {FORMAT_NAMES[file.format]}
                                 </span>
-                                <span className="dataset-page__download-button-meta">
+                                <span className="dataset-page-reuse__download-button-meta">
                                     {formatFileSize(file.sizeBytes)}
                                 </span>
                             </span>
@@ -107,14 +107,14 @@ function DownloadSection({
             </div>
 
             <div
-                className="dataset-page__download-block"
+                className="dataset-page-reuse__download-block"
                 id={SECTION_IDS.advancedDownload}
             >
                 <h4 className="dataset-page__overline">
                     Advanced download options
                 </h4>
                 <RadioButton
-                    className="dataset-page__radio"
+                    className="dataset-page-reuse__radio"
                     group="dataset-link-version"
                     checked={linkVersion === "latest"}
                     onChange={() => setLinkVersion("latest")}
@@ -128,7 +128,7 @@ function DownloadSection({
                 {linkVersion === "latest" && renderLinks(latestLinks)}
                 {versionedLinks.length > 0 && (
                     <RadioButton
-                        className="dataset-page__radio"
+                        className="dataset-page-reuse__radio"
                         group="dataset-link-version"
                         checked={linkVersion === "version"}
                         onChange={() => setLinkVersion("version")}
@@ -144,7 +144,7 @@ function DownloadSection({
                 {linkVersion === "version" && renderLinks(versionedLinks)}
             </div>
 
-            <div className="dataset-page__download-block">
+            <div className="dataset-page-reuse__download-block">
                 <h4 className="dataset-page__overline">Data API</h4>
                 <p className="dataset-page__body-text">
                     Use these URLs to programmatically access this dataset.{" "}
@@ -154,9 +154,11 @@ function DownloadSection({
                     on how to use the API, and you can find a few code examples
                     there.
                 </p>
-                <div className="dataset-page__api-urls">
+                <div className="dataset-page-reuse__api-urls">
                     <div>
-                        <p className="dataset-page__code-label">Source code</p>
+                        <p className="dataset-page-reuse__code-label">
+                            Source code
+                        </p>
                         <CodeSnippet
                             code={dataset.sourceCodeUrl}
                             theme="light"
@@ -164,7 +166,7 @@ function DownloadSection({
                     </div>
                     {dataset.readmeUrl && (
                         <div>
-                            <p className="dataset-page__code-label">
+                            <p className="dataset-page-reuse__code-label">
                                 This page as a text file (README, Markdown)
                             </p>
                             <CodeSnippet
@@ -175,7 +177,7 @@ function DownloadSection({
                     )}
                     {dataset.jsonLdUrl && (
                         <div>
-                            <p className="dataset-page__code-label">
+                            <p className="dataset-page-reuse__code-label">
                                 Machine-readable metadata (JSON-LD)
                             </p>
                             <CodeSnippet
@@ -190,7 +192,7 @@ function DownloadSection({
     )
 }
 
-export function ReuseSection({
+export function DatasetPageReuse({
     dataset,
     table,
 }: {
@@ -199,11 +201,14 @@ export function ReuseSection({
 }) {
     return (
         <section
-            className="dataset-page__section dataset-page__section--bordered col-start-2 span-cols-12"
+            className="dataset-page__section dataset-page-reuse dataset-page__section--bordered col-start-2 span-cols-12"
             id={SECTION_IDS.reuse}
         >
-            <SectionWithSideHeading heading="Reuse this work" headingLevel={2}>
-                <p className="dataset-page__body-text dataset-page__reuse-text">
+            <DatasetPageSectionWithSideHeading
+                heading="Reuse this work"
+                headingLevel={2}
+            >
+                <p className="dataset-page__body-text dataset-page-reuse__text">
                     Our World in Data collects and republishes this data; it is
                     not the original producer. The licenses of the original
                     sources still apply; each source above links to the
@@ -211,18 +216,18 @@ export function ReuseSection({
                     responsibility to check that your use of the data is
                     permitted by them, and to credit the sources correctly.
                 </p>
-            </SectionWithSideHeading>
+            </DatasetPageSectionWithSideHeading>
             {table.citation && (
-                <SectionWithSideHeading heading="How to cite this data">
+                <DatasetPageSectionWithSideHeading heading="How to cite this data">
                     <CodeSnippet code={table.citation} theme="light" />
-                </SectionWithSideHeading>
+                </DatasetPageSectionWithSideHeading>
             )}
-            <SectionWithSideHeading
+            <DatasetPageSectionWithSideHeading
                 heading="Download"
                 id={SECTION_IDS.download}
             >
                 <DownloadSection dataset={dataset} table={table} />
-            </SectionWithSideHeading>
+            </DatasetPageSectionWithSideHeading>
         </section>
     )
 }

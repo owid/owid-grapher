@@ -2,13 +2,17 @@ import { useState } from "react"
 import { faMinus, faPlus } from "@fortawesome/free-solid-svg-icons"
 import { Button, SimpleMarkdownText } from "@ourworldindata/components"
 import { DatasetPageData } from "@ourworldindata/types"
-import { SectionWithSideHeading } from "./DatasetPageBlocks.js"
+import { DatasetPageSectionWithSideHeading } from "./DatasetPageSectionWithSideHeading.js"
 import { scrollToSection, SECTION_IDS } from "./datasetPageUtils.js"
 
 /** The changelog shows this many of its latest entries, and the rest on request */
 const MAX_CHANGELOG_ENTRIES = 5
 
-export function ChangelogSection({ dataset }: { dataset: DatasetPageData }) {
+export function DatasetPageChangelog({
+    dataset,
+}: {
+    dataset: DatasetPageData
+}) {
     const [showAll, setShowAll] = useState(false)
     if (dataset.changelog.length === 0) return null
     // The entries come newest first
@@ -17,17 +21,20 @@ export function ChangelogSection({ dataset }: { dataset: DatasetPageData }) {
         : dataset.changelog.slice(0, MAX_CHANGELOG_ENTRIES)
     return (
         <section
-            className="dataset-page__section dataset-page__section--changelog dataset-page__section--bordered col-start-2 span-cols-12"
+            className="dataset-page__section dataset-page-changelog dataset-page__section--bordered col-start-2 span-cols-12"
             id={SECTION_IDS.changelog}
         >
-            <SectionWithSideHeading heading="Changelog" headingLevel={2}>
-                <div className="dataset-page__changelog">
+            <DatasetPageSectionWithSideHeading
+                heading="Changelog"
+                headingLevel={2}
+            >
+                <div className="dataset-page-changelog__entries">
                     {entries.map((entry) => (
                         <div
                             key={entry.date}
-                            className="dataset-page__changelog-entry"
+                            className="dataset-page-changelog__entry"
                         >
-                            <h4 className="dataset-page__changelog-date">
+                            <h4 className="dataset-page-changelog__date">
                                 <time dateTime={entry.date}>{entry.date}</time>:
                             </h4>
                             <ul>
@@ -61,7 +68,7 @@ export function ChangelogSection({ dataset }: { dataset: DatasetPageData }) {
                         }}
                     />
                 )}
-            </SectionWithSideHeading>
+            </DatasetPageSectionWithSideHeading>
         </section>
     )
 }
