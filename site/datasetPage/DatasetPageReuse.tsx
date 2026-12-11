@@ -147,7 +147,7 @@ function DownloadSection({
             <div className="dataset-page-reuse__download-block">
                 <h4 className="dataset-page__overline">Data API</h4>
                 <p className="dataset-page__body-text">
-                    Use these URLs to programmatically access this dataset.{" "}
+                    Use this URL to programmatically access this dataset.{" "}
                     <a href="https://docs.owid.io/projects/etl/api/">
                         Our documentation provides more information
                     </a>{" "}
@@ -164,17 +164,6 @@ function DownloadSection({
                             theme="light"
                         />
                     </div>
-                    {dataset.readmeUrl && (
-                        <div>
-                            <p className="dataset-page-reuse__code-label">
-                                This page as a text file (README, Markdown)
-                            </p>
-                            <CodeSnippet
-                                code={dataset.readmeUrl}
-                                theme="light"
-                            />
-                        </div>
-                    )}
                 </div>
             </div>
         </>

@@ -119,7 +119,6 @@ const manifestWithoutNewFields: DatasetPageManifest = {
     title: "Energy dataset",
     description: "Our complete energy data in one table.",
     published_at: "2026-11-10T12:10:28Z",
-    readme: "readme.md",
     owners: [
         {
             name: "First Owner",
@@ -382,7 +381,6 @@ describe("makeDatasetPageData, for a manifest without the new fields", () => {
             changelog: manifestWithoutNewFields.changelog,
             sourceCodeUrl:
                 "https://github.com/owid/etl/tree/master/etl/steps/data/garden/energy/2026-09-10/",
-            readmeUrl: `${FOLDER_URL}/readme.md`,
         })
     })
 

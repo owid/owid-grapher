@@ -131,5 +131,4 @@ export interface DatasetPageData {
     relatedResearch: DatasetRelatedResearch[]
     changelog: DatasetChangelogEntry[]
     sourceCodeUrl: string
-    readmeUrl?: string
 }

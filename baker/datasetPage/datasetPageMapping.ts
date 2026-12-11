@@ -320,14 +320,6 @@ function makeAuxiliaryFiles(
         })
 }
 
-/** The URL of a file of the dataset, falling back to the folder the files were read from */
-function getFileUrl(files: DatasetPageFiles, fileName: string): string {
-    const file = files.manifest.files.find(
-        (file) => file.name === fileName && !file.versioned
-    )
-    return file?.url ?? `${files.folderUrl}/${fileName}`
-}
-
 export function makeDatasetTable(
     files: DatasetPageFiles,
     filesTable: DatasetPageFilesTable,
@@ -408,6 +400,5 @@ export function makeDatasetPageData(
         relatedResearch,
         changelog: manifest.changelog ?? [],
         sourceCodeUrl: `https://github.com/owid/etl/tree/master/etl/steps/data/${stepPath}/`,
-        readmeUrl: getFileUrl(files, manifest.readme),
     }
 }
