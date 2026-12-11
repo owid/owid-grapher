@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react"
 import cx from "clsx"
-import { DatasetChart, DatasetTable } from "@ourworldindata/types"
+import {
+    DatasetChart,
+    DatasetTable,
+    GRAPHER_PREVIEW_CLASS,
+} from "@ourworldindata/types"
+import { Url } from "@ourworldindata/utils"
+import { GrapherWithFallback } from "../GrapherWithFallback.js"
+import { MultiDimEmbed } from "../MultiDimEmbed.js"
+import { SiteQueryClientProvider } from "../SiteQueryClientProvider.js"
 import { DatasetPageSearchInput } from "./DatasetPageSearchInput.js"
 import {
     chartItemId,
@@ -12,6 +20,13 @@ import {
 
 /** A chart in the charts section shows this many previews, one per tab */
 const MAX_CHART_PREVIEWS = 3
+
+// The same settings as the previews of the all charts block
+const PREVIEW_GRAPHER_CONFIG = { enableKeyboardShortcuts: false }
+const MULTI_DIM_PREVIEW_GRAPHER_CONFIG = {
+    ...PREVIEW_GRAPHER_CONFIG,
+    hideExploreTheDataButton: true,
+}
 
 export interface ChartSelection {
     chartIndex: number
@@ -87,6 +102,37 @@ function ChartListItem({
     )
 }
 
+/** The selected chart, rendered like the previews of the all charts block */
+function ChartPreview({ chart, tab }: { chart: DatasetChart; tab?: string }) {
+    if (chart.isMultiDimView) {
+        // A view of a multi-dim is shown on its own, without the dropdowns of the multi-dim
+        const url = grapherUrl(chart.grapherPath, {
+            ...(tab ? { tab } : {}),
+            hideControls: "true",
+        })
+        return (
+            // MultiDimEmbed fetches the multi-dim's config with React Query
+            <SiteQueryClientProvider>
+                <MultiDimEmbed
+                    url={url}
+                    chartConfig={MULTI_DIM_PREVIEW_GRAPHER_CONFIG}
+                />
+            </SiteQueryClientProvider>
+        )
+    }
+    const url = Url.fromURL(grapherUrl(chart.grapherPath, tab ? { tab } : {}))
+    return (
+        <GrapherWithFallback
+            slug={url.slug}
+            queryStr={url.queryStr}
+            className={GRAPHER_PREVIEW_CLASS}
+            isEmbeddedInAnOwidPage
+            isEmbeddedInADataPage={false}
+            config={PREVIEW_GRAPHER_CONFIG}
+        />
+    )
+}
+
 export function DatasetPageCharts({
     table,
     selection,
@@ -111,12 +157,7 @@ export function DatasetPageCharts({
     if (table.charts.length === 0) return null
 
     const preview = table.charts[selection.chartIndex]
-    const selectedView = preview.views[selection.viewIndex]
-    const iframeSrc = grapherUrl(preview.grapherPath, {
-        ...(selectedView ? { tab: selectedView.tab } : {}),
-        // A view of a multi-dim is shown on its own, without the dropdowns of the multi-dim
-        ...(preview.isMultiDimView ? { hideControls: "true" } : {}),
-    })
+    const selectedTab = preview.views[selection.viewIndex]?.tab
 
     return (
         <section
@@ -159,13 +200,11 @@ export function DatasetPageCharts({
                     )}
                 </div>
                 <div className="dataset-page-charts__preview col-start-6 span-cols-7 col-md-start-1 span-md-cols-12">
-                    <iframe
-                        key={iframeSrc}
-                        className="dataset-page-charts__iframe"
-                        src={iframeSrc}
-                        title={preview.title}
-                        loading="lazy"
-                        allow="web-share; clipboard-write"
+                    <ChartPreview
+                        // Grapher reads the tab only when it loads, so another tab means a new chart
+                        key={`${preview.grapherPath}#${selectedTab}`}
+                        chart={preview}
+                        tab={selectedTab}
                     />
                 </div>
             </div>
