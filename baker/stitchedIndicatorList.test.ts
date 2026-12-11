@@ -200,19 +200,19 @@ describe(shouldShowIndicatorList, () => {
         ).toBe(true)
     })
 
-    it("hides the list of an age slice, known from its slice metadata", () => {
+    it("shows the list of an age slice whose short descriptions differ, known from its slice metadata", () => {
         expect(shouldShowIndicatorList(ageIndicators, ageSliceMetadata)).toBe(
-            false
+            true
         )
     })
 
-    it("hides the list of an age slice, known from its titles", () => {
+    it("shows the list of an age slice whose short descriptions differ, known from its titles", () => {
         expect(shouldShowIndicatorList(ageIndicators, noSliceMetadata)).toBe(
-            false
+            true
         )
     })
 
-    it("hides the list of a slice of two", () => {
+    it("shows the list of a slice of two whose short descriptions differ", () => {
         expect(
             shouldShowIndicatorList(
                 [
@@ -221,7 +221,7 @@ describe(shouldShowIndicatorList, () => {
                 ],
                 [undefined, undefined]
             )
-        ).toBe(false)
+        ).toBe(true)
     })
 
     it.each<[string, Partial<StitchedIndicator>]>([
