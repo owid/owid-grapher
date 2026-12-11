@@ -123,13 +123,6 @@ export interface SourceWithIndicatorLinks {
 }
 
 /**
- * How the box shows a stitched pane's indicator list: all of it (folded when
- * long), the first few until the reader asks for the rest, which repeat the
- * same description, or none when it would only repeat the chart's legend
- */
-export type IndicatorListMode = "all" | "firstFew" | "none"
-
-/**
  * How the metadata box documents a chart with several indicators. When they
  * share their sources, processing and FAQs the baker stitches them into one
  * pane; otherwise each indicator gets a pane and the box a switcher.
@@ -143,7 +136,8 @@ export type MultiIndicatorMetadata =
     | {
           type: "stitched"
           indicators: StitchedIndicator[]
-          indicatorListMode: IndicatorListMode
+          /** False when the list would only repeat the chart's legend */
+          showIndicatorList: boolean
           sourcesWithIndicatorLinks: SourceWithIndicatorLinks[]
       }
 

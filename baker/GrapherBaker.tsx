@@ -47,7 +47,6 @@ import {
     getVariableMetadata,
     getVariableOfDatapageIfApplicable,
     getOwnersForVariables,
-    getVariableSliceMetadata,
 } from "../db/model/Variable.js"
 import {
     fetchAndParseFaqs,
@@ -74,7 +73,7 @@ import {
     hasMultipleIndicators,
     planIndicatorPanes,
 } from "./indicatorPanePlan.js"
-import { getIndicatorListMode } from "./stitchedIndicatorList.js"
+import { shouldShowIndicatorList } from "./stitchedIndicatorList.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 
 /** Set from the query string of the admin's preview routes */
@@ -207,8 +206,6 @@ async function getFaqEntries(
     }
 }
 
-type LoadedIndicatorPane = IndicatorPaneData & { variableId: number }
-
 /** What the panes of one page share, read once for all of them */
 interface SharedPaneData {
     grapher: GrapherInterface
@@ -224,7 +221,7 @@ async function loadIndicatorPane(
     /** Given for each pane of a chart with several indicators */
     pane: PlannedIndicatorPane | undefined,
     { grapher, faqGdocs, datasetOwners, getPrimaryTopicForTags }: SharedPaneData
-): Promise<LoadedIndicatorPane> {
+): Promise<IndicatorPaneData> {
     const datapageData = getDatapageDataV2(variableMetadata, grapher, pane)
     datapageData.primaryTopic = await getPrimaryTopicForTags(
         datapageData.topicTagsLinks
@@ -234,7 +231,6 @@ async function loadIndicatorPane(
         ({ datasetId }) => datasetId === variableMetadata.datasetId
     )
     return {
-        variableId: variableMetadata.id,
         datapageData,
         faqEntries: await getFaqEntries(faqGdocs, variableMetadata),
     }
@@ -244,14 +240,13 @@ async function loadIndicatorPane(
  * Stitches the panes into one where they agree, and otherwise keeps one for
  * each indicator.
  */
-async function arrangeIndicatorPanes(
-    knex: db.KnexReadonlyTransaction,
-    panes: LoadedIndicatorPane[],
+function arrangeIndicatorPanes(
+    panes: IndicatorPaneData[],
     allowStitching: boolean
-): Promise<{
+): {
     datapageData: DataPageDataV2
     multiIndicator?: MultiIndicatorMetadata
-}> {
+} {
     const [primaryPane, ...additionalPanes] = panes
     if (additionalPanes.length === 0)
         return { datapageData: primaryPane.datapageData }
@@ -275,19 +270,12 @@ async function arrangeIndicatorPanes(
             },
         }
 
-    const sliceMetadata = await getVariableSliceMetadata(
-        knex,
-        panes.map((pane) => pane.variableId)
-    )
     return {
         datapageData: stitchedPane.datapageData,
         multiIndicator: {
             type: "stitched",
             indicators: stitchedPane.indicators,
-            indicatorListMode: getIndicatorListMode(
-                stitchedPane.indicators,
-                panes.map((pane) => sliceMetadata.get(pane.variableId))
-            ),
+            showIndicatorList: shouldShowIndicatorList(stitchedPane.indicators),
             sourcesWithIndicatorLinks: stitchedPane.sourcesWithIndicatorLinks,
         },
     }
@@ -394,8 +382,7 @@ export async function renderDataPageV2(
         { concurrency: 5 }
     )
     const { faqEntries } = panes[0]
-    const { datapageData, multiIndicator } = await arrangeIndicatorPanes(
-        knex,
+    const { datapageData, multiIndicator } = arrangeIndicatorPanes(
         panes,
         !disableMetadataStitching
     )

@@ -57,8 +57,7 @@ const analytics = new SiteAnalytics()
 type StitchedMetadata = Extract<MultiIndicatorMetadata, { type: "stitched" }>
 
 // A longer list of indicators shows its first few until the reader asks for
-// the rest. A list whose indicators differ only by age group, sex or year
-// folds even when shorter, since the rest repeat the same description
+// the rest
 const MAX_INDICATORS_LISTED_IN_FULL = 5
 const INDICATORS_LISTED_WHEN_FOLDED = 3
 
@@ -122,12 +121,10 @@ function openDetailsAroundLinkTarget(event: React.MouseEvent): void {
 function IndicatorDataDetails({
     datapageData,
     stitchedIndicators = [],
-    listsFirstFew = false,
 }: {
     datapageData: DataPageDataV2
     /** A stitched pane's indicators, when it lists them */
     stitchedIndicators?: StitchedIndicator[]
-    listsFirstFew?: boolean
 }): React.ReactElement | null {
     const { unit, dateRange, lastUpdated, nextUpdate } = datapageData
     // Indicators that give their own date ranges make the span of them all
@@ -178,7 +175,6 @@ function IndicatorDataDetails({
                 <StitchedIndicatorList
                     indicators={stitchedIndicators}
                     sharedTitleVariant={datapageData.titleVariant?.trim()}
-                    listsFirstFew={listsFirstFew}
                 />
             )}
         </MetadataBoxSection>
@@ -189,19 +185,12 @@ function IndicatorDataDetails({
 function StitchedIndicatorList({
     indicators,
     sharedTitleVariant,
-    listsFirstFew,
 }: {
     indicators: StitchedIndicator[]
     sharedTitleVariant?: string
-    /** Folds the list after its first few indicators, however short it is */
-    listsFirstFew: boolean
 }): React.ReactElement {
     const [isExpanded, setIsExpanded] = useState(false)
-    const isFoldable =
-        indicators.length >
-        (listsFirstFew
-            ? INDICATORS_LISTED_WHEN_FOLDED
-            : MAX_INDICATORS_LISTED_IN_FULL)
+    const isFoldable = indicators.length > MAX_INDICATORS_LISTED_IN_FULL
     const visibleCount =
         isFoldable && !isExpanded
             ? INDICATORS_LISTED_WHEN_FOLDED
@@ -758,11 +747,10 @@ function IndicatorPane({
                 <IndicatorDataDetails
                     datapageData={datapageData}
                     stitchedIndicators={
-                        stitched && stitched.indicatorListMode !== "none"
+                        stitched?.showIndicatorList
                             ? stitched.indicators
                             : undefined
                     }
-                    listsFirstFew={stitched?.indicatorListMode === "firstFew"}
                 />
                 <IndicatorFaqs
                     descriptionProcessing={descriptionProcessing}
