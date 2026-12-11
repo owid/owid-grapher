@@ -274,6 +274,26 @@ describe("time filtering", () => {
         expect(table.filterByTimeRange(-Infinity, Infinity).numRows).toBe(10)
     })
 
+    it("ignores missing and unparseable times in timeRange", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "value"],
+            ["usa", "", 1],
+            ["usa", 2001, 2],
+            ["usa", "abc", 3],
+            ["usa", 2003, 4],
+        ])
+        expect(table.timeRange).toEqual([2001, 2003])
+
+        const tableWithoutTimes = new OwidTable([
+            ["entityName", "year", "value"],
+            ["usa", "", 1],
+            ["usa", "abc", 2],
+        ])
+        expect(tableWithoutTimes.timeRange).toBeUndefined()
+        expect(tableWithoutTimes.minTime).toBeUndefined()
+        expect(tableWithoutTimes.maxTime).toBeUndefined()
+    })
+
     it("preserves row order when filtering by time range", () => {
         const table = new OwidTable([
             ["entityName", "year", "value"],
