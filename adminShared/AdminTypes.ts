@@ -24,6 +24,28 @@ export type ApiDatasetOverview = Pick<
 
 export type ApiDatasetsResponse = { datasets: ApiDatasetOverview[] }
 
+/** What a dataset's page gets besides its indicators, charts and sources */
+export type ApiDatasetDetails = Pick<
+    DbPlainDataset,
+    | "id"
+    | "name"
+    | "namespace"
+    | "shortName"
+    | "version"
+    | "isArchived"
+    | "isPrivate"
+    | "nonRedistributable"
+    | "updatePeriodDays"
+> & {
+    dataEditedAt: string
+    dataEditedByUserName: string
+    /** Who looks after it, as its ETL metadata says */
+    owners: string[]
+    /** The latest active version of the same ETL dataset, if this isn't it */
+    newerVersion: { id: number; version: string } | null
+    multiDims: { id: number }[]
+}
+
 export interface ApiNarrativeChartOverview {
     id: number
     name: string

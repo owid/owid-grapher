@@ -644,15 +644,38 @@ const MultiDimsTable = memo(function MultiDimsTable({
 })
 
 export function MultiDimIndexPage() {
+    return (
+        <AdminLayout title="Multidimensional Data Pages">
+            <main>
+                <MultiDimList autoFocus />
+            </main>
+        </AdminLayout>
+    )
+}
+
+/** The multi-dims list, or with `ids`, only those multi-dims */
+export function MultiDimList({
+    ids,
+    autoFocus,
+}: {
+    ids?: readonly number[]
+    autoFocus?: boolean
+}) {
     const { admin } = useContext(AdminAppContext)
     const { data } = useQuery({
         queryKey: ["multiDims"],
+        // The table shows its own loading state
+        meta: { blocksPage: false },
         queryFn: () => fetchMultiDims(admin),
     })
 
     const [searchValue, setSearchValue] = useSearchQueryParam()
-    const listRef = useRef<HTMLElement>(null)
-    const mdims = useMemo(() => data ?? [], [data])
+    const listRef = useRef<HTMLDivElement>(null)
+    const mdims = useMemo(() => {
+        if (!data || !ids) return data ?? []
+        const wanted = new Set(ids)
+        return data.filter((mdim) => wanted.has(mdim.id))
+    }, [data, ids])
     const tagCounts = useMemo(
         () => countNames(mdims, (mdim) => mdim.tags),
         [mdims]
@@ -677,33 +700,31 @@ export function MultiDimIndexPage() {
     )
 
     return (
-        <AdminLayout title="Multidimensional Data Pages">
-            <main className="chart-list" ref={listRef}>
-                <ChartSearchToolbar
-                    query={searchValue}
-                    onQueryChange={setSearchValue}
-                    tags={tagCounts}
-                    authors={authorCounts}
-                    facets={FACETS}
-                    searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
-                    autoFocus
-                    summary={
-                        data &&
-                        describeResults(
-                            filteredMdims.length,
-                            mdims.length,
-                            "multi-dim"
-                        )
-                    }
-                />
-                <MultiDimsTable
-                    mdims={filteredMdims}
-                    loading={!data}
-                    query={deferredQuery}
-                    updateQuery={updateQuery}
-                    listRef={listRef}
-                />
-            </main>
-        </AdminLayout>
+        <div className="chart-list" ref={listRef}>
+            <ChartSearchToolbar
+                query={searchValue}
+                onQueryChange={setSearchValue}
+                tags={tagCounts}
+                authors={authorCounts}
+                facets={FACETS}
+                searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
+                autoFocus={autoFocus}
+                summary={
+                    data &&
+                    describeResults(
+                        filteredMdims.length,
+                        mdims.length,
+                        "multi-dim"
+                    )
+                }
+            />
+            <MultiDimsTable
+                mdims={filteredMdims}
+                loading={!data}
+                query={deferredQuery}
+                updateQuery={updateQuery}
+                listRef={listRef}
+            />
+        </div>
     )
 }
