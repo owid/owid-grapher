@@ -5,6 +5,7 @@ import {
     GRAPHER_CHART_TYPES,
     EntitySelectionMode,
     GRAPHER_TAB_CONFIG_OPTIONS,
+    GrapherTabConfigOption,
     ScaleType,
     GrapherInterface,
     GrapherQueryParams,
@@ -21,6 +22,7 @@ import {
     MultipleOwidVariableDataDimensionsMap,
     CoreValueType,
     PeerCountryStrategy,
+    OwidVariableDimensions,
 } from "@ourworldindata/types"
 import {
     TimeBoundValue,
@@ -64,6 +66,12 @@ it("can get dimension slots", () => {
 
     grapher.chartTypes = [GRAPHER_CHART_TYPES.ScatterPlot]
     expect(grapher.dimensionSlots.length).toBe(4)
+
+    // Charts with a map tab get an additional map slot
+    grapher.hasMapTab = true
+    expect(grapher.dimensionSlots.map((slot) => slot.property)).toContain(
+        DimensionProperty.map
+    )
 })
 
 describe("toObject", () => {
@@ -183,11 +191,18 @@ describe("a grapher built from a legacy config", () => {
         selectedEntityNames: ["Iceland", "Afghanistan"],
     }
 
-    const makeOwidDataset = (
+    const makeVariableDimensions = (
         entities: { name: string; id: number; code?: string }[] = [
             { name: "Afghanistan", id: 15, code: "AFG" },
             { name: "Iceland", id: 207, code: "ISL" },
         ]
+    ): OwidVariableDimensions => ({
+        entities: { values: entities },
+        years: { values: [{ id: 2000 }, { id: 2010 }] },
+    })
+
+    const makeOwidDataset = (
+        entities?: { name: string; id: number; code?: string }[]
     ): MultipleOwidVariableDataDimensionsMap =>
         new Map([
             [
@@ -197,14 +212,21 @@ describe("a grapher built from a legacy config", () => {
                     metadata: {
                         id: 3512,
                         display: { name: displayName },
-                        dimensions: {
-                            entities: { values: entities },
-                            years: { values: [{ id: 2000 }, { id: 2010 }] },
-                        },
+                        dimensions: makeVariableDimensions(entities),
                     },
                 },
             ],
         ])
+
+    const mapVariable = {
+        data: variableData,
+        metadata: {
+            id: 4001,
+            descriptionShort: "Short description of the map variable",
+            display: { name: "Map variable" },
+            dimensions: makeVariableDimensions(),
+        },
+    }
 
     const makeLegacyGrapher = (
         config: GrapherProgrammaticInterface = legacyConfig,
@@ -252,6 +274,116 @@ describe("a grapher built from a legacy config", () => {
         } as GrapherInterface
         const grapher = new GrapherState(config)
         expect(grapher.mapColumnSlug).toEqual("3512")
+    })
+
+    it("uses the dedicated map dimension as the map column, ignoring map.columnSlug", () => {
+        const config = {
+            ...legacyConfig,
+            map: { columnSlug: "3512" },
+            dimensions: [
+                ...legacyConfig.dimensions!,
+                { variableId: 4001, property: DimensionProperty.map },
+            ],
+        } as GrapherInterface
+        const grapher = new GrapherState(config)
+        expect(grapher.mapColumnSlug).toEqual("4001")
+    })
+
+    it("does not auto-plot the map column on chart tabs if the chart only has a map dimension", () => {
+        const grapher = makeLegacyGrapher(
+            {
+                ...legacyConfig,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.chart,
+                dimensions: [
+                    { variableId: 4001, property: DimensionProperty.map },
+                ],
+            },
+            new Map([[4001, mapVariable]])
+        )
+        expect(grapher.chartState.errorInfo.reason).toEqual(
+            "Missing Y axis column"
+        )
+    })
+
+    describe("default title and subtitle with a dedicated map dimension", () => {
+        const configWithMapDimension = {
+            ...legacyConfig,
+            dimensions: [
+                ...legacyConfig.dimensions!,
+                { variableId: 4001, property: DimensionProperty.map },
+            ],
+        } as GrapherInterface
+
+        const makeGrapher = (config: GrapherInterface): GrapherState =>
+            makeLegacyGrapher(config, makeOwidDataset().set(4001, mapVariable))
+
+        it("derives the default title and subtitle from the map column on the map tab", () => {
+            const grapher = makeGrapher({
+                ...configWithMapDimension,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
+            })
+            expect(grapher.defaultTitle).toEqual("Map variable")
+            expect(grapher.effectiveSubtitle).toEqual(
+                "Short description of the map variable"
+            )
+        })
+
+        it("derives the default title and subtitle from the y column on the chart tab", () => {
+            const grapher = makeGrapher({
+                ...configWithMapDimension,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.chart,
+            })
+            expect(grapher.defaultTitle).toEqual(displayName)
+            expect(grapher.effectiveSubtitle).toEqual("")
+        })
+
+        it("derives the default title from the y column on the map tab if no map dimension is given", () => {
+            const grapher = makeGrapher({
+                ...legacyConfig,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
+            })
+            expect(grapher.defaultTitle).toEqual(displayName)
+        })
+    })
+
+    describe("primary columns with a dedicated map dimension", () => {
+        const mapVariableWithOrigin = {
+            ...mapVariable,
+            metadata: {
+                ...mapVariable.metadata,
+                origins: [{ producer: "Example producer" }],
+            },
+        }
+
+        const makeGrapher = (tab: GrapherTabConfigOption): GrapherState =>
+            makeLegacyGrapher(
+                {
+                    ...legacyConfig,
+                    tab,
+                    dimensions: [
+                        ...legacyConfig.dimensions!,
+                        { variableId: 4001, property: DimensionProperty.map },
+                    ],
+                },
+                makeOwidDataset().set(4001, mapVariableWithOrigin)
+            )
+
+        it("renders the map column on the map tab", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
+            expect(grapher.primaryColumnSlugs).toEqual(["4001"])
+        })
+
+        it("renders the y column on the chart tab", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.chart)
+            expect(grapher.primaryColumnSlugs).toEqual(["3512"])
+        })
+
+        it("lists the map column among the columns with sources", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
+            expect(
+                grapher.inputColumnsWithSources.map((column) => column.slug)
+            ).toContain("4001")
+        })
     })
 
     it("can generate a url with country selection", () => {
@@ -311,6 +443,30 @@ it("correctly identifies inputColumnSlugs", () => {
         "continent",
         "gdp",
         "population",
+    ])
+})
+
+it("lists a y column once in inputColumnSlugs when it is also the map dimension", () => {
+    const table = SynthesizeGDPTable({ entityNames: ["A", "B"] })
+    const grapher = new GrapherState({
+        table,
+        hasMapTab: true,
+        dimensions: [
+            { slug: SampleColumnSlugs.GDP, property: DimensionProperty.y },
+            {
+                slug: SampleColumnSlugs.Population,
+                property: DimensionProperty.y,
+            },
+            {
+                slug: SampleColumnSlugs.Population,
+                property: DimensionProperty.map,
+            },
+        ] as OwidChartDimensionInterface[],
+    })
+
+    expect(grapher.inputColumnSlugs).toEqual([
+        SampleColumnSlugs.GDP,
+        SampleColumnSlugs.Population,
     ])
 })
 
@@ -435,6 +591,47 @@ describe("projectionColumnInfoBySlug", () => {
         })
 
         expect(grapherState.projectionColumnInfoBySlug.size).toBe(0)
+    })
+
+    describe("mapColumnSlugs", () => {
+        const table = createOwidTableForColumns([
+            { slug: "population", display: { name: "Population" } },
+            {
+                slug: "population_projection",
+                display: { name: "Population", isProjection: true },
+            },
+        ])
+
+        const createGrapherState = (
+            dimensions: OwidChartDimensionInterface[]
+        ): GrapherState => new GrapherState({ table, dimensions })
+
+        it("joins the pair as historical then projected when the projection comes first", () => {
+            const grapherState = createGrapherState(
+                createYDimensionsForSlugs([
+                    "population_projection",
+                    "population",
+                ])
+            )
+            expect(grapherState.mapColumnSlugs).toEqual([
+                "population",
+                "population_projection",
+            ])
+        })
+
+        it.each(["population", "population_projection"])(
+            "draws only %s when it is the map dimension",
+            (mapSlug) => {
+                const grapherState = createGrapherState([
+                    ...createYDimensionsForSlugs([
+                        "population",
+                        "population_projection",
+                    ]),
+                    { slug: mapSlug, property: DimensionProperty.map },
+                ])
+                expect(grapherState.mapColumnSlugs).toEqual([mapSlug])
+            }
+        )
     })
 })
 
@@ -2642,7 +2839,6 @@ describe("urls", () => {
             "narrative-charts/create?type=multiDim&chartConfigId=abc"
         const makeGrapherState = (queryStr: string): GrapherState =>
             new GrapherState({
-                isPublished: true,
                 env: "dev", // so that admin controls are shown
                 adminBaseUrl: "https://ourworldindata.org",
                 manager: { adminCreateNarrativeChartPath, queryStr },

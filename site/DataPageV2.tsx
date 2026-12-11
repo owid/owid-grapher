@@ -44,6 +44,7 @@ export const DataPageV2 = (props: {
     baseUrl: string
     canonicalUrl: string
     isPreviewing: boolean
+    isPublished: boolean
     faqEntries?: FaqEntryData
     imageMetadata: Record<string, ImageMetadata>
     archiveContext?: ArchiveContext
@@ -57,6 +58,7 @@ export const DataPageV2 = (props: {
         baseUrl,
         canonicalUrl,
         isPreviewing,
+        isPublished,
         faqEntries,
         imageMetadata,
         archiveContext,
@@ -99,6 +101,7 @@ export const DataPageV2 = (props: {
         ...mergedGrapherConfig,
         bakedGrapherURL: BAKED_GRAPHER_URL,
         adminBaseUrl: ADMIN_BASE_URL,
+        isPublished,
     }
 
     const isOnArchivalPage = archiveContext?.type === "archive-page"

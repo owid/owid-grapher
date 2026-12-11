@@ -58,3 +58,5 @@ fields:
     description: Foreign key to users table. Tracks who last made substantive edits to the chart. For ETL pushes, the author of the PR the ETL deploy shipped, or "ETL" for automatic updates; backfilled for pushes since September 2025, older ones stay "ETL".
   publishedByUserId:
     description: Foreign key to users table. Tracks who published the chart.
+  published:
+    description: Whether the chart is published.

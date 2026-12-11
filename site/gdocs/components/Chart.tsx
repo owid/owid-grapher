@@ -208,6 +208,7 @@ export default function Chart({
                         isEmbeddedInAnOwidPage={true}
                         isEmbeddedInADataPage={false}
                         isPreviewing={isPreviewing}
+                        isPublished={true}
                     />
                 )}
             </div>

@@ -33,6 +33,7 @@ export function MultiDimDataPage({
     relatedResearchCandidates,
     imageMetadata,
     isPreviewing,
+    isPublished,
     archiveContext,
     canonicalUrl,
 }: MultiDimDataPageProps) {
@@ -53,6 +54,7 @@ export function MultiDimDataPage({
         relatedResearchCandidates,
         imageMetadata,
         isPreviewing,
+        isPublished,
     }
     const imageUrl: string = urljoin(
         baseUrl || "/",
@@ -131,6 +133,7 @@ export function MultiDimDataPage({
                                 initialViewData={initialViewData}
                                 initialViewDimensions={initialViewDimensions}
                                 isPreviewing={isPreviewing}
+                                isPublished={isPublished}
                                 faqEntries={faqEntries}
                                 primaryTopic={primaryTopic}
                                 topicArea={topicArea}

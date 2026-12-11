@@ -21,6 +21,7 @@ export interface GrapherFigureViewProps {
     isEmbeddedInAnOwidPage: boolean
     isEmbeddedInADataPage: boolean
     isPreviewing?: boolean
+    isPublished?: boolean
 }
 
 export function GrapherFigureView(
@@ -50,11 +51,13 @@ export function GrapherFigureView(
             adminBaseUrl: ADMIN_BASE_URL,
             isEmbeddedInAnOwidPage: props.isEmbeddedInAnOwidPage,
             isEmbeddedInADataPage: props.isEmbeddedInADataPage,
+            isPublished: props.isPublished,
         }
     }, [
         props.config,
         props.isEmbeddedInAnOwidPage,
         props.isEmbeddedInADataPage,
+        props.isPublished,
     ])
 
     if (props.configUrl && props.useProvidedConfigOnly) {

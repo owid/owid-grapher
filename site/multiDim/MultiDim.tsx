@@ -53,6 +53,7 @@ export default function MultiDim({
     queryStr,
     archiveContext,
     isPreviewing,
+    isPublished,
     explorerTitle,
 }: {
     config: MultiDimDataPageConfig
@@ -61,6 +62,7 @@ export default function MultiDim({
     queryStr: string
     archiveContext?: ArchiveContext
     isPreviewing?: boolean
+    isPublished: boolean
     // Shown next to the controls, e.g. "Explore data on COVID-19". Only set
     // for data explorers embedded on other sites, where nothing else around
     // the embed says which explorer it is.
@@ -197,7 +199,8 @@ export default function MultiDim({
             viewConfigId: newView.fullConfigId,
         }
         manager.current.analyticsContext = analyticsContext
-        manager.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${newView.fullConfigId}`
+        if (isPublished)
+            manager.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${newView.fullConfigId}`
         if (slug) manager.current.baseUrl = `${BAKED_GRAPHER_URL}/${slug}`
 
         const newGrapherParams: GrapherQueryParams = {
@@ -288,6 +291,7 @@ export default function MultiDim({
         assetMap,
         config,
         isPreviewing,
+        isPublished,
         localGrapherConfig,
         searchParams,
         settings,

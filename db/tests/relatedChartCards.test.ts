@@ -97,6 +97,7 @@ beforeAll(async () => {
     for (const { role, tagIds, isPublished = true } of specs) {
         const { chartId } = await insertTestChart(knexInstance, {
             config: { slug: role, isPublished, title: role },
+            published: isPublished,
             lastEditedByUserId: USER_ID,
         })
         charts[role] = chartId

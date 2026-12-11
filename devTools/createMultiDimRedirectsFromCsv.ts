@@ -260,7 +260,7 @@ async function unpublishChartsForSources(
             throw error
         }
 
-        if (!chartConfig.config.isPublished) {
+        if (!chartConfig.published) {
             console.log(`Chart '${slug}' already unpublished, skipping`)
             continue
         }

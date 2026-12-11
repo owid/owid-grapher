@@ -3,6 +3,7 @@ import knex, { Knex } from "knex"
 import {
     ChartConfigsTableName,
     ChartDimensionsTableName,
+    ChartsTableName,
     ChartTagsTableName,
     ContentGraphLinkType,
     DatasetsTableName,
@@ -53,7 +54,6 @@ const chartConfig = (
 ): GrapherInterface => ({
     slug,
     title,
-    isPublished: true,
     dimensions: [{ variableId, property: DimensionProperty.y }],
 })
 
@@ -64,6 +64,7 @@ async function insertChart(
     const { chartId, configId } = await insertTestChart(testKnex, {
         config: chartConfig(slug, `Title of ${slug}`, variableId),
         lastEditedByUserId: userId,
+        published: true,
     })
     await testKnex(ChartDimensionsTableName).insert({
         chartId,
@@ -292,8 +293,8 @@ describe("bake input checksums", () => {
 
     it("unpublishing a chart removes its key and changes the pages listing or embedding it", async () => {
         expect(
-            await pagesChangedBy(() =>
-                testKnex(ChartConfigsTableName)
+            await pagesChangedBy(async () => {
+                await testKnex(ChartConfigsTableName)
                     .where({ id: chartConfigIds.chart1 })
                     .update({
                         config: JSON.stringify({
@@ -305,7 +306,10 @@ describe("bake input checksums", () => {
                             isPublished: false,
                         }),
                     })
-            )
+                await testKnex(ChartsTableName)
+                    .where({ id: chartIds.chart1 })
+                    .update({ published: false })
+            })
         ).toEqual({
             charts: [chartIds.chart1, chartIds.chart2].map(String).sort(),
             gdocs: [linkingArticle],
@@ -318,7 +322,7 @@ describe("bake input checksums", () => {
         // A chart migrated to a multi-dim keeps its slug when unpublished, and
         // links to that slug resolve to the multi-dim through the redirect
         await insertTestChart(testKnex, {
-            config: { slug: "migrated-chart", isPublished: false },
+            config: { slug: "migrated-chart" },
             lastEditedByUserId: userId,
         })
         const [multiDimId] = await testKnex(MultiDimDataPagesTableName).insert({

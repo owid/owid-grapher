@@ -710,8 +710,6 @@ async function getDataInsightsForNarrativeChart(
         FROM posts_gdocs pg
         LEFT JOIN narrative_charts nc
             ON nc.name = content ->> '$."narrative-chart"'
-        LEFT JOIN chart_configs cc
-            ON cc.id = nc.chartConfigId
         -- only works if the image block comes first
         LEFT JOIN images i
             ON i.filename = COALESCE(pg.content ->> '$.body[0].smallFilename', pg.content ->> '$.body[0].filename')

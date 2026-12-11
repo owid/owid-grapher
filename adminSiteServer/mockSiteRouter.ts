@@ -313,7 +313,11 @@ getPlainRouteWithROTransaction(
                 await renderPreviewDataPageOrGrapherPage(
                     chartRow.config,
                     chartRow.id,
-                    trx
+                    trx,
+                    {
+                        isPublished: chartRow.published,
+                        forceDatapage: chartRow.forceDatapage,
+                    }
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -396,6 +400,7 @@ getPlainRouteWithROTransaction(
                     variableId,
                     variableMetadata,
                     isPreviewing: true,
+                    isPublished: false,
                     useIndicatorGrapherConfigs: true,
                 },
                 trx

@@ -1180,7 +1180,7 @@ export class SiteBaker {
                 JOIN
                     chart_configs cc ON c.configId = cc.id
                 WHERE
-                    JSON_EXTRACT(cc.config, "$.isPublished") = true
+                    c.published
                 AND (
                     JSON_EXTRACT(cc.config, "$.subtitle") LIKE "%#dod:%"
                     OR JSON_EXTRACT(cc.config, "$.note") LIKE "%#dod:%"

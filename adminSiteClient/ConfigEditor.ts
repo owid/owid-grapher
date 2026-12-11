@@ -68,6 +68,7 @@ export interface OriginUrlSuggestion {
 export interface ConfigEditorManager {
     patchConfig: GrapherInterface
     baseConfig?: GrapherInterface
+    isPublished?: boolean
 
     store: IndicatorStore
     /** Where the preview loads catalog data, such as region lists, from */
@@ -260,9 +261,14 @@ export class ConfigEditor {
         return new EditorFeatures(this)
     }
 
+    withPublicationState(config: GrapherInterface): GrapherInterface {
+        const { isPublished } = this.manager
+        return isPublished === undefined ? config : { ...config, isPublished }
+    }
+
     @action.bound updateLiveGrapher(config: GrapherInterface): void {
         this.grapherState.reset()
-        this.grapherState.updateFromObject(config)
+        this.grapherState.updateFromObject(this.withPublicationState(config))
         this.grapherState.updateAuthoredVersion(config)
     }
 
@@ -362,16 +368,14 @@ export class ConfigEditor {
         await this.commitDimensionsAndReloadData()
     }
 
-    async saveGrapher({
-        onError,
-    }: { onError?: () => void } = {}): Promise<void> {
+    /** Resolves to false when the host rejected the save */
+    async saveGrapher(): Promise<boolean> {
         const { patchConfig } = this
         let saved: GrapherInterface | void
         try {
             saved = await this.manager.onSave(patchConfig, this)
         } catch {
-            onError?.()
-            return
+            return false
         }
         runInAction(() => {
             const savedPatch = saved ?? patchConfig
@@ -405,6 +409,7 @@ export class ConfigEditor {
             }
             this.markAsSaved(savedPatch)
         })
+        return true
     }
 }
 

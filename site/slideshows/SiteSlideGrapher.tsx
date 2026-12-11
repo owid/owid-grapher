@@ -30,6 +30,7 @@ export function SiteSlideGrapher(props: {
             ...getSlideshowGrapherConfig({
                 interactiveCharts: interactiveCharts ?? false,
             }),
+            isPublished: true,
         }),
         [interactiveCharts]
     )

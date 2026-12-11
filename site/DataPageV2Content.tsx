@@ -131,6 +131,7 @@ export const DataPageV2Content = ({
                         isEmbeddedInAnOwidPage={false}
                         isEmbeddedInADataPage={false}
                         isPreviewing={isPreviewing}
+                        isPublished={mergedGrapherConfig.isPublished}
                     />
                 </div>
                 <div className="DataPageContent grid grid-cols-12-full-width">
@@ -150,6 +151,9 @@ export const DataPageV2Content = ({
                                     isEmbeddedInADataPage={true}
                                     isEmbeddedInAnOwidPage={false}
                                     isPreviewing={isPreviewing}
+                                    isPublished={
+                                        mergedGrapherConfig.isPublished
+                                    }
                                 />
                             )}
                         </div>

@@ -116,7 +116,9 @@ export class ChartEditorView extends React.Component<ChartEditorViewProps> {
         // never report it through onChange
         const { editor } = this.manager
         runInAction(() => {
-            editor.grapherState.updateFromObject(editor.originalGrapherConfig)
+            editor.grapherState.updateFromObject(
+                editor.withPublicationState(editor.originalGrapherConfig)
+            )
             this.isConfigApplied = true
             // Also before the await, so loading never counts as an edit
             editor.markAsSaved()
@@ -272,6 +274,7 @@ export class ChartEditorView extends React.Component<ChartEditorViewProps> {
             [DimensionProperty.color]: [],
             [DimensionProperty.size]: [],
             [DimensionProperty.table]: [], // not used
+            [DimensionProperty.map]: [],
         }
 
         this.grapherState.dimensionSlots.forEach((slot) => {
