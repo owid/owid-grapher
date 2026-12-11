@@ -25,6 +25,8 @@ interface ChartSearchToolbarProps {
     autoFocus?: boolean
     facets?: readonly ChartSearchFacet[]
     searchedIn?: string
+    /** How many rows the search found, e.g. from `describeResults` */
+    summary?: React.ReactNode
 }
 
 function optionsOfIsFacet(facet: IsFacet): { value: string; label: string }[] {
@@ -162,6 +164,7 @@ export function ChartSearchToolbar({
     autoFocus,
     facets = ALL_CHART_SEARCH_FACETS,
     searchedIn = "the title, variant, notes, slug, id, chart type, tags and people",
+    summary,
 }: ChartSearchToolbarProps): React.ReactElement {
     const [typedQuery, setTypedQuery] = useState<string | undefined>()
     const suggestions = useMemo(
@@ -331,6 +334,9 @@ export function ChartSearchToolbar({
                     </Button>
                 )}
             </div>
+            {summary && (
+                <span className="chart-search__summary">{summary}</span>
+            )}
         </div>
     )
 }
