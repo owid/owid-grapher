@@ -231,7 +231,12 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
 
     @computed private get renderSeries(): ScatterRenderSeries[] {
         // Draw the largest points first so that smaller ones can sit on top of them
-        const renderData = this.initialRenderSeries
+        // Shallow-copy so that the cached initialRenderSeries isn't mutated
+        // and observer children receive new series objects when hover or
+        // focus changes
+        const renderData = this.initialRenderSeries.map((series) => ({
+            ...series,
+        }))
 
         for (const series of renderData) {
             series.isHover = this.hoveredSeriesNames.includes(series.seriesName)
