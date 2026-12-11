@@ -1,7 +1,10 @@
 import * as React from "react"
-import { useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import * as _ from "lodash-es"
-import { AutoComplete, Button, Input, Select } from "antd"
+import cx from "clsx"
+import { AutoComplete, Button, Input, Popover, Select } from "antd"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faCaretDown, faFilter } from "@fortawesome/free-solid-svg-icons"
 import {
     ALL_CHART_SEARCH_FACETS,
     ChartSearchFacet,
@@ -35,9 +38,11 @@ function optionsOfIsFacet(facet: IsFacet): { value: string; label: string }[] {
         .map(([name, value]) => ({ value: name, label: value.label }))
 }
 
-const STATUS_OPTIONS = optionsOfIsFacet("status")
-const SOURCE_OPTIONS = optionsOfIsFacet("source")
-const TYPE_OPTIONS = optionsOfIsFacet("type")
+const IS_OPTIONS: Record<IsFacet, { value: string; label: string }[]> = {
+    status: optionsOfIsFacet("status"),
+    source: optionsOfIsFacet("source"),
+    type: optionsOfIsFacet("type"),
+}
 
 const WORD_HELP: SearchHelpRow[] = [
     { example: "solar wind", meaning: 'Contains "solar" and "wind"' },
@@ -127,21 +132,58 @@ function canonicalValues(
     )
 }
 
+/**
+ * Where a filter is: in the bar, at a set width, or in the "More" popover,
+ * where its list of options has to open within the popover, as a click
+ * outside the popover closes it
+ */
+type FilterPlacement = { width: number } | { inMore: true }
+
+/** What every filter's select shares: quieter than the search, tinted once set */
+function filterProps(
+    isSet: boolean,
+    placement: FilterPlacement,
+    className?: string
+): Pick<
+    React.ComponentProps<typeof Select>,
+    "className" | "variant" | "style" | "getPopupContainer"
+> {
+    return {
+        className: cx("chart-search__filter", className, {
+            "chart-search__filter--set": isSet,
+        }),
+        variant: "filled",
+        // The width the bar counts with to fit the filters beside the search
+        style: "width" in placement ? { width: placement.width } : undefined,
+        getPopupContainer:
+            "inMore" in placement
+                ? (trigger: HTMLElement) =>
+                      trigger.parentElement ?? document.body
+                : undefined,
+    }
+}
+
 function NameFilter({
     placeholder,
     names,
     values,
     onChange,
+    placement,
 }: {
     placeholder: string
     names: readonly NameCount[]
     values: string[]
     onChange: (values: string[]) => void
+    placement: FilterPlacement
 }): React.ReactElement {
     const options = useMemo(() => nameOptions(names), [names])
     return (
         <Select
-            className="chart-search__filter chart-search__filter--names"
+            {...filterProps(
+                values.length > 0,
+                placement,
+                "chart-search__filter--names"
+            )}
             mode="multiple"
             placeholder={placeholder}
             allowClear
@@ -154,6 +196,58 @@ function NameFilter({
             popupMatchSelectWidth={280}
         />
     )
+}
+
+/** The width of an element, kept up to date as the window resizes */
+function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+    const [width, setWidth] = useState(Infinity)
+    // Measured before the first paint, so the bar never shows filters that
+    // don't fit
+    useLayoutEffect(() => {
+        const element = ref.current
+        if (!element) return
+        setWidth(element.getBoundingClientRect().width)
+        const observer = new ResizeObserver(([entry]) =>
+            setWidth(entry.contentRect.width)
+        )
+        observer.observe(element)
+        return () => observer.disconnect()
+    }, [ref])
+    return width
+}
+
+/**
+ * The filters beside the search, in order of importance: the last ones are the
+ * first to go into "More" when the bar is too narrow for all of them
+ */
+const FILTERS: { facet: ChartSearchFacet; width: number }[] = [
+    { facet: "status", width: 120 },
+    { facet: "tag", width: 170 },
+    { facet: "author", width: 170 },
+    { facet: "source", width: 150 },
+    { facet: "type", width: 130 },
+]
+
+const SEARCH_MIN_WIDTH = 280
+// The help button, and the gap before it
+const HELP_WIDTH = 36
+const GAP = { beforeFilters: 16, betweenFilters: 8 }
+const MORE_WIDTH = 92
+
+/**
+ * How many of the filters, in order, fit beside the search, with the "More"
+ * button if some don't
+ */
+function countFittingFilters(widths: number[], available: number): number {
+    for (let count = widths.length; count > 0; count--) {
+        const filters =
+            _.sum(widths.slice(0, count)) + GAP.betweenFilters * (count - 1)
+        const more = count < widths.length ? GAP.betweenFilters + MORE_WIDTH : 0
+        const needed =
+            SEARCH_MIN_WIDTH + HELP_WIDTH + GAP.beforeFilters + filters + more
+        if (needed <= available) return count
+    }
+    return 0
 }
 
 export function ChartSearchToolbar({
@@ -241,101 +335,148 @@ export function ChartSearchToolbar({
         value: string | undefined
     ): void => setFacet(facet, value ? [value] : [])
 
+    const renderFilter = (
+        facet: ChartSearchFacet,
+        placement: FilterPlacement
+    ): React.ReactElement => {
+        if (facet === "tag" || facet === "author")
+            return (
+                <NameFilter
+                    key={facet}
+                    placeholder={facet === "tag" ? "Tags" : "Authors"}
+                    names={facet === "tag" ? tags : authors}
+                    values={getFacetValues(query, facet)}
+                    onChange={(values) => setFacet(facet, values)}
+                    placement={placement}
+                />
+            )
+        const value = getFacetValues(query, facet)[0]
+        return (
+            <Select
+                key={facet}
+                {...filterProps(!!value, placement)}
+                placeholder={_.capitalize(facet)}
+                allowClear
+                value={value}
+                options={IS_OPTIONS[facet]}
+                onChange={(value?: string) => setSingleFacet(facet, value)}
+                popupMatchSelectWidth={false}
+            />
+        )
+    }
+
+    const barRef = useRef<HTMLDivElement>(null)
+    const barWidth = useWidth(barRef)
+    const filters = FILTERS.filter(({ facet }) => facets.includes(facet))
+    const fitting = countFittingFilters(
+        filters.map(({ width }) => width),
+        barWidth
+    )
+    const inBar = filters.slice(0, fitting)
+    const inMore = filters.slice(fitting)
+    const setInMore = inMore.filter(
+        ({ facet }) => getFacetValues(query, facet).length > 0
+    ).length
+
     return (
         <div className="chart-search">
-            <div className="chart-search__box">
-                <AutoComplete
-                    className="chart-search__input"
-                    value={query}
-                    options={suggestionOptions}
-                    onChange={onInputChange}
-                    open={isOpen && suggestions.length > 0}
-                    onOpenChange={onOpenChange}
-                    defaultActiveFirstOption={false}
-                    popupMatchSelectWidth={500}
-                >
-                    <Input
-                        placeholder={`Search, or filter: tag:Energy is:draft${facets.includes("author") ? " author:…" : ""}`}
-                        allowClear
-                        autoFocus={autoFocus}
-                    />
-                </AutoComplete>
-                <SearchHelp>
-                    <SearchHelpTable heading="Words" rows={WORD_HELP} />
-                    <SearchHelpTable
-                        heading="Filters"
-                        rows={FILTER_HELP.filter((row) =>
-                            facets.includes(row.facet)
-                        )}
-                    />
-                    <SearchHelpTable
-                        heading="Combining"
-                        rows={COMBINING_HELP}
-                    />
-                    <p className="search-help__note">
-                        Words are looked for in {searchedIn}.
-                    </p>
-                </SearchHelp>
+            <div className="chart-search__bar" ref={barRef}>
+                <div className="chart-search__box">
+                    <AutoComplete
+                        className="chart-search__input"
+                        value={query}
+                        options={suggestionOptions}
+                        onChange={onInputChange}
+                        open={isOpen && suggestions.length > 0}
+                        onOpenChange={onOpenChange}
+                        defaultActiveFirstOption={false}
+                        popupMatchSelectWidth={500}
+                    >
+                        <Input
+                            placeholder={`Search, or filter: tag:Energy is:draft${facets.includes("author") ? " author:…" : ""}`}
+                            allowClear
+                            autoFocus={autoFocus}
+                        />
+                    </AutoComplete>
+                    <SearchHelp>
+                        <SearchHelpTable heading="Words" rows={WORD_HELP} />
+                        <SearchHelpTable
+                            heading="Filters"
+                            rows={FILTER_HELP.filter((row) =>
+                                facets.includes(row.facet)
+                            )}
+                        />
+                        <SearchHelpTable
+                            heading="Combining"
+                            rows={COMBINING_HELP}
+                        />
+                        <p className="search-help__note">
+                            Words are looked for in {searchedIn}.
+                        </p>
+                    </SearchHelp>
+                </div>
+                <div className="chart-search__filters">
+                    {inBar.map(({ facet, width }) =>
+                        renderFilter(facet, { width })
+                    )}
+                    {inMore.length > 0 && (
+                        <Popover
+                            trigger="click"
+                            placement="bottomRight"
+                            arrow={false}
+                            content={
+                                <div className="chart-search__more">
+                                    {inMore.map(({ facet }) =>
+                                        renderFilter(facet, { inMore: true })
+                                    )}
+                                </div>
+                            }
+                        >
+                            <Button
+                                className={cx("chart-search__more-button", {
+                                    "chart-search__filter--set": setInMore > 0,
+                                })}
+                                color="default"
+                                variant="filled"
+                                // Too narrow for any filter beside the search,
+                                // just an icon
+                                aria-label={
+                                    inBar.length === 0 ? "Filters" : undefined
+                                }
+                                icon={
+                                    inBar.length === 0 && (
+                                        <FontAwesomeIcon icon={faFilter} />
+                                    )
+                                }
+                            >
+                                {inBar.length > 0 ? (
+                                    <>
+                                        More
+                                        {setInMore > 0 && ` (${setInMore})`}
+                                        <FontAwesomeIcon icon={faCaretDown} />
+                                    </>
+                                ) : (
+                                    setInMore > 0 && setInMore
+                                )}
+                            </Button>
+                        </Popover>
+                    )}
+                </div>
             </div>
-            <div className="chart-search__filters">
-                <Select
-                    className="chart-search__filter"
-                    placeholder="Status"
-                    allowClear
-                    value={getFacetValues(query, "status")[0]}
-                    options={STATUS_OPTIONS}
-                    onChange={(value?: string) =>
-                        setSingleFacet("status", value)
-                    }
-                />
-                {facets.includes("source") && (
-                    <Select
-                        className="chart-search__filter chart-search__filter--wide"
-                        placeholder="Source"
-                        allowClear
-                        value={getFacetValues(query, "source")[0]}
-                        options={SOURCE_OPTIONS}
-                        onChange={(value?: string) =>
-                            setSingleFacet("source", value)
-                        }
-                        popupMatchSelectWidth={false}
-                    />
-                )}
-                {facets.includes("type") && (
-                    <Select
-                        className="chart-search__filter chart-search__filter--wide"
-                        placeholder="Type"
-                        allowClear
-                        value={getFacetValues(query, "type")[0]}
-                        options={TYPE_OPTIONS}
-                        onChange={(value?: string) =>
-                            setSingleFacet("type", value)
-                        }
-                        popupMatchSelectWidth={false}
-                    />
-                )}
-                <NameFilter
-                    placeholder="Tags"
-                    names={tags}
-                    values={getFacetValues(query, "tag")}
-                    onChange={(values) => setFacet("tag", values)}
-                />
-                {facets.includes("author") && (
-                    <NameFilter
-                        placeholder="Authors"
-                        names={authors}
-                        values={getFacetValues(query, "author")}
-                        onChange={(values) => setFacet("author", values)}
-                    />
-                )}
-                {hasChartFilters(query) && (
-                    <Button type="link" onClick={() => onQueryChange("")}>
-                        Clear all
-                    </Button>
-                )}
-            </div>
-            {summary && (
-                <span className="chart-search__summary">{summary}</span>
+            {(summary || hasChartFilters(query)) && (
+                <div className="chart-search__summary">
+                    {summary}
+                    {hasChartFilters(query) && (
+                        <Button
+                            className="chart-search__clear"
+                            type="link"
+                            size="small"
+                            onClick={() => onQueryChange("")}
+                        >
+                            Clear all
+                        </Button>
+                    )}
+                </div>
             )}
         </div>
     )
