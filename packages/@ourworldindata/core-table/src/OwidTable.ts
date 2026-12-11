@@ -13,6 +13,8 @@ import {
     imemo,
     ToleranceStrategy,
     sortedFindClosestIndex,
+    isNegativeInfinity,
+    isPositiveInfinity,
 } from "@ourworldindata/utils"
 import {
     Time,
@@ -103,18 +105,30 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     }
 
     @imemo get minTime(): Time | undefined {
-        return _.min(this.allTimes)
+        return this.timeRange?.[0]
     }
 
     @imemo get maxTime(): Time | undefined {
-        return _.max(this.allTimes)
+        return this.timeRange?.[1]
     }
 
     /** The first and last time in the table, undefined if it has no times */
     @imemo get timeRange(): TimeRange | undefined {
-        const { minTime, maxTime } = this
-        if (minTime === undefined || maxTime === undefined) return undefined
-        return [minTime, maxTime]
+        // Single pass over the raw column store, which avoids allocating the
+        // filtered `values` array and scanning the times twice
+        const times = this.timeColumn.valuesIncludingErrorValues
+        let minTime = Infinity
+        let maxTime = -Infinity
+        let hasTime = false
+        // eslint-disable-next-line @typescript-eslint/prefer-for-of
+        for (let i = 0; i < times.length; i++) {
+            const time = times[i]
+            if (!isNotErrorValue(time)) continue
+            hasTime = true
+            if ((time as number) < minTime) minTime = time as number
+            if ((time as number) > maxTime) maxTime = time as number
+        }
+        return hasTime ? [minTime, maxTime] : undefined
     }
 
     @imemo private get allTimes(): Time[] {
@@ -201,17 +215,21 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     }
 
     filterByTimeRange(start: TimeBound, end: TimeBound): this {
-        // perf: an unbounded range keeps every row, so skip computing the time range
-        if (start === -Infinity && end === Infinity) return this
         if (this.isBlank) return this
+
+        // perf: an unbounded range keeps every row, so skip computing the time range
+        if (isNegativeInfinity(start) && isPositiveInfinity(end))
+            return this.noopTransform(
+                "Keep only rows with Time between -Infinity - Infinity"
+            )
 
         // Nothing to filter by if the table has no times
         if (!this.timeRange) return this
         const [minTime, maxTime] = this.timeRange
 
         // We may want to do this time adjustment in Grapher instead of here
-        const adjustedStart = start === Infinity ? maxTime : start
-        const adjustedEnd = end === -Infinity ? minTime : end
+        const adjustedStart = isPositiveInfinity(start) ? maxTime : start
+        const adjustedEnd = isNegativeInfinity(end) ? minTime : end
         // TODO: we should set a time column onload so we don't have to worry about it again
         const timeColumnSlug = this.timeColumn?.slug || OwidTableSlugs.Time
 
