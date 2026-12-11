@@ -7,6 +7,7 @@ import * as _ from "lodash-es"
 import { parseArgs } from "node:util"
 import { runSentryScript } from "../../serverUtils/sentryTracing.js"
 import * as db from "../../db/db.js"
+import type { ChartRecord } from "@ourworldindata/types"
 import {
     TURBOPUFFER_API_KEY,
     TURBOPUFFER_INDEXING,
@@ -15,11 +16,8 @@ import {
 import { getChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
 import { getChartViewsMap } from "../algolia/utils/pageviews.js"
-import {
-    createFeaturedMetricRecords,
-    getBoostedFeaturedMetricUrls,
-    makeIsBoostedRecord,
-} from "../algolia/utils/shared.js"
+import { createFeaturedMetricRecords } from "../algolia/utils/shared.js"
+import { recordPickKey, topicPicksByRecordKey } from "./picks.js"
 import {
     isTurbopufferRegion,
     prefixedIndex,
@@ -46,6 +44,7 @@ import {
     getTurbopufferClient,
     IndexRow,
     PAGES_SCHEMA,
+    popularityViews,
     PAGES_VOLATILE_ATTRIBUTES,
     toChartRow,
     toPageRow,
@@ -89,16 +88,27 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
             // reports them to Slack
             const { records: fmRecords, rankings } =
                 await createFeaturedMetricRecords(trx, records)
-            const maxViews = _.max(records.map((r) => r.views_7d)) ?? 0
-            const isBoosted = makeIsBoostedRecord(
-                await getBoostedFeaturedMetricUrls(trx)
+            const picks = topicPicksByRecordKey(
+                Object.values(
+                    await db.getFeaturedMetricsByParentTagName(trx)
+                ).flat(),
+                records
             )
+            const viewsOf = (record: ChartRecord): number =>
+                popularityViews(record, {
+                    isPick: picks.has(recordPickKey(record)),
+                })
+            const maxViews = _.max(records.map(viewsOf)) ?? 0
             return [...records, ...fmRecords].map((record) =>
                 toChartRow(record, {
                     indexedAt,
                     maxViews,
+                    views: viewsOf(record),
                     fmRank: rankings.get(record.objectID),
-                    boosted: isBoosted(record),
+                    // An FM copy is listed by its rank, not looked up
+                    picks: record.isFM
+                        ? undefined
+                        : picks.get(recordPickKey(record)),
                 })
             )
         },

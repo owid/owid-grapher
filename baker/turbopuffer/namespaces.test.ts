@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { ChartRecord, ChartRecordType } from "@ourworldindata/types"
-import { uniqueById, withOwnViews } from "./namespaces.js"
+import {
+    popularityViews,
+    uniqueById,
+    VIEWS_FOR_A_PICK,
+    VIEWS_PER_RELATED_ARTICLE,
+    withOwnViews,
+} from "./namespaces.js"
 
 describe(uniqueById, () => {
     it("keeps the last row of a duplicated id, in the first one's place", () => {
@@ -42,5 +48,17 @@ describe(withOwnViews, () => {
             record(ChartRecordType.ExplorerView, 50, "view-a"),
         ]
         expect(withOwnViews(records, new Map([["view-a", 1]]))).toEqual(records)
+    })
+})
+
+describe(popularityViews, () => {
+    it("credits related articles and being a pick on top of the chart's own views", () => {
+        const chart = { views_7d: 100, numRelatedArticles: 2 }
+        expect(popularityViews(chart, { isPick: true })).toBe(
+            100 + 2 * VIEWS_PER_RELATED_ARTICLE + VIEWS_FOR_A_PICK
+        )
+        expect(popularityViews(chart, { isPick: false })).toBe(
+            100 + 2 * VIEWS_PER_RELATED_ARTICLE
+        )
     })
 })
