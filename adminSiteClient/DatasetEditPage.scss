@@ -1,0 +1,87 @@
+// The open tab is bold. Each tab reserves the width of its bold label, below
+// it and invisible, so that the tabs don't move when another one opens.
+.DatasetEditPage .nav-tabs .nav-link.active {
+    font-weight: 600;
+}
+
+.DatasetEditPage .nav-tabs .nav-link::after {
+    content: attr(data-label);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+}
+
+.DatasetEditPage__title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+// As the admin's titles, which it only styles in a <section>
+.DatasetEditPage__title {
+    flex: 1;
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+// The catalog path, when it was uploaded, how often it's updated, and flags
+.DatasetEditPage__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 8px;
+    font-size: 0.9em;
+    color: #666;
+
+    .ant-tag {
+        margin: 0;
+    }
+}
+
+.DatasetEditPage__meta-item + .DatasetEditPage__meta-item::before {
+    content: "·";
+    margin-right: 10px;
+    color: #bbb;
+}
+
+.DatasetEditPage__path.ant-typography {
+    padding: 1px 6px;
+    border: 1px solid #eaeef2;
+    border-radius: 4px;
+    background: #f6f8fa;
+    font-family: monospace;
+    font-size: 0.9em;
+    color: #444;
+}
+
+.DatasetEditPage__uploaded {
+    font-weight: 500;
+    color: #333;
+}
+
+.DatasetEditPage__facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-items: baseline;
+    gap: 6px 16px;
+    margin: 14px 0 0;
+
+    dt {
+        font-weight: normal;
+        color: #666;
+    }
+
+    dd {
+        margin: 0;
+    }
+}
+
+// Without tags, "Edit tags" lines up with the sources above it
+.DatasetEditPage__facts .EditableTags__action:first-child {
+    padding-left: 0;
+}
