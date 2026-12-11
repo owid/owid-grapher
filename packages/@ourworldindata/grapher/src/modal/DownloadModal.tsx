@@ -77,6 +77,7 @@ export interface DownloadModalManager {
     staticBounds?: Bounds
     staticBoundsWithDetails?: Bounds
     chartPageUrl?: string
+    enableServerSideDownloads?: boolean
     queryStr?: string
     externalQueryParams?: QueryParams
     tableForDownload: OwidTable
@@ -264,9 +265,10 @@ export function DownloadModalVisTab({
 
     const exported =
         exportState.status === "ready" ? exportState.result : undefined
-    const fallbackPngUrl = manager.chartPageUrl
-        ? `${manager.chartPageUrl}.png${manager.queryStr || ""}`
-        : undefined
+    const fallbackPngUrl =
+        manager.chartPageUrl && manager.enableServerSideDownloads
+            ? `${manager.chartPageUrl}.png${manager.queryStr || ""}`
+            : undefined
     const pngPreviewUrl = useObjectUrl(exported?.blob) || fallbackPngUrl
     const svgPreviewUrl = useObjectUrl(exported?.svgBlob)
 
