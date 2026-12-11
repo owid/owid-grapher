@@ -1088,7 +1088,13 @@ export class GrapherState
         if (this.isOnSlopeChartTab || this.isOnDumbbellTab)
             return table.filterByTargetTimes([startTime, endTime])
 
-        return table.filterByTimeRange(startTime, endTime)
+        const filtered = table.filterByTimeRange(startTime, endTime)
+        return filtered.timeColumn.isMissing
+            ? filtered
+            : filtered.sortBy([
+                  filtered.entityNameSlug,
+                  filtered.timeColumn.slug,
+              ])
     }
 
     /** The final transformed table ready for chart rendering */
@@ -1809,7 +1815,7 @@ export class GrapherState
         return isInIFrame()
     }
 
-    @computed get times(): Time[] {
+    @computed get times(): Int32Array {
         const { mapColumnSlug, projectionColumnInfoBySlug, yColumnSlugs } = this
 
         // If the map shows historical and projected data, then the time range
@@ -1829,7 +1835,9 @@ export class GrapherState
         const table = this.isOnTableTab
             ? this.tableForDisplayBeforeEntityFilter
             : this.tableAfterAuthorTimelineAndActiveChartTransform
-        return table.getTimesUniqSortedAscForColumns(columnSlugs)
+        return new Int32Array(
+            table.getTimesUniqSortedAscForColumns(columnSlugs)
+        )
     }
 
     /** Plots time on the x-axis */

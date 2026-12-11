@@ -7,6 +7,7 @@ import {
     GrapherInterface,
     NARRATIVE_CHART_PROPS_TO_OMIT,
     NARRATIVE_CHART_PROPS_TO_PERSIST,
+    NARRATIVE_CHART_MAP_PROPS_TO_PERSIST,
     DbPlainNarrativeChart,
     JsonString,
     JsonError,
@@ -71,7 +72,7 @@ const createPatchConfigAndQueryParamsForNarrativeChart = async (
         defaultGrapherConfig,
         config
     )
-    const patchConfigToSave = {
+    const patchConfigToSave: GrapherInterface = {
         ...patchToParentChart,
 
         // We want to make sure we're explicitly persisting some props like entity selection
@@ -83,6 +84,14 @@ const createPatchConfigAndQueryParamsForNarrativeChart = async (
             NARRATIVE_CHART_PROPS_TO_PERSIST
         ),
     }
+    if (config.hasMapTab ?? parentChartConfig.hasMapTab)
+        patchConfigToSave.map = {
+            ...patchConfigToSave.map,
+            ..._.pick(
+                fullConfigIncludingDefaults.map,
+                NARRATIVE_CHART_MAP_PROPS_TO_PERSIST
+            ),
+        }
 
     const queryParams = grapherConfigToQueryParams(patchConfigToSave)
 

@@ -7,6 +7,7 @@ import * as _ from "lodash-es"
 import { parseArgs } from "node:util"
 import { runSentryScript } from "../../serverUtils/sentryTracing.js"
 import * as db from "../../db/db.js"
+import type { ChartRecord } from "@ourworldindata/types"
 import {
     TURBOPUFFER_API_KEY,
     TURBOPUFFER_INDEXING,
@@ -16,11 +17,7 @@ import {
 import { getChartIndexRecords } from "../algolia/utils/chartIndexRecords.js"
 import { getPagesRecords } from "../algolia/utils/pages.js"
 import { getChartViewsMap } from "../algolia/utils/pageviews.js"
-import {
-    createFeaturedMetricRecords,
-    getBoostedFeaturedMetricUrls,
-    makeIsBoostedRecord,
-} from "../algolia/utils/shared.js"
+import { recordPickKey, topicPicksByRecordKey } from "./picks.js"
 import {
     DEFAULT_TURBOPUFFER_REGION,
     parseTurbopufferRegions,
@@ -48,6 +45,7 @@ import {
     getTurbopufferClient,
     IndexRow,
     PAGES_SCHEMA,
+    popularityViews,
     PAGES_VOLATILE_ATTRIBUTES,
     toChartRow,
     toPageRow,
@@ -76,8 +74,8 @@ interface IndexSource {
 }
 
 const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
-    // Charts, explorer views and multi-dim views, plus the featured-metric
-    // copies the Algolia index also gets
+    // Charts, explorer views and multi-dim views, each with the topic pick
+    // lists it's on; the Algolia index's featured-metric copies aren't written
     charts: {
         index: TURBOPUFFER_INDEXES.charts,
         schema: CHARTS_SCHEMA,
@@ -89,18 +87,23 @@ const INDEXES: Record<TurbopufferIndexName, IndexSource> = {
             )
             // Logs each featured metric it can't find; the Algolia indexer
             // reports them to Slack
-            const { records: fmRecords, rankings } =
-                await createFeaturedMetricRecords(trx, records)
-            const maxViews = _.max(records.map((r) => r.views_7d)) ?? 0
-            const isBoosted = makeIsBoostedRecord(
-                await getBoostedFeaturedMetricUrls(trx)
+            const picks = topicPicksByRecordKey(
+                Object.values(
+                    await db.getFeaturedMetricsByParentTagName(trx)
+                ).flat(),
+                records
             )
-            return [...records, ...fmRecords].map((record) =>
+            const viewsOf = (record: ChartRecord): number =>
+                popularityViews(record, {
+                    isPick: picks.has(recordPickKey(record)),
+                })
+            const maxViews = _.max(records.map(viewsOf)) ?? 0
+            return records.map((record) =>
                 toChartRow(record, {
                     indexedAt,
                     maxViews,
-                    fmRank: rankings.get(record.objectID),
-                    boosted: isBoosted(record),
+                    views: viewsOf(record),
+                    picks: picks.get(recordPickKey(record)),
                 })
             )
         },
@@ -127,12 +130,12 @@ them to its turbopuffer namespace in every configured region. turbopuffer
 doesn't replicate between regions, so each one gets the same writes.
 
 Only what changed is written: new and changed rows are upserted (and
-re-embedded), rows whose popularity or FM rank alone changed are patched, and
+re-embedded), rows whose popularity or topic picks alone changed are patched, and
 rows that are gone are deleted. See readme.md, "Incremental runs".
 
 Options:
-  --index <name>     charts (charts, explorer views, multi-dim views and
-                     featured-metric copies) or pages (articles, data insights,
+  --index <name>     charts (charts, explorer views and multi-dim views, with
+                     their topic picks) or pages (articles, data insights,
                      topic, about and profile pages, one row per content chunk)
   --dry-run          Build the rows, print stats and write them to tmp/ without
                      uploading; with TURBOPUFFER_API_KEY set, also print each

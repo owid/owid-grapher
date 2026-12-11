@@ -5,12 +5,18 @@ import {
     ChartsTableName,
     ContentGraphLinkType,
     GrapherInterface,
+    MapRegionName,
     MultiDimXChartConfigsTableName,
     NarrativeChartsTableName,
     PostsGdocsLinksTableName,
     PostsGdocsTableName,
 } from "@ourworldindata/types"
-import { latestGrapherConfigSchema } from "@ourworldindata/grapher"
+import {
+    defaultGrapherConfig,
+    latestGrapherConfigSchema,
+} from "@ourworldindata/grapher"
+import { mergeGrapherConfigs } from "@ourworldindata/utils"
+import { makeNarrativeChartPatchConfig } from "../../adminSiteClient/narrativeChartConfig.js"
 import {
     catalogPath,
     multiDimConfig,
@@ -173,6 +179,76 @@ describe("Narrative charts API", { timeout: 20000 }, () => {
             minTime: "earliest",
             maxTime: "latest",
             focusedSeriesNames: [],
+        })
+    })
+
+    describe("on the map tab", () => {
+        async function createMapNarrativeChart(
+            parentMap: GrapherInterface["map"],
+            narrativeMap?: GrapherInterface["map"]
+        ): Promise<{
+            configPatch: GrapherInterface
+            queryParamsForParentChart: Record<string, string>
+        }> {
+            const mapParentConfig: GrapherInterface = {
+                ...parentChartConfig,
+                hasMapTab: true,
+                tab: "map",
+                map: parentMap,
+            }
+            const { chartId } = await env.request({
+                method: "POST",
+                path: "/charts",
+                body: JSON.stringify(mapParentConfig),
+            })
+            const parentConfig: GrapherInterface = await env.fetchJson(
+                `/charts/${chartId}.config.json`
+            )
+            const editorPatch = makeNarrativeChartPatchConfig(
+                mergeGrapherConfigs(defaultGrapherConfig, {
+                    ...parentConfig,
+                    title: "Narrative title",
+                    map: { ...parentConfig.map, ...narrativeMap },
+                }),
+                mergeGrapherConfigs(defaultGrapherConfig, parentConfig)
+            )
+            const narrativeChartId = await createNarrativeChart(
+                chartId,
+                editorPatch
+            )
+            const row = await env
+                .testKnex(NarrativeChartsTableName)
+                .where({ id: narrativeChartId })
+                .first()
+            return {
+                configPatch: (await getNarrativeChart(narrativeChartId))
+                    .configPatch,
+                queryParamsForParentChart: JSON.parse(
+                    row.queryParamsForParentChart
+                ),
+            }
+        }
+
+        it("pins the map time it inherits alongside its own map changes, and links the parent to it", async () => {
+            const { configPatch, queryParamsForParentChart } =
+                await createMapNarrativeChart(
+                    { time: 2015 },
+                    { region: MapRegionName.Africa }
+                )
+
+            expect(configPatch.map).toMatchObject({
+                region: "Africa",
+                time: 2015,
+            })
+            expect(queryParamsForParentChart.time).toBe("2015")
+        })
+
+        it("pins the latest map time when none is authored", async () => {
+            const { configPatch, queryParamsForParentChart } =
+                await createMapNarrativeChart(undefined)
+
+            expect(configPatch.map?.time).toBe("latest")
+            expect(queryParamsForParentChart.time).toBe("latest")
         })
     })
 

@@ -1,5 +1,8 @@
 import { JsonString } from "../domainTypes/Various.js"
-import { GrapherInterface } from "../grapherTypes/GrapherTypes.js"
+import {
+    GrapherInterface,
+    MapConfigInterface,
+} from "../grapherTypes/GrapherTypes.js"
 
 export const NarrativeChartsTableName = "narrative_charts"
 export interface DbInsertNarrativeChart {
@@ -37,6 +40,10 @@ export const NARRATIVE_CHART_PROPS_TO_PERSIST: (keyof GrapherInterface)[] = [
     // Focus state
     "focusedSeriesNames",
 ]
+
+// Map props persisted the same way, for narrative charts with a map tab
+export const NARRATIVE_CHART_MAP_PROPS_TO_PERSIST: (keyof MapConfigInterface)[] =
+    ["time", "startTime"]
 
 export const NARRATIVE_CHART_PROPS_TO_OMIT: (keyof GrapherInterface)[] = [
     "id",

@@ -1,6 +1,8 @@
 import {
     FacetAxisDomain,
+    GRAPHER_TAB_CONFIG_OPTIONS,
     GrapherInterface,
+    MapConfigInterface,
     GrapherQueryParams,
     TimeBoundValueStr,
 } from "@ourworldindata/types"
@@ -22,15 +24,13 @@ import {
 export const grapherConfigToQueryParams = (
     config: GrapherInterface
 ): GrapherQueryParams => {
-    const { minTime, maxTime } = config // can be a number, or "earliest" or "latest"
-
     // Note that this code will never format dates in yyyy-mm-dd format.
     // For us to know that we're working with daily data, we need to have a DayColumn instance, which we only have when we have a grapher instance.
     // Instead, we just serialize a date as a number - which also works fine for query params.
     const timeParam =
-        minTime === maxTime
-            ? minTime // This case also covers the case where both are undefined, in which case the result is also undefined
-            : `${minTime ?? TimeBoundValueStr.unboundedLeft}..${maxTime ?? TimeBoundValueStr.unboundedRight}`
+        config.tab === GRAPHER_TAB_CONFIG_OPTIONS.map
+            ? configMapTimeToQueryParam(config.map)
+            : configTimeToQueryParam(config)
 
     const paramsRaw: Record<
         keyof GrapherQueryParams,
@@ -148,6 +148,24 @@ export const grapherObjectToQueryParams = (
         overlay: grapher.overlayParam,
     }
     return params
+}
+
+function configTimeToQueryParam(
+    config: Pick<GrapherInterface, "minTime" | "maxTime">
+): string | number | undefined {
+    const { minTime, maxTime } = config
+    if (minTime === maxTime) return minTime
+    return `${minTime ?? TimeBoundValueStr.unboundedLeft}..${maxTime ?? TimeBoundValueStr.unboundedRight}`
+}
+
+function configMapTimeToQueryParam(
+    map: MapConfigInterface | undefined
+): string | number | undefined {
+    if (map?.time === undefined && map?.startTime === undefined)
+        return undefined
+    const endTime = map.time ?? TimeBoundValueStr.unboundedRight
+    if (map.startTime === undefined || map.startTime === endTime) return endTime
+    return `${map.startTime}..${endTime}`
 }
 
 /**
