@@ -1,0 +1,34 @@
+import React from "react"
+import cx from "clsx"
+import type { WorldMapLayout } from "./WorldMapHelpers.js"
+
+export interface WorldMapProps {
+    layout: WorldMapLayout
+    className?: string
+}
+
+export function WorldMap({
+    layout,
+    className,
+}: WorldMapProps): React.ReactElement {
+    const { scale, translateX, translateY } = layout.transform
+    return (
+        <svg
+            className={cx("world-map", className)}
+            width={layout.width}
+            height={layout.height}
+        >
+            <g
+                transform={`matrix(${scale},0,0,${scale},${translateX},${translateY})`}
+            >
+                {layout.features.map((feature) => (
+                    <path
+                        key={feature.id}
+                        className="world-map__country"
+                        d={feature.path}
+                    />
+                ))}
+            </g>
+        </svg>
+    )
+}
