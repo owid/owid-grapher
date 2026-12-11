@@ -1,11 +1,4 @@
-import {
-    useCallback,
-    useContext,
-    useDeferredValue,
-    useMemo,
-    useRef,
-    useState,
-} from "react"
+import { useContext, useDeferredValue, useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
     Button,
@@ -31,7 +24,7 @@ import {
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { Link } from "./Link.js"
-import { LoadMoreTrigger } from "./LoadMoreTrigger.js"
+import { InBatches } from "./InBatches.js"
 import {
     CountCell,
     HeaderWithHelp,
@@ -91,10 +84,6 @@ const chartCount = (dataset: ListedDataset): number =>
     dataset.numDraftMultiDimViews
 
 const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
-
-// Rendering all ~1,200 datasets at once makes every keystroke in the search
-// lag, so rows are added in batches as the list is scrolled
-const BATCH_SIZE = 50
 
 const COMPARE = {
     lastEditedAt: (a: ListedDataset, b: ListedDataset) =>
@@ -682,17 +671,10 @@ export function DatasetsIndexPage() {
         key: "lastEditedAt",
         order: "descend",
     })
-    const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
-    const showMore = useCallback(
-        () => setVisibleCount((count) => count + BATCH_SIZE),
-        []
-    )
 
     // A filter picked in a column's header is a step that Back undoes
-    const changeSearch = (value: string, push = false) => {
+    const changeSearch = (value: string, push = false) =>
         setSearchValue(value, { push })
-        setVisibleCount(BATCH_SIZE)
-    }
     const setDateFilter = (field: DateField, filter: DateFilter | undefined) =>
         changeSearch(withDateFilter(searchValue, field, filter), true)
 
@@ -711,10 +693,7 @@ export function DatasetsIndexPage() {
                         className="chart-search__input"
                         placeholder="Search by name, catalog path, id or person"
                         value={searchValue}
-                        onChange={(e) => {
-                            setSearchValue(e.target.value)
-                            setVisibleCount(BATCH_SIZE)
-                        }}
+                        onChange={(e) => setSearchValue(e.target.value)}
                         allowClear
                         autoFocus
                     />
@@ -728,63 +707,81 @@ export function DatasetsIndexPage() {
                         </span>
                     )}
                 </div>
-                <Table
-                    size="small"
-                    tableLayout="fixed"
-                    // Narrower than this, the other columns' titles and dates
-                    // don't fit, so the table scrolls sideways instead, as the
-                    // charts list does
-                    scroll={{ x: 1000 }}
-                    columns={createColumns(
-                        highlight,
-                        sort,
-                        parseDatasetQuery(searchValue),
-                        setDateFilter
+                <InBatches
+                    rows={sorted}
+                    resetKey={`${searchValue}\n${sort.key}\n${sort.order}`}
+                >
+                    {(visibleDatasets) => (
+                        <Table
+                            size="small"
+                            tableLayout="fixed"
+                            // Narrower than this, the other columns' titles and
+                            // dates don't fit, so the table scrolls sideways
+                            // instead, as the charts list does
+                            scroll={{ x: 1000 }}
+                            columns={createColumns(
+                                highlight,
+                                sort,
+                                parseDatasetQuery(searchValue),
+                                setDateFilter
+                            )}
+                            dataSource={visibleDatasets}
+                            rowKey={(dataset) => dataset.id}
+                            // Only on the sort arrows, so it never shows
+                            // alongside a header's help, which is on its title
+                            showSorterTooltip={{ target: "sorter-icon" }}
+                            loading={!data}
+                            pagination={false}
+                            onChange={(
+                                _pagination,
+                                filters,
+                                sorter,
+                                { action }
+                            ) => {
+                                if (action === "filter") {
+                                    // Only the column whose filter changed is
+                                    // rewritten, so the rest of the search
+                                    // keeps its order
+                                    const current =
+                                        parseDatasetQuery(searchValue)
+                                    let next = searchValue
+                                    for (const [
+                                        column,
+                                        facet,
+                                    ] of Object.entries(FACET_OF_COLUMN)) {
+                                        const values = (
+                                            filters[column] ?? []
+                                        ).map(String)
+                                        const { included } =
+                                            current.facets[facet]
+                                        if (
+                                            values.length !== included.length ||
+                                            values.some(
+                                                (v) => !included.includes(v)
+                                            )
+                                        )
+                                            next = withFacet(
+                                                next,
+                                                facet,
+                                                values
+                                            )
+                                    }
+                                    changeSearch(next, true)
+                                    return
+                                }
+                                const { columnKey, order } = Array.isArray(
+                                    sorter
+                                )
+                                    ? sorter[0]
+                                    : sorter
+                                setSort({
+                                    key: columnKey as Sort["key"],
+                                    order: order ?? null,
+                                })
+                            }}
+                        />
                     )}
-                    dataSource={sorted.slice(0, visibleCount)}
-                    rowKey={(dataset) => dataset.id}
-                    // Only on the sort arrows, so it never shows alongside a
-                    // header's help, which is on its title
-                    showSorterTooltip={{ target: "sorter-icon" }}
-                    loading={!data}
-                    pagination={false}
-                    onChange={(_pagination, filters, sorter, { action }) => {
-                        if (action === "filter") {
-                            // Only the column whose filter changed is
-                            // rewritten, so the rest of the search keeps its order
-                            const current = parseDatasetQuery(searchValue)
-                            let next = searchValue
-                            for (const [column, facet] of Object.entries(
-                                FACET_OF_COLUMN
-                            )) {
-                                const values = (filters[column] ?? []).map(
-                                    String
-                                )
-                                const { included } = current.facets[facet]
-                                if (
-                                    values.length !== included.length ||
-                                    values.some((v) => !included.includes(v))
-                                )
-                                    next = withFacet(next, facet, values)
-                            }
-                            changeSearch(next, true)
-                            return
-                        }
-                        const { columnKey, order } = Array.isArray(sorter)
-                            ? sorter[0]
-                            : sorter
-                        setSort({
-                            key: columnKey as Sort["key"],
-                            order: order ?? null,
-                        })
-                        setVisibleCount(BATCH_SIZE)
-                    }}
-                />
-                {visibleCount < sorted.length && (
-                    // Remounted after each batch, so a fresh observer checks
-                    // again whether the end of the list is still in reach
-                    <LoadMoreTrigger key={visibleCount} onVisible={showMore} />
-                )}
+                </InBatches>
             </main>
         </AdminLayout>
     )

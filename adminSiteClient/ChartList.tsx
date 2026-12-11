@@ -75,7 +75,7 @@ import {
     References,
 } from "./adminChartApi.js"
 import { getChartListItemEtlSource } from "./etlChartSync.js"
-import { LoadMoreTrigger } from "./LoadMoreTrigger.js"
+import { InBatches } from "./InBatches.js"
 
 // These properties are coming from OldChart.ts
 export interface ChartListItem {
@@ -116,7 +116,6 @@ export interface ChartListItem {
 
 // Drawing all ~5,000 charts at once freezes the page for seconds, so rows
 // are added in batches as the list is scrolled
-const BATCH_SIZE = 50
 
 export type Highlighter = (
     text: string | null | undefined
@@ -731,7 +730,6 @@ export class ChartList extends React.Component<ChartListProps> {
     searchInput: string = ""
     // The API lists charts most recently edited first
     sort: ChartSort = { key: "lastEditedAt", order: "descend" }
-    visibleCount = BATCH_SIZE
     availableTags: MinimalTagWithMetadata[] | undefined = undefined
 
     private foundCache?: {
@@ -746,14 +744,13 @@ export class ChartList extends React.Component<ChartListProps> {
         makeObservable(this, {
             searchInput: observable,
             sort: observable.ref,
-            visibleCount: observable,
             availableTags: observable,
         })
     }
 
     /**
      * The charts the search finds, in the table's order. Kept for the last
-     * query, as both the table and the count beside the search ask for them.
+     * query, as both the table and the count under the search ask for them.
      */
     @bind findCharts(query: string): ChartListItem[] {
         const { charts } = this.props
@@ -897,7 +894,6 @@ export class ChartList extends React.Component<ChartListProps> {
 
     @action.bound onSearchInput(input: string) {
         this.searchInput = input
-        this.visibleCount = BATCH_SIZE
         this.setSearchInputInUrl(input)
     }
 
@@ -907,11 +903,6 @@ export class ChartList extends React.Component<ChartListProps> {
 
     @action.bound onSortChange(sort: ChartSort) {
         this.sort = sort
-        this.visibleCount = BATCH_SIZE
-    }
-
-    @action.bound onShowMore() {
-        this.visibleCount += BATCH_SIZE
     }
 
     override render() {
@@ -942,10 +933,8 @@ export class ChartList extends React.Component<ChartListProps> {
                     availableTags={availableTags}
                     loading={loading}
                     sort={this.sort}
-                    visibleCount={this.visibleCount}
                     findCharts={this.findCharts}
                     onSortChange={this.onSortChange}
-                    onShowMore={this.onShowMore}
                     onDelete={this.onDeleteChart}
                     onAuthorClick={this.onAuthorClick}
                     onTogglePublished={this.onTogglePublished}
@@ -966,7 +955,7 @@ function DeferredChartCount(props: ChartCountProps): React.ReactElement {
     return <ChartCount {...props} query={query} />
 }
 
-/** How many charts the search found, for beside the search */
+/** How many charts the search found, for under the search */
 @observer
 class ChartCount extends React.Component<ChartCountProps> {
     override render(): React.ReactNode {
@@ -981,10 +970,8 @@ interface ChartTableProps {
     availableTags: MinimalTagWithMetadata[] | undefined
     loading: boolean
     sort: ChartSort
-    visibleCount: number
     findCharts: (query: string) => ChartListItem[]
     onSortChange: (sort: ChartSort) => void
-    onShowMore: () => void
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
@@ -1048,41 +1035,38 @@ class ChartTable extends React.Component<ChartTableProps> {
     }
 
     override render() {
-        const { query, loading, visibleCount } = this.props
+        const { query, loading, sort } = this.props
         const found = this.props.findCharts(query)
         const columns = this.columns()
 
         return (
-            <>
-                <Table<ChartListItem>
-                    className="chart-list__table"
-                    size="small"
-                    tableLayout="auto"
-                    scroll={{ x: true }}
-                    rowKey="id"
-                    columns={columns}
-                    dataSource={loading ? [] : found.slice(0, visibleCount)}
-                    loading={loading}
-                    pagination={false}
-                    onChange={(_pagination, _filters, sorter) => {
-                        const { columnKey, order } = Array.isArray(sorter)
-                            ? sorter[0]
-                            : sorter
-                        this.props.onSortChange({
-                            key: columnKey as ChartSort["key"],
-                            order: order ?? null,
-                        })
-                    }}
-                />
-                {!loading && visibleCount < found.length && (
-                    // Remounted after each batch, so a fresh observer checks
-                    // again whether the end of the list is still in reach
-                    <LoadMoreTrigger
-                        key={visibleCount}
-                        onVisible={this.props.onShowMore}
+            <InBatches
+                rows={loading ? [] : found}
+                resetKey={`${query}\n${sort.key}\n${sort.order}`}
+            >
+                {(visibleCharts) => (
+                    <Table<ChartListItem>
+                        className="chart-list__table"
+                        size="small"
+                        tableLayout="auto"
+                        scroll={{ x: true }}
+                        rowKey="id"
+                        columns={columns}
+                        dataSource={visibleCharts}
+                        loading={loading}
+                        pagination={false}
+                        onChange={(_pagination, _filters, sorter) => {
+                            const { columnKey, order } = Array.isArray(sorter)
+                                ? sorter[0]
+                                : sorter
+                            this.props.onSortChange({
+                                key: columnKey as ChartSort["key"],
+                                order: order ?? null,
+                            })
+                        }}
                     />
                 )}
-            </>
+            </InBatches>
         )
     }
 }

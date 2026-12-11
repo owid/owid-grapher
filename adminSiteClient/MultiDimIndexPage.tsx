@@ -4,13 +4,7 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query"
-import {
-    useCallback,
-    useContext,
-    useDeferredValue,
-    useMemo,
-    useState,
-} from "react"
+import { useContext, useDeferredValue, useMemo, useState } from "react"
 import {
     Button,
     Dropdown,
@@ -61,7 +55,7 @@ import {
 } from "./ChartList.js"
 import { plural } from "./variableSearchQuery.js"
 import { useSearchQueryParam } from "./useSearchQueryParam.js"
-import { LoadMoreTrigger } from "./LoadMoreTrigger.js"
+import { InBatches } from "./InBatches.js"
 
 type ApiMultiDim = {
     id: number
@@ -102,9 +96,6 @@ type PublishMutation = UseMutationResult<
 type DeleteMutation = UseMutationResult<void, unknown, number, unknown>
 
 const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
-
-// Rows are added in batches as the list is scrolled, as in the charts list
-const BATCH_SIZE = 50
 
 const COMPARE = {
     updatedAt: (a: MultiDim, b: MultiDim) =>
@@ -625,11 +616,6 @@ export function MultiDimIndexPage() {
         key: "updatedAt",
         order: "descend",
     })
-    const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
-    const showMore = useCallback(
-        () => setVisibleCount((count) => count + BATCH_SIZE),
-        []
-    )
     const mdims = useMemo(() => data ?? [], [data])
     const tagCounts = useMemo(
         () => countNames(mdims, (mdim) => mdim.tags),
@@ -661,7 +647,6 @@ export function MultiDimIndexPage() {
 
     function onQueryChange(value: string) {
         setSearchValue(value)
-        setVisibleCount(BATCH_SIZE)
     }
 
     const columns = createColumns(
@@ -695,32 +680,35 @@ export function MultiDimIndexPage() {
                         )
                     }
                 />
-                <Table
-                    className="chart-list__table"
-                    size="small"
-                    tableLayout="auto"
-                    scroll={{ x: true }}
-                    columns={columns}
-                    dataSource={sortedMdims.slice(0, visibleCount)}
-                    rowKey={(x) => x.id}
-                    loading={!data}
-                    pagination={false}
-                    onChange={(_pagination, _filters, sorter) => {
-                        const { columnKey, order } = Array.isArray(sorter)
-                            ? sorter[0]
-                            : sorter
-                        setSort({
-                            key: columnKey as Sort["key"],
-                            order: order ?? null,
-                        })
-                        setVisibleCount(BATCH_SIZE)
-                    }}
-                />
-                {visibleCount < sortedMdims.length && (
-                    // Remounted after each batch, so a fresh observer checks
-                    // again whether the end of the list is still in reach
-                    <LoadMoreTrigger key={visibleCount} onVisible={showMore} />
-                )}
+                <InBatches
+                    rows={sortedMdims}
+                    resetKey={`${deferredQuery}\n${sort.key}\n${sort.order}`}
+                >
+                    {(visibleMdims) => (
+                        <Table
+                            className="chart-list__table"
+                            size="small"
+                            tableLayout="auto"
+                            scroll={{ x: true }}
+                            columns={columns}
+                            dataSource={visibleMdims}
+                            rowKey={(x) => x.id}
+                            loading={!data}
+                            pagination={false}
+                            onChange={(_pagination, _filters, sorter) => {
+                                const { columnKey, order } = Array.isArray(
+                                    sorter
+                                )
+                                    ? sorter[0]
+                                    : sorter
+                                setSort({
+                                    key: columnKey as Sort["key"],
+                                    order: order ?? null,
+                                })
+                            }}
+                        />
+                    )}
+                </InBatches>
             </main>
         </AdminLayout>
     )
