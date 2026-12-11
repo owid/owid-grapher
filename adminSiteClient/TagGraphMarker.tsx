@@ -1,6 +1,7 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCompass, faLinkSlash } from "@fortawesome/free-solid-svg-icons"
 import { ReactElement } from "react"
+import { TAG_GRAPH_ROLE_DESCRIPTIONS } from "./TagGraphMetadata.js"
 
 export function TagGraphMarker({
     variant,
@@ -9,17 +10,14 @@ export function TagGraphMarker({
     variant: "area" | "orphan"
     className: string
 }): ReactElement {
-    const isArea = variant === "area"
     return (
         <span
             className={className}
-            title={
-                isArea
-                    ? "Top-level area used in site navigation"
-                    : "Orphan tag that is not part of the tag graph"
-            }
+            title={TAG_GRAPH_ROLE_DESCRIPTIONS[variant]}
         >
-            <FontAwesomeIcon icon={isArea ? faCompass : faLinkSlash} />
+            <FontAwesomeIcon
+                icon={variant === "area" ? faCompass : faLinkSlash}
+            />
         </span>
     )
 }
