@@ -5,7 +5,7 @@ import { getAvailablePresets } from "./EntityPresets.js"
 const oecdMembers = getAggregatesInRegionSet("oecd_members").map((r) => r.name)
 
 describe(getAvailablePresets, () => {
-    it("offers a two-group membership set when both groups are available", () => {
+    it("offers a two-region set when both regions are available", () => {
         expect(oecdMembers).toHaveLength(2)
 
         const presetIds = getAvailablePresets([...oecdMembers, "France"]).map(
@@ -15,7 +15,7 @@ describe(getAvailablePresets, () => {
         expect(presetIds).toContain("oecd_members")
     })
 
-    it("doesn't offer a two-group membership set with a group missing", () => {
+    it("doesn't offer a two-region set with a region missing", () => {
         const presetIds = getAvailablePresets([oecdMembers[0], "France"]).map(
             ({ preset }) => preset.id
         )

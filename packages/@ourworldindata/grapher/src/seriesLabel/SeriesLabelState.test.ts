@@ -210,7 +210,7 @@ describe(SeriesLabelState, () => {
         ["All recipients", "oecd_oda"],
         ["European Union (27)", "eu_members"],
     ])(
-        "attaches the region tooltip of a membership group (%s) to its name",
+        "attaches the region tooltip of a region without a publisher suffix (%s) to its name",
         (text, tooltipKey) => {
             const label = new SeriesLabelState({
                 text,

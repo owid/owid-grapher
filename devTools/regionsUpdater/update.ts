@@ -35,7 +35,7 @@ const ETL_REGIONS_URL =
         USA: ["US", "USA"],
     },
     REGIONS_TO_EXCLUDE: string[] = [],
-    MEMBERSHIP_REGION_SET_PUBLISHERS: Record<string, string> = {
+    UNSUFFIXED_REGION_SET_PUBLISHERS: Record<string, string> = {
         oecd_members: "oecd",
         oecd_dac: "oecd",
         oecd_oda: "oecd",
@@ -306,7 +306,7 @@ async function main() {
         // suffix. Emit that suffix as its own key
         if (entity.defined_by) {
             entity.publisher =
-                MEMBERSHIP_REGION_SET_PUBLISHERS[entity.defined_by] ??
+                UNSUFFIXED_REGION_SET_PUBLISHERS[entity.defined_by] ??
                 parseRegionNameSuffix(entity.name)?.publisherKey
             if (!entity.publisher)
                 console.log(
