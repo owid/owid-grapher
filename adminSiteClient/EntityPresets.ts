@@ -102,11 +102,8 @@ export const STATIC_ENTITY_PRESETS: EntityPreset[] = [
     }),
 ]
 
-/**
- * A preset is offered (and auto-selected) once this many of its entities are available.
- * Smaller presets are only offered when complete; see `isCompleteSmallPreset`.
- */
-const MIN_PRESET_ENTITIES = 3
+/** Number of a preset's entities that must be available for it to be offered */
+const MIN_PRESET_ENTITIES = 2
 
 export interface AvailablePreset {
     preset: EntityPreset
@@ -129,11 +126,7 @@ export function getAvailablePresets(
             availableSet.has(name)
         )
         return { preset, entities: availableEntities }
-    }).filter(
-        ({ preset, entities }) =>
-            entities.length >= MIN_PRESET_ENTITIES ||
-            isCompleteSmallPreset(preset, entities)
-    )
+    }).filter(({ entities }) => entities.length >= MIN_PRESET_ENTITIES)
 
     // Check custom region sources (entities like "Africa (PIP)")
     const entitiesByPublisher = R.groupBy(
@@ -167,22 +160,5 @@ export function getAvailablePresets(
 export function pickFirstAvailablePreset(
     availableEntityNames: EntityName[]
 ): EntityName[] | undefined {
-    return getAvailablePresets(availableEntityNames).find(
-        ({ entities }) => entities.length >= MIN_PRESET_ENTITIES
-    )?.entities
-}
-
-/**
- * Membership sets such as OECD / non-OECD split the world into just two groups,
- * so they can never reach `MIN_PRESET_ENTITIES`. Offer them in the editor when
- * every group of the set is available, but don't auto-select them.
- */
-function isCompleteSmallPreset(
-    preset: EntityPreset,
-    availableEntities: EntityName[]
-): boolean {
-    return (
-        availableEntities.length >= 2 &&
-        availableEntities.length === preset.entities.length
-    )
+    return getAvailablePresets(availableEntityNames)[0]?.entities
 }
