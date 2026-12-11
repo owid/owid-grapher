@@ -1,0 +1,35 @@
+.dataset-page-changelog__entries {
+    @include body-3-regular;
+    & {
+        color: $blue-60;
+    }
+
+    ul {
+        margin: 0 0 28px;
+        padding-left: 21px;
+    }
+
+    li {
+        margin-bottom: 4px;
+    }
+
+    .dataset-page-changelog__entry:last-child ul {
+        margin-bottom: 0;
+    }
+
+    code {
+        font-weight: 700;
+    }
+}
+
+.dataset-page-changelog__date {
+    @include body-3-bold;
+    & {
+        color: $blue-90;
+        margin: 0 0 6px;
+    }
+}
+
+.dataset-page-changelog {
+    padding-top: 40px;
+}

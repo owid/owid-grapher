@@ -1,0 +1,142 @@
+.dataset-page-header {
+    background: $blue-5;
+    padding: 24px 0;
+    row-gap: 24px;
+}
+
+.dataset-page-header__title {
+    @include display-2-semibold;
+    & {
+        margin: 0 0 8px;
+    }
+}
+
+.dataset-page-header__description {
+    @include body-1-regular;
+    & {
+        color: $blue-60;
+        margin: 0 0 8px;
+        max-width: 640px;
+    }
+}
+
+.dataset-page-header__byline {
+    @include body-3-medium;
+    & {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin: 0 0 8px;
+        color: $blue-90;
+    }
+}
+
+.dataset-page-header__byline-label {
+    color: $blue-50;
+    margin-right: 4px;
+}
+
+.dataset-page-header__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: $blue-90;
+    color: $white;
+    font-size: 0.625rem;
+    font-weight: 700;
+    object-fit: cover;
+}
+
+.dataset-page-header__key-info {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 24px 0 0;
+    padding-top: 24px;
+    border-top: 1px solid $blue-20;
+
+    @include sm-only {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    dt {
+        @include body-3-medium;
+        & {
+            color: $blue-50;
+            margin-bottom: 2px;
+        }
+    }
+
+    dd {
+        @include body-3-medium;
+        & {
+            margin: 0;
+        }
+    }
+}
+
+.dataset-page-header__quick-download {
+    align-self: start;
+    background: $white;
+    padding: 24px;
+}
+
+.dataset-page-header__quick-download .dataset-page__overline {
+    @include h6-black-caps;
+    & {
+        color: $blue-60;
+        margin: 0;
+    }
+}
+
+.dataset-page-header__quick-download-title {
+    @include h2-bold;
+    & {
+        line-height: 1.2;
+        margin: 0 0 4px;
+    }
+}
+
+.dataset-page-header__quick-download-description {
+    @include body-3-medium;
+    & {
+        color: $blue-60;
+        margin: 0 0 16px;
+    }
+}
+
+.dataset-page-header__quick-download-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dataset-page-header__quick-download-label {
+    @include body-2-semibold;
+}
+
+.dataset-page-header__quick-download-meta {
+    @include body-3-medium;
+    & {
+        color: $blue-60;
+    }
+}
+
+.dataset-page-header__quick-download-links {
+    @include body-3-medium;
+    & {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 16px;
+    }
+
+    a {
+        color: $blue-60;
+    }
+}

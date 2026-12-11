@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react"
 import { SimpleMarkdownText } from "@ourworldindata/components"
 import { DatasetPageData } from "@ourworldindata/types"
-import { ChangelogSection } from "./ChangelogSection.js"
-import { ChartSelection, ChartsSection } from "./ChartsSection.js"
-import { DatasetHeader } from "./DatasetHeader.js"
-import { IndicatorsSection } from "./IndicatorsSection.js"
-import { RelatedResearchSection } from "./RelatedResearchSection.js"
-import { ReuseSection } from "./ReuseSection.js"
-import { SourcesAndProcessingSection } from "./SourcesAndProcessingSection.js"
+import { DatasetPageChangelog } from "./DatasetPageChangelog.js"
+import { ChartSelection, DatasetPageCharts } from "./DatasetPageCharts.js"
+import { DatasetPageHeader } from "./DatasetPageHeader.js"
+import { DatasetPageIndicators } from "./DatasetPageIndicators.js"
+import { DatasetPageRelatedResearch } from "./DatasetPageRelatedResearch.js"
+import { DatasetPageReuse } from "./DatasetPageReuse.js"
+import { DatasetPageSourcesAndProcessing } from "./DatasetPageSourcesAndProcessing.js"
 import {
     chartItemId,
     scrollToSection,
@@ -67,7 +67,7 @@ export function DatasetPageContent({ dataset }: DatasetPageProps) {
         if (chartToReveal === undefined) return
         // Put the chart's entry at the top of its scrolling list, then go to the section
         const item = document.getElementById(chartItemId(chartToReveal))
-        const list = item?.closest(".dataset-page__chart-list-wrapper")
+        const list = item?.closest(".dataset-page-charts__list-wrapper")
         if (item && list)
             list.scrollTop +=
                 item.getBoundingClientRect().top -
@@ -90,7 +90,7 @@ export function DatasetPageContent({ dataset }: DatasetPageProps) {
 
     return (
         <div className="dataset-page">
-            <DatasetHeader dataset={dataset} table={table} />
+            <DatasetPageHeader dataset={dataset} table={table} />
             <div className="grid grid-cols-12-full-width">
                 {table.description && (
                     <section
@@ -102,27 +102,27 @@ export function DatasetPageContent({ dataset }: DatasetPageProps) {
                 )}
                 {/* Full-width gray band behind the indicator cards */}
                 <div className="dataset-page__indicators-band span-cols-14 grid grid-cols-12-full-width">
-                    <IndicatorsSection
+                    <DatasetPageIndicators
                         table={table}
                         onSourceClick={revealSource}
                         onChartClick={revealChart}
                     />
                 </div>
-                <ChartsSection
+                <DatasetPageCharts
                     table={table}
                     selection={chartSelection}
                     onSelect={setChartSelection}
                 />
-                <RelatedResearchSection dataset={dataset} />
+                <DatasetPageRelatedResearch dataset={dataset} />
             </div>
             <div className="dataset-page__band grid grid-cols-12-full-width">
-                <SourcesAndProcessingSection
+                <DatasetPageSourcesAndProcessing
                     table={table}
                     openSource={openSource}
                     onToggleSource={toggleSource}
                 />
-                <ChangelogSection dataset={dataset} />
-                <ReuseSection dataset={dataset} table={table} />
+                <DatasetPageChangelog dataset={dataset} />
+                <DatasetPageReuse dataset={dataset} table={table} />
             </div>
         </div>
     )

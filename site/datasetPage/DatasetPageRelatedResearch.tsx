@@ -6,7 +6,7 @@ import { DatasetPageData } from "@ourworldindata/types"
 /** The related research shows this many of its most viewed items, and the rest on request */
 const MAX_RELATED_RESEARCH = 6
 
-export function RelatedResearchSection({
+export function DatasetPageRelatedResearch({
     dataset,
 }: {
     dataset: DatasetPageData
@@ -18,23 +18,23 @@ export function RelatedResearchSection({
         ? dataset.relatedResearch
         : dataset.relatedResearch.slice(0, MAX_RELATED_RESEARCH)
     return (
-        <section className="dataset-page__section dataset-page__section--research dataset-page__section--bordered col-start-2 span-cols-12">
+        <section className="dataset-page__section dataset-page-related-research dataset-page__section--bordered col-start-2 span-cols-12">
             <h2 className="dataset-page__section-title">
                 Related research and writing
             </h2>
-            <div className="dataset-page__research grid span-cols-12">
+            <div className="dataset-page-related-research__items grid span-cols-12">
                 {items.map((item) => (
                     <a
                         key={item.url}
                         href={item.url}
-                        className="dataset-page__research-item span-cols-4 span-md-cols-6 span-sm-cols-12"
+                        className="dataset-page-related-research__item span-cols-4 span-md-cols-6 span-sm-cols-12"
                     >
                         <img src={item.imageUrl} alt="" loading="lazy" />
                         <span>
-                            <span className="dataset-page__research-title">
+                            <span className="dataset-page-related-research__item-title">
                                 {item.title}
                             </span>
-                            <span className="dataset-page__research-description">
+                            <span className="dataset-page-related-research__item-description">
                                 {item.description}
                             </span>
                         </span>

@@ -9,7 +9,9 @@ import {
     DatasetTable,
     INDEX_COLUMNS_GROUP_ID,
 } from "@ourworldindata/types"
-import { CardList, ExpandableRow, SearchInput } from "./DatasetPageBlocks.js"
+import { DatasetPageCardList } from "./DatasetPageCardList.js"
+import { DatasetPageExpandableRow } from "./DatasetPageExpandableRow.js"
+import { DatasetPageSearchInput } from "./DatasetPageSearchInput.js"
 import {
     chartThumbnailUrl,
     matchesQuery,
@@ -74,7 +76,7 @@ function IndicatorDetails({
                     <SimpleMarkdownText text={indicator.descriptionLong} />
                 </div>
             )}
-            <dl className="dataset-page__details-meta">
+            <dl className="dataset-page-indicators__details-meta">
                 <div>
                     <dt>Name</dt>
                     <dd>
@@ -96,10 +98,10 @@ function IndicatorDetails({
             </dl>
             {sourceNames.length > 0 && (
                 <>
-                    <h4 className="dataset-page__details-heading">
+                    <h4 className="dataset-page-indicators__details-heading">
                         This data is based on the following sources:
                     </h4>
-                    <ul className="dataset-page__details-sources">
+                    <ul className="dataset-page-indicators__details-sources">
                         {sourceNames.map((name) => {
                             const sourceIndex = sourceIndexByTitle.get(name)
                             return (
@@ -128,10 +130,10 @@ function IndicatorDetails({
             )}
             {indicatorCharts.length > 0 && (
                 <>
-                    <h4 className="dataset-page__details-heading">
+                    <h4 className="dataset-page-indicators__details-heading">
                         Charts with this indicator:
                     </h4>
-                    <ul className="dataset-page__details-charts">
+                    <ul className="dataset-page-indicators__details-charts">
                         {visibleCharts.map((chart) => (
                             <li key={chart.key}>
                                 <a
@@ -206,9 +208,11 @@ function IndicatorGroup({
     // The index columns have nothing to open, so they are a plain list
     if (group.id === INDEX_COLUMNS_GROUP_ID)
         return (
-            <div className="dataset-page__indicator-group">
-                <h3 className="dataset-page__group-title">{group.title}</h3>
-                <dl className="dataset-page__index-columns">
+            <div className="dataset-page-indicators__group">
+                <h3 className="dataset-page-indicators__group-title">
+                    {group.title}
+                </h3>
+                <dl className="dataset-page-indicators__index-columns">
                     {indicators.map((indicator) => (
                         <div key={indicator.shortName}>
                             <dt>{indicator.title}</dt>
@@ -227,13 +231,15 @@ function IndicatorGroup({
         )
 
     return (
-        <div className="dataset-page__indicator-group">
-            <h3 className="dataset-page__group-title">{group.title}</h3>
+        <div className="dataset-page-indicators__group">
+            <h3 className="dataset-page-indicators__group-title">
+                {group.title}
+            </h3>
             {search}
             {indicators.length > 0 && (
-                <CardList
+                <DatasetPageCardList
                     items={indicators.map((indicator) => (
-                        <ExpandableRow
+                        <DatasetPageExpandableRow
                             key={indicator.shortName}
                             contentId={`indicator-${indicator.shortName}`}
                             isOpen={openIndicator === indicator.shortName}
@@ -252,7 +258,7 @@ function IndicatorGroup({
                                 onSourceClick={onSourceClick}
                                 onChartClick={onChartClick}
                             />
-                        </ExpandableRow>
+                        </DatasetPageExpandableRow>
                     ))}
                 />
             )}
@@ -260,7 +266,7 @@ function IndicatorGroup({
     )
 }
 
-export function IndicatorsSection({
+export function DatasetPageIndicators({
     table,
     onSourceClick,
     onChartClick,
@@ -295,7 +301,7 @@ export function IndicatorsSection({
     )
     return (
         <section
-            className="dataset-page__section col-start-2 span-cols-8 col-md-start-2 span-md-cols-12"
+            className="dataset-page__section dataset-page-indicators col-start-2 span-cols-8 col-md-start-2 span-md-cols-12"
             id={SECTION_IDS.indicators}
         >
             <h2 className="dataset-page__section-title">
@@ -323,7 +329,7 @@ export function IndicatorsSection({
                     onChartClick={onChartClick}
                     search={
                         i === 0 && (
-                            <SearchInput
+                            <DatasetPageSearchInput
                                 value={query}
                                 onChange={setQuery}
                                 placeholder="Search for an indicator name, title, unit, source, or producer…"

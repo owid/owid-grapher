@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import cx from "clsx"
 import { DatasetChart, DatasetTable } from "@ourworldindata/types"
-import { SearchInput } from "./DatasetPageBlocks.js"
+import { DatasetPageSearchInput } from "./DatasetPageSearchInput.js"
 import {
     chartItemId,
     chartThumbnailUrl,
@@ -35,36 +35,39 @@ function ChartListItem({
     return (
         <li
             id={id}
-            className={cx("dataset-page__chart-item", {
-                "dataset-page__chart-item--selected": isSelected,
+            className={cx("dataset-page-charts__item", {
+                "dataset-page-charts__item--selected": isSelected,
             })}
         >
             <button
                 type="button"
-                className="dataset-page__chart-item-header"
+                className="dataset-page-charts__item-header"
                 aria-pressed={isSelected}
                 onClick={() => onSelect(0)}
             >
-                <span className="dataset-page__chart-item-title">
+                <span className="dataset-page-charts__item-title">
                     {chart.title}
                 </span>
-                <span className="dataset-page__chart-item-source">
+                <span className="dataset-page-charts__item-source">
                     <strong>Source:</strong> {chart.sourceText}
                 </span>
             </button>
             {/* The previews, one per tab, show once the chart is selected */}
             {isSelected && (
-                <div className="dataset-page__chart-thumbnails">
+                <div className="dataset-page-charts__thumbnails">
                     {chart.views
                         .slice(0, MAX_CHART_PREVIEWS)
                         .map((view, viewIndex) => (
                             <button
                                 key={view.tab}
                                 type="button"
-                                className={cx("dataset-page__chart-thumbnail", {
-                                    "dataset-page__chart-thumbnail--selected":
-                                        selectedViewIndex === viewIndex,
-                                })}
+                                className={cx(
+                                    "dataset-page-charts__thumbnail",
+                                    {
+                                        "dataset-page-charts__thumbnail--selected":
+                                            selectedViewIndex === viewIndex,
+                                    }
+                                )}
                                 aria-label={`${chart.title}: ${view.label}`}
                                 onClick={() => onSelect(viewIndex)}
                             >
@@ -84,7 +87,7 @@ function ChartListItem({
     )
 }
 
-export function ChartsSection({
+export function DatasetPageCharts({
     table,
     selection,
     onSelect,
@@ -117,22 +120,22 @@ export function ChartsSection({
 
     return (
         <section
-            className="dataset-page__section col-start-2 span-cols-12"
+            className="dataset-page__section dataset-page-charts col-start-2 span-cols-12"
             id={SECTION_IDS.charts}
         >
             <h2 className="dataset-page__section-title">
                 Charts based on this dataset
             </h2>
-            <SearchInput
-                className="dataset-page__search--wide"
+            <DatasetPageSearchInput
+                className="dataset-page-search-input--wide"
                 value={query}
                 onChange={setQuery}
                 placeholder="Search charts by name, keyword, or source…"
             />
-            <div className="dataset-page__charts grid span-cols-12">
-                <div className="dataset-page__chart-list-wrapper span-cols-5 span-md-cols-12">
+            <div className="dataset-page-charts__body grid span-cols-12">
+                <div className="dataset-page-charts__list-wrapper span-cols-5 span-md-cols-12">
                     {filteredCharts.length > 0 ? (
-                        <ul className="dataset-page__chart-list">
+                        <ul className="dataset-page-charts__list">
                             {filteredCharts.map(({ chart, index }) => (
                                 <ChartListItem
                                     key={chart.grapherPath}
@@ -155,10 +158,10 @@ export function ChartsSection({
                         </p>
                     )}
                 </div>
-                <div className="dataset-page__chart-preview col-start-6 span-cols-7 col-md-start-1 span-md-cols-12">
+                <div className="dataset-page-charts__preview col-start-6 span-cols-7 col-md-start-1 span-md-cols-12">
                     <iframe
                         key={iframeSrc}
-                        className="dataset-page__chart-iframe"
+                        className="dataset-page-charts__iframe"
                         src={iframeSrc}
                         title={preview.title}
                         loading="lazy"

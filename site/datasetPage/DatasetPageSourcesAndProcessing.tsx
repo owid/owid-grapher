@@ -2,11 +2,9 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faArrowRight, faDownload } from "@fortawesome/free-solid-svg-icons"
 import { SimpleMarkdownText } from "@ourworldindata/components"
 import { DatasetSource, DatasetTable } from "@ourworldindata/types"
-import {
-    CardList,
-    ExpandableRow,
-    SectionWithSideHeading,
-} from "./DatasetPageBlocks.js"
+import { DatasetPageCardList } from "./DatasetPageCardList.js"
+import { DatasetPageExpandableRow } from "./DatasetPageExpandableRow.js"
+import { DatasetPageSectionWithSideHeading } from "./DatasetPageSectionWithSideHeading.js"
 import { SECTION_IDS, sourceAnchorId } from "./datasetPageUtils.js"
 
 const PROCESSING_DESCRIPTION =
@@ -25,7 +23,7 @@ function SourceDetails({ source }: { source: DatasetSource }) {
                     <SimpleMarkdownText text={source.description} />
                 </div>
             )}
-            <dl className="dataset-page__source-grid">
+            <dl className="dataset-page-sources-and-processing__source-grid">
                 <div>
                     <dt>Producer</dt>
                     <dd>{source.producer}</dd>
@@ -51,7 +49,7 @@ function SourceDetails({ source }: { source: DatasetSource }) {
                     </div>
                 )}
                 {source.citation && (
-                    <div className="dataset-page__source-grid-full">
+                    <div className="dataset-page-sources-and-processing__source-grid-full">
                         <dt>Citation</dt>
                         <dd>{source.citation}</dd>
                     </div>
@@ -59,7 +57,7 @@ function SourceDetails({ source }: { source: DatasetSource }) {
             </dl>
             {source.downloads.length === 1 && (
                 <a
-                    className="dataset-page__source-download"
+                    className="dataset-page-sources-and-processing__source-download"
                     href={source.downloads[0].url}
                     data-track-note="dataset_page_source_download"
                 >
@@ -68,15 +66,15 @@ function SourceDetails({ source }: { source: DatasetSource }) {
                 </a>
             )}
             {source.downloads.length > 1 && (
-                <div className="dataset-page__source-downloads">
-                    <p className="dataset-page__source-downloads-title">
+                <div className="dataset-page-sources-and-processing__source-downloads">
+                    <p className="dataset-page-sources-and-processing__source-downloads-title">
                         Download the files we use from this source:
                     </p>
                     <ul>
                         {source.downloads.map((download, i) => (
                             <li key={download.url}>
                                 <a
-                                    className="dataset-page__source-download"
+                                    className="dataset-page-sources-and-processing__source-download"
                                     href={download.url}
                                     data-track-note="dataset_page_source_download"
                                 >
@@ -92,7 +90,7 @@ function SourceDetails({ source }: { source: DatasetSource }) {
     )
 }
 
-export function SourcesAndProcessingSection({
+export function DatasetPageSourcesAndProcessing({
     table,
     openSource,
     onToggleSource,
@@ -103,20 +101,20 @@ export function SourcesAndProcessingSection({
 }) {
     return (
         <section
-            className="dataset-page__section dataset-page__section--sources col-start-2 span-cols-12"
+            className="dataset-page__section dataset-page-sources-and-processing col-start-2 span-cols-12"
             id={SECTION_IDS.sources}
         >
             <h2 className="dataset-page__section-title">
                 Sources and Processing
             </h2>
-            <SectionWithSideHeading
+            <DatasetPageSectionWithSideHeading
                 heading="This dataset is based on the following sources"
                 isWide
             >
-                <CardList
-                    className="dataset-page__sources"
+                <DatasetPageCardList
+                    className="dataset-page-sources-and-processing__sources"
                     items={table.sources.map((source, index) => (
-                        <ExpandableRow
+                        <DatasetPageExpandableRow
                             key={source.title}
                             id={sourceAnchorId(index)}
                             contentId={`${sourceAnchorId(index)}-content`}
@@ -130,22 +128,22 @@ export function SourcesAndProcessingSection({
                             }
                         >
                             <SourceDetails source={source} />
-                        </ExpandableRow>
+                        </DatasetPageExpandableRow>
                     ))}
                 />
-            </SectionWithSideHeading>
-            <SectionWithSideHeading heading="How we process data">
+            </DatasetPageSectionWithSideHeading>
+            <DatasetPageSectionWithSideHeading heading="How we process data">
                 <p className="dataset-page__body-text">
                     {PROCESSING_DESCRIPTION}
                 </p>
                 <a
-                    className="dataset-page__arrow-link"
+                    className="dataset-page-sources-and-processing__arrow-link"
                     href="https://docs.owid.io/projects/etl/"
                 >
                     Read about our data pipeline{" "}
                     <FontAwesomeIcon icon={faArrowRight} />
                 </a>
-            </SectionWithSideHeading>
+            </DatasetPageSectionWithSideHeading>
         </section>
     )
 }
