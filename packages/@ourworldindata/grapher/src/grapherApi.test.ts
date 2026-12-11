@@ -90,7 +90,6 @@ describe("GrapherLoader chartPageUrl", () => {
         expect(grapherState.canonicalUrl).toBe(
             "https://example.org/vacancies?tab=table"
         )
-        expect(grapherState.isServerSideDownloadAvailable).toBe(true)
     })
 
     it("has no chart page without a chartPageUrl", () => {

@@ -649,6 +649,7 @@ export class GrapherState
 
     enableKeyboardShortcuts: boolean = false
     bindUrlToWindow: boolean = false
+    enableServerSideDownloads: boolean = true
 
     slideShow: SlideShowController<any> | undefined = undefined
 
@@ -3827,6 +3828,7 @@ export class GrapherState
     // Whether a server-side download is available for the download modal
     @computed get isServerSideDownloadAvailable(): boolean {
         return (
+            this.enableServerSideDownloads &&
             // We're not on an archival grapher page
             !this.isOnArchivalPage &&
             // We're not inside the admin
