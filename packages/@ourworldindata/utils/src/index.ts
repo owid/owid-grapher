@@ -469,6 +469,13 @@ export {
     prefixedIndex,
 } from "./search/turbopuffer.js"
 export {
+    topicPickList,
+    topicPickOrder,
+    parseTopicPickOrders,
+    TOPIC_PICK_INCOME_GROUP_CODES,
+    incomeGroupOfCountries,
+} from "./search/topicPicks.js"
+export {
     type AlgoliaHostOption,
     getAlgoliaBaseUrl,
     getAlgoliaHostClientOptions,
