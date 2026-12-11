@@ -612,7 +612,6 @@ export const renderDatasetPage = async (
             linkedAuthors={linkedAuthors}
             imageMetadata={imageMetadata}
             baseUrl={BAKED_BASE_URL}
-            jsonLd={files.jsonLd}
         />
     )
 }

@@ -409,8 +409,5 @@ export function makeDatasetPageData(
         changelog: manifest.changelog ?? [],
         sourceCodeUrl: `https://github.com/owid/etl/tree/master/etl/steps/data/${stepPath}/`,
         readmeUrl: getFileUrl(files, manifest.readme),
-        jsonLdUrl: manifest.jsonld
-            ? getFileUrl(files, manifest.jsonld)
-            : undefined,
     }
 }
