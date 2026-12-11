@@ -104,9 +104,10 @@ export const GrapherPage = (props: {
         ...grapher,
         adminBaseUrl: ADMIN_BASE_URL,
         fontsCssUrl: FONTS_CSS_URL,
-        chartPageUrl: isPublished
-            ? `${BAKED_GRAPHER_URL}/${grapher.slug}`
-            : undefined,
+        chartPageUrl:
+            isPublished && grapher.slug
+                ? `${BAKED_GRAPHER_URL}/${grapher.slug}`
+                : undefined,
     })}
 const archiveContext = window._OWID_ARCHIVE_CONTEXT
 const isPreviewing = ${isPreviewing}
