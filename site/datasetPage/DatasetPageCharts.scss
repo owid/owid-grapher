@@ -122,16 +122,22 @@
 }
 
 .dataset-page-charts__preview {
-    border: 1px solid $blue-20;
-}
-
-.dataset-page-charts__iframe {
-    display: block;
-    width: 100%;
     height: 575px;
-    border: none;
+    border: 1px solid $blue-20;
 
     @include sm-only {
         height: 480px;
+    }
+
+    .GrapherWithFallback,
+    .multi-dim-embed {
+        height: 100%;
+    }
+
+    figure.chart.grapher-component,
+    figure.chart.GrapherWithFallback__fallback {
+        @include figure-grapher-reset;
+        height: 100%;
+        margin: 0;
     }
 }
