@@ -38,7 +38,11 @@ export function DatasetPage({
                         type="application/ld+json"
                         dangerouslySetInnerHTML={{
                             __html: serializeJSONForInlineScript(
-                                makeDatasetPageJsonLd(jsonLd, canonicalUrl)
+                                makeDatasetPageJsonLd(
+                                    jsonLd,
+                                    canonicalUrl,
+                                    baseUrl
+                                )
                             ),
                         }}
                     />
