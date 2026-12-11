@@ -241,7 +241,7 @@ export async function getChartSlugById(
     const chart = await db.knexRawFirst<{ slug: string }>(
         knex,
         `-- sql
-            SELECT slug
+            SELECT c.slug
             FROM chart_configs cc
             JOIN charts c ON c.configId = cc.id
             WHERE c.id = ?
