@@ -7,20 +7,17 @@ import {
     RequiredBy,
     getRegionByName,
     getRegionByShortName,
-    EntityName,
     checkIsIncomeGroup,
     checkIsOwidContinent,
     Point,
-    type RegionSet,
 } from "@ourworldindata/utils"
 import { canAppendTextToLastLine, TextWrap } from "@ourworldindata/components"
 import { ParsedLabel, parseLabel } from "../core/RegionGroups.js"
 import { FontSettings } from "../core/GrapherConstants.js"
 import {
-    getTooltipRegionAlias,
-    getTooltipSetAlias,
     hasTooltipData,
-    TooltipKey,
+    tooltipTargetAliases,
+    type RegionTooltipTarget,
 } from "./RegionTooltipData.js"
 
 export interface SeriesLabelAnnotation {
@@ -52,10 +49,6 @@ export interface TextSpan {
 }
 
 export type SpanLine = TextSpan[]
-
-export type RegionTooltipTarget =
-    | { tooltipKey: TooltipKey; regionName: EntityName }
-    | { tooltipKey: RegionSet; regionName?: undefined }
 
 interface TextFragment extends TextSpan {
     type: "text"
@@ -194,16 +187,12 @@ export class SeriesLabelState {
         | undefined {
         if (!this.options.showRegionTooltip) return
 
-        // Entities that stand for a whole set (e.g. "Official donors") show its
-        // hover without highlighting a region
-        const setAlias = getTooltipSetAlias(this.options.text)
-        if (setAlias) return { tooltipKey: setAlias }
+        const alias = tooltipTargetAliases[this.options.text]
+        if (alias) return alias
 
-        const alias = getTooltipRegionAlias(this.options.text)
         const region =
             getRegionByName(this.options.text) ??
-            getRegionByShortName(this.options.text) ??
-            (alias ? getRegionByName(alias) : undefined)
+            getRegionByShortName(this.options.text)
         if (!region) return
 
         // Check if the region is an income group

@@ -26,6 +26,11 @@ import { getCountriesByRegion } from "../mapCharts/MapHelpers.js"
 
 export type TooltipKey = RegionSet | "incomeGroups" | "continents"
 
+export type RegionTooltipTarget =
+    | { tooltipKey: TooltipKey; regionName: EntityName }
+    // An entity that stands for a whole set highlights no region
+    | { tooltipKey: RegionSet; regionName?: undefined }
+
 export interface TooltipRegion {
     name: EntityName
     displayName: string
@@ -334,28 +339,15 @@ export const customRegionDisplayOrder: Record<
     eu_members: ["European Union (27)", "Not in the European Union"],
 }
 
-// Entities that aren't regions themselves but show the hover of the region they
-// map onto, e.g. "DAC members" are the DAC countries plus the EU institutions
-const tooltipRegionAliases: Record<EntityName, SuffixedRegionName> = {
-    "DAC members": "DAC countries",
-    "All recipients": "All recipient countries",
-}
-
-export function getTooltipRegionAlias(
-    entityName: EntityName
-): SuffixedRegionName | undefined {
-    return tooltipRegionAliases[entityName]
-}
-
-// Entities that stand for a whole region set, so their hover highlights no region
-const tooltipSetAliases: Record<EntityName, RegionSet> = {
-    "Official donors": "oecd_dac",
-}
-
-export function getTooltipSetAlias(
-    entityName: EntityName
-): RegionSet | undefined {
-    return tooltipSetAliases[entityName]
+// Entities that aren't regions themselves but show a region set's hover, e.g.
+// "DAC members" are the DAC countries plus the EU institutions
+export const tooltipTargetAliases: Record<EntityName, RegionTooltipTarget> = {
+    "DAC members": { tooltipKey: "oecd_dac", regionName: "DAC countries" },
+    "All recipients": {
+        tooltipKey: "oecd_oda",
+        regionName: "All recipient countries",
+    },
+    "Official donors": { tooltipKey: "oecd_dac" },
 }
 
 // Map region the hover's mini map zooms to; the whole world unless listed
