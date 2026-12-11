@@ -32,7 +32,11 @@ import { action, computed, makeObservable, observable } from "mobx"
 import { observer } from "mobx-react"
 import { faPencilAlt } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { OwidColumnDef, OwidProcessingLevel } from "@ourworldindata/types"
+import {
+    ColumnSlug,
+    OwidColumnDef,
+    OwidProcessingLevel,
+} from "@ourworldindata/types"
 import { CoreColumn } from "@ourworldindata/core-table"
 import { Modal } from "./Modal"
 import { SourcesKeyDataTable } from "./SourcesKeyDataTable"
@@ -56,6 +60,7 @@ export interface SourcesModalManager {
     isReady?: boolean
     adminBaseUrl?: string
     inputColumnsWithSources: CoreColumn[]
+    primaryColumnSlugs?: ColumnSlug[]
     showAdminControls?: boolean
     activeModal?: GrapherModal
     frameBounds?: Bounds
@@ -72,6 +77,7 @@ interface SourcesModalProps {
 
 interface SourcesModalTab {
     column: CoreColumn
+    columnSlugs: ColumnSlug[]
     title: string
     attribution?: string
     timespan?: string
@@ -92,7 +98,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
     }
 
     @action override componentDidMount(): void {
-        this.activeTabKey = this.tabs[0]?.label.key ?? ""
+        this.activeTabKey = this.initialTab?.label.key ?? ""
     }
 
     @action.bound private setActiveTabKey(key: string): void {
@@ -124,8 +130,9 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
     }
 
     @computed private get editBaseUrl(): string | undefined {
-        if (!this.manager.showAdminControls) return undefined
-        return `${this.props.manager.adminBaseUrl}/admin`
+        const { adminBaseUrl } = this.manager
+        if (!this.manager.showAdminControls || !adminBaseUrl) return undefined
+        return `${adminBaseUrl}/admin`
     }
 
     @computed private get columns(): CoreColumn[] {
@@ -185,6 +192,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
             const [firstTab] = tabsToMerge
             return {
                 ...firstTab,
+                columnSlugs: tabsToMerge.map(({ column }) => column.slug),
                 timespan: mergeTimespans(
                     tabsToMerge.map(({ column }) => column.def.timespan)
                 ),
@@ -193,7 +201,9 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
 
         const labelCounts = _.countBy(tabs, (tab) => tab.label)
 
-        return tabs.map(({ column, title, attribution, timespan, label }) => {
+        return tabs.map((tab) => {
+            const { column, title, label } = tab
+            let { attribution } = tab
             if (labelCounts[label] > 1) {
                 const disambiguator = [
                     column.display?.name,
@@ -209,16 +219,22 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
             }
 
             return {
-                column,
-                title,
+                ...tab,
                 attribution,
-                timespan,
                 label: {
                     key: column.slug,
                     element: this.makeTabLabelElement(title, attribution),
                 },
             }
         })
+    }
+
+    @computed get initialTab(): SourcesModalTab | undefined {
+        const primaryColumnSlugs = this.manager.primaryColumnSlugs ?? []
+        const primaryTab = this.tabs.find((tab) =>
+            tab.columnSlugs.some((slug) => primaryColumnSlugs.includes(slug))
+        )
+        return primaryTab ?? this.tabs[0]
     }
 
     @computed private get tabLabels(): TabItem[] {

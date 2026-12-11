@@ -150,6 +150,9 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
             originalTimeDomainStart ?? -Infinity,
             originalTimeDomainEnd ?? Infinity
         )
+        if (!table.timeColumn.isMissing) {
+            table = table.sortBy([table.entityNameSlug, table.timeColumn.slug])
+        }
 
         return table
     }
@@ -362,7 +365,7 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
         // We are running this filter first because it only depends on author-specified config, not
         // on any user interaction.
         return this.removePointsOutsidePlane(
-            this.transformedTable.indices.map((rowIndex) => {
+            Array.from(this.transformedTable.indices, (rowIndex) => {
                 return {
                     x: xColumn.valuesIncludingErrorValues[rowIndex] as number,
                     y: yColumn.valuesIncludingErrorValues[rowIndex] as number,

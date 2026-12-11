@@ -358,7 +358,7 @@ const fetchGrapherInfo = async (
             "ddc.chartId"
         )
         .whereIn("charts.id", grapherIds)
-        .andWhereRaw("chart_configs.config->>'$.isPublished' = 'true'")
+        .andWhereRaw("charts.published")
         .then((rows) => _.keyBy(rows, "id"))
 }
 

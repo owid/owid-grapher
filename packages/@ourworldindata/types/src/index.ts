@@ -568,6 +568,7 @@ export {
     type DbInsertNarrativeChart,
     NarrativeChartsTableName,
     NARRATIVE_CHART_PROPS_TO_PERSIST,
+    NARRATIVE_CHART_MAP_PROPS_TO_PERSIST,
     NARRATIVE_CHART_PROPS_TO_OMIT,
 } from "./dbTypes/NarrativeCharts.js"
 export {

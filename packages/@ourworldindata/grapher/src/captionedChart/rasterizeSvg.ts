@@ -8,6 +8,8 @@ const RASTER_DENSITY = 4 // overscaling factor for bitmap generation
 export interface GrapherExport {
     blob: Blob
     svgBlob: Blob
+    width: number
+    height: number
 }
 
 export interface GrapherRasterizeOptions {
@@ -150,7 +152,7 @@ export async function rasterizeSvg(
                     rej(new Error("Failed to generate bitmap blob"))
                     return
                 }
-                res({ blob, svgBlob })
+                res({ blob, svgBlob, width, height })
             }, format)
         } catch (err) {
             rej(err)

@@ -3,7 +3,7 @@ import cx from "clsx"
 import { FetchingGrapher, useElementBounds } from "@ourworldindata/grapher"
 import {
     ADMIN_BASE_URL,
-    BAKED_GRAPHER_URL,
+    FONTS_CSS_URL,
     CATALOG_URL,
     DATA_API_URL,
 } from "../../settings/clientSettings.mjs"
@@ -16,22 +16,24 @@ import { getSlideshowGrapherConfig } from "./slideshowUtils.js"
  */
 export function SiteSlideGrapher(props: {
     configUrl: string
+    chartPageUrl: string
     queryStr?: string
     interactiveCharts?: boolean
 }): React.ReactElement {
-    const { configUrl, queryStr, interactiveCharts } = props
+    const { configUrl, chartPageUrl, queryStr, interactiveCharts } = props
     const containerRef = useRef<HTMLDivElement>(null)
     const bounds = useElementBounds(containerRef)
 
     const grapherConfig = useMemo(
         () => ({
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
+            chartPageUrl,
             ...getSlideshowGrapherConfig({
                 interactiveCharts: interactiveCharts ?? false,
             }),
         }),
-        [interactiveCharts]
+        [chartPageUrl, interactiveCharts]
     )
 
     return (

@@ -195,7 +195,7 @@ import {
     EntitiesByRegionGroup,
 } from "./RegionGroups.js"
 import {
-    MinimalNarrativeChartInfo,
+    NarrativeChartContext,
     GrapherProgrammaticInterface,
     GrapherManager,
 } from "./Grapher.js"
@@ -217,7 +217,6 @@ import {
     DEFAULT_GRAPHER_BOUNDS,
     ActionMenu,
     GrapherModal,
-    GRAPHER_PROD_URL,
     DEFAULT_GRAPHER_WIDTH,
     DEFAULT_GRAPHER_HEIGHT,
     STATIC_EXPORT_DETAIL_SPACING,
@@ -307,9 +306,6 @@ export class GrapherState
 
     /** The longer subtitle text to show beneath the title */
     subtitle: string | undefined = undefined
-
-    /** Indicates if the chart is published on Our World In Data or still in draft */
-    isPublished: boolean | undefined = undefined
 
     /** The page containing this chart where more context can be found */
     originUrl: string | undefined = undefined
@@ -548,15 +544,15 @@ export class GrapherState
     sizeSlug: ColumnSlug | undefined = undefined
     tableSlugs: ColumnSlugs | undefined = undefined
 
-    bakedGrapherURL: string | undefined = undefined
-    canonicalUrlOverride: string | null | undefined = undefined
+    _chartPageUrl: string | undefined = undefined
+    fontsCssUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
 
     isEmbeddedInAnOwidPage?: boolean = false
     isEmbeddedInADataPage?: boolean = false
 
     archiveContext?: ArchiveContext
-    narrativeChartInfo?: MinimalNarrativeChartInfo = undefined
+    narrativeChartContext?: NarrativeChartContext = undefined
 
     analytics: GrapherAnalytics
 
@@ -653,6 +649,7 @@ export class GrapherState
 
     enableKeyboardShortcuts: boolean = false
     bindUrlToWindow: boolean = false
+    enableServerSideDownloads: boolean = true
 
     slideShow: SlideShowController<any> | undefined = undefined
 
@@ -711,7 +708,6 @@ export class GrapherState
             showYearLabels: observable.ref,
             hasMapTab: observable.ref,
             tab: observable.ref,
-            isPublished: observable.ref,
             baseColorScheme: observable.ref,
             invertColorScheme: observable.ref,
             hideConnectedScatterLines: observable,
@@ -755,8 +751,8 @@ export class GrapherState
             windowInnerWidth: observable.ref,
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
-            bakedGrapherURL: observable,
-            canonicalUrlOverride: observable,
+            _chartPageUrl: observable,
+            fontsCssUrl: observable,
             externalQueryParams: observable.ref,
             _inputTable: observable.ref,
             legacyConfigAsAuthored: observable.ref,
@@ -823,7 +819,7 @@ export class GrapherState
         this.recommendedIframeEmbedHeight = options.recommendedIframeEmbedHeight
         this.staticBounds = options.staticBounds ?? DEFAULT_GRAPHER_BOUNDS
 
-        this.narrativeChartInfo = options.narrativeChartInfo
+        this.narrativeChartContext = options.narrativeChartContext
         this.archiveContext = options.archiveContext
 
         this.populateFromQueryParams(
@@ -841,8 +837,8 @@ export class GrapherState
 
         updatePersistables(this, obj)
 
-        this.bindUrlToWindow = obj.bindUrlToWindow ?? false
-        this.canonicalUrlOverride = obj.canonicalUrl
+        // updatePersistables skips accessors, and chartPageUrl is one
+        if ("chartPageUrl" in obj) this.chartPageUrl = obj.chartPageUrl
 
         // Update selection
         if (obj.selectedEntityNames)
@@ -1088,7 +1084,13 @@ export class GrapherState
         if (this.isOnSlopeChartTab || this.isOnDumbbellTab)
             return table.filterByTargetTimes([startTime, endTime])
 
-        return table.filterByTimeRange(startTime, endTime)
+        const filtered = table.filterByTimeRange(startTime, endTime)
+        return filtered.timeColumn.isMissing
+            ? filtered
+            : filtered.sortBy([
+                  filtered.entityNameSlug,
+                  filtered.timeColumn.slug,
+              ])
     }
 
     /** The final transformed table ready for chart rendering */
@@ -1205,17 +1207,18 @@ export class GrapherState
     private prepareTableForDownload(table: OwidTable): OwidTable {
         const dataSlugs = this.inputColumnSlugs
 
-        // x and y column slugs
-        const xySlugs = [
+        // x, y and map column slugs
+        const primarySlugs = [
             this.inputXColumnSlug,
             ...this.inputYColumnSlugs,
+            this.inputMapColumnSlug,
         ].filter((slug) => slug !== undefined)
 
         // Time column slug to include in the downloaded table
         const timeSlug = table.timeColumn.slug
 
         // Original time column slugs to include
-        const originalTimeSlugs = xySlugs
+        const originalTimeSlugs = primarySlugs
             .map((ySlug) => makeOriginalTimeSlugFromColumnSlug(ySlug))
             .filter((slug) => table.has(slug))
 
@@ -1227,9 +1230,9 @@ export class GrapherState
             ...originalTimeSlugs, // Original time columns
         ])
 
-        // Drop rows without any x or y values
-        if (xySlugs.length > 0) {
-            table = table.dropRowsWithErrorValuesForAllColumns(xySlugs)
+        // Drop rows without any primary values
+        if (primarySlugs.length > 0) {
+            table = table.dropRowsWithErrorValuesForAllColumns(primarySlugs)
         }
 
         // Only keep original times that differ from the main time
@@ -1663,7 +1666,7 @@ export class GrapherState
 
     @computed get createNarrativeChartUrl(): string | undefined {
         const adminPath = this.manager?.adminCreateNarrativeChartPath
-        if (!this.showAdminControls || !this.isPublished || !adminPath)
+        if (!this.showAdminControls || !this.adminBaseUrl || !adminPath)
             return undefined
 
         const url = Url.fromURL(`${this.adminBaseUrl}/admin/${adminPath}`)
@@ -1809,17 +1812,8 @@ export class GrapherState
         return isInIFrame()
     }
 
-    @computed get times(): Time[] {
-        const { mapColumnSlug, projectionColumnInfoBySlug, yColumnSlugs } = this
-
-        // If the map shows historical and projected data, then the time range
-        // has to extend to the full range of both indicators
-        const mapColumnInfo = projectionColumnInfoBySlug.get(mapColumnSlug)
-        const mapColumnSlugs = mapColumnInfo
-            ? [mapColumnInfo.projectedSlug, mapColumnInfo.historicalSlug]
-            : [mapColumnSlug]
-
-        const columnSlugs = this.isOnMapTab ? mapColumnSlugs : yColumnSlugs
+    @computed get times(): Int32Array {
+        const columnSlugs = this.primaryColumnSlugs
 
         // Generate the times only after the chart transform has been applied,
         // so that we don't show times on the timeline for which data may not
@@ -1829,7 +1823,9 @@ export class GrapherState
         const table = this.isOnTableTab
             ? this.tableForDisplayBeforeEntityFilter
             : this.tableAfterAuthorTimelineAndActiveChartTransform
-        return table.getTimesUniqSortedAscForColumns(columnSlugs)
+        return new Int32Array(
+            table.getTimesUniqSortedAscForColumns(columnSlugs)
+        )
     }
 
     /** Plots time on the x-axis */
@@ -2231,21 +2227,6 @@ export class GrapherState
         return validDimensions
     }
 
-    @computed get originUrlWithProtocol(): string {
-        if (!this.originUrl) return ""
-        let url = this.originUrl
-
-        // If the URL is relative, make it absolute to ourworldindata.org.
-        // we could also opt to make it relative to bakedGrapherUrl, but then we'd
-        // end up with different URLs than prod on staging servers and in the SVG tester,
-        // which could also affect positioning.
-        if (url.startsWith("/")) {
-            url = new URL(url, GRAPHER_PROD_URL).href
-        }
-        if (!url.startsWith("http")) url = `https://${url}`
-        return url
-    }
-
     @computed get timelineHandleTimeBounds(): TimeBounds {
         if (this.isOnMapTab) {
             const endTime = maxTimeBoundFromJSONOrPositiveInfinity(
@@ -2293,15 +2274,17 @@ export class GrapherState
 
     /** Dimension slots appropriate for the given chart types */
     @computed get dimensionSlots(): DimensionSlot[] {
-        const dimensionProperties = getSupportedDimensionsForChartTypes(
-            this.validChartTypes
-        )
+        const dimensionProperties: DimensionProperty[] = [
+            ...getSupportedDimensionsForChartTypes(this.validChartTypes),
+        ]
+        if (this.hasMapTab) dimensionProperties.push(DimensionProperty.map)
         return dimensionProperties.map(
             (property) => new DimensionSlot(this, property)
         )
     }
 
-    @computed.struct get filledDimensions(): ChartDimension[] {
+    /** Same as `dimensions`, but empty until data for all of them has been loaded */
+    @computed.struct get loadedDimensions(): ChartDimension[] {
         return this.isReady ? this.dimensions : []
     }
 
@@ -2523,6 +2506,12 @@ export class GrapherState
     @computed get effectiveSubtitle(): string {
         const subtitle = this.subtitle
         if (subtitle !== undefined) return subtitle
+
+        // The map tab might render a dedicated map column that is different
+        // from the y columns
+        if (this.isOnMapTab && this.mapColumnFromDimensions)
+            return this.mapColumnFromDimensions.def.descriptionShort ?? ""
+
         const yColumns = this.yColumnsFromDimensions
         if (yColumns.length === 1) return yColumns[0].def.descriptionShort ?? ""
         return ""
@@ -2734,7 +2723,16 @@ export class GrapherState
         return start === end
     }
 
+    /** The chart's dedicated map dimension, if any */
+    @computed get mapDimension(): ChartDimension | undefined {
+        return this.dimensions.find(
+            (dim) => dim.property === DimensionProperty.map
+        )
+    }
+
     @computed get mapColumnSlug(): string {
+        if (this.mapDimension) return this.mapDimension.columnSlug
+
         const mapColumnSlug = this.map.columnSlug
         // If there's no mapColumnSlug or there is one but it's not in the dimensions array, use the first ycolumn
         if (
@@ -2745,6 +2743,36 @@ export class GrapherState
         return mapColumnSlug
     }
 
+    /** Projection info for the map column */
+    @computed get mapProjectionColumnInfo(): ProjectionColumnInfo | undefined {
+        // If the map has a dedicated map dimension, then we take this at face
+        // value and don't try to stitch together a projected and historical
+        // column
+        if (this.mapDimension) return undefined
+        return this.projectionColumnInfoBySlug.get(this.mapColumnSlug)
+    }
+
+    /**
+     * Slugs of all columns the map renders data from, in time order: the
+     * historical column before the projected one if the map combines both
+     */
+    @computed get mapColumnSlugs(): ColumnSlug[] {
+        const mapColumnInfo = this.mapProjectionColumnInfo
+        return mapColumnInfo
+            ? [mapColumnInfo.historicalSlug, mapColumnInfo.projectedSlug]
+            : [this.mapColumnSlug]
+    }
+
+    /** Slugs of the columns the tab plots in the y role, never x or color */
+    getPrimaryColumnSlugsForTab(tab: GrapherTabName): ColumnSlug[] {
+        return isMapTab(tab) ? this.mapColumnSlugs : this.yColumnSlugs
+    }
+
+    /** Slugs of the primary columns the active tab renders data from */
+    @computed get primaryColumnSlugs(): ColumnSlug[] {
+        return this.getPrimaryColumnSlugsForTab(this.activeTab)
+    }
+
     private getSlugForProperty(
         property: DimensionProperty
     ): string | undefined {
@@ -2753,9 +2781,15 @@ export class GrapherState
     }
 
     @computed get yColumnsFromDimensions(): CoreColumn[] {
-        return this.filledDimensions
+        return this.loadedDimensions
             .filter((dim) => dim.property === DimensionProperty.y)
             .map((dim) => dim.column)
+    }
+
+    @computed private get mapColumnFromDimensions(): CoreColumn | undefined {
+        return this.loadedDimensions.find(
+            (dim) => dim.property === DimensionProperty.map
+        )?.column
     }
 
     @computed private get inputYColumnSlugs(): string[] {
@@ -2784,6 +2818,10 @@ export class GrapherState
         return (
             this.colorSlug ?? this.getSlugForProperty(DimensionProperty.color)
         )
+    }
+
+    @computed private get inputMapColumnSlug(): string | undefined {
+        return this.mapDimension?.columnSlug
     }
 
     @computed private get inputNumericColorColumnSlug(): string | undefined {
@@ -2905,19 +2943,22 @@ export class GrapherState
         return this.sourceDesc ?? this.defaultSourcesLine
     }
 
-    /** All column slugs configured by the author (y, x, size, color) */
+    /** All column slugs configured by the author (y, x, size, color, map) */
     @computed get inputColumnSlugs(): ColumnSlug[] {
-        return excludeUndefined([
-            ...this.inputYColumnSlugs,
-            this.inputXColumnSlug,
-            this.inputSizeColumnSlug,
-            this.inputColorColumnSlug,
-        ])
+        return _.uniq(
+            excludeUndefined([
+                ...this.inputYColumnSlugs,
+                this.inputXColumnSlug,
+                this.inputSizeColumnSlug,
+                this.inputColorColumnSlug,
+                this.inputMapColumnSlug,
+            ])
+        )
     }
 
     @computed get inputColumnsWithSources(): CoreColumn[] {
         return this.inputTable
-            .getColumns(_.uniq(this.inputColumnSlugs))
+            .getColumns(this.inputColumnSlugs)
             .filter(
                 (column) =>
                     !!column.source.name || !_.isEmpty(column.def.origins)
@@ -2935,6 +2976,7 @@ export class GrapherState
             xColumnSlug: this.xColumnSlug,
             sizeColumnSlug: this.sizeColumnSlug,
             colorColumnSlug: this.colorColumnSlug,
+            mapColumnSlugs: this.mapColumnSlugs,
             activeTab: this.activeTab,
         })
         const columns = this.inputTable.getColumns(columnSlugs)
@@ -2942,7 +2984,7 @@ export class GrapherState
     }
 
     @computed private get axisDimensions(): ChartDimension[] {
-        return this.filledDimensions.filter(
+        return this.loadedDimensions.filter(
             (dim) =>
                 dim.property === DimensionProperty.y ||
                 dim.property === DimensionProperty.x
@@ -2956,6 +2998,9 @@ export class GrapherState
     }
 
     @computed get defaultTitle(): string {
+        if (this.isOnMapTab && this.mapColumnFromDimensions)
+            return this.mapColumnFromDimensions.titlePublicOrDisplayName.title
+
         const yColumns = this.yColumnsFromDimensionsOrSlugsOrAuto
 
         if (this.isScatter)
@@ -3128,9 +3173,7 @@ export class GrapherState
     }
 
     @computed private get xDimension(): ChartDimension | undefined {
-        return this.filledDimensions.find(
-            (d) => d.property === DimensionProperty.x
-        )
+        return this.dimensions.find((d) => d.property === DimensionProperty.x)
     }
 
     /** Overrides the x axis dimension to target a special year */
@@ -3519,7 +3562,7 @@ export class GrapherState
         return {
             slug: ctx?.slug ?? this.slug,
             viewConfigId: ctx?.viewConfigId,
-            narrativeChartName: this.narrativeChartInfo?.name,
+            narrativeChartName: this.narrativeChartContext?.name,
         }
     }
 
@@ -3787,14 +3830,13 @@ export class GrapherState
     // Whether a server-side download is available for the download modal
     @computed get isServerSideDownloadAvailable(): boolean {
         return (
+            this.enableServerSideDownloads &&
             // We're not on an archival grapher page
             !this.isOnArchivalPage &&
             // We're not inside the admin
             getWindowAdmin() === undefined &&
-            // We're not in a narrative chart
-            !this.narrativeChartInfo &&
-            // We have a baseUrl to send the request to
-            !!this.baseUrl
+            // We have a page url to send the request to
+            !!this.chartPageUrl
         )
     }
 
@@ -4076,31 +4118,23 @@ export class GrapherState
         })
     }
 
-    /** Static root URL of the chart, e.g. https://ourworldindata.org/grapher/life-expectancy */
-    @computed get baseUrl(): string | undefined {
+    @computed get chartPageUrl(): string | undefined {
+        if (this.narrativeChartContext) return undefined
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
-
-        if (this.manager?.baseUrl) return this.manager.baseUrl
-
-        return this.isPublished
-            ? `${this.bakedGrapherURL ?? "/grapher"}/${this.displaySlug}`
-            : undefined
+        return this._chartPageUrl
     }
 
-    @computed private get canonicalUrlIfIsNarrativeChart(): string | undefined {
-        if (!this.narrativeChartInfo) return undefined
+    set chartPageUrl(url: string | undefined) {
+        this._chartPageUrl = url
+    }
 
-        const { parentChartSlug, queryParamsForParentChart } =
-            this.narrativeChartInfo
+    @computed private get canonicalQueryStr(): string {
+        if (!this.narrativeChartContext) return this.queryStr
 
-        const combinedQueryParams = {
-            ...queryParamsForParentChart,
+        return queryParamsToStr({
+            ...this.narrativeChartContext.parentChartQueryParams,
             ...this.changedParams,
-        }
-
-        return `${this.bakedGrapherURL}/${parentChartSlug}${queryParamsToStr(
-            combinedQueryParams
-        )}`
+        })
     }
 
     /**
@@ -4108,19 +4142,10 @@ export class GrapherState
      * e.g. https://ourworldindata.org/grapher/life-expectancy?tab=map
      */
     @computed get canonicalUrl(): string | undefined {
-        if (this.canonicalUrlOverride !== undefined)
-            return this.canonicalUrlOverride ?? undefined
-        return (
-            this.canonicalUrlIfIsNarrativeChart ??
-            (this.baseUrl ? this.baseUrl + this.queryStr : undefined)
-        )
-    }
-
-    @computed get isOnCanonicalUrl(): boolean {
-        if (!this.canonicalUrl) return false
-        return (
-            getWindowUrl().pathname === Url.fromURL(this.canonicalUrl).pathname
-        )
+        const pageUrl =
+            this.narrativeChartContext?.parentChartPageUrl ?? this.chartPageUrl
+        if (!pageUrl) return undefined
+        return pageUrl + this.canonicalQueryStr
     }
 
     private makeEmbedUrl(baseUrl: string): string {

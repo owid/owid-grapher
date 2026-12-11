@@ -42,6 +42,7 @@ export const RelatedCharts = ({ charts }: { charts: RelatedChart[] }) => {
             enablePopulatingUrlParams={true}
             isEmbeddedInAnOwidPage={true}
             isEmbeddedInADataPage={false}
+            isPublished={true}
             config={{
                 archiveContext: activeChart.archiveContext,
                 enableKeyboardShortcuts: false,

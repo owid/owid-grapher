@@ -20,7 +20,7 @@ Add or update synonym entries in `site/search/synonymUtils.ts` so that our Algol
     - `git checkout master` to switch to the main branch.
     - `git pull` to get the latest changes.
     - If either command fails (e.g. uncommitted changes), explain clearly what's happening and help resolve it. For uncommitted changes, `git stash` is usually the right fix.
-    - Create and checkout a new branch: `git checkout -b add-synonym-<username>-<date>` where `<username>` is the GitHub username and `<date>` is today's date as YYYYMMDD (e.g. `add-synonym-bastianherre-20260413`).
+    - Create and checkout a new branch: `git checkout -b synonyms-<username>-<date>` where `<username>` is the GitHub username and `<date>` is today's date as MMDD (e.g. `synonyms-bastianherre-0413`). Keep it within 28 characters: the branch's staging server name truncates longer names.
 
 2. Ask the user what synonyms they want to add. They can describe it in natural language (e.g. "add WHO as a synonym for World Health Organization" or "make 'EV' and 'electric vehicle' synonyms").
 
@@ -75,7 +75,7 @@ These apply to synonyms in general (not just organizations) — apply them proac
 ## Important notes
 
 - Each synonym group is an array of equivalent terms — all terms in a group are treated as interchangeable for search.
-- If a same-day `add-synonym-<username>-<date>` branch and PR already exist, continue on them (commit + push to the open PR) rather than forcing a brand-new branch.
+- If a same-day `synonyms-<username>-<date>` branch and PR already exist, continue on them (commit + push to the open PR) rather than forcing a brand-new branch.
 - When adding _producer/organization_ synonyms specifically, you can validate relevance against the data: real producers live in the grapher `origins` table, and you can rank them by how many published charts they back (join `origins` → `origins_variables` → `chart_dimensions` → `charts`) to focus on high-value omissions.
 - Country name synonyms are handled separately via the `countries` utility and should NOT be added to this file. If the user asks for a country synonym, explain this and point them to the country data instead — unless it's a geographic term not covered by the countries list (like "gaza", "palestine" which are already in the file).
 - The synonyms in this file are pushed to Algolia during deployment via `baker/algolia/configureAlgolia.ts`. No manual Algolia action is needed.

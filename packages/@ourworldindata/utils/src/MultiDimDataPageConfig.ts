@@ -228,26 +228,19 @@ export class MultiDimDataPageConfig {
                 }))
             )
         }
-        if (view.indicators.x) {
-            dimensions.push({
-                property: DimensionProperty.x,
-                variableId: view.indicators.x.id,
-                display: view.indicators.x.display,
-            })
-        }
-        if (view.indicators.size) {
-            dimensions.push({
-                property: DimensionProperty.size,
-                variableId: view.indicators.size.id,
-                display: view.indicators.size.display,
-            })
-        }
-        if (view.indicators.color) {
-            dimensions.push({
-                property: DimensionProperty.color,
-                variableId: view.indicators.color.id,
-                display: view.indicators.color.display,
-            })
+        for (const property of [
+            DimensionProperty.x,
+            DimensionProperty.size,
+            DimensionProperty.color,
+            DimensionProperty.map,
+        ] as const) {
+            const indicator = view.indicators[property]
+            if (indicator)
+                dimensions.push({
+                    property,
+                    variableId: indicator.id,
+                    display: indicator.display,
+                })
         }
         return dimensions
     }

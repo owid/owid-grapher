@@ -331,6 +331,8 @@ export interface FeaturedMetricFailure {
 export interface FeaturedMetricRecordsResult {
     records: ChartRecord[]
     failures: FeaturedMetricFailure[]
+    /** Each FM record's rank among its topic's featured metrics, by objectID */
+    rankings: Map<string, number>
 }
 
 export async function createFeaturedMetricRecords(
@@ -348,6 +350,7 @@ export async function createFeaturedMetricRecords(
 
     const featuredMetricRecords: ChartRecord[] = []
     const failures: FeaturedMetricFailure[] = []
+    const rankings = new Map<string, number>()
 
     for (const featuredMetric of expandedFeaturedMetrics) {
         const correspondingRecord = findMatchingRecordByPathnameAndQueryParams(
@@ -372,6 +375,7 @@ export async function createFeaturedMetricRecords(
         )
 
         const objectID = generateObjectID(featuredMetric, correspondingRecord)
+        rankings.set(objectID, featuredMetric.ranking)
 
         featuredMetricRecords.push({
             ...correspondingRecord,
@@ -385,7 +389,7 @@ export async function createFeaturedMetricRecords(
         })
     }
 
-    return { records: featuredMetricRecords, failures }
+    return { records: featuredMetricRecords, failures, rankings }
 }
 
 export function maybeAddChangeInPrefix(
@@ -508,6 +512,26 @@ export async function getBoostedFeaturedMetricUrls(
 }
 
 /**
+ * Whether a record is the original (non-FM) chart of a boosted featured
+ * metric. Shared by the Algolia and turbopuffer indexers.
+ */
+export function makeIsBoostedRecord(
+    boostedUrls: Set<string>
+): (record: ChartRecord) => boolean {
+    // Pre-parse the boosted URLs for efficient matching
+    const parsedBoostedUrls = [...boostedUrls].map((u) => Url.fromURL(u))
+    return (record) => {
+        if (record.isFM || parsedBoostedUrls.length === 0) return false
+        const recordUrl = createRecordUrl(record)
+        return parsedBoostedUrls.some(
+            (fmUrl) =>
+                fmUrl.pathname === recordUrl.pathname &&
+                fmUrl.areQueryParamsEqual(recordUrl)
+        )
+    }
+}
+
+/**
  * For each non-FM record whose URL matches a boosted featured metric,
  * boost its score if necessary. This should be called after scaling so
  * that it doesn't distort the score distribution for other records.
@@ -517,28 +541,12 @@ export function applyFeaturedMetricBoosts(
     boostedUrls: Set<string>
 ): ChartRecord[] {
     if (boostedUrls.size === 0) return records
-
-    // Pre-parse the boosted URLs for efficient matching
-    const parsedBoostedUrls = [...boostedUrls].map((u) => Url.fromURL(u))
-
-    return records.map((record) => {
-        if (record.isFM) return record
-
-        const recordUrl = createRecordUrl(record)
-        const isBoosted = parsedBoostedUrls.some(
-            (fmUrl) =>
-                fmUrl.pathname === recordUrl.pathname &&
-                fmUrl.areQueryParamsEqual(recordUrl)
-        )
-
-        if (isBoosted) {
-            return {
-                ...record,
-                score: Math.max(record.score, BOOSTED_FM_SCORE),
-            }
-        }
-        return record
-    })
+    const isBoosted = makeIsBoostedRecord(boostedUrls)
+    return records.map((record) =>
+        isBoosted(record)
+            ? { ...record, score: Math.max(record.score, BOOSTED_FM_SCORE) }
+            : record
+    )
 }
 
 /** GrapherState for the config with a zero-row table built from each indicator's metadata */

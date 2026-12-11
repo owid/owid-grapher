@@ -49,7 +49,7 @@ export async function mapSlugsToIds(
                     SELECT c.id, cc.slug
                     FROM charts c
                     JOIN chart_configs cc ON cc.id = c.configId
-                    WHERE cc.config ->> "$.isPublished" = "true"
+                    WHERE c.published
                 `
             ),
         ])
@@ -91,12 +91,12 @@ export async function mapSlugsToConfigs(
                 FROM chart_slug_redirects csr
                 JOIN charts c ON csr.chart_id = c.id
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
                 UNION
                 SELECT cc.slug, cc.config AS config, c.id AS id
                 FROM charts c
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
             `
         )
         .then((results) =>
@@ -252,23 +252,28 @@ export async function getChartSlugById(
     return chart.slug
 }
 
+export type ChartRowWithConfig = Pick<
+    DbPlainChart,
+    "id" | "configId" | "forceDatapage" | "published"
+> & {
+    config: DbEnrichedChartConfig["config"]
+}
+
 export const getChartConfigById = async (
     knex: db.KnexReadonlyTransaction,
     grapherId: number
-): Promise<
-    | (Pick<DbPlainChart, "id" | "forceDatapage"> & {
-          config: DbEnrichedChartConfig["config"]
-      })
-    | undefined
-> => {
+): Promise<ChartRowWithConfig | undefined> => {
     const grapher = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<
+            DbPlainChart,
+            "id" | "configId" | "forceDatapage" | "published"
+        > & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, c.forceDatapage, cc.config as config
+            SELECT c.id, c.configId, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE c.id=?
@@ -280,8 +285,31 @@ export const getChartConfigById = async (
 
     return {
         id: grapher.id,
+        configId: grapher.configId,
         forceDatapage: Boolean(grapher.forceDatapage),
+        published: Boolean(grapher.published),
         config: parseAndMigrateChartConfig(grapher.config),
+    }
+}
+
+export async function getChartSettingsByChartId(
+    knex: db.KnexReadonlyTransaction,
+    chartId: number
+): Promise<Pick<DbPlainChart, "forceDatapage" | "published">> {
+    const row = await db.knexRawFirst<
+        Pick<DbPlainChart, "forceDatapage" | "published">
+    >(
+        knex,
+        `-- sql
+            SELECT forceDatapage, published
+            FROM charts
+            WHERE id = ?
+        `,
+        [chartId]
+    )
+    return {
+        forceDatapage: Boolean(row?.forceDatapage),
+        published: Boolean(row?.published),
     }
 }
 
@@ -300,19 +328,18 @@ export async function getChartIdByConfigId(
 export async function getChartConfigBySlug(
     knex: db.KnexReadonlyTransaction,
     slug: string
-): Promise<
-    Pick<DbPlainChart, "id"> & {
-        config: DbEnrichedChartConfig["config"]
-    }
-> {
+): Promise<ChartRowWithConfig> {
     const row = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<
+            DbPlainChart,
+            "id" | "configId" | "forceDatapage" | "published"
+        > & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, cc.config as config
+            SELECT c.id, c.configId, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE cc.slug = ?`,
@@ -321,23 +348,13 @@ export async function getChartConfigBySlug(
 
     if (!row) throw new JsonError(`No chart found for slug ${slug}`, 404)
 
-    return { id: row.id, config: parseAndMigrateChartConfig(row.config) }
-}
-
-export async function getForceDatapageByChartId(
-    knex: db.KnexReadonlyTransaction,
-    chartId: number
-): Promise<boolean> {
-    const row = await db.knexRawFirst<Pick<DbPlainChart, "forceDatapage">>(
-        knex,
-        `-- sql
-            SELECT forceDatapage
-            FROM charts
-            WHERE id = ?
-        `,
-        [chartId]
-    )
-    return !!row?.forceDatapage
+    return {
+        id: row.id,
+        configId: row.configId,
+        forceDatapage: Boolean(row.forceDatapage),
+        published: Boolean(row.published),
+        config: parseAndMigrateChartConfig(row.config),
+    }
 }
 
 export async function isInheritanceEnabledForChart(
@@ -602,7 +619,7 @@ export const oldChartFieldList = `
         chart_configs.config->>"$.tab" AS tab,
         chart_configs.chartType IS NOT NULL AS hasChartTab,
         JSON_EXTRACT(chart_configs.config, "$.hasMapTab") = true AS hasMapTab,
-        JSON_EXTRACT(chart_configs.config, "$.isPublished") = true AS isPublished,
+        charts.published AS isPublished,
         charts.lastEditedAt,
         charts.lastEditedByUserId,
         lastEditedByUser.fullName AS lastEditedBy,
@@ -653,7 +670,7 @@ export const getMostViewedGrapherIdsByChartType = async (
             JOIN charts c ON c.configId = cc.id
             WHERE a.url LIKE "https://ourworldindata.org/grapher/%"
                 AND cc.chartType = ?
-                AND cc.config ->> "$.isPublished" = "true"
+                AND c.published
             ORDER BY a.views_365d DESC
             LIMIT ?
         `,
@@ -662,9 +679,9 @@ export const getMostViewedGrapherIdsByChartType = async (
     return ids.map((row) => row.id)
 }
 
-// Needs `charts` and `chart_configs` joined under those names
+// Needs `charts` joined under that name
 const LISTED_CHART_CLAUSE = `-- sql
-    chart_configs.config->>"$.isPublished" = "true"
+    charts.published
     AND NOT EXISTS (
         SELECT 1 FROM chart_tags ct
         JOIN tags t ON ct.tagId = t.id
@@ -830,7 +847,7 @@ export async function getAllPublishedChartSlugs(
             SELECT cc.slug
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config->>"$.isPublished" = "true"
+            WHERE c.published
         `
     )
     return rows.map((row) => row.slug)

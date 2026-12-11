@@ -52,8 +52,7 @@ const preFetchCommonVariables = async (
             SELECT variableId, COUNT(variableId) AS useCount
             FROM chart_dimensions cd
             JOIN charts c ON cd.chartId = c.id
-            JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config ->> "$.isPublished" = "true"
+            WHERE c.published
             GROUP BY variableId
             ORDER BY COUNT(variableId) DESC
             LIMIT ??
@@ -152,7 +151,7 @@ export const obtainAvailableEntitiesForGraphers = async (
             SELECT c.id, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config ->> "$.isPublished" = 'true'
+            WHERE c.published
             ${chartIds?.length ? `AND c.id IN (${chartIds.join(",")})` : ""}
         `
     )

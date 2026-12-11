@@ -643,6 +643,163 @@ describe(sortColumnStore, () => {
         expect(result["pops"]).toEqual([21, 99, 123])
         expect(result).toBe(columnStore)
     })
+
+    it("handles empty stores and single-row stores", () => {
+        expect(sortColumnStore({}, ["a"])).toEqual({})
+
+        const emptyRows = { a: [], b: [] }
+        expect(sortColumnStore(emptyRows, ["a"])).toBe(emptyRows)
+
+        const oneRow = { a: [42], b: ["x"] }
+        expect(sortColumnStore(oneRow, ["a"])).toBe(oneRow)
+    })
+
+    it("detects already-sorted two-column stores without copying", () => {
+        const store = {
+            a: ["can", "can", "mex", "usa", "usa"],
+            b: [1, 2, 1, 1, 2],
+        }
+        expect(sortColumnStore(store, ["a", "b"])).toBe(store)
+    })
+
+    it("stably sorts bounded integers via counting sort (including negatives)", () => {
+        const n = 200
+        const years = Array.from({ length: n }, (_, i) => ((i * 7) % 15) - 5)
+        const ids = Array.from({ length: n }, (_, i) => i)
+        const result = sortColumnStore({ year: years, id: ids }, ["year"])
+
+        for (let i = 1; i < n; i++) {
+            const prevYear = result.year[i - 1] as number
+            const currYear = result.year[i] as number
+            expect(prevYear).toBeLessThanOrEqual(currYear)
+            if (prevYear === currYear) {
+                expect(result.id[i - 1] as number).toBeLessThan(
+                    result.id[i] as number
+                )
+            }
+        }
+    })
+
+    it("stably sorts wide-range integers and floats", () => {
+        const n = 150
+        const vals = Array.from({ length: n }, (_, i) => {
+            if (i % 10 === 0) return -0
+            if (i % 10 === 1) return 0
+            if (i % 10 === 2) return -1e15 + i
+            if (i % 10 === 3) return 1e15 - i
+            return Math.sin(i) * 1000
+        })
+        const ids = Array.from({ length: n }, (_, i) => i)
+        const result = sortColumnStore({ val: vals, id: ids }, ["val"])
+
+        for (let i = 1; i < n; i++) {
+            const prev = result.val[i - 1] as number
+            const curr = result.val[i] as number
+            expect(prev).toBeLessThanOrEqual(curr)
+            if (prev === curr) {
+                expect(result.id[i - 1] as number).toBeLessThan(
+                    result.id[i] as number
+                )
+            }
+        }
+    })
+
+    it("stably sorts low-cardinality and high-cardinality string columns", () => {
+        const n = 200
+        const entities = ["usa", "can", "mex", "deu", "fra", "jpn"]
+        const lowCard = Array.from(
+            { length: n },
+            (_, i) => entities[(i * 5) % entities.length]
+        )
+        const highCard = Array.from(
+            { length: n },
+            (_, i) => `item_${String((i * 73) % n).padStart(3, "0")}`
+        )
+        const ids = Array.from({ length: n }, (_, i) => i)
+
+        const resLow = sortColumnStore({ entity: lowCard, id: ids }, ["entity"])
+        for (let i = 1; i < n; i++) {
+            const prev = resLow.entity[i - 1] as string
+            const curr = resLow.entity[i] as string
+            expect(prev <= curr).toBe(true)
+            if (prev === curr) {
+                expect(resLow.id[i - 1] as number).toBeLessThan(
+                    resLow.id[i] as number
+                )
+            }
+        }
+
+        const resHigh = sortColumnStore({ key: highCard, id: ids }, ["key"])
+        for (let i = 1; i < n; i++) {
+            expect(
+                (resHigh.key[i - 1] as string) <= (resHigh.key[i] as string)
+            ).toBe(true)
+        }
+    })
+
+    it("stably sorts two columns above the small-array threshold", () => {
+        const n = 200
+        const entities = ["Zambia", "Belgium", "Japan", "France", "Kenya"]
+        const store = {
+            entity: Array.from(
+                { length: n },
+                (_, i) => entities[(i * 3) % entities.length]
+            ),
+            year: Array.from({ length: n }, (_, i) => 2020 - (i % 20)),
+            id: Array.from({ length: n }, (_, i) => i),
+        }
+
+        const result = sortColumnStore(store, ["entity", "year"])
+
+        for (let i = 1; i < n; i++) {
+            const cmpEntity =
+                (result.entity[i - 1] as string) < (result.entity[i] as string)
+                    ? -1
+                    : (result.entity[i - 1] as string) >
+                        (result.entity[i] as string)
+                      ? 1
+                      : 0
+            expect(cmpEntity).toBeLessThanOrEqual(0)
+            if (cmpEntity !== 0) continue
+
+            const prevYear = result.year[i - 1] as number
+            const currYear = result.year[i] as number
+            expect(prevYear).toBeLessThanOrEqual(currYear)
+            if (prevYear === currYear) {
+                expect(result.id[i - 1] as number).toBeLessThan(
+                    result.id[i] as number
+                )
+            }
+        }
+    })
+
+    it("throws when a sort column is missing from the store", () => {
+        const store = { a: [2, 1], b: [1, 2] }
+        expect(() => sortColumnStore(store, ["a", "missing"])).toThrow(
+            /missing/
+        )
+        expect(() => sortColumnStore(store, ["missing"])).toThrow(/missing/)
+    })
+
+    it("falls back cleanly on Infinity and ErrorValues", () => {
+        const n = 100
+        const withInf = Array.from({ length: n }, (_, i) =>
+            i === 10 ? Infinity : i === 20 ? -Infinity : n - i
+        )
+        const resInf = sortColumnStore({ val: withInf }, ["val"])
+        expect(resInf.val[0]).toBe(-Infinity)
+        expect(resInf.val[n - 1]).toBe(Infinity)
+
+        const withErr = Array.from({ length: n }, (_, i) =>
+            i % 10 === 0
+                ? ErrorValueTypes.MissingValuePlaceholder
+                : `str_${String(n - i).padStart(3, "0")}`
+        )
+        const resErr = sortColumnStore({ val: withErr }, ["val"])
+        // ErrorValue.toString() is "", which sorts before non-empty strings
+        expect(resErr.val[0]).toBe(ErrorValueTypes.MissingValuePlaceholder)
+        expect(resErr.val[n - 1]).toBe("str_099")
+    })
 })
 
 describe(concatColumnStores, () => {

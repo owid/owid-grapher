@@ -94,11 +94,13 @@ test.describe("Copy as Markdown", () => {
     }) => {
         await context.grantPermissions(["clipboard-read", "clipboard-write"])
         const editor = await openEditor(
-            await seedChart({
-                ...lineChart(indicators.lifeExpectancy),
-                slug: "published-life-expectancy",
-                isPublished: true,
-            })
+            await seedChart(
+                {
+                    ...lineChart(indicators.lifeExpectancy),
+                    slug: "published-life-expectancy",
+                },
+                { published: true }
+            )
         )
         const form = await editor.openTab("Publishing")
 
@@ -369,7 +371,7 @@ test.describe("Tags", () => {
 })
 
 test.describe("Data page", () => {
-    test("forcing a data page is saved with the chart", async ({
+    test("forcing a data page saves it right away, without saving the chart", async ({
         seedChart,
         openEditor,
         page,
@@ -380,18 +382,19 @@ test.describe("Data page", () => {
         const toggle = editor.checkbox("Force to be a data page")
         await expect(toggle).not.toBeChecked()
 
-        await toggle.check()
-
-        const saveRequest = page.waitForRequest(
-            (request) =>
-                request.method() === "PUT" &&
-                new URL(request.url()).pathname ===
-                    `/admin/api/charts/${chart.id}`
-        )
-        expect(await editor.saveChanges()).toEqual({})
-        expect(
-            new URL((await saveRequest).url()).searchParams.get("forceDatapage")
-        ).toBe("true")
+        const [patchRequest] = await Promise.all([
+            page.waitForRequest(
+                (request) =>
+                    request.method() === "PATCH" &&
+                    new URL(request.url()).pathname ===
+                        `/admin/api/charts/${chart.id}`
+            ),
+            // the toggle flips only once the server has stored the change
+            toggle.click(),
+        ])
+        expect(patchRequest.postDataJSON()).toEqual({ forceDatapage: true })
+        expect((await patchRequest.response())?.ok()).toBe(true)
+        await expect(toggle).toBeChecked()
 
         const reopened = await openEditor(chart)
         await reopened.openTab("Publishing")

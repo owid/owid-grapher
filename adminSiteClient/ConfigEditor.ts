@@ -71,11 +71,15 @@ export interface ConfigEditorManager {
     store: IndicatorStore
     /** Where the preview loads catalog data, such as region lists, from */
     catalogUrl?: string
+    /** Without it, the preview links to no admin pages */
+    adminBaseUrl?: string
     scatterDefaults?: OwidChartDimensionInterface[]
     /** Without it, indicator names are plain text */
     indicatorUrl?: (
         dimension: OwidChartDimensionInterface
     ) => string | undefined
+    /** The preview links to `<chartPageBaseUrl>/<slug>`; without it, the preview has no chart page */
+    chartPageBaseUrl?: string
 
     onSave: (
         config: GrapherInterface,
@@ -120,6 +124,7 @@ export class ConfigEditor {
         this.store = this.manager.store
 
         this.grapherState = new GrapherState({
+            adminBaseUrl: this.manager.adminBaseUrl,
             additionalDataLoaderFn: (catalogKey) =>
                 loadCatalogData(catalogKey, {
                     baseUrl: this.manager.catalogUrl ?? PRODUCTION_CATALOG_URL,
@@ -160,6 +165,11 @@ export class ConfigEditor {
             reaction(
                 () => this.isModified,
                 (isModified) => this.manager.onModifiedChange?.(isModified)
+            ),
+            reaction(
+                () => this.chartPageUrl,
+                (url) => (this.grapherState.chartPageUrl = url),
+                { fireImmediately: true }
             )
         )
         if (this.manager.syncTabWithUrl)
@@ -257,6 +267,12 @@ export class ConfigEditor {
 
     @computed get features(): EditorFeatures {
         return new EditorFeatures(this)
+    }
+
+    @computed private get chartPageUrl(): string | undefined {
+        const { chartPageBaseUrl } = this.manager
+        if (!chartPageBaseUrl) return undefined
+        return `${chartPageBaseUrl}/${this.grapherState.displaySlug}`
     }
 
     @action.bound updateLiveGrapher(config: GrapherInterface): void {
@@ -361,16 +377,14 @@ export class ConfigEditor {
         await this.commitDimensionsAndReloadData()
     }
 
-    async saveGrapher({
-        onError,
-    }: { onError?: () => void } = {}): Promise<void> {
+    /** Resolves to false when the host rejected the save */
+    async saveGrapher(): Promise<boolean> {
         const { patchConfig } = this
         let saved: GrapherInterface | void
         try {
             saved = await this.manager.onSave(patchConfig, this)
         } catch {
-            onError?.()
-            return
+            return false
         }
         runInAction(() => {
             const savedPatch = saved ?? patchConfig
@@ -404,6 +418,7 @@ export class ConfigEditor {
             }
             this.markAsSaved(savedPatch)
         })
+        return true
     }
 }
 

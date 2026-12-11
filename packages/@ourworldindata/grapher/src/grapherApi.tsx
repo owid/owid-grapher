@@ -67,6 +67,7 @@ export interface FromApiOptions extends GrapherApiOptionsBase {
 function defaultGrapherConfigOverrides(): Partial<GrapherProgrammaticInterface> {
     return {
         manager: {}, // explicitly set this, so that `useIdealBounds` is false and we can specify custom bounds
+        enableServerSideDownloads: false,
     }
 }
 

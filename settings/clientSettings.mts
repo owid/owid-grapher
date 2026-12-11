@@ -33,6 +33,8 @@ export const ARCHIVE_BASE_URL: string | null =
 export const BAKED_GRAPHER_URL: string =
     process.env.BAKED_GRAPHER_URL ?? `${BAKED_BASE_URL}/grapher`
 
+export const FONTS_CSS_URL: string = `${BAKED_BASE_URL}/fonts.css`
+
 // Thumbnails are rendered by Cloudflare functions, which the admin server doesn't
 // serve, so in development they come from production unless set (e.g. to the
 // local functions server, http://localhost:<WRANGLER_PORT>/grapher).

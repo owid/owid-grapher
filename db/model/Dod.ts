@@ -157,7 +157,7 @@ export async function getDodsUsage(
         FROM ${ChartConfigsTableName} cc
         JOIN ${ChartsTableName} c ON c.configId = cc.id
         WHERE cc.config LIKE "%#dod:%"
-        AND cc.config->>"$.isPublished" = "true"`
+        AND c.published`
     ).then((rows) =>
         rows.reduce(
             (acc, cur) => {

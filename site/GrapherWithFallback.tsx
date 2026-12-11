@@ -17,6 +17,7 @@ export interface GrapherWithFallbackProps {
     isEmbeddedInAnOwidPage: boolean
     isEmbeddedInADataPage: boolean
     isPreviewing?: boolean
+    isPublished: boolean
 }
 
 export function GrapherWithFallback(props: GrapherWithFallbackProps) {
@@ -54,6 +55,7 @@ export function GrapherWithFallback(props: GrapherWithFallbackProps) {
                     isEmbeddedInAnOwidPage={props.isEmbeddedInAnOwidPage}
                     isEmbeddedInADataPage={props.isEmbeddedInADataPage}
                     isPreviewing={isPreviewing}
+                    isPublished={props.isPublished}
                 />
             ) : (
                 <figure

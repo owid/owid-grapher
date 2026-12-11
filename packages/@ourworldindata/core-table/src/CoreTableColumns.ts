@@ -24,6 +24,8 @@ import {
     stripOuterParentheses,
     getTimeInterval,
     getAttributionShortFromVariable,
+    isNegativeInfinity,
+    isPositiveInfinity,
 } from "@ourworldindata/utils"
 import { CoreTable } from "./CoreTable.js"
 import type { OwidTable } from "./OwidTable.js"
@@ -376,14 +378,17 @@ export abstract class AbstractCoreColumn<
         return table.has(slug) ? table.columnStore[slug] : []
     }
 
-    @imemo get validRowIndices(): number[] {
+    @imemo get validRowIndices(): Int32Array {
         // Read the memoized getter once; going through it per element is slow
         const allValues = this.valuesIncludingErrorValues
-        const indices: number[] = []
+        const indices = new Int32Array(allValues.length)
+        let numValid = 0
         for (let i = 0; i < allValues.length; i++) {
-            if (isNotErrorValue(allValues[i])) indices.push(i)
+            if (isNotErrorValue(allValues[i])) indices[numValid++] = i
         }
-        return indices
+        return numValid === indices.length
+            ? indices
+            : indices.slice(0, numValid)
     }
 
     @imemo get values(): JS_TYPE[] {
@@ -569,23 +574,135 @@ export abstract class AbstractCoreColumn<
         return valueByTimeAndEntityName
     }
 
-    // NOTE: this uses the original times, so any tolerance is effectively unapplied.
-    @imemo get valueByEntityNameAndOriginalTime(): Map<
+    // Single-pass lookup of closest values at targetTimes using original times
+    // (any prior tolerance is unapplied), without allocating row objects or
+    // per-entity time maps. Entities with no rows inside the target window are omitted.
+    valuesByEntityNameAtOriginalTimes(
+        targetTimes: Time[],
+        tolerance = 0
+    ): Map<
         EntityName,
-        Map<Time, JS_TYPE>
+        { time: Time | undefined; value: JS_TYPE | undefined }[]
     > {
-        const valueByEntityNameAndTime = new Map<
+        const result = new Map<
             EntityName,
-            Map<Time, JS_TYPE>
+            { time: Time | undefined; value: JS_TYPE | undefined }[]
         >()
-        this.owidRows.forEach((row) => {
-            if (!valueByEntityNameAndTime.has(row.entityName))
-                valueByEntityNameAndTime.set(row.entityName, new Map())
-            valueByEntityNameAndTime
-                .get(row.entityName)!
-                .set(row.originalTime, row.value)
-        })
-        return valueByEntityNameAndTime
+        const numTargets = targetTimes.length
+        if (numTargets === 0) return result
+
+        // Compute the bounding window [min(target) - tolerance, max(target) + tolerance]
+        // up front so out-of-window rows can be skipped before any Map lookup
+        let windowMin = Infinity
+        let windowMax = -Infinity
+        let hasUnboundedTarget = false
+        for (let j = 0; j < numTargets; j++) {
+            const targetTime = targetTimes[j]
+            if (
+                isNegativeInfinity(targetTime) ||
+                isPositiveInfinity(targetTime)
+            ) {
+                hasUnboundedTarget = true
+                break
+            }
+            if (targetTime < windowMin) windowMin = targetTime
+            if (targetTime > windowMax) windowMax = targetTime
+        }
+        const effectiveTolerance = Math.max(0, tolerance)
+        const minAcceptedTime = hasUnboundedTarget
+            ? -Infinity
+            : windowMin - effectiveTolerance
+        const maxAcceptedTime = hasUnboundedTarget
+            ? Infinity
+            : windowMax + effectiveTolerance
+
+        const entityNames = this.allEntityNames
+        const originalTimes = this.originalTimes
+        const values = this.values
+
+        for (let i = 0; i < originalTimes.length; i++) {
+            const time = originalTimes[i]
+            if (time < minAcceptedTime || time > maxAcceptedTime) continue
+
+            const entityName = entityNames[i]
+            const value = values[i]
+
+            let entityValues = result.get(entityName)
+            if (entityValues === undefined) {
+                entityValues = new Array(numTargets)
+                for (let j = 0; j < numTargets; j++) {
+                    entityValues[j] = { time: undefined, value: undefined }
+                }
+                result.set(entityName, entityValues)
+            }
+
+            for (let j = 0; j < numTargets; j++) {
+                const targetTime = targetTimes[j]
+                const current = entityValues[j]
+                if (isNegativeInfinity(targetTime)) {
+                    if (current.time === undefined || time <= current.time) {
+                        current.time = time
+                        current.value = value
+                    }
+                } else if (isPositiveInfinity(targetTime)) {
+                    if (current.time === undefined || time >= current.time) {
+                        current.time = time
+                        current.value = value
+                    }
+                } else if (time === targetTime) {
+                    current.time = time
+                    current.value = value
+                } else if (tolerance !== 0) {
+                    const diff = Math.abs(time - targetTime)
+                    if (diff <= tolerance) {
+                        const bestDiff =
+                            current.time === undefined
+                                ? Infinity
+                                : Math.abs(current.time - targetTime)
+                        // Prefer later times on equidistant ties (matching findClosestTime),
+                        // and let later rows overwrite earlier ones for duplicate original times
+                        if (
+                            diff < bestDiff ||
+                            (diff === bestDiff &&
+                                (current.time === undefined ||
+                                    time >= current.time))
+                        ) {
+                            current.time = time
+                            current.value = value
+                        }
+                    }
+                }
+            }
+        }
+
+        return result
+    }
+
+    // Parallel originalTimes/values arrays per entity (used by data-table sparklines).
+    @imemo get originalTimesAndValuesByEntityName(): Map<
+        EntityName,
+        { originalTimes: Time[]; values: JS_TYPE[] }
+    > {
+        const map = new Map<
+            EntityName,
+            { originalTimes: Time[]; values: JS_TYPE[] }
+        >()
+        const entityNames = this.allEntityNames
+        const originalTimes = this.originalTimes
+        const values = this.values
+
+        for (let i = 0; i < originalTimes.length; i++) {
+            const entityName = entityNames[i]
+            let entry = map.get(entityName)
+            if (entry === undefined) {
+                entry = { originalTimes: [], values: [] }
+                map.set(entityName, entry)
+            }
+            entry.originalTimes.push(originalTimes[i])
+            entry.values.push(values[i])
+        }
+
+        return map
     }
 
     // Not using owidRows for performance reasons

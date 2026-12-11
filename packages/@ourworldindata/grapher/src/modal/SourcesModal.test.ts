@@ -5,9 +5,10 @@ import { SourcesModal } from "./SourcesModal"
 
 type IndicatorOverrides = Partial<OwidColumnDef>
 
-const makeTabs = (
-    indicators: IndicatorOverrides[]
-): { title: string; attribution?: string; timespan?: string }[] => {
+const makeModal = (
+    indicators: IndicatorOverrides[],
+    primaryColumnSlugs?: string[]
+): SourcesModal => {
     const defs: OwidColumnDef[] = indicators.map((overrides, index) => ({
         slug: `indicator_${index}`,
         type: ColumnTypeNames.Numeric,
@@ -16,9 +17,16 @@ const makeTabs = (
     const table = new OwidTable([], defs)
     const manager = {
         inputColumnsWithSources: defs.map((def) => table.get(def.slug)),
+        primaryColumnSlugs,
         base: { current: null },
     }
-    return new SourcesModal({ manager }).tabs.map((tab) => ({
+    return new SourcesModal({ manager })
+}
+
+const makeTabs = (
+    indicators: IndicatorOverrides[]
+): { title: string; attribution?: string; timespan?: string }[] => {
+    return makeModal(indicators).tabs.map((tab) => ({
         title: tab.title,
         attribution: tab.attribution,
         timespan: tab.timespan,
@@ -259,5 +267,43 @@ describe("SourcesModal tabs for indicators that differ only in timespan", () => 
             { title: "GDP", attribution: "GDP (1990)", timespan: "1990" },
             { title: "GDP", attribution: "GDP (2000)", timespan: "2000" },
         ])
+    })
+})
+
+describe("SourcesModal initial tab", () => {
+    const gdp = {
+        slug: "gdp",
+        name: "GDP",
+        presentation: { titlePublic: "GDP" },
+    }
+    const population = {
+        slug: "population",
+        name: "Population",
+        presentation: { titlePublic: "Population" },
+    }
+
+    it("opens on the tab holding a column the chart tab renders", () => {
+        const modal = makeModal([gdp, population], ["population"])
+        expect(modal.initialTab?.title).toBe("Population")
+    })
+
+    it("opens on the first indicator if the chart tab renders none of them", () => {
+        const modal = makeModal([gdp, population], ["life_expectancy"])
+        expect(modal.initialTab?.title).toBe("GDP")
+    })
+
+    it("opens on a merged tab if the rendered indicator was merged into it", () => {
+        const modal = makeModal(
+            [
+                population,
+                { ...gdp, slug: "gdp_1990s", timespan: "1990-2000" },
+                { ...gdp, slug: "gdp_2010s", timespan: "2010-2020" },
+            ],
+            ["gdp_2010s"]
+        )
+        expect(modal.initialTab).toMatchObject({
+            title: "GDP",
+            timespan: "1990-2020",
+        })
     })
 })

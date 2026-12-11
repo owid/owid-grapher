@@ -54,6 +54,7 @@ import {
     DATA_API_URL,
     BAKED_GRAPHER_URL,
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     CATALOG_URL,
 } from "../../settings/clientSettings.mjs"
 
@@ -79,6 +80,7 @@ export type MultiDimDataPageContentProps = {
     relatedResearchCandidates: DataPageRelatedResearch[]
     imageMetadata: Record<string, ImageMetadata>
     isPreviewing?: boolean
+    isPublished: boolean
     archiveContext?: ArchiveContext
     initialViewData?: MultiDimDataPageInitialViewData
     initialViewDimensions?: MultiDimDimensionChoices
@@ -102,6 +104,7 @@ export function DataPageContent({
     canonicalUrl,
     config,
     isPreviewing,
+    isPublished,
     faqEntries,
     primaryTopic,
     topicArea,
@@ -128,6 +131,12 @@ export function DataPageContent({
                 }),
             manager: managerRef.current,
             archiveContext,
+            chartPageUrl:
+                slug && isPublished
+                    ? `${BAKED_GRAPHER_URL}/${slug}`
+                    : undefined,
+            adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
             isConfigReady: false,
         })
     )
@@ -228,7 +237,8 @@ export function DataPageContent({
                 viewConfigId: grapherConfigUuid,
             }
             managerRef.current.analyticsContext = analyticsContext
-            managerRef.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${grapherConfigUuid}`
+            if (isPublished)
+                managerRef.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${grapherConfigUuid}`
 
             void Promise.all([variableMetadataPromise, grapherConfigPromise])
                 .then(async ([variableMetadata, grapherConfig]) => {
@@ -253,9 +263,7 @@ export function DataPageContent({
                         if (inputTable) grapherState.inputTable = inputTable
                     })
 
-                    if (slug) {
-                        grapherConfigWithBase.slug = slug // Needed for the URL used for sharing.
-                    }
+                    if (slug) grapherConfigWithBase.slug = slug
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
                     // multiple times while flashing.
@@ -298,6 +306,7 @@ export function DataPageContent({
             config,
             inputTableFetcher,
             isPreviewing,
+            isPublished,
             slug,
             baseGrapherConfig,
         ]
@@ -355,8 +364,6 @@ export function DataPageContent({
         }
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
-        grapher.bakedGrapherURL = BAKED_GRAPHER_URL
-        grapher.adminBaseUrl = ADMIN_BASE_URL
         updateGrapher(grapher, settings, queryParams)
         // NOTE (Martin): This is the only way I was able to set the initial
         // state on page load. Reconsider after the Grapher state refactor, i.e.
@@ -584,6 +591,7 @@ export function MultiDimDataPageContent({
     canonicalUrl,
     config,
     isPreviewing,
+    isPublished,
     faqEntries,
     primaryTopic,
     topicArea,
@@ -600,6 +608,7 @@ export function MultiDimDataPageContent({
             queryStr={location.search}
             archiveContext={archiveContext}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             // Only on other sites, where nothing around the embed says which
             // explorer it is. Our own pages either render MultiDim directly
             // (live articles) or iframe it from the same origin (archived
@@ -616,6 +625,7 @@ export function MultiDimDataPageContent({
             canonicalUrl={canonicalUrl}
             config={config}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             faqEntries={faqEntries}
             primaryTopic={primaryTopic}
             topicArea={topicArea}

@@ -51,7 +51,6 @@ export {
     findClosestTime,
     es6mapValues,
     type DataValue,
-    valuesByEntityAtTimes,
     diffDatesInDays,
     parseIntOrUndefined,
     anyToString,
@@ -458,6 +457,18 @@ export {
 
 export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
 export {
+    TURBOPUFFER_REGIONS,
+    type TurbopufferRegion,
+    DEFAULT_TURBOPUFFER_REGION,
+    isTurbopufferRegion,
+    type TurbopufferIndex,
+    TURBOPUFFER_CHARTS_INDEX,
+    TURBOPUFFER_PAGES_INDEX,
+    TURBOPUFFER_INDEXES,
+    type TurbopufferIndexName,
+    prefixedIndex,
+} from "./search/turbopuffer.js"
+export {
     type AlgoliaHostOption,
     getAlgoliaBaseUrl,
     getAlgoliaHostClientOptions,
@@ -488,3 +499,5 @@ export {
     validateTagGraphEdges,
     type TagGraphValidationResult,
 } from "./tagGraph/TagGraph.js"
+
+export { binarySearchSortedIndex, int32Range } from "./TypedArrayUtils.js"

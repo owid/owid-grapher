@@ -1,5 +1,5 @@
 $schema: "http://json-schema.org/draft-07/schema#"
-$id: &schemaUrl "https://files.ourworldindata.org/schemas/grapher-schema.012.json"
+$id: &schemaUrl "https://files.ourworldindata.org/schemas/grapher-schema.013.json"
 required:
   - $schema
 type: object
@@ -30,9 +30,6 @@ properties:
   subtitle:
     type: string
     description: The longer subtitle text to show beneath the title
-  isPublished:
-    type: boolean
-    description: Indicates if the chart is published on Our World In Data or still in draft
   originUrl:
     type: string
     description: The page containing this chart where more context can be found
@@ -95,6 +92,7 @@ properties:
             - "size"
             - "color"
             - "table"
+            - "map"
         display:
           type: object
           properties:

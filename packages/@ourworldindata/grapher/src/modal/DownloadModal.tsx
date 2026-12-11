@@ -75,8 +75,8 @@ export interface DownloadModalManager {
     displaySlug: string
     rasterize: GrapherRasterizeFn
     staticBounds?: Bounds
-    staticBoundsWithDetails?: Bounds
-    baseUrl?: string
+    chartPageUrl?: string
+    enableServerSideDownloads?: boolean
     queryStr?: string
     externalQueryParams?: QueryParams
     tableForDownload: OwidTable
@@ -92,7 +92,6 @@ export interface DownloadModalManager {
     hasArchivedPage?: boolean
     showAdminControls?: boolean
     isWikimediaExport?: boolean
-    isPublished?: boolean
     inputColumnSlugs?: string[]
     isServerSideDownloadAvailable?: boolean
     logImageDownloadEvent?: (action: GrapherImageDownloadEvent) => void
@@ -265,7 +264,10 @@ export function DownloadModalVisTab({
 
     const exported =
         exportState.status === "ready" ? exportState.result : undefined
-    const fallbackPngUrl = `${manager.baseUrl || ""}.png${manager.queryStr || ""}`
+    const fallbackPngUrl =
+        manager.chartPageUrl && manager.enableServerSideDownloads
+            ? `${manager.chartPageUrl}.png${manager.queryStr || ""}`
+            : undefined
     const pngPreviewUrl = useObjectUrl(exported?.blob) || fallbackPngUrl
     const svgPreviewUrl = useObjectUrl(exported?.svgBlob)
 
@@ -274,11 +276,8 @@ export function DownloadModalVisTab({
 
     const captionedChartBounds =
         manager.captionedChartBounds ?? DEFAULT_GRAPHER_BOUNDS
-    const targetBounds =
-        shouldIncludeDetails && !isExportingSquare
-            ? (manager.staticBoundsWithDetails ?? exportBounds)
-            : exportBounds
-    const { width: targetWidth, height: targetHeight } = targetBounds
+    const { width: targetWidth, height: targetHeight } =
+        exported ?? exportBounds
 
     let previewWidth: number
     let previewHeight: number
@@ -304,7 +303,7 @@ export function DownloadModalVisTab({
         const filename = `${manager.displaySlug}.png`
         if (exported) {
             triggerDownloadFromBlob(filename, exported.blob)
-        } else {
+        } else if (fallbackPngUrl) {
             triggerDownloadFromUrl(filename, fallbackPngUrl)
         }
         manager.logImageDownloadEvent?.("chart_download_png")
@@ -359,7 +358,9 @@ export function DownloadModalVisTab({
                             onClick={onPngDownload}
                             imageStyle={imageStyle}
                             trackingNote="chart_download_modal_vis_png"
-                            disabled={isRegenerating}
+                            disabled={
+                                isRegenerating || (!exported && !fallbackPngUrl)
+                            }
                         />
                         <DownloadButton
                             title="Vector graphic (SVG)"
@@ -607,9 +608,7 @@ export const DownloadModalDataTab = (props: DownloadModalProps) => {
             slug: props.manager.displaySlug,
             searchParams: new URLSearchParams(props.manager.queryStr),
             externalSearchParams,
-            baseUrl:
-                props.manager.baseUrl ??
-                `/grapher/${props.manager.displaySlug}`,
+            baseUrl: props.manager.chartPageUrl ?? "",
 
             // BlankOwidTable is a factory function, not a component
             /* oxlint-disable react/capitalized-calls */
@@ -620,7 +619,7 @@ export const DownloadModalDataTab = (props: DownloadModalProps) => {
             inputColumnSlugs: props.manager.inputColumnSlugs,
         }
     }, [
-        props.manager.baseUrl,
+        props.manager.chartPageUrl,
         props.manager.displaySlug,
         props.manager.queryStr,
         props.manager.externalQueryParams,

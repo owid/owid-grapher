@@ -40,6 +40,7 @@ import {
 } from "./ScatterUtils"
 import { Triangle } from "./Triangle"
 import { ColorScale } from "../color/ColorScale"
+import { DualAxis } from "../axis/Axis"
 import { BASE_FONT_SIZE } from "../core/GrapherConstants"
 import { roundFontSize, scaleFontSize } from "../chart/ChartUtils"
 
@@ -100,15 +101,29 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
         )
     }
 
+    // Props are read through computed getters so that a re-render of the
+    // parent with unchanged values doesn't invalidate initialRenderSeries
+    @computed private get dualAxis(): DualAxis {
+        return this.props.dualAxis
+    }
+
+    @computed private get isConnected(): boolean {
+        return this.props.isConnected
+    }
+
+    @computed private get baseFontSize(): number {
+        return this.props.baseFontSize
+    }
+
     @computed private get bounds(): Bounds {
-        return this.props.dualAxis.innerBounds
+        return this.dualAxis.innerBounds
     }
 
     // When focusing multiple entities, we hide some information to declutter
     @computed private get isSubtleForeground(): boolean {
         return (
             this.focusedSeriesNames.length > 1 &&
-            this.props.seriesArray.some((series) => series.points.length > 2)
+            this.seriesArray.some((series) => series.points.length > 2)
         )
     }
 
@@ -141,9 +156,7 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
         // it should not be enforced earlier than that.
         return Math.max(
             radius,
-            this.props.isConnected
-                ? SCATTER_LINE_MIN_WIDTH
-                : SCATTER_POINT_MIN_RADIUS
+            this.isConnected ? SCATTER_LINE_MIN_WIDTH : SCATTER_POINT_MIN_RADIUS
         )
     }
 
@@ -156,10 +169,7 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
         return roundFontSize(
             Math.max(
                 fontSize,
-                scaleFontSize(
-                    SCATTER_LABEL_MIN_FONT_SIZE,
-                    this.props.baseFontSize
-                )
+                scaleFontSize(SCATTER_LABEL_MIN_FONT_SIZE, this.baseFontSize)
             )
         )
     }
@@ -171,9 +181,9 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
     // Pre-transform data for rendering
     @computed private get initialRenderSeries(): ScatterRenderSeries[] {
         const { seriesArray, colorScale, bounds } = this
-        const xAxis = this.props.dualAxis.horizontalAxis.clone()
+        const xAxis = this.dualAxis.horizontalAxis.clone()
         xAxis.range = bounds.xRange()
-        const yAxis = this.props.dualAxis.verticalAxis.clone()
+        const yAxis = this.dualAxis.verticalAxis.clone()
         yAxis.range = this.bounds.yRange()
         const placeX = xAxis.placer,
             placeY = yAxis.placer
@@ -221,7 +231,12 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
 
     @computed private get renderSeries(): ScatterRenderSeries[] {
         // Draw the largest points first so that smaller ones can sit on top of them
-        const renderData = this.initialRenderSeries
+        // Shallow-copy so that the cached initialRenderSeries isn't mutated
+        // and observer children receive new series objects when hover or
+        // focus changes
+        const renderData = this.initialRenderSeries.map((series) => ({
+            ...series,
+        }))
 
         for (const series of renderData) {
             series.isHover = this.hoveredSeriesNames.includes(series.seriesName)
@@ -236,19 +251,19 @@ export class ScatterPointsWithLabels extends React.Component<ScatterPointsWithLa
                 series,
                 this.isSubtleForeground,
                 this.hideConnectedScatterLines,
-                this.props.baseFontSize
+                this.baseFontSize
             )
             series.midLabels = makeMidLabels(
                 series,
                 this.isSubtleForeground,
                 this.hideConnectedScatterLines,
-                this.props.baseFontSize
+                this.baseFontSize
             )
             series.endLabel = makeEndLabel(
                 series,
                 this.isSubtleForeground,
                 this.hideConnectedScatterLines,
-                this.props.baseFontSize
+                this.baseFontSize
             )
             series.allLabels = [series.startLabel]
                 .concat(series.midLabels)

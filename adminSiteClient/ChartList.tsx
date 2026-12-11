@@ -79,7 +79,7 @@ export interface ChartListItem {
     slug: GrapherInterface["slug"]
     internalNotes: GrapherInterface["internalNotes"]
     variantName: GrapherInterface["variantName"]
-    isPublished: GrapherInterface["isPublished"]
+    isPublished: boolean
     tab: GrapherInterface["tab"]
     hasMapTab: GrapherInterface["hasMapTab"]
 
@@ -721,20 +721,8 @@ export class ChartList extends React.Component<ChartListProps> {
             : makeUnpublishConfirmMessage(await this.fetchRefs(chart.id))
         if (!window.confirm(message)) return
 
-        const patch: GrapherInterface = await admin.getJSON(
-            `/api/charts/${chart.id}.patchConfig.json`
-        )
-        await admin.requestJSON(
-            `/api/charts/${chart.id}`,
-            shouldPublish
-                ? {
-                      ...patch,
-                      isPublished: true,
-                      slug: patch.slug || slug,
-                  }
-                : lodash.omit(patch, "isPublished"),
-            "PUT"
-        )
+        const succeeded = await this.trySetPublished(chart, shouldPublish, slug)
+        if (!succeeded) return
 
         const now = new Date().toISOString()
         const updatedChart: ChartListItem = {
@@ -756,6 +744,31 @@ export class ChartList extends React.Component<ChartListProps> {
                 const index = charts.findIndex((c) => c.id === chart.id)
                 if (index !== -1) charts[index] = updatedChart
             })
+    }
+
+    private async trySetPublished(
+        chart: ChartListItem,
+        shouldPublish: boolean,
+        fallbackSlug: string
+    ): Promise<boolean> {
+        const { admin } = this.context
+        const path = `/api/charts/${chart.id}`
+        try {
+            if (shouldPublish && !chart.slug) {
+                const patch: GrapherInterface = await admin.getJSON(
+                    `${path}.patchConfig.json`
+                )
+                await admin.requestJSON(
+                    path,
+                    { ...patch, slug: fallbackSlug },
+                    "PUT"
+                )
+            }
+            await admin.requestJSON(path, { published: shouldPublish }, "PATCH")
+            return true
+        } catch {
+            return false
+        }
     }
 
     @bind async getTags() {
