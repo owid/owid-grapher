@@ -74,7 +74,7 @@ import {
     hasMultipleIndicators,
     planIndicatorPanes,
 } from "./indicatorPanePlan.js"
-import { shouldShowIndicatorList } from "./stitchedIndicatorList.js"
+import { getIndicatorListMode } from "./stitchedIndicatorList.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 
 /** Set from the query string of the admin's preview routes */
@@ -284,7 +284,7 @@ async function arrangeIndicatorPanes(
         multiIndicator: {
             type: "stitched",
             indicators: stitchedPane.indicators,
-            showIndicatorList: shouldShowIndicatorList(
+            indicatorListMode: getIndicatorListMode(
                 stitchedPane.indicators,
                 panes.map((pane) => sliceMetadata.get(pane.variableId))
             ),

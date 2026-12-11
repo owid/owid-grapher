@@ -1,5 +1,9 @@
 import * as _ from "lodash-es"
-import { StitchedIndicator, VariableSliceMetadata } from "@ourworldindata/types"
+import {
+    IndicatorListMode,
+    StitchedIndicator,
+    VariableSliceMetadata,
+} from "@ourworldindata/types"
 import { hasDistinctValues } from "./stitchIndicatorPanes.js"
 
 type SliceClass = "age" | "sex" | "year"
@@ -151,39 +155,41 @@ export function classifySliceFromTitles(
 }
 
 /**
- * Whether a stitched pane lists its indicators. The list is left out when it
- * would only repeat the chart's legend:
- * - when the indicators differ in nothing but their titles, or
- * - when they are one measure sliced by age group, sex or year, so that the
- *   list would read "0–4, 5–9, 10–14, …". Their short descriptions may then
- *   differ only in the way their titles do.
- *
- * Title variants, units or "What you should know" that differ are always
- * worth listing.
+ * How much of its indicator list a stitched pane shows:
+ * - none, when the indicators differ in nothing but their titles, since the
+ *   list would only repeat the chart's legend;
+ * - the first few, when they are one measure sliced by age group, sex or
+ *   year, and their short descriptions differ only in the way their titles
+ *   do. The rest would repeat the same description, which the pane can't
+ *   show once for all of them;
+ * - all of it otherwise. Title variants, units or "What you should know" that
+ *   differ are always worth listing.
  */
-export function shouldShowIndicatorList(
+export function getIndicatorListMode(
     indicators: StitchedIndicator[],
     /** Each indicator's, in the same order */
     sliceMetadata: (VariableSliceMetadata | undefined)[]
-): boolean {
+): IndicatorListMode {
     // Fields are only set on the indicators when they differ between them
     const differsBeyondDescriptions = indicators.some(
         (indicator) =>
             indicator.titleVariant || indicator.unit || indicator.descriptionKey
     )
-    if (differsBeyondDescriptions) return true
+    if (differsBeyondDescriptions) return "all"
     const descriptionsDiffer = indicators.some(
         (indicator) => indicator.descriptionShort
     )
-    if (!descriptionsDiffer) return false
+    if (!descriptionsDiffer) return "none"
 
     const sliceClass =
         classifySliceFromMetadata(sliceMetadata) ??
         classifySliceFromTitles(indicators.map((indicator) => indicator.title))
-    if (!sliceClass) return true
+    if (!sliceClass) return "all"
 
     const descriptions = indicators.map(
         (indicator) => indicator.descriptionShort ?? ""
     )
-    return classifySliceFromTitles(descriptions) !== sliceClass
+    return classifySliceFromTitles(descriptions) === sliceClass
+        ? "firstFew"
+        : "all"
 }

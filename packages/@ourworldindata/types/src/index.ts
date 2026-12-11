@@ -351,6 +351,7 @@ export {
     type StitchedIndicator,
     type SourceWithIndicatorLinks,
     type MultiIndicatorMetadata,
+    type IndicatorListMode,
     type AuxiliaryIndicatorRole,
     type Distribution,
     type DataPageV2ContentFields,

@@ -157,7 +157,7 @@ describe("a chart with several indicators", () => {
     ): MultiIndicatorMetadata => ({
         type: "stitched",
         indicators,
-        showIndicatorList: true,
+        indicatorListMode: "all",
         sourcesWithIndicatorLinks: [],
         ...fields,
     })
@@ -245,12 +245,57 @@ describe("a chart with several indicators", () => {
                 multiIndicator: stitched(
                     [{ title: "Coal" }, { title: "Gas" }],
                     {
-                        showIndicatorList: false,
+                        indicatorListMode: "none",
                     }
                 ),
             })
         )
         expect(view.queryByRole("heading", { name: "2 indicators" })).toBeNull()
+    })
+
+    it("lists the first three of indicators that differ only by age, and counts the rest", () => {
+        const ages = ["0-4", "5-9", "10-14", "15-19", "20-24"]
+        const view = render(
+            multiIndicatorBox({
+                multiIndicator: stitched(
+                    ages.map((age) => ({
+                        title: `Ages ${age}`,
+                        descriptionShort: `Deaths among people aged ${age}.`,
+                    })),
+                    { indicatorListMode: "firstFew" }
+                ),
+            })
+        )
+        const listed = ages.map(
+            (age) =>
+                !view
+                    .getByText(`Deaths among people aged ${age}.`)
+                    .closest("li")?.hidden
+        )
+        expect(listed).toEqual([true, true, true, false, false])
+        expect(view.getByText("…and 2 other similar indicators")).toBeTruthy()
+        expect(
+            view.queryByRole("button", { name: /Show more indicators/ })
+        ).toBeNull()
+    })
+
+    it("lists all of a short list of indicators that differ only by sex", () => {
+        const view = render(
+            multiIndicatorBox({
+                multiIndicator: stitched(
+                    [
+                        { title: "Men", descriptionShort: "Deaths among men." },
+                        {
+                            title: "Women",
+                            descriptionShort: "Deaths among women.",
+                        },
+                    ],
+                    { indicatorListMode: "firstFew" }
+                ),
+            })
+        )
+        expect(view.getByText("Deaths among women.")).toBeTruthy()
+        expect(view.queryByText(/other similar indicator/)).toBeNull()
     })
 
     it("puts every indicator's pane in the HTML, without repeating an id", () => {

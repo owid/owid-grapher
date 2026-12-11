@@ -3,7 +3,7 @@ import { StitchedIndicator, VariableSliceMetadata } from "@ourworldindata/types"
 import {
     classifySliceFromMetadata,
     classifySliceFromTitles,
-    shouldShowIndicatorList,
+    getIndicatorListMode,
 } from "./stitchedIndicatorList.js"
 
 const sliceDimensions = (
@@ -171,7 +171,7 @@ describe(classifySliceFromTitles, () => {
     })
 })
 
-describe(shouldShowIndicatorList, () => {
+describe(getIndicatorListMode, () => {
     const noSliceMetadata = AGES.map(() => undefined)
     const ageSliceMetadata = AGES.map((age) => sliceDimensions({ age }))
     const ageIndicators: StitchedIndicator[] = AGES.map((age) => ({
@@ -179,49 +179,49 @@ describe(shouldShowIndicatorList, () => {
         descriptionShort: `Deaths among people aged ${age} years.`,
     }))
 
-    it("hides a list of titles alone", () => {
+    it("leaves out a list of titles alone", () => {
         expect(
-            shouldShowIndicatorList(
+            getIndicatorListMode(
                 [{ title: "Coal" }, { title: "Gas" }, { title: "Oil" }],
                 [undefined, undefined, undefined]
             )
-        ).toBe(false)
+        ).toBe("none")
     })
 
     it("shows a list of titles whose variants differ", () => {
         expect(
-            shouldShowIndicatorList(
+            getIndicatorListMode(
                 [
                     { title: "Population", titleVariant: "estimates" },
                     { title: "Population", titleVariant: "projections" },
                 ],
                 [undefined, undefined]
             )
-        ).toBe(true)
+        ).toBe("all")
     })
 
-    it("hides the list of an age slice, known from its slice metadata", () => {
-        expect(shouldShowIndicatorList(ageIndicators, ageSliceMetadata)).toBe(
-            false
+    it("lists the first few of an age slice, known from its slice metadata", () => {
+        expect(getIndicatorListMode(ageIndicators, ageSliceMetadata)).toBe(
+            "firstFew"
         )
     })
 
-    it("hides the list of an age slice, known from its titles", () => {
-        expect(shouldShowIndicatorList(ageIndicators, noSliceMetadata)).toBe(
-            false
+    it("lists the first few of an age slice, known from its titles", () => {
+        expect(getIndicatorListMode(ageIndicators, noSliceMetadata)).toBe(
+            "firstFew"
         )
     })
 
-    it("hides the list of a slice of two", () => {
+    it("lists the first few of a slice of two", () => {
         expect(
-            shouldShowIndicatorList(
+            getIndicatorListMode(
                 [
                     { title: "Men", descriptionShort: "Deaths among men." },
                     { title: "Women", descriptionShort: "Deaths among women." },
                 ],
                 [undefined, undefined]
             )
-        ).toBe(false)
+        ).toBe("firstFew")
     })
 
     it.each<[string, Partial<StitchedIndicator>]>([
@@ -231,17 +231,17 @@ describe(shouldShowIndicatorList, () => {
     ])("shows the list of a slice when a %s differs", (_field, difference) => {
         const [first, ...rest] = ageIndicators
         expect(
-            shouldShowIndicatorList(
+            getIndicatorListMode(
                 [{ ...first, ...difference }, ...rest],
                 ageSliceMetadata
             )
-        ).toBe(true)
+        ).toBe("all")
     })
 
     it("shows the list of a slice when a description says more than the slice", () => {
         const [first, ...rest] = ageIndicators
         expect(
-            shouldShowIndicatorList(
+            getIndicatorListMode(
                 [
                     {
                         ...first,
@@ -252,19 +252,19 @@ describe(shouldShowIndicatorList, () => {
                 ],
                 ageSliceMetadata
             )
-        ).toBe(true)
+        ).toBe("all")
     })
 
     it("shows the list of indicators that aren't a slice by age, sex or year", () => {
         const causes = ["Malaria", "Measles", "Meningitis", "Tetanus"]
         expect(
-            shouldShowIndicatorList(
+            getIndicatorListMode(
                 causes.map((cause) => ({
                     title: `Deaths from ${cause.toLowerCase()}`,
                     descriptionShort: `Estimated deaths from ${cause}.`,
                 })),
                 causes.map((cause) => sliceDimensions({ cause }))
             )
-        ).toBe(true)
+        ).toBe("all")
     })
 })
