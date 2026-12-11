@@ -137,7 +137,6 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         "variantName",
         "containerTitle",
         "availableEntities",
-        "originalAvailableEntities",
         "availableTabs",
         "titleVariant",
         "chartConfigId",
@@ -155,11 +154,9 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         ["containerTitle", 1],
     ],
     distinctBy: "chart_key",
-    // Featured-metric copies first, by their rank in the topic, as Algolia's
-    // `11000 − ranking` score did
+    // A topic's picks come first, but from a query of their own (see
+    // `topicPicks.ts`), so the browse order is popularity alone
     browseRankBy: [
-        ["isFM", "desc"],
-        ["fmRank", "asc"],
         ["popularity", "desc"],
         ["id", "asc"],
     ],
@@ -273,6 +270,8 @@ export interface TurbopufferQuery {
      * an `<attribute>_highlight` with that text and the matched ranges.
      */
     highlight?: Readonly<Record<string, "none" | "sentence">>
+    /** Attributes to return besides the index's, e.g. `pickOrder` for topic picks */
+    extraAttributes?: readonly string[]
 }
 
 /** One highlighted text attribute, as turbopuffer returns it */
@@ -471,19 +470,15 @@ export interface ChartDatasetFilters {
 
 /**
  * The charts index's filters, as the Algolia index's facet filters: country,
- * topic and dataset filters, and which featured-metric (FM) copies take part.
- * FM copies are editorial picks for browsing a topic, so a typed search
- * leaves them out; the income-group-specific ones (an FM restricted to, say,
- * low-income countries) only show once a country is selected.
+ * topic and dataset filters. A topic's picks are fetched by their own query
+ * (`topicPicksFilter`), so nothing here concerns them.
  */
 export function chartFilters({
-    query = "",
     countries = [],
     requireAllCountries = false,
     topics = [],
     datasets = {},
 }: {
-    query?: string
     countries?: string[]
     requireAllCountries?: boolean
     /** Charts tagged with any of these topics */
@@ -493,12 +488,10 @@ export function chartFilters({
     const filters: Filter[] = []
     if (countries.length > 0)
         filters.push(entityFilter(countries, requireAllCountries))
-    else filters.push(["isIncomeGroupSpecificFM", "Eq", false])
     if (topics.length > 0) filters.push(["tags", "ContainsAny", topics])
     for (const [attribute, values] of Object.entries(datasets))
         if (values && values.length > 0)
             filters.push([attribute, "ContainsAny", values])
-    if (query.trim()) filters.push(["isFM", "Eq", false])
     return filters
 }
 
@@ -623,7 +616,10 @@ function buildTextQuery(
             rank_by: index.browseRankBy,
             filters: combine(facetFilters),
             limit: distinctLimit(index, limit),
-            include_attributes: [...index.attributes],
+            include_attributes: [
+                ...index.attributes,
+                ...(params.extraAttributes ?? []),
+            ],
         }
 
     const text = textClauses(index, query, { lastAsPrefix: true })
@@ -656,7 +652,10 @@ function buildTextQuery(
         // neither a query word nor the fuzzy query are filtered out
         filters: combine([...facetFilters, ["Or", matchFilters]]),
         limit: distinctLimit(index, limit),
-        include_attributes: [...index.attributes],
+        include_attributes: [
+            ...index.attributes,
+            ...(params.extraAttributes ?? []),
+        ],
         compute_attributes: highlightAttributes(params),
     }
 }
@@ -844,6 +843,31 @@ export async function queryTurbopuffer(
                   index
               ).slice(0, params.limit ?? DEFAULT_LIMIT)
             : rows,
+        performance: json.performance,
+        billing: json.billing,
+    }
+}
+
+/**
+ * Several unranked searches of one namespace (each a text match, or without a
+ * query the browse order) in one request, e.g. a topic's picks next to its
+ * browse; the rows of each, in order
+ */
+export async function multiQueryTurbopuffer(
+    apiKey: string,
+    index: TurbopufferIndex,
+    queries: TurbopufferQuery[],
+    /** In order of preference (see postQuery) */
+    regions: readonly TurbopufferRegion[]
+): Promise<Omit<TurbopufferResult, "rows"> & { results: Row[][] }> {
+    const json = await postQuery<NamespaceMultiQueryResponse>(
+        apiKey,
+        index.namespace,
+        { queries: queries.map((params) => buildTextQuery(index, params)) },
+        regions
+    )
+    return {
+        results: json.results.map((result) => result.rows ?? []),
         performance: json.performance,
         billing: json.billing,
     }

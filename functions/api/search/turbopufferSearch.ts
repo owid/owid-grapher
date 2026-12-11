@@ -16,13 +16,17 @@ import {
     countTurbopuffer,
     getFilterNamesOfType,
     getPrefixedGdocPath,
+    incomeGroupOfCountries,
+    multiQueryTurbopuffer,
     normalizePinnedSearch,
+    orderTopicPicks,
     pageFilters,
     prefixedIndex,
     queryTurbopuffer,
     rankTopicsOfChartHits,
     TOPIC_PAGE_TYPES,
     TOPIC_VOTING_CHART_HITS,
+    topicPicksFilter,
     TURBOPUFFER_CHARTS_INDEX,
     TURBOPUFFER_PAGES_INDEX,
     type TurbopufferHighlight,
@@ -209,7 +213,6 @@ function chartsQuery(
         ...SEARCH_TUNING.charts,
         query,
         filters: chartFilters({
-            query,
             countries: names(FilterType.COUNTRY),
             requireAllCountries: state.requireAllCountries,
             topics: names(FilterType.TOPIC),
@@ -359,8 +362,98 @@ const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
     })
 
 /**
+ * Most picks a topic browse fetches: a topic's lists hold at most 9, and a
+ * browse asks for at most a topic's two lists (default and income group)
+ */
+const MAX_TOPIC_PICKS = 50
+
+/**
+ * One page of browsing topics without a query: the topics' picks (the admin's
+ * featured metrics) first, in their editors' order, then the topics' other
+ * charts by popularity. The picks and the browse come from one multi-query;
+ * a pick isn't listed again among the browsed charts. Picks needn't carry
+ * their topic's tag, so they add to the topic's count.
+ */
+async function browseTopicsWithPicks(
+    request: TurbopufferRequest,
+    state: SearchState,
+    topics: string[],
+    params: TurbopufferQuery,
+    offset: number,
+    length: number
+): Promise<{ rows: Row[]; nbHits: number }> {
+    const names = (type: FilterType): string[] => [
+        ...getFilterNamesOfType(state.filters, type),
+    ]
+    const countries = names(FilterType.COUNTRY)
+    const group = incomeGroupOfCountries(countries)
+    const filters = params.filters ?? []
+    // The browse's own filters but the topic, on the chart's own countries
+    const pickFilters = [
+        ...chartFilters({
+            countries,
+            requireAllCountries: state.requireAllCountries,
+            datasets: {
+                datasetProducts: names(FilterType.DATASET_PRODUCT),
+                datasetNamespaces: names(FilterType.DATASET_NAMESPACE),
+                datasetVersions: names(FilterType.DATASET_VERSION),
+                datasetProducers: names(FilterType.DATASET_PRODUCER),
+            },
+        }),
+        topicPicksFilter(topics, group),
+    ]
+    const index = prefixedIndex(
+        TURBOPUFFER_CHARTS_INDEX,
+        request.namespacePrefix
+    )
+    // Picks take the first places, so the browse needs no more rows than
+    // the page's end to fill it
+    const limit = Math.min(offset + length, MAX_BROWSED_RESULTS)
+    const [
+        {
+            results: [pickRows = [], browsedRows = []],
+        },
+        browsedCount,
+    ] = await Promise.all([
+        multiQueryTurbopuffer(
+            request.apiKey,
+            index,
+            [
+                {
+                    query: "",
+                    filters: pickFilters,
+                    limit: MAX_TOPIC_PICKS,
+                    extraAttributes: ["pickOrder"],
+                },
+                { query: "", filters, limit },
+            ],
+            request.regions
+        ),
+        countIndex(request, TURBOPUFFER_CHARTS_INDEX, filters, {
+            distinct: true,
+        }),
+    ])
+    const picks = orderTopicPicks(pickRows, topics, group)
+    const pickKeys = new Set(picks.map((row) => row.chart_key))
+    const rows = [
+        ...picks,
+        ...browsedRows.filter((row) => !pickKeys.has(row.chart_key)),
+    ]
+    const untaggedPicks = picks.filter(
+        (row) =>
+            !((row.tags as string[] | undefined) ?? []).some((tag) =>
+                topics.includes(tag)
+            )
+    ).length
+    return {
+        rows: rows.slice(offset, offset + length),
+        nbHits: browsedCount + untaggedPicks,
+    }
+}
+
+/**
  * Answers a type=charts search: reranked with a query, by popularity without
- * one, when featured-metric copies of the topic's charts come first
+ * one, when a topic's picks come first (browseTopicsWithPicks)
  */
 export async function searchChartsTurbopuffer(
     request: TurbopufferRequest,
@@ -370,25 +463,29 @@ export async function searchChartsTurbopuffer(
     baseUrl: string
 ): Promise<SearchApiResponse> {
     const params = chartsQuery(state)
-    const filters = params.filters ?? []
-    const hasTopics =
-        getFilterNamesOfType(state.filters, FilterType.TOPIC).size > 0
-    const { rows, nbHits } = await searchIndex(
-        request,
-        TURBOPUFFER_CHARTS_INDEX,
-        params,
-        page * hitsPerPage,
-        hitsPerPage,
-        // Browsing counts what it lists, one row per chart. An FM copy shares
-        // its chart's `chart_key`, so the two are one result; but under a topic
-        // the copy can be listed without its chart (FMs are picked per topic,
-        // and the chart needn't carry the tag), so only counting charts would
-        // miss it. Without a topic every chart is listed and a distinct count
-        // would pass turbopuffer's 10,000 groups, so FM copies are left out.
-        hasTopics
-            ? { filters, distinct: true }
-            : { filters: [...filters, ["isFM", "Eq", false]], distinct: false }
-    )
+    const topics = [...getFilterNamesOfType(state.filters, FilterType.TOPIC)]
+    const offset = page * hitsPerPage
+    const { rows, nbHits } =
+        !params.query && topics.length > 0
+            ? await browseTopicsWithPicks(
+                  request,
+                  state,
+                  topics,
+                  params,
+                  offset,
+                  hitsPerPage
+              )
+            : await searchIndex(
+                  request,
+                  TURBOPUFFER_CHARTS_INDEX,
+                  params,
+                  offset,
+                  hitsPerPage,
+                  // Browsing counts what it lists, one row per chart. Without
+                  // a topic every chart is listed, and a distinct count would
+                  // pass turbopuffer's 10,000 groups; each chart is one row.
+                  { filters: params.filters ?? [], distinct: false }
+              )
     return {
         query: state.query,
         results: toChartHits(rows, baseUrl),
@@ -669,7 +766,7 @@ async function titleMatches(
         queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
             ...AUTOCOMPLETE_TUNING,
             query,
-            filters: chartFilters({ query }),
+            filters: chartFilters({}),
             limit: AUTOCOMPLETE_CHARTS_FETCHED,
         }),
         queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {

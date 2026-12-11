@@ -1,4 +1,5 @@
 import { FeaturedMetricIncomeGroup } from "@ourworldindata/types"
+import type { Filter } from "@turbopuffer/turbopuffer"
 import type { OwidIncomeGroupCode } from "../regions/regionsTypes.js"
 import { countriesByName, incomeGroupsByCode } from "../regions/regionsUtils.js"
 
@@ -73,4 +74,62 @@ export function incomeGroupOfCountries(
     )
     const [group] = groups
     return groups.size === 1 ? group : undefined
+}
+
+/**
+ * The charts on any of the topics' pick lists a browse could use: each
+ * topic's default list, and its list for the income group if there's one
+ * (`orderTopicPicks` chooses)
+ */
+export function topicPicksFilter(
+    topics: readonly string[],
+    group: FeaturedMetricIncomeGroup | undefined
+): Filter {
+    const lists = topics.flatMap((topic) => [
+        topicPickList(topic, FeaturedMetricIncomeGroup.Default),
+        ...(group && group !== FeaturedMetricIncomeGroup.Default
+            ? [topicPickList(topic, group)]
+            : []),
+    ])
+    return ["pickedFor", "ContainsAny", lists]
+}
+
+/**
+ * The topics' picks in their editors' order, from the rows `topicPicksFilter`
+ * found: for each topic, its income group's list when the group is given and
+ * any of the rows is on that list, else its default list. Picks of several
+ * topics interleave by rank, the first topic's first.
+ */
+export function orderTopicPicks<T extends Record<string, unknown>>(
+    rows: readonly T[],
+    topics: readonly string[],
+    group: FeaturedMetricIncomeGroup | undefined
+): T[] {
+    const ranked = rows.map((row) => ({
+        row,
+        rankings: parseTopicPickOrders(
+            Array.isArray(row.pickOrder) ? (row.pickOrder as string[]) : []
+        ),
+    }))
+    const lists = topics.map((topic) => {
+        const groupList = group ? topicPickList(topic, group) : undefined
+        return groupList &&
+            ranked.some(({ rankings }) => rankings.has(groupList))
+            ? groupList
+            : topicPickList(topic, FeaturedMetricIncomeGroup.Default)
+    })
+    return ranked
+        .flatMap(({ row, rankings }) => {
+            // The row's best place over the chosen lists
+            const places = lists.flatMap((list, topicIndex) => {
+                const rank = rankings.get(list)
+                return rank === undefined ? [] : [{ rank, topicIndex }]
+            })
+            const [best] = places.sort(
+                (a, b) => a.rank - b.rank || a.topicIndex - b.topicIndex
+            )
+            return best ? [{ row, ...best }] : []
+        })
+        .sort((a, b) => a.rank - b.rank || a.topicIndex - b.topicIndex)
+        .map(({ row }) => row)
 }

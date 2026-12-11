@@ -4,7 +4,7 @@ Charts and pages indexes in [turbopuffer](https://turbopuffer.com), built from t
 
 ## What's here
 
-- `indexToTurbopuffer.ts --index charts` builds the Algolia charts index's records (charts, explorer views, multi-dim views and the featured-metric copies) through `getChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-v1` namespace.
+- `indexToTurbopuffer.ts --index charts` builds the Algolia charts index's records (charts, explorer views and multi-dim views, without the featured-metric copies the Algolia index also gets) through `getChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-v1` namespace.
 - `indexToTurbopuffer.ts --index pages` does the same for the Algolia pages index's records (`getPagesRecords` in `baker/algolia/utils/pages.ts`: articles, data insights, topic, about and profile pages, one record per 1,000-character content chunk) and the `owid-pages-v1` namespace.
 - `namespaces.ts` holds the schemas and the record-to-row mappings.
 
@@ -23,7 +23,7 @@ Every reader shares one set of namespaces, so writing the index's own namespace 
 
 ### Incremental runs
 
-A run writes only what changed since the last one (`incremental.ts`), instead of re-embedding every row. Every row carries `content_hash`, a hash of all its attributes but the volatile ones (`popularity`, and `fmRank` for charts) and of the schema. For each region, the run reads every row's id, hash and volatile attributes back from the namespace, then:
+A run writes only what changed since the last one (`incremental.ts`), instead of re-embedding every row. Every row carries `content_hash`, a hash of all its attributes but the volatile ones (`popularity`, and `pickedFor` and `pickOrder` for charts) and of the schema. For each region, the run reads every row's id, hash and volatile attributes back from the namespace, then:
 
 - upserts the rows that are new or whose hash changed: turbopuffer embeds these, which is most of a write's cost;
 - patches the volatile attributes of the other rows where they moved: a patch isn't re-embedded and is billed by its bytes;
@@ -33,7 +33,7 @@ The comparison happens in the indexer because turbopuffer's conditional upserts 
 
 - **First run, schema change**: a namespace written before hashes existed, or after a change to the schema (which is part of the hash), gets every row upserted once. `--full` upserts every row anyway, for a change the hash can't see, such as turbopuffer's embedding model.
 - **Failures**: upserts go first and deletes last, and every run plans from what the namespace holds, so a run that fails partway is finished by the next one. Each region is planned on its own, so a region that missed a run catches up.
-- **Mass deletes**: a run that would delete over 10% of a namespace (and over 500 rows) stops before writing to any region, since that's more likely a build that came back short than content going away. Check the build, then rerun with `--allow-mass-delete`.
+- **Mass deletes**: a run that would delete over 10% of a namespace (and over 500 rows) stops before writing to any region, since that's more likely a build that came back short than content going away. Check the build, then rerun with `--allow-mass-delete`. The run that drops the featured-metric copies (about 2,300 of 15,000 rows) is one of these.
 - **Unstable attributes**: an attribute whose value differs between two builds of the same content (an array in another order, say) would re-embed its rows on every run. `--dry-run` with `TURBOPUFFER_API_KEY` set prints each region's plan and which attributes changed on a sample of the rows it would upsert.
 
 A full write of both indexes costs about $0.40 per region.
@@ -53,24 +53,23 @@ To add a region, load it first (`TURBOPUFFER_INDEXING=true yarn indexToTurbopuff
 
 ## Rows
 
-One row per record, featured-metric (FM) copies included: typed searches exclude them (`isFM:false`), so they matter only for browsing without a query.
+One row per record. The Algolia index's featured-metric (FM) copies aren't written: a chart's row lists the topic pick lists it's on instead (`pickedFor`).
 
-| Attribute                                            | Index                                        | From                                                                                                                                       |
-| ---------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                                 |                                              | `objectID` (hashed if over 64 bytes)                                                                                                       |
-| `chart_key`                                          | filterable                                   | `id`, the grouping key Algolia uses for `distinct`                                                                                         |
-| `type`, `slug`, `queryParams`                        | `type` filterable                            | same                                                                                                                                       |
-| `title`, `subtitle`, `variantName`, `containerTitle` | full-text, stemmed                           | same                                                                                                                                       |
-| `tags`                                               | full-text, stemmed, filterable               | same                                                                                                                                       |
-| `availableEntities`                                  | filterable                                   | same, for the country filter; not searched                                                                                                 |
-| `source`                                             |                                              | same, the sources line shown under a hit's title                                                                                           |
-| `availableTabs`, `publishedAt`, `updatedAt`, …       |                                              | same, returned by `/api/search` but not searched                                                                                           |
-| `search_text`                                        | `baai/bge-m3` embedding, fuzzy               | title (variant), container title, the first 300 characters of the subtitle, and tags                                                       |
-| `popularity`                                         |                                              | log-scaled `views_7d` plus editorial credit, 0–1; an FM copy carries its chart's                                                           |
-| `isFM`, `isIncomeGroupSpecificFM`, `fmRank`          | `isFM`, `isIncomeGroupSpecificFM` filterable | whether the row is an FM copy, whether that copy is for one income group, and the copy's `ranking` in its topic (1 first; 0 on other rows) |
-| `pickedFor`, `pickOrder`                             | `pickedFor` filterable                       | the topic pick lists (featured metrics) the chart is on, as `<topic>\|<income group>`, and its rank on each; [] on FM copies               |
-| `indexed_at`                                         |                                              | the start time of the run that last upserted or patched the row                                                                            |
-| `content_hash`                                       |                                              | a hash of the row but its volatile attributes, so an unchanged row isn't upserted again                                                    |
+| Attribute                                            | Index                          | From                                                                                                        |
+| ---------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `id`                                                 |                                | `objectID` (hashed if over 64 bytes)                                                                        |
+| `chart_key`                                          | filterable                     | `id`, the grouping key Algolia uses for `distinct`                                                          |
+| `type`, `slug`, `queryParams`                        | `type` filterable              | same                                                                                                        |
+| `title`, `subtitle`, `variantName`, `containerTitle` | full-text, stemmed             | same                                                                                                        |
+| `tags`                                               | full-text, stemmed, filterable | same                                                                                                        |
+| `availableEntities`                                  | filterable                     | same, for the country filter; not searched                                                                  |
+| `source`                                             |                                | same, the sources line shown under a hit's title                                                            |
+| `availableTabs`, `publishedAt`, `updatedAt`, …       |                                | same, returned by `/api/search` but not searched                                                            |
+| `search_text`                                        | `baai/bge-m3` embedding, fuzzy | title (variant), container title, the first 300 characters of the subtitle, and tags                        |
+| `popularity`                                         |                                | log-scaled `views_7d` plus editorial credit, 0–1                                                            |
+| `pickedFor`, `pickOrder`                             | `pickedFor` filterable         | the topic pick lists (featured metrics) the chart is on, as `<topic>\|<income group>`, and its rank on each |
+| `indexed_at`                                         |                                | the start time of the run that last upserted or patched the row                                             |
+| `content_hash`                                       |                                | a hash of the row but its volatile attributes, so an unchanged row isn't upserted again                     |
 
 `search_text` gathers everything that says what a chart is about: a bare title like "Population" embeds close to every query.
 
@@ -84,8 +83,7 @@ The charts index ranks by two signals besides the text: how many people view a c
 
 - **`popularity` is the 7-day views, log-scaled to 0–1**: `ln(1 + views) / ln(1 + max views)`, the formula of the analytics service's `analytics_popularity`. Views are heavy-tailed, and the log spreads them over the whole range without a tuned midpoint, so every query weighs popularity on one scale. Over the 14,737 chart rows, the median scores 0.27, p90 0.72 and p99 0.93.
 - **A multi-dim view counts only its own views.** The Algolia records give every view of a multi-dim that replaced an explorer the explorer's busiest view count, which put all 920 views of population-and-demography above the Population chart for "population". For its first week, a just-migrated multi-dim's views rank as if they were new.
-- **FM copies keep their editors' order** as `fmRank`, so browsing a topic lists its FMs first, as Algolia's `11000 − ranking` score did.
-- **Topic picks** are the same featured metrics as a lookup: each chart row lists the pick lists it's on (`pickedFor`, `<topic>|<income group>`, only the lists editors made) and its rank on each (`pickOrder`). Browsing a topic can then fetch its picks by `pickedFor` and put them first, without copies (see `topicPicks.ts` in utils). Both are written while the FM copies still are, so readers can move over first.
+- **Topic picks** are the featured metrics as a lookup: each chart row lists the pick lists it's on (`pickedFor`, `<topic>|<income group>`, only the lists editors made) and its rank on each (`pickOrder`). Browsing a topic without a query sends one multi-query: the topic's picks (`pickedFor` contains the topic's default list or, when every selected country is in one income group, that group's list), filtered by the browse's country and dataset filters on the chart's own countries, and the topic's browse by popularity. The API puts the picks first in their editors' order, using the income group's list where the topic has one, and leaves them out of the browsed charts (`browseTopicsWithPicks`, `topicPicks.ts` in utils). A pick needn't carry its topic's tag, so editors can feature a chart from a neighbouring topic. Typed searches and browsing without a topic don't see picks. Algolia instead indexes a copy of each pick per topic and income group, scored `11000 − ranking`, with its countries cut to the group's; turbopuffer doesn't, so a country in no income group and a mix of groups get the default list rather than no picks or two lists interleaved.
 - **`boostInSearch`** (the admin's "boost in search" checkbox) is ignored. It was set on one chart, so "gdp" would suggest total GDP first (#6493), and turbopuffer expressed it as popularity 1. The Algolia indexer still applies it.
 
 Algolia's `score` also had a related-articles term (`+500 × related articles`), a linear scaling to 1,000–10,000 and a +500 bonus on every FM's original chart, all set by hand. turbopuffer turns the two bonuses into views (`popularityViews`): `VIEWS_PER_RELATED_ARTICLE` per article linking to the chart and `VIEWS_FOR_A_PICK` for a chart on any pick list, added before the log scaling. On the log scale a constant lifts quiet charts far more than busy ones, so Algolia's 500 doesn't carry over: both start at 0 (views alone) until a comparison with Algolia's order shows a value that helps.
@@ -97,7 +95,7 @@ The query shapes live in `packages/@ourworldindata/utils/src/search/turbopuffer.
 - **Text match**: the sum of BM25 over the index's text fields (charts: title ×3, subtitle, tags, variantName, containerTitle) with the last word as a prefix, plus a weighted `popularity`, over rows that contain a query word. The query's synonyms from `synonyms.ts` (the list Algolia's index also gets) are scored like its own words, without the prefix match, and each matches only as a whole phrase, as in Algolia ("one year old", an "infant" synonym, doesn't match every row with "year"). Charts add a whole-query `Fuzzy` match on `search_text` (one edit from 6 characters) for typos. Pages run without it: against 1,000-character chunks it costs 150–350 ms of server time, and the vector half finds typo queries anyway.
 - **Reranked**: the text match and a vector (ANN) query on `search_text` each give a pool of candidates, and the rerank model (zerank-2) scores them all on `search_text`. The model reads the query with its abbreviations spelled out (`tfr (total fertility rate)`), since on its own it takes "tfr" for total factor productivity and "cbr" for black carbon; spelling out every synonym instead made broad queries worse ("income" ranked employment charts first). A small weight of `popularity` can then be added to the model's score, which breaks the near-ties the model leaves on broad queries ("co2 emissions": 72 of 72 candidates within 0.00001 of 1), and can also outweigh a smaller real gap ("gni" puts the more popular Gini coefficient above the GNI charts). The pool must be deeper than a page.
 
-Without a query, rows come in the index's browse order. Every shape returns one row per `chart_key` (`limit.per`), which an FM copy shares with its chart; the reranked shape fetches every candidate and keeps each result's first row after the rerank, since the two halves can return different chunks of one page.
+Without a query, rows come in the index's browse order. Every shape returns one row per `chart_key` (`limit.per`); the reranked shape fetches every candidate and keeps each result's first row after the rerank, since the two halves can return different chunks of one page.
 
 ```bash
 yarn queryTurbopuffer --index pages --check   # post-load checks

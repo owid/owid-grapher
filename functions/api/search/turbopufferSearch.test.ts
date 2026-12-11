@@ -65,11 +65,17 @@ const covidDeaths = {
     popularity: 0.8,
 }
 
+/** A query's filters as a list, whether combined with "And" or alone */
+const filterList = (filters: unknown[]): unknown[] =>
+    filters[0] === "And" ? (filters[1] as unknown[]) : [filters]
+
 /** What turbopuffer answers a query with, by the shape of the query */
 function respond(
     body: Record<string, unknown>,
     rows: unknown[],
-    count: number
+    count: number,
+    /** What a topic picks query (on `pickedFor`) finds */
+    pickRows: unknown[] = []
 ): Response {
     if (body.aggregate_by)
         return new Response(
@@ -86,9 +92,22 @@ function respond(
                     : { aggregations: { count }, performance, billing }
             )
         )
-    if (body.queries)
+    // A reranked multi-query answers with its one reranked list
+    if (body.queries && body.rerank_by)
         return new Response(
             JSON.stringify({ results: [{ rows }], performance, billing })
+        )
+    if (Array.isArray(body.queries))
+        return new Response(
+            JSON.stringify({
+                results: body.queries.map((query: unknown) => ({
+                    rows: JSON.stringify(query).includes("pickedFor")
+                        ? pickRows
+                        : rows,
+                })),
+                performance,
+                billing,
+            })
         )
     return new Response(JSON.stringify({ rows, performance, billing }))
 }
@@ -122,6 +141,7 @@ describe("/api/search on turbopuffer", () => {
     const fetchMock = vi.fn()
     /** The rows each namespace returns, and the count of every count query */
     let rows: unknown[]
+    let pickRows: unknown[]
     let pageRows: unknown[]
     let count: number
     /** The bodies turbopuffer was sent, with the namespace each went to */
@@ -133,13 +153,15 @@ describe("/api/search on turbopuffer", () => {
 
     beforeEach(() => {
         rows = [lifeExpectancy, covidDeaths]
+        pickRows = []
         pageRows = []
         count = 2
         fetchMock.mockImplementation(async (url: string, init: RequestInit) =>
             respond(
                 JSON.parse(init.body as string),
                 url.includes("owid-pages") ? pageRows : rows,
-                count
+                count,
+                pickRows
             )
         )
         vi.stubGlobal("fetch", fetchMock)
@@ -167,19 +189,12 @@ describe("/api/search on turbopuffer", () => {
             expect(textRanking).toContain('"life"')
         })
 
-        it("leaves out featured-metric copies from a typed search, and income-group ones without a country", async () => {
-            await searchJson("q=life")
+        it("doesn't look up topic picks for a typed search", async () => {
+            await searchJson("q=life&countries=France&topics=Health")
+            expect(sent()).toHaveLength(1)
             const filters = JSON.stringify(sent()[0].body.queries[1].filters)
-            expect(filters).toContain('["isFM","Eq",false]')
-            expect(filters).toContain('["isIncomeGroupSpecificFM","Eq",false]')
-
-            fetchMock.mockClear()
-            await searchJson("q=life&countries=France")
-            const withCountry = JSON.stringify(
-                sent()[0].body.queries[1].filters
-            )
-            expect(withCountry).not.toContain("isIncomeGroupSpecificFM")
-            expect(withCountry).toContain(
+            expect(filters).not.toContain("pickedFor")
+            expect(filters).toContain(
                 '["availableEntities","ContainsAny",["France"]]'
             )
         })
@@ -309,38 +324,121 @@ describe("/api/search on turbopuffer", () => {
             expect(gibberish.nbHits).toBe(0)
         })
 
-        it("browses without a query with featured-metric copies first in their topic's order, then by popularity, in the same order every time, counting every chart except featured-metric copies", async () => {
+        it("browses without a query by popularity, in the same order every time, counting every chart", async () => {
             count = 12_000
             const json = await searchJson("page=2&hitsPerPage=20")
 
             const [query, counting] = sent().map(({ body }) => body)
             // Each page is its own query, so ties need a stable order
             expect(query.rank_by).toEqual([
-                ["isFM", "desc"],
-                ["fmRank", "asc"],
                 ["popularity", "desc"],
                 ["id", "asc"],
             ])
             expect(query.limit.total).toBe(60)
             expect(counting.aggregate_by).toEqual({ count: ["Count"] })
             expect(counting.group_by).toBeUndefined()
-            expect(JSON.stringify(counting.filters)).toContain(
-                '["isFM","Eq",false]'
-            )
             // An exact count, though browsing pages no further than the 1000th result
             expect(json).toMatchObject({ nbHits: 12_000, nbPages: 50 })
         })
 
-        it("counts a topic's charts one per chart, featured-metric copies included", async () => {
-            // A topic's FM copy can be listed without its chart, which
-            // needn't carry the topic's tag
-            count = 13
-            const json = await searchJson("topics=Health")
+        describe("topic picks", () => {
+            // Picked for Health, though tagged with another topic
+            const gdp = {
+                ...lifeExpectancy,
+                id: "gdp",
+                chart_key: "grapher/gdp",
+                slug: "gdp",
+                title: "GDP",
+                tags: ["Economic Growth"],
+                pickOrder: ["Health|default|2", "Health|high|1"],
+            }
+            const covidPick = {
+                ...covidDeaths,
+                tags: ["COVID-19", "Health"],
+                pickOrder: ["Health|default|1"],
+            }
 
-            const counting = sent()[1].body
-            expect(counting.group_by).toEqual(["chart_key"])
-            expect(JSON.stringify(counting.filters)).not.toContain("isFM")
-            expect(json.nbHits).toBe(13)
+            it("lists a topic's picks first in their editors' order, then its other charts without the picks, from one multi-query", async () => {
+                pickRows = [gdp, covidPick]
+                count = 13
+                const json = await searchJson("topics=Health")
+
+                const [{ body: multi }, { body: counting }] = sent()
+                const [picks, browse] = multi.queries
+                expect(filterList(picks.filters)).toContainEqual([
+                    "pickedFor",
+                    "ContainsAny",
+                    ["Health|default"],
+                ])
+                // Picks needn't carry the topic's tag
+                expect(JSON.stringify(picks.filters)).not.toContain('"tags"')
+                expect(picks.include_attributes).toContain("pickOrder")
+                expect(browse.filters).toEqual([
+                    "tags",
+                    "ContainsAny",
+                    ["Health"],
+                ])
+                expect(json.results.map((hit) => hit.slug)).toEqual([
+                    "covid",
+                    "gdp",
+                    "life-expectancy",
+                ])
+                // The pick returns no attributes the API doesn't list
+                expect(json.results[0]).not.toHaveProperty("pickOrder")
+                // The topic's charts, plus the pick that isn't tagged with it
+                expect(counting.group_by).toEqual(["chart_key"])
+                expect(json.nbHits).toBe(14)
+            })
+
+            it("uses an income group's list when every selected country is in that group and the topic has one", async () => {
+                pickRows = [gdp, covidPick]
+                const json = await searchJson("topics=Health&countries=Germany")
+
+                const [picks] = sent()[0].body.queries
+                expect(filterList(picks.filters)).toContainEqual([
+                    "pickedFor",
+                    "ContainsAny",
+                    ["Health|default", "Health|high"],
+                ])
+                // Health has a high-income list, which holds only GDP
+                expect(json.results.map((hit) => hit.slug)).toEqual([
+                    "gdp",
+                    "life-expectancy",
+                    "covid",
+                ])
+            })
+
+            it("uses the default list for countries in different income groups", async () => {
+                pickRows = [gdp, covidPick]
+                const json = await searchJson(
+                    "topics=Health&countries=Germany~Uganda"
+                )
+
+                const [picks] = sent()[0].body.queries
+                expect(filterList(picks.filters)).toContainEqual([
+                    "pickedFor",
+                    "ContainsAny",
+                    ["Health|default"],
+                ])
+                expect(json.results.map((hit) => hit.slug)).toEqual([
+                    "covid",
+                    "gdp",
+                    "life-expectancy",
+                ])
+            })
+
+            it("pages through the picks and the topic's other charts as one list", async () => {
+                pickRows = [gdp, covidPick]
+                const json = await searchJson(
+                    "topics=Health&page=1&hitsPerPage=2"
+                )
+
+                const [, browse] = sent()[0].body.queries
+                expect(browse.limit.total).toBe(4)
+                expect(json.results.map((hit) => hit.slug)).toEqual([
+                    "life-expectancy",
+                ])
+            })
         })
     })
 
@@ -723,9 +821,6 @@ describe("/api/search on turbopuffer", () => {
             )
             expect(JSON.stringify(charts.filters)).toContain(
                 '["title","ContainsTokenSequence","carbon dioxide"]'
-            )
-            expect(JSON.stringify(charts.filters)).toContain(
-                '["isFM","Eq",false]'
             )
             expect(charts.include_attributes).toEqual([
                 "chart_key",
