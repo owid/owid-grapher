@@ -130,6 +130,10 @@ export const TURBOPUFFER_INDEXING: boolean =
 // Gives each staging server its own namespaces (baker/turbopuffer/readme.md)
 export const TURBOPUFFER_NAMESPACE_PREFIX: string =
     serverSettings.TURBOPUFFER_NAMESPACE_PREFIX ?? ""
+// The regions the indexer writes by default, comma-separated: Frankfurt
+// (aws-eu-central-1) alone when unset (parseTurbopufferRegions)
+export const TURBOPUFFER_REGIONS: string =
+    serverSettings.TURBOPUFFER_REGIONS ?? ""
 
 export const UNCATEGORIZED_TAG_ID: number =
     parseIntOrUndefined(serverSettings.UNCATEGORIZED_TAG_ID) ?? 375

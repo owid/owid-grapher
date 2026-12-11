@@ -1,5 +1,195 @@
-import { describe, expect, it } from "vitest"
-import { rerankQuery } from "./turbopuffer.js"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+    countTurbopuffer,
+    parseTurbopufferRegions,
+    rerankQuery,
+    TURBOPUFFER_CHARTS_INDEX,
+    turbopufferRegionsForReader,
+} from "./turbopuffer.js"
+
+describe(parseTurbopufferRegions, () => {
+    it("is Frankfurt alone when unset or empty", () => {
+        expect(parseTurbopufferRegions(undefined)).toEqual(["aws-eu-central-1"])
+        expect(parseTurbopufferRegions(" ")).toEqual(["aws-eu-central-1"])
+    })
+
+    it("keeps the listed order and drops repeats", () => {
+        expect(
+            parseTurbopufferRegions(
+                "aws-us-west-2, aws-eu-central-1,aws-us-west-2"
+            )
+        ).toEqual(["aws-us-west-2", "aws-eu-central-1"])
+    })
+
+    it("rejects an unknown region instead of skipping it", () => {
+        expect(() =>
+            parseTurbopufferRegions("aws-eu-central-1,gcp-us-central1")
+        ).toThrow(/gcp-us-central1/)
+    })
+})
+
+describe(turbopufferRegionsForReader, () => {
+    const both = ["aws-eu-central-1", "aws-us-west-2"] as const
+    const oregonFirst = ["aws-us-west-2", "aws-eu-central-1"]
+
+    it("puts Oregon first for the Americas, Oceania and East Asia", () => {
+        expect(turbopufferRegionsForReader({ continent: "NA" }, both)).toEqual(
+            oregonFirst
+        )
+        expect(turbopufferRegionsForReader({ continent: "SA" }, both)).toEqual(
+            oregonFirst
+        )
+        expect(turbopufferRegionsForReader({ continent: "OC" }, both)).toEqual(
+            oregonFirst
+        )
+        expect(
+            turbopufferRegionsForReader(
+                { country: "JP", continent: "AS" },
+                both
+            )
+        ).toEqual(oregonFirst)
+    })
+
+    it("puts Frankfurt first for everyone else, the rest of Asia included", () => {
+        expect(
+            turbopufferRegionsForReader(
+                { country: "DE", continent: "EU" },
+                both
+            )
+        ).toEqual(both)
+        expect(
+            turbopufferRegionsForReader(
+                { country: "IN", continent: "AS" },
+                both
+            )
+        ).toEqual(both)
+        expect(turbopufferRegionsForReader(undefined, both)).toEqual(both)
+    })
+
+    it("queries only the configured regions", () => {
+        expect(
+            turbopufferRegionsForReader({ continent: "NA" }, [
+                "aws-eu-central-1",
+            ])
+        ).toEqual(["aws-eu-central-1"])
+    })
+})
+
+describe("region failover", () => {
+    const COUNT_RESPONSE = { aggregations: { count: 7 } }
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+        vi.restoreAllMocks()
+    })
+
+    /** Answers each region's URL with the given response, and records the regions asked */
+    function stubFetch(
+        byRegion: Record<string, (init?: RequestInit) => Promise<Response>>
+    ): string[] {
+        const asked: string[] = []
+        vi.stubGlobal(
+            "fetch",
+            vi.fn((url: string, init?: RequestInit) => {
+                const region = new URL(url).hostname.split(".")[0]
+                asked.push(region)
+                return byRegion[region](init)
+            })
+        )
+        vi.spyOn(console, "warn").mockImplementation(() => undefined)
+        return asked
+    }
+
+    const count = (regions: string[]): Promise<number> =>
+        countTurbopuffer(
+            "key",
+            TURBOPUFFER_CHARTS_INDEX,
+            [],
+            regions as Parameters<typeof countTurbopuffer>[3],
+            { distinct: false }
+        )
+
+    it("asks only the first region when it answers", async () => {
+        const asked = stubFetch({
+            "aws-us-west-2": async () => Response.json(COUNT_RESPONSE),
+        })
+        await expect(
+            count(["aws-us-west-2", "aws-eu-central-1"])
+        ).resolves.toBe(7)
+        expect(asked).toEqual(["aws-us-west-2"])
+    })
+
+    it.each([
+        [
+            "a server error",
+            async (): Promise<Response> =>
+                new Response("down", { status: 503 }),
+        ],
+        [
+            "rate limiting",
+            async (): Promise<Response> =>
+                new Response("slow down", { status: 429 }),
+        ],
+        [
+            "a namespace the region lacks",
+            async (): Promise<Response> => new Response("", { status: 404 }),
+        ],
+        [
+            "no response",
+            async (): Promise<Response> =>
+                Promise.reject(new TypeError("fetch failed")),
+        ],
+    ])("goes to the next region on %s", async (_, failure) => {
+        const asked = stubFetch({
+            "aws-us-west-2": failure,
+            "aws-eu-central-1": async () => Response.json(COUNT_RESPONSE),
+        })
+        await expect(
+            count(["aws-us-west-2", "aws-eu-central-1"])
+        ).resolves.toBe(7)
+        expect(asked).toEqual(["aws-us-west-2", "aws-eu-central-1"])
+    })
+
+    it("goes to the next region when the first doesn't answer in time", async () => {
+        const asked = stubFetch({
+            // Hangs until the timeout aborts it
+            "aws-us-west-2": (init) =>
+                new Promise((_resolve, reject) =>
+                    init?.signal?.addEventListener("abort", () =>
+                        reject(init.signal?.reason)
+                    )
+                ),
+            "aws-eu-central-1": async () => Response.json(COUNT_RESPONSE),
+        })
+        await expect(
+            count(["aws-us-west-2", "aws-eu-central-1"])
+        ).resolves.toBe(7)
+        expect(asked).toEqual(["aws-us-west-2", "aws-eu-central-1"])
+    })
+
+    it("doesn't retry a query turbopuffer rejected, which every region would reject", async () => {
+        const asked = stubFetch({
+            "aws-us-west-2": async () =>
+                new Response("bad filter", { status: 400 }),
+            "aws-eu-central-1": async () => Response.json(COUNT_RESPONSE),
+        })
+        await expect(
+            count(["aws-us-west-2", "aws-eu-central-1"])
+        ).rejects.toThrow(/400 bad filter/)
+        expect(asked).toEqual(["aws-us-west-2"])
+    })
+
+    it("fails with the last region's error when every region fails", async () => {
+        stubFetch({
+            "aws-us-west-2": async () => new Response("down", { status: 503 }),
+            "aws-eu-central-1": async () =>
+                new Response("also down", { status: 502 }),
+        })
+        await expect(
+            count(["aws-us-west-2", "aws-eu-central-1"])
+        ).rejects.toThrow(/aws-eu-central-1: 502 also down/)
+    })
+})
 
 describe(rerankQuery, () => {
     it("spells out the abbreviations the rerank model can't read", () => {
