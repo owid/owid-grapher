@@ -558,6 +558,23 @@ function searchableMultiDim(mdim: MultiDim): SearchableChart {
 }
 
 export function MultiDimIndexPage() {
+    return (
+        <AdminLayout title="Multidimensional Data Pages">
+            <main>
+                <MultiDimList autoFocus />
+            </main>
+        </AdminLayout>
+    )
+}
+
+/** The multi-dims list, or with `ids`, only those multi-dims */
+export function MultiDimList({
+    ids,
+    autoFocus,
+}: {
+    ids?: readonly number[]
+    autoFocus?: boolean
+}) {
     const { admin } = useContext(AdminAppContext)
     const [notificationApi, notificationContextHolder] =
         notification.useNotification()
@@ -612,7 +629,11 @@ export function MultiDimIndexPage() {
         key: "updatedAt",
         order: "descend",
     })
-    const mdims = useMemo(() => data ?? [], [data])
+    const mdims = useMemo(() => {
+        if (!data || !ids) return data ?? []
+        const wanted = new Set(ids)
+        return data.filter((mdim) => wanted.has(mdim.id))
+    }, [data, ids])
     const tagCounts = useMemo(
         () => countNames(mdims, (mdim) => mdim.tags),
         [mdims]
@@ -659,56 +680,52 @@ export function MultiDimIndexPage() {
     )
 
     return (
-        <AdminLayout title="Multidimensional Data Pages">
+        <div className="chart-list">
             {notificationContextHolder}
-            <main className="chart-list">
-                <ChartSearchToolbar
-                    query={searchValue}
-                    onQueryChange={onQueryChange}
-                    tags={tagCounts}
-                    authors={authorCounts}
-                    facets={FACETS}
-                    searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
-                    autoFocus
-                    summary={
-                        data &&
-                        describeResults(
-                            filteredMdims.length,
-                            mdims.length,
-                            "multi-dim"
-                        )
-                    }
-                />
-                <InBatches
-                    rows={sortedMdims}
-                    resetKey={`${deferredQuery}\n${sort.key}\n${sort.order}`}
-                >
-                    {(visibleMdims) => (
-                        <Table
-                            className="chart-list__table"
-                            size="small"
-                            tableLayout="auto"
-                            scroll={{ x: true }}
-                            columns={columns}
-                            dataSource={visibleMdims}
-                            rowKey={(x) => x.id}
-                            loading={!data}
-                            pagination={false}
-                            onChange={(_pagination, _filters, sorter) => {
-                                const { columnKey, order } = Array.isArray(
-                                    sorter
-                                )
-                                    ? sorter[0]
-                                    : sorter
-                                setSort({
-                                    key: columnKey as Sort["key"],
-                                    order: order ?? null,
-                                })
-                            }}
-                        />
-                    )}
-                </InBatches>
-            </main>
-        </AdminLayout>
+            <ChartSearchToolbar
+                query={searchValue}
+                onQueryChange={onQueryChange}
+                tags={tagCounts}
+                authors={authorCounts}
+                facets={FACETS}
+                searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
+                autoFocus={autoFocus}
+                summary={
+                    data &&
+                    describeResults(
+                        filteredMdims.length,
+                        mdims.length,
+                        "multi-dim"
+                    )
+                }
+            />
+            <InBatches
+                rows={sortedMdims}
+                resetKey={`${deferredQuery}\n${sort.key}\n${sort.order}`}
+            >
+                {(visibleMdims) => (
+                    <Table
+                        className="chart-list__table"
+                        size="small"
+                        tableLayout="auto"
+                        scroll={{ x: true }}
+                        columns={columns}
+                        dataSource={visibleMdims}
+                        rowKey={(x) => x.id}
+                        loading={!data}
+                        pagination={false}
+                        onChange={(_pagination, _filters, sorter) => {
+                            const { columnKey, order } = Array.isArray(sorter)
+                                ? sorter[0]
+                                : sorter
+                            setSort({
+                                key: columnKey as Sort["key"],
+                                order: order ?? null,
+                            })
+                        }}
+                    />
+                )}
+            </InBatches>
+        </div>
     )
 }
