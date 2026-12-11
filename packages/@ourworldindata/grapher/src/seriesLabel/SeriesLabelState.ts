@@ -7,7 +7,6 @@ import {
     RequiredBy,
     getRegionByName,
     getRegionByShortName,
-    EntityName,
     checkIsIncomeGroup,
     checkIsOwidContinent,
     Point,
@@ -15,7 +14,11 @@ import {
 import { canAppendTextToLastLine, TextWrap } from "@ourworldindata/components"
 import { ParsedLabel, parseLabel } from "../core/RegionGroups.js"
 import { FontSettings } from "../core/GrapherConstants.js"
-import { hasTooltipData, TooltipKey } from "./RegionTooltipData.js"
+import {
+    hasTooltipData,
+    tooltipTargetAliases,
+    type RegionTooltipTarget,
+} from "./RegionTooltipData.js"
 
 export interface SeriesLabelAnnotation {
     heading?: string
@@ -46,11 +49,6 @@ export interface TextSpan {
 }
 
 export type SpanLine = TextSpan[]
-
-export interface RegionTooltipTarget {
-    tooltipKey: TooltipKey
-    regionName: EntityName
-}
 
 interface TextFragment extends TextSpan {
     type: "text"
@@ -189,6 +187,9 @@ export class SeriesLabelState {
         | undefined {
         if (!this.options.showRegionTooltip) return
 
+        const alias = tooltipTargetAliases[this.options.text]
+        if (alias) return alias
+
         const region =
             getRegionByName(this.options.text) ??
             getRegionByShortName(this.options.text)
@@ -203,7 +204,7 @@ export class SeriesLabelState {
             return { tooltipKey: "continents", regionName: region.name }
 
         // Check if it's a published region set with tooltip data
-        if (this.parsedText.publisherKey && hasTooltipData(region)) {
+        if (hasTooltipData(region)) {
             return {
                 tooltipKey: region.definedBy,
                 regionName: region.name,
