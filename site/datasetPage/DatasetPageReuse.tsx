@@ -147,12 +147,12 @@ function DownloadSection({
             <div className="dataset-page-reuse__download-block">
                 <h4 className="dataset-page__overline">Data API</h4>
                 <p className="dataset-page__body-text">
-                    Use this URL to programmatically access this dataset.{" "}
+                    The code below builds this dataset. To load the data from
+                    your own code, see{" "}
                     <a href="https://docs.owid.io/projects/etl/api/">
-                        Our documentation provides more information
-                    </a>{" "}
-                    on how to use the API, and you can find a few code examples
-                    there.
+                        our API documentation
+                    </a>
+                    , which has a few code examples.
                 </p>
                 <div className="dataset-page-reuse__api-urls">
                     <div>
