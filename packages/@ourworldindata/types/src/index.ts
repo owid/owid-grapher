@@ -830,6 +830,7 @@ export {
     parseVariableDisplayConfig,
     serializeVariableDisplayConfig,
     parseVariableDimensions,
+    type VariableSliceMetadata,
     serializeVariableDimensions,
     parseVariablesRow,
     serializeVariablesRow,
