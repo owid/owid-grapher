@@ -1,16 +1,10 @@
-import {
-    GrapherChartType,
-    IndicatorsAfterPreProcessing,
-    OwidGdocType,
-    View,
-} from "@ourworldindata/types"
+import { GrapherChartType, OwidGdocType } from "@ourworldindata/types"
 import {
     getMultiDimPageTitle,
     multiDimDimensionsToViewQueryStr,
 } from "@ourworldindata/utils"
 import { defaultGrapherConfig } from "@ourworldindata/grapher"
 import { knexRaw, KnexReadonlyTransaction } from "../db.js"
-import { getAllPublishedMultiDimDataPages } from "./MultiDimDataPage.js"
 
 /**
  * Finds the published charts and multi-dims that use the indicators of a
@@ -235,45 +229,21 @@ async function getPublishedChartsUsingVariables(
     return [...chartsById.values()]
 }
 
-function getViewIndicatorIds(
-    view: View<IndicatorsAfterPreProcessing>
-): number[] {
-    const { y, x, size, color } = view.indicators
-    return [...y, x, size, color]
-        .filter((indicator) => indicator !== undefined)
-        .map((indicator) => indicator.id)
-}
-
 async function getPublishedMultiDimsUsingVariables(
     knex: KnexReadonlyTransaction,
     columnsByVariableId: Map<number, Set<string>>
 ): Promise<DatasetPageMultiDimMatch[]> {
-    // multi_dim_x_chart_configs records only one indicator per view, so the
-    // views' indicators are read from the multi-dim configs instead
-    const multiDims = await getAllPublishedMultiDimDataPages(knex)
-    const matchedViewsByMultiDim = multiDims.map((multiDim) => ({
-        multiDim,
-        views: multiDim.config.views
-            .map((view) => ({
-                view,
-                columns: [
-                    ...new Set(
-                        getViewIndicatorIds(view).flatMap((id) => [
-                            ...(columnsByVariableId.get(id) ?? []),
-                        ])
-                    ),
-                ],
-            }))
-            .filter(({ columns }) => columns.length > 0),
-    }))
-    const matched = matchedViewsByMultiDim.filter(
-        ({ views }) => views.length > 0
-    )
-    if (matched.length === 0) return []
-
-    // The title and the tabs of each view are in its rendered config
-    const viewConfigRows = await knexRaw<{
-        chartConfigId: string
+    // multi_dim_x_chart_configs records only the y indicator of each view, so
+    // the indicators are read from each view's rendered config instead, which
+    // lists all of them (x, size and color too). One row per view and
+    // indicator, with the views in the order of the multi-dim config.
+    const rows = await knexRaw<{
+        multiDimId: number
+        slug: string
+        multiDimTitle: string
+        viewIndex: number
+        dimensions: string
+        variableId: number
         title: string | null
         chartTypes: string | null
         hasMapTab: string | null
@@ -281,41 +251,75 @@ async function getPublishedMultiDimsUsingVariables(
         knex,
         `-- sql
             SELECT
-                mx.chartConfigId,
+                mdp.id AS multiDimId,
+                mdp.slug,
+                mdp.config ->> "$.title" AS multiDimTitle,
+                views.viewIndex,
+                views.dimensions,
+                indicators.variableId,
                 cc.config ->> "$.title" AS title,
                 cc.config ->> "$.chartTypes" AS chartTypes,
                 cc.config ->> "$.hasMapTab" AS hasMapTab
-            FROM multi_dim_x_chart_configs mx
-            JOIN chart_configs cc ON cc.id = mx.chartConfigId
-            WHERE mx.multiDimId IN (?)
+            FROM multi_dim_data_pages mdp
+            JOIN JSON_TABLE(
+                mdp.config,
+                "$.views[*]" COLUMNS (
+                    viewIndex FOR ORDINALITY,
+                    fullConfigId CHAR(36) COLLATE utf8mb4_0900_as_cs PATH "$.fullConfigId",
+                    dimensions JSON PATH "$.dimensions"
+                )
+            ) views
+            JOIN chart_configs cc ON cc.id = views.fullConfigId
+            JOIN JSON_TABLE(
+                cc.config,
+                "$.dimensions[*]" COLUMNS (variableId INT PATH "$.variableId")
+            ) indicators
+            WHERE mdp.published = 1
+                AND mdp.slug IS NOT NULL
+                AND indicators.variableId IN (?)
+            ORDER BY mdp.id, views.viewIndex
         `,
-        [matched.map(({ multiDim }) => multiDim.id)]
-    )
-    const viewConfigsById = new Map(
-        viewConfigRows.map((row) => [row.chartConfigId, row])
+        [[...columnsByVariableId.keys()]]
     )
 
-    return matched.map(({ multiDim, views }) => ({
-        multiDimId: multiDim.id,
-        slug: multiDim.slug,
-        title: getMultiDimPageTitle(multiDim.config.title),
-        views: views.map(({ view, columns }) => {
-            const viewConfig = viewConfigsById.get(view.fullConfigId)
-            if (!viewConfig)
-                throw new Error(
-                    `No chart config ${view.fullConfigId} for a view of the multi-dim ${multiDim.slug}`
-                )
-            return {
-                title:
-                    viewConfig.title ??
-                    getMultiDimPageTitle(multiDim.config.title),
-                queryStr: multiDimDimensionsToViewQueryStr(view.dimensions),
-                ...parseTabFields(viewConfig),
-                columns,
+    // Merge the rows of each view, then the views of each multi-dim
+    const multiDimsById = new Map<number, DatasetPageMultiDimMatch>()
+    const viewsByKey = new Map<string, DatasetPageMultiDimViewMatch>()
+    for (const row of rows) {
+        const multiDimTitle = getMultiDimPageTitle(
+            JSON.parse(row.multiDimTitle)
+        )
+        const multiDim = multiDimsById.get(row.multiDimId) ?? {
+            multiDimId: row.multiDimId,
+            slug: row.slug,
+            title: multiDimTitle,
+            views: [],
+            columns: [],
+        }
+        multiDimsById.set(row.multiDimId, multiDim)
+
+        const viewKey = `${row.multiDimId}/${row.viewIndex}`
+        let view = viewsByKey.get(viewKey)
+        if (!view) {
+            view = {
+                title: row.title ?? multiDimTitle,
+                queryStr: multiDimDimensionsToViewQueryStr(
+                    JSON.parse(row.dimensions)
+                ),
+                ...parseTabFields(row),
+                columns: [],
             }
-        }),
-        columns: [...new Set(views.flatMap(({ columns }) => columns))],
-    }))
+            viewsByKey.set(viewKey, view)
+            multiDim.views.push(view)
+        }
+
+        for (const column of columnsByVariableId.get(row.variableId) ?? []) {
+            if (!view.columns.includes(column)) view.columns.push(column)
+            if (!multiDim.columns.includes(column))
+                multiDim.columns.push(column)
+        }
+    }
+    return [...multiDimsById.values()]
 }
 
 export async function getChartsForDatasetPageTable(
