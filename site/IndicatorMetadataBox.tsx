@@ -58,7 +58,7 @@ type StitchedMetadata = Extract<MultiIndicatorMetadata, { type: "stitched" }>
 
 // A longer list of indicators shows its first few until the reader asks for
 // the rest. A list whose indicators differ only by age group, sex or year
-// shows its first few and counts the rest
+// folds even when shorter, since the rest repeat the same description
 const MAX_INDICATORS_LISTED_IN_FULL = 5
 const INDICATORS_LISTED_WHEN_FOLDED = 3
 
@@ -193,17 +193,19 @@ function StitchedIndicatorList({
 }: {
     indicators: StitchedIndicator[]
     sharedTitleVariant?: string
-    /** Lists the first few indicators and only counts the rest */
+    /** Folds the list after its first few indicators, however short it is */
     listsFirstFew: boolean
 }): React.ReactElement {
     const [isExpanded, setIsExpanded] = useState(false)
     const isFoldable =
-        !listsFirstFew && indicators.length > MAX_INDICATORS_LISTED_IN_FULL
+        indicators.length >
+        (listsFirstFew
+            ? INDICATORS_LISTED_WHEN_FOLDED
+            : MAX_INDICATORS_LISTED_IN_FULL)
     const visibleCount =
-        listsFirstFew || (isFoldable && !isExpanded)
+        isFoldable && !isExpanded
             ? INDICATORS_LISTED_WHEN_FOLDED
             : indicators.length
-    const unlistedCount = Math.max(indicators.length - visibleCount, 0)
     const listRef = useRef<HTMLDivElement>(null)
     const fold = (): void => {
         setIsExpanded(false)
@@ -279,12 +281,6 @@ function StitchedIndicatorList({
                     </li>
                 ))}
             </ul>
-            {listsFirstFew && unlistedCount > 0 && (
-                <p className="indicator-metadata-box__indicator-list-rest">
-                    …and {unlistedCount} other similar{" "}
-                    {unlistedCount === 1 ? "indicator" : "indicators"}
-                </p>
-            )}
             {isFoldable && (
                 <button
                     type="button"

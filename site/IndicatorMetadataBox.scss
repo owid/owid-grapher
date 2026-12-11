@@ -477,12 +477,6 @@
     color: $blue-50;
 }
 
-.indicator-metadata-box__indicator-list-rest {
-    @include body-3-regular;
-    margin: 0;
-    color: $blue-60;
-}
-
 .indicator-metadata-box__indicator-list-toggle {
     @include body-3-bold;
     // A block, so the list's line height doesn't add to the 12px above it

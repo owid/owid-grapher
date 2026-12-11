@@ -123,9 +123,9 @@ export interface SourceWithIndicatorLinks {
 }
 
 /**
- * How much of a stitched pane's indicator list the box shows: all of it, the
- * first few when the rest would repeat the same description, or none when the
- * list would only repeat the chart's legend
+ * How the box shows a stitched pane's indicator list: all of it (folded when
+ * long), the first few until the reader asks for the rest, which repeat the
+ * same description, or none when it would only repeat the chart's legend
  */
 export type IndicatorListMode = "all" | "firstFew" | "none"
 

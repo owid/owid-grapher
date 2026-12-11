@@ -158,10 +158,10 @@ export function classifySliceFromTitles(
  * How much of its indicator list a stitched pane shows:
  * - none, when the indicators differ in nothing but their titles, since the
  *   list would only repeat the chart's legend;
- * - the first few, when they are one measure sliced by age group, sex or
- *   year, and their short descriptions differ only in the way their titles
- *   do. The rest would repeat the same description, which the pane can't
- *   show once for all of them;
+ * - the first few, until the reader asks for the rest, when they are one
+ *   measure sliced by age group, sex or year, and their short descriptions
+ *   differ only in the way their titles do. The rest repeat the same
+ *   description, which the pane can't show once for all of them;
  * - all of it otherwise. Title variants, units or "What you should know" that
  *   differ are always worth listing.
  */

@@ -253,7 +253,7 @@ describe("a chart with several indicators", () => {
         expect(view.queryByRole("heading", { name: "2 indicators" })).toBeNull()
     })
 
-    it("lists the first three of indicators that differ only by age, and counts the rest", () => {
+    it("folds a short list of indicators that differ only by age after its first three", () => {
         const ages = ["0-4", "5-9", "10-14", "15-19", "20-24"]
         const view = render(
             multiIndicatorBox({
@@ -266,17 +266,18 @@ describe("a chart with several indicators", () => {
                 ),
             })
         )
-        const listed = ages.map(
-            (age) =>
-                !view
-                    .getByText(`Deaths among people aged ${age}.`)
-                    .closest("li")?.hidden
+        const getListed = (): boolean[] =>
+            ages.map(
+                (age) =>
+                    !view
+                        .getByText(`Deaths among people aged ${age}.`)
+                        .closest("li")?.hidden
+            )
+        expect(getListed()).toEqual([true, true, true, false, false])
+        fireEvent.click(
+            view.getByRole("button", { name: /Show more indicators/ })
         )
-        expect(listed).toEqual([true, true, true, false, false])
-        expect(view.getByText("…and 2 other similar indicators")).toBeTruthy()
-        expect(
-            view.queryByRole("button", { name: /Show more indicators/ })
-        ).toBeNull()
+        expect(getListed()).toEqual([true, true, true, true, true])
     })
 
     it("lists all of a short list of indicators that differ only by sex", () => {
@@ -295,7 +296,9 @@ describe("a chart with several indicators", () => {
             })
         )
         expect(view.getByText("Deaths among women.")).toBeTruthy()
-        expect(view.queryByText(/other similar indicator/)).toBeNull()
+        expect(
+            view.queryByRole("button", { name: /Show more indicators/ })
+        ).toBeNull()
     })
 
     it("puts every indicator's pane in the HTML, without repeating an id", () => {
