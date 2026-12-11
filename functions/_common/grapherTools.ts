@@ -18,6 +18,7 @@ import {
     type DownloadRewriteTarget,
     GrapherInterface,
     MultiDimDataPageConfigEnriched,
+    MultiDimDimensionChoices,
     MultiDimPageCompanion,
     MultiDimPageCompanionView,
     R2GrapherConfigDirectory,
@@ -31,6 +32,7 @@ import {
     makeDownloadCodeExamples,
     multiDimDimensionsToViewQueryStr,
     MultiDimViewNotFoundError,
+    resolveMultiDimChoices,
     searchParamsToMultiDimView,
     escapeJSONStringForInlineScript,
 } from "@ourworldindata/utils"
@@ -390,9 +392,9 @@ function getChartPageUrl(identifier: GrapherIdentifier): string | undefined {
  */
 export function resolveMultiDimViewQueryStr(
     searchParams: URLSearchParams,
-    defaultDimensions: Record<string, string>
+    defaultDimensions: MultiDimDimensionChoices
 ): string {
-    const dimensions: Record<string, string> = {}
+    const dimensions: MultiDimDimensionChoices = {}
     for (const [dim, defaultChoice] of Object.entries(defaultDimensions)) {
         dimensions[dim] = searchParams.get(dim) || defaultChoice
     }
@@ -401,20 +403,21 @@ export function resolveMultiDimViewQueryStr(
 
 /**
  * Resolve the view a multi-dim page request selects, given the views that
- * actually exist (the companion file's keys). Dimensions specified in the URL
- * must match exactly; omitted dimensions are filled from the default view
- * where that combination exists, otherwise from the first existing view (in
- * the companion's sorted key order) matching the specified dimensions — an
- * approximation of the client's availability-aware choice adaptation in
- * filterToAvailableChoices. Returns undefined when no existing view matches
- * the specified dimensions.
+ * actually exist (the companion file's keys). Uses `resolveMultiDimChoices`
+ * left-to-right in `fill-unspecified` mode (using `defaultDimensions`'s key
+ * order): dimensions specified in the URL must match, omitted dimensions
+ * prefer the default view's choice when available and otherwise fall back to
+ * the first matching view, and a dimension missing from every remaining view
+ * doesn't apply so any URL value for it is ignored (e.g. a stale
+ * `per_capita=total` on a metric without a per capita variant). Returns
+ * undefined when no existing view matches.
  */
 export function resolveMultiDimViewFromCompanion(
     companion: MultiDimPageCompanion,
     searchParams: URLSearchParams,
-    defaultDimensions: Record<string, string>
+    defaultDimensions: MultiDimDimensionChoices
 ): { viewQueryStr: string; view: MultiDimPageCompanionView } | undefined {
-    // Prefer the exact combination of specified params and default choices
+    // Fast path: exact combination of specified params and default choices
     const naiveQueryStr = resolveMultiDimViewQueryStr(
         searchParams,
         defaultDimensions
@@ -422,19 +425,32 @@ export function resolveMultiDimViewFromCompanion(
     const naiveView = companion.views?.[naiveQueryStr]
     if (naiveView) return { viewQueryStr: naiveQueryStr, view: naiveView }
 
-    const specified = Object.keys(defaultDimensions)
-        .map((dim) => [dim, searchParams.get(dim)] as const)
-        .filter(([, value]) => !!value)
-    const entry = Object.entries(companion.views ?? {}).find(
-        ([viewQueryStr]) => {
-            const viewDimensions = new URLSearchParams(viewQueryStr)
-            return specified.every(
-                ([dim, value]) => viewDimensions.get(dim) === value
-            )
+    const dimensionSlugs = Object.keys(defaultDimensions)
+    const selectedChoices: MultiDimDimensionChoices = {}
+    for (const dim of dimensionSlugs) {
+        const value = searchParams.get(dim)
+        if (value) selectedChoices[dim] = value
+    }
+    const views = Object.entries(companion.views ?? {}).map(
+        ([viewQueryStr, view]) => {
+            const params = new URLSearchParams(viewQueryStr)
+            const dimensions: MultiDimDimensionChoices = {}
+            for (const dim of dimensionSlugs) {
+                dimensions[dim] = params.get(dim)
+            }
+            return { viewQueryStr, view, dimensions }
         }
     )
-    if (!entry) return undefined
-    return { viewQueryStr: entry[0], view: entry[1] }
+    const { matchingViews } = resolveMultiDimChoices({
+        dimensionSlugs,
+        views,
+        selectedChoices,
+        mode: "fill-unspecified",
+        preferredChoices: defaultDimensions,
+    })
+    const match = matchingViews[0]
+    if (!match) return undefined
+    return { viewQueryStr: match.viewQueryStr, view: match.view }
 }
 
 /**
@@ -496,7 +512,7 @@ export function rewriteMetaTags(
             // any of the head's children — so the view title is known by the
             // time the <title> handler below runs.
             element: async (element) => {
-                let mdimDimensionsObj: Record<string, string> | undefined
+                let mdimDimensionsObj: MultiDimDimensionChoices | undefined
                 const dimensionsAttr = element.getAttribute(
                     "data-owid-mdim-initial-view-dimensions"
                 )
@@ -506,7 +522,7 @@ export function rewriteMetaTags(
                         // attribute values
                         mdimDimensionsObj = JSON.parse(
                             decodeHTML(dimensionsAttr)
-                        ) as Record<string, string>
+                        ) as MultiDimDimensionChoices
                     } catch (e) {
                         console.error("Error parsing dimensions JSON", e)
                         Sentry.captureException(e)

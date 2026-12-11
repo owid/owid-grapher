@@ -5,8 +5,10 @@ import {
     GrapherInterface,
     IndicatorsBeforePreProcessing,
     MultiDimDataPagesTableName,
+    MultiDimRedirectsTableName,
     MultiDimViewDimensionsTableName,
     MultiDimXChartConfigsTableName,
+    NarrativeChartsTableName,
     VariablesTableName,
     View,
 } from "@ourworldindata/types"
@@ -177,6 +179,255 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         })
         expect(response.error.message).toContain("/hideLegend")
         expect(await env.getCount(MultiDimDataPagesTableName)).toBe(0)
+    })
+
+    describe("dimensions that don't apply to a view", () => {
+        // Per capita doesn't apply to the share of energy from renewables
+        const dimensions = [
+            {
+                name: "Metric",
+                slug: "metric",
+                choices: [
+                    { name: "Energy use", slug: "use" },
+                    { name: "Share from renewables", slug: "renewables" },
+                ],
+            },
+            {
+                name: "Per capita",
+                slug: "per_capita",
+                choices: [
+                    { name: "Total", slug: "total" },
+                    { name: "Per person", slug: "per_person" },
+                ],
+            },
+        ]
+        const views: View<IndicatorsBeforePreProcessing>[] = [
+            {
+                dimensions: { metric: "use", per_capita: "total" },
+                indicators: { y: variableId },
+            },
+            {
+                dimensions: { metric: "use", per_capita: "per_person" },
+                indicators: { y: otherVariableId },
+            },
+            {
+                dimensions: { metric: "renewables", per_capita: null },
+                indicators: { y: variableId },
+            },
+        ]
+
+        it("accepts null and leaves it out of the view id", async () => {
+            await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: { ...multiDimConfig(views), dimensions },
+                }),
+            })
+            expect(Object.keys(await getViewConfigIds()).sort()).toEqual([
+                "metric=renewables",
+                "metric=use__per_capita=per_person",
+                "metric=use__per_capita=total",
+            ])
+        })
+
+        it("rejects null that isn't decided by the dimensions to its left", async () => {
+            const response = await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: {
+                        ...multiDimConfig(views),
+                        dimensions: [...dimensions].reverse(),
+                    },
+                }),
+                expectStatus: 400,
+            })
+            expect(response.error.message).toContain(
+                'Dimension "per_capita" is null in only some of the views'
+            )
+            expect(await env.getCount(MultiDimDataPagesTableName)).toBe(0)
+        })
+
+        it("keeps chartConfigId, redirects, and narrative charts when a placeholder choice becomes null", async () => {
+            const dimensionsWithNan = [
+                dimensions[0],
+                {
+                    ...dimensions[1],
+                    choices: [
+                        ...dimensions[1].choices,
+                        { name: "Not applicable", slug: "nan" },
+                    ],
+                },
+            ]
+            const viewsWithNan: View<IndicatorsBeforePreProcessing>[] = [
+                views[0],
+                views[1],
+                {
+                    dimensions: { metric: "renewables", per_capita: "nan" },
+                    indicators: { y: variableId },
+                },
+            ]
+
+            await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: {
+                        ...multiDimConfig(viewsWithNan),
+                        dimensions: dimensionsWithNan,
+                    },
+                }),
+            })
+
+            const multiDim = await env
+                .testKnex(MultiDimDataPagesTableName)
+                .where({ catalogPath })
+                .first()
+            const beforeRow = await env
+                .testKnex(MultiDimXChartConfigsTableName)
+                .where({ viewId: "metric=renewables__per_capita=nan" })
+                .first()
+
+            // Attach both a redirect and a narrative chart to the view whose
+            // dimension will become null
+            await env.testKnex(MultiDimRedirectsTableName).insert({
+                source: "/grapher/legacy-renewables",
+                multiDimId: multiDim.id,
+                viewConfigId: beforeRow.chartConfigId,
+            })
+            const { narrativeChartId } = await env.request({
+                method: "POST",
+                path: "/narrative-charts",
+                body: JSON.stringify({
+                    type: "multiDim",
+                    name: "renewables-narrative",
+                    parentChartConfigId: beforeRow.chartConfigId,
+                    config: {
+                        $schema: latestGrapherConfigSchema,
+                        selectedEntityNames: ["France"],
+                    },
+                }),
+            })
+
+            // Migrate the placeholder "nan" choice to null
+            await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: { ...multiDimConfig(views), dimensions },
+                }),
+            })
+
+            const afterRow = await env
+                .testKnex(MultiDimXChartConfigsTableName)
+                .where({ viewId: "metric=renewables" })
+                .first()
+            expect(afterRow.id).toBe(beforeRow.id)
+            expect(afterRow.chartConfigId).toBe(beforeRow.chartConfigId)
+
+            // Stored view dimensions update in place so redirects emit clean URLs
+            const viewDimensionsRow = await env
+                .testKnex(MultiDimViewDimensionsTableName)
+                .where({ chartConfigId: beforeRow.chartConfigId })
+                .first()
+            expect(JSON.parse(viewDimensionsRow.dimensions)).toEqual({
+                metric: "renewables",
+                per_capita: null,
+            })
+
+            // The narrative chart stays linked and drops the now-null dimension
+            // from its stored parent query params while keeping custom params
+            const narrativeChart = await env
+                .testKnex(NarrativeChartsTableName)
+                .where({ id: narrativeChartId })
+                .first()
+            expect(narrativeChart.parentMultiDimXChartConfigId).toBe(
+                beforeRow.id
+            )
+            const queryParams = JSON.parse(
+                narrativeChart.queryParamsForParentChart
+            )
+            expect(queryParams.metric).toBe("renewables")
+            expect(queryParams.country).toBe("~FRA")
+            expect(queryParams).not.toHaveProperty("per_capita")
+        })
+
+        it("does not guess when multiple existing views collapse into one null view", async () => {
+            const initialViews: View<IndicatorsBeforePreProcessing>[] = [
+                {
+                    dimensions: { metric: "use", per_capita: "total" },
+                    indicators: { y: variableId },
+                },
+                {
+                    dimensions: { metric: "use", per_capita: "per_person" },
+                    indicators: { y: otherVariableId },
+                },
+                {
+                    dimensions: { metric: "renewables", per_capita: "total" },
+                    indicators: { y: variableId },
+                },
+                {
+                    dimensions: {
+                        metric: "renewables",
+                        per_capita: "per_person",
+                    },
+                    indicators: { y: otherVariableId },
+                },
+            ]
+
+            await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: { ...multiDimConfig(initialViews), dimensions },
+                }),
+            })
+            const before = await getViewConfigIds()
+
+            // Attach a redirect to one of the two collapsing views
+            const multiDim = await env
+                .testKnex(MultiDimDataPagesTableName)
+                .where({ catalogPath })
+                .first()
+            await env.testKnex(MultiDimRedirectsTableName).insert({
+                source: "/grapher/legacy-renewables-total",
+                multiDimId: multiDim.id,
+                viewConfigId: before["metric=renewables__per_capita=total"],
+            })
+
+            // Collapsing both renewables views into a single per_capita=null
+            // view is ambiguous, so it fails cleanly instead of guessing
+            const response = await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: { ...multiDimConfig(views), dimensions },
+                }),
+                expectStatus: 409,
+            })
+            expect(response.error.message).toContain(
+                "metric=renewables__per_capita=total"
+            )
+
+            // Without the redirect, the collapse succeeds with a fresh config id
+            await env.testKnex(MultiDimRedirectsTableName).delete()
+            await env.request({
+                method: "PUT",
+                path: `/multi-dims/${encodeURIComponent(catalogPath)}`,
+                body: JSON.stringify({
+                    config: { ...multiDimConfig(views), dimensions },
+                }),
+            })
+
+            const after = await getViewConfigIds()
+            expect(after["metric=renewables"]).not.toBe(
+                before["metric=renewables__per_capita=total"]
+            )
+            expect(after["metric=renewables"]).not.toBe(
+                before["metric=renewables__per_capita=per_person"]
+            )
+        })
     })
 
     it("drops the config row of a removed view and keeps the rest", async () => {

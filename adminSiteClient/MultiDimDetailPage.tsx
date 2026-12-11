@@ -31,6 +31,7 @@ import {
     dimensionsToViewId,
     MultiDimDataPageConfig,
     MultiDimDimensionChoices,
+    omitNotApplicableDimensions,
     queryParamsToStr,
 } from "@ourworldindata/utils"
 import {
@@ -98,7 +99,7 @@ function DimensionSelector({
     onChange,
 }: {
     dimension: DimensionEnriched
-    value: string
+    value: string | null
     onChange: (value: string) => void
 }) {
     const options = dimension.choices.map((choice) => ({
@@ -113,10 +114,11 @@ function DimensionSelector({
             </label>
             <Select
                 className="w-100"
-                value={value}
+                value={value ?? undefined}
+                placeholder={value === null ? "Not applicable" : undefined}
                 onChange={onChange}
                 options={options}
-                disabled={dimension.choices.length <= 1}
+                disabled={value === null || dimension.choices.length <= 1}
             />
         </div>
     )
@@ -239,7 +241,9 @@ function getRedirectColumns(ctx: {
                     redirect.viewConfigId!
                 )
                 const queryStr = viewDimensions
-                    ? queryParamsToStr(viewDimensions)
+                    ? queryParamsToStr(
+                          omitNotApplicableDimensions(viewDimensions)
+                      )
                     : null
                 if (queryStr && viewDimensions) {
                     return (
@@ -386,13 +390,10 @@ export function MultiDimDetailPage({ id }: { id: number }) {
             ADMIN_BASE_URL,
             `/admin/grapher/${encodeURIComponent(multiDim.catalogPath)}`
         )
-        const params = new URLSearchParams()
-        params.set("hideControls", "true")
-        if (currentDimensions) {
-            for (const [key, value] of Object.entries(currentDimensions)) {
-                params.set(key, value)
-            }
-        }
+        const params = new URLSearchParams({
+            hideControls: "true",
+            ...omitNotApplicableDimensions(currentDimensions ?? {}),
+        })
         return `${baseUrl}?${params.toString()}`
     }, [multiDim, currentDimensions])
 
