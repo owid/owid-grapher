@@ -102,7 +102,6 @@ export const STATIC_ENTITY_PRESETS: EntityPreset[] = [
     }),
 ]
 
-/** Number of a preset's entities that must be available for it to be offered */
 const MIN_PRESET_ENTITIES = 2
 
 export interface AvailablePreset {

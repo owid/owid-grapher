@@ -35,7 +35,6 @@ const ETL_REGIONS_URL =
         USA: ["US", "USA"],
     },
     REGIONS_TO_EXCLUDE: string[] = [],
-    // publishers of the membership sets, whose region names have no "(Publisher)" suffix
     MEMBERSHIP_REGION_SET_PUBLISHERS: Record<string, string> = {
         oecd_members: "oecd",
         oecd_dac: "oecd",

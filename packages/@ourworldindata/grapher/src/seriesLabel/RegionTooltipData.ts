@@ -28,7 +28,6 @@ export type TooltipKey = RegionSet | "incomeGroups" | "continents"
 
 export type RegionTooltipTarget =
     | { tooltipKey: TooltipKey; regionName: EntityName }
-    // An entity that stands for a whole set highlights no region
     | { tooltipKey: RegionSet; regionName?: undefined }
 
 export interface TooltipRegion {
@@ -339,8 +338,6 @@ export const customRegionDisplayOrder: Record<
     eu_members: ["European Union (27)", "Not in the European Union"],
 }
 
-// Entities that aren't regions themselves but show a region set's hover, e.g.
-// "DAC members" are the DAC countries plus the EU institutions
 export const tooltipTargetAliases: Record<EntityName, RegionTooltipTarget> = {
     "DAC members": { tooltipKey: "oecd_dac", regionName: "DAC countries" },
     "All recipients": {
@@ -350,13 +347,12 @@ export const tooltipTargetAliases: Record<EntityName, RegionTooltipTarget> = {
     "Official donors": { tooltipKey: "oecd_dac" },
 }
 
-// Map region the hover's mini map zooms to; the whole world unless listed
-const mapRegions: Partial<Record<TooltipKey, MapRegionName>> = {
+const mapRegionByTooltipKey: Partial<Record<TooltipKey, MapRegionName>> = {
     eu_members: MapRegionName.Europe,
 }
 
 export function getMapRegionForKey(key: TooltipKey): MapRegionName {
-    return mapRegions[key] ?? MapRegionName.World
+    return mapRegionByTooltipKey[key] ?? MapRegionName.World
 }
 
 export function hasTooltipData(
