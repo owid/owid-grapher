@@ -289,28 +289,33 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
     // Drop _all rows_ for an entity if there is any column that has no valid values for that entity.
     dropEntitiesThatHaveNoDataInSomeColumn(columnSlugs: ColumnSlug[]): this {
-        const entityNameSlug = this.entityNameSlug
+        const entityNameCol = this.entityNameColumn
         const numRows = this.numRows
-        const presentSlugs = columnSlugs.filter((slug) => this.has(slug))
-        if (
-            numRows === 0 ||
-            presentSlugs.length === 0 ||
-            !this.has(entityNameSlug)
-        ) {
+        const columns = this.getColumns(columnSlugs).filter(
+            (col) => !col.isMissing
+        )
+        if (numRows === 0 || columns.length === 0 || entityNameCol.isMissing) {
             return this.noopTransform(
                 `Drop entities that have no data in some column`
             )
         }
 
-        const entityNames = this.columnStore[entityNameSlug]
+        const entityNames = entityNameCol.valuesIncludingErrorValues
         const allEntities = new Set<string>()
         let entityNamesToKeep = new Set<string>()
+        let isFirstCol = true
 
-        for (let colIdx = 0; colIdx < presentSlugs.length; colIdx++) {
-            const values = this.columnStore[presentSlugs[colIdx]]
+        // Scan each column's backing array directly instead of materializing
+        // rowIndicesByEntityName, availableEntityNameSet, or col.numErrorValues.
+        // The first column also collects allEntities; subsequent columns only
+        // need to check entities still in entityNamesToKeep.
+        for (const col of columns) {
+            const values = col.valuesIncludingErrorValues
             const entitiesWithData = new Set<string>()
-            const isFirstCol = colIdx === 0
 
+            // Rows are typically grouped by entity; once we've seen a valid value
+            // (or know the entity was already dropped), skip the rest of its run
+            // without touching Set lookups or values[i].
             let lastEntity: CoreValueType | undefined
             let skipCurrent = false
 
@@ -332,12 +337,14 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
                     if (skipCurrent) continue
                 }
 
+                // One valid value in this column is enough to keep the entity
                 if (isNotErrorValue(values[i])) {
                     entitiesWithData.add(entity as string)
                     skipCurrent = true
                 }
             }
 
+            isFirstCol = false
             entityNamesToKeep = entitiesWithData
             if (entityNamesToKeep.size === 0) break
         }
@@ -351,7 +358,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
         const droppedEntitiesStr = [...entityNamesToDrop].join(", ")
         return this.columnFilter(
-            entityNameSlug,
+            entityNameCol.slug,
             (rowEntityName) => entityNamesToKeep.has(rowEntityName as string),
             `Drop ${entityNamesToDrop.size} entities that have no data in some column: ${columnSlugs.join(", ")}.\nDropped entities: ${droppedEntitiesStr}`
         )
