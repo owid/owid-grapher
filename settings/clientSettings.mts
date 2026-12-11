@@ -84,7 +84,8 @@ export const ALGOLIA_CACHED_QUERIES_URL: string =
     process.env.ALGOLIA_CACHED_QUERIES_URL ??
     (ENV === "development" ? "" : `${BAKED_BASE_URL}/api/search/cached-queries`)
 
-// The search API (functions/api/search) the search bar's suggestions query.
+// The search API (functions/api/search) the search page, the search bar's
+// suggestions, and the featured charts and data insights on topic pages query.
 // In development it's the local functions server that `make up.full` and
 // `make up.worktree` start; with only `make up`, point it at a staging site's.
 export const SEARCH_API_URL: string =

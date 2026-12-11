@@ -4,6 +4,7 @@ import { ChartRecordType, SearchChartHit } from "@ourworldindata/types"
 import { SearchChartHitRichData } from "./search/SearchChartHitRichData.js"
 import { SiteQueryClientProvider } from "./SiteQueryClientProvider.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
+import { BAKED_GRAPHER_URL } from "../settings/clientSettings.mjs"
 
 export const RELATED_DATA_CHARTS_ID = "explore-related-charts"
 
@@ -14,10 +15,7 @@ const analytics = new SiteAnalytics()
 // `availableEntities`/`availableTabs` are left empty: there's no region
 // selection on the data page, and the table caption's entity count now comes
 // from the search-result response (numAvailableEntities).
-function relatedChartToSearchChartHit(
-    chart: RelatedChart,
-    index: number
-): SearchChartHit {
+function relatedChartToSearchChartHit(chart: RelatedChart): SearchChartHit {
     return {
         type: ChartRecordType.Chart,
         slug: chart.slug,
@@ -25,8 +23,7 @@ function relatedChartToSearchChartHit(
         variantName: chart.variantName ?? undefined,
         availableEntities: [],
         availableTabs: [],
-        objectID: String(chart.chartId),
-        __position: index,
+        url: `${BAKED_GRAPHER_URL}/${chart.slug}`,
     }
 }
 
@@ -46,7 +43,7 @@ export const RelatedDataCharts = ({
             <section className={cx("related-data-charts", className)} id={id}>
                 <ul className="related-data-charts__list">
                     {charts.map((chart, index) => {
-                        const hit = relatedChartToSearchChartHit(chart, index)
+                        const hit = relatedChartToSearchChartHit(chart)
                         return (
                             <li
                                 className="related-data-charts__hit"

@@ -21,6 +21,7 @@ import {
     PublicTagGraphArea,
 } from "@ourworldindata/types"
 import {
+    getFilterNamesOfType,
     getRegionByNameOrVariantName,
     lazy,
     parseTurbopufferRegions,
@@ -30,6 +31,8 @@ import {
     autocompleteTurbopuffer,
     recommendTopicPagesTurbopuffer,
     searchChartsTurbopuffer,
+    SearchFeaturedVizApiResponse,
+    searchFeaturedVizTurbopuffer,
     searchPagesTurbopuffer,
     TurbopufferRequest,
 } from "./turbopufferSearch.js"
@@ -40,6 +43,7 @@ type SearchResponse =
     | SearchApiResponse
     | SearchPagesApiResponse
     | SearchAutocompleteResponse
+    | SearchFeaturedVizApiResponse
 
 const DEFAULT_HITS_PER_PAGE = 20
 const MAX_HITS_PER_PAGE = 100
@@ -53,9 +57,23 @@ const MAX_FILTER_NAME_LENGTH = 200
 
 // topics recommends topic pages for a query, like the site's topic cards;
 // autocomplete suggests a few results of each kind for a query typed so far,
-// for the site's search bar (turbopuffer only)
-const SEARCH_TYPES = ["charts", "pages", "topics", "autocomplete"] as const
+// for the site's search bar; featured-viz finds the featured viz the search
+// page shows above the charts
+const SEARCH_TYPES = [
+    "charts",
+    "pages",
+    "topics",
+    "autocomplete",
+    "featured-viz",
+] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
+
+// The types only turbopuffer answers: they serve the site, which has no
+// Algolia counterpart to compare them with
+const TURBOPUFFER_ONLY_TYPES: readonly SearchType[] = [
+    "autocomplete",
+    "featured-viz",
+]
 
 // The engine that answers. turbopuffer serves the site's search; Algolia, the
 // engine it replaced, stays selectable to compare the two on the same request.
@@ -66,6 +84,15 @@ const DEFAULT_SEARCH_ENGINE: SearchEngine = "turbopuffer"
 // gdoc content types the `pageTypes` param (type=pages only) may request, as
 // a Set for O(1) membership checks.
 const VALID_PAGE_TYPES = new Set<string>(ALL_GDOC_TYPES)
+
+// The dataset facets a chart search can narrow by, as the search page's URL
+// names them
+const DATASET_PARAMS = [
+    [SearchUrlParam.DATASET_PRODUCT, FilterType.DATASET_PRODUCT],
+    [SearchUrlParam.DATASET_NAMESPACE, FilterType.DATASET_NAMESPACE],
+    [SearchUrlParam.DATASET_VERSION, FilterType.DATASET_VERSION],
+    [SearchUrlParam.DATASET_PRODUCER, FilterType.DATASET_PRODUCER],
+] as const
 
 // Every query parameter this endpoint reads. Anything else is ignored, since
 // callers routinely append their own (utm_* tags, cache-busters), but it's
@@ -78,8 +105,10 @@ const KNOWN_PARAMS = new Set<string>([
     SearchUrlParam.COUNTRY,
     SearchUrlParam.TOPIC,
     SearchUrlParam.REQUIRE_ALL_COUNTRIES,
+    ...DATASET_PARAMS.map(([param]) => param),
     "pageTypes",
     "page",
+    "offset",
     "hitsPerPage",
     "engine",
     // The reader's country, whose profile autocomplete suggests first
@@ -88,24 +117,42 @@ const KNOWN_PARAMS = new Set<string>([
 
 // The parameters only some search types read. A request that sends one to a
 // type that doesn't read it gets a warning instead of a silently different
-// answer (e.g. a type=pages search with `topics`, which only filters charts
-// and topic recommendations).
+// answer (e.g. a type=pages search with `datasetProducts`, which only filters
+// charts and topic recommendations).
 const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
-    [SearchUrlParam.COUNTRY, ["charts", "topics"]],
-    [SearchUrlParam.TOPIC, ["charts", "topics"]],
-    [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "topics"]],
+    [SearchUrlParam.COUNTRY, ["charts", "pages", "topics"]],
+    [SearchUrlParam.TOPIC, ["charts", "pages", "topics", "featured-viz"]],
+    [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "pages", "topics"]],
+    ...DATASET_PARAMS.map(([param]): [string, readonly SearchType[]] => [
+        param,
+        ["charts", "topics"],
+    ]),
     ["pageTypes", ["pages"]],
-    // Autocomplete answers a fixed few suggestions of each kind
+    // Autocomplete and featured-viz answer a fixed few results
     ["page", ["charts", "pages", "topics"]],
+    ["offset", ["pages", "topics"]],
     ["hitsPerPage", ["charts", "pages", "topics"]],
     ["userCountry", ["autocomplete"]],
 ])
 
-// type=topics filters by country only when charts match a query, so never
-// without one.
+// The parameters engine=algolia, kept only to compare the two engines,
+// doesn't read, for each type that turbopuffer reads them for
+const ALGOLIA_UNREAD_PARAMS = new Map<string, readonly SearchType[]>([
+    [SearchUrlParam.COUNTRY, ["pages"]],
+    [SearchUrlParam.TOPIC, ["pages"]],
+    [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["pages"]],
+    ...DATASET_PARAMS.map(([param]): [string, readonly SearchType[]] => [
+        param,
+        ["charts", "topics"],
+    ]),
+])
+
+// type=topics filters by country and dataset only when charts match a query,
+// so never without one.
 const CHART_ONLY_PARAMS = new Set<string>([
     SearchUrlParam.COUNTRY,
     SearchUrlParam.REQUIRE_ALL_COUNTRIES,
+    ...DATASET_PARAMS.map(([param]) => param),
 ])
 
 const isSearchType = (value: string): value is SearchType =>
@@ -170,9 +217,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             throw new SearchValidationError(
                 `Invalid engine parameter: "${engine}". Engine must be one of: ${SEARCH_ENGINES.join(", ")}`
             )
-        if (searchType === "autocomplete" && engine !== "turbopuffer")
+        if (
+            TURBOPUFFER_ONLY_TYPES.includes(searchType) &&
+            engine !== "turbopuffer"
+        )
             throw new SearchValidationError(
-                "type=autocomplete is answered by turbopuffer only."
+                `type=${searchType} is answered by turbopuffer only.`
             )
 
         // utm_* tags are expected noise, not mistakes worth a warning
@@ -197,6 +247,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                           CHART_ONLY_PARAMS.has(param)
                   )
                 : []
+        const algoliaUnreadParams =
+            engine === "algolia"
+                ? sentParams.filter(
+                      (param) =>
+                          url.searchParams.get(param) &&
+                          ALGOLIA_UNREAD_PARAMS.get(param)?.includes(searchType)
+                  )
+                : []
         const warningList = [
             ...(unknownParams.length > 0
                 ? [
@@ -218,7 +276,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             ),
             ...queryOnlyParams.map(
                 (param) =>
-                    `Ignored parameter "${param}": type=topics filters by country only when charts match a query.`
+                    `Ignored parameter "${param}": type=topics filters by country and dataset only when charts match a query.`
+            ),
+            ...algoliaUnreadParams.map(
+                (param) =>
+                    `Ignored parameter "${param}": engine=algolia doesn't read it with type=${searchType}.`
             ),
         ]
         const warnings = warningList.length > 0 ? warningList : undefined
@@ -306,6 +368,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             )
         }
 
+        // Pages and topics can start at any result instead of a page, so a
+        // first page can be shorter than the later ones without skipping any
+        const offsetParam = url.searchParams.get("offset")
+        const offset = offsetParam ? Number(offsetParam) : page * hitsPerPage
+        if (
+            !Number.isInteger(offset) ||
+            offset < 0 ||
+            offset > MAX_PAGE * MAX_HITS_PER_PAGE
+        )
+            throw new SearchValidationError(
+                `Invalid offset parameter: offset must be an integer between 0 and ${MAX_PAGE * MAX_HITS_PER_PAGE}.`
+            )
+
         // Build filters array
         const filters: Filter[] = []
 
@@ -339,6 +414,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             }
         }
 
+        // Dataset values are separated by tilde (~) too, as in the search
+        // page's URL
+        for (const [param, type] of DATASET_PARAMS)
+            for (const name of (url.searchParams.get(param) ?? "").split("~"))
+                if (name.trim()) filters.push({ type, name: name.trim() })
+
         if (
             filters.length > MAX_FILTERS ||
             filters.some(
@@ -346,7 +427,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             )
         )
             throw new SearchValidationError(
-                `Too many or too long filters: at most ${MAX_FILTERS} countries and topics of up to ${MAX_FILTER_NAME_LENGTH} characters each.`
+                `Too many or too long filters: at most ${MAX_FILTERS} countries, topics and dataset values of up to ${MAX_FILTER_NAME_LENGTH} characters each.`
             )
 
         // Build search state
@@ -368,6 +449,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             searchType === "autocomplete"
                 ? url.searchParams.get("userCountry")?.trim() || undefined
                 : undefined
+
+        const [topic] = getFilterNamesOfType(filters, FilterType.TOPIC)
 
         const searchTurbopuffer = async (): Promise<SearchResponse> => {
             if (!env.TURBOPUFFER_API_KEY)
@@ -393,8 +476,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 case "pages":
                     return searchPagesTurbopuffer(
                         tpuf,
-                        { query, pageTypes: pageTypes ?? DEFAULT_PAGE_TYPES },
-                        page * hitsPerPage, // Convert page to offset
+                        {
+                            query,
+                            pageTypes: pageTypes ?? DEFAULT_PAGE_TYPES,
+                            countries: [
+                                ...getFilterNamesOfType(
+                                    filters,
+                                    FilterType.COUNTRY
+                                ),
+                            ],
+                            requireAllCountries,
+                            topic,
+                        },
+                        offset,
                         hitsPerPage,
                         baseUrl
                     )
@@ -403,7 +497,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         tpuf,
                         searchState,
                         loadTagGraph,
-                        page * hitsPerPage, // Convert page to offset
+                        offset,
                         hitsPerPage,
                         baseUrl
                     )
@@ -412,6 +506,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         tpuf,
                         query,
                         userCountry,
+                        baseUrl
+                    )
+                case "featured-viz":
+                    return searchFeaturedVizTurbopuffer(
+                        tpuf,
+                        query,
+                        topic,
                         baseUrl
                     )
             }
@@ -424,8 +525,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             const algoliaConfig = getAlgoliaConfig(env)
             switch (searchType) {
                 case "autocomplete":
+                case "featured-viz":
                     throw new Error(
-                        "Unreachable: autocomplete is turbopuffer only"
+                        `Unreachable: ${searchType} is turbopuffer only`
                     )
                 case "charts":
                     return searchCharts(
@@ -439,7 +541,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     return searchPages(
                         algoliaConfig,
                         query,
-                        page * hitsPerPage, // Convert page to offset
+                        offset,
                         hitsPerPage,
                         pageTypes, // undefined -> searchPages()'s own default
                         baseUrl
@@ -449,7 +551,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         algoliaConfig,
                         searchState,
                         loadTagGraph,
-                        page * hitsPerPage, // Convert page to offset
+                        offset,
                         hitsPerPage,
                         baseUrl
                     )
@@ -466,6 +568,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             searchState,
             pageTypes,
             page,
+            offset,
             hitsPerPage,
             userCountry,
         })
@@ -479,11 +582,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
         // A misspelled topic matches nothing; say so instead of returning an
         // empty page. Only worth checking then, since it loads the tag graph.
+        // A missing featured viz is the usual answer, so that type isn't
+        // checked.
         if (
             engine === "turbopuffer" &&
             "nbHits" in results &&
-            results.nbHits === 0 &&
-            searchType !== "pages"
+            results.nbHits === 0
         )
             await assertTopicsInTagGraph(filters, loadTagGraph)
 

@@ -24,7 +24,6 @@ import { SearchTopicPageHit } from "./SearchTopicPageHit.js"
 import { SearchWritingResultsSkeleton } from "./SearchWritingResultsSkeleton.js"
 import { SearchHorizontalDivider } from "./SearchHorizontalDivider.js"
 import { useSearchContext } from "./SearchContext.js"
-import { SearchClosestMatchesNotice } from "./SearchClosestMatchesNotice.js"
 
 type WritingHit = FlatArticleHit | TopicPageHit | ProfileHit
 
@@ -81,7 +80,7 @@ function SingleColumnResults({
         <div className="search-writing-results__single-column">
             {hits.map((hit, index) => (
                 <SearchWritingHit
-                    key={hit.objectID}
+                    key={hit.url}
                     hit={hit}
                     hasLargeTopic={hasLargeTopic}
                     onClick={() => handleClick(hit, index + 1)}
@@ -107,12 +106,12 @@ function MultiColumnResults({
     const { analytics } = useSearchContext()
     const hasArticles = articles.length > 0
     const hitPositions = new Map(
-        orderedHits.map((hit, index) => [hit.objectID, index + 1])
+        orderedHits.map((hit, index) => [hit.url, index + 1])
     )
 
     function handleClick(hit: WritingHit) {
         analytics.logSearchResultClick(hit, {
-            position: hitPositions.get(hit.objectID)!,
+            position: hitPositions.get(hit.url)!,
             source: "search",
         })
     }
@@ -123,7 +122,7 @@ function MultiColumnResults({
                 <div className="search-writing-results__articles">
                     {articles.map((hit) => (
                         <SearchFlatArticleHit
-                            key={hit.objectID}
+                            key={hit.url}
                             hit={hit}
                             onClick={() => handleClick(hit)}
                         />
@@ -139,14 +138,14 @@ function MultiColumnResults({
                 >
                     {profiles.map((hit) => (
                         <SearchProfileHit
-                            key={hit.objectID}
+                            key={hit.url}
                             hit={hit}
                             onClick={() => handleClick(hit)}
                         />
                     ))}
                     {topics.map((hit) => (
                         <SearchTopicPageHit
-                            key={hit.objectID}
+                            key={hit.url}
                             hit={hit}
                             variant={hasLargeTopic ? "large" : undefined}
                             onClick={() => handleClick(hit)}
@@ -166,71 +165,44 @@ export const SearchWritingResults = ({
     showProfiles?: boolean
 }) => {
     const isSmallScreen = useMediaQuery(SMALL_BREAKPOINT_MEDIA_QUERY)
-    const { topicTagGraph } = useSearchContext()
 
+    // The first page's six slots go to profiles, then articles, then topic
+    // pages, so how many each shows depends on how many the others found. All
+    // three are requested at once, at their largest first-page size, and cut
+    // down once all have answered, rather than one after another.
     const profilesQuery = useInfiniteSearchOffset({
         queryKey: (state) => searchQueryKeys.profiles(state),
-        queryFn: (liteSearchClient, state, offset, length) => {
-            return queryProfiles(liteSearchClient, state, offset, length)
-        },
+        queryFn: queryProfiles,
         firstPageSize: 2,
         laterPageSize: 4,
         enabled: showProfiles,
     })
 
     const profileSlots = Math.min(profilesQuery.totalResults, 2)
-    const profilesRequestDone = !showProfiles || !profilesQuery.isLoading
 
     const articlesQuery = useInfiniteSearchOffset({
         queryKey: (state) => searchQueryKeys.articles(state),
-        queryFn: (liteSearchClient, state, offset, length) => {
-            return queryArticles(liteSearchClient, state, offset, length)
-        },
+        queryFn: queryArticles,
         firstPageSize: 4 - profileSlots,
+        firstPageFetchSize: 4,
         laterPageSize: 6,
-        enabled: profilesRequestDone,
     })
 
     const noArticles = articlesQuery.totalResults === 0
     const articleSlots = Math.min(articlesQuery.totalResults, 4 - profileSlots)
-    const topicFirstPageSize = 6 - profileSlots - articleSlots
-
-    const dependenciesLoaded = !articlesQuery.isLoading && profilesRequestDone
 
     const topicsQuery = useInfiniteSearchOffset({
         queryKey: (state) => searchQueryKeys.topicPages(state),
-        queryFn: (liteSearchClient, state, offset, length) => {
-            return queryTopicPages(
-                liteSearchClient,
-                state,
-                topicTagGraph,
-                offset,
-                length
-            )
-        },
-        firstPageSize: topicFirstPageSize,
+        queryFn: queryTopicPages,
+        firstPageSize: 6 - profileSlots - articleSlots,
+        firstPageFetchSize: 6,
         laterPageSize: noArticles ? 6 : 4,
-        enabled: hasTopicPages && dependenciesLoaded,
+        enabled: hasTopicPages,
     })
 
     const hasLargeTopic = topicsQuery.totalResults === 1
-    // Article-level closest matches are only a genuine rescue if the section
-    // as a whole found nothing exact. Topic pages and profiles never go
-    // through the closest-matches fallback (see queryTopicPages/queryProfiles
-    // in queries.ts), so any of their hits are exact — mixing in "did you
-    // mean" articles and the closest-matches notice alongside those would
-    // misrepresent an already-successful search as an empty one.
-    const sectionHasExactHitsElsewhere =
-        topicsQuery.totalResults > 0 || profilesQuery.totalResults > 0
-    const suppressArticlesRescue =
-        articlesQuery.isClosestMatches && sectionHasExactHitsElsewhere
-    const showArticlesClosestMatches =
-        articlesQuery.isClosestMatches && !sectionHasExactHitsElsewhere
-    const visibleArticlesTotal = suppressArticlesRescue
-        ? 0
-        : articlesQuery.totalResults
     const totalCount =
-        visibleArticlesTotal +
+        articlesQuery.totalResults +
         topicsQuery.totalResults +
         profilesQuery.totalResults
     const hasNextPage =
@@ -257,14 +229,10 @@ export const SearchWritingResults = ({
                 : undefined,
         ])
 
-    const articlePages = suppressArticlesRescue
-        ? []
-        : articlesQuery.data?.pages || []
-    const topicPages = topicsQuery.data?.pages || []
-    const visibleArticleHits = suppressArticlesRescue ? [] : articlesQuery.hits
+    // As shown, so the click positions count only the hits on screen
     const orderedHits: WritingHit[] = [
         ...profilesQuery.hits,
-        ..._.zip(articlePages, topicPages).flatMap(
+        ..._.zip(articlesQuery.pages, topicsQuery.pages).flatMap(
             ([articlePage, topicPage]) => [
                 ...(articlePage?.hits || []),
                 ...(topicPage?.hits || []),
@@ -284,9 +252,6 @@ export const SearchWritingResults = ({
                         <SearchResultHeader count={totalCount}>
                             Research & Writing
                         </SearchResultHeader>
-                        {showArticlesClosestMatches && (
-                            <SearchClosestMatchesNotice />
-                        )}
                         {isSmallScreen ? (
                             <SingleColumnResults
                                 hits={orderedHits}
@@ -294,7 +259,7 @@ export const SearchWritingResults = ({
                             />
                         ) : (
                             <MultiColumnResults
-                                articles={visibleArticleHits}
+                                articles={articlesQuery.hits}
                                 topics={topicsQuery.hits}
                                 profiles={profilesQuery.hits}
                                 orderedHits={orderedHits}

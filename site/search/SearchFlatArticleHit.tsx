@@ -1,5 +1,5 @@
 import cx from "clsx"
-import { Snippet } from "react-instantsearch"
+import { SearchHighlightedText } from "./SearchHighlightedText.js"
 import { getCanonicalPath } from "@ourworldindata/components"
 import { OwidGdocType, FlatArticleHit } from "@ourworldindata/types"
 import { formatAuthors, formatDate } from "@ourworldindata/utils"
@@ -49,20 +49,16 @@ export function SearchFlatArticleHit({
                                 by {formatAuthors(hit.authors)} —{" "}
                             </span>
                         )}
-                        {hit.excerpt ? (
-                            <span className="search-flat-article-hit__excerpt">
-                                {hit.excerpt}
-                            </span>
-                        ) : (
-                            <Snippet
-                                classNames={{
-                                    root: "search-flat-article-hit__excerpt",
-                                }}
-                                attribute="content"
-                                highlightedTagName="strong"
-                                hit={hit}
-                            />
-                        )}
+                        <span className="search-flat-article-hit__excerpt">
+                            {hit.snippet ? (
+                                <SearchHighlightedText
+                                    text={hit.snippet.text}
+                                    ranges={hit.snippet.highlights}
+                                />
+                            ) : (
+                                hit.excerpt
+                            )}
+                        </span>
                     </div>
                 </div>
             </article>

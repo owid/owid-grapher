@@ -25,24 +25,20 @@ import { type SearchResponse } from "algoliasearch"
 import { type LiteClient } from "algoliasearch/lite"
 import {
     getFilterNamesOfType,
-    formatCountryFacetFilters,
-    formatTopicFacetFilters,
     getSelectableTopics,
     CHARTS_INDEX,
     PAGES_INDEX,
     PAGES_CHRONOLOGICAL_INDEX,
-    DATA_CATALOG_ATTRIBUTES,
     formatDisjunctiveFacetFilters,
-    getFeaturedVizFilters,
     createCountryFilter,
     createTopicFilter,
+    serializeSet,
 } from "./searchUtils.js"
 import {
     buildChartsFacetFilters,
+    normalizePinnedSearch,
     searchSingleForHits,
-    searchSingleForHitsWithClosestMatches,
-    recommendTopicPages,
-    TOPIC_PAGE_TYPE_FILTER,
+    TOPIC_PAGE_TYPES,
     MAX_FACET_VALUES,
 } from "@ourworldindata/utils"
 import { RichDataComponentVariant } from "./SearchChartHitRichDataTypes.js"
@@ -73,14 +69,8 @@ export const searchQueryKeys = {
         [PAGES_INDEX, "topics", makeStateForKey(state)] as const,
     profiles: (state: SearchState) =>
         [PAGES_INDEX, "profiles", makeStateForKey(state)] as const,
-    // Only what queryFeaturedViz depends on. Country filters and case changes
-    // don't change the result, so they shouldn't send a new uncached request.
     featuredViz: (state: SearchState) =>
-        [
-            PAGES_INDEX,
-            "featured-viz",
-            getFeaturedVizFiltersForState(state),
-        ] as const,
+        [PAGES_INDEX, "featured-viz", getFeaturedVizKey(state)] as const,
 } as const
 
 export const allChartsBlockQueryKeys = {
@@ -122,311 +112,219 @@ export const chartHitQueryKeys = {
         ] as const,
 } as const
 
+/** One page of results, as the search page's sections use them */
+export interface SearchResults<THit> {
+    hits: THit[]
+    nbHits: number
+    page?: number
+    nbPages?: number
+}
+
+type SearchApiParams = Record<string, string | number | undefined>
+
+/** A GET to /api/search; empty parameters are left out, so equal searches share a cached URL */
+async function fetchSearchApi<TResponse>(
+    params: SearchApiParams
+): Promise<TResponse> {
+    const url = new URL(SEARCH_API_URL)
+    for (const [name, value] of Object.entries(params))
+        if (value !== undefined && value !== "")
+            url.searchParams.set(name, String(value))
+    const response = await fetch(url)
+    if (!response.ok)
+        throw new Error(`Search failed: ${response.status} ${url.search}`)
+    return response.json()
+}
+
+async function searchApi<THit>(
+    params: SearchApiParams
+): Promise<SearchResults<THit>> {
+    const { results, nbHits, page, nbPages } = await fetchSearchApi<{
+        results: THit[]
+        nbHits: number
+        page?: number
+        nbPages?: number
+    }>(params)
+    return { hits: results, nbHits, page, nbPages }
+}
+
+const joinNames = (state: SearchState, type: FilterType): string | undefined =>
+    serializeSet(getFilterNamesOfType(state.filters, type))
+
+/** The search state as /api/search parameters, which are named as in the search page's URL */
+function stateParams(state: SearchState): SearchApiParams {
+    return {
+        [SearchUrlParam.QUERY]: state.query.trim(),
+        [SearchUrlParam.COUNTRY]: joinNames(state, FilterType.COUNTRY),
+        [SearchUrlParam.TOPIC]: joinNames(state, FilterType.TOPIC),
+        [SearchUrlParam.REQUIRE_ALL_COUNTRIES]: state.requireAllCountries
+            ? "true"
+            : undefined,
+    }
+}
+
+/** The dataset filters, which only chart searches take */
+function datasetParams(state: SearchState): SearchApiParams {
+    return {
+        [SearchUrlParam.DATASET_PRODUCT]: joinNames(
+            state,
+            FilterType.DATASET_PRODUCT
+        ),
+        [SearchUrlParam.DATASET_NAMESPACE]: joinNames(
+            state,
+            FilterType.DATASET_NAMESPACE
+        ),
+        [SearchUrlParam.DATASET_VERSION]: joinNames(
+            state,
+            FilterType.DATASET_VERSION
+        ),
+        [SearchUrlParam.DATASET_PRODUCER]: joinNames(
+            state,
+            FilterType.DATASET_PRODUCER
+        ),
+    }
+}
+
+/** A few of each topic's charts, for browsing without a query */
 export async function queryDataTopics(
-    liteSearchClient: LiteClient,
     state: SearchState,
     tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
-) {
+): Promise<{ title: string; charts: SearchResults<SearchChartHit> }[]> {
     const dataTopics = [...getSelectableTopics(tagGraph, selectedTopic)]
-
-    const countryFacetFilters = formatCountryFacetFilters(
-        getFilterNamesOfType(state.filters, FilterType.COUNTRY),
-        state.requireAllCountries
+    return Promise.all(
+        dataTopics.map(async (topic) => ({
+            title: topic,
+            charts: await searchApi<SearchChartHit>({
+                type: "charts",
+                ...stateParams(state),
+                [SearchUrlParam.TOPIC]: topic,
+                hitsPerPage: 4,
+            }),
+        }))
     )
-    const searchParams = dataTopics.map((topic) => {
-        const topicFacetFilters = formatTopicFacetFilters(new Set([topic]))
-        const facetFilters = [...countryFacetFilters, ...topicFacetFilters]
-        return {
-            indexName: CHARTS_INDEX,
-            attributesToRetrieve: DATA_CATALOG_ATTRIBUTES,
-            query: state.query,
-            facetFilters: facetFilters,
-            highlightPreTag: "<mark>",
-            highlightPostTag: "</mark>",
-            hitsPerPage: 4,
-        }
-    })
-
-    const response =
-        await liteSearchClient.searchForHits<SearchChartHit>(searchParams)
-    return response.results.map((res, i) => ({
-        title: dataTopics[i],
-        charts: res,
-    }))
 }
 
 export async function queryCharts(
-    liteSearchClient: LiteClient,
     state: SearchState,
     page: number = 0
-) {
-    const datasetFacetFilters = [
-        ...formatDisjunctiveFacetFilters(
-            getFilterNamesOfType(state.filters, FilterType.DATASET_PRODUCT),
-            "datasetProducts"
-        ),
-        ...formatDisjunctiveFacetFilters(
-            getFilterNamesOfType(state.filters, FilterType.DATASET_NAMESPACE),
-            "datasetNamespaces"
-        ),
-        ...formatDisjunctiveFacetFilters(
-            getFilterNamesOfType(state.filters, FilterType.DATASET_VERSION),
-            "datasetVersions"
-        ),
-        ...formatDisjunctiveFacetFilters(
-            getFilterNamesOfType(state.filters, FilterType.DATASET_PRODUCER),
-            "datasetProducers"
-        ),
-    ]
-    const facetFilters = buildChartsFacetFilters({
-        query: state.query,
-        filters: state.filters,
-        requireAllCountries: state.requireAllCountries,
-        datasetFacetFilters,
-    })
-
-    const searchParams = {
-        indexName: CHARTS_INDEX,
-        attributesToRetrieve: DATA_CATALOG_ATTRIBUTES,
-        query: state.query,
-        facetFilters,
-        highlightPreTag: "<mark>",
-        highlightPostTag: "</mark>",
-        hitsPerPage: 9,
+): Promise<SearchResults<SearchChartHit>> {
+    return searchApi<SearchChartHit>({
+        type: "charts",
+        ...stateParams(state),
+        ...datasetParams(state),
         page,
-    }
+        hitsPerPage: 9,
+    })
+}
 
-    return searchSingleForHitsWithClosestMatches<SearchChartHit>(
-        liteSearchClient,
-        searchParams
-    )
+/**
+ * Pages of some types. A country filter keeps profiles of that country and
+ * other pages naming it in their title or topics, not ones that mention it in
+ * passing ("Unlike Germany, …").
+ */
+function queryPages<THit>(
+    state: SearchState,
+    pageTypes: OwidGdocType[],
+    offset: number,
+    length: number
+): Promise<SearchResults<THit>> {
+    return searchApi<THit>({
+        type: "pages",
+        ...stateParams(state),
+        pageTypes: pageTypes.join(","),
+        offset,
+        hitsPerPage: length,
+    })
 }
 
 export async function queryDataInsights(
-    liteSearchClient: LiteClient,
     state: SearchState,
     page: number = 0,
     hitsPerPage: number = 4
-) {
-    const selectedCountryNames = getFilterNamesOfType(
-        state.filters,
-        FilterType.COUNTRY
+): Promise<SearchResults<DataInsightHit>> {
+    const results = await queryPages<DataInsightHit>(
+        state,
+        [OwidGdocType.DataInsight],
+        page * hitsPerPage,
+        hitsPerPage
     )
-    const hasCountry = selectedCountryNames.size > 0
-    const selectedTopics = getFilterNamesOfType(state.filters, FilterType.TOPIC)
-    // Using the selected countries as query search terms until data insights
-    // are tagged with countries.
-    const query = [
-        state.query,
-        // Use advanced syntax to search for countries as exact phrases
-        ...selectedCountryNames.keys().map((c) => `"${c}"`),
-    ]
-        .filter(Boolean)
-        .join(" ")
-
-    const searchParams = {
-        indexName: PAGES_INDEX,
-        query,
-        filters: `type:${OwidGdocType.DataInsight}`,
-        facetFilters: formatTopicFacetFilters(selectedTopics),
-        // Do not search through the content of data insights in case there
-        // is a country filter present. This is to avoid returning data
-        // insights that might mention a country, but are not *about* that
-        // country (e.g. "Unlike Germany...").
-        ...(hasCountry && {
-            // a subset of searchableAttributes on the Pages index
-            restrictSearchableAttributes: ["title", "tags", "authors"],
-        }),
-        attributesToRetrieve: ["title", "thumbnailUrl", "date", "slug", "type"],
-        highlightPreTag: "<mark>",
-        highlightPostTag: "</mark>",
-        hitsPerPage,
+    return {
+        ...results,
         page,
+        nbPages: Math.ceil(results.nbHits / hitsPerPage),
     }
-
-    // Selected countries are part of the query, so the closest-matches
-    // fallback would drop them as optional words and show results that
-    // ignore the country filter. An empty section is the honest answer.
-    const search = hasCountry
-        ? searchSingleForHits
-        : searchSingleForHitsWithClosestMatches
-
-    return search<DataInsightHit>(liteSearchClient, searchParams)
 }
 
 export async function queryArticles(
-    liteSearchClient: LiteClient,
     state: SearchState,
-    offset: number = 0,
+    offset: number,
     length: number
-) {
-    const selectedCountryNames = getFilterNamesOfType(
-        state.filters,
-        FilterType.COUNTRY
-    )
-    const hasCountry = selectedCountryNames.size > 0
-    const selectedTopics = getFilterNamesOfType(state.filters, FilterType.TOPIC)
-    const isFilterOnly = state.query.trim() === ""
-    // Using the selected countries as query search terms until articles
-    // are tagged with countries.
-    const query = [
-        state.query,
-        // Use advanced syntax to search for countries as exact phrases
-        ...selectedCountryNames.keys().map((c) => `"${c}"`),
-    ]
-        .filter(Boolean)
-        .join(" ")
-
-    const searchParams = {
-        indexName: PAGES_INDEX,
-        query,
-        filters: `type:${OwidGdocType.Article} OR type:${OwidGdocType.AboutPage}`,
-        facetFilters: formatTopicFacetFilters(selectedTopics),
-        // Do not search through the content of articles in case there is a
-        // country filter present. This is to avoid returning articles that
-        // might mention a country, but are not *about* that country (e.g.
-        // "Unlike Germany...").
-        ...(hasCountry && {
-            // a subset of searchableAttributes on the Pages index
-            restrictSearchableAttributes: ["title", "tags", "authors"],
-        }),
-        attributesToRetrieve: [
-            "title",
-            "thumbnailUrl",
-            "date",
-            "slug",
-            "type",
-            isFilterOnly ? "excerpt" : "content",
-            "authors",
-        ],
-        highlightPreTag: "<mark>",
-        highlightPostTag: "</mark>",
+): Promise<SearchResults<FlatArticleHit>> {
+    return queryPages<FlatArticleHit>(
+        state,
+        [OwidGdocType.Article, OwidGdocType.AboutPage],
         offset,
-        length,
-    }
-
-    // No closest-matches fallback with a country filter (see queryDataInsights)
-    const search = hasCountry
-        ? searchSingleForHits
-        : searchSingleForHitsWithClosestMatches
-
-    return search<FlatArticleHit>(liteSearchClient, searchParams)
+        length
+    )
 }
 
-const TOPIC_PAGE_ATTRIBUTES = [
-    "title",
-    "type",
-    "slug",
-    "excerpt",
-    "excerptLong",
-]
-
 /**
- * Topic pages to recommend for the current search (see recommendTopicPages
- * in @ourworldindata/utils, which /api/search?type=topics shares).
+ * Topic pages to recommend for the current search: those of the topics
+ * behind the best-ranked charts (see site/search/README.md)
  */
 export async function queryTopicPages(
-    liteSearchClient: LiteClient,
     state: SearchState,
-    tagGraph: PublicTagGraphArea[],
-    offset: number = 0,
+    offset: number,
     length: number
-): Promise<SearchResponse<TopicPageHit>> {
-    return recommendTopicPages<TopicPageHit>(liteSearchClient, {
-        chartsIndexName: CHARTS_INDEX,
-        pagesIndexName: PAGES_INDEX,
-        state,
-        loadTagGraph: () => Promise.resolve(tagGraph),
-        attributesToRetrieve: TOPIC_PAGE_ATTRIBUTES,
+): Promise<SearchResults<TopicPageHit>> {
+    return searchApi<TopicPageHit>({
+        type: "topics",
+        ...stateParams(state),
         offset,
-        length,
+        hitsPerPage: length,
     })
 }
 
 export async function queryProfiles(
-    liteSearchClient: LiteClient,
     state: SearchState,
-    offset: number = 0,
+    offset: number,
     length: number
-) {
-    const selectedCountryNames = getFilterNamesOfType(
-        state.filters,
-        FilterType.COUNTRY
-    )
-    const selectedTopics = getFilterNamesOfType(state.filters, FilterType.TOPIC)
-
-    const facetFilters = [
-        ...formatCountryFacetFilters(
-            selectedCountryNames,
-            state.requireAllCountries
-        ),
-        ...formatTopicFacetFilters(selectedTopics),
-    ]
-
-    const searchParams = {
-        indexName: PAGES_INDEX,
-        query: state.query,
-        filters: `type:${OwidGdocType.Profile}`,
-        facetFilters,
-        attributesToRetrieve: [
-            "title",
-            "thumbnailUrl",
-            "slug",
-            "excerpt",
-            "type",
-            "availableEntities",
-        ],
-        highlightPreTag: "<mark>",
-        highlightPostTag: "</mark>",
-        offset,
-        length,
-    }
-
-    return searchSingleForHits<ProfileHit>(liteSearchClient, searchParams)
-}
-
-export function getFeaturedVizFiltersForState(
-    state: SearchState
-): ReturnType<typeof getFeaturedVizFilters> {
-    const [topic] = getFilterNamesOfType(state.filters, FilterType.TOPIC)
-    return getFeaturedVizFilters(state.query, topic)
+): Promise<SearchResults<ProfileHit>> {
+    return queryPages<ProfileHit>(state, [OwidGdocType.Profile], offset, length)
 }
 
 /**
- * The featured viz at the top of the Data results, or null. Country filters
- * don't narrow it. When several pages match, as when two featured viz share
- * a topic, the pages index's ranking picks the most viewed one, as in the
- * autocomplete.
+ * What the featured viz depends on: the search's words, normalized, and its
+ * topic. Country filters and case changes don't change it, so they shouldn't
+ * send a new request. Null when there's neither.
+ */
+export function getFeaturedVizKey(
+    state: SearchState
+): { query: string; topic?: string } | null {
+    const query = normalizePinnedSearch(state.query)
+    const [topic] = getFilterNamesOfType(state.filters, FilterType.TOPIC)
+    return query || topic ? { query, topic } : null
+}
+
+/**
+ * The featured viz at the top of the Data results, or null: the one pinned
+ * for the search, within the selected topic, or without a search the topic's.
+ * When several match, the most viewed one wins, as in the autocomplete.
  */
 export async function queryFeaturedViz(
-    liteSearchClient: LiteClient,
     state: SearchState
 ): Promise<FeaturedVizHit | null> {
-    const filters = getFeaturedVizFiltersForState(state)
-    if (!filters) return null
-
-    const searchParams = {
-        indexName: PAGES_INDEX,
-        query: "",
-        ...filters,
-        distinct: true,
-        hitsPerPage: 1,
-        attributesToRetrieve: [
-            "title",
-            "slug",
-            "type",
-            "thumbnailUrl",
-            "authors",
-            "excerpt",
-        ],
-    }
-
-    const response = await searchSingleForHits<FeaturedVizHit>(
-        liteSearchClient,
-        searchParams
-    )
-    return response.hits[0] ?? null
+    const key = getFeaturedVizKey(state)
+    if (!key) return null
+    const { featuredViz } = await fetchSearchApi<{
+        featuredViz: FeaturedVizHit | null
+    }>({
+        type: "featured-viz",
+        [SearchUrlParam.QUERY]: key.query,
+        [SearchUrlParam.TOPIC]: key.topic,
+    })
+    return featuredViz
 }
 
 /** The search bar's suggestions from /api/search?type=autocomplete */
@@ -434,15 +332,12 @@ export async function queryAutocomplete(
     query: string,
     userCountry: string | undefined
 ): Promise<SearchAutocompleteResponse> {
-    const url = new URL(SEARCH_API_URL)
-    url.searchParams.set("type", "autocomplete")
-    // Matching ignores case, so equal queries share a cached URL
-    url.searchParams.set(SearchUrlParam.QUERY, query.trim().toLowerCase())
-    if (userCountry) url.searchParams.set("userCountry", userCountry)
-    const response = await fetch(url)
-    if (!response.ok)
-        throw new Error(`Search failed: ${response.status} ${url.search}`)
-    return response.json()
+    return fetchSearchApi<SearchAutocompleteResponse>({
+        type: "autocomplete",
+        // Matching ignores case, so equal queries share a cached URL
+        [SearchUrlParam.QUERY]: query.trim().toLowerCase(),
+        userCountry,
+    })
 }
 
 export interface LatestPagesResult {
@@ -550,64 +445,49 @@ export async function queryLatestPages(
     }
 }
 
+/** A few of each topic's articles and its topic pages, for browsing without a query */
 export async function queryWritingTopics(
-    liteSearchClient: LiteClient,
     tagGraph: PublicTagGraphArea[],
     selectedTopic: string | undefined
-) {
+): Promise<
+    {
+        title: string
+        articles: SearchResults<StackedArticleHit>
+        topicPages: SearchResults<TopicPageHit>
+        totalCount: number
+    }[]
+> {
     const writingTopics = [...getSelectableTopics(tagGraph, selectedTopic)]
+    const browse = <THit>(
+        topic: string,
+        pageTypes: OwidGdocType[],
+        hitsPerPage: number
+    ): Promise<SearchResults<THit>> =>
+        searchApi<THit>({
+            type: "pages",
+            [SearchUrlParam.TOPIC]: topic,
+            pageTypes: pageTypes.join(","),
+            hitsPerPage,
+        })
 
-    // Create search parameters for both articles and topic pages for each topic
-    const searchParams = writingTopics.flatMap((topic) => {
-        const topicFacetFilters = formatTopicFacetFilters(new Set([topic]))
-
-        return [
-            {
-                indexName: PAGES_INDEX,
-                attributesToRetrieve: [
-                    "title",
-                    "slug",
-                    "thumbnailUrl",
-                    "excerpt",
-                    "type",
-                ],
-                filters: `type:${OwidGdocType.Article} OR type:${OwidGdocType.AboutPage}`,
-                facetFilters: topicFacetFilters,
-                highlightPreTag: "<mark>",
-                highlightPostTag: "</mark>",
-                hitsPerPage: 3,
-            },
-            {
-                indexName: PAGES_INDEX,
-                attributesToRetrieve: ["title", "slug", "type"],
-                filters: TOPIC_PAGE_TYPE_FILTER,
-                facetFilters: topicFacetFilters,
-                highlightPreTag: "<mark>",
-                highlightPostTag: "</mark>",
-                hitsPerPage: 8,
-            },
-        ]
-    })
-
-    const response = await liteSearchClient.searchForHits<
-        StackedArticleHit | TopicPageHit
-    >(searchParams)
-    // Process results in pairs (articles, then topic pages for each topic).
-    return writingTopics.map((topic, i) => {
-        const articles = response.results[
-            i * 2
-        ] as SearchResponse<StackedArticleHit>
-        const topicPages = response.results[
-            i * 2 + 1
-        ] as SearchResponse<TopicPageHit>
-
-        return {
-            title: topic,
-            articles,
-            topicPages,
-            totalCount: (articles.nbHits ?? 0) + (topicPages.nbHits ?? 0),
-        }
-    })
+    return Promise.all(
+        writingTopics.map(async (topic) => {
+            const [articles, topicPages] = await Promise.all([
+                browse<StackedArticleHit>(
+                    topic,
+                    [OwidGdocType.Article, OwidGdocType.AboutPage],
+                    3
+                ),
+                browse<TopicPageHit>(topic, [...TOPIC_PAGE_TYPES], 8),
+            ])
+            return {
+                title: topic,
+                articles,
+                topicPages,
+                totalCount: articles.nbHits + topicPages.nbHits,
+            }
+        })
+    )
 }
 
 export async function queryAllChartsBlock(

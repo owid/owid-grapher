@@ -10,6 +10,7 @@ import type {
     RankByText,
     Row,
 } from "@turbopuffer/turbopuffer"
+import { OwidGdocType } from "@ourworldindata/types"
 import * as R from "remeda"
 import {
     findQuerySynonyms,
@@ -138,6 +139,9 @@ export const TURBOPUFFER_CHARTS_INDEX: TurbopufferIndex = {
         "availableEntities",
         "originalAvailableEntities",
         "availableTabs",
+        "titleVariant",
+        "chartConfigId",
+        "explorerType",
         "publishedAt",
         "updatedAt",
         "tags",
@@ -172,11 +176,14 @@ export const TURBOPUFFER_PAGES_INDEX: TurbopufferIndex = {
         "type",
         "slug",
         "title",
+        "excerpt",
+        "excerptLong",
         "content",
         "authors",
         "date",
         "modifiedDate",
         "thumbnailUrl",
+        "availableEntities",
         "popularity",
     ],
     textFields: [
@@ -261,10 +268,11 @@ export interface TurbopufferQuery {
     rerankPopularityWeight?: number
     /**
      * Text attributes to locate the query's words in, matched as the text
-     * match matches them (the last word as a prefix). Each row gets an
-     * `<attribute>_highlight` with the attribute's text and the matched ranges.
+     * match matches them (the last word as a prefix), each as a whole
+     * (`none`) or as its best-matching sentence (`sentence`). Each row gets
+     * an `<attribute>_highlight` with that text and the matched ranges.
      */
-    highlight?: readonly string[]
+    highlight?: Readonly<Record<string, "none" | "sentence">>
 }
 
 /** One highlighted text attribute, as turbopuffer returns it */
@@ -453,11 +461,19 @@ const entityFilter = (
           ]
         : ["availableEntities", "ContainsAny", countries]
 
+/** The dataset facets a chart search can narrow by, each a list of values to match any of */
+export interface ChartDatasetFilters {
+    datasetProducts?: string[]
+    datasetNamespaces?: string[]
+    datasetVersions?: string[]
+    datasetProducers?: string[]
+}
+
 /**
- * The charts index's filters, as the Algolia index's facet filters: country
- * and topic filters, and which featured-metric (FM) copies take part. FM
- * copies are editorial picks for browsing a topic, so a typed search leaves
- * them out; the income-group-specific ones (an FM restricted to, say,
+ * The charts index's filters, as the Algolia index's facet filters: country,
+ * topic and dataset filters, and which featured-metric (FM) copies take part.
+ * FM copies are editorial picks for browsing a topic, so a typed search
+ * leaves them out; the income-group-specific ones (an FM restricted to, say,
  * low-income countries) only show once a country is selected.
  */
 export function chartFilters({
@@ -465,56 +481,100 @@ export function chartFilters({
     countries = [],
     requireAllCountries = false,
     topics = [],
+    datasets = {},
 }: {
     query?: string
     countries?: string[]
     requireAllCountries?: boolean
     /** Charts tagged with any of these topics */
     topics?: string[]
+    datasets?: ChartDatasetFilters
 }): Filter[] {
     const filters: Filter[] = []
     if (countries.length > 0)
         filters.push(entityFilter(countries, requireAllCountries))
     else filters.push(["isIncomeGroupSpecificFM", "Eq", false])
     if (topics.length > 0) filters.push(["tags", "ContainsAny", topics])
+    for (const [attribute, values] of Object.entries(datasets))
+        if (values && values.length > 0)
+            filters.push([attribute, "ContainsAny", values])
     if (query.trim()) filters.push(["isFM", "Eq", false])
     return filters
 }
 
 /**
- * The pages index's filters: any of the gdoc types, a topic tag, and for
- * featured viz, the search a page is pinned for
+ * The pages index's filters: any of the gdoc types, countries, a topic tag,
+ * and for featured viz, the search a page is pinned for. Profiles list the
+ * countries they cover; other pages aren't tagged with countries, so a
+ * country filter keeps those whose title or topic tags name every selected
+ * country, i.e. pages about the country rather than ones mentioning it in
+ * passing ("Unlike Germany, …"), as the Algolia search did by matching
+ * countries in titles, tags and authors only.
  */
 export function pageFilters({
     pageTypes = [],
+    countries = [],
+    requireAllCountries = false,
     topic,
     pinnedFor,
 }: {
     pageTypes?: readonly string[]
+    countries?: string[]
+    /** Profiles only: cover every country rather than any */
+    requireAllCountries?: boolean
     topic?: string
     /** A search normalized by `normalizePinnedSearch` */
     pinnedFor?: string
 }): Filter[] {
     const filters: Filter[] = []
     if (pageTypes.length > 0) filters.push(["type", "In", [...pageTypes]])
+    if (countries.length > 0) {
+        const namesCountry = (country: string): Filter => [
+            "Or",
+            [
+                ["title", "ContainsTokenSequence", country],
+                ["tags", "ContainsTokenSequence", country],
+            ],
+        ]
+        filters.push([
+            "Or",
+            [
+                [
+                    "And",
+                    [
+                        ["type", "Eq", OwidGdocType.Profile],
+                        entityFilter(countries, requireAllCountries),
+                    ],
+                ],
+                [
+                    "And",
+                    [
+                        ["type", "NotEq", OwidGdocType.Profile],
+                        ...countries.map(namesCountry),
+                    ],
+                ],
+            ],
+        ])
+    }
     if (topic) filters.push(["tags", "Contains", topic])
     if (pinnedFor) filters.push(["pinnedForSearches", "Contains", pinnedFor])
     return filters
 }
 
-/** The `<attribute>_highlight` attributes a query asks for, each the whole attribute */
+/** The `<attribute>_highlight` attributes a query asks for */
 function highlightAttributes(
     params: TurbopufferQuery
 ): NamespaceQueryParams["compute_attributes"] {
-    if (!params.highlight?.length || !params.query.trim()) return undefined
+    const attributes = Object.entries(params.highlight ?? {})
+    if (attributes.length === 0 || !params.query.trim()) return undefined
     return Object.fromEntries(
-        params.highlight.map((attribute) => [
+        attributes.map(([attribute, fragmentBy]) => [
             `${attribute}_highlight`,
             [
                 "Highlight",
                 attribute,
                 {
-                    fragment_by: "none",
+                    fragment_by: fragmentBy,
                     fragment_limit: 1,
                     include_offsets: "utf-16",
                     // The prefix match leaves a whole last word unstemmed, so
@@ -625,6 +685,8 @@ function buildRerankedQuery(
                 filters: combine(params.filters ?? []),
                 limit: distinctLimit(index, poolSize),
                 include_attributes,
+                // Its rows can survive the rerank, so they're highlighted too
+                compute_attributes: highlightAttributes(params),
             },
         ],
         rerank_by: {

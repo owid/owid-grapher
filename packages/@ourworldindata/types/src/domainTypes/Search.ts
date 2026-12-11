@@ -41,26 +41,10 @@ export interface SearchAutocompleteResponse {
     charts: SearchAutocompleteChartHit[]
 }
 
-// Structural copies of algoliasearch's HighlightResultOption and
-// SnippetResultOption. This package doesn't declare algoliasearch as a
-// dependency (and downstream packages that bundle these types shouldn't have
-// to either), so the two small interfaces are inlined instead of imported.
-type AlgoliaMatchLevel = "none" | "partial" | "full"
-
-type HighlightResultOption = {
-    /** Highlighted attribute value, including HTML tags. */
-    value: string
-    matchLevel: AlgoliaMatchLevel
-    /** List of matched words from the search query. */
-    matchedWords: Array<string>
-    /** Whether the entire attribute value is highlighted. */
-    fullyHighlighted?: boolean | undefined
-}
-
-type SnippetResultOption = {
-    /** Highlighted attribute value, including HTML tags. */
-    value: string
-    matchLevel: AlgoliaMatchLevel
+/** A page's snippet with the search's words in it: about 20 words of its best-matching chunk, as /api/search returns it */
+export interface SearchSnippet {
+    text: string
+    highlights: SearchMatchRanges
 }
 
 export const PagesIndexRecordSchema = z.object({
@@ -175,24 +159,11 @@ interface BaseSearchChartHit {
     slug: string
     availableEntities: string[]
     originalAvailableEntities?: string[]
-    objectID: string
     variantName?: string
     titleVariant?: string
     subtitle?: string
     source?: string
     availableTabs: GrapherTabName[]
-    /**
-     * Required by react-instantsearch's `<Highlight>`/`<Snippet>` components:
-     * their `hit` prop must satisfy instantsearch.js's `Hit<BaseHit>` type,
-     * which mandates `__position` (a hit's 1-based rank within an InstantSearch
-     * result set). We query Algolia with the algoliasearch lite client instead
-     * of letting InstantSearch do the fetching, so this is never populated at
-     * runtime — it exists purely to satisfy those components' types. Kept only
-     * on the hit types we actually pass to them.
-     */
-    __position: number
-    _highlightResult?: Record<string, HighlightResultOption>
-    _snippetResult?: Record<string, SnippetResultOption>
 }
 
 export type SearchChartViewHit = BaseSearchChartHit & {
@@ -212,7 +183,10 @@ export type SearchMultiDimViewHit = BaseSearchChartHit & {
     isDataExplorer?: boolean
 }
 
-export type AllChartsBlockHit = SearchChartViewHit | SearchMultiDimViewHit
+/** A chart or multi-dim view as the all-charts block gets it from Algolia */
+export type AllChartsBlockHit = (SearchChartViewHit | SearchMultiDimViewHit) & {
+    objectID: string
+}
 
 export interface AllChartsBlockResultsPage {
     hits: AllChartsBlockHit[]
@@ -229,14 +203,19 @@ export interface BakedAllChartsBlockResults {
     fetchedAtMs: number
 }
 
-/**
- * This is the type for the hits that we get back from algolia when we search
- * response.results[0].hits is an array of these
- */
-export type SearchChartHit =
+/** What any search hit for a chart, explorer view or multi-dim view has, whichever engine found it */
+export type SearchChartRecordHit =
     | SearchChartViewHit
     | SearchExplorerViewHit
     | SearchMultiDimViewHit
+
+/** A chart, explorer view or multi-dim view as /api/search returns it */
+export type SearchChartHit = SearchChartRecordHit & {
+    /** The chart's page, which also tells hits apart */
+    url: string
+    /** The search's words in the subtitle */
+    highlights?: { subtitle?: SearchMatchRanges }
+}
 
 export interface SearchChartHitComponentProps {
     hit: SearchChartHit
@@ -263,7 +242,7 @@ export type DataInsightHit = {
     date: string
     slug: string
     type: OwidGdocType.DataInsight
-    objectID: string
+    url: string
 }
 
 export type FlatArticleHit = {
@@ -275,10 +254,9 @@ export type FlatArticleHit = {
     content?: string
     excerpt?: string
     authors: string[]
-    objectID: string
-    // Required by react-instantsearch's `<Snippet>`; see the note on
-    // `BaseSearchChartHit.__position`.
-    __position: number
+    url: string
+    /** With a query, the sentence that matches it best */
+    snippet?: SearchSnippet
 }
 
 export type StackedArticleHit = {
@@ -287,7 +265,7 @@ export type StackedArticleHit = {
     slug: string
     type: OwidGdocType.Article | OwidGdocType.AboutPage
     excerpt: string
-    objectID: string
+    url: string
 }
 
 export type TopicPageHit = {
@@ -296,7 +274,7 @@ export type TopicPageHit = {
     slug: string
     excerpt: string
     excerptLong?: string[]
-    objectID: string
+    url: string
 }
 
 export type ProfileHit = {
@@ -306,12 +284,12 @@ export type ProfileHit = {
     excerpt: string
     type: OwidGdocType.Profile
     availableEntities: string[]
-    objectID: string
+    url: string
 }
 
 /** The single featured-viz page shown at the top of the Data results. */
 export type FeaturedVizHit = {
-    objectID: string
+    url: string
     type: OwidGdocType.FeaturedViz
     title: string
     slug: string

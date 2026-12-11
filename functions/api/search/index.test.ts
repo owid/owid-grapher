@@ -346,7 +346,7 @@ describe("Search API endpoint", () => {
             })
 
             const request = new Request(
-                "http://localhost/api/search?engine=turbopuffer&q=vaccines&type=pages&pageTypes=topic-page&topics=Health"
+                "http://localhost/api/search?engine=turbopuffer&q=vaccines&type=pages&pageTypes=topic-page&datasetProducts=WHO"
             )
             const response = await onRequestGet({
                 request,
@@ -358,7 +358,7 @@ describe("Search API endpoint", () => {
                 typeof body === "object" && body !== null && "warnings" in body
             )
             expect(body.warnings).toEqual([
-                'Ignored parameter "topics": it applies only to type=charts and type=topics.',
+                'Ignored parameter "datasetProducts": it applies only to type=charts and type=topics.',
             ])
         })
 
@@ -417,8 +417,8 @@ describe("Search API endpoint", () => {
                     "type=topics&countries=France&requireAllCountries=true&topics=Health"
                 )
             ).toEqual([
-                'Ignored parameter "countries": type=topics filters by country only when charts match a query.',
-                'Ignored parameter "requireAllCountries": type=topics filters by country only when charts match a query.',
+                'Ignored parameter "countries": type=topics filters by country and dataset only when charts match a query.',
+                'Ignored parameter "requireAllCountries": type=topics filters by country and dataset only when charts match a query.',
             ])
             expect(
                 await warningsFor("type=topics&q=gdp&countries=France")
@@ -630,6 +630,40 @@ describe("Search API endpoint", () => {
             ).not.toHaveBeenCalled()
         })
 
+        it("starts Algolia's pages at the offset, and names the filters it doesn't read", async () => {
+            const algoliaPages = vi
+                .spyOn(searchApi, "searchPages")
+                .mockResolvedValue({
+                    query: "test",
+                    results: [],
+                    nbHits: 0,
+                    offset: 4,
+                    length: 6,
+                })
+            const response = await onRequestGet({
+                request: new Request(
+                    "http://localhost/api/search?q=test&engine=algolia&type=pages&offset=4&hitsPerPage=6&countries=France"
+                ),
+                env: algoliaEnv,
+            } as any)
+
+            expect(algoliaPages).toHaveBeenCalledWith(
+                expect.anything(),
+                "test",
+                4,
+                6,
+                undefined,
+                "http://localhost"
+            )
+            const body = await response.json()
+            assert(
+                typeof body === "object" && body !== null && "warnings" in body
+            )
+            expect(body.warnings).toEqual([
+                'Ignored parameter "countries": engine=algolia doesn\'t read it with type=pages.',
+            ])
+        })
+
         it("answers from turbopuffer by default", async () => {
             vi.spyOn(
                 turbopufferSearch,
@@ -737,6 +771,18 @@ describe("Search API endpoint", () => {
             const body = await response.json()
             assert(typeof body === "object" && body !== null && "error" in body)
             expect(body.error).toBe("Invalid page parameter")
+        })
+
+        it("rejects an offset that isn't a whole number from 0", async () => {
+            for (const offset of ["-1", "2.5", "abc"]) {
+                const response = await onRequestGet({
+                    request: new Request(
+                        `http://localhost/api/search?type=pages&offset=${offset}`
+                    ),
+                    env: mockEnv,
+                } as any)
+                expect(response.status).toBe(400)
+            }
         })
 
         it("rejects negative page", async () => {

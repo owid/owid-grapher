@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import {
-    getFeaturedVizFiltersForState,
+    getFeaturedVizKey,
     queryCharts,
     queryFeaturedViz,
     searchQueryKeys,
@@ -10,7 +10,6 @@ import { SearchResultHeader } from "./SearchResultHeader.js"
 import { SearchChartHit } from "@ourworldindata/types"
 import { SearchDataResultsSkeleton } from "./SearchDataResultsSkeleton.js"
 import { SearchChartHitComponent } from "./SearchChartHitComponent.js"
-import { SearchClosestMatchesNotice } from "./SearchClosestMatchesNotice.js"
 import { SearchHorizontalDivider } from "./SearchHorizontalDivider.js"
 import { useSearchContext } from "./SearchContext.js"
 import { SearchFeaturedVizHit } from "./SearchFeaturedVizHit.js"
@@ -20,7 +19,7 @@ export const SearchDataResults = ({
 }: {
     isFirstChartLarge: boolean
 }) => {
-    const { analytics, state, liteSearchClient } = useSearchContext()
+    const { analytics, state } = useSearchContext()
     const selectedRegionNames = useSelectedRegionNames()
 
     const query = useInfiniteSearch({
@@ -30,12 +29,12 @@ export const SearchDataResults = ({
 
     const featuredVizQuery = useQuery({
         queryKey: searchQueryKeys.featuredViz(state),
-        queryFn: () => queryFeaturedViz(liteSearchClient, state),
-        enabled: getFeaturedVizFiltersForState(state) !== null,
+        queryFn: () => queryFeaturedViz(state),
+        enabled: getFeaturedVizKey(state) !== null,
     })
     const featuredVizHit = featuredVizQuery.data
 
-    const { hits, isClosestMatches } = query
+    const { hits } = query
     const isLoading = query.isLoading || featuredVizQuery.isLoading
     const totalResults = query.totalResults + (featuredVizHit ? 1 : 0)
 
@@ -74,7 +73,6 @@ export const SearchDataResults = ({
                                 }
                             />
                         )}
-                        {isClosestMatches && <SearchClosestMatchesNotice />}
                         <ul className="search-data-results__list">
                             {hits.map((hit, hitIndex) => {
                                 const variant = isFirstChartLarge
@@ -90,7 +88,7 @@ export const SearchDataResults = ({
                                 return (
                                     <li
                                         className="search-data-results__hit"
-                                        key={hit.objectID}
+                                        key={hit.url}
                                     >
                                         <SearchChartHitComponent
                                             hit={hit}

@@ -4,6 +4,9 @@ import {
     SearchAutocompleteChartHit,
     SearchAutocompletePageHit,
     SearchAutocompleteResponse,
+    SearchChartRecordHit,
+    SearchMatchRanges,
+    SearchSnippet,
     SearchTitleHighlights,
     PublicTagGraphArea,
 } from "@ourworldindata/types"
@@ -199,18 +202,27 @@ function chartsQuery(
     state: Pick<SearchState, "query" | "filters" | "requireAllCountries">
 ): TurbopufferQuery {
     const query = state.query.trim() ? state.query : ""
+    const names = (type: FilterType): string[] => [
+        ...getFilterNamesOfType(state.filters, type),
+    ]
     return {
         ...SEARCH_TUNING.charts,
         query,
         filters: chartFilters({
             query,
-            countries: [
-                ...getFilterNamesOfType(state.filters, FilterType.COUNTRY),
-            ],
+            countries: names(FilterType.COUNTRY),
             requireAllCountries: state.requireAllCountries,
-            topics: [...getFilterNamesOfType(state.filters, FilterType.TOPIC)],
+            topics: names(FilterType.TOPIC),
+            datasets: {
+                datasetProducts: names(FilterType.DATASET_PRODUCT),
+                datasetNamespaces: names(FilterType.DATASET_NAMESPACE),
+                datasetVersions: names(FilterType.DATASET_VERSION),
+                datasetProducers: names(FilterType.DATASET_PRODUCER),
+            },
         }),
         limit: MAX_RANKED_RESULTS,
+        // The search page highlights the query's words in a chart's subtitle
+        highlight: { subtitle: "none" },
     }
 }
 
@@ -243,15 +255,106 @@ async function searchIndex(
     }
 }
 
+/**
+ * The fragment of an attribute the query asked to highlight (see
+ * `TurbopufferQuery.highlight`), with the query's words in it relative to the
+ * fragment, when any matched
+ */
+function highlightedFragment(
+    row: Row,
+    attribute: string
+): SearchSnippet | undefined {
+    const [highlight] =
+        (row[`${attribute}_highlight`] as TurbopufferHighlight[] | undefined) ??
+        []
+    if (!highlight || highlight.match_ranges.length === 0) return undefined
+    const [start] = highlight.fragment_range
+    return {
+        text: highlight.text,
+        highlights: highlight.match_ranges.map(
+            ([from, to]): [number, number] => [from - start, to - start]
+        ),
+    }
+}
+
+/** The words in a page's snippet, as Algolia's `attributesToSnippet: ["content:20"]` */
+const SNIPPET_WORDS = 20
+const SNIPPET_ELLIPSIS = "…"
+
+/**
+ * A page chunk's snippet as Algolia cut it: SNIPPET_WORDS words around the
+ * first word the query matched, with the query's words in it and "…" where
+ * it cuts the text, or the chunk's first words when no word matched (a row
+ * the vector search found). Needs the content highlighted whole (`none`), so
+ * every match in the window comes back.
+ */
+function contentSnippet(row: Row): SearchSnippet | undefined {
+    // Only a search with a query asks for the highlight; without one, the
+    // page shows its excerpt, as Algolia's did
+    const [highlight] =
+        (row.content_highlight as TurbopufferHighlight[] | undefined) ?? []
+    if (!highlight) return undefined
+    const text = String(row.content ?? "")
+    const words = Array.from(text.matchAll(/\S+/g), (match) => ({
+        start: match.index,
+        end: match.index + match[0].length,
+    }))
+    if (words.length === 0) return undefined
+    const matches = highlight.match_ranges
+    const firstMatch = Math.min(...matches.map(([from]) => from))
+    const firstMatchedWord =
+        matches.length > 0
+            ? Math.max(
+                  0,
+                  words.findIndex((word) => word.end > firstMatch)
+              )
+            : 0
+    const first =
+        matches.length > 0
+            ? Math.max(
+                  0,
+                  Math.min(
+                      firstMatchedWord - Math.floor(SNIPPET_WORDS / 2),
+                      words.length - SNIPPET_WORDS
+                  )
+              )
+            : 0
+    const last = Math.min(words.length, first + SNIPPET_WORDS) - 1
+    const { start } = words[first]
+    const { end } = words[last]
+    const prefix = first > 0 ? `${SNIPPET_ELLIPSIS} ` : ""
+    const suffix = last < words.length - 1 ? ` ${SNIPPET_ELLIPSIS}` : ""
+    const shift = prefix.length - start
+    return {
+        text: prefix + text.slice(start, end) + suffix,
+        highlights: matches
+            .filter(([from, to]) => from >= start && to <= end)
+            .map(([from, to]): [number, number] => [from + shift, to + shift]),
+    }
+}
+
+/** A chart row as the API returns it, without highlights */
+function toChartHit(
+    row: Row,
+    baseUrl: string
+): SearchChartRecordHit & { url: string } {
+    const hit = pickAttributes(
+        row,
+        DATA_CATALOG_ATTRIBUTES
+    ) as unknown as SearchChartRecordHit
+    return { ...hit, url: chartHitUrl(hit, baseUrl) }
+}
+
+/** Chart rows as the API returns them, with the query's words in their subtitles */
 const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
     rows.map((row): EnrichedSearchChartHit => {
-        const hit = pickAttributes(row, DATA_CATALOG_ATTRIBUTES) as Omit<
-            EnrichedSearchChartHit,
-            "url"
-        >
+        const subtitle: SearchMatchRanges | undefined = highlightedFragment(
+            row,
+            "subtitle"
+        )?.highlights
         return {
-            ...hit,
-            url: chartHitUrl(hit, baseUrl),
+            ...toChartHit(row, baseUrl),
+            ...(subtitle && { highlights: { subtitle } }),
         }
     })
 
@@ -297,9 +400,11 @@ export async function searchChartsTurbopuffer(
     }
 }
 
-interface PageSearchParams {
+export interface PageSearchParams {
     query: string
     pageTypes: readonly string[]
+    countries?: string[]
+    requireAllCountries?: boolean
     topic?: string
 }
 
@@ -309,13 +414,18 @@ const toPageHits = (rows: Row[], baseUrl: string): EnrichedSearchPageHit[] =>
             EnrichedSearchPageHit,
             "url"
         >
+        const snippet = contentSnippet(row)
         return {
             ...hit,
             url: pageHitUrl(hit, baseUrl),
+            ...(snippet && { snippet }),
         }
     })
 
-/** Answers a type=pages search: one hit per page, its best-matching chunk as `content` */
+/**
+ * Answers a type=pages search: one hit per page, its best-matching chunk as
+ * `content`, and that chunk's snippet as Algolia cut it as `snippet`
+ */
 export async function searchPagesTurbopuffer(
     request: TurbopufferRequest,
     search: PageSearchParams,
@@ -326,6 +436,8 @@ export async function searchPagesTurbopuffer(
     const query = search.query.trim() ? search.query : ""
     const filters = pageFilters({
         pageTypes: search.pageTypes,
+        countries: search.countries,
+        requireAllCountries: search.requireAllCountries,
         topic: search.topic,
     })
     const params: TurbopufferQuery = {
@@ -333,6 +445,7 @@ export async function searchPagesTurbopuffer(
         query,
         filters,
         limit: MAX_RANKED_RESULTS,
+        highlight: { content: "none" },
     }
     const { rows, nbHits } = await searchIndex(
         request,
@@ -431,7 +544,7 @@ const AUTOCOMPLETE_TUNING = {
     // Popularity is at most 1, the score of one prefix match, so
     // the title match decides and popularity orders equal matches
     popularityWeight: 1,
-    highlight: ["title"],
+    highlight: { title: "none" },
 } as const satisfies Omit<TurbopufferQuery, "query">
 
 /**
@@ -477,26 +590,17 @@ const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
 
 /** The query's words in the row's title, relative to the title */
 function titleHighlights(row: Row): SearchTitleHighlights {
-    const [highlight] =
-        (row.title_highlight as TurbopufferHighlight[] | undefined) ?? []
-    if (!highlight || highlight.match_ranges.length === 0) return {}
-    const [start] = highlight.fragment_range
-    return {
-        highlights: {
-            title: highlight.match_ranges.map(
-                ([from, to]): [number, number] => [from - start, to - start]
-            ),
-        },
-    }
+    const title = highlightedFragment(row, "title")?.highlights
+    return title ? { highlights: { title } } : {}
 }
 
 const toAutocompleteChartHits = (
     rows: Row[],
     baseUrl: string
 ): SearchAutocompleteChartHit[] =>
-    toChartHits(rows, baseUrl).map((hit, i) => ({
-        ...hit,
-        ...titleHighlights(rows[i]),
+    rows.map((row) => ({
+        ...toChartHit(row, baseUrl),
+        ...titleHighlights(row),
     }))
 
 const toAutocompletePageHits = (
@@ -510,12 +614,57 @@ const toAutocompletePageHits = (
         ...titleHighlights(rows[i]),
     }))
 
+/**
+ * The featured viz pinned for a search, within a topic when one is given, or
+ * without a search, the topic's; the most popular one when several are
+ */
+async function featuredVizRows(
+    request: TurbopufferRequest,
+    index: TurbopufferIndex,
+    query: string,
+    topic?: string
+): Promise<Row[]> {
+    const pinnedFor = normalizePinnedSearch(query)
+    if (!pinnedFor && !topic) return []
+    const { rows } = await queryIndex(request, index, {
+        query: "",
+        filters: pageFilters({
+            pageTypes: [OwidGdocType.FeaturedViz],
+            pinnedFor: pinnedFor || undefined,
+            topic,
+        }),
+        limit: 1,
+    })
+    return rows
+}
+
+/** What type=featured-viz answers: the featured viz the search page shows above the charts */
+export interface SearchFeaturedVizApiResponse {
+    query: string
+    featuredViz: EnrichedSearchPageHit | null
+}
+
+/** Answers a type=featured-viz search (see featuredVizRows) */
+export async function searchFeaturedVizTurbopuffer(
+    request: TurbopufferRequest,
+    query: string,
+    topic: string | undefined,
+    baseUrl: string
+): Promise<SearchFeaturedVizApiResponse> {
+    const rows = await featuredVizRows(
+        request,
+        TURBOPUFFER_PAGES_INDEX,
+        query,
+        topic
+    )
+    return { query, featuredViz: toPageHits(rows, baseUrl)[0] ?? null }
+}
+
 /** The title matches that don't depend on the reader */
 async function titleMatches(
     request: TurbopufferRequest,
     query: string
 ): Promise<{ charts: Row[]; pages: Row[]; featuredViz: Row[] }> {
-    const pinnedFor = normalizePinnedSearch(query)
     const [charts, pages, featuredViz] = await Promise.all([
         queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
             ...AUTOCOMPLETE_TUNING,
@@ -529,24 +678,9 @@ async function titleMatches(
             filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
             limit: AUTOCOMPLETE_PAGES,
         }),
-        // The featured viz pinned for this search; the most popular one when
-        // several are
-        pinnedFor
-            ? queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
-                  query: "",
-                  filters: pageFilters({
-                      pageTypes: [OwidGdocType.FeaturedViz],
-                      pinnedFor,
-                  }),
-                  limit: 1,
-              })
-            : undefined,
+        featuredVizRows(request, AUTOCOMPLETE_PAGES_INDEX, query),
     ])
-    return {
-        charts: charts.rows,
-        pages: pages.rows,
-        featuredViz: featuredViz?.rows ?? [],
-    }
+    return { charts: charts.rows, pages: pages.rows, featuredViz }
 }
 
 type AutocompleteSuggestions = Omit<

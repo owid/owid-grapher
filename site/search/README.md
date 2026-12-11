@@ -95,7 +95,7 @@ sequenceDiagram
     participant Search bar
     participant Search state
     participant URL
-    participant Algolia
+    participant API as /api/search
     participant Components
 
     User->>Search bar: Types query
@@ -104,35 +104,39 @@ sequenceDiagram
     Search bar->>Search state: Dispatches action
     Search state->>URL: Updates browser URL
     Search state->>Components: Triggers re-render
-    Components->>Algolia: Fires search queries
-    Algolia->>Components: Returns results
+    Components->>API: Fires search queries
+    API->>Components: Returns results
     Components->>User: Displays results
 ```
 
 ## Integration Points
 
-### Algolia Search Integration
+### Search API
 
-- **Multiple Indices**: Separate search indices for different content types
-- **Facet Filtering**: Dynamic filters for countries and topics
-- **Search Analytics**: Algolia Insights for click tracking (pending porting from legacy system)
+Each section fetches its results with a GET to `/api/search` (`SEARCH_API_URL`), the Cloudflare function in `functions/api/search`, which answers from turbopuffer (see `baker/turbopuffer/readme.md`) and caches each answer at the edge. In development that's the local functions server `make up.worktree` and `make up.full` start; with only `make up`, set `SEARCH_API_URL` to a staging site's.
 
-The search bar's suggestions (`Autocomplete.tsx`) come from `/api/search?type=autocomplete` instead (`SEARCH_API_URL`): one request per query, after a 200 ms debounce, split into its profile, page, featured-viz and chart suggestions; the topic and country suggestions are computed in the browser. In development that's the local functions server `make up.worktree` and `make up.full` start; with only `make up`, set `SEARCH_API_URL` to a staging site's.
+- **Filters**: countries, topics and dataset filters are sent as the same URL parameters the search page uses. Pages (articles, data insights, profiles) take countries too: profiles by the countries they cover, other pages only when their title or topics name the country.
+- **Highlights**: chart hits carry the query's words in their subtitle (`highlights.subtitle`), article hits a 20-word snippet around the first match with "…" where it's cut, as Algolia's (`snippet`), both rendered by `SearchHighlightedText`.
+- **Search Analytics**: searches and result clicks (with the result's position) are logged through `SiteAnalytics`
+
+The search bar's suggestions (`Autocomplete.tsx`) come from `/api/search?type=autocomplete`: one request per query, after a 200 ms debounce, split into its profile, page, featured-viz and chart suggestions; the topic and country suggestions are computed in the browser. The featured viz above the Data results comes from `type=featured-viz`.
+
+The Research & Writing column requests its profiles, articles and topic pages at once (`firstPageFetchSize` in `useInfiniteSearchOffset`): its first page's six slots go to profiles, then articles, then topic pages, so each section is requested at its largest first-page size and cut down once all three have answered.
 
 #### Topic page recommendations
 
-The "Topic page" cards in the Research & Writing section are not a text search over topic pages. Topic pages consist mostly of charts and key indicators, whose text isn't indexed, so their records rarely contain the words a user searches for ("gdp" appears nowhere in the Economic Growth page's records) while long-form pages match on passing mentions. Instead, `queryTopicPages` looks at the best-ranked charts matching the query and shows the topic pages of their tags, weighted by chart rank (reciprocal rank, so a topic with hundreds of poorly-ranked matching explorer views can't outvote the charts at the top). Query words are matched as whole words first, falling back to Algolia's usual prefix matching only when that finds nothing, so "ai" means AI rather than the start of "air" or "aid". (The chart, article and data insight searches do the same, but only when the query ends with a word of one or two characters — see `searchSingleForHitsWithWholeShortWords`.) Text search over topic pages, without closest matches, is the fallback for empty queries and queries no chart matches. The implementation, fallback included (`recommendTopicPages` in `@ourworldindata/utils`), is shared with the public `/api/search` endpoint, which serves it as `type=topics`.
+The "Topic page" cards in the Research & Writing section are not a text search over topic pages. Topic pages consist mostly of charts and key indicators, whose text isn't indexed, so their records rarely contain the words a user searches for ("gdp" appears nowhere in the Economic Growth page's records) while long-form pages match on passing mentions. Instead, `/api/search?type=topics` looks at the best-ranked charts matching the query and shows the topic pages of their tags, weighted by chart rank (`rankTopicsOfChartHits` in `@ourworldindata/utils`), so a topic with hundreds of poorly-ranked matching explorer views can't outvote the charts at the top. Text search over topic pages is the fallback for empty queries and queries no chart matches.
 
 #### Empty-query caching proxy
 
-Requests with empty queries are routed through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
+The surfaces that still query Algolia from the browser (`/latest` and the all-charts block) route requests with empty queries through a caching Cloudflare function (`functions/api/search/cached-queries.ts`) which caches them for 24h.
 
 Queries on the chronological index (which backs /latest and sorts by date) are only cached for 15 minutes, so newly published articles show up quickly.
 
 ### React Query Integration
 
 - **Regular Queries**: Standard search queries using an unpaginated `useQuery` for getting all writing or data topics.
-- **Infinite Queries**: Paginated search results with `useInfiniteQuery` (wrapped in a custom `useInfiniteSearch` hook to handle Algolia-specific logic). Used in conjuction with the "Show more" button to load additional results on demand.
+- **Infinite Queries**: Paginated search results with `useInfiniteQuery` (wrapped in the custom `useInfiniteSearch` and `useInfiniteSearchOffset` hooks). Used in conjuction with the "Show more" button to load additional results on demand.
 - **Hierarchical Cache Keys**: a structured approach to organize query invalidation, but no manual cache invalidation is currently necessary
 - **Stale Time Management**: 1-minute cache for search results. We could technically go much higher since search results are only indexed once a week, but keeping this closer to the search session duration strikes a good balance between performance and freshness.
 

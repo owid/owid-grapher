@@ -226,11 +226,59 @@ describe("/api/search on turbopuffer", () => {
                     subtitle: "Confirmed deaths",
                     type: "explorerView",
                     queryParams: "?metric=deaths",
+                    explorerType: "indicator",
                     availableEntities: ["France"],
                     availableTabs: ["chart"],
                     url: "http://localhost/explorers/covid?metric=deaths",
                 },
             ])
+        })
+
+        it("filters by any of each dataset facet's values", async () => {
+            await searchJson(
+                "q=gdp&datasetProducts=World%20Development%20Indicators~Maddison%20Project%20Database&datasetProducers=World%20Bank"
+            )
+            const filters = sent()[0].body.queries[1].filters[1]
+            expect(filters).toEqual(
+                expect.arrayContaining([
+                    [
+                        "datasetProducts",
+                        "ContainsAny",
+                        [
+                            "World Development Indicators",
+                            "Maddison Project Database",
+                        ],
+                    ],
+                    ["datasetProducers", "ContainsAny", ["World Bank"]],
+                ])
+            )
+        })
+
+        it("highlights the query's words in each subtitle, from either half of the search", async () => {
+            rows = [
+                {
+                    ...lifeExpectancy,
+                    subtitle_highlight: [
+                        {
+                            text: "Period life expectancy at birth",
+                            fragment_range: [0, 31],
+                            match_ranges: [[7, 11]],
+                        },
+                    ],
+                },
+                { ...covidDeaths, subtitle_highlight: [] },
+            ]
+            const json = await searchJson("q=life")
+
+            const { body } = sent()[0]
+            for (const half of body.queries)
+                expect(half.compute_attributes.subtitle_highlight).toEqual([
+                    "Highlight",
+                    "subtitle",
+                    expect.objectContaining({ fragment_by: "none" }),
+                ])
+            expect(json.results[0].highlights).toEqual({ subtitle: [[7, 11]] })
+            expect(json.results[1]).not.toHaveProperty("highlights")
         })
 
         it("cuts every page of a typed search from the same ranked rows, and counts only those", async () => {
@@ -341,8 +389,168 @@ describe("/api/search on turbopuffer", () => {
                     date: "2026-01-01T00:00:00.000Z",
                     authors: ["A. Author"],
                     content: "First. Vaccines saved lives.",
+                    excerpt: "How vaccines work",
                     url: "http://localhost/vaccines",
                 },
+            ])
+        })
+
+        it("cuts a 20-word snippet around the first match with its words highlighted, as Algolia did", async () => {
+            pageRows = [
+                {
+                    ...chunk,
+                    id: "a-c0",
+                    content: "First. Vaccines saved lives.",
+                    content_highlight: [
+                        {
+                            text: "First. Vaccines saved lives.",
+                            fragment_range: [0, 28],
+                            match_ranges: [[7, 15]],
+                        },
+                    ],
+                },
+                // Longer than the snippet, so cut with "…" where the text goes on
+                {
+                    ...chunk,
+                    id: "b-c0",
+                    slug: "polio",
+                    path: "/polio",
+                    content:
+                        "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 vaccines w26 w27 w28 w29",
+                    content_highlight: [
+                        {
+                            text: "w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 vaccines w26 w27 w28 w29",
+                            fragment_range: [0, 114],
+                            match_ranges: [[90, 98]],
+                        },
+                    ],
+                },
+                // Found by the vector half alone, so no word matched
+                {
+                    ...chunk,
+                    id: "c-c0",
+                    slug: "immunization",
+                    path: "/immunization",
+                    content: "Shots prevent disease.",
+                    content_highlight: [
+                        {
+                            text: "Shots prevent disease.",
+                            fragment_range: [0, 22],
+                            match_ranges: [],
+                        },
+                    ],
+                },
+            ]
+            const json = await searchJson<SearchPagesApiResponse>(
+                "type=pages&q=vaccines"
+            )
+
+            for (const half of sent()[0].body.queries)
+                expect(half.compute_attributes.content_highlight).toEqual([
+                    "Highlight",
+                    "content",
+                    expect.objectContaining({ fragment_by: "none" }),
+                ])
+            expect(json.results[0].snippet).toEqual({
+                text: "First. Vaccines saved lives.",
+                highlights: [[7, 15]],
+            })
+            // Words 10–29: the match sits mid-window, and the text ends with the window
+            const window =
+                "… w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 vaccines w26 w27 w28 w29"
+            expect(json.results[1].snippet).toEqual({
+                text: window,
+                highlights: [
+                    [
+                        window.indexOf("vaccines"),
+                        window.indexOf("vaccines") + 8,
+                    ],
+                ],
+            })
+            expect(json.results[2].snippet).toEqual({
+                text: "Shots prevent disease.",
+                highlights: [],
+            })
+        })
+
+        it("starts at any offset of the ranked pages", async () => {
+            pageRows = ["a", "b", "c", "d"].map((slug, i) => ({
+                ...chunk,
+                id: `${slug}-c0`,
+                slug,
+                path: `/${slug}`,
+                $dist: 0.9 - i * 0.01,
+            }))
+            const json = await searchJson<SearchPagesApiResponse>(
+                "type=pages&q=vaccines&offset=1&hitsPerPage=2"
+            )
+            expect(json.results.map((hit) => hit.slug)).toEqual(["b", "c"])
+            expect(json).toMatchObject({ nbHits: 4, offset: 1, length: 2 })
+        })
+
+        it("keeps profiles of the selected countries and other pages that name every one of them in their title or topics", async () => {
+            await searchJson<SearchPagesApiResponse>(
+                "type=pages&pageTypes=article,profile&countries=france~spain&topics=Energy"
+            )
+            const { filters } = sent()[0].body
+            expect(filters).toEqual([
+                "And",
+                [
+                    ["type", "In", ["article", "profile"]],
+                    [
+                        "Or",
+                        [
+                            [
+                                "And",
+                                [
+                                    ["type", "Eq", "profile"],
+                                    [
+                                        "availableEntities",
+                                        "ContainsAny",
+                                        ["France", "Spain"],
+                                    ],
+                                ],
+                            ],
+                            [
+                                "And",
+                                [
+                                    ["type", "NotEq", "profile"],
+                                    [
+                                        "Or",
+                                        [
+                                            [
+                                                "title",
+                                                "ContainsTokenSequence",
+                                                "France",
+                                            ],
+                                            [
+                                                "tags",
+                                                "ContainsTokenSequence",
+                                                "France",
+                                            ],
+                                        ],
+                                    ],
+                                    [
+                                        "Or",
+                                        [
+                                            [
+                                                "title",
+                                                "ContainsTokenSequence",
+                                                "Spain",
+                                            ],
+                                            [
+                                                "tags",
+                                                "ContainsTokenSequence",
+                                                "Spain",
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                    ["tags", "Contains", "Energy"],
+                ],
             ])
         })
 
@@ -799,6 +1007,67 @@ describe("/api/search on turbopuffer", () => {
             )
             expect(response.status).toBe(400)
             expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
+    describe("featured-viz", () => {
+        const featuredViz = {
+            id: "fv-c0",
+            type: "featured-viz",
+            slug: "causes-of-death",
+            path: "/featured-viz/causes-of-death",
+            title: "What do people die from?",
+            excerpt: "The leading causes of death",
+            popularity: 0.5,
+        }
+
+        it("finds the featured viz pinned for the search, within the topic, and returns it alone", async () => {
+            pageRows = [featuredViz]
+            const json = await searchJson<{
+                query: string
+                featuredViz: unknown
+            }>("type=featured-viz&q=Cause-of-Death%3F&topics=Health")
+
+            const [{ url, body }] = sent()
+            expect(url).toContain("/namespaces/owid-pages-v1/")
+            expect(body.filters).toEqual([
+                "And",
+                [
+                    ["type", "In", ["featured-viz"]],
+                    ["tags", "Contains", "Health"],
+                    ["pinnedForSearches", "Contains", "cause of death"],
+                ],
+            ])
+            expect(body.limit.total).toBe(1)
+            expect(json.featuredViz).toMatchObject({
+                slug: "causes-of-death",
+                excerpt: "The leading causes of death",
+            })
+        })
+
+        it("finds the topic's featured viz without a search, and none without either, without asking turbopuffer", async () => {
+            await searchJson("type=featured-viz&topics=Health")
+            expect(sent()[0].body.filters).toEqual([
+                "And",
+                [
+                    ["type", "In", ["featured-viz"]],
+                    ["tags", "Contains", "Health"],
+                ],
+            ])
+
+            fetchMock.mockClear()
+            const json = await searchJson<{ featuredViz: unknown }>(
+                "type=featured-viz&q=%3F%21"
+            )
+            expect(json.featuredViz).toBeNull()
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+
+        it("is answered by turbopuffer only", async () => {
+            const response = await search(
+                "type=featured-viz&q=co2&engine=algolia"
+            )
+            expect(response.status).toBe(400)
         })
     })
 

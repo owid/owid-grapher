@@ -158,6 +158,8 @@ This route provides a search API for charts, pages (articles, about pages) and t
 
 `type=autocomplete` serves the site's search bar rather than API consumers, so the OpenAPI spec leaves it out. It answers a query typed so far with up to three charts (each title once), two pages, the featured viz pinned for the query and one country profile, each with `highlights.title`; `userCountry` (a country name) puts that country's profile first. It's turbopuffer only, and `baker/turbopuffer/readme.md` describes its query.
 
+`type=featured-viz` serves the site's search page in the same way: it answers `{ query, featuredViz }`, the featured viz pinned for the query (normalized by `normalizePinnedSearch`) within the `topics` topic, or without a query the topic's own, the most popular one when several match, and `null` when none does. It's turbopuffer only too.
+
 For detailed API documentation, including all parameters, response schemas, and examples, see [search-api.openapi.yaml](../docs/search-api.openapi.yaml).
 
 ## `/api/search/cached-queries`
