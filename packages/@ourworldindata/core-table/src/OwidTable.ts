@@ -119,17 +119,17 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         const times = this.timeColumn.valuesIncludingErrorValues
         let minTime = Infinity
         let maxTime = -Infinity
-        let hasTime = false
         // eslint-disable-next-line @typescript-eslint/prefer-for-of
         for (let i = 0; i < times.length; i++) {
             const time = times[i]
             // Unparseable times can be NaN, which isn't an ErrorValue
             if (!isNotErrorValue(time) || Number.isNaN(time)) continue
-            hasTime = true
             if ((time as number) < minTime) minTime = time as number
             if ((time as number) > maxTime) maxTime = time as number
         }
-        return hasTime ? [minTime, maxTime] : undefined
+        // Bounds are untouched if the table has no valid times
+        if (minTime === Infinity) return undefined
+        return [minTime, maxTime]
     }
 
     @imemo private get allTimes(): Time[] {
