@@ -338,7 +338,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
             case "metadata":
                 return (
                     <section>
-                        <h3>Dataset metadata</h3>
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault()
@@ -434,7 +433,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
             case "indicators":
                 return (
                     <section>
-                        <h3>Indicators</h3>
                         <Flex vertical gap="middle">
                             <VariableSearchToolbar
                                 search={{
@@ -514,7 +512,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                         >
                             Republish all charts
                         </button>
-                        <h3>Charts</h3>
                         <ChartList charts={dataset.charts} />
                     </section>
                 )
@@ -678,6 +675,7 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                                         "nav-link" +
                                         (tab.key === activeTab ? " active" : "")
                                     }
+                                    data-label={tab.label}
                                     onClick={() => this.onTabChange(tab.key)}
                                 >
                                     {tab.label}

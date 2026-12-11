@@ -1,0 +1,14 @@
+// The open tab is bold. Each tab reserves the width of its bold label, below
+// it and invisible, so that the tabs don't move when another one opens.
+.DatasetEditPage .nav-tabs .nav-link.active {
+    font-weight: 600;
+}
+
+.DatasetEditPage .nav-tabs .nav-link::after {
+    content: attr(data-label);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+}
