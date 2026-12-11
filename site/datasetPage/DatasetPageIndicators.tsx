@@ -241,7 +241,7 @@ function IndicatorGroup({
                     items={indicators.map((indicator) => (
                         <DatasetPageExpandableRow
                             key={indicator.shortName}
-                            contentId={`indicator-${indicator.shortName}`}
+                            id={`indicator-${indicator.shortName}`}
                             isOpen={openIndicator === indicator.shortName}
                             onToggle={(isOpen) =>
                                 setOpenIndicator(

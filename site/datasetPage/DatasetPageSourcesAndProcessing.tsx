@@ -117,7 +117,6 @@ export function DatasetPageSourcesAndProcessing({
                         <DatasetPageExpandableRow
                             key={source.title}
                             id={sourceAnchorId(index)}
-                            contentId={`${sourceAnchorId(index)}-content`}
                             isOpen={openSource === index}
                             onToggle={(isOpen) => onToggleSource(index, isOpen)}
                             title={source.title}

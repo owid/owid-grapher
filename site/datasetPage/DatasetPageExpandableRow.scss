@@ -12,28 +12,18 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    width: 100%;
-    padding: 12px 0;
+    // Bleed into the card's padding, so the hover background fills it
+    width: calc(100% + 48px);
+    margin: 0 -24px;
+    padding: 12px 24px;
     background: none;
     border: none;
     text-align: left;
     color: inherit;
     cursor: pointer;
     transition: background-color 150ms ease;
-}
 
-.dataset-page-expandable-row__header-wrapper {
-    position: relative;
-
-    // Bleed the hover background into the card's padding
-    margin: 0 -24px;
-
-    .dataset-page-expandable-row__header {
-        padding-left: 24px;
-        padding-right: 24px;
-    }
-
-    &:hover .dataset-page-expandable-row__header {
+    &:hover {
         background: $blue-5;
     }
 }
