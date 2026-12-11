@@ -359,6 +359,7 @@ export const runSiteFooterScripts = async (
             runSiteNavigation({ hideDonationFlag, isPreviewing })
             runSiteTools()
             runCookiePreferencesManager()
+            void runDetailsOnDemand()
             break
         case SiteFooterContext.explorerIndexPage:
             hydrateExplorerIndex()
