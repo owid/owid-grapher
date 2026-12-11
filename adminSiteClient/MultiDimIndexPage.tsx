@@ -537,6 +537,23 @@ function searchableMultiDim(mdim: MultiDim): SearchableChart {
 }
 
 export function MultiDimIndexPage() {
+    return (
+        <AdminLayout title="Multidimensional Data Pages">
+            <main>
+                <MultiDimList autoFocus />
+            </main>
+        </AdminLayout>
+    )
+}
+
+/** The multi-dims list, or with `ids`, only those multi-dims */
+export function MultiDimList({
+    ids,
+    autoFocus,
+}: {
+    ids?: readonly number[]
+    autoFocus?: boolean
+}) {
     const { admin } = useContext(AdminAppContext)
     const [notificationApi, notificationContextHolder] =
         notification.useNotification()
@@ -589,8 +606,12 @@ export function MultiDimIndexPage() {
     const [searchValue, setSearchValue] = useSearchQueryParam()
     const [currentPage, setCurrentPage] = useState(1)
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-    const listRef = useRef<HTMLElement>(null)
-    const mdims = useMemo(() => data ?? [], [data])
+    const listRef = useRef<HTMLDivElement>(null)
+    const mdims = useMemo(() => {
+        if (!data || !ids) return data ?? []
+        const wanted = new Set(ids)
+        return data.filter((mdim) => wanted.has(mdim.id))
+    }, [data, ids])
     const tagCounts = useMemo(
         () => countNames(mdims, (mdim) => mdim.tags),
         [mdims]
@@ -631,54 +652,52 @@ export function MultiDimIndexPage() {
     )
 
     return (
-        <AdminLayout title="Multidimensional Data Pages">
+        <div className="chart-list" ref={listRef}>
             {notificationContextHolder}
-            <main className="chart-list" ref={listRef}>
-                <ChartSearchToolbar
-                    query={searchValue}
-                    onQueryChange={onQueryChange}
-                    tags={tagCounts}
-                    authors={authorCounts}
-                    facets={FACETS}
-                    searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
-                    autoFocus
-                    summary={
-                        data &&
-                        describeResults(
-                            filteredMdims.length,
-                            mdims.length,
-                            "multi-dim"
-                        )
-                    }
-                />
-                <Table
-                    className="chart-list__table"
-                    size="small"
-                    tableLayout="auto"
-                    scroll={{ x: true }}
-                    columns={columns}
-                    dataSource={filteredMdims}
-                    rowKey={(x) => x.id}
-                    loading={!data}
-                    pagination={{
-                        ...listPagination({
-                            currentPage,
-                            pageSize,
-                            noun: "multi-dim",
-                        }),
-                        onChange: (page, size) => {
-                            // The pager is under the table, so a new page
-                            // starts at its top
-                            if (page !== currentPage) scrollToTopOf(listRef)
-                            setCurrentPage(page)
-                            setPageSize(size)
-                        },
-                    }}
-                    onChange={(_pagination, _filters, _sorter, { action }) => {
-                        if (action === "sort") setCurrentPage(1)
-                    }}
-                />
-            </main>
-        </AdminLayout>
+            <ChartSearchToolbar
+                query={searchValue}
+                onQueryChange={onQueryChange}
+                tags={tagCounts}
+                authors={authorCounts}
+                facets={FACETS}
+                searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
+                autoFocus={autoFocus}
+                summary={
+                    data &&
+                    describeResults(
+                        filteredMdims.length,
+                        mdims.length,
+                        "multi-dim"
+                    )
+                }
+            />
+            <Table
+                className="chart-list__table"
+                size="small"
+                tableLayout="auto"
+                scroll={{ x: true }}
+                columns={columns}
+                dataSource={filteredMdims}
+                rowKey={(x) => x.id}
+                loading={!data}
+                pagination={{
+                    ...listPagination({
+                        currentPage,
+                        pageSize,
+                        noun: "multi-dim",
+                    }),
+                    onChange: (page, size) => {
+                        // The pager is under the table, so a new page
+                        // starts at its top
+                        if (page !== currentPage) scrollToTopOf(listRef)
+                        setCurrentPage(page)
+                        setPageSize(size)
+                    },
+                }}
+                onChange={(_pagination, _filters, _sorter, { action }) => {
+                    if (action === "sort") setCurrentPage(1)
+                }}
+            />
+        </div>
     )
 }
