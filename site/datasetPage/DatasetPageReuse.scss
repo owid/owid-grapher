@@ -1,0 +1,119 @@
+.dataset-page-section-with-side-heading__body > .dataset-page-reuse__text {
+    margin-bottom: 8px;
+}
+
+.dataset-page-reuse__download-block {
+    padding-bottom: 24px;
+
+    + .dataset-page-reuse__download-block {
+        border-top: 1px solid $blue-20;
+        padding-top: 24px;
+    }
+}
+
+.dataset-page-reuse__download-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 18px;
+}
+
+.dataset-page .dataset-page-reuse__download-button {
+    gap: 12px;
+    padding: 14px 16px;
+}
+
+.dataset-page-reuse__download-button-format {
+    display: flex;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    font-size: 1.5rem;
+}
+
+.dataset-page-reuse__download-button > svg:last-child {
+    margin-right: 6px;
+}
+
+.dataset-page-reuse__download-button-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.dataset-page-reuse__download-button-title {
+    @include body-2-regular;
+}
+
+.dataset-page-reuse__download-button-meta {
+    @include body-3-medium;
+    & {
+        color: $blue-60;
+    }
+}
+
+.dataset-page-reuse__radio {
+    margin: 16px 0 8px;
+
+    &:last-child {
+        margin-bottom: 0;
+    }
+
+    .label {
+        @include body-3-medium;
+        & {
+            color: $blue-60;
+        }
+
+        strong {
+            color: $blue-90;
+        }
+    }
+}
+
+.dataset-page-reuse__file-links {
+    @include body-3-medium;
+    & {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        grid-template-rows: repeat(3, auto);
+        grid-auto-flow: column;
+        gap: 11px 24px;
+        list-style: none;
+        margin: 0 0 15px;
+        padding-left: 24px;
+    }
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    svg {
+        font-size: 0.75em;
+    }
+}
+
+.dataset-page-reuse__api-urls {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.dataset-page-reuse .wp-code-snippet {
+    margin-bottom: 0;
+
+    code {
+        font-size: 0.75rem;
+        line-height: 16px;
+    }
+}
+
+.dataset-page-reuse__code-label {
+    @include body-3-regular;
+    & {
+        margin: 0 0 8px;
+    }
+}

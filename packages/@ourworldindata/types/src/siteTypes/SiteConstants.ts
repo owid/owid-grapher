@@ -26,3 +26,6 @@ export const SUBSCRIBE_PAGE_ROOT_ID = "subscribe-page-root"
 export const OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID =
     "old-subscribe-page-form-container"
 export const PREFERENCES_PAGE_ROOT_ID = "email-notifications-preferences-root"
+
+// The production catalog, whatever environment this is
+export const PRODUCTION_CATALOG_URL = "https://catalog.ourworldindata.org"

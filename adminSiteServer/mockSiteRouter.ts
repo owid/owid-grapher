@@ -19,6 +19,7 @@ import {
     renderExplorerIndexPage,
     renderSubscribePage,
     renderEmailNotificationsPreferencesPage,
+    renderDatasetPage,
     renderGdoc,
     renderSlideshowPage,
 } from "../baker/siteRenderers.js"
@@ -81,6 +82,7 @@ import { getParsedDodsDictionary } from "../db/model/Dod.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
 import { getAndLoadGdocBySlug } from "../db/model/Gdoc/GdocFactory.js"
+import { getDatasetPageKey } from "../baker/datasetPage/datasetPageFiles.js"
 import {
     instantiateProfileForEntity,
     GdocProfile,
@@ -358,6 +360,20 @@ mockSiteRouter.get("/preferences", (_, res) => {
     }
     res.send(renderEmailNotificationsPreferencesPage())
 })
+
+// The page of a whole dataset, e.g. /datasets/energy/owid-energy
+getPlainRouteWithROTransaction(
+    mockSiteRouter,
+    "/datasets/:namespace/:shortName",
+    async (req, res, trx) => {
+        const [namespace, shortName] = getDatasetPageKey(
+            `${req.params.namespace}/${req.params.shortName}`
+        ).split("/")
+        const page = await renderDatasetPage(trx, namespace, shortName)
+        if (!page) throw new JsonError("No such dataset", 404)
+        res.send(page)
+    }
+)
 
 getPlainRouteWithROTransaction(
     mockSiteRouter,

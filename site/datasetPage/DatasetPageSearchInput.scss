@@ -1,0 +1,45 @@
+.dataset-page-search-input {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    height: 40px;
+    background: $white;
+    border: 1px solid $blue-20;
+    margin-bottom: 24px;
+    cursor: text;
+
+    &:focus-within {
+        border-color: $blue-60;
+    }
+}
+
+.dataset-page-search-input--wide {
+    height: 48px;
+}
+
+.dataset-page-search-input__icon {
+    color: $blue-50;
+}
+
+.dataset-page-search-input__input {
+    @include body-3-medium;
+    & {
+        flex: 1;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: $blue-90;
+        height: 100%;
+    }
+
+    &::placeholder {
+        color: $blue-50;
+    }
+
+    // The wrapping label shows focus instead
+    &:focus,
+    &:focus-visible {
+        outline: none;
+    }
+}

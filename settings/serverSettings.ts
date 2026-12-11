@@ -16,6 +16,7 @@ if (baseDir === undefined) throw new Error("could not locate base package.json")
 import * as clientSettings from "./clientSettings.mjs"
 import { getContainerName } from "./stagingHostname.js"
 import { parseIntOrUndefined } from "@ourworldindata/utils"
+import { PRODUCTION_CATALOG_URL } from "@ourworldindata/types"
 
 const serverSettings = process.env ?? {}
 
@@ -232,6 +233,12 @@ export const GRAPHER_CONFIG_R2_BUCKET_PATH: string | undefined =
     serverSettings.GRAPHER_CONFIG_R2_BUCKET_PATH
 
 export const DATA_API_URL: string = clientSettings.DATA_API_URL
+// Where the ETL of this environment publishes the files dataset pages are built
+// from. Production publishes them to the catalog; a staging server sets its own
+// folder, e.g. "https://api-staging.owid.io/staging-site-<branch>/v1/dataset-pages".
+// Only the bake reads it, so it stays out of the client bundle.
+export const DATASET_PAGES_URL: string =
+    serverSettings.DATASET_PAGES_URL || PRODUCTION_CATALOG_URL
 export const CATALOG_URL: string = clientSettings.CATALOG_URL
 
 export const FEATURE_FLAGS = clientSettings.FEATURE_FLAGS

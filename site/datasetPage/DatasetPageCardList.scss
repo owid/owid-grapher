@@ -1,0 +1,63 @@
+// A scrolling list fades out over this height, and has as much empty room
+// below its last row, so that the last row can scroll out of the fade
+$dataset-page-scroll-fade-height: 40px;
+
+.dataset-page-card-list__rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.dataset-page-card-list__scroll-box {
+    // Ten rows
+    max-height: 630px;
+    overflow-y: auto;
+    @include thin-scrollbar;
+    mask-image: linear-gradient(
+        to bottom,
+        black calc(100% - #{$dataset-page-scroll-fade-height}),
+        transparent
+    );
+    -webkit-mask-image: linear-gradient(
+        to bottom,
+        black calc(100% - #{$dataset-page-scroll-fade-height}),
+        transparent
+    );
+
+    @include md-down {
+        max-height: 420px;
+    }
+
+    // Room to scroll the last rows out of the fade
+    .dataset-page-card-list__rows {
+        padding-bottom: $dataset-page-scroll-fade-height;
+    }
+}
+
+.dataset-page-card-list {
+    background: $white;
+    border: 1px solid $blue-10;
+    // The rows add the card's padding themselves, so that their hover
+    // background fills it and it scrolls along with the list
+}
+
+// The card's 8px top and bottom padding, added to the first and last rows
+.dataset-page-card-list
+    .dataset-page-expandable-row:first-child
+    .dataset-page-expandable-row__header {
+    padding-top: 20px;
+}
+
+.dataset-page-card-list:not(.dataset-page-card-list--scrollable)
+    .dataset-page-expandable-row:last-child:not(
+        .dataset-page-expandable-row--open
+    )
+    .dataset-page-expandable-row__header {
+    padding-bottom: 20px;
+}
+
+.dataset-page-card-list:not(.dataset-page-card-list--scrollable)
+    .dataset-page-expandable-row:last-child
+    .dataset-page-expandable-row__content {
+    padding-bottom: 24px;
+}

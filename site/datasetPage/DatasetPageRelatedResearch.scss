@@ -1,0 +1,45 @@
+.dataset-page-related-research__items {
+    row-gap: 24px;
+}
+
+.dataset-page .dataset-page-related-research__item {
+    display: flex;
+    gap: 24px;
+    text-decoration: none;
+    color: $blue-90;
+
+    img {
+        @include search-thumbnail;
+        flex-shrink: 0;
+        align-self: flex-start;
+    }
+
+    &:hover .dataset-page-related-research__item-title {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+}
+
+// Below the cards, with the same gap as between two rows of cards
+.dataset-page-related-research__items + .dataset-page__expand-button {
+    margin-top: 24px;
+}
+
+.dataset-page-related-research__item-title {
+    @include h3-bold;
+    & {
+        display: block;
+        margin: 0 0 8px;
+    }
+}
+
+.dataset-page-related-research__item-description {
+    @include body-3-medium;
+    & {
+        display: block;
+    }
+}
+
+.dataset-page-related-research {
+    padding: 32px 0 48px;
+}

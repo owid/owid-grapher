@@ -1,0 +1,126 @@
+// The page's root, and the classes that its sections share
+
+.dataset-page {
+    color: $blue-90;
+
+    a {
+        @include owid-link-90;
+    }
+}
+
+.dataset-page__overline {
+    @include overline-black-caps;
+    & {
+        font-size: 0.6875rem;
+        color: $blue-90;
+        margin: 0 0 4px;
+    }
+}
+
+.dataset-page .dataset-page__download-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 11px 16px;
+    background: $blue-10;
+    color: $blue-90;
+    text-decoration: none;
+    transition: background-color 150ms ease;
+
+    &:visited {
+        color: $blue-90;
+    }
+
+    &:hover {
+        background: $blue-20;
+    }
+}
+
+.dataset-page__about {
+    @include body-2-regular;
+    & {
+        padding: 24px 0 8px;
+    }
+
+    p {
+        margin: 0 0 24px;
+    }
+}
+
+.dataset-page__section {
+    padding: 32px 0;
+}
+
+.dataset-page__section--bordered {
+    border-top: 1px solid $blue-20;
+}
+
+.dataset-page__section-title {
+    @include h1-semibold;
+    & {
+        font-size: 1.5rem;
+        margin: 0 0 16px;
+    }
+}
+
+.dataset-page__body-text {
+    @include body-3-regular;
+    & {
+        color: $blue-60;
+        margin: 0 0 16px;
+    }
+}
+
+.dataset-page__body-text--tight {
+    margin-bottom: 0;
+}
+
+.dataset-page__no-results {
+    @include body-2-regular;
+    & {
+        color: $blue-60;
+    }
+}
+
+.dataset-page__band {
+    background: $gray-5;
+    padding-bottom: 16px;
+
+    // The first section in the band doesn't need a divider
+    .dataset-page__section:first-child {
+        border-top: none;
+    }
+}
+
+.dataset-page__indicators-band {
+    background: $gray-5;
+}
+
+.dataset-page__details {
+    @include body-3-medium;
+
+    code {
+        font-family: $monospace-font-stack;
+        font-size: 0.875rem;
+        color: $blue-90;
+    }
+}
+
+.dataset-page__details-text {
+    margin: 0 0 12px;
+
+    p {
+        margin: 0 0 8px;
+    }
+
+    // The same space between bullets as in the key information of data pages
+    li + li {
+        margin-top: 1em;
+    }
+}
+
+// The button that shows the rest of a list, and hides it again
+.dataset-page__expand-button {
+    margin-top: 16px;
+}

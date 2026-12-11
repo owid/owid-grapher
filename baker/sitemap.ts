@@ -32,6 +32,13 @@ import {
 import { getCanonicalUrl } from "@ourworldindata/components"
 import { gdocFromJSON } from "../db/model/Gdoc/GdocFactory.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
+import {
+    fetchDatasetPageList,
+    getDatasetPageSlug,
+    type DatasetPageListEntry,
+} from "./datasetPage/datasetPageFiles.js"
+import { formatVersionDate } from "./datasetPage/datasetPageMapping.js"
+import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 
 interface SitemapUrl {
     loc: string
@@ -128,6 +135,17 @@ export const makeSitemap = async (
         .select("slug", "updatedAt")
         .where("isPublished", 1)
 
+    // Like the bake step, leave the dataset pages out rather than fail if the
+    // ETL's list of them can't be read
+    let datasetPages: DatasetPageListEntry[] = []
+    try {
+        datasetPages = await fetchDatasetPageList()
+    } catch (e) {
+        await logErrorAndMaybeCaptureInSentry(
+            new Error(`Error reading the list of dataset pages: ${e}`)
+        )
+    }
+
     const profileUrls = profileTemplates.flatMap((profileTemplate) => {
         const lastmod = profileTemplate.updatedAt
             ? dayjs(profileTemplate.updatedAt).format("YYYY-MM-DD")
@@ -199,6 +217,17 @@ export const makeSitemap = async (
             slideshows.map((s) => ({
                 loc: urljoin(BAKED_BASE_URL, "slideshows", s.slug),
                 lastmod: dayjs(s.updatedAt).format("YYYY-MM-DD"),
+            }))
+        )
+        .concat(
+            datasetPages.map(({ key, version }) => ({
+                loc: urljoin(
+                    BAKED_BASE_URL,
+                    "datasets",
+                    getDatasetPageSlug(key)
+                ),
+                // A version like "latest" says nothing about when it changed
+                lastmod: formatVersionDate(version) ? version : undefined,
             }))
         )
 

@@ -1,0 +1,131 @@
+.dataset-page-indicators__group-title {
+    @include h3-bold;
+    & {
+        color: $blue-60;
+        margin: 0 0 16px;
+    }
+}
+
+.dataset-page-indicators__group + .dataset-page-indicators__group {
+    margin-top: 32px;
+}
+
+// The index columns: a name and a one-line description each, with nothing to open
+.dataset-page-indicators__index-columns {
+    margin: 0;
+
+    > div + div {
+        margin-top: 12px;
+    }
+
+    dt {
+        @include body-2-regular;
+        & {
+            line-height: 22px;
+            color: $blue-90;
+        }
+    }
+
+    dd {
+        @include label-2-medium;
+        & {
+            margin: 0;
+            line-height: 16px;
+            color: $blue-50;
+        }
+    }
+}
+
+.dataset-page-indicators__details-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    margin: 0 0 16px;
+
+    > div {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+    }
+
+    dt {
+        color: $blue-60;
+    }
+
+    dd {
+        margin: 0;
+        word-break: break-word;
+    }
+}
+
+.dataset-page-indicators__details-heading {
+    @include body-3-bold;
+    & {
+        margin: 0 0 8px;
+    }
+}
+
+// The heading of a second list (the charts, below the sources) gets the same
+// space above it as the first one
+.dataset-page-indicators__details-sources
+    + .dataset-page-indicators__details-heading {
+    margin-top: 16px;
+}
+
+.dataset-page-indicators__details-sources {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li + li {
+        margin-top: 6px;
+    }
+
+    // A lighter blue than the page's other links
+    a {
+        @include owid-link-60;
+    }
+
+    svg {
+        font-size: 0.75em;
+        margin-left: 6px;
+    }
+}
+
+// The charts of an indicator: a small thumbnail and the title, one chart per row
+.dataset-page-indicators__details-charts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li + li {
+        margin-top: 8px;
+    }
+
+    a {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: $blue-60;
+        text-decoration: none;
+
+        // These links jump to the charts section, so they never look visited
+        &:visited {
+            color: $blue-60;
+        }
+
+        &:hover span {
+            text-decoration: underline;
+            text-underline-offset: 4px;
+        }
+    }
+
+    img {
+        flex-shrink: 0;
+        width: 76px;
+        height: 46px;
+        background: $white;
+        border: 1px solid $blue-20;
+        object-fit: cover;
+    }
+}
