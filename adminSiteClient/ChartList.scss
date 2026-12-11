@@ -17,13 +17,14 @@
 }
 
 // Two sheets peeking out from behind the thumbnail, for a chart with many
-// views. Each sheet is a white shadow over a grey one 1px larger, its edge.
+// views. Each sheet is a light grey shadow over a darker one 1px larger, its
+// edge. Grey rather than white, so the sheets stand out from the page.
 .chart-list__preview--stacked {
     box-shadow:
-        3px -3px 0 -1px #fff,
-        3px -3px 0 0 #d9d9d9,
-        6px -6px 0 -1px #fff,
-        6px -6px 0 0 #d9d9d9;
+        4px -4px 0 -1px #ececec,
+        4px -4px 0 0 #aaa,
+        8px -8px 0 -1px #dadada,
+        8px -8px 0 0 #aaa;
 }
 
 .chart-list__preview--empty {
