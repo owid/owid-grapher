@@ -36,7 +36,6 @@ export async function buildExplorerProps(
         isEmbeddedInAnOwidPage: true,
         adminBaseUrl: explorerConstants.adminBaseUrl,
         bakedBaseUrl: explorerConstants.bakedBaseUrl,
-        bakedGrapherUrl: explorerConstants.bakedGrapherUrl,
         dataApiUrl: explorerConstants.dataApiUrl,
         catalogUrl: explorerConstants.catalogUrl,
         grapherConfigs,
