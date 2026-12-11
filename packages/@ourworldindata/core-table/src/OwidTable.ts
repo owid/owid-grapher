@@ -344,17 +344,19 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
                 }
             }
 
+            // Replacing the set with a new set, that will always be a subset (or equal) of entityNamesToKeep, is equivalent with an intersection on all the sets for these columns:
+            // The end result is the set of entity names for which ALL columns have AT LEAST ONE data point
             entityNamesToKeep = entitiesWithData
             if (entityNamesToKeep.size === 0) break
         }
 
-        const entityNamesToDrop = allEntities.difference(entityNamesToKeep)
-        if (entityNamesToDrop.size === 0) {
+        if (entityNamesToKeep.size === allEntities.size) {
             return this.noopTransform(
                 `Drop entities that have no data in some column`
             )
         }
 
+        const entityNamesToDrop = allEntities.difference(entityNamesToKeep)
         const droppedEntitiesStr = [...entityNamesToDrop].join(", ")
         return this.columnFilter(
             entityNameCol.slug,
