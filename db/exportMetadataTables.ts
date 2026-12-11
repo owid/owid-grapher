@@ -103,6 +103,7 @@ export const PRIVATE_DATA_TABLES = [
 // check confirm every table has been considered. Keep alphabetised.
 export const SCHEMA_ONLY_TABLES = [
     "donors", // donor PII
+    "posts_gdocs_migration_targets", // internal gdoc-migration handoff log (may reference unpublished drafts)
 ]
 
 // The users table is exported with anonymised data (see anonymisedUsersSql

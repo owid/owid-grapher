@@ -1,0 +1,9 @@
+metadata:
+  description: Records which Google Docs rows in posts_gdocs were updated by a deploy-time gdoc migration so the post-deploy gdoc migration CLI knows which source Google Docs still need to be patched even after posts_gdocs.content has already been rewritten to the new schema.
+fields:
+  migrationName:
+    description: Unique name of the gdoc migration (matches the filename under db/gdocMigrations/migrations/)
+  gdocId:
+    description: Foreign key to posts_gdocs.id for a document whose DB content was updated by this migration
+  migratedAt:
+    description: Timestamp when the deploy-time DB migration updated this document
