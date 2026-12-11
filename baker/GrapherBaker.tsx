@@ -47,7 +47,6 @@ import {
     getPrimaryTopic,
     resolveFaqsForVariable,
 } from "./DatapageHelpers.js"
-import { getTeamPagePhotos, TeamPagePhoto } from "../db/model/Gdoc/GdocBase.js"
 import { getDatapageDataV2 } from "../site/dataPage.js"
 import { getAllImages } from "../db/model/Image.js"
 import { parseAndMigrateChartConfig } from "../db/model/ChartConfigs.js"
@@ -69,13 +68,11 @@ const renderDatapageIfApplicable = async (
     {
         imageMetadataDictionary,
         archiveContextDictionary,
-        teamPagePhotos,
         topicAreaAssignments,
         forceDatapage,
     }: {
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
-        teamPagePhotos?: TeamPagePhoto[]
         topicAreaAssignments?: db.TopicAreaAssignments
         forceDatapage?: boolean
     } = {}
@@ -104,7 +101,6 @@ const renderDatapageIfApplicable = async (
             pageGrapher: grapher,
             imageMetadataDictionary,
             archiveContextDictionary,
-            teamPagePhotos,
             topicAreaAssignments,
         },
         knex
@@ -120,19 +116,16 @@ export const renderDataPageOrGrapherPage = async (
     {
         imageMetadataDictionary,
         archiveContextDictionary,
-        teamPagePhotos,
         topicAreaAssignments,
     }: {
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
-        teamPagePhotos?: TeamPagePhoto[]
         topicAreaAssignments?: db.TopicAreaAssignments
     } = {}
 ): Promise<string> => {
     const datapage = await renderDatapageIfApplicable(grapher, false, knex, {
         imageMetadataDictionary,
         archiveContextDictionary,
-        teamPagePhotos,
         topicAreaAssignments,
     })
     if (datapage) return datapage
@@ -154,7 +147,6 @@ export async function renderDataPageV2(
         pageGrapher,
         imageMetadataDictionary = {},
         archiveContextDictionary,
-        teamPagePhotos,
         topicAreaAssignments,
     }: {
         variableId: number
@@ -164,7 +156,6 @@ export async function renderDataPageV2(
         pageGrapher?: GrapherInterface
         imageMetadataDictionary?: Record<string, ImageMetadata>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
-        teamPagePhotos?: TeamPagePhoto[]
         /** Resolved once per bake; a page rendered on its own resolves it here. */
         topicAreaAssignments?: db.TopicAreaAssignments
     },
@@ -260,11 +251,8 @@ export async function renderDataPageV2(
     datapageData.linkedAuthors = await getLinkedAuthorsForOwners(
         knex,
         ownerNames,
-        {
-            teamPagePhotos,
-            // Archive pages leave photos out
-            skipTeamPagePhotos: archiveContext?.type === "archive-page",
-        }
+        // Archive pages leave photos out
+        { skipUserPhotos: archiveContext?.type === "archive-page" }
     )
 
     // If we're baking to an archival page, then we want to skip a bunch of sections
@@ -461,7 +449,6 @@ const bakeGrapherPage = async (
         await renderDataPageOrGrapherPage(grapher, knex, {
             imageMetadataDictionary: args.imageMetadataDictionary,
             archiveContextDictionary: args.archiveContextDictionary,
-            teamPagePhotos: args.teamPagePhotos,
             topicAreaAssignments: args.topicAreaAssignments,
         })
     )
@@ -474,7 +461,6 @@ export interface BakeSingleGrapherChartArguments {
     slug: string
     imageMetadataDictionary: Record<string, DbEnrichedImage>
     archiveContextDictionary: Record<number, ArchiveContext | undefined>
-    teamPagePhotos: TeamPagePhoto[]
     topicAreaAssignments: db.TopicAreaAssignments
 }
 
@@ -537,8 +523,6 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
             )
             const archiveContextDictionary =
                 await getLatestArchivedChartPageVersionsIfEnabled(knex)
-            const teamPagePhotos = await getTeamPagePhotos(knex)
-
             const topicAreaAssignments = await db.getTopicAreaAssignments(knex)
 
             const jobs: BakeSingleGrapherChartArguments[] = chartsToBake
@@ -550,7 +534,6 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
                     slug: row.slug,
                     imageMetadataDictionary,
                     archiveContextDictionary,
-                    teamPagePhotos,
                     topicAreaAssignments,
                 }))
             return { chartsToBake, jobs }

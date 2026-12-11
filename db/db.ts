@@ -872,7 +872,8 @@ export function getCloudflareImage(
 }
 
 /**
- * Get the title and admin URL of all gdocs and slideshows that reference each image
+ * Get the title and admin URL of all gdocs and slideshows that reference each
+ * image, and of the users whose photo it is
  */
 export function getImageUsage(trx: KnexReadonlyTransaction): Promise<
     Record<
@@ -912,6 +913,17 @@ export function getImageUsage(trx: KnexReadonlyTransaction): Promise<
             FROM slideshows s
             JOIN slideshow_x_images si ON s.id = si.slideshowId
             JOIN images i ON si.imageId = i.id
+            WHERE i.replacedBy IS NULL
+
+            UNION ALL
+
+            SELECT
+                i.id as imageId,
+                u.fullName as title,
+                CONCAT('user-', u.id) as id,
+                CONCAT('/admin/users/', u.id) as url
+            FROM users u
+            JOIN images i ON i.filename = u.photo
             WHERE i.replacedBy IS NULL
         ) all_usages
         GROUP BY imageId`

@@ -261,6 +261,12 @@ function UsageViewer({ usage }: { usage: UsageInfo[] | undefined }) {
                                     (slideshow)
                                 </span>
                             )}
+                            {use.url.includes("/users/") && (
+                                <span className="ImageIndexPage__usage-type">
+                                    {" "}
+                                    (user photo)
+                                </span>
+                            )}
                         </li>
                     ))}
                 </ul>
