@@ -14,7 +14,7 @@ import { DatasetPageRelatedResearch } from "./DatasetPageRelatedResearch.js"
 import { DatasetPageReuse } from "./DatasetPageReuse.js"
 import { DatasetPageSourcesAndProcessing } from "./DatasetPageSourcesAndProcessing.js"
 import {
-    chartItemId,
+    scrollChartListTo,
     scrollToSection,
     SECTION_IDS,
     sourceAnchorId,
@@ -44,50 +44,44 @@ export function DatasetPageContent({
 }: DatasetPageProps) {
     // Only one source is open at a time
     const [openSource, setOpenSource] = useState<number | undefined>()
-    // Set when a source link is clicked; we scroll once the row has rendered
-    const [scrollTarget, setScrollTarget] = useState<string | undefined>()
-
-    const toggleSource = (sourceIndex: number, isOpen: boolean): void => {
-        setOpenSource(isOpen ? sourceIndex : undefined)
-    }
-
-    const revealSource = (sourceIndex: number): void => {
-        toggleSource(sourceIndex, true)
-        setScrollTarget(sourceAnchorId(sourceIndex))
-        window.history.replaceState(null, "", `#${sourceAnchorId(sourceIndex)}`)
-    }
-
-    useEffect(() => {
-        if (!scrollTarget) return
-        scrollToSection(scrollTarget)
-        setScrollTarget(undefined)
-    }, [scrollTarget])
 
     // The chart shown in the charts section
     const [chartSelection, setChartSelection] = useState<ChartSelection>({
         chartIndex: 0,
         viewIndex: 0,
     })
-    // Set when a chart is clicked in an indicator; we scroll to it once it is selected
-    const [chartToReveal, setChartToReveal] = useState<number | undefined>()
+
+    // Set by a reveal. We scroll once the page has redrawn, because revealing
+    // moves things: the previously open source closes, the selected chart
+    // grows to show its previews.
+    const [scrollTarget, setScrollTarget] = useState<{
+        sectionId: string
+        // Also scroll the charts list to this chart
+        chartIndex?: number
+    }>()
+
+    useEffect(() => {
+        if (!scrollTarget) return
+        if (scrollTarget.chartIndex !== undefined)
+            scrollChartListTo(scrollTarget.chartIndex)
+        scrollToSection(scrollTarget.sectionId)
+        setScrollTarget(undefined)
+    }, [scrollTarget])
+
+    const toggleSource = (sourceIndex: number, isOpen: boolean): void => {
+        setOpenSource(isOpen ? sourceIndex : undefined)
+    }
+
+    const revealSource = (sourceIndex: number): void => {
+        setOpenSource(sourceIndex)
+        setScrollTarget({ sectionId: sourceAnchorId(sourceIndex) })
+        window.history.replaceState(null, "", `#${sourceAnchorId(sourceIndex)}`)
+    }
 
     const revealChart = (chartIndex: number): void => {
         setChartSelection({ chartIndex, viewIndex: 0 })
-        setChartToReveal(chartIndex)
+        setScrollTarget({ sectionId: SECTION_IDS.charts, chartIndex })
     }
-
-    useEffect(() => {
-        if (chartToReveal === undefined) return
-        // Put the chart's entry at the top of its scrolling list, then go to the section
-        const item = document.getElementById(chartItemId(chartToReveal))
-        const list = item?.closest(".dataset-page-charts__list-wrapper")
-        if (item && list)
-            list.scrollTop +=
-                item.getBoundingClientRect().top -
-                list.getBoundingClientRect().top
-        scrollToSection(SECTION_IDS.charts)
-        setChartToReveal(undefined)
-    }, [chartToReveal])
 
     // The page shows the first table for now
     const table = dataset.tables[0]

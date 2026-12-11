@@ -56,6 +56,19 @@ export function chartItemId(chartIndex: number): string {
     return `chart-item-${chartIndex}`
 }
 
+/**
+ * Puts a chart at the top of the charts list, which has its own scrollbar.
+ * Not scrollIntoView: that would also scroll the page, and clash with the
+ * page scroll to the charts section that follows.
+ */
+export function scrollChartListTo(chartIndex: number): void {
+    const item = document.getElementById(chartItemId(chartIndex))
+    const list = item?.closest(".dataset-page-charts__list-wrapper")
+    if (!item || !list) return
+    list.scrollTop +=
+        item.getBoundingClientRect().top - list.getBoundingClientRect().top
+}
+
 export function scrollToSection(id: string): void {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
 }
