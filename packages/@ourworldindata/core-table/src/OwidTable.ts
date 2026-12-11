@@ -303,15 +303,15 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         const entityNames = entityNameCol.valuesIncludingErrorValues
         const allEntities = new Set<string>()
         let entityNamesToKeep = new Set<string>()
-        let isFirstCol = true
 
         // Scan each column's backing array directly instead of materializing
         // rowIndicesByEntityName, availableEntityNameSet, or col.numErrorValues.
         // The first column also collects allEntities; subsequent columns only
         // need to check entities still in entityNamesToKeep.
-        for (const col of columns) {
-            const values = col.valuesIncludingErrorValues
+        for (let colIdx = 0; colIdx < columns.length; colIdx++) {
+            const values = columns[colIdx].valuesIncludingErrorValues
             const entitiesWithData = new Set<string>()
+            const isFirstCol = colIdx === 0
 
             // Rows are typically grouped by entity; once we've seen a valid value
             // (or know the entity was already dropped), skip the rest of its run
@@ -344,7 +344,6 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
                 }
             }
 
-            isFirstCol = false
             entityNamesToKeep = entitiesWithData
             if (entityNamesToKeep.size === 0) break
         }
