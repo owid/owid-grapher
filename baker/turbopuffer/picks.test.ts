@@ -39,10 +39,24 @@ describe(topicPicksByRecordKey, () => {
     it("lists every topic and income-group list a chart is picked for, with its rank", () => {
         const picks = topicPicksByRecordKey(
             [
-                pick("https://ourworldindata.org/grapher/gdp-per-capita", "Economic Growth", 1),
-                pick("https://ourworldindata.org/grapher/gdp-per-capita", "Poverty", 3, FeaturedMetricIncomeGroup.High),
+                pick(
+                    "https://ourworldindata.org/grapher/gdp-per-capita",
+                    "Economic Growth",
+                    1
+                ),
+                pick(
+                    "https://ourworldindata.org/grapher/gdp-per-capita",
+                    "Poverty",
+                    3,
+                    FeaturedMetricIncomeGroup.High
+                ),
                 // Query parameters in another order make the same view
-                pick("https://ourworldindata.org/explorers/foreign-aid?metric=received", "Foreign Aid", 2, FeaturedMetricIncomeGroup.Low),
+                pick(
+                    "https://ourworldindata.org/explorers/foreign-aid?metric=received",
+                    "Foreign Aid",
+                    2,
+                    FeaturedMetricIncomeGroup.Low
+                ),
             ],
             [gdp, aidView]
         )
@@ -58,7 +72,13 @@ describe(topicPicksByRecordKey, () => {
 
     it("tells an explorer view from a chart with the same slug", () => {
         const picks = topicPicksByRecordKey(
-            [pick("https://ourworldindata.org/explorers/gdp-per-capita", "Economic Growth", 1)],
+            [
+                pick(
+                    "https://ourworldindata.org/explorers/gdp-per-capita",
+                    "Economic Growth",
+                    1
+                ),
+            ],
             [gdp]
         )
         expect(picks.size).toBe(0)
