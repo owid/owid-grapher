@@ -23,7 +23,6 @@ import {
 } from "@ourworldindata/grapher"
 import { EditorFeatures } from "./EditorFeatures.js"
 import { IndicatorStore } from "./indicatorStores.js"
-import { ADMIN_BASE_URL } from "../settings/clientSettings.mjs"
 
 const PUBLIC_CATALOG_URL = "https://catalog.ourworldindata.org"
 
@@ -73,6 +72,8 @@ export interface ConfigEditorManager {
     store: IndicatorStore
     /** Where the preview loads catalog data, such as region lists, from */
     catalogUrl?: string
+    /** Without it, the preview links to no admin pages */
+    adminBaseUrl?: string
     scatterDefaults?: OwidChartDimensionInterface[]
     /** Without it, indicator names are plain text */
     indicatorUrl?: (
@@ -124,7 +125,7 @@ export class ConfigEditor {
         this.store = this.manager.store
 
         this.grapherState = new GrapherState({
-            adminBaseUrl: ADMIN_BASE_URL,
+            adminBaseUrl: this.manager.adminBaseUrl,
             additionalDataLoaderFn: (catalogKey) =>
                 loadCatalogData(catalogKey, {
                     baseUrl: this.manager.catalogUrl ?? PUBLIC_CATALOG_URL,
