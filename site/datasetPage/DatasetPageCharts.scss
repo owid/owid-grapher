@@ -7,8 +7,17 @@
     position: relative;
     max-height: 600px;
     overflow-y: auto;
-    mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+    @include thin-scrollbar;
+    mask-image: linear-gradient(
+        to bottom,
+        black calc(100% - #{$dataset-page-scroll-fade-height}),
+        transparent
+    );
+    -webkit-mask-image: linear-gradient(
+        to bottom,
+        black calc(100% - #{$dataset-page-scroll-fade-height}),
+        transparent
+    );
 
     @include md-down {
         max-height: 420px;
@@ -18,7 +27,7 @@
 .dataset-page-charts__list {
     list-style: none;
     margin: 0;
-    padding: 0 0 64px;
+    padding: 0 0 $dataset-page-scroll-fade-height;
 }
 
 .dataset-page-charts__item {
