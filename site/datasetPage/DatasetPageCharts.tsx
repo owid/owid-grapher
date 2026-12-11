@@ -127,6 +127,7 @@ function ChartPreview({ chart, tab }: { chart: DatasetChart; tab?: string }) {
             queryStr={url.queryStr}
             className={GRAPHER_PREVIEW_CLASS}
             isEmbeddedInAnOwidPage
+            isPublished
             isEmbeddedInADataPage={false}
             config={PREVIEW_GRAPHER_CONFIG}
         />
