@@ -207,7 +207,7 @@ async function getPublishedChartsUsingVariables(
             JOIN charts c ON c.id = cd.chartId
             JOIN chart_configs cc ON cc.id = c.configId
             WHERE cd.variableId IN (?)
-                AND cc.config ->> "$.isPublished" = "true"
+                AND c.published
         `,
         [[...columnsByVariableId.keys()]]
     )
@@ -380,7 +380,7 @@ export async function getPagesEmbeddingCharts(
                               FROM chart_configs cc
                               JOIN charts c ON c.configId = cc.id
                               WHERE cc.slug = csr.slug
-                                  AND cc.config ->> "$.isPublished" = "true"
+                                  AND c.published
                           )
                   `,
                   [chartIds]
