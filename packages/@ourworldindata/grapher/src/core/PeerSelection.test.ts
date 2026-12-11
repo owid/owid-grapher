@@ -939,6 +939,19 @@ describe(selectPeersForGrapherWithGuards, () => {
         ])
     })
 
+    it("doesn't spend default-selection peer slots on entities missing from the data", async () => {
+        const grapherState = makeGrapherState({
+            queryStr: "?country=FRA~DEU",
+            peerCountryStrategy: PeerCountryStrategy.DefaultSelection,
+            selectedEntityNames: ["Atlantis", "Norway", "Italy"],
+            peerCount: 2,
+        })
+        expect(await selectPeersForGrapherWithGuards(grapherState)).toEqual([
+            "Norway",
+            "Italy",
+        ])
+    })
+
     it("doesn't spend peer slots on entities that are already selected", async () => {
         const grapherState = makeGrapherState({
             queryStr: "?country=ITA~DEU",
