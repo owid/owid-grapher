@@ -75,7 +75,6 @@ export interface DownloadModalManager {
     displaySlug: string
     rasterize: GrapherRasterizeFn
     staticBounds?: Bounds
-    staticBoundsWithDetails?: Bounds
     chartPageUrl?: string
     enableServerSideDownloads?: boolean
     queryStr?: string
@@ -277,11 +276,8 @@ export function DownloadModalVisTab({
 
     const captionedChartBounds =
         manager.captionedChartBounds ?? DEFAULT_GRAPHER_BOUNDS
-    const targetBounds =
-        shouldIncludeDetails && !isExportingSquare
-            ? (manager.staticBoundsWithDetails ?? exportBounds)
-            : exportBounds
-    const { width: targetWidth, height: targetHeight } = targetBounds
+    const { width: targetWidth, height: targetHeight } =
+        exported ?? exportBounds
 
     let previewWidth: number
     let previewHeight: number
