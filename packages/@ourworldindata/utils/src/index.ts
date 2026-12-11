@@ -51,7 +51,6 @@ export {
     findClosestTime,
     es6mapValues,
     type DataValue,
-    valuesByEntityAtTimes,
     diffDatesInDays,
     parseIntOrUndefined,
     anyToString,
@@ -487,6 +486,13 @@ export {
     countTurbopuffer,
 } from "./search/turbopuffer.js"
 export {
+    topicPickList,
+    topicPickOrder,
+    parseTopicPickOrders,
+    TOPIC_PICK_INCOME_GROUP_CODES,
+    incomeGroupOfCountries,
+} from "./search/topicPicks.js"
+export {
     type AlgoliaHostOption,
     getAlgoliaBaseUrl,
     getAlgoliaHostClientOptions,
@@ -517,3 +523,5 @@ export {
     validateTagGraphEdges,
     type TagGraphValidationResult,
 } from "./tagGraph/TagGraph.js"
+
+export { binarySearchSortedIndex, int32Range } from "./TypedArrayUtils.js"

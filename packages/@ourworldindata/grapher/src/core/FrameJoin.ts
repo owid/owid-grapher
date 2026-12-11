@@ -35,7 +35,7 @@ export interface Frame {
  * directly without generic slug lookups.
  */
 export interface IndicatorFrame {
-    entityIds: CoreValueType[]
+    entityIds: number[]
     times: number[]
     timeDef: OwidColumnDef
     valueColumn: FrameColumn
@@ -388,12 +388,12 @@ const collectUniqueKeys = (
     first: IndicatorFrame,
     others: IndicatorFrame[]
 ): {
-    outEntityIds: CoreValueType[]
+    outEntityIds: number[]
     outTimes: number[]
     outRowsByOtherIndicator: Int32Array[]
 } => {
     const outIndex = new PairMap<number>()
-    const outEntityIds: CoreValueType[] = first.entityIds.slice()
+    const outEntityIds: number[] = first.entityIds.slice()
     const outTimes: number[] = first.times.slice()
     for (let row = 0; row < outTimes.length; row++)
         outIndex.set(outEntityIds[row], outTimes[row], row)

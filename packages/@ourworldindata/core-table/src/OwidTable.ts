@@ -13,6 +13,8 @@ import {
     imemo,
     ToleranceStrategy,
     sortedFindClosestIndex,
+    isNegativeInfinity,
+    isPositiveInfinity,
 } from "@ourworldindata/utils"
 import {
     Time,
@@ -103,17 +105,30 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     }
 
     @imemo get minTime(): Time | undefined {
-        return _.min(this.allTimes)
+        return this.timeRange?.[0]
     }
 
     @imemo get maxTime(): Time | undefined {
-        return _.max(this.allTimes)
+        return this.timeRange?.[1]
     }
 
     /** The first and last time in the table, undefined if it has no times */
     @imemo get timeRange(): TimeRange | undefined {
-        const { minTime, maxTime } = this
-        if (minTime === undefined || maxTime === undefined) return undefined
+        // Single pass over the raw column store, which avoids allocating the
+        // filtered `values` array and scanning the times twice
+        const times = this.timeColumn.valuesIncludingErrorValues
+        let minTime = Infinity
+        let maxTime = -Infinity
+        // eslint-disable-next-line @typescript-eslint/prefer-for-of
+        for (let i = 0; i < times.length; i++) {
+            const time = times[i]
+            // Unparseable times can be NaN, which isn't an ErrorValue
+            if (!isNotErrorValue(time) || Number.isNaN(time)) continue
+            if ((time as number) < minTime) minTime = time as number
+            if ((time as number) > maxTime) maxTime = time as number
+        }
+        // Bounds are untouched if the table has no valid times
+        if (minTime === Infinity) return undefined
         return [minTime, maxTime]
     }
 
@@ -203,13 +218,19 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
     filterByTimeRange(start: TimeBound, end: TimeBound): this {
         if (this.isBlank) return this
 
+        // perf: an unbounded range keeps every row, so skip computing the time range
+        if (isNegativeInfinity(start) && isPositiveInfinity(end))
+            return this.noopTransform(
+                "Keep only rows with Time between -Infinity - Infinity"
+            )
+
         // Nothing to filter by if the table has no times
         if (!this.timeRange) return this
         const [minTime, maxTime] = this.timeRange
 
         // We may want to do this time adjustment in Grapher instead of here
-        const adjustedStart = start === Infinity ? maxTime : start
-        const adjustedEnd = end === -Infinity ? minTime : end
+        const adjustedStart = isPositiveInfinity(start) ? maxTime : start
+        const adjustedEnd = isNegativeInfinity(end) ? minTime : end
         // TODO: we should set a time column onload so we don't have to worry about it again
         const timeColumnSlug = this.timeColumn?.slug || OwidTableSlugs.Time
 
@@ -217,7 +238,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
         // perf: if the time range is greater than the table's time range, we can skip the filter
         if (adjustedStart <= minTime && adjustedEnd >= maxTime)
-            return this.noopTransform(description).sortedByTime
+            return this.noopTransform(description)
 
         return this.columnFilter(
             timeColumnSlug,
@@ -225,10 +246,7 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
                 (time as number) >= adjustedStart &&
                 (time as number) <= adjustedEnd,
             description
-
-            // Sorting by time, because incidentally some parts of the code depended on this method
-            // returning sorted rows.
-        ).sortedByTime
+        )
     }
 
     filterByTargetTimes(targetTimes: Time[], tolerance = 0): this {
@@ -282,10 +300,6 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         return slugs.some((slug) => this.get(slug).numValues === 0)
     }
 
-    dropAllRows(): this {
-        return this.dropRowsAt(this.indices, "Drop all rows")
-    }
-
     dropRowsWithErrorValuesForColumn(slug: ColumnSlug): this {
         return this.columnFilter(
             slug,
@@ -296,51 +310,77 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
     // Drop _all rows_ for an entity if there is any column that has no valid values for that entity.
     dropEntitiesThatHaveNoDataInSomeColumn(columnSlugs: ColumnSlug[]): this {
-        const indexesByEntityName = this.rowIndicesByEntityName
-
-        // Iterate over all entities, and remove them as we go if they have no data in some column
-        const entityNamesToKeep = new Set(indexesByEntityName.keys())
-
-        for (const slug of columnSlugs) {
-            const col = this.get(slug)
-
-            // Optimization, if there are no error values in this column, we can skip this column
-            if (col.numErrorValues === 0) continue
-
-            for (const entityName of entityNamesToKeep) {
-                const indicesForEntityName = indexesByEntityName.get(entityName)
-                if (!indicesForEntityName)
-                    throw new Error("Unexpected: entity not found in index map")
-
-                // Optimization: We don't care about the number of valid/error values, we just need
-                // to know if there is at least one valid value
-                const hasSomeValidValueForEntityInCol =
-                    indicesForEntityName.some((index) =>
-                        isNotErrorValue(col.valuesIncludingErrorValues[index])
-                    )
-
-                // Optimization: If we find a column that this entity has no data in we can remove
-                // it immediately, no need to iterate over other columns also
-                if (!hasSomeValidValueForEntityInCol)
-                    entityNamesToKeep.delete(entityName)
-            }
-        }
-
-        const entityNamesToDrop =
-            this.availableEntityNameSet.difference(entityNamesToKeep)
-        const droppedEntitiesStr =
-            entityNamesToDrop.size > 0
-                ? [...entityNamesToDrop].join(", ")
-                : "(None)"
-
-        if (entityNamesToDrop.size === 0) {
+        const entityNameCol = this.entityNameColumn
+        const numRows = this.numRows
+        const columns = this.getColumns(columnSlugs).filter(
+            (col) => !col.isMissing
+        )
+        if (numRows === 0 || columns.length === 0 || entityNameCol.isMissing) {
             return this.noopTransform(
                 `Drop entities that have no data in some column`
             )
         }
 
+        const entityNames = entityNameCol.valuesIncludingErrorValues
+        const allEntities = new Set<string>()
+        let entityNamesToKeep = new Set<string>()
+
+        // Scan each column's backing array directly instead of materializing
+        // rowIndicesByEntityName, availableEntityNameSet, or col.numErrorValues.
+        // The first column also collects allEntities; subsequent columns only
+        // need to check entities still in entityNamesToKeep.
+        for (let colIdx = 0; colIdx < columns.length; colIdx++) {
+            const values = columns[colIdx].valuesIncludingErrorValues
+            const entitiesWithData = new Set<string>()
+            const isFirstCol = colIdx === 0
+
+            // Rows are typically grouped by entity; once we've seen a valid value
+            // (or know the entity was already dropped), skip the rest of its run
+            // without touching Set lookups or values[i].
+            let lastEntity: CoreValueType | undefined
+            let skipCurrent = false
+
+            for (let i = 0; i < numRows; i++) {
+                const entity = entityNames[i]
+                if (entity === lastEntity) {
+                    if (skipCurrent) continue
+                } else {
+                    if (isFirstCol) {
+                        if (!isNotErrorValue(entity)) continue
+                        allEntities.add(entity as string)
+                        skipCurrent = entitiesWithData.has(entity as string)
+                    } else {
+                        skipCurrent =
+                            !entityNamesToKeep.has(entity as string) ||
+                            entitiesWithData.has(entity as string)
+                    }
+                    lastEntity = entity
+                    if (skipCurrent) continue
+                }
+
+                // One valid value in this column is enough to keep the entity
+                if (isNotErrorValue(values[i])) {
+                    entitiesWithData.add(entity as string)
+                    skipCurrent = true
+                }
+            }
+
+            // Replacing the set with a new set, that will always be a subset (or equal) of entityNamesToKeep, is equivalent with an intersection on all the sets for these columns:
+            // The end result is the set of entity names for which ALL columns have AT LEAST ONE data point
+            entityNamesToKeep = entitiesWithData
+            if (entityNamesToKeep.size === 0) break
+        }
+
+        if (entityNamesToKeep.size === allEntities.size) {
+            return this.noopTransform(
+                `Drop entities that have no data in some column`
+            )
+        }
+
+        const entityNamesToDrop = allEntities.difference(entityNamesToKeep)
+        const droppedEntitiesStr = [...entityNamesToDrop].join(", ")
         return this.columnFilter(
-            this.entityNameSlug,
+            entityNameCol.slug,
             (rowEntityName) => entityNamesToKeep.has(rowEntityName as string),
             `Drop ${entityNamesToDrop.size} entities that have no data in some column: ${columnSlugs.join(", ")}.\nDropped entities: ${droppedEntitiesStr}`
         )
@@ -724,12 +764,14 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
 
     toPrettyCsv(options?: {
         excludeColumns?: ColumnSlug[]
-        sortBy?: ColumnSlug[]
+        sortBy?: [ColumnSlug] | [ColumnSlug, ColumnSlug]
         useShortNames?: boolean
     }): string {
         const {
             excludeColumns = [this.entityIdSlug],
-            sortBy = [this.entityNameSlug],
+            sortBy = this.timeColumn.isMissing
+                ? [this.entityNameSlug]
+                : [this.entityNameSlug, this.timeColumn.slug],
             useShortNames = false,
         } = options ?? {}
 

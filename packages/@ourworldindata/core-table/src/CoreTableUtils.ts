@@ -1,7 +1,13 @@
 import * as _ from "lodash-es"
 import { dsvFormat } from "d3-dsv"
 import * as R from "remeda"
-import { sampleFrom, slugifySameCase, ColumnSlug } from "@ourworldindata/utils"
+import {
+    binarySearchSortedIndex,
+    int32Range,
+    sampleFrom,
+    slugifySameCase,
+    ColumnSlug,
+} from "@ourworldindata/utils"
 import {
     CoreColumnStore,
     CoreRow,
@@ -195,7 +201,7 @@ export interface ToleranceInterpolationContext extends InterpolationContext {
 export type InterpolationProvider<C extends InterpolationContext> = (
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: C,
     start: number,
     end: number
@@ -204,15 +210,18 @@ export type InterpolationProvider<C extends InterpolationContext> = (
 export function linearInterpolation(
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: LinearInterpolationContext,
     start: number = 0,
     end: number = valuesSortedByTimeAsc.length
 ): void {
     if (!valuesSortedByTimeAsc.length) return
 
-    const startIndexInValidIndices = R.sortedIndex(validIndices, start)
-    const endIndexInValidIndices = R.sortedIndex(validIndices, end)
+    const startIndexInValidIndices = binarySearchSortedIndex(
+        validIndices,
+        start
+    )
+    const endIndexInValidIndices = binarySearchSortedIndex(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
@@ -290,7 +299,7 @@ export function linearInterpolation(
 export function toleranceInterpolation(
     valuesSortedByTimeAsc: CoreValueType[],
     timesAsc: Time[],
-    validIndices: number[],
+    validIndices: ArrayLike<number>,
     context: ToleranceInterpolationContext,
     start: number = 0,
     end: number = valuesSortedByTimeAsc.length
@@ -300,8 +309,11 @@ export function toleranceInterpolation(
     // `validIndices` contains the indexes of all non-error values in `valuesSortedByTimeAsc`.
     // Here, we find the *indexes* of where `start` and `end` appear in `validIndices` (note that
     // `start` and `end` themselves are indexes into `valuesSortedByTimeAsc`).
-    const startIndexInValidIndices = R.sortedIndex(validIndices, start)
-    const endIndexInValidIndices = R.sortedIndex(validIndices, end)
+    const startIndexInValidIndices = binarySearchSortedIndex(
+        validIndices,
+        start
+    )
+    const endIndexInValidIndices = binarySearchSortedIndex(validIndices, end)
 
     const distBetweenStartAndEnd =
         endIndexInValidIndices - startIndexInValidIndices
@@ -701,67 +713,265 @@ export const trimArray = (arr: any[]): any[] => {
     return arr.slice(0, rightIndex + 1)
 }
 
-const applyNewSortOrder = (arr: any[], newOrder: number[]): any[] => {
-    const newArr = new Array(arr.length)
-    for (let i = 0; i < newOrder.length; i++) {
-        const index = newOrder[i]
-        newArr[i] = arr[index]
+// Cap counting-sort bucket array size to avoid large allocations on sparse integer columns
+const COUNTING_SORT_MAX_RANGE = 100_000
+// Below this length, a direct TypedArray comparison sort beats counting/dictionary setup overhead
+const SMALL_SORT_THRESHOLD = 64
+
+const applyNewSortOrder = (
+    arr: CoreValueType[],
+    newOrder: Int32Array
+): CoreValueType[] => {
+    const len = newOrder.length
+    const newArr = new Array<CoreValueType>(len)
+    for (let i = 0; i < len; i++) {
+        newArr[i] = arr[newOrder[i]]
     }
     return newArr
 }
 
+// Check whether the column store is already sorted, as quickly as possible.
+// Once we find any two rows that don't adhere to sort order, we immediately return `false`.
+const isColumnStoreSorted = (
+    col1: CoreValueType[],
+    col2: CoreValueType[] | undefined,
+    len: number
+): boolean => {
+    // Single column only
+    if (col2 === undefined) {
+        for (let i = 0; i < len - 1; i++) {
+            if (col1[i] > col1[i + 1]) return false
+        }
+        return true
+    }
+    for (let i = 0; i < len - 1; i++) {
+        const a1 = col1[i]
+        const b1 = col1[i + 1]
+        if (a1 > b1) return false
+        // Tie-break on col2 when a1 and b1 are equal (or incomparable, e.g. NaN)
+        if (!(a1 < b1) && col2[i] > col2[i + 1]) return false
+    }
+    return true
+}
+
+/**
+ * Scatters row indices into bucket positions defined by `bucketOffsets` (mutated in-place as
+ * write cursors). Iterates in input/`order` sequence so equal keys preserve relative order.
+ */
+const scatterIndicesByBucket = (
+    keys: ArrayLike<number>,
+    keyOffset: number,
+    bucketOffsets: Int32Array,
+    order: Int32Array | null,
+    len: number
+): Int32Array => {
+    const out = new Int32Array(len)
+    if (order === null) {
+        for (let i = 0; i < len; i++) {
+            out[bucketOffsets[keys[i] - keyOffset]++] = i
+        }
+    } else {
+        for (let i = 0; i < len; i++) {
+            const idx = order[i]
+            out[bucketOffsets[keys[idx] - keyOffset]++] = idx
+        }
+    }
+    return out
+}
+
+/**
+ * Stable O(N + K) counting sort for 32-bit integer columns with a bounded value range
+ * (e.g. years, days, entity IDs).
+ * Returns `undefined` to signal fallback to comparison sort, or `order` unchanged if all values are equal.
+ */
+const tryCountingSortInts = (
+    col: CoreValueType[],
+    order: Int32Array | null,
+    len: number
+): Int32Array | null | undefined => {
+    let min = col[0] as number
+    let max = min
+    for (let i = 0; i < len; i++) {
+        const v = col[i]
+        // Reject non-numbers, floats, NaN, ±Infinity, and integers outside signed 32-bit range
+        if (typeof v !== "number" || (v | 0) !== v) return undefined
+        if (v < min) min = v
+        if (v > max) max = v
+    }
+
+    const range = max - min + 1
+    if (range <= 1) return order
+
+    // If the range is either too large overall, or too large given the number of rows,
+    // counting sort becomes inefficient and we're better off with falling back to
+    // comparison sort
+    if (range > COUNTING_SORT_MAX_RANGE || range > Math.max(2048, len * 8))
+        return undefined
+
+    const numCol = col as number[] // just a type cast, after we've checked that all entries are integers
+
+    // Counting sort works by building an array of how often each value appears in the source array.
+    // For example, with input `2, 0, 2, 3`, we get: `counts = [1, 0, 2, 1]`.
+    const counts = new Int32Array(range)
+    for (let i = 0; i < len; i++) {
+        counts[numCol[i] - min]++
+    }
+    // Convert counts to exclusive prefix sums (starting write offset for each bucket).
+    // For the above counts, we'd get: `counts = [0, 1, 1, 3]`.
+    let sum = 0
+    for (let i = 0; i < range; i++) {
+        const c = counts[i]
+        counts[i] = sum
+        sum += c
+    }
+
+    return scatterIndicesByBucket(numCol, min, counts, order, len)
+}
+
+/**
+ * Stable O(N + U log U) dictionary counting sort for low-cardinality string columns
+ * (e.g. entityName, entityCode, continent).
+ * Bails out (returns `undefined`) if a non-string is encountered or unique values exceed len / 2.
+ */
+const tryLowCardinalityStringSort = (
+    col: CoreValueType[],
+    order: Int32Array | null,
+    len: number
+): Int32Array | null | undefined => {
+    const maxUnique = len >>> 1 // len / 2
+
+    // Assigns a consecutive id to the strings appearing in the input array,
+    // and counts how often each one appears and in which rows
+    const strToId = new Map<string, number>()
+    const uniqueStrs: string[] = []
+    const counts: number[] = []
+    const rowGroupIds = new Int32Array(len)
+
+    let prevStr = col[0] as string
+    let prevId = 0
+    strToId.set(prevStr, 0)
+    uniqueStrs.push(prevStr)
+    counts.push(1)
+    rowGroupIds[0] = 0
+
+    for (let i = 1; i < len; i++) {
+        const v = col[i]
+        // Fast path for consecutive identical strings (common when rows are grouped by entity)
+        if (v === prevStr) {
+            rowGroupIds[i] = prevId
+            counts[prevId]++
+            continue
+        }
+        if (typeof v !== "string") return undefined
+        let id = strToId.get(v)
+        if (id === undefined) {
+            id = uniqueStrs.length
+            if (id > maxUnique) return undefined
+            strToId.set(v, id)
+            uniqueStrs.push(v)
+            counts.push(1)
+        } else {
+            counts[id]++
+        }
+        rowGroupIds[i] = id
+        prevStr = v
+        prevId = id
+    }
+
+    const numUnique = uniqueStrs.length
+    if (numUnique <= 1) return order
+
+    // Sort only the distinct strings, then compute each group's starting output offset
+    const uniqueOrder = int32Range(numUnique)
+    uniqueOrder.sort((a, b) => (uniqueStrs[a] < uniqueStrs[b] ? -1 : 1))
+
+    const offsets = new Int32Array(numUnique)
+    let sum = 0
+    for (let i = 0; i < numUnique; i++) {
+        const id = uniqueOrder[i]
+        offsets[id] = sum
+        sum += counts[id]
+    }
+
+    return scatterIndicesByBucket(rowGroupIds, 0, offsets, order, len)
+}
+
+const comparisonSortSingleColumn = (
+    col: CoreValueType[],
+    order: Int32Array | null,
+    len: number
+): Int32Array => {
+    // Reuse `order` in-place when provided (owned by sortColumnStore), otherwise build [0..len-1]
+    // This is what makes our sort stable when it runs on multiple columns
+    const arr = order ?? int32Range(len)
+    return arr.sort((a, b) => {
+        const av = col[a]
+        const bv = col[b]
+        return av < bv ? -1 : av > bv ? 1 : 0
+    })
+}
+
+/**
+ * Stably sorts row indices by a single column.
+ * `order === null` means the identity order `[0, 1, ..., len - 1]`.
+ * Returns `null` only if `order` was `null` and every value in `col` is equal.
+ */
+const stableSortIndicesByColumn = (
+    col: CoreValueType[],
+    order: Int32Array | null,
+    len: number
+): Int32Array | null => {
+    if (len > SMALL_SORT_THRESHOLD) {
+        const first = col[0]
+        if (typeof first === "number") {
+            const res = tryCountingSortInts(col, order, len)
+            if (res !== undefined) return res
+        } else if (typeof first === "string") {
+            const res = tryLowCardinalityStringSort(col, order, len)
+            if (res !== undefined) return res
+        }
+    }
+    return comparisonSortSingleColumn(col, order, len)
+}
+
 export const sortColumnStore = (
     columnStore: CoreColumnStore,
-    slugs: ColumnSlug[]
+    slugs: [ColumnSlug] | [ColumnSlug, ColumnSlug]
 ): CoreColumnStore => {
     const firstCol = Object.values(columnStore)[0]
     if (!firstCol) return {}
     const len = firstCol.length
-    const sortFn = makeSortByFn(columnStore, slugs)
+    if (len <= 1) return columnStore
+
+    // Fail loudly on a misspelled slug rather than silently sorting by fewer columns
+    for (const slug of slugs) {
+        if (!(slug in columnStore))
+            throw new Error(
+                `Can't sort by column "${slug}": not in column store`
+            )
+    }
+    const col1 = columnStore[slugs[0]]
+    const col2 = slugs.length === 2 ? columnStore[slugs[1]] : undefined
 
     // Check if column store is already sorted.
     // If it's not sorted, we will detect that within the first few iterations usually.
-    let isSorted = true
-    for (let i = 0; i < len - 1; i++) {
-        if (sortFn(i, i + 1) > 0) {
-            isSorted = false
-            break
-        }
+    if (isColumnStoreSorted(col1, col2, len)) return columnStore
+
+    // Compute the new row permutation, e.g. [0, 1, 2, ...] -> [2, 0, 1].
+    // For two columns, sort stably by the secondary column first, then the primary column (LSD).
+    let order: Int32Array | null = null
+    if (col2 !== undefined) {
+        order = stableSortIndicesByColumn(col2, null, len)
     }
-    // Column store is already sorted; return existing store unchanged
-    if (isSorted) return columnStore
+    order = stableSortIndicesByColumn(col1, order, len)
+    if (order === null) return columnStore
 
     const newStore: CoreColumnStore = {}
-    // Compute an array of the new sort order, i.e. [0, 1, 2, ...] -> [2, 0, 1]
-    const newOrder = _.range(0, len).sort(sortFn)
-    Object.entries(columnStore).forEach(([slug, colValues]) => {
-        newStore[slug] = applyNewSortOrder(colValues, newOrder)
-    })
+    for (const slug of Object.keys(columnStore)) {
+        newStore[slug] = applyNewSortOrder(columnStore[slug], order)
+    }
 
     return newStore
-}
-
-const makeSortByFn = (
-    columnStore: CoreColumnStore,
-    columnSlugs: ColumnSlug[]
-): ((indexA: number, indexB: number) => 1 | 0 | -1) => {
-    const cols = columnSlugs.map((slug) => columnStore[slug])
-
-    return (indexA: number, indexB: number): 1 | 0 | -1 => {
-        const nodeAFirst = -1
-        const nodeBFirst = 1
-
-        // eslint-disable-next-line @typescript-eslint/prefer-for-of
-        for (let colIndex = 0; colIndex < cols.length; colIndex++) {
-            const col = cols[colIndex]
-            const av = col[indexA]
-            const bv = col[indexB]
-            if (av < bv) return nodeAFirst
-            if (av > bv) return nodeBFirst
-            // todo: handle ErrorValues
-        }
-        return 0
-    }
 }
 
 export const emptyColumnsInFirstRowInDelimited = (str: string): string[] => {

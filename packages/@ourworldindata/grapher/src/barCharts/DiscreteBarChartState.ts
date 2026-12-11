@@ -292,7 +292,7 @@ export class DiscreteBarChartState implements ChartState, ColorScaleManager {
 
     private constructSeries(
         col: CoreColumn,
-        indexes: number[]
+        indexes: ArrayLike<number>
     ): DiscreteBarItem[] {
         const {
             transformedTable,
@@ -307,7 +307,7 @@ export class DiscreteBarChartState implements ChartState, ColorScaleManager {
         const colorValues = colorColumn.valuesIncludingErrorValues
         const isProjectionValues =
             isProjectionColumn?.valuesIncludingErrorValues
-        return indexes.map((index): DiscreteBarItem => {
+        return Array.from(indexes, (index): DiscreteBarItem => {
             const isColumnStrategy =
                 this.seriesStrategy === SeriesStrategy.column
             const seriesName = isColumnStrategy

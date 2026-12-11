@@ -61,18 +61,70 @@ it("can drop random cells", () => {
     ).toBe(3)
 })
 
-it("can group data by entity and time", () => {
-    const table = SynthesizeGDPTable({
-        timeRange: [2000, 2010],
-        entityCount: 5,
+describe("valuesByEntityNameAtOriginalTimes and originalTimesAndValuesByEntityName", () => {
+    it("finds closest values at target times in a single pass and extracts sparkline series", () => {
+        const table = new OwidTable({
+            entityName: ["A", "A", "A", "B", "B"],
+            year: [2010, 2012, 2015, 2010, 2020],
+            val: [10, 12, 15, 100, 200],
+        })
+        const col = table.get("val")
+
+        // tolerance = 0: exact matches only
+        const exact = col.valuesByEntityNameAtOriginalTimes([2010, 2011], 0)
+        expect(exact.get("A")).toEqual([
+            { time: 2010, value: 10 },
+            { time: undefined, value: undefined },
+        ])
+        expect(exact.get("B")).toEqual([
+            { time: 2010, value: 100 },
+            { time: undefined, value: undefined },
+        ])
+
+        // tolerance = 2: tie at 2011 prefers later time 2012; 2018 is outside tolerance for A
+        const withTol = col.valuesByEntityNameAtOriginalTimes(
+            [2011, 2013, 2018],
+            2
+        )
+        expect(withTol.get("A")).toEqual([
+            { time: 2012, value: 12 },
+            { time: 2012, value: 12 },
+            { time: undefined, value: undefined },
+        ])
+        expect(withTol.get("B")).toEqual([
+            { time: 2010, value: 100 },
+            { time: undefined, value: undefined },
+            { time: 2020, value: 200 },
+        ])
+
+        // Entities with no rows inside the target window are omitted
+        const singleOutOfWindow = col.valuesByEntityNameAtOriginalTimes(
+            [2018],
+            2
+        )
+        expect(singleOutOfWindow.get("A")).toBeUndefined()
+        expect(singleOutOfWindow.get("B")).toEqual([{ time: 2020, value: 200 }])
+
+        // ±Infinity target times return earliest and latest original times
+        const unbounded = col.valuesByEntityNameAtOriginalTimes(
+            [-Infinity, Infinity],
+            0
+        )
+        expect(unbounded.get("A")).toEqual([
+            { time: 2010, value: 10 },
+            { time: 2015, value: 15 },
+        ])
+
+        // originalTimesAndValuesByEntityName returns parallel arrays per entity
+        expect(col.originalTimesAndValuesByEntityName.get("A")).toEqual({
+            originalTimes: [2010, 2012, 2015],
+            values: [10, 12, 15],
+        })
+        expect(col.originalTimesAndValuesByEntityName.get("B")).toEqual({
+            originalTimes: [2010, 2020],
+            values: [100, 200],
+        })
     })
-
-    const timeValues = Array.from(
-        table.get("Population").valueByEntityNameAndOriginalTime.values()
-    ).flatMap((value) => Array.from(value.values()))
-
-    expect(timeValues.length).toEqual(50)
-    expect(timeValues.filter((value) => isNaN(value as number))).toEqual([])
 })
 
 describe("timeColumn", () => {
@@ -220,6 +272,43 @@ describe("time filtering", () => {
         expect(table.filterByTimeRange(Infinity, Infinity).numRows).toBe(2)
         expect(table.filterByTimeRange(-Infinity, -Infinity).numRows).toBe(2)
         expect(table.filterByTimeRange(-Infinity, Infinity).numRows).toBe(10)
+    })
+
+    it("ignores missing and unparseable times in timeRange", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "value"],
+            ["usa", "", 1],
+            ["usa", 2001, 2],
+            ["usa", "abc", 3],
+            ["usa", 2003, 4],
+        ])
+        expect(table.timeRange).toEqual([2001, 2003])
+
+        const tableWithoutTimes = new OwidTable([
+            ["entityName", "year", "value"],
+            ["usa", "", 1],
+            ["usa", "abc", 2],
+        ])
+        expect(tableWithoutTimes.timeRange).toBeUndefined()
+        expect(tableWithoutTimes.minTime).toBeUndefined()
+        expect(tableWithoutTimes.maxTime).toBeUndefined()
+    })
+
+    it("preserves row order when filtering by time range", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "value"],
+            ["usa", 2003, 3],
+            ["usa", 2001, 1],
+            ["usa", 2002, 2],
+            ["usa", 2000, 0],
+        ])
+
+        expect(table.filterByTimeRange(2001, 2003).timeColumn.values).toEqual([
+            2003, 2001, 2002,
+        ])
+        expect(
+            table.filterByTimeRange(-Infinity, Infinity).timeColumn.values
+        ).toEqual([2003, 2001, 2002, 2000])
     })
 
     it("can filter by time target", () => {
@@ -878,19 +967,21 @@ describe("toPrettyCsv", () => {
         expect(csv).toContain("COVID Cases")
     })
 
-    it("sorts by entityName by default", () => {
+    it("sorts by entityName and time by default", () => {
         const table = new OwidTable([
             ["entityName", "entityCode", "year", "value"],
             ["Zambia", "ZMB", 2020, 10],
+            ["Algeria", "DZA", 2021, 21],
             ["Algeria", "DZA", 2020, 20],
             ["Brazil", "BRA", 2020, 30],
         ])
 
         const csv = table.toPrettyCsv()
         const lines = csv.split("\n")
-        expect(lines[1]).toContain("Algeria")
-        expect(lines[2]).toContain("Brazil")
-        expect(lines[3]).toContain("Zambia")
+        expect(lines[1]).toContain("Algeria,DZA,2020")
+        expect(lines[2]).toContain("Algeria,DZA,2021")
+        expect(lines[3]).toContain("Brazil,BRA,2020")
+        expect(lines[4]).toContain("Zambia,ZMB,2020")
     })
 
     it("allows custom sort order", () => {
@@ -919,5 +1010,118 @@ describe("toPrettyCsv", () => {
 
         // Empty tables produce minimal output (no headers, no data)
         expect(csv.trim()).toBe("")
+    })
+})
+
+describe("entityNameColorIndex", () => {
+    it("returns an empty map when the entityColor column is missing", () => {
+        const table = new OwidTable(sampleRows)
+        expect(table.entityNameColorIndex.size).toEqual(0)
+    })
+
+    it("maps entity names to colors and skips error values", () => {
+        const table = new OwidTable(
+            [
+                ["year", "entityName", "entityColor"],
+                [2020, "United States", "#ff0000"],
+                [2020, "France", null],
+            ],
+            [
+                { slug: "year", type: ColumnTypeNames.Year },
+                { slug: "entityName", type: ColumnTypeNames.EntityName },
+                { slug: "entityColor", type: ColumnTypeNames.Color },
+            ]
+        )
+        expect(Array.from(table.entityNameColorIndex.entries())).toEqual([
+            ["United States", "#ff0000"],
+        ])
+    })
+})
+
+describe("dropEntitiesThatHaveNoDataInSomeColumn", () => {
+    it("drops entities lacking valid data in any column while keeping entities with values across different rows", () => {
+        const rows = [
+            ["entityName", "year", "x", "y"],
+            // France has x in 2020 and y in 2021 -> kept (all rows preserved)
+            ["France", 2020, 10, null],
+            ["France", 2021, null, 20],
+            // Germany has only x, never y -> dropped
+            ["Germany", 2020, 30, null],
+            ["Germany", 2021, 35, null],
+            // Spain has neither -> dropped
+            ["Spain", 2020, null, null],
+            // USA has both on one row -> kept
+            ["USA", 2020, 40, 50],
+        ]
+        const table = new OwidTable(rows)
+        const result = table.dropEntitiesThatHaveNoDataInSomeColumn(["x", "y"])
+
+        expect(result.availableEntityNames).toEqual(["France", "USA"])
+        expect(result.numRows).toEqual(3)
+        expect(result.tableDescription).toContain("Drop 2 entities")
+        expect(result.tableDescription).toContain(
+            "Dropped entities: Germany, Spain"
+        )
+    })
+
+    it("handles interleaved rows across entities", () => {
+        const rows = [
+            ["entityName", "year", "x", "y"],
+            ["France", 2020, 10, null],
+            ["Germany", 2020, 30, null],
+            ["USA", 2020, null, 50],
+            ["France", 2021, null, 20],
+            ["Germany", 2021, 35, null],
+            ["USA", 2021, 40, null],
+        ]
+        const table = new OwidTable(rows)
+        const result = table.dropEntitiesThatHaveNoDataInSomeColumn(["x", "y"])
+
+        expect(result.availableEntityNames).toEqual(["France", "USA"])
+        expect(result.numRows).toEqual(4)
+    })
+
+    it("is a noop when all entities have data, when columnSlugs is empty, or when columns are missing", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "x", "y"],
+            ["France", 2020, 10, 20],
+            ["USA", 2020, 30, 40],
+        ])
+
+        const allPresent = table.dropEntitiesThatHaveNoDataInSomeColumn([
+            "x",
+            "y",
+        ])
+        expect(allPresent.numRows).toEqual(2)
+        expect(allPresent.columnStore).toBe(table.columnStore)
+
+        const withMissing = table.dropEntitiesThatHaveNoDataInSomeColumn([
+            "x",
+            "nonexistent",
+        ])
+        expect(withMissing.columnStore).toBe(table.columnStore)
+
+        const emptySlugs = table.dropEntitiesThatHaveNoDataInSomeColumn([])
+        expect(emptySlugs.columnStore).toBe(table.columnStore)
+
+        const emptyTable = new OwidTable([["entityName", "year", "x"]])
+        expect(
+            emptyTable.dropEntitiesThatHaveNoDataInSomeColumn(["x"]).numRows
+        ).toEqual(0)
+    })
+
+    it("drops all rows when no entity has data in all columns", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "x", "y"],
+            ["France", 2020, 10, null],
+            ["Germany", 2020, null, 20],
+        ])
+        const result = table.dropEntitiesThatHaveNoDataInSomeColumn(["x", "y"])
+
+        expect(result.numRows).toEqual(0)
+        expect(result.availableEntityNames).toEqual([])
+        expect(result.tableDescription).toContain(
+            "Dropped entities: France, Germany"
+        )
     })
 })

@@ -217,7 +217,7 @@ export class GrapherAnalytics {
 
 function getPathname(url?: string): string | undefined {
     // GA4 trims metadata fields down to 100 characters, so we want to be concise and only send
-    // the pathname, e.g. `/grapher/life-expectancy` or `/explorers/migration`
+    // the pathname, e.g. `/grapher/life-expectancy` or `/explorers/poverty-explorer`
     if (url === undefined) return undefined
 
     try {

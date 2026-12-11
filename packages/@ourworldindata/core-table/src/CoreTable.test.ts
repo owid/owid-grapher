@@ -97,7 +97,11 @@ population,Population in 2020`
             it("runs transforms once", () => {
                 expect(
                     table
-                        .rowFilter((row, index) => !!index, "drop first")
+                        .columnFilter(
+                            "country",
+                            (_, index) => !!index,
+                            "drop first"
+                        )
                         .appendColumns([
                             { slug: "test", values: [1, 1, 1, 1, 1, 1] },
                         ])
@@ -166,6 +170,12 @@ population,Population in 2020`
     it("can drop empty rows", () => {
         const table = new CoreTable(`country,gdp\nusa,123\n,\n`)
         expect(table.dropEmptyRows().numRows).toEqual(1)
+    })
+
+    it("can drop all rows", () => {
+        const table = new CoreTable(sampleRows).dropAllRows()
+        expect(table.numRows).toEqual(0)
+        expect(table.columnSlugs).toEqual(["country", "population"])
     })
 
     it("can create a table from columns", () => {
@@ -410,6 +420,13 @@ describe("adding rows", () => {
     it("can drop rows", () => {
         const table = new CoreTable(sampleRows)
         expect(table.dropRowsAt([0, 1, 3]).numRows).toEqual(1)
+        expect(table.dropRowsAt(Int32Array.of(0, 1, 3)).numRows).toEqual(1)
+    })
+
+    it("ignores out-of-bounds and duplicate indices when dropping rows", () => {
+        const table = new CoreTable(sampleRows)
+        expect(table.dropRowsAt([-1, 1, 1, 99]).numRows).toEqual(3)
+        expect(table.dropRowsAt([-5, 99]).numRows).toEqual(4)
     })
 })
 
@@ -516,17 +533,6 @@ describe("searching", () => {
         ).toEqual(0)
     })
 
-    it("can do grep like searching to find rows", () => {
-        expect(table.grep("Germany").numRows).toEqual(2)
-        expect(table.grep("USA").numRows).toEqual(1)
-        expect(table.grep("USA").numRows).toEqual(1)
-        expect(table.grep("Missing").numRows).toEqual(0)
-        expect(table.grep("200").numRows).toEqual(2)
-        expect(table.grep(/20\d+/).numRows).toEqual(2)
-
-        expect(table.grep(/(1999|2000)/).numRows).toEqual(2)
-    })
-
     it("can get the domain across all columns", () => {
         const table = new CoreTable(
             [
@@ -560,40 +566,6 @@ describe("searching", () => {
 })
 
 describe("filtering", () => {
-    describe("row filter", () => {
-        const rootTable = new CoreTable(sampleRows)
-        const filteredTable = rootTable.rowFilter(
-            (row) => parseInt(row.population) > 40,
-            "Pop filter"
-        )
-        it("can filter", () => {
-            expect(rootTable.get("country").values[3]).toEqual("canada")
-            const parsedValues = filteredTable.get("country").values
-            expect(parsedValues[0]).toEqual("france")
-            expect(parsedValues[1]).toEqual("usa")
-        })
-
-        it("can chain filters", () => {
-            const filteredTwiceTable = filteredTable.rowFilter(
-                (row: any) => (row.country as string).startsWith("u"),
-                "Letter filter"
-            )
-            const parsedValues = filteredTwiceTable.get("country").values
-            expect(parsedValues[0]).toEqual("usa")
-            expect(parsedValues[1]).toEqual(undefined)
-        })
-
-        it("can filter all", () => {
-            const table = new CoreTable([
-                ["country", "pop"],
-                ["usa", 123],
-                ["can", 333],
-            ])
-            const allFiltered = table.rowFilter(() => false, "filter all")
-            expect(allFiltered.get("pop").values).toEqual([])
-        })
-    })
-
     describe("column filter", () => {
         const rootTable = new CoreTable(sampleRows)
         const filteredTable = rootTable.columnFilter(
@@ -653,6 +625,56 @@ describe("filtering", () => {
                 "filter all"
             )
             expect(allFiltered.get("pop").values).toEqual([])
+        })
+    })
+
+    describe("dropping rows with error values", () => {
+        // Each row is valid in neither, only a, only b, or both columns
+        const table = new CoreTable(
+            [
+                ["id", "a", "b"],
+                ["neither", null, null],
+                ["onlyA", 1, null],
+                ["onlyB", null, 2],
+                ["both", 1, 2],
+            ],
+            [
+                { slug: "id", type: ColumnTypeNames.String },
+                { slug: "a", type: ColumnTypeNames.Numeric },
+                { slug: "b", type: ColumnTypeNames.Numeric },
+            ]
+        )
+        const ids = (t: CoreTable): string[] => t.get("id").values as string[]
+
+        it("drops rows with an error value in any of the columns", () => {
+            expect(
+                ids(table.dropRowsWithErrorValuesForAnyColumn(["a", "b"]))
+            ).toEqual(["both"])
+        })
+
+        it("drops rows with error values in all of the columns", () => {
+            expect(
+                ids(table.dropRowsWithErrorValuesForAllColumns(["a", "b"]))
+            ).toEqual(["onlyA", "onlyB", "both"])
+        })
+
+        it("treats a missing column as valid in every row", () => {
+            expect(
+                ids(table.dropRowsWithErrorValuesForAnyColumn(["a", "missing"]))
+            ).toEqual(["onlyA", "both"])
+            expect(
+                table.dropRowsWithErrorValuesForAllColumns(["b", "missing"])
+                    .numRows
+            ).toEqual(4)
+        })
+
+        it("keeps all rows for no slugs when any, drops all when all", () => {
+            expect(
+                table.dropRowsWithErrorValuesForAnyColumn([]).numRows
+            ).toEqual(4)
+            expect(
+                table.dropRowsWithErrorValuesForAllColumns([]).numRows
+            ).toEqual(0)
         })
     })
 })

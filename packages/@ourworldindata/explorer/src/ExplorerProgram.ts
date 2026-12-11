@@ -346,7 +346,7 @@ export class ExplorerProgram extends GridProgram {
             .appendColumns([
                 {
                     slug: ColumnGrammar.notes.keyword,
-                    values: newCols.indices.map(() => `Unreviewed`),
+                    values: Array.from(newCols.indices, () => `Unreviewed`),
                 },
             ])
             .select([
@@ -632,7 +632,7 @@ const parseColumnDefs = (block: string[][]): OwidColumnDef[] => {
      * We want to filter out any rows that contain neither of those, and we also
      * want to rename `variableId` to `owidVariableId`.
      */
-    const columnsTable = new CoreTable(block)
+    const withVariableIds = new CoreTable(block)
         .appendColumnsIfNew([
             { slug: "slug", type: ColumnTypeNames.String, name: "slug" },
             {
@@ -642,11 +642,14 @@ const parseColumnDefs = (block: string[][]): OwidColumnDef[] => {
             },
         ])
         .renameColumn("variableId", "owidVariableId")
-        // Filter out rows that neither have a slug nor an owidVariableId
-        .rowFilter(
-            (row) => !!(row.slug || typeof row.owidVariableId === "number"),
-            "Keep only column defs with a slug or variable id"
-        )
+    const variableIds =
+        withVariableIds.get("owidVariableId").valuesIncludingErrorValues
+    // Filter out rows that neither have a slug nor an owidVariableId
+    const columnsTable = withVariableIds.columnFilter(
+        "slug",
+        (slug, index) => !!(slug || typeof variableIds[index] === "number"),
+        "Keep only column defs with a slug or variable id"
+    )
 
     return columnsTable.rows.map((row) => {
         // Ignore the slug if a variable id is given
