@@ -59,8 +59,6 @@ export interface DatasetPageManifest {
     /** Markdown */
     description: string
     published_at: string
-    /** File name of the README */
-    readme: string
     /** The first owner is the accountable one */
     owners?: DatasetPageManifestOwner[]
     topics: string[]
