@@ -120,7 +120,9 @@ export class OwidTable extends CoreTable<OwidRow, OwidColumnDef> {
         let minTime = Infinity
         let maxTime = -Infinity
         let hasTime = false
-        for (const time of times) {
+        // eslint-disable-next-line @typescript-eslint/prefer-for-of
+        for (let i = 0; i < times.length; i++) {
+            const time = times[i]
             if (!isNotErrorValue(time)) continue
             hasTime = true
             if ((time as number) < minTime) minTime = time as number
