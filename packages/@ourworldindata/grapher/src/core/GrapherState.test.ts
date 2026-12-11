@@ -446,6 +446,30 @@ it("correctly identifies inputColumnSlugs", () => {
     ])
 })
 
+it("lists a y column once in inputColumnSlugs when it is also the map dimension", () => {
+    const table = SynthesizeGDPTable({ entityNames: ["A", "B"] })
+    const grapher = new GrapherState({
+        table,
+        hasMapTab: true,
+        dimensions: [
+            { slug: SampleColumnSlugs.GDP, property: DimensionProperty.y },
+            {
+                slug: SampleColumnSlugs.Population,
+                property: DimensionProperty.y,
+            },
+            {
+                slug: SampleColumnSlugs.Population,
+                property: DimensionProperty.map,
+            },
+        ] as OwidChartDimensionInterface[],
+    })
+
+    expect(grapher.inputColumnSlugs).toEqual([
+        SampleColumnSlugs.GDP,
+        SampleColumnSlugs.Population,
+    ])
+})
+
 describe("projectionColumnInfoBySlug", () => {
     const createYDimensionsForSlugs = (
         slugs: string[]

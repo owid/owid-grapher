@@ -2964,18 +2964,20 @@ export class GrapherState
 
     /** All column slugs configured by the author (y, x, size, color, map) */
     @computed get inputColumnSlugs(): ColumnSlug[] {
-        return excludeUndefined([
-            ...this.inputYColumnSlugs,
-            this.inputXColumnSlug,
-            this.inputSizeColumnSlug,
-            this.inputColorColumnSlug,
-            this.inputMapColumnSlug,
-        ])
+        return _.uniq(
+            excludeUndefined([
+                ...this.inputYColumnSlugs,
+                this.inputXColumnSlug,
+                this.inputSizeColumnSlug,
+                this.inputColorColumnSlug,
+                this.inputMapColumnSlug,
+            ])
+        )
     }
 
     @computed get inputColumnsWithSources(): CoreColumn[] {
         return this.inputTable
-            .getColumns(_.uniq(this.inputColumnSlugs))
+            .getColumns(this.inputColumnSlugs)
             .filter(
                 (column) =>
                     !!column.source.name || !_.isEmpty(column.def.origins)
