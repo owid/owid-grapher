@@ -146,6 +146,12 @@
         border-top-right-radius: 11px;
         border-bottom-right-radius: 11px;
     }
+
+    // An area or orphan tag's colour is enough to tell it apart, and hovering
+    // it says what the colour means
+    .TagBadge__graph-icon {
+        display: none;
+    }
 }
 
 .chart-list__title {

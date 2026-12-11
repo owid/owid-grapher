@@ -2,6 +2,12 @@ import { MinimalTagWithMetadata, TagGraphRole } from "@ourworldindata/types"
 
 export type { MinimalTagWithMetadata } from "@ourworldindata/types"
 
+/** What an area or orphan tag's colour and icon mean, for their hover text */
+export const TAG_GRAPH_ROLE_DESCRIPTIONS = {
+    area: "Top-level area used in site navigation",
+    orphan: "Orphan tag that is not part of the tag graph",
+} as const
+
 export function getTagGraphRolesById(
     tags: readonly MinimalTagWithMetadata[]
 ): ReadonlyMap<number, TagGraphRole> {
