@@ -120,7 +120,6 @@ const manifestWithoutNewFields: DatasetPageManifest = {
     description: "Our complete energy data in one table.",
     published_at: "2026-11-10T12:10:28Z",
     readme: "readme.md",
-    jsonld: "dataset.jsonld",
     owners: [
         {
             name: "First Owner",
@@ -384,8 +383,6 @@ describe("makeDatasetPageData, for a manifest without the new fields", () => {
             sourceCodeUrl:
                 "https://github.com/owid/etl/tree/master/etl/steps/data/garden/energy/2026-09-10/",
             readmeUrl: `${FOLDER_URL}/readme.md`,
-            // Not in the files list, so it's in the folder the files were read from
-            jsonLdUrl: `${FOLDER_URL}/dataset.jsonld`,
         })
     })
 

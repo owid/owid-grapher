@@ -132,5 +132,4 @@ export interface DatasetPageData {
     changelog: DatasetChangelogEntry[]
     sourceCodeUrl: string
     readmeUrl?: string
-    jsonLdUrl?: string
 }

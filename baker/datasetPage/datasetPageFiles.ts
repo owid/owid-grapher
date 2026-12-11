@@ -61,8 +61,6 @@ export interface DatasetPageManifest {
     published_at: string
     /** File name of the README */
     readme: string
-    /** File name of the JSON-LD metadata */
-    jsonld?: string
     /** The first owner is the accountable one */
     owners?: DatasetPageManifestOwner[]
     topics: string[]
@@ -118,8 +116,6 @@ export interface DatasetPageFiles {
     manifest: DatasetPageManifest
     /** In the order of the manifest's tables */
     tables: DatasetPageFilesTable[]
-    /** The dataset's Schema.org JSON-LD, which the ETL leaves out when the metadata isn't complete enough for it */
-    jsonLd?: Record<string, unknown>
 }
 
 // A staging server only has the pages of the datasets its branch changed, so
@@ -171,10 +167,7 @@ export async function fetchDatasetPageFiles(
                 ),
             }))
         )
-        const jsonLd = manifest.jsonld
-            ? JSON.parse(await fetchText(`${folderUrl}/${manifest.jsonld}`))
-            : undefined
-        return { folderUrl, manifest, tables, jsonLd }
+        return { folderUrl, manifest, tables }
     }
     return undefined
 }

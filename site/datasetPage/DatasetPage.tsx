@@ -10,19 +10,13 @@ import {
     DatasetPageContent,
     DatasetPageProps,
 } from "./DatasetPageContent.js"
-import { makeDatasetPageJsonLd } from "./datasetPageJsonLd.js"
 
 export function DatasetPage({
     dataset,
     linkedAuthors,
     imageMetadata,
     baseUrl,
-    jsonLd,
-}: DatasetPageProps & {
-    baseUrl: string
-    /** The dataset's Schema.org JSON-LD, so that search engines can list it */
-    jsonLd?: Record<string, unknown>
-}) {
+}: DatasetPageProps & { baseUrl: string }) {
     const props: DatasetPageProps = { dataset, linkedAuthors, imageMetadata }
     const canonicalUrl = `${baseUrl}/datasets/${dataset.slug}`
     return (
@@ -32,22 +26,7 @@ export function DatasetPage({
                 pageTitle={dataset.title}
                 pageDesc={dataset.description}
                 baseUrl={baseUrl}
-            >
-                {jsonLd && (
-                    <script
-                        type="application/ld+json"
-                        dangerouslySetInnerHTML={{
-                            __html: serializeJSONForInlineScript(
-                                makeDatasetPageJsonLd(
-                                    jsonLd,
-                                    canonicalUrl,
-                                    baseUrl
-                                )
-                            ),
-                        }}
-                    />
-                )}
-            </Head>
+            />
             <body>
                 <SiteHeader />
                 <main>

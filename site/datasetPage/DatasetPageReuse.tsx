@@ -175,17 +175,6 @@ function DownloadSection({
                             />
                         </div>
                     )}
-                    {dataset.jsonLdUrl && (
-                        <div>
-                            <p className="dataset-page-reuse__code-label">
-                                Machine-readable metadata (JSON-LD)
-                            </p>
-                            <CodeSnippet
-                                code={dataset.jsonLdUrl}
-                                theme="light"
-                            />
-                        </div>
-                    )}
                 </div>
             </div>
         </>
