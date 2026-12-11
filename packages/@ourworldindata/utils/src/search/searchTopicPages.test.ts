@@ -1,10 +1,10 @@
 import { expect, it, describe, vi } from "vitest"
 import { FilterType, PublicTagGraphArea } from "@ourworldindata/types"
 import {
-    rankTopicsOfChartHits,
     recommendTopicPages,
     searchTopicPagesOfMatchingCharts,
 } from "./searchTopicPages.js"
+import { rankTopicsOfChartHits } from "./topicRecommendations.js"
 
 const tagGraph: PublicTagGraphArea[] = [
     {

@@ -80,3 +80,38 @@ The charts index ranks by two signals besides the text: how many people view a c
 - **`boostInSearch`** (the admin's "boost in search" button) is kept as a hack: a boosted chart gets popularity 1, the most viewed chart's, whatever its own views, so "gdp" suggests the GDP chart first (#6493).
 
 Algolia's `score` also had a related-articles term (`+500 × related articles`), a linear scaling to 1,000–10,000 and a +500 bonus on every FM's original chart, all set by hand. turbopuffer starts from views alone, so any of them added back has to show its effect in a comparison.
+
+## Query shapes
+
+The query shapes live in `packages/@ourworldindata/utils/src/search/turbopuffer.ts` (`queryTurbopuffer`, `countTurbopuffer`). Every search is one call to turbopuffer. With a query it's one of two shapes:
+
+- **Text match**: the sum of BM25 over the index's text fields (charts: title ×3, subtitle, tags, variantName, containerTitle) with the last word as a prefix, plus a weighted `popularity`, over rows that contain a query word. The query's synonyms from `synonyms.ts` (the list Algolia's index also gets) are scored like its own words, without the prefix match, and each matches only as a whole phrase, as in Algolia ("one year old", an "infant" synonym, doesn't match every row with "year"). Charts add a whole-query `Fuzzy` match on `search_text` (one edit from 6 characters) for typos. Pages run without it: against 1,000-character chunks it costs 150–350 ms of server time, and the vector half finds typo queries anyway.
+- **Reranked**: the text match and a vector (ANN) query on `search_text` each give a pool of candidates, and the rerank model (zerank-2) scores them all on `search_text`. The model reads the query with its abbreviations spelled out (`tfr (total fertility rate)`), since on its own it takes "tfr" for total factor productivity and "cbr" for black carbon; spelling out every synonym instead made broad queries worse ("income" ranked employment charts first). A small weight of `popularity` can then be added to the model's score, which breaks the near-ties the model leaves on broad queries ("co2 emissions": 72 of 72 candidates within 0.00001 of 1). The pool must be deeper than a page.
+
+Without a query, rows come in the index's browse order. Every shape returns one row per `chart_key` (`limit.per`), which an FM copy shares with its chart; the reranked shape fetches every candidate and keeps each result's first row after the rerank, since the two halves can return different chunks of one page.
+
+```bash
+yarn queryTurbopuffer --index pages --check   # post-load checks
+yarn queryTurbopuffer --index charts --region aws-us-east-1 "co2" "poulation"
+```
+
+### Algolia settings not ported
+
+None of the charts index's settings in `configureAlgolia.ts` were measured, so turbopuffer starts without them, and one comes back only when a query shows it's needed.
+
+| Algolia setting                                                                                                            | Why it exists                                                                    | In turbopuffer                                                         |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `ranking` order (typo, words, exact, attribute, custom, proximity)                                                         | Text match decides; popularity only breaks ties                                  | BM25 sum plus a weighted popularity term                               |
+| `customRanking: desc(score)`                                                                                               | Popular charts first among equal text matches                                    | `popularity`                                                           |
+| `customRanking: asc(viewTitleIndexWithinExplorer)`                                                                         | Avoid several explorer views with the same title                                 | Not ported                                                             |
+| `customRanking: asc(titleLength)`                                                                                          | Prefer shorter, more general titles                                              | Not ported (BM25 length normalisation does part of it)                 |
+| `searchableAttributes` order                                                                                               | Title matches over subtitle and tag matches                                      | Title weight 3                                                         |
+| `slug`, `availableEntities`, `datasetProducers` searchable                                                                 | Match slugs, country names and producers in the query                            | Not searched; countries come in as a filter                            |
+| `disableExactOnAttributes`, `disableTypoToleranceOnAttributes`, `disablePrefixOnAttributes` on subtitle, tags and entities | Demote matches only in long or secondary fields; "corn" shouldn't match "corner" | Not ported                                                             |
+| `optionalWords: ["vs"]`                                                                                                    | "x vs y" finds charts without "vs"                                               | Not needed (BM25 doesn't require every word)                           |
+| `removeStopWords`, `ignorePlurals`, `alternativesAsExact`                                                                  | Stop words don't block matches; plurals count as exact                           | Stemming on every full-text field; stop words are removed by default   |
+| Typo tolerance (Algolia default)                                                                                           | Misspelled queries                                                               | The `Fuzzy` match on charts (whole query, 6+ characters)               |
+| Synonyms (`synonyms.ts` and country variant names)                                                                         | "USA", "gnp" and similar                                                         | Query expansion                                                        |
+| `distinct` on `id`                                                                                                         | One hit per chart                                                                | `limit.per` on `chart_key`                                             |
+| `unretrievableAttributes: score, views_7d`                                                                                 | Popularity isn't public                                                          | turbopuffer is server-side only; a reader must not return `popularity` |
+| Record shrinking to 20 KB, `processAvailableEntities` ordering                                                             | Algolia's record size limit and synonym quirk                                    | Not needed: turbopuffer limits each array element, not the array       |

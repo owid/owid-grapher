@@ -25,8 +25,7 @@ import {
     createFilter,
     SEARCH_BASE_PATH,
 } from "./searchUtils.js"
-import { listedRegionsNames } from "@ourworldindata/utils"
-import { getSynonymMap } from "./synonymUtils.js"
+import { getSynonymMap, listedRegionsNames } from "@ourworldindata/utils"
 import { useMemo, useEffect, useCallback } from "react"
 import { useSearchParams } from "../useSearchParams.js"
 

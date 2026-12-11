@@ -456,17 +456,30 @@ export {
 } from "./search/searchTopicPages.js"
 
 export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
+export { synonyms, buildSynonymMap, getSynonymMap } from "./search/synonyms.js"
+export {
+    TOPIC_PAGE_TYPES,
+    TOPIC_VOTING_CHART_HITS,
+    rankTopicsOfChartHits,
+} from "./search/topicRecommendations.js"
 export {
     TURBOPUFFER_REGIONS,
     type TurbopufferRegion,
     DEFAULT_TURBOPUFFER_REGION,
     isTurbopufferRegion,
+    turbopufferRegionForContinent,
     type TurbopufferIndex,
     TURBOPUFFER_CHARTS_INDEX,
     TURBOPUFFER_PAGES_INDEX,
     TURBOPUFFER_INDEXES,
     type TurbopufferIndexName,
     prefixedIndex,
+    type TurbopufferQuery,
+    type TurbopufferResult,
+    chartFilters,
+    pageFilters,
+    queryTurbopuffer,
+    countTurbopuffer,
 } from "./search/turbopuffer.js"
 export {
     type AlgoliaHostOption,
