@@ -217,6 +217,23 @@ describe("GrapherLoader chartPageUrl", () => {
         grapherState.updateFromObject({ ...config, title: "Vacancies" })
         expect(grapherState.canonicalUrl).toBe("https://example.org/vacancies")
     })
+
+    it("applies a chartPageUrl passed to a config update", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config,
+            csv,
+            columnDefs,
+        })
+
+        grapherState.updateFromObject({
+            ...config,
+            chartPageUrl: "https://example.org/vacancies",
+        })
+        expect(grapherState.canonicalUrl).toBe("https://example.org/vacancies")
+
+        grapherState.updateFromObject({ ...config, chartPageUrl: undefined })
+        expect(grapherState.canonicalUrl).toBeUndefined()
+    })
 })
 
 describe("GrapherLoader with selectedEntityColors", () => {

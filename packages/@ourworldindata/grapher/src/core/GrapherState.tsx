@@ -803,7 +803,6 @@ export class GrapherState
         this.updateFromObject(options)
 
         this.additionalDataLoaderFn = options.additionalDataLoaderFn
-        this.chartPageUrl = options.chartPageUrl
         this.isEmbeddedInAnOwidPage = options.isEmbeddedInAnOwidPage ?? false
         this.isEmbeddedInADataPage = options.isEmbeddedInADataPage ?? false
 
@@ -837,6 +836,9 @@ export class GrapherState
         if (!obj) return
 
         updatePersistables(this, obj)
+
+        // updatePersistables skips accessors, and chartPageUrl is one
+        if ("chartPageUrl" in obj) this.chartPageUrl = obj.chartPageUrl
 
         // Update selection
         if (obj.selectedEntityNames)
