@@ -14,6 +14,7 @@ import * as R from "remeda"
 import {
     MEMBERSHIP_REGION_SET_PUBLISHERS,
     parseRegionNameSuffix,
+    type RegionSet,
 } from "@ourworldindata/utils"
 
 // This is the number of decimal places to round lat/long coordinates to when generating the MapTopology.ts file.
@@ -303,8 +304,9 @@ async function main() {
         // suffix. Emit that suffix as its own key
         if (entity.defined_by) {
             entity.publisher =
-                MEMBERSHIP_REGION_SET_PUBLISHERS[entity.defined_by] ??
-                parseRegionNameSuffix(entity.name)?.publisherKey
+                MEMBERSHIP_REGION_SET_PUBLISHERS[
+                    entity.defined_by as RegionSet
+                ] ?? parseRegionNameSuffix(entity.name)?.publisherKey
             if (!entity.publisher)
                 console.log(
                     `⚠️  ${entity.name} (${entity.code}) is published by ${entity.defined_by} but its name has no "(Publisher)" suffix, so it will be left out of its region set`

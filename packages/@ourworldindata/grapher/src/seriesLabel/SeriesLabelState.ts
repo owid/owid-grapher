@@ -12,6 +12,7 @@ import {
     checkIsOwidContinent,
     checkIsMembershipRegionSet,
     Point,
+    type RegionSet,
 } from "@ourworldindata/utils"
 import { canAppendTextToLastLine, TextWrap } from "@ourworldindata/components"
 import { ParsedLabel, parseLabel } from "../core/RegionGroups.js"
@@ -53,11 +54,9 @@ export interface TextSpan {
 
 export type SpanLine = TextSpan[]
 
-export interface RegionTooltipTarget {
-    tooltipKey: TooltipKey
-    // The region to highlight; none for entities that stand for a whole set
-    regionName?: EntityName
-}
+export type RegionTooltipTarget =
+    | { tooltipKey: TooltipKey; regionName: EntityName }
+    | { tooltipKey: RegionSet; regionName?: undefined }
 
 interface TextFragment extends TextSpan {
     type: "text"

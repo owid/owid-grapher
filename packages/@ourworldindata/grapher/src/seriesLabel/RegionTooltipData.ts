@@ -348,13 +348,13 @@ export function getTooltipRegionAlias(
 }
 
 // Entities that stand for a whole region set, so their hover highlights no region
-const tooltipSetAliases: Record<EntityName, TooltipKey> = {
+const tooltipSetAliases: Record<EntityName, RegionSet> = {
     "Official donors": "oecd_dac",
 }
 
 export function getTooltipSetAlias(
     entityName: EntityName
-): TooltipKey | undefined {
+): RegionSet | undefined {
     return tooltipSetAliases[entityName]
 }
 
