@@ -21,6 +21,8 @@ import {
     ColorScaleConfigInterface,
     ScaleType,
     Color,
+    ColumnToleranceConfig,
+    ToleranceRowMode,
 } from "@ourworldindata/types"
 import { OWID_NO_DATA_GRAY } from "../color/ColorConstants"
 import { ColorScheme } from "../color/ColorScheme"
@@ -74,10 +76,17 @@ export class MarimekkoChartState implements ChartState, ColorScaleManager {
             timeDomainEnd ?? Infinity
         )
 
-        table = table.interpolateColumnWithTolerance(yColumnSlug)
-
-        if (xColumnSlug)
-            table = table.interpolateColumnWithTolerance(xColumnSlug)
+        const toleranceConfigs: ColumnToleranceConfig[] = [
+            { columnSlug: yColumnSlug },
+        ]
+        if (xColumnSlug) toleranceConfigs.push({ columnSlug: xColumnSlug })
+        if (colorColumnSlug) {
+            toleranceConfigs.push({
+                columnSlug: colorColumnSlug,
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            })
+        }
+        table = table.interpolateColumnsWithTolerance(toleranceConfigs)
 
         if (!manager.showNoDataArea)
             table = table.dropRowsWithErrorValuesForAllColumns([yColumnSlug])

@@ -71,9 +71,9 @@ export class StackedDiscreteBarChartState implements ChartState {
 
         table = table.dropRowsWithErrorValuesForAllColumns(this.yColumnSlugs)
 
-        this.yColumnSlugs.forEach((slug) => {
-            table = table.interpolateColumnWithTolerance(slug)
-        })
+        table = table.interpolateColumnsWithTolerance(
+            this.yColumnSlugs.map((columnSlug) => ({ columnSlug }))
+        )
 
         table = this.applyMissingDataStrategy(table)
 
