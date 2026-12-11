@@ -354,10 +354,6 @@ export const PAGES_CHRONOLOGICAL_INDEX = getIndexName(
     SearchIndexName.PagesChronological
 )
 
-/** Keeps profiles and featured-viz pages out of the autocomplete's
- *  text-matched pages. Each has its own autocomplete source. */
-export const AUTOCOMPLETE_PAGES_FILTER = `NOT type:${OwidGdocType.Profile} AND NOT type:${OwidGdocType.FeaturedViz}`
-
 const FEATURED_VIZ_TYPE_FILTER = `type:${OwidGdocType.FeaturedViz}`
 
 /**

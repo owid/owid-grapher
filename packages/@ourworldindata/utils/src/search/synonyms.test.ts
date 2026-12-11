@@ -1,5 +1,9 @@
 import { expect, it, describe, beforeEach } from "vitest"
-import { buildSynonymMap, findQuerySynonyms } from "./synonyms.js"
+import {
+    buildSynonymMap,
+    findQuerySynonyms,
+    findWordSynonyms,
+} from "./synonyms.js"
 import { SynonymMap } from "@ourworldindata/types"
 
 describe(buildSynonymMap, () => {
@@ -76,5 +80,21 @@ describe(findQuerySynonyms, () => {
 
     it("returns nothing for a query without synonyms", () => {
         expect(findQuerySynonyms("tangerines", synonymMap)).toEqual([])
+    })
+})
+
+describe(findWordSynonyms, () => {
+    const synonymMap = buildSynonymMap()
+
+    it("gives each word the synonyms of the phrases it's part of", () => {
+        const [energy, uk] = findWordSynonyms("Energy UK", synonymMap)
+        expect(energy).toEqual({ word: "energy", synonyms: [] })
+        expect(uk.word).toBe("uk")
+        expect(uk.synonyms).toContain("united kingdom")
+        const [natural] = findWordSynonyms(
+            "rate of natural increase",
+            synonymMap
+        ).slice(2)
+        expect(natural.synonyms).toContain("rni")
     })
 })

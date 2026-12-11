@@ -17,6 +17,7 @@ import {
     Filter,
     SearchUrlParam,
     ALL_GDOC_TYPES,
+    SearchAutocompleteResponse,
     PublicTagGraphArea,
 } from "@ourworldindata/types"
 import {
@@ -26,12 +27,19 @@ import {
     turbopufferRegionsForReader,
 } from "@ourworldindata/utils"
 import {
+    autocompleteTurbopuffer,
     recommendTopicPagesTurbopuffer,
     searchChartsTurbopuffer,
     searchPagesTurbopuffer,
     TurbopufferRequest,
 } from "./turbopufferSearch.js"
 import { cachedJson, RESPONSE_CACHE_SECONDS } from "./searchCache.js"
+
+// What a search answers, whichever its type
+type SearchResponse =
+    | SearchApiResponse
+    | SearchPagesApiResponse
+    | SearchAutocompleteResponse
 
 const DEFAULT_HITS_PER_PAGE = 20
 const MAX_HITS_PER_PAGE = 100
@@ -43,8 +51,10 @@ const MAX_QUERY_LENGTH = 512
 const MAX_FILTERS = 50
 const MAX_FILTER_NAME_LENGTH = 200
 
-// topics recommends topic pages for a query, like the site's topic cards
-const SEARCH_TYPES = ["charts", "pages", "topics"] as const
+// topics recommends topic pages for a query, like the site's topic cards;
+// autocomplete suggests a few results of each kind for a query typed so far,
+// for the site's search bar (turbopuffer only)
+const SEARCH_TYPES = ["charts", "pages", "topics", "autocomplete"] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
 
 // The engine that answers. turbopuffer serves the site's search; Algolia, the
@@ -72,6 +82,8 @@ const KNOWN_PARAMS = new Set<string>([
     "page",
     "hitsPerPage",
     "engine",
+    // The reader's country, whose profile autocomplete suggests first
+    "userCountry",
 ])
 
 // The parameters only some search types read. A request that sends one to a
@@ -83,6 +95,10 @@ const PARAMS_BY_TYPE = new Map<string, readonly SearchType[]>([
     [SearchUrlParam.TOPIC, ["charts", "topics"]],
     [SearchUrlParam.REQUIRE_ALL_COUNTRIES, ["charts", "topics"]],
     ["pageTypes", ["pages"]],
+    // Autocomplete answers a fixed few suggestions of each kind
+    ["page", ["charts", "pages", "topics"]],
+    ["hitsPerPage", ["charts", "pages", "topics"]],
+    ["userCountry", ["autocomplete"]],
 ])
 
 // type=topics filters by country only when charts match a query, so never
@@ -153,6 +169,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         if (!isSearchEngine(engine))
             throw new SearchValidationError(
                 `Invalid engine parameter: "${engine}". Engine must be one of: ${SEARCH_ENGINES.join(", ")}`
+            )
+        if (searchType === "autocomplete" && engine !== "turbopuffer")
+            throw new SearchValidationError(
+                "type=autocomplete is answered by turbopuffer only."
             )
 
         // utm_* tags are expected noise, not mistakes worth a warning
@@ -343,9 +363,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             context.waitUntil(promise)
         const loadTagGraph = lazy(() => fetchTagGraph(env, baseUrl))
 
-        const searchTurbopuffer = async (): Promise<
-            SearchApiResponse | SearchPagesApiResponse
-        > => {
+        // The country whose profile autocomplete suggests first
+        const userCountry =
+            searchType === "autocomplete"
+                ? url.searchParams.get("userCountry")?.trim() || undefined
+                : undefined
+
+        const searchTurbopuffer = async (): Promise<SearchResponse> => {
             if (!env.TURBOPUFFER_API_KEY)
                 throw new Error("TURBOPUFFER_API_KEY is not set")
             const tpuf: TurbopufferRequest = {
@@ -383,6 +407,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                         hitsPerPage,
                         baseUrl
                     )
+                case "autocomplete":
+                    return autocompleteTurbopuffer(
+                        tpuf,
+                        query,
+                        userCountry,
+                        baseUrl
+                    )
             }
         }
 
@@ -392,6 +423,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         > => {
             const algoliaConfig = getAlgoliaConfig(env)
             switch (searchType) {
+                case "autocomplete":
+                    throw new Error(
+                        "Unreachable: autocomplete is turbopuffer only"
+                    )
                 case "charts":
                     return searchCharts(
                         algoliaConfig,
@@ -432,8 +467,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             pageTypes,
             page,
             hitsPerPage,
+            userCountry,
         })
-        const results = await cachedJson(
+        const results = await cachedJson<SearchResponse>(
             url.origin,
             cacheKey,
             RESPONSE_CACHE_SECONDS,
@@ -445,6 +481,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         // empty page. Only worth checking then, since it loads the tag graph.
         if (
             engine === "turbopuffer" &&
+            "nbHits" in results &&
             results.nbHits === 0 &&
             searchType !== "pages"
         )

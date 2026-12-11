@@ -156,11 +156,13 @@ GET /api/detect-country
 
 This route provides a search API for charts, pages (articles, about pages) and topics. `type=topics` returns topic recommendations derived from the best-ranked matching charts, the same way the site's search page does (see "Topic page recommendations" in `site/search/README.md`); it reads the baked `/topicTagGraph.json` to map chart tags to topic pages. Every type answers from the turbopuffer indexes described in `baker/turbopuffer/readme.md` and needs `TURBOPUFFER_API_KEY`; `engine=algolia` answers from the Algolia indexes instead (with `ALGOLIA_ID` and `ALGOLIA_SEARCH_KEY`), to compare the two engines on the same request. Answers are cached at the edge for an hour (`searchCache.ts`).
 
+`type=autocomplete` serves the site's search bar rather than API consumers, so the OpenAPI spec leaves it out. It answers a query typed so far with up to three charts (each title once), two pages, the featured viz pinned for the query and one country profile, each with `highlights.title`; `userCountry` (a country name) puts that country's profile first. It's turbopuffer only, and `baker/turbopuffer/readme.md` describes its query.
+
 For detailed API documentation, including all parameters, response schemas, and examples, see [search-api.openapi.yaml](../docs/search-api.openapi.yaml).
 
 ## `/api/search/cached-queries`
 
-A caching proxy for empty-query Algolia searches. The site routes Algolia multi-query requests where every query string is empty — the "browse" requests issued by default states like the search landing page or the empty autocomplete panel — to this endpoint (see `site/search/searchClients.ts`), which forwards them to Algolia and caches the response for a day — except for payloads touching the chronological pages index (which backs /latest and sorts by date), cached for only 15 minutes so newly published articles show up quickly. Requests containing a non-empty query are rejected with a 400 and should go to Algolia directly; the client falls back to a direct Algolia request whenever this endpoint fails or rejects.
+A caching proxy for empty-query Algolia searches. The site routes Algolia multi-query requests where every query string is empty — the "browse" requests issued by default states like the search landing page — to this endpoint (see `site/search/searchClients.ts`), which forwards them to Algolia and caches the response for a day — except for payloads touching the chronological pages index (which backs /latest and sorts by date), cached for only 15 minutes so newly published articles show up quickly. Requests containing a non-empty query are rejected with a 400 and should go to Algolia directly; the client falls back to a direct Algolia request whenever this endpoint fails or rejects.
 
 ## Email notifications
 

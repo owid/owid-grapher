@@ -18,6 +18,8 @@ import {
     DataInsightHit,
     FlatArticleHit,
     FeaturedVizHit,
+    SearchAutocompleteResponse,
+    SearchUrlParam,
 } from "@ourworldindata/types"
 import { type SearchResponse } from "algoliasearch"
 import { type LiteClient } from "algoliasearch/lite"
@@ -45,6 +47,7 @@ import {
 } from "@ourworldindata/utils"
 import { RichDataComponentVariant } from "./SearchChartHitRichDataTypes.js"
 import { type AllChartsBlockQuery } from "./searchState.js"
+import { SEARCH_API_URL } from "../../settings/clientSettings.mjs"
 
 function makeStateForKey(state: SearchState) {
     return R.pick(state, ["query", "filters", "requireAllCountries"])
@@ -424,6 +427,22 @@ export async function queryFeaturedViz(
         searchParams
     )
     return response.hits[0] ?? null
+}
+
+/** The search bar's suggestions from /api/search?type=autocomplete */
+export async function queryAutocomplete(
+    query: string,
+    userCountry: string | undefined
+): Promise<SearchAutocompleteResponse> {
+    const url = new URL(SEARCH_API_URL)
+    url.searchParams.set("type", "autocomplete")
+    // Matching ignores case, so equal queries share a cached URL
+    url.searchParams.set(SearchUrlParam.QUERY, query.trim().toLowerCase())
+    if (userCountry) url.searchParams.set("userCountry", userCountry)
+    const response = await fetch(url)
+    if (!response.ok)
+        throw new Error(`Search failed: ${response.status} ${url.search}`)
+    return response.json()
 }
 
 export interface LatestPagesResult {
