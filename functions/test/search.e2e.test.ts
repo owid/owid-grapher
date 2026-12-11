@@ -3,15 +3,15 @@ import { setUpTestHarness } from "./setUpTestHarness.js"
 
 const server = setUpTestHarness("./functions/test/wrangler.search.e2e.jsonc")
 
-// Runs the real /api/search handler inside an actual Workers (workerd)
-// runtime, unlike searchApi.integration.test.ts which exercises the same
-// code under Node. This is what actually proves the algoliasearch `liteClient`
-// + fetch requester combination — not just the raw REST fetch it replaced —
-// works in the runtime it's deployed to.
+// Runs the real /api/search handler with engine=algolia inside an actual
+// Workers (workerd) runtime, unlike searchApi.integration.test.ts which
+// exercises the same code under Node. This is what actually proves the
+// algoliasearch `liteClient` + fetch requester combination — not just the raw
+// REST fetch it replaced — works in the runtime it's deployed to.
 describe("search endpoint inside a real Workers runtime", () => {
     it("searches charts", async () => {
         const response = await server.fetch(
-            "/api/search?type=charts&q=population&hitsPerPage=3"
+            "/api/search?engine=algolia&type=charts&q=population&hitsPerPage=3"
         )
         expect(response.status).toBe(200)
 
@@ -27,7 +27,7 @@ describe("search endpoint inside a real Workers runtime", () => {
 
     it("searches pages", async () => {
         const response = await server.fetch(
-            "/api/search?type=pages&q=climate%20change&hitsPerPage=3"
+            "/api/search?engine=algolia&type=pages&q=climate%20change&hitsPerPage=3"
         )
         expect(response.status).toBe(200)
 
@@ -45,7 +45,7 @@ describe("search endpoint inside a real Workers runtime", () => {
     // topic pages without a query never needs /topicTagGraph.json.
     it("browses topic pages without a query", async () => {
         const response = await server.fetch(
-            "/api/search?type=topics&hitsPerPage=3"
+            "/api/search?engine=algolia&type=topics&hitsPerPage=3"
         )
         expect(response.status).toBe(200)
 
@@ -60,7 +60,7 @@ describe("search endpoint inside a real Workers runtime", () => {
 
     it("returns a validation error for an unknown topic", async () => {
         const response = await server.fetch(
-            "/api/search?type=charts&topics=NotARealTopic123"
+            "/api/search?engine=algolia&type=charts&topics=NotARealTopic123"
         )
         expect(response.status).toBe(400)
     })
@@ -71,7 +71,7 @@ describe("search endpoint inside a real Workers runtime", () => {
     // fallback should rescue instead of returning nbHits: 0.
     it("rescues a query with no exact match via closest matches", async () => {
         const response = await server.fetch(
-            "/api/search?type=charts&q=malaria%20worldwide"
+            "/api/search?engine=algolia&type=charts&q=malaria%20worldwide"
         )
         expect(response.status).toBe(200)
 
@@ -87,7 +87,7 @@ describe("search endpoint inside a real Workers runtime", () => {
 
     it('stays honestly empty for a non-distinctive query ("world cup")', async () => {
         const response = await server.fetch(
-            "/api/search?type=charts&q=world%20cup"
+            "/api/search?engine=algolia&type=charts&q=world%20cup"
         )
         expect(response.status).toBe(200)
 

@@ -154,7 +154,7 @@ GET /api/detect-country
 
 ## `/api/search`
 
-This route provides a search API for charts, pages (articles, about pages) and topics. `type=topics` returns topic recommendations derived from the best-ranked matching charts, the same way the site's search page does (see "Topic page recommendations" in `site/search/README.md`); it reads the baked `/topicTagGraph.json` to map chart tags to topic pages.
+This route provides a search API for charts, pages (articles, about pages) and topics. `type=topics` returns topic recommendations derived from the best-ranked matching charts, the same way the site's search page does (see "Topic page recommendations" in `site/search/README.md`); it reads the baked `/topicTagGraph.json` to map chart tags to topic pages. Every type answers from the Algolia indexes (with `ALGOLIA_ID` and `ALGOLIA_SEARCH_KEY`); `engine=turbopuffer` answers from the turbopuffer indexes described in `baker/turbopuffer/readme.md` instead (with `TURBOPUFFER_API_KEY`), to compare the two engines on the same request before turbopuffer becomes the default. Answers are cached at the edge for an hour (`searchCache.ts`).
 
 For detailed API documentation, including all parameters, response schemas, and examples, see [search-api.openapi.yaml](../docs/search-api.openapi.yaml).
 

@@ -34,15 +34,14 @@ export class SearchValidationError extends Error {
     }
 }
 
-/**
- * Enriched search result with URL added
- * This is what we return from the API after processing Algolia results
- */
+/** A chart hit as the API returns it, with its URL */
 export type EnrichedSearchChartHit = Omit<
     SearchChartHit,
-    "objectID" | "_highlightResult" | "_snippetResult"
+    "objectID" | "_highlightResult" | "_snippetResult" | "__position"
 > & {
     url: string
+    publishedAt?: string
+    updatedAt?: string
 }
 
 /**
@@ -59,13 +58,16 @@ export interface SearchPageHit {
     objectID: string
 }
 
-/**
- * Enriched page search result with URL added
- */
-export type EnrichedSearchPageHit = Omit<
-    SearchPageHit,
-    "objectID" | "_highlightResult" | "_snippetResult"
-> & {
+/** A page hit as the API returns it, with its URL */
+export interface EnrichedSearchPageHit {
+    title: string
+    slug: string
+    type: string
+    thumbnailUrl?: string
+    date?: string
+    content?: string
+    authors?: string[]
+    modifiedDate?: string
     url: string
 }
 
@@ -82,8 +84,9 @@ export interface SearchApiResponse {
     page: number
     nbPages: number
     hitsPerPage: number
-    // True when the exact query returned nothing and these are relaxed
-    // "closest matches" instead (see searchSingleForHitsWithClosestMatches).
+    // engine=algolia only: true when the exact query returned nothing and
+    // these are relaxed "closest matches" instead (see
+    // searchSingleForHitsWithClosestMatches).
     closestMatches?: boolean
 }
 
@@ -99,13 +102,76 @@ export interface SearchPagesApiResponse {
     nbHits: number
     offset: number
     length: number
-    // True when the exact query returned nothing and these are relaxed
-    // "closest matches" instead (see searchSingleForHitsWithClosestMatches).
+    // engine=algolia only: true when the exact query returned nothing and
+    // these are relaxed "closest matches" instead (see
+    // searchSingleForHitsWithClosestMatches).
     closestMatches?: boolean
 }
 
+/** What type=pages searches without a `pageTypes` param: the site's writing section */
+export const DEFAULT_PAGE_TYPES = ["article", "about-page"]
+
+export function chartHitUrl(
+    hit: { type: string; slug: string; queryParams?: string },
+    baseUrl: string
+): string {
+    const queryParams = hit.queryParams || ""
+    switch (hit.type) {
+        case ChartRecordType.ExplorerView:
+            return `${baseUrl}/explorers/${hit.slug}${queryParams}`
+        case ChartRecordType.MultiDimView:
+            return `${baseUrl}/grapher/${hit.slug}${queryParams}`
+        default:
+            // Regular charts carry no query params
+            return `${baseUrl}/grapher/${hit.slug}`
+    }
+}
+
+/**
+ * A page hit's URL from its slug and type: gdoc types bake to different path
+ * prefixes (data insights to /data-insights/, profiles to /profile/), and
+ * getCanonicalUrl is what the baker itself uses.
+ */
+export function pageHitUrl(
+    hit: { slug: string; type: string },
+    baseUrl: string
+): string {
+    return getCanonicalUrl(baseUrl, {
+        slug: hit.slug,
+        content: { type: hit.type as OwidGdocType },
+    })
+}
+
+/** Every area and topic name in the tag graph */
+const tagNames = (tagGraph: PublicTagGraphArea[]): string[] =>
+    tagGraph.flatMap((area) => [
+        area.name,
+        ...area.topics.map((topic) => topic.name),
+    ])
+
+/**
+ * Throws a SearchValidationError when the filters name a topic that isn't in
+ * the tag graph, listing the topics that are. The turbopuffer engine's check;
+ * the Algolia engine asks its index instead (assertTopicsExist).
+ */
+export async function assertTopicsInTagGraph(
+    filters: Filter[],
+    loadTagGraph: () => Promise<PublicTagGraphArea[]>
+): Promise<void> {
+    const requestedTopics = getFilterNamesOfType(filters, FilterType.TOPIC)
+    if (requestedTopics.size === 0) return
+    const availableTopics = new Set(tagNames(await loadTagGraph()))
+    const invalidTopics = [...requestedTopics].filter(
+        (topic) => !availableTopics.has(topic)
+    )
+    if (invalidTopics.length > 0)
+        throw new SearchValidationError(
+            `No results found. The topic "${invalidTopics.join('", "')}" does not exist. Available topics: ${[...availableTopics].sort().join(", ")}`
+        )
+}
+
 // Minimal set of attributes needed by the MCP server and other API consumers
-const DATA_CATALOG_ATTRIBUTES = [
+export const DATA_CATALOG_ATTRIBUTES = [
     "title",
     "containerTitle",
     "slug",
@@ -222,24 +288,9 @@ export async function searchCharts(
             }
         }
 
-        // Construct URL based on type
-        let url: string
-        if (cleanHit.type === ChartRecordType.ExplorerView) {
-            // Explorer views: /explorers/{slug}{queryParams}
-            const queryParams = cleanHit.queryParams || ""
-            url = `${baseUrl}/explorers/${cleanHit.slug}${queryParams}`
-        } else if (cleanHit.type === ChartRecordType.MultiDimView) {
-            // Multi-dimensional views: /grapher/{slug}{queryParams}
-            const queryParams = cleanHit.queryParams || ""
-            url = `${baseUrl}/grapher/${cleanHit.slug}${queryParams}`
-        } else {
-            // Regular charts: /grapher/{slug}
-            url = `${baseUrl}/grapher/${cleanHit.slug}`
-        }
-
         return {
             ...(cleanHit as SearchChartHit),
-            url,
+            url: chartHitUrl(cleanHit, baseUrl),
         }
     })
 
@@ -255,7 +306,7 @@ export async function searchCharts(
 }
 
 // Minimal set of attributes needed for page search
-const PAGE_ATTRIBUTES = [
+export const PAGE_ATTRIBUTES = [
     "title",
     "thumbnailUrl",
     "date",
@@ -271,7 +322,7 @@ export async function searchPages(
     query: string,
     offset: number = 0,
     length: number = 10,
-    pageTypes: string[] = ["article", "about-page"],
+    pageTypes: string[] = DEFAULT_PAGE_TYPES,
     baseUrl: string = "https://ourworldindata.org"
 ): Promise<SearchPagesApiResponse> {
     const indexName = getIndexName(SearchIndexName.Pages, config.indexPrefix)
@@ -352,20 +403,9 @@ function enrichPageHits(
             ...cleanHit
         } = hit as any
 
-        // Construct URL based on slug + type: different gdoc types bake to
-        // different path prefixes (e.g. data-insights -> /data-insights/,
-        // profiles -> /profile/) — getCanonicalUrl/getPrefixedGdocPath is the
-        // single source of truth the baker itself uses, so newly-exposed
-        // pageTypes (beyond the original article/about-page) resolve to
-        // working links instead of a bare `${baseUrl}/${slug}` guess.
-        const url = getCanonicalUrl(baseUrl, {
-            slug: cleanHit.slug,
-            content: { type: cleanHit.type as OwidGdocType },
-        })
-
         return {
             ...cleanHit,
-            url,
+            url: pageHitUrl(cleanHit, baseUrl),
         }
     })
 }

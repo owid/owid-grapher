@@ -2,14 +2,15 @@ import * as Sentry from "@sentry/cloudflare"
 import { Env } from "../../_common/env.js"
 import { getAlgoliaConfig } from "./algoliaClient.js"
 import {
-    searchCharts,
-    searchPages,
-    searchTopicPages,
+    assertTopicsInTagGraph,
+    DEFAULT_PAGE_TYPES,
     SearchApiResponse,
     SearchPagesApiResponse,
     SearchState,
-    SearchTopicsApiResponse,
     SearchValidationError,
+    searchCharts,
+    searchPages,
+    searchTopicPages,
 } from "./searchApi.js"
 import {
     FilterType,
@@ -18,14 +19,40 @@ import {
     ALL_GDOC_TYPES,
     PublicTagGraphArea,
 } from "@ourworldindata/types"
+import {
+    getRegionByNameOrVariantName,
+    lazy,
+    parseTurbopufferRegions,
+    turbopufferRegionsForReader,
+} from "@ourworldindata/utils"
+import {
+    recommendTopicPagesTurbopuffer,
+    searchChartsTurbopuffer,
+    searchPagesTurbopuffer,
+    TurbopufferRequest,
+} from "./turbopufferSearch.js"
+import { cachedJson, RESPONSE_CACHE_SECONDS } from "./searchCache.js"
 
 const DEFAULT_HITS_PER_PAGE = 20
 const MAX_HITS_PER_PAGE = 100
 const MAX_PAGE = 1000
+// Algolia's limit, which the API has always had
+const MAX_QUERY_LENGTH = 512
+// Every country is a clause of the turbopuffer filter, so an uncapped list
+// would let one URL send an arbitrarily large query
+const MAX_FILTERS = 50
+const MAX_FILTER_NAME_LENGTH = 200
 
 // topics recommends topic pages for a query, like the site's topic cards
 const SEARCH_TYPES = ["charts", "pages", "topics"] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
+
+// The engine that answers. Algolia answers unless `engine=turbopuffer` asks
+// for turbopuffer, so the two can be compared on the same request before
+// turbopuffer becomes the default.
+const SEARCH_ENGINES = ["turbopuffer", "algolia"] as const
+type SearchEngine = (typeof SEARCH_ENGINES)[number]
+const DEFAULT_SEARCH_ENGINE: SearchEngine = "algolia"
 
 // gdoc content types the `pageTypes` param (type=pages only) may request, as
 // a Set for O(1) membership checks.
@@ -45,6 +72,7 @@ const KNOWN_PARAMS = new Set<string>([
     "pageTypes",
     "page",
     "hitsPerPage",
+    "engine",
 ])
 
 // The parameters only some search types read. A request that sends one to a
@@ -68,6 +96,9 @@ const CHART_ONLY_PARAMS = new Set<string>([
 const isSearchType = (value: string): value is SearchType =>
     (SEARCH_TYPES as readonly string[]).includes(value)
 
+const isSearchEngine = (value: string): value is SearchEngine =>
+    (SEARCH_ENGINES as readonly string[]).includes(value)
+
 // Hints for parameters people carry over from the search page's URL.
 const PARAM_HINTS = new Map<string, string>([
     [
@@ -78,24 +109,22 @@ const PARAM_HINTS = new Map<string, string>([
 
 /**
  * The topic tag graph the site bakes to /topicTagGraph.json; it maps tag
- * names to topic page slugs for topic page recommendations.
+ * names to topic page slugs for topic page recommendations, and lists the
+ * topics a search can filter by. A local functions server usually has no bake
+ * to serve it from, so in development production's stands in, as it does for
+ * thumbnails.
  */
 async function fetchTagGraph(
     env: Env,
     baseUrl: string
 ): Promise<PublicTagGraphArea[]> {
-    const response = await env.ASSETS.fetch(
-        new URL("/topicTagGraph.json", baseUrl)
-    )
+    const path = "/topicTagGraph.json"
+    let response = await env.ASSETS.fetch(new URL(path, baseUrl))
+    if (response.status === 404 && env.ENV === "development")
+        response = await fetch(new URL(path, "https://ourworldindata.org"))
     if (!response.ok)
-        throw new Error(
-            `Failed to fetch /topicTagGraph.json: ${response.status}`
-        )
+        throw new Error(`Failed to fetch ${path}: ${response.status}`)
     return response.json()
-}
-
-const hasSearchEnvVars = (env: Env): boolean => {
-    return !!env.ALGOLIA_ID && !!env.ALGOLIA_SEARCH_KEY
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -103,12 +132,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const url = new URL(request.url)
 
     try {
-        if (!hasSearchEnvVars(env)) {
-            throw new Error(
-                "Missing environment variables. Please check that both ALGOLIA_ID and ALGOLIA_SEARCH_KEY are set."
-            )
-        }
-
         const typeParam = url.searchParams.get("type") || "charts"
         if (!isSearchType(typeParam)) {
             return new Response(
@@ -126,6 +149,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             )
         }
         const searchType = typeParam
+
+        const engine = url.searchParams.get("engine") || DEFAULT_SEARCH_ENGINE
+        if (!isSearchEngine(engine))
+            throw new SearchValidationError(
+                `Invalid engine parameter: "${engine}". Engine must be one of: ${SEARCH_ENGINES.join(", ")}`
+            )
 
         // utm_* tags are expected noise, not mistakes worth a warning
         const sentParams = [...new Set(url.searchParams.keys())]
@@ -177,6 +206,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
         // Parse query parameter
         const query = url.searchParams.get(SearchUrlParam.QUERY) || ""
+        if (query.length > MAX_QUERY_LENGTH)
+            throw new SearchValidationError(
+                `The query is too long: at most ${MAX_QUERY_LENGTH} characters.`
+            )
 
         // Parse filter parameters
         const countriesParam = url.searchParams.get(SearchUrlParam.COUNTRY)
@@ -218,7 +251,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
         // Validate pagination parameters
 
-        if (page < 0 || page > MAX_PAGE) {
+        if (!Number.isInteger(page) || page < 0 || page > MAX_PAGE) {
             return new Response(
                 JSON.stringify({
                     error: "Invalid page parameter",
@@ -234,7 +267,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             )
         }
 
-        if (hitsPerPage < 1 || hitsPerPage > MAX_HITS_PER_PAGE) {
+        if (
+            !Number.isInteger(hitsPerPage) ||
+            hitsPerPage < 1 ||
+            hitsPerPage > MAX_HITS_PER_PAGE
+        ) {
             return new Response(
                 JSON.stringify({
                     error: "Invalid hitsPerPage parameter",
@@ -254,11 +291,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const filters: Filter[] = []
 
         if (countriesParam) {
-            // Countries are separated by tilde (~) to match Grapher URL format
+            // Countries are separated by tilde (~) to match Grapher URL format.
+            // turbopuffer matches entity names exactly, while Algolia's facet
+            // filters ignore case, so a region's name in any case (or one of
+            // its variant names) becomes its canonical name; other entity
+            // names pass through as sent.
             const countries = countriesParam
                 .split("~")
                 .map((c) => c.trim())
                 .filter(Boolean)
+                .map((c) => getRegionByNameOrVariantName(c)?.name ?? c)
             countries.forEach((country) => {
                 filters.push({
                     type: FilterType.COUNTRY,
@@ -278,6 +320,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             }
         }
 
+        if (
+            filters.length > MAX_FILTERS ||
+            filters.some(
+                (filter) => filter.name.length > MAX_FILTER_NAME_LENGTH
+            )
+        )
+            throw new SearchValidationError(
+                `Too many or too long filters: at most ${MAX_FILTERS} countries and topics of up to ${MAX_FILTER_NAME_LENGTH} characters each.`
+            )
+
         // Build search state
         const searchState: SearchState = {
             query,
@@ -285,15 +337,61 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             requireAllCountries,
         }
 
-        // Get Algolia config
-        const algoliaConfig = getAlgoliaConfig(env)
-
         // Extract base URL from request (for staging/preview deployments)
         const baseUrl = `${url.protocol}//${url.host}`
 
-        const search = (): Promise<
-            SearchApiResponse | SearchPagesApiResponse | SearchTopicsApiResponse
+        const waitUntil = (promise: Promise<unknown>): void =>
+            context.waitUntil(promise)
+        const loadTagGraph = lazy(() => fetchTagGraph(env, baseUrl))
+
+        const searchTurbopuffer = async (): Promise<
+            SearchApiResponse | SearchPagesApiResponse
         > => {
+            if (!env.TURBOPUFFER_API_KEY)
+                throw new Error("TURBOPUFFER_API_KEY is not set")
+            const tpuf: TurbopufferRequest = {
+                apiKey: env.TURBOPUFFER_API_KEY,
+                namespacePrefix: env.TURBOPUFFER_NAMESPACE_PREFIX ?? "",
+                regions: turbopufferRegionsForReader(
+                    request.cf,
+                    parseTurbopufferRegions(env.TURBOPUFFER_REGIONS)
+                ),
+                cache: { origin: url.origin, waitUntil },
+            }
+            switch (searchType) {
+                case "charts":
+                    return searchChartsTurbopuffer(
+                        tpuf,
+                        searchState,
+                        page,
+                        hitsPerPage,
+                        baseUrl
+                    )
+                case "pages":
+                    return searchPagesTurbopuffer(
+                        tpuf,
+                        { query, pageTypes: pageTypes ?? DEFAULT_PAGE_TYPES },
+                        page * hitsPerPage, // Convert page to offset
+                        hitsPerPage,
+                        baseUrl
+                    )
+                case "topics":
+                    return recommendTopicPagesTurbopuffer(
+                        tpuf,
+                        searchState,
+                        loadTagGraph,
+                        page * hitsPerPage, // Convert page to offset
+                        hitsPerPage,
+                        baseUrl
+                    )
+            }
+        }
+
+        // Algolia validates topics itself, against its index's tags
+        const searchAlgolia = (): Promise<
+            SearchApiResponse | SearchPagesApiResponse
+        > => {
+            const algoliaConfig = getAlgoliaConfig(env)
             switch (searchType) {
                 case "charts":
                     return searchCharts(
@@ -316,14 +414,42 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     return searchTopicPages(
                         algoliaConfig,
                         searchState,
-                        () => fetchTagGraph(env, baseUrl),
+                        loadTagGraph,
                         page * hitsPerPage, // Convert page to offset
                         hitsPerPage,
                         baseUrl
                     )
             }
         }
-        const results = await search()
+
+        // The same few searches come in all day, so each answer is kept at
+        // the edge for a while (see searchCache.ts). The key is the parsed
+        // request, so parameters that can't change the answer (utm_* tags,
+        // cache-busters, a repeated parameter's ignored values) share it.
+        const cacheKey = JSON.stringify({
+            engine,
+            searchType,
+            searchState,
+            pageTypes,
+            page,
+            hitsPerPage,
+        })
+        const results = await cachedJson(
+            url.origin,
+            cacheKey,
+            RESPONSE_CACHE_SECONDS,
+            engine === "algolia" ? searchAlgolia : searchTurbopuffer,
+            waitUntil
+        )
+
+        // A misspelled topic matches nothing; say so instead of returning an
+        // empty page. Only worth checking then, since it loads the tag graph.
+        if (
+            engine === "turbopuffer" &&
+            results.nbHits === 0 &&
+            searchType !== "pages"
+        )
+            await assertTopicsInTagGraph(filters, loadTagGraph)
 
         return new Response(JSON.stringify({ ...results, warnings }, null, 2), {
             status: 200,
