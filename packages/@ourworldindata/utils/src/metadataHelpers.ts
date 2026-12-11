@@ -3,6 +3,7 @@ import {
     OwidVariableWithSource,
     OwidProcessingLevel,
     DisplaySource,
+    SourceWithIndicatorLinks,
     IndicatorTitleWithFragments,
     OwidSource,
     PrimaryTopic,
@@ -186,6 +187,22 @@ export const getProcessingPhraseForAttribution = (
         ? undefined
         : getPhraseForProcessingLevel(owidProcessingLevel)
 
+/**
+ * A key for what identifies an origin as a data source to a reader: two
+ * origins with the same key are the same source. It leaves out what each
+ * indicator may link or cite differently (urlMain, citationFull) and what the
+ * data page doesn't show (license, urlDownload).
+ */
+export const getOriginIdentityKey = (origin: OwidOrigin): string =>
+    JSON.stringify([
+        origin.producer,
+        origin.title,
+        origin.versionProducer,
+        origin.attribution,
+        origin.description,
+        origin.dateAccessed,
+    ])
+
 const prepareOriginForDisplay = (origin: OwidOrigin): DisplaySource => {
     const title = origin.title !== origin.producer ? origin.title : undefined
     const label = excludeUndefined([origin.producer, title]).join(" – ")
@@ -206,7 +223,8 @@ const prepareOriginForDisplay = (origin: OwidOrigin): DisplaySource => {
 }
 
 export const prepareSourcesForDisplay = (
-    variable: Pick<OwidVariableWithSource, "origins" | "source">
+    variable: Pick<OwidVariableWithSource, "origins" | "source">,
+    sourcesWithIndicatorLinks: SourceWithIndicatorLinks[] = []
 ): DisplaySource[] => {
     const { origins, source } = variable
 
@@ -226,7 +244,12 @@ export const prepareSourcesForDisplay = (
 
     if (origins && origins.length > 0) {
         sourcesForDisplay.push(
-            ...origins.map((origin) => prepareOriginForDisplay(origin))
+            ...origins.map((origin, originIndex) => ({
+                ...prepareOriginForDisplay(origin),
+                indicatorLinks: sourcesWithIndicatorLinks.find(
+                    (withLinks) => withLinks.originIndex === originIndex
+                )?.indicatorLinks,
+            }))
         )
     }
 
@@ -270,6 +293,7 @@ const getCitationLong = ({
     owidProcessingLevel,
     citationUrl,
     archivalDate,
+    includeDatasetTitle,
 }: {
     indicatorTitle: IndicatorTitleWithFragments
     origins: OwidOrigin[]
@@ -280,6 +304,7 @@ const getCitationLong = ({
     owidProcessingLevel?: OwidProcessingLevel
     citationUrl?: string
     archivalDate?: string
+    includeDatasetTitle: boolean
 }): string => {
     const citationTitleFragments =
         attributionShort && titleVariant
@@ -309,7 +334,7 @@ const getCitationLong = ({
     const archivalPhrase = getPhraseForArchivalDate(archivalDate)
     return excludeUndefined([
         `${attributionWithProcessing}.`,
-        `“${titleWithFragments}” [dataset].`,
+        includeDatasetTitle ? `“${titleWithFragments}” [dataset].` : undefined,
         originCitations
             ? `${originCitations} [original data].`
             : source?.name
@@ -321,23 +346,37 @@ const getCitationLong = ({
     ]).join(" ")
 }
 
+/**
+ * The producers of the origins, each named once. An origin can name several
+ * at once ("A; B"), which would otherwise repeat the ones another origin
+ * names singly.
+ */
+const getDistinctProducers = (origins: OwidOrigin[]): string[] =>
+    _.uniq(
+        origins.flatMap((origin) =>
+            (origin.producer ?? "")
+                .split(";")
+                .map((producer) => producer.trim())
+                .filter(Boolean)
+        )
+    )
+
 const getCitationDatapage = ({
-    indicatorTitle,
-    origins,
+    title,
+    producers,
     source,
     primaryTopic,
     citationUrl,
     archivalDate,
 }: {
-    indicatorTitle: IndicatorTitleWithFragments
-    origins: OwidOrigin[]
+    title: string
+    producers: string[]
     source?: OwidSource
     primaryTopic?: PrimaryTopic
     citationUrl: string
     archivalDate?: string
 }): string => {
     const currentYear = dayjs().year()
-    const producers = _.uniq(origins.map((origin) => `${origin.producer}`))
     const adaptedFrom =
         producers.length > 0 ? producers.join(", ") : source?.name
 
@@ -349,13 +388,24 @@ const getCitationDatapage = ({
     const archivalPhrase = getPhraseForArchivalDate(archivalDate)
     return excludeUndefined([
         primaryTopic
-            ? `“Data Page: ${indicatorTitle.title}”, part of the following publication: ${primaryTopicCitation}`
-            : `“Data Page: ${indicatorTitle.title}”. Our World in Data (${currentYear}).`,
+            ? `“Data Page: ${title}”, part of the following publication: ${primaryTopicCitation}`
+            : `“Data Page: ${title}”. Our World in Data (${currentYear}).`,
         adaptedFrom ? `Data adapted from ${adaptedFrom}.` : undefined,
         `Retrieved from ${citationUrl} [online resource]${
             archivalPhrase ? ` ${archivalPhrase}` : ""
         }`,
     ]).join(" ")
+}
+
+/**
+ * How a data page with several indicators is cited: by the chart's title, as
+ * no one indicator's title describes the page, and so without the long
+ * citation's line naming a single indicator's dataset.
+ */
+export interface PageCitation {
+    title: string
+    /** The origins of all of the page's indicators */
+    origins: OwidOrigin[]
 }
 
 export const getIndicatorCitations = ({
@@ -369,6 +419,7 @@ export const getIndicatorCitations = ({
     citationUrl,
     archivalDate,
     primaryTopic,
+    pageCitation,
 }: {
     indicatorTitle: IndicatorTitleWithFragments
     origins: OwidOrigin[]
@@ -380,6 +431,7 @@ export const getIndicatorCitations = ({
     citationUrl?: string
     archivalDate?: string
     primaryTopic?: PrimaryTopic
+    pageCitation?: PageCitation
 }): { short: string; long: string; datapage?: string } => ({
     short: getCitationShort({ attributions, owidProcessingLevel }),
     long: getCitationLong({
@@ -392,11 +444,12 @@ export const getIndicatorCitations = ({
         owidProcessingLevel,
         citationUrl,
         archivalDate,
+        includeDatasetTitle: !pageCitation,
     }),
     datapage: citationUrl
         ? getCitationDatapage({
-              indicatorTitle,
-              origins,
+              title: pageCitation?.title ?? indicatorTitle.title,
+              producers: getDistinctProducers(pageCitation?.origins ?? origins),
               source,
               primaryTopic,
               citationUrl,
@@ -447,7 +500,7 @@ export const parseTimespan = (
 }
 
 /** The years of "1990-2020", or of a single year like "2023" */
-const parseYears = (
+export const parseYears = (
     timespan: string
 ): { firstYear: number; lastYear: number } | undefined => {
     const range = parseTimespan(timespan)

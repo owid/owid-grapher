@@ -47,6 +47,8 @@ import {
     DbPlainDataset,
     normalizeDescriptionKey,
     parseVariableDisplayConfig,
+    VariableSliceMetadata,
+    parseVariableDimensions,
 } from "@ourworldindata/types"
 import { knexRaw, knexRawFirst } from "../db.js"
 import {
@@ -1819,4 +1821,41 @@ export async function deleteIndicators(
     }
 
     return { deleted: deletableIndicatorIds, blocked }
+}
+
+/**
+ * How the ETL cut each variable from its table (`variables.dimensions`).
+ * Variables that weren't cut from a table are absent from the map.
+ */
+export async function getVariableSliceMetadata(
+    knex: db.KnexReadonlyTransaction,
+    variableIds: number[]
+): Promise<Map<number, VariableSliceMetadata>> {
+    const sliceMetadata = new Map<number, VariableSliceMetadata>()
+    if (!variableIds.length) return sliceMetadata
+    const rows = await knexRaw<{
+        id: number
+        dimensions: string
+        catalogPath: string
+    }>(
+        knex,
+        `-- sql
+            SELECT id, dimensions, catalogPath
+            FROM variables
+            WHERE id IN (?)
+              AND dimensions IS NOT NULL
+              AND catalogPath IS NOT NULL
+        `,
+        [variableIds]
+    )
+    for (const row of rows) {
+        const dimensions = parseVariableDimensions(row.dimensions)
+        if (!dimensions?.originalShortName) continue
+        sliceMetadata.set(row.id, {
+            originalShortName: dimensions.originalShortName,
+            filters: dimensions.filters ?? [],
+            tablePath: row.catalogPath.split("#")[0],
+        })
+    }
+    return sliceMetadata
 }

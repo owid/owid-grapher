@@ -1,4 +1,5 @@
-import { DataPageDataV2 } from "@ourworldindata/types"
+import * as _ from "lodash-es"
+import { DataPageDataV2, IndicatorPaneData } from "@ourworldindata/types"
 
 interface MarkdownBlock {
     type: "heading" | "listItem" | "paragraph"
@@ -174,4 +175,43 @@ export function getProducerDocsLabel(
     const [shortName] = shortNames
     if (shortNames.size === 1 && shortName) return shortName
     return producer
+}
+
+/** "Title – variant", unless the title already says the variant. */
+export function appendTitleVariant(
+    title: string,
+    titleVariant: string | undefined
+): string {
+    const variant = titleVariant?.trim()
+    return variant && !title.includes(variant) ? `${title} – ${variant}` : title
+}
+
+function getIndicatorLabel(
+    { chartDimensionName, title, titleVariant, auxiliaryRole }: DataPageDataV2,
+    withTitleVariant: boolean
+): string {
+    const name = chartDimensionName ?? title.title
+    const label = withTitleVariant
+        ? appendTitleVariant(name, titleVariant)
+        : name
+    return auxiliaryRole ? `${label} (${auxiliaryRole})` : label
+}
+
+/**
+ * The chart's own name for each indicator where it has one, so that the menu
+ * matches the chart's legend, and what a scatter plot uses it for:
+ * "Population (size)". A title variant is added only to tell apart
+ * indicators that would otherwise share a label, such as estimates next to
+ * projections.
+ */
+export function getIndicatorLabels(panes: IndicatorPaneData[]): string[] {
+    const labels = panes.map(({ datapageData }) =>
+        getIndicatorLabel(datapageData, false)
+    )
+    const labelCounts = _.countBy(labels)
+    return panes.map(({ datapageData }, i) =>
+        labelCounts[labels[i]] > 1
+            ? getIndicatorLabel(datapageData, true)
+            : labels[i]
+    )
 }

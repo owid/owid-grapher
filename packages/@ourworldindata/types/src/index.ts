@@ -347,6 +347,11 @@ export type {
 } from "./gdocTypes/ComponentPreviews.js"
 
 export {
+    type IndicatorPaneData,
+    type StitchedIndicator,
+    type SourceWithIndicatorLinks,
+    type MultiIndicatorMetadata,
+    type AuxiliaryIndicatorRole,
     type Distribution,
     type DataPageV2ContentFields,
     type DataPageDataV2,
@@ -826,6 +831,7 @@ export {
     parseVariableDisplayConfig,
     serializeVariableDisplayConfig,
     parseVariableDimensions,
+    type VariableSliceMetadata,
     serializeVariableDimensions,
     parseVariablesRow,
     serializeVariablesRow,

@@ -176,11 +176,14 @@ export {
     getAttributionWithProcessing,
     getProcessingPhraseForAttribution,
     prepareSourcesForDisplay,
+    getOriginIdentityKey,
     formatSourceDate,
+    parseTimespan,
+    parseYears,
     getDateRange,
     getDateRangeLabel,
-    parseTimespan,
     getIndicatorCitations,
+    type PageCitation,
 } from "./metadataHelpers.js"
 
 export { getAllVariableIds } from "./multiDim.js"

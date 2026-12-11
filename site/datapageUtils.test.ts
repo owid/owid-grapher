@@ -1,7 +1,9 @@
 import { expect, it, describe } from "vitest"
 
+import type { DataPageDataV2, IndicatorPaneData } from "@ourworldindata/types"
 import {
     countDescriptionKeyBullets,
+    getIndicatorLabels,
     getProducerDocsLabel,
     isDescriptionColumnShorter,
     splitDescriptionKey,
@@ -217,6 +219,59 @@ describe(getProducerDocsLabel, () => {
         expect(getProducerDocsLabel({ origins: [] })).toEqual(
             "Principal data source"
         )
+    })
+})
+
+describe(getIndicatorLabels, () => {
+    const pane = (fields: Partial<DataPageDataV2>): IndicatorPaneData => ({
+        datapageData: {
+            title: { title: "Population" },
+            ...fields,
+        } as DataPageDataV2,
+    })
+
+    it("leaves out title variants when the names differ", () => {
+        expect(
+            getIndicatorLabels([
+                pane({
+                    title: { title: "Life expectancy" },
+                    titleVariant: "Long-run data",
+                }),
+                pane({ titleVariant: "Long-run data", auxiliaryRole: "size" }),
+            ])
+        ).toEqual(["Life expectancy", "Population (size)"])
+    })
+
+    it("adds the title variant to names that would otherwise repeat", () => {
+        expect(
+            getIndicatorLabels([
+                pane({}),
+                pane({ titleVariant: "with medium scenario projections" }),
+                pane({ title: { title: "Population peak status" } }),
+            ])
+        ).toEqual([
+            "Population",
+            "Population – with medium scenario projections",
+            "Population peak status",
+        ])
+    })
+
+    it("doesn't count a name as repeated when the roles tell it apart", () => {
+        expect(
+            getIndicatorLabels([
+                pane({ titleVariant: "historical" }),
+                pane({ titleVariant: "projected", auxiliaryRole: "size" }),
+            ])
+        ).toEqual(["Population", "Population (size)"])
+    })
+
+    it("prefers the chart's own name for an indicator", () => {
+        expect(
+            getIndicatorLabels([
+                pane({ chartDimensionName: "Women" }),
+                pane({ chartDimensionName: "Men" }),
+            ])
+        ).toEqual(["Women", "Men"])
     })
 })
 
