@@ -9,12 +9,14 @@ export default function RelatedTopicsList({
     tags?: MinimalTag[]
     className?: string
 }) {
-    if (!tags?.length) return null
+    // A tag without a slug has no topic page to link to.
+    const topicTags = tags?.filter((tag) => tag.slug) ?? []
+    if (!topicTags.length) return null
     return (
         <div className={cx(className, "related-topics")}>
             <p className="body-3-regular">Related topic pages:</p>
             <ul>
-                {tags.map((tag) => (
+                {topicTags.map((tag) => (
                     <li key={tag.name}>
                         <a href={`/${tag.slug}`}>{tag.name}</a>
                     </li>
