@@ -10,13 +10,13 @@ const NO_DATA_COLOR = GRAY_10
 
 export function RegionMap({
     countries,
-    mapRegion = MapRegionName.World,
+    mapRegion,
     highlightedRegion,
     onRegionHover,
     onRegionLeave,
 }: {
     countries: Map<EntityName, { region: EntityName; color: string }>
-    mapRegion?: MapRegionName
+    mapRegion: MapRegionName
     highlightedRegion?: EntityName
     onRegionHover?: (regionName: EntityName) => void
     onRegionLeave?: () => void

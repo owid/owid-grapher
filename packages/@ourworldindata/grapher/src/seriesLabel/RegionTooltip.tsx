@@ -15,7 +15,7 @@ export function RegionTooltip({
 }: {
     description: string
     regions: readonly TooltipRegion[]
-    mapRegion?: MapRegionName
+    mapRegion: MapRegionName
     initiallyHighlightedRegion?: string
 }): React.ReactElement {
     const [activeRegion, setActiveRegion, clearActiveRegion] =
