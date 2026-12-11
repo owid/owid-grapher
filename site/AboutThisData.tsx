@@ -23,18 +23,15 @@ export default function AboutThisData({
     datapageData,
     hasFaq,
     className,
-    id,
     topicArea,
 }: {
     datapageData: DataPageDataV2
     hasFaq: boolean
     className?: string
-    id?: string
     topicArea?: string
 }) {
     const hasDescriptionKey = !!datapageData.descriptionKey
     const attribution = formatAttributions(datapageData.attributions ?? [])
-    const id_ = id ?? DATAPAGE_ABOUT_THIS_DATA_SECTION_ID
     const hasKeyInfo =
         hasDescriptionKey ||
         !!datapageData.descriptionFromProducer ||
@@ -52,7 +49,10 @@ export default function AboutThisData({
         >
             {hasKeyInfo ? (
                 <>
-                    <h2 id={id_} className="key-info__title span-cols-12">
+                    <h2
+                        id={DATAPAGE_ABOUT_THIS_DATA_SECTION_ID}
+                        className="key-info__title span-cols-12"
+                    >
                         What you should know about this indicator
                     </h2>
                     <div className="col-start-1 span-cols-8 span-lg-cols-7 span-sm-cols-12">
@@ -156,7 +156,7 @@ export default function AboutThisData({
                 <>
                     <h2
                         className="about-this-data__title span-cols-3 span-lg-cols-3 col-md-start-2 span-md-cols-10 col-sm-start-1 span-sm-cols-12"
-                        id={id_}
+                        id={DATAPAGE_ABOUT_THIS_DATA_SECTION_ID}
                     >
                         About this data
                     </h2>
