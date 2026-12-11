@@ -4,10 +4,16 @@ import { observable, computed, runInAction, action, makeObservable } from "mobx"
 import * as lodash from "lodash-es"
 import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 
-import { OwidSource, DbChartTagJoin, OwidOrigin } from "@ourworldindata/utils"
+import {
+    OwidSource,
+    DbChartTagJoin,
+    OwidOrigin,
+    dayjs,
+    getOriginAttributions,
+} from "@ourworldindata/utils"
 
 import { AdminLayout } from "./AdminLayout.js"
-import { BindString, Toggle, FieldsRow, Timeago } from "./Forms.js"
+import { BindString, Toggle, FieldsRow } from "./Forms.js"
 import { EditableTags } from "./EditableTags.js"
 import { MinimalTagWithMetadata } from "./TagGraphMetadata.js"
 import { ChartList, ChartListItem } from "./ChartList.js"
@@ -34,11 +40,20 @@ import {
 } from "../adminShared/search.js"
 import { AdminAppContext, AdminAppContextType } from "./AdminAppContext.js"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faDownload, faEllipsis } from "@fortawesome/free-solid-svg-icons"
 import {
-    faDownload,
-    faMagnifyingGlass,
-} from "@fortawesome/free-solid-svg-icons"
-import { Button, Divider, Flex, Select, Space, Typography } from "antd"
+    Button,
+    Drawer,
+    Dropdown,
+    Flex,
+    MenuProps,
+    Modal,
+    Select,
+    Space,
+    Tag,
+    Tooltip,
+    Typography,
+} from "antd"
 
 // The table column only earns its place when the indicators span several
 // tables; with one, it would say the same thing on every row.
@@ -61,7 +76,7 @@ interface DatasetPageData {
     isPrivate: boolean
     isArchived: boolean
     nonRedistributable: boolean
-    updatePeriodDays: number
+    updatePeriodDays: number | null
 
     dataEditedAt: Date
     dataEditedByUserId: number
@@ -79,6 +94,27 @@ interface DatasetPageData {
 
     origins: OwidOrigin[]
     multiDims: { id: number }[]
+}
+
+type DatasetTab = "charts" | "multiDims" | "indicators"
+
+/** How many sources the header names before saying how many more there are */
+const MAX_SOURCES_IN_HEADER = 3
+
+/** "Updated every year", "every 6 months", "every 45 days" */
+function describeUpdatePeriod(days: number): string {
+    if (days === 0) return "No updates planned"
+    const years = Math.round(days / 365)
+    if (years >= 1 && Math.abs(days - years * 365) <= years)
+        return years === 1
+            ? "Updated every year"
+            : `Updated every ${years} years`
+    const months = Math.round(days / 30.4)
+    if (months >= 1 && Math.abs(days - months * 30.4) <= 3)
+        return months === 1
+            ? "Updated every month"
+            : `Updated every ${months} months`
+    return days === 1 ? "Updated every day" : `Updated every ${days} days`
 }
 
 class DatasetEditable {
@@ -119,38 +155,6 @@ class DatasetEditable {
     }
 }
 
-interface DatasetTagEditorProps {
-    newDataset: DatasetEditable
-    availableTags: MinimalTagWithMetadata[]
-}
-
-@observer
-class DatasetTagEditor extends Component<DatasetTagEditorProps> {
-    constructor(props: DatasetTagEditorProps) {
-        super(props)
-        makeObservable(this)
-    }
-
-    @action.bound onSaveTags(tags: DbChartTagJoin[]): void {
-        this.props.newDataset.tags = tags
-    }
-
-    override render() {
-        const { newDataset, availableTags } = this.props
-
-        return (
-            <div className="form-group">
-                <label>Tags</label>
-                <EditableTags
-                    tags={newDataset.tags}
-                    suggestions={availableTags}
-                    onSave={this.onSaveTags}
-                />
-            </div>
-        )
-    }
-}
-
 interface DatasetEditorProps {
     dataset: DatasetPageData
 }
@@ -164,8 +168,9 @@ class DatasetEditor extends Component<DatasetEditorProps> {
     // HACK (Mispy): Force variable refresh when dataset metadata is updated
     timesUpdated: number = 0
 
-    // Tab management
-    activeTab: string = "metadata"
+    /** The tab picked, or none yet, to open the first that isn't empty */
+    activeTab: DatasetTab | undefined = undefined
+    isMetadataOpen: boolean = false
     searchInput: string = ""
     usedOnly: boolean = false
     /** An ETL table's name, narrowing the list to its indicators. */
@@ -178,6 +183,7 @@ class DatasetEditor extends Component<DatasetEditorProps> {
             newDataset: observable,
             timesUpdated: observable,
             activeTab: observable,
+            isMetadataOpen: observable,
             searchInput: observable,
             usedOnly: observable,
             tableFilter: observable,
@@ -277,8 +283,45 @@ class DatasetEditor extends Component<DatasetEditorProps> {
         this.tableFilter = table
     }
 
-    @action.bound onTabChange(tab: string) {
+    @action.bound onTabChange(tab: DatasetTab) {
         this.activeTab = tab
+    }
+
+    @computed get openTab(): DatasetTab {
+        const { charts, multiDims } = this.props.dataset
+        if (this.activeTab) return this.activeTab
+        if (charts.length > 0) return "charts"
+        if (multiDims.length > 0) return "multiDims"
+        return "indicators"
+    }
+
+    @action.bound openMetadata() {
+        this.isMetadataOpen = true
+    }
+
+    @action.bound closeMetadata() {
+        this.isMetadataOpen = false
+    }
+
+    /** The tags save as soon as they're edited, as in the charts list */
+    @action.bound async onSaveTags(tags: DbChartTagJoin[]): Promise<void> {
+        // Closing the editor without changes saves nothing
+        const idsOf = (tags: DbChartTagJoin[]) =>
+            tags.map((tag) => tag.id).sort()
+        if (lodash.isEqual(idsOf(tags), idsOf(this.newDataset.tags))) return
+        this.newDataset.tags = tags
+        await this.save()
+    }
+
+    /** As the site credits them: "Producer (year)", or legacy source names */
+    @computed get sourceNames(): string[] {
+        const { origins, variableSources } = this.props.dataset
+        return lodash.uniq(
+            lodash.compact([
+                ...getOriginAttributions(origins).map(({ label }) => label),
+                ...variableSources.map((source) => source.name),
+            ])
+        )
     }
 
     async save() {
@@ -297,20 +340,39 @@ class DatasetEditor extends Component<DatasetEditorProps> {
         }
     }
 
-    async archive() {
+    archive() {
         const { dataset } = this.props
-        if (
-            !window.confirm(
-                `Are you sure you want to archive: ${dataset.name}?`
-            )
-        ) {
-            return
-        }
-        await this.context.admin.requestJSON(
-            `/api/datasets/${dataset.id}/setArchived`,
-            {},
-            "POST"
-        )
+        Modal.confirm({
+            title: `Archive ${dataset.name}?`,
+            content: (
+                <>
+                    <p>
+                        It will leave the main list of active datasets.
+                        Archiving is only allowed if none of its indicators are
+                        in use.
+                    </p>
+                    {dataset.shortName && (
+                        <p>
+                            First make sure its ETL grapher step is archived:{" "}
+                            <code>
+                                grapher/{dataset.namespace}/{dataset.version}/
+                                {dataset.shortName}
+                            </code>
+                        </p>
+                    )}
+                </>
+            ),
+            okText: "Archive",
+            okType: "danger",
+            onOk: async () => {
+                await this.context.admin.requestJSON(
+                    `/api/datasets/${dataset.id}/setArchived`,
+                    {},
+                    "POST"
+                )
+                runInAction(() => (dataset.isArchived = true))
+            },
+        })
     }
 
     async republishCharts() {
@@ -332,104 +394,9 @@ class DatasetEditor extends Component<DatasetEditorProps> {
 
     renderTabContent() {
         const { dataset } = this.props
-        const { newDataset, activeTab, searchInput, filteredVariables } = this
+        const { searchInput, filteredVariables } = this
 
-        switch (activeTab) {
-            case "metadata":
-                return (
-                    <section>
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault()
-                                void this.save()
-                            }}
-                        >
-                            <p>
-                                Metadata is non-editable and can be only changed
-                                in ETL.
-                            </p>
-                            <div className="row">
-                                <div className="col">
-                                    <BindString
-                                        field="name"
-                                        store={newDataset}
-                                        label="Name"
-                                        secondaryLabel="DB field: datasets.name"
-                                        disabled
-                                        helpText="Short name for this dataset, followed by the source and year. Example: Government Revenue Data – ICTD (2016)"
-                                    />
-                                    <DatasetTagEditor
-                                        newDataset={newDataset}
-                                        availableTags={dataset.availableTags}
-                                    />
-                                    <FieldsRow>
-                                        <Toggle
-                                            label="Is publishable (include in exported OWID collection)"
-                                            value={!newDataset.isPrivate}
-                                            onValue={(v) =>
-                                                (newDataset.isPrivate = !v)
-                                            }
-                                            disabled={
-                                                newDataset.nonRedistributable
-                                            }
-                                        />
-                                    </FieldsRow>
-                                    <FieldsRow>
-                                        <Toggle
-                                            label="Redistribution is prohibited (disable chart data download)"
-                                            value={
-                                                newDataset.nonRedistributable
-                                            }
-                                            onValue={(v) => {
-                                                newDataset.nonRedistributable =
-                                                    v
-                                            }}
-                                            disabled
-                                        />
-                                    </FieldsRow>
-                                </div>
-                                <div className="col">
-                                    <BindString
-                                        label="Number of days between OWID updates"
-                                        field="updatePeriodDays"
-                                        store={newDataset}
-                                        disabled
-                                        helpText="Date when this data was obtained by us. Date format should always be YYYY-MM-DD."
-                                    />
-                                    <BindString
-                                        field="description"
-                                        store={newDataset}
-                                        label="Internal notes"
-                                        secondaryLabel="DB field: datasets.description"
-                                        textarea
-                                        disabled
-                                    />
-                                </div>
-                            </div>
-                            <input
-                                type="submit"
-                                className="btn btn-success"
-                                value="Update dataset"
-                            />
-                        </form>
-
-                        {/* ORIGINS */}
-                        <h3 className="mt-4">Origins</h3>
-                        <OriginList origins={dataset.origins || []} />
-
-                        {/* SOURCES */}
-                        {dataset.variableSources &&
-                            dataset.variableSources.length > 0 && (
-                                <>
-                                    <h3 className="mt-4">Sources</h3>
-                                    <SourceList
-                                        sources={dataset.variableSources}
-                                    />
-                                </>
-                            )}
-                    </section>
-                )
-
+        switch (this.openTab) {
             case "indicators":
                 return (
                     <section>
@@ -506,12 +473,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
             case "charts":
                 return (
                     <section>
-                        <button
-                            className="btn btn-primary float-right"
-                            onClick={() => this.republishCharts()}
-                        >
-                            Republish all charts
-                        </button>
                         <ChartList charts={dataset.charts} />
                     </section>
                 )
@@ -523,147 +484,239 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                     </section>
                 )
 
-            case "settings":
-                return (
-                    <section>
-                        {/* ARCHIVE DATASET */}
-                        {!dataset.isArchived && (
-                            <>
-                                <h3>Archive</h3>
-                                <p>
-                                    Archive this grapher dataset to remove it
-                                    from the main list of active datasets.
-                                    Archiving is only allowed if none of the
-                                    dataset's variables are currently in use.
-                                </p>
-                                {dataset.charts && dataset.charts.length > 0 ? (
-                                    <p>
-                                        <strong>
-                                            This dataset cannot be archived
-                                            because it has charts that directly
-                                            reference it.
-                                        </strong>
-                                    </p>
-                                ) : (
-                                    <p>
-                                        Before archiving, ensure that the
-                                        corresponding ETL grapher step has been
-                                        archived:{" "}
-                                        <code>
-                                            grapher/{dataset.namespace}/
-                                            {dataset.version}/
-                                            {dataset.shortName}
-                                        </code>
-                                    </p>
-                                )}
-                                <button
-                                    className="btn btn-outline-danger"
-                                    onClick={() => this.archive()}
-                                    disabled={
-                                        dataset.charts &&
-                                        dataset.charts.length > 0
-                                    }
-                                >
-                                    Archive dataset
-                                </button>
-                            </>
-                        )}
-                    </section>
-                )
-
             default:
                 return null
         }
     }
 
+    /** What the ETL says about the dataset, which the admin can't change */
+    renderMetadata() {
+        const { dataset } = this.props
+        const { newDataset } = this
+        return (
+            <>
+                <p>Metadata is non-editable and can be only changed in ETL.</p>
+                <div className="row">
+                    <div className="col">
+                        <FieldsRow>
+                            <Toggle
+                                label="Is publishable (include in exported OWID collection)"
+                                value={!newDataset.isPrivate}
+                                onValue={(v) => (newDataset.isPrivate = !v)}
+                                disabled
+                            />
+                        </FieldsRow>
+                        <FieldsRow>
+                            <Toggle
+                                label="Redistribution is prohibited (disable chart data download)"
+                                value={newDataset.nonRedistributable}
+                                onValue={(v) => {
+                                    newDataset.nonRedistributable = v
+                                }}
+                                disabled
+                            />
+                        </FieldsRow>
+                    </div>
+                    <div className="col">
+                        <BindString
+                            label="Number of days between OWID updates"
+                            field="updatePeriodDays"
+                            store={newDataset}
+                            disabled
+                            helpText="Date when this data was obtained by us. Date format should always be YYYY-MM-DD."
+                        />
+                        <BindString
+                            field="description"
+                            store={newDataset}
+                            label="Internal notes"
+                            secondaryLabel="DB field: datasets.description"
+                            textarea
+                            disabled
+                        />
+                    </div>
+                </div>
+
+                {/* ORIGINS */}
+                <h3 className="mt-4">Origins</h3>
+                <OriginList origins={dataset.origins || []} />
+
+                {/* SOURCES */}
+                {dataset.variableSources &&
+                    dataset.variableSources.length > 0 && (
+                        <>
+                            <h3 className="mt-4">Sources</h3>
+                            <SourceList sources={dataset.variableSources} />
+                        </>
+                    )}
+            </>
+        )
+    }
+
+    renderMoreMenu() {
+        const { dataset } = this.props
+        const chartCount = dataset.charts.length
+        const searchUrl = `${BAKED_BASE_URL}/search?${new URLSearchParams({
+            datasetProducts: dataset.name,
+        })}`
+        const items: NonNullable<MenuProps["items"]> = []
+        if (this.hasPublishedCharts)
+            items.push({
+                key: "search",
+                label: (
+                    <a href={searchUrl} target="_blank" rel="noopener">
+                        View published charts in search
+                    </a>
+                ),
+            })
+        if (chartCount > 0)
+            items.push({
+                key: "republish",
+                label: "Republish all charts…",
+                onClick: () => this.republishCharts(),
+            })
+        if (!dataset.isArchived) {
+            if (items.length > 0) items.push({ type: "divider" })
+            items.push({
+                key: "archive",
+                label: "Archive dataset…",
+                danger: true,
+                // Only a dataset no chart uses can be archived
+                disabled: chartCount > 0,
+                extra:
+                    chartCount > 0
+                        ? `${plural(chartCount, "chart")} ${chartCount === 1 ? "uses" : "use"} it`
+                        : undefined,
+                onClick: () => this.archive(),
+            })
+        }
+        if (items.length === 0) return null
+        return (
+            <Dropdown
+                trigger={["click"]}
+                placement="bottomRight"
+                menu={{ items }}
+            >
+                <Button
+                    aria-label="More actions"
+                    icon={<FontAwesomeIcon icon={faEllipsis} />}
+                />
+            </Dropdown>
+        )
+    }
+
     override render() {
         const { dataset } = this.props
-        const { activeTab } = this
-        const tabs = [
-            { key: "metadata", label: "Metadata" },
-            {
-                key: "indicators",
-                label: `Indicators (${dataset.variables.length})`,
-            },
+        const { newDataset, openTab, sourceNames } = this
+        const tabs: { key: DatasetTab; label: string }[] = [
             { key: "charts", label: `Charts (${dataset.charts.length})` },
         ]
-
         // Add multi-dims tab only if there are multi-dims
-        if (dataset.multiDims && dataset.multiDims.length > 0) {
+        if (dataset.multiDims.length > 0)
             tabs.push({
                 key: "multiDims",
                 label: `Multi-dims (${dataset.multiDims.length})`,
             })
-        }
-
-        tabs.push({ key: "settings", label: "Settings" })
-        const searchUrl = `${BAKED_BASE_URL}/search?${new URLSearchParams({
-            datasetProducts: dataset.name,
-        })}`
+        tabs.push({
+            key: "indicators",
+            label: `Indicators (${dataset.variables.length})`,
+        })
+        const catalogPath =
+            dataset.shortName &&
+            `${dataset.namespace}/${dataset.version}/${dataset.shortName}`
 
         return (
             <main className="DatasetEditPage">
                 <UnsavedChangesPrompt when={this.isModified} />
 
-                {/* HEADER */}
-                <section>
-                    {dataset.isArchived ? (
-                        <h1>
-                            <span style={{ color: "red" }}>Archived:</span>{" "}
+                <header className="DatasetEditPage__header">
+                    <div className="DatasetEditPage__title-row">
+                        <h1 className="DatasetEditPage__title">
                             {dataset.name}
                         </h1>
-                    ) : (
-                        <h1>{dataset.name}</h1>
-                    )}
-                    {dataset.shortName && (
-                        <h4 style={{ color: "gray" }}>
-                            {dataset.namespace}/{dataset.version}/
-                            {dataset.shortName}
-                        </h4>
-                    )}
-                    <p>
-                        Uploaded{" "}
-                        <Timeago
-                            time={dataset.dataEditedAt}
-                            by={dataset.dataEditedByUserName}
-                        />
-                    </p>
-
-                    <Space>
-                        <Button
-                            type="primary"
-                            size="middle"
-                            href={`/admin/datasets/${dataset.id}.csv`}
-                            icon={<FontAwesomeIcon icon={faDownload} />}
-                        >
-                            Download CSV
-                        </Button>
-                        {this.hasPublishedCharts && (
-                            <>
-                                <Divider orientation="vertical" />
-                                <Space size={0}>
-                                    <Typography.Text type="secondary">
-                                        View published charts:
-                                    </Typography.Text>
-                                    <Button
-                                        type="text"
-                                        size="middle"
-                                        href={searchUrl}
-                                        target="_blank"
-                                        rel="noopener"
-                                        icon={
-                                            <FontAwesomeIcon
-                                                icon={faMagnifyingGlass}
-                                            />
-                                        }
-                                    >
-                                        in search
-                                    </Button>
-                                </Space>
-                            </>
+                        <Space>
+                            <Button
+                                type="primary"
+                                href={`/admin/datasets/${dataset.id}.csv`}
+                                icon={<FontAwesomeIcon icon={faDownload} />}
+                            >
+                                Download CSV
+                            </Button>
+                            {this.renderMoreMenu()}
+                        </Space>
+                    </div>
+                    <div className="DatasetEditPage__meta">
+                        {catalogPath && (
+                            <Typography.Text
+                                className="DatasetEditPage__meta-item DatasetEditPage__path"
+                                copyable={{
+                                    tooltips: ["Copy catalog path", "Copied"],
+                                }}
+                            >
+                                {catalogPath}
+                            </Typography.Text>
                         )}
-                    </Space>
-                </section>
+                        <span className="DatasetEditPage__meta-item">
+                            Uploaded{" "}
+                            <Tooltip
+                                title={dayjs(dataset.dataEditedAt).format(
+                                    "D MMM YYYY, HH:mm"
+                                )}
+                            >
+                                <span className="DatasetEditPage__uploaded">
+                                    {dayjs(dataset.dataEditedAt).fromNow()}
+                                </span>
+                            </Tooltip>{" "}
+                            by {dataset.dataEditedByUserName}
+                        </span>
+                        {dataset.updatePeriodDays !== null && (
+                            <span className="DatasetEditPage__meta-item">
+                                {describeUpdatePeriod(dataset.updatePeriodDays)}
+                            </span>
+                        )}
+                        {dataset.isArchived && <Tag color="red">Archived</Tag>}
+                        {dataset.isPrivate && (
+                            <Tooltip title="Marked private in the ETL (is_public: false)">
+                                <Tag>Unpublished</Tag>
+                            </Tooltip>
+                        )}
+                        {dataset.nonRedistributable && (
+                            <Tooltip title="Its charts' data can't be downloaded">
+                                <Tag color="orange">Non-redistributable</Tag>
+                            </Tooltip>
+                        )}
+                    </div>
+                    <dl className="DatasetEditPage__facts">
+                        <dt>Sources</dt>
+                        <dd>
+                            {sourceNames.length > 0 ? (
+                                sourceNames
+                                    .slice(0, MAX_SOURCES_IN_HEADER)
+                                    .join("; ")
+                            ) : (
+                                <Typography.Text type="secondary">
+                                    None
+                                </Typography.Text>
+                            )}
+                            {sourceNames.length > MAX_SOURCES_IN_HEADER &&
+                                ` and ${sourceNames.length - MAX_SOURCES_IN_HEADER} more`}
+                            <Button
+                                type="link"
+                                size="small"
+                                onClick={this.openMetadata}
+                            >
+                                Details
+                            </Button>
+                        </dd>
+                        <dt>Tags</dt>
+                        <dd>
+                            <EditableTags
+                                tags={newDataset.tags}
+                                suggestions={dataset.availableTags}
+                                onSave={this.onSaveTags}
+                            />
+                        </dd>
+                    </dl>
+                </header>
 
                 {/* TAB NAVIGATION */}
                 <div className="mt-4">
@@ -673,7 +726,7 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                                 <a
                                     className={
                                         "nav-link" +
-                                        (tab.key === activeTab ? " active" : "")
+                                        (tab.key === openTab ? " active" : "")
                                     }
                                     data-label={tab.label}
                                     onClick={() => this.onTabChange(tab.key)}
@@ -689,6 +742,16 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                 <div className="tab-content mt-3">
                     {this.renderTabContent()}
                 </div>
+
+                <Drawer
+                    title="Metadata"
+                    open={this.isMetadataOpen}
+                    onClose={this.closeMetadata}
+                    size={960}
+                    resizable
+                >
+                    {this.renderMetadata()}
+                </Drawer>
             </main>
         )
     }
