@@ -153,7 +153,7 @@ export async function getDataset(
     // drafts can have NULL slugs.
     interface VariableWithUsage extends Pick<
         DbRawVariable,
-        "id" | "name" | "description" | "display" | "catalogPath"
+        "id" | "name" | "description" | "display" | "catalogPath" | "sourceId"
     > {
         chartsCount?: number
         multiDimCount?: number
@@ -166,7 +166,7 @@ export async function getDataset(
     const variables = await db.knexRaw<VariableWithUsage>(
         trx,
         `-- sql
-        SELECT id, name, description, display, catalogPath
+        SELECT id, name, description, display, catalogPath, sourceId
         FROM variables
         WHERE datasetId = ?
         `,
@@ -194,9 +194,31 @@ export async function getDataset(
         [datasetId]
     )
 
-    const parsedOrigins = origins.map(parseOriginsRow)
+    // The indicators each origin is used by
+    const originVariables = await db.knexRaw<{
+        originId: number
+        variableId: number
+    }>(
+        trx,
+        `-- sql
+        SELECT ov.originId, ov.variableId
+        FROM origins_variables AS ov
+        JOIN variables AS v ON ov.variableId = v.id
+        WHERE v.datasetId = ?
+        `,
+        [datasetId]
+    )
+    const variableIdsByOrigin = new Map<number, number[]>()
+    for (const { originId, variableId } of originVariables) {
+        const variableIds = variableIdsByOrigin.get(originId) ?? []
+        variableIds.push(variableId)
+        variableIdsByOrigin.set(originId, variableIds)
+    }
 
-    dataset.origins = parsedOrigins
+    dataset.origins = origins.map((origin) => ({
+        ...parseOriginsRow(origin),
+        variableIds: variableIdsByOrigin.get(origin.id) ?? [],
+    }))
 
     const sources = await db.knexRaw<{
         id: number

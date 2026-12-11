@@ -13,13 +13,12 @@ import {
 } from "@ourworldindata/utils"
 
 import { AdminLayout } from "./AdminLayout.js"
-import { BindString, Toggle, FieldsRow } from "./Forms.js"
+import { Toggle } from "./Forms.js"
 import { EditableTags } from "./EditableTags.js"
 import { MinimalTagWithMetadata } from "./TagGraphMetadata.js"
 import { ChartList, ChartListItem } from "./ChartList.js"
 import { MultiDimList } from "./MultiDimIndexPage.js"
-import { OriginList } from "./OriginList.js"
-import { SourceList } from "./SourceList.js"
+import { DatasetMetadata } from "./DatasetMetadata.js"
 import {
     VariableList,
     VariableListField,
@@ -88,11 +87,12 @@ interface DatasetPageData {
 
     availableTags: MinimalTagWithMetadata[]
     tags: { id: number; name: string }[]
-    variables: VariableListItem[]
+    variables: (VariableListItem & { sourceId?: number | null })[]
     charts: ChartListItem[]
     variableSources: OwidSource[]
 
-    origins: OwidOrigin[]
+    /** With the indicators using each */
+    origins: (OwidOrigin & { variableIds: number[] })[]
     multiDims: { id: number }[]
 }
 
@@ -489,69 +489,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
         }
     }
 
-    /** What the ETL says about the dataset, which the admin can't change */
-    renderMetadata() {
-        const { dataset } = this.props
-        const { newDataset } = this
-        return (
-            <>
-                <p>Metadata is non-editable and can be only changed in ETL.</p>
-                <div className="row">
-                    <div className="col">
-                        <FieldsRow>
-                            <Toggle
-                                label="Is publishable (include in exported OWID collection)"
-                                value={!newDataset.isPrivate}
-                                onValue={(v) => (newDataset.isPrivate = !v)}
-                                disabled
-                            />
-                        </FieldsRow>
-                        <FieldsRow>
-                            <Toggle
-                                label="Redistribution is prohibited (disable chart data download)"
-                                value={newDataset.nonRedistributable}
-                                onValue={(v) => {
-                                    newDataset.nonRedistributable = v
-                                }}
-                                disabled
-                            />
-                        </FieldsRow>
-                    </div>
-                    <div className="col">
-                        <BindString
-                            label="Number of days between OWID updates"
-                            field="updatePeriodDays"
-                            store={newDataset}
-                            disabled
-                            helpText="Date when this data was obtained by us. Date format should always be YYYY-MM-DD."
-                        />
-                        <BindString
-                            field="description"
-                            store={newDataset}
-                            label="Internal notes"
-                            secondaryLabel="DB field: datasets.description"
-                            textarea
-                            disabled
-                        />
-                    </div>
-                </div>
-
-                {/* ORIGINS */}
-                <h3 className="mt-4">Origins</h3>
-                <OriginList origins={dataset.origins || []} />
-
-                {/* SOURCES */}
-                {dataset.variableSources &&
-                    dataset.variableSources.length > 0 && (
-                        <>
-                            <h3 className="mt-4">Sources</h3>
-                            <SourceList sources={dataset.variableSources} />
-                        </>
-                    )}
-            </>
-        )
-    }
-
     renderMoreMenu() {
         const { dataset } = this.props
         const chartCount = dataset.charts.length
@@ -747,10 +684,18 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                     title="Metadata"
                     open={this.isMetadataOpen}
                     onClose={this.closeMetadata}
-                    size={960}
+                    size={760}
                     resizable
                 >
-                    {this.renderMetadata()}
+                    <DatasetMetadata
+                        description={dataset.description}
+                        updatePeriodDays={dataset.updatePeriodDays}
+                        isPrivate={dataset.isPrivate}
+                        nonRedistributable={dataset.nonRedistributable}
+                        origins={dataset.origins}
+                        sources={dataset.variableSources}
+                        variables={dataset.variables}
+                    />
                 </Drawer>
             </main>
         )
