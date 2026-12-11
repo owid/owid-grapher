@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react"
 import { SimpleMarkdownText } from "@ourworldindata/components"
-import { DatasetPageData } from "@ourworldindata/types"
+import {
+    DatasetPageData,
+    ImageMetadata,
+    LinkedAuthor,
+} from "@ourworldindata/types"
+import { AttachmentsContext } from "../gdocs/AttachmentsContext.js"
 import { DatasetPageChangelog } from "./DatasetPageChangelog.js"
 import { ChartSelection, DatasetPageCharts } from "./DatasetPageCharts.js"
 import { DatasetPageHeader } from "./DatasetPageHeader.js"
@@ -26,9 +31,17 @@ declare global {
 
 export interface DatasetPageProps {
     dataset: DatasetPageData
+    /** The owners, for the byline */
+    linkedAuthors: LinkedAuthor[]
+    /** The owners' photos */
+    imageMetadata: Record<string, ImageMetadata>
 }
 
-export function DatasetPageContent({ dataset }: DatasetPageProps) {
+export function DatasetPageContent({
+    dataset,
+    linkedAuthors,
+    imageMetadata,
+}: DatasetPageProps) {
     // Only one source is open at a time
     const [openSource, setOpenSource] = useState<number | undefined>()
     // Set when a source link is clicked; we scroll once the row has rendered
@@ -89,41 +102,52 @@ export function DatasetPageContent({ dataset }: DatasetPageProps) {
     }, [])
 
     return (
-        <div className="dataset-page">
-            <DatasetPageHeader dataset={dataset} table={table} />
-            <div className="grid grid-cols-12-full-width">
-                {table.description && (
-                    <section
-                        className="dataset-page__about col-start-2 span-cols-8 col-md-start-2 span-md-cols-12"
-                        id={SECTION_IDS.about}
-                    >
-                        <SimpleMarkdownText text={table.description} />
-                    </section>
-                )}
-                {/* Full-width gray band behind the indicator cards */}
-                <div className="dataset-page__indicators-band span-cols-14 grid grid-cols-12-full-width">
-                    <DatasetPageIndicators
+        <AttachmentsContext.Provider
+            value={{
+                linkedAuthors,
+                imageMetadata,
+                linkedDocuments: {},
+                linkedCharts: {},
+                linkedIndicators: {},
+                tags: [],
+            }}
+        >
+            <div className="dataset-page">
+                <DatasetPageHeader dataset={dataset} table={table} />
+                <div className="grid grid-cols-12-full-width">
+                    {table.description && (
+                        <section
+                            className="dataset-page__about col-start-2 span-cols-8 col-md-start-2 span-md-cols-12"
+                            id={SECTION_IDS.about}
+                        >
+                            <SimpleMarkdownText text={table.description} />
+                        </section>
+                    )}
+                    {/* Full-width gray band behind the indicator cards */}
+                    <div className="dataset-page__indicators-band span-cols-14 grid grid-cols-12-full-width">
+                        <DatasetPageIndicators
+                            table={table}
+                            onSourceClick={revealSource}
+                            onChartClick={revealChart}
+                        />
+                    </div>
+                    <DatasetPageCharts
                         table={table}
-                        onSourceClick={revealSource}
-                        onChartClick={revealChart}
+                        selection={chartSelection}
+                        onSelect={setChartSelection}
                     />
+                    <DatasetPageRelatedResearch dataset={dataset} />
                 </div>
-                <DatasetPageCharts
-                    table={table}
-                    selection={chartSelection}
-                    onSelect={setChartSelection}
-                />
-                <DatasetPageRelatedResearch dataset={dataset} />
+                <div className="dataset-page__band grid grid-cols-12-full-width">
+                    <DatasetPageSourcesAndProcessing
+                        table={table}
+                        openSource={openSource}
+                        onToggleSource={toggleSource}
+                    />
+                    <DatasetPageChangelog dataset={dataset} />
+                    <DatasetPageReuse dataset={dataset} table={table} />
+                </div>
             </div>
-            <div className="dataset-page__band grid grid-cols-12-full-width">
-                <DatasetPageSourcesAndProcessing
-                    table={table}
-                    openSource={openSource}
-                    onToggleSource={toggleSource}
-                />
-                <DatasetPageChangelog dataset={dataset} />
-                <DatasetPageReuse dataset={dataset} table={table} />
-            </div>
-        </div>
+        </AttachmentsContext.Provider>
     )
 }

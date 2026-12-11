@@ -1,6 +1,7 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faDownload } from "@fortawesome/free-solid-svg-icons"
 import { SimpleMarkdownText } from "@ourworldindata/components"
+import AvatarByline from "../gdocs/components/AvatarByline.js"
 import { DatasetPageData, DatasetTable } from "@ourworldindata/types"
 import {
     describeTableRows,
@@ -38,38 +39,16 @@ export function DatasetPageHeader({
                         useParagraphs={false}
                     />
                 </p>
-                {dataset.managedBy && (
-                    <p className="dataset-page-header__byline">
+                {dataset.managedBy.length > 0 && (
+                    <div className="dataset-page-header__byline">
                         <span className="dataset-page-header__byline-label">
                             Managed by:
                         </span>
-                        {dataset.managedBy.imageUrl ? (
-                            <img
-                                className="dataset-page-header__avatar"
-                                src={dataset.managedBy.imageUrl}
-                                alt=""
-                                width={24}
-                                height={24}
-                            />
-                        ) : (
-                            <span
-                                className="dataset-page-header__avatar"
-                                aria-hidden
-                            >
-                                {dataset.managedBy.name
-                                    .split(" ")
-                                    .map((part) => part[0])
-                                    .join("")}
-                            </span>
-                        )}
-                        {dataset.managedBy.url ? (
-                            <a href={dataset.managedBy.url}>
-                                {dataset.managedBy.name}
-                            </a>
-                        ) : (
-                            dataset.managedBy.name
-                        )}
-                    </p>
+                        <AvatarByline
+                            authors={dataset.managedBy}
+                            showInitialsWithoutPhoto
+                        />
+                    </div>
                 )}
                 {shownProducers.length > 0 && (
                     <p className="dataset-page-header__byline">

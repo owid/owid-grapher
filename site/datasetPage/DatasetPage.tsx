@@ -14,6 +14,8 @@ import { makeDatasetPageJsonLd } from "./datasetPageJsonLd.js"
 
 export function DatasetPage({
     dataset,
+    linkedAuthors,
+    imageMetadata,
     baseUrl,
     jsonLd,
 }: DatasetPageProps & {
@@ -21,7 +23,7 @@ export function DatasetPage({
     /** The dataset's Schema.org JSON-LD, so that search engines can list it */
     jsonLd?: Record<string, unknown>
 }) {
-    const props: DatasetPageProps = { dataset }
+    const props: DatasetPageProps = { dataset, linkedAuthors, imageMetadata }
     const canonicalUrl = `${baseUrl}/datasets/${dataset.slug}`
     return (
         <Html>

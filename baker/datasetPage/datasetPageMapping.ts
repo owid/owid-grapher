@@ -381,7 +381,6 @@ export function makeRelatedResearch(
 export function makeDatasetPageData(
     files: DatasetPageFiles,
     chartLookups: DatasetPageChartLookup[],
-    ownerImageUrl?: string,
     relatedResearch: DatasetRelatedResearch[] = []
 ): DatasetPageData {
     const { manifest } = files
@@ -389,7 +388,6 @@ export function makeDatasetPageData(
         throw new Error(
             `The manifest of ${manifest.catalog_path} has no tables`
         )
-    const [owner] = manifest.owners ?? []
     const stepPath = manifest.catalog_path.split("/").slice(0, -1).join("/")
     return {
         slug: getDatasetPageSlug(
@@ -397,9 +395,7 @@ export function makeDatasetPageData(
         ),
         title: manifest.title,
         description: manifest.description,
-        managedBy: owner
-            ? { name: owner.name, url: owner.url, imageUrl: ownerImageUrl }
-            : undefined,
+        managedBy: (manifest.owners ?? []).map((owner) => owner.name),
         lastUpdated: formatVersionDate(manifest.version),
         nextUpdate: getNextUpdate(
             manifest.version,

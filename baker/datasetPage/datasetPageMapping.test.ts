@@ -377,10 +377,7 @@ describe("makeDatasetPageData, for a manifest without the new fields", () => {
             slug: "energy/owid-energy",
             title: "Energy dataset",
             description: "Our complete energy data in one table.",
-            managedBy: {
-                name: "First Owner",
-                url: "https://ourworldindata.org/team/first-owner",
-            },
+            managedBy: ["First Owner", "Second Owner"],
             lastUpdated: "September 10, 2026",
             version: "2026-09-10",
             changelog: manifestWithoutNewFields.changelog,
@@ -711,25 +708,12 @@ describe(makeCharts, () => {
 })
 
 describe("makeDatasetPageData, owner", () => {
-    it("carries the owner's photo when there is one", () => {
-        const dataset = makeDatasetPageData(
-            makeFiles(manifestWithoutNewFields),
-            [noCharts, noCharts],
-            "https://example.org/photo.jpg"
-        )
-        expect(dataset.managedBy).toEqual({
-            name: "First Owner",
-            url: "https://ourworldindata.org/team/first-owner",
-            imageUrl: "https://example.org/photo.jpg",
-        })
-    })
-
     it("has no owner when the manifest lists none", () => {
         const dataset = makeDatasetWithoutCharts({
             ...manifestWithoutNewFields,
             owners: undefined,
         })
-        expect(dataset.managedBy).toBeUndefined()
+        expect(dataset.managedBy).toEqual([])
     })
 })
 

@@ -121,12 +121,8 @@ export interface DatasetPageData {
     slug: string
     title: string
     description: string
-    managedBy?: {
-        name: string
-        url?: string
-        /** Photo from the owner's team page, if they have one */
-        imageUrl?: string
-    }
+    /** The names of the dataset's owners */
+    managedBy: string[]
     /** e.g. "September 10, 2026" */
     lastUpdated?: string
     nextUpdate?: string
