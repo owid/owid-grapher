@@ -9,10 +9,9 @@
     color: $blue-90;
 
     img {
+        @include search-thumbnail;
         flex-shrink: 0;
-        width: 85px;
-        height: 64px;
-        object-fit: cover;
+        align-self: flex-start;
     }
 
     &:hover .dataset-page-related-research__item-title {
