@@ -698,7 +698,7 @@ export function DatasetsIndexPage() {
                         autoFocus
                     />
                     {data && (
-                        <span>
+                        <span className="chart-search__summary">
                             {describeResults(
                                 filtered.length,
                                 data.length,

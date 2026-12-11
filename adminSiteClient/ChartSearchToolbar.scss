@@ -31,8 +31,13 @@
     width: 150px;
 }
 
+// How many rows the search found, on a line of its own under the search, in
+// small grey text: it describes the list rather than being one of the controls
 .chart-search__summary {
-    color: #666;
+    flex-basis: 100%;
+    margin-top: -4px;
+    color: #888;
+    font-size: 0.85em;
     white-space: nowrap;
 }
 
