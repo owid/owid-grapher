@@ -1037,3 +1037,91 @@ describe("entityNameColorIndex", () => {
         ])
     })
 })
+
+describe("dropEntitiesThatHaveNoDataInSomeColumn", () => {
+    it("drops entities lacking valid data in any column while keeping entities with values across different rows", () => {
+        const rows = [
+            ["entityName", "year", "x", "y"],
+            // France has x in 2020 and y in 2021 -> kept (all rows preserved)
+            ["France", 2020, 10, null],
+            ["France", 2021, null, 20],
+            // Germany has only x, never y -> dropped
+            ["Germany", 2020, 30, null],
+            ["Germany", 2021, 35, null],
+            // Spain has neither -> dropped
+            ["Spain", 2020, null, null],
+            // USA has both on one row -> kept
+            ["USA", 2020, 40, 50],
+        ]
+        const table = new OwidTable(rows)
+        const result = table.dropEntitiesThatHaveNoDataInSomeColumn(["x", "y"])
+
+        expect(result.availableEntityNames).toEqual(["France", "USA"])
+        expect(result.numRows).toEqual(3)
+        expect(result.tableDescription).toContain("Drop 2 entities")
+        expect(result.tableDescription).toContain(
+            "Dropped entities: Germany, Spain"
+        )
+    })
+
+    it("handles interleaved rows across entities", () => {
+        const rows = [
+            ["entityName", "year", "x", "y"],
+            ["France", 2020, 10, null],
+            ["Germany", 2020, 30, null],
+            ["USA", 2020, null, 50],
+            ["France", 2021, null, 20],
+            ["Germany", 2021, 35, null],
+            ["USA", 2021, 40, null],
+        ]
+        const table = new OwidTable(rows)
+        const result = table.dropEntitiesThatHaveNoDataInSomeColumn(["x", "y"])
+
+        expect(result.availableEntityNames).toEqual(["France", "USA"])
+        expect(result.numRows).toEqual(4)
+    })
+
+    it("is a noop when all entities have data, when columnSlugs is empty, or when columns are missing", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "x", "y"],
+            ["France", 2020, 10, 20],
+            ["USA", 2020, 30, 40],
+        ])
+
+        const allPresent = table.dropEntitiesThatHaveNoDataInSomeColumn([
+            "x",
+            "y",
+        ])
+        expect(allPresent.numRows).toEqual(2)
+        expect(allPresent.columnStore).toBe(table.columnStore)
+
+        const withMissing = table.dropEntitiesThatHaveNoDataInSomeColumn([
+            "x",
+            "nonexistent",
+        ])
+        expect(withMissing.columnStore).toBe(table.columnStore)
+
+        const emptySlugs = table.dropEntitiesThatHaveNoDataInSomeColumn([])
+        expect(emptySlugs.columnStore).toBe(table.columnStore)
+
+        const emptyTable = new OwidTable([["entityName", "year", "x"]])
+        expect(
+            emptyTable.dropEntitiesThatHaveNoDataInSomeColumn(["x"]).numRows
+        ).toEqual(0)
+    })
+
+    it("drops all rows when no entity has data in all columns", () => {
+        const table = new OwidTable([
+            ["entityName", "year", "x", "y"],
+            ["France", 2020, 10, null],
+            ["Germany", 2020, null, 20],
+        ])
+        const result = table.dropEntitiesThatHaveNoDataInSomeColumn(["x", "y"])
+
+        expect(result.numRows).toEqual(0)
+        expect(result.availableEntityNames).toEqual([])
+        expect(result.tableDescription).toContain(
+            "Dropped entities: France, Germany"
+        )
+    })
+})
