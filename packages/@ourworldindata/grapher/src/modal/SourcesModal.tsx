@@ -130,8 +130,9 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
     }
 
     @computed private get editBaseUrl(): string | undefined {
-        if (!this.manager.showAdminControls) return undefined
-        return `${this.props.manager.adminBaseUrl}/admin`
+        const { adminBaseUrl } = this.manager
+        if (!this.manager.showAdminControls || !adminBaseUrl) return undefined
+        return `${adminBaseUrl}/admin`
     }
 
     @computed private get columns(): CoreColumn[] {

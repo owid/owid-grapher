@@ -1663,7 +1663,8 @@ export class GrapherState
 
     @computed get createNarrativeChartUrl(): string | undefined {
         const adminPath = this.manager?.adminCreateNarrativeChartPath
-        if (!this.showAdminControls || !adminPath) return undefined
+        if (!this.showAdminControls || !this.adminBaseUrl || !adminPath)
+            return undefined
 
         const url = Url.fromURL(`${this.adminBaseUrl}/admin/${adminPath}`)
 
