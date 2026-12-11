@@ -81,15 +81,14 @@
         <div class="column">
             <h2>Default options</h2>
             <p>
-                The config has a <code>slug</code> and <code>isPublished</code>,
-                so the title and "Explore the data" link to
-                <code>/grapher/&lt;slug&gt;</code>, which doesn't exist on the
-                host site. The donate button only shows in iframes.
+                The config has a <code>chartPageUrl</code>, so the title,
+                "Explore the data" and the share menu link to it. The donate
+                button only shows in iframes.
             </p>
             <div id="chart-default"></div>
 
             <h2>
-                <code>canonicalUrl: null</code>,
+                No <code>chartPageUrl</code>,
                 <code>hideScreenshotButton: true</code>,
                 <code>hideDownloadButton: true</code>,
                 <code>hideDonateButton: true</code>
@@ -104,7 +103,7 @@
         <script>
             const config = {
                 slug: "population",
-                isPublished: true,
+                chartPageUrl: "https://example.org/charts/population",
                 title: "Population",
                 subtitle: "Made-up numbers, served from demo.csv.",
                 originUrl: "https://example.org/population",
@@ -155,7 +154,7 @@ GrapherLoader.fromCsv({
             mountInIframe("chart-default", config)
             mountInIframe("chart-standalone", {
                 ...config,
-                canonicalUrl: null,
+                chartPageUrl: undefined,
                 hideScreenshotButton: true,
                 hideDownloadButton: true,
                 hideDonateButton: true,

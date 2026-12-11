@@ -70,7 +70,6 @@ const REVISION_RESTORE_KEPT_KEYS = [
     "id",
     "version",
     "slug",
-    "isPublished",
 ] as const satisfies readonly (keyof GrapherInterface)[]
 
 export function makeRestoredPatchConfig(

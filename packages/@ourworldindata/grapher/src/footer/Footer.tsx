@@ -32,6 +32,7 @@ import {
     DEFAULT_GRAPHER_BOUNDS,
     GRAPHER_FOOTER_CLASS,
     GRAPHER_FRAME_PADDING_HORIZONTAL,
+    GRAPHER_PROD_URL,
     GrapherModal,
 } from "../core/GrapherConstants"
 import { GRAPHER_LIGHT_TEXT } from "../color/ColorConstants"
@@ -166,7 +167,12 @@ abstract class AbstractFooter<
     }
 
     @computed protected get originUrlWithProtocol(): string {
-        return this.manager.originUrlWithProtocol ?? "http://localhost"
+        let url = this.manager.originUrl
+        if (!url) return ""
+
+        if (url.startsWith("/")) url = new URL(url, GRAPHER_PROD_URL).href
+        if (!url.startsWith("http")) url = `https://${url}`
+        return url
     }
 
     @computed protected get finalUrl(): string {

@@ -33,14 +33,7 @@ export class StaticChartWrapper extends React.Component<StaticChartWrapperProps>
     }
 
     @computed private get fonts(): React.ReactElement {
-        let origin = ""
-        try {
-            if (this.manager.bakedGrapherURL)
-                origin = new URL(this.manager.bakedGrapherURL).origin
-        } catch {
-            // ignore
-        }
-        const css = `@import url(${origin}/fonts.css)`
+        const css = `@import url(${this.manager.fontsCssUrl ?? "/fonts.css"})`
         return (
             <defs>
                 <style>{css}</style>

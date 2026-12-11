@@ -2,7 +2,6 @@ import * as _ from "lodash-es"
 import {
     getVariableDataRoute,
     getVariableMetadataRoute,
-    GrapherProgrammaticInterface,
 } from "@ourworldindata/grapher"
 import {
     SiteFooterContext,
@@ -17,11 +16,7 @@ import {
 } from "@ourworldindata/utils"
 import { MarkdownTextWrap } from "@ourworldindata/components"
 import urljoin from "url-join"
-import {
-    ADMIN_BASE_URL,
-    BAKED_GRAPHER_URL,
-    DATA_API_URL,
-} from "../settings/clientSettings.mjs"
+import { DATA_API_URL } from "../settings/clientSettings.mjs"
 import {
     DataPageV2Content,
     OWID_DATAPAGE_CONTENT_ROOT_ID,
@@ -87,22 +82,15 @@ export const DataPageV2 = (props: {
         _.compact(grapher?.dimensions?.map((d) => d.variableId))
     )
 
-    const mergedGrapherConfig = mergeGrapherConfigs(
-        datapageData.chartConfig,
-        grapher ?? {}
-    )
-
     // Note that we cannot set `bindUrlToWindow` and `isEmbeddedInADataPage` here,
     // because this would then get serialized into the EMBEDDED_JSON object,
     // and MultiEmbedder would then pick it up for other charts on the page
     // _aside_ from the main one (e.g. the related charts block),
     // which we don't want to happen.
-    const grapherConfig: GrapherProgrammaticInterface = {
-        ...mergedGrapherConfig,
-        bakedGrapherURL: BAKED_GRAPHER_URL,
-        adminBaseUrl: ADMIN_BASE_URL,
-        isPublished,
-    }
+    const grapherConfig = mergeGrapherConfigs(
+        datapageData.chartConfig,
+        grapher ?? {}
+    )
 
     const isOnArchivalPage = archiveContext?.type === "archive-page"
     const assetMaps = isOnArchivalPage ? archiveContext.assets : undefined
@@ -174,6 +162,7 @@ export const DataPageV2 = (props: {
                                     datapageData,
                                     topicArea,
                                     faqEntries,
+                                    isPublished,
                                     canonicalUrl,
                                     imageMetadata,
                                     distribution,
@@ -189,6 +178,7 @@ export const DataPageV2 = (props: {
                                 grapherConfig={grapherConfig}
                                 imageMetadata={imageMetadata}
                                 isPreviewing={isPreviewing}
+                                isPublished={isPublished}
                                 faqEntries={faqEntries}
                                 canonicalUrl={canonicalUrl}
                                 archiveContext={archiveContext}

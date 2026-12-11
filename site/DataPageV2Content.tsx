@@ -7,10 +7,7 @@ import {
     ImageMetadata,
 } from "@ourworldindata/utils"
 import { RelatedDataCharts } from "./RelatedDataCharts.js"
-import {
-    ADMIN_BASE_URL,
-    BAKED_GRAPHER_URL,
-} from "../settings/clientSettings.mjs"
+import { BAKED_GRAPHER_URL } from "../settings/clientSettings.mjs"
 import DownloadSection, {
     type DownloadSectionProps,
 } from "./DownloadSection.js"
@@ -62,6 +59,7 @@ export const DataPageV2Content = ({
     topicArea,
     grapherConfig,
     isPreviewing = false,
+    isPublished,
     faqEntries,
     canonicalUrl = "{URL}", // when we bake pages to their proper url this will be set correctly but on preview pages we leave this undefined
     imageMetadata,
@@ -80,8 +78,6 @@ export const DataPageV2Content = ({
         () => ({
             ...grapherConfig,
             bindUrlToWindow: typeof window !== "undefined",
-            adminBaseUrl: ADMIN_BASE_URL,
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             enableKeyboardShortcuts: typeof window !== "undefined",
             archiveContext,
         }),
@@ -131,7 +127,7 @@ export const DataPageV2Content = ({
                         isEmbeddedInAnOwidPage={false}
                         isEmbeddedInADataPage={false}
                         isPreviewing={isPreviewing}
-                        isPublished={mergedGrapherConfig.isPublished}
+                        isPublished={isPublished}
                     />
                 </div>
                 <div className="DataPageContent grid grid-cols-12-full-width">
@@ -151,9 +147,7 @@ export const DataPageV2Content = ({
                                     isEmbeddedInADataPage={true}
                                     isEmbeddedInAnOwidPage={false}
                                     isPreviewing={isPreviewing}
-                                    isPublished={
-                                        mergedGrapherConfig.isPublished
-                                    }
+                                    isPublished={isPublished}
                                 />
                             )}
                         </div>

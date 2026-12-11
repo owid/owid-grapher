@@ -86,6 +86,8 @@ export const ADMIN_BASE_URL: string = clientSettings.ADMIN_BASE_URL
 export const BAKED_GRAPHER_URL: string =
     serverSettings.BAKED_GRAPHER_URL ?? `${BAKED_BASE_URL}/grapher`
 
+export const FONTS_CSS_URL: string = clientSettings.FONTS_CSS_URL
+
 export const BLOG_POSTS_PER_PAGE: number =
     parseIntOrUndefined(serverSettings.BLOG_POSTS_PER_PAGE) ?? 21
 export const BLOG_SLUG: string = serverSettings.BLOG_SLUG ?? "latest"

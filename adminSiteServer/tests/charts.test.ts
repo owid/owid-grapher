@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest"
 import { getAdminTestEnv } from "./testEnv.js"
 import {
     ChartConfigsTableName,
+    ChartRevisionsTableName,
     ChartsTableName,
     MultiDimDataPagesTableName,
     MultiDimXChartConfigsTableName,
@@ -18,6 +19,7 @@ import {
     datasetId,
     otherVariableId,
     seedDatasetAndVariables,
+    setChartPublished,
     variableId,
 } from "./fixtures.js"
 
@@ -91,7 +93,6 @@ describe("Charts API", { timeout: 15000 }, () => {
             ...testChartConfig,
             id: chartId,
             version: 1,
-            isPublished: false,
         })
 
         const patchConfig = await env.fetchJson(
@@ -437,7 +438,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
         expect(fullConfig).toEqual({
             $schema: latestGrapherConfigSchema,
             id: chartId,
-            isPublished: false,
             version: 1,
             slug: "test-chart",
             title: "Test chart",
@@ -457,7 +457,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: 1,
-            isPublished: false,
             slug: "test-chart",
             title: "Test chart",
             chartTypes: ["Marimekko"],
@@ -487,7 +486,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: 1,
-            isPublished: false,
             dimensions: [{ property: "y", variableId: 1 }],
             selectedEntityNames: [],
             slug: "test-chart",
@@ -503,7 +501,6 @@ describe("Indicator-level chart configs", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: 1,
-            isPublished: false,
             slug: "test-chart",
             title: "Test chart",
             chartTypes: ["Marimekko"],
@@ -1415,7 +1412,6 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
         const fullConfig = await env.fetchJson(
             `/charts/${response.chartId}.config.json`
         )
-        expect(fullConfig.isPublished).toBe(false)
         expect(fullConfig.slug).toBeUndefined()
     })
 
@@ -1439,7 +1435,6 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
         const fullConfig = await env.fetchJson(
             `/charts/${response.chartId}.config.json`
         )
-        expect(fullConfig.isPublished).toBe(false)
         expect(fullConfig.slug).toBe("unique-draft-slug")
     })
 
@@ -1520,35 +1515,24 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
     })
 
     it("should reject publishing a chart with an empty slug", async () => {
-        // Create a draft without a slug
-        const draftConfig = {
-            $schema: latestGrapherConfigSchema,
-            title: "Draft to publish",
-            chartTypes: ["LineChart"],
-        }
-
         const createResponse = await env.request({
             method: "POST",
             path: "/charts",
-            body: JSON.stringify(draftConfig),
+            body: JSON.stringify({
+                $schema: latestGrapherConfigSchema,
+                title: "Draft to publish",
+                chartTypes: ["LineChart"],
+            }),
         })
         expect(createResponse.success).toBe(true)
 
-        // Try to publish it without adding a slug
-        const publishConfig = {
-            $schema: latestGrapherConfigSchema,
-            title: "Draft to publish",
-            chartTypes: ["LineChart"],
-            isPublished: true,
-        }
-
         const publishResponse = await env.request({
-            method: "PUT",
+            method: "PATCH",
             path: `/charts/${createResponse.chartId}`,
-            body: JSON.stringify(publishConfig),
+            body: JSON.stringify({ published: true }),
+            expectStatus: 400,
         })
 
-        expect(publishResponse.success).toBe(false)
         expect(publishResponse.error.message).toContain("Invalid chart slug")
     })
 
@@ -1616,7 +1600,6 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
             slug: "redirect-bug-original",
             title: "Chart 1",
             chartTypes: ["LineChart"],
-            isPublished: true,
         }
         const response1 = await env.request({
             method: "POST",
@@ -1625,6 +1608,7 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
         })
         expect(response1.success).toBe(true)
         const chartId1 = response1.chartId
+        await setChartPublished(env, chartId1, true)
 
         // Rename chart 1 to create a redirect
         const chart1Renamed = {
@@ -1678,6 +1662,37 @@ describe("Chart slug validation", { timeout: 15000 }, () => {
             `/charts/${chartId2}.config.json`
         )
         expect(fullConfig.title).toBe("Chart 2 Updated")
+    })
+
+    it("leaves no redirect from the slug a chart is renamed back to", async () => {
+        const config = {
+            $schema: latestGrapherConfigSchema,
+            slug: "rename-back-a",
+            title: "Renamed back",
+            chartTypes: ["LineChart"],
+        }
+        const { chartId } = await env.request({
+            method: "POST",
+            path: "/charts",
+            body: JSON.stringify(config),
+        })
+        await setChartPublished(env, chartId, true)
+
+        const renameTo = async (slug: string): Promise<string[]> => {
+            const response = await env.request({
+                method: "PUT",
+                path: `/charts/${chartId}`,
+                body: JSON.stringify({ ...config, slug }),
+            })
+            expect(response.success).toBe(true)
+            return env
+                .testKnex("chart_slug_redirects")
+                .where({ chart_id: chartId })
+                .pluck("slug")
+        }
+
+        expect(await renameTo("rename-back-b")).toEqual(["rename-back-a"])
+        expect(await renameTo("rename-back-a")).toEqual(["rename-back-b"])
     })
 })
 
@@ -1876,7 +1891,6 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
             $schema: latestGrapherConfigSchema,
             id: chartId,
             version: patchConfig.version,
-            isPublished: false,
             slug: "etl-authored-chart",
         })
 
@@ -1885,7 +1899,6 @@ describe("ETL config upsert by config UUID", { timeout: 15000 }, () => {
         expect(fullConfig).toMatchObject({
             slug: "etl-authored-chart",
             title: "Title from the ETL config",
-            isPublished: false,
         })
         expect(fullConfig.dimensions).toEqual([{ variableId, property: "y" }])
 
@@ -2104,6 +2117,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
     it("publishes a draft with a slug", async () => {
         const chartId = await createDraft("publish-me")
+        const revisionCountBefore = await env.getCount(ChartRevisionsTableName)
 
         const response = await env.request({
             method: "PATCH",
@@ -2113,12 +2127,10 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response).toEqual({ success: true })
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
-        expect(fullConfig.isPublished).toBe(true)
-        const patchConfig = await env.fetchJson(
-            `/charts/${chartId}.patchConfig.json`
+        expect(fullConfig.version).toBe(1)
+        expect(await env.getCount(ChartRevisionsTableName)).toBe(
+            revisionCountBefore
         )
-        expect(patchConfig.isPublished).toBe(true)
-        expect(fullConfig.version).toBe(2)
 
         const chartRow = await env
             .testKnex(ChartsTableName)
@@ -2145,7 +2157,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         expect(response).toEqual({ success: true })
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
-        expect(fullConfig.version).toBe(2)
+        expect(fullConfig.version).toBe(1)
     })
 
     it("unpublishes a chart and removes its slug redirects", async () => {
@@ -2167,8 +2179,6 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         })
         expect(response).toEqual({ success: true })
 
-        const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
-        expect(fullConfig.isPublished).toBe(false)
         const chartRow = await env
             .testKnex(ChartsTableName)
             .where("id", chartId)
@@ -2224,7 +2234,6 @@ describe("Chart publishing", { timeout: 15000 }, () => {
 
         const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
         expect(fullConfig.version).toBe(1)
-        expect(fullConfig.isPublished).toBe(false)
     })
 
     it("rejects a body with neither published nor forceDatapage", async () => {
@@ -2245,68 +2254,80 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         })
     })
 
-    it("still publishes and unpublishes through a PUT that flips isPublished", async () => {
-        const chartId = await createDraft("put-still-publishes")
-        const draftRow = await env
+    function makeSchema012ConfigWithIsPublished(
+        slug: string,
+        isPublished: boolean
+    ): Record<string, unknown> {
+        return {
+            ...draftConfig(slug),
+            $schema:
+                "https://files.ourworldindata.org/schemas/grapher-schema.012.json",
+            isPublished,
+        }
+    }
+
+    async function readPublishedColumn(chartId: number): Promise<boolean> {
+        const row = await env
             .testKnex(ChartsTableName)
             .where("id", chartId)
             .first()
-        expect(draftRow.published).toBe(0)
+        return Boolean(row.published)
+    }
 
-        const published = await env.request({
+    it("keeps a draft a draft when a PUT sends a 012 config with isPublished: true", async () => {
+        const chartId = await createDraft("put-keeps-draft")
+
+        const response = await env.request({
             method: "PUT",
             path: `/charts/${chartId}`,
-            body: JSON.stringify({
-                ...draftConfig("put-still-publishes"),
-                isPublished: true,
-            }),
+            body: JSON.stringify(
+                makeSchema012ConfigWithIsPublished("put-keeps-draft", true)
+            ),
         })
-        expect(published.success).toBe(true)
-        const publishedConfig = await env.fetchJson(
-            `/charts/${chartId}.config.json`
-        )
-        expect(publishedConfig.isPublished).toBe(true)
-        const publishedRow = await env
-            .testKnex(ChartsTableName)
-            .where("id", chartId)
-            .first()
-        expect(publishedRow.publishedAt).not.toBeNull()
-        expect(publishedRow.published).toBe(1)
 
-        const unpublished = await env.request({
-            method: "PUT",
-            path: `/charts/${chartId}`,
-            body: JSON.stringify({
-                ...draftConfig("put-still-publishes"),
-                isPublished: false,
-            }),
-        })
-        expect(unpublished.success).toBe(true)
-        const unpublishedConfig = await env.fetchJson(
-            `/charts/${chartId}.config.json`
-        )
-        expect(unpublishedConfig.isPublished).toBe(false)
-        const unpublishedRow = await env
-            .testKnex(ChartsTableName)
-            .where("id", chartId)
-            .first()
-        expect(unpublishedRow.published).toBe(0)
+        expect(response.success).toBe(true)
+        expect(await readPublishedColumn(chartId)).toBe(false)
     })
 
-    it("creates a published chart through a POST with isPublished", async () => {
+    it("keeps a published chart published when a PUT saves its config", async () => {
+        const chartId = await createDraft("put-keeps-published")
+        await setChartPublished(env, chartId, true)
+
+        const response = await env.request({
+            method: "PUT",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify(draftConfig("put-keeps-published")),
+        })
+
+        expect(response.success).toBe(true)
+        expect(await readPublishedColumn(chartId)).toBe(true)
+    })
+
+    it("keeps a published chart published when a PUT sends a 012 config with isPublished: false", async () => {
+        const chartId = await createDraft("put-ignores-false")
+        await setChartPublished(env, chartId, true)
+
+        const response = await env.request({
+            method: "PUT",
+            path: `/charts/${chartId}`,
+            body: JSON.stringify(
+                makeSchema012ConfigWithIsPublished("put-ignores-false", false)
+            ),
+        })
+
+        expect(response.success).toBe(true)
+        expect(await readPublishedColumn(chartId)).toBe(true)
+    })
+
+    it("creates a draft when a POST sends a 012 config with isPublished: true", async () => {
         const created = await env.request({
             method: "POST",
             path: "/charts",
-            body: JSON.stringify({
-                ...draftConfig("post-published"),
-                isPublished: true,
-            }),
+            body: JSON.stringify(
+                makeSchema012ConfigWithIsPublished("post-stays-draft", true)
+            ),
         })
 
-        const chartRow = await env
-            .testKnex(ChartsTableName)
-            .where("id", created.chartId)
-            .first()
-        expect(chartRow.published).toBe(1)
+        expect(await readPublishedColumn(created.chartId)).toBe(false)
     })
 })

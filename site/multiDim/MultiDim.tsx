@@ -30,7 +30,9 @@ import MultiDimEmbedSettingsPanel from "./MultiDimEmbedSettingsPanel.js"
 import { useBaseGrapherConfig, useMultiDimAnalytics } from "./hooks.js"
 import { useMobxStateToReactState } from "../hooks.js"
 import {
+    ADMIN_BASE_URL,
     BAKED_GRAPHER_URL,
+    FONTS_CSS_URL,
     CATALOG_URL,
     DATA_API_URL,
 } from "../../settings/clientSettings.mjs"
@@ -85,6 +87,10 @@ export default function MultiDim({
                 assetMap,
             }),
         archiveContext,
+        chartPageUrl:
+            slug && isPublished ? `${BAKED_GRAPHER_URL}/${slug}` : undefined,
+        adminBaseUrl: ADMIN_BASE_URL,
+        fontsCssUrl: FONTS_CSS_URL,
         isConfigReady: false,
     })
     /* oxlint-enable react/refs */
@@ -201,7 +207,6 @@ export default function MultiDim({
         manager.current.analyticsContext = analyticsContext
         if (isPublished)
             manager.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${newView.fullConfigId}`
-        if (slug) manager.current.baseUrl = `${BAKED_GRAPHER_URL}/${slug}`
 
         const newGrapherParams: GrapherQueryParams = {
             ...(viewParams.source === "url"
@@ -239,9 +244,7 @@ export default function MultiDim({
                     ...baseGrapherConfig,
                     ...localGrapherConfig,
                 }
-                if (slug) {
-                    grapherConfig.slug = slug // Needed for the URL used for sharing.
-                }
+                if (slug) grapherConfig.slug = slug
                 runInAction(() => {
                     grapherState.setAuthoredVersion(grapherConfig)
                     grapherState.reset()
@@ -311,7 +314,7 @@ export default function MultiDim({
     }, [bounds, grapherStateRef])
 
     // The full page at the current view: grapher's canonical URL is the
-    // mdim page (manager.baseUrl) plus its changed params and the dimension
+    // mdim page plus its changed params and the dimension
     // choices, which it keeps as external query params. No `enabled` check
     // needed: the GrapherState exists from the first render and is never
     // replaced.

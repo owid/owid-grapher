@@ -51,6 +51,6 @@ test("copying the YAML for the ETL leaves out chart-specific fields", async ({
         title: "Test chart",
         subtitle: "A subtitle for the ETL",
     })
-    for (const field of ["id", "dimensions", "version", "isPublished"])
+    for (const field of ["id", "dimensions", "version"])
         expect(copied).not.toHaveProperty(field)
 })

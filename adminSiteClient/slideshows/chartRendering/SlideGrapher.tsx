@@ -16,6 +16,7 @@ import {
 } from "@ourworldindata/grapher"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
@@ -81,14 +82,14 @@ export function SlideGrapher(props: SlideGrapherProps): React.ReactElement {
 
     const grapherConfig = useMemo(
         () => ({
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
+            chartPageUrl: `${BAKED_GRAPHER_URL}/${slug}`,
             ...getSlideshowGrapherConfig({
                 interactiveCharts: props.interactiveCharts ?? false,
             }),
-            isPublished: true,
         }),
-        [props.interactiveCharts]
+        [slug, props.interactiveCharts]
     )
 
     // Effect events so the reaction-setup effect can stay mount-only.

@@ -195,7 +195,7 @@ import {
     EntitiesByRegionGroup,
 } from "./RegionGroups.js"
 import {
-    MinimalNarrativeChartInfo,
+    NarrativeChartContext,
     GrapherProgrammaticInterface,
     GrapherManager,
 } from "./Grapher.js"
@@ -217,7 +217,6 @@ import {
     DEFAULT_GRAPHER_BOUNDS,
     ActionMenu,
     GrapherModal,
-    GRAPHER_PROD_URL,
     DEFAULT_GRAPHER_WIDTH,
     DEFAULT_GRAPHER_HEIGHT,
     STATIC_EXPORT_DETAIL_SPACING,
@@ -307,9 +306,6 @@ export class GrapherState
 
     /** The longer subtitle text to show beneath the title */
     subtitle: string | undefined = undefined
-
-    /** Indicates if the chart is published on Our World In Data or still in draft */
-    isPublished: boolean | undefined = undefined
 
     /** The page containing this chart where more context can be found */
     originUrl: string | undefined = undefined
@@ -548,15 +544,15 @@ export class GrapherState
     sizeSlug: ColumnSlug | undefined = undefined
     tableSlugs: ColumnSlugs | undefined = undefined
 
-    bakedGrapherURL: string | undefined = undefined
-    canonicalUrlOverride: string | null | undefined = undefined
+    _chartPageUrl: string | undefined = undefined
+    fontsCssUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
 
     isEmbeddedInAnOwidPage?: boolean = false
     isEmbeddedInADataPage?: boolean = false
 
     archiveContext?: ArchiveContext
-    narrativeChartInfo?: MinimalNarrativeChartInfo = undefined
+    narrativeChartContext?: NarrativeChartContext = undefined
 
     analytics: GrapherAnalytics
 
@@ -653,6 +649,7 @@ export class GrapherState
 
     enableKeyboardShortcuts: boolean = false
     bindUrlToWindow: boolean = false
+    enableServerSideDownloads: boolean = true
 
     slideShow: SlideShowController<any> | undefined = undefined
 
@@ -711,7 +708,6 @@ export class GrapherState
             showYearLabels: observable.ref,
             hasMapTab: observable.ref,
             tab: observable.ref,
-            isPublished: observable.ref,
             baseColorScheme: observable.ref,
             invertColorScheme: observable.ref,
             hideConnectedScatterLines: observable,
@@ -755,8 +751,8 @@ export class GrapherState
             windowInnerWidth: observable.ref,
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
-            bakedGrapherURL: observable,
-            canonicalUrlOverride: observable,
+            _chartPageUrl: observable,
+            fontsCssUrl: observable,
             externalQueryParams: observable.ref,
             _inputTable: observable.ref,
             legacyConfigAsAuthored: observable.ref,
@@ -823,7 +819,7 @@ export class GrapherState
         this.recommendedIframeEmbedHeight = options.recommendedIframeEmbedHeight
         this.staticBounds = options.staticBounds ?? DEFAULT_GRAPHER_BOUNDS
 
-        this.narrativeChartInfo = options.narrativeChartInfo
+        this.narrativeChartContext = options.narrativeChartContext
         this.archiveContext = options.archiveContext
 
         this.populateFromQueryParams(
@@ -841,8 +837,8 @@ export class GrapherState
 
         updatePersistables(this, obj)
 
-        this.bindUrlToWindow = obj.bindUrlToWindow ?? false
-        this.canonicalUrlOverride = obj.canonicalUrl
+        // updatePersistables skips accessors, and chartPageUrl is one
+        if ("chartPageUrl" in obj) this.chartPageUrl = obj.chartPageUrl
 
         // Update selection
         if (obj.selectedEntityNames)
@@ -1670,7 +1666,8 @@ export class GrapherState
 
     @computed get createNarrativeChartUrl(): string | undefined {
         const adminPath = this.manager?.adminCreateNarrativeChartPath
-        if (!this.showAdminControls || !adminPath) return undefined
+        if (!this.showAdminControls || !this.adminBaseUrl || !adminPath)
+            return undefined
 
         const url = Url.fromURL(`${this.adminBaseUrl}/admin/${adminPath}`)
 
@@ -2228,21 +2225,6 @@ export class GrapherState
         })
 
         return validDimensions
-    }
-
-    @computed get originUrlWithProtocol(): string {
-        if (!this.originUrl) return ""
-        let url = this.originUrl
-
-        // If the URL is relative, make it absolute to ourworldindata.org.
-        // we could also opt to make it relative to bakedGrapherUrl, but then we'd
-        // end up with different URLs than prod on staging servers and in the SVG tester,
-        // which could also affect positioning.
-        if (url.startsWith("/")) {
-            url = new URL(url, GRAPHER_PROD_URL).href
-        }
-        if (!url.startsWith("http")) url = `https://${url}`
-        return url
     }
 
     @computed get timelineHandleTimeBounds(): TimeBounds {
@@ -3580,7 +3562,7 @@ export class GrapherState
         return {
             slug: ctx?.slug ?? this.slug,
             viewConfigId: ctx?.viewConfigId,
-            narrativeChartName: this.narrativeChartInfo?.name,
+            narrativeChartName: this.narrativeChartContext?.name,
         }
     }
 
@@ -3848,14 +3830,13 @@ export class GrapherState
     // Whether a server-side download is available for the download modal
     @computed get isServerSideDownloadAvailable(): boolean {
         return (
+            this.enableServerSideDownloads &&
             // We're not on an archival grapher page
             !this.isOnArchivalPage &&
             // We're not inside the admin
             getWindowAdmin() === undefined &&
-            // We're not in a narrative chart
-            !this.narrativeChartInfo &&
-            // We have a baseUrl to send the request to
-            !!this.baseUrl
+            // We have a page url to send the request to
+            !!this.chartPageUrl
         )
     }
 
@@ -4137,31 +4118,23 @@ export class GrapherState
         })
     }
 
-    /** Static root URL of the chart, e.g. https://ourworldindata.org/grapher/life-expectancy */
-    @computed get baseUrl(): string | undefined {
+    @computed get chartPageUrl(): string | undefined {
+        if (this.narrativeChartContext) return undefined
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
-
-        if (this.manager?.baseUrl) return this.manager.baseUrl
-
-        return this.isPublished
-            ? `${this.bakedGrapherURL ?? "/grapher"}/${this.displaySlug}`
-            : undefined
+        return this._chartPageUrl
     }
 
-    @computed private get canonicalUrlIfIsNarrativeChart(): string | undefined {
-        if (!this.narrativeChartInfo) return undefined
+    set chartPageUrl(url: string | undefined) {
+        this._chartPageUrl = url
+    }
 
-        const { parentChartSlug, queryParamsForParentChart } =
-            this.narrativeChartInfo
+    @computed private get canonicalQueryStr(): string {
+        if (!this.narrativeChartContext) return this.queryStr
 
-        const combinedQueryParams = {
-            ...queryParamsForParentChart,
+        return queryParamsToStr({
+            ...this.narrativeChartContext.parentChartQueryParams,
             ...this.changedParams,
-        }
-
-        return `${this.bakedGrapherURL}/${parentChartSlug}${queryParamsToStr(
-            combinedQueryParams
-        )}`
+        })
     }
 
     /**
@@ -4169,19 +4142,10 @@ export class GrapherState
      * e.g. https://ourworldindata.org/grapher/life-expectancy?tab=map
      */
     @computed get canonicalUrl(): string | undefined {
-        if (this.canonicalUrlOverride !== undefined)
-            return this.canonicalUrlOverride ?? undefined
-        return (
-            this.canonicalUrlIfIsNarrativeChart ??
-            (this.baseUrl ? this.baseUrl + this.queryStr : undefined)
-        )
-    }
-
-    @computed get isOnCanonicalUrl(): boolean {
-        if (!this.canonicalUrl) return false
-        return (
-            getWindowUrl().pathname === Url.fromURL(this.canonicalUrl).pathname
-        )
+        const pageUrl =
+            this.narrativeChartContext?.parentChartPageUrl ?? this.chartPageUrl
+        if (!pageUrl) return undefined
+        return pageUrl + this.canonicalQueryStr
     }
 
     private makeEmbedUrl(baseUrl: string): string {

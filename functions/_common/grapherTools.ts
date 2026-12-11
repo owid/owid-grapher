@@ -351,17 +351,14 @@ export async function initGrapher(
     const bounds = new Bounds(0, 0, layout.svgWidth, layout.svgHeight)
     const grapherState = new GrapherState({
         ...grapherConfigResponse.grapherConfig,
-        bakedGrapherURL: grapherBaseUrl,
         queryStr: "?" + searchParams.toString(),
         bounds,
         staticBounds: bounds,
         baseFontSize: layout.fontSize,
         variant: imageRequest.variant,
         labelMode: imageRequest.labelMode,
-        manager: {
-            // Set the baseUrl to ensure mdims have correct canonical URL in the metadata json
-            baseUrl: `${grapherBaseUrl}/${identifier.id}`,
-        },
+        chartPageUrl: getChartPageUrl(identifier),
+        fontsCssUrl: `${new URL(grapherBaseUrl).origin}/fonts.css`,
         additionalDataLoaderFn,
     })
     runInAction(() => {
@@ -377,6 +374,11 @@ export async function initGrapher(
         multiDimAvailableDimensions:
             grapherConfigResponse.multiDimAvailableDimensions,
     }
+}
+
+function getChartPageUrl(identifier: GrapherIdentifier): string | undefined {
+    if (identifier.type === "uuid") return undefined
+    return `${grapherBaseUrl}/${identifier.id}`
 }
 
 /**

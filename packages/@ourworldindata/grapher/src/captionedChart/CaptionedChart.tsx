@@ -58,7 +58,6 @@ export interface CaptionedChartManager
         DataTableManager,
         ControlsRowManager {
     base: React.RefObject<HTMLDivElement | null>
-    bakedGrapherURL?: string
     isReady?: boolean
 
     // bounds
@@ -71,6 +70,7 @@ export interface CaptionedChartManager
     isSmall?: boolean
     isMedium?: boolean
     fontSize?: number
+    fontsCssUrl?: string
 
     // state
     activeTab?: GrapherTabName

@@ -1,7 +1,10 @@
 import React from "react"
 import { ResolvedSlideChartInfo } from "@ourworldindata/types"
 import { parseSlideChartUrl } from "./slideshowUtils.js"
-import { GRAPHER_DYNAMIC_CONFIG_URL } from "../../settings/clientSettings.mjs"
+import {
+    BAKED_GRAPHER_URL,
+    GRAPHER_DYNAMIC_CONFIG_URL,
+} from "../../settings/clientSettings.mjs"
 import { SiteSlideGrapher } from "./SiteSlideGrapher.js"
 import { SiteSlideExplorer } from "./SiteSlideExplorer.js"
 
@@ -38,6 +41,7 @@ export function SiteSlideChartEmbed(props: {
     return (
         <SiteSlideGrapher
             configUrl={configUrl}
+            chartPageUrl={`${BAKED_GRAPHER_URL}/${parsed.slug}`}
             queryStr={parsed.queryString}
             interactiveCharts={interactiveCharts}
         />

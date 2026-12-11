@@ -68,16 +68,19 @@ export interface OriginUrlSuggestion {
 export interface ConfigEditorManager {
     patchConfig: GrapherInterface
     baseConfig?: GrapherInterface
-    isPublished?: boolean
 
     store: IndicatorStore
     /** Where the preview loads catalog data, such as region lists, from */
     catalogUrl?: string
+    /** Without it, the preview links to no admin pages */
+    adminBaseUrl?: string
     scatterDefaults?: OwidChartDimensionInterface[]
     /** Without it, indicator names are plain text */
     indicatorUrl?: (
         dimension: OwidChartDimensionInterface
     ) => string | undefined
+    /** The preview links to `<chartPageBaseUrl>/<slug>`; without it, the preview has no chart page */
+    chartPageBaseUrl?: string
 
     onSave: (
         config: GrapherInterface,
@@ -122,6 +125,7 @@ export class ConfigEditor {
         this.store = this.manager.store
 
         this.grapherState = new GrapherState({
+            adminBaseUrl: this.manager.adminBaseUrl,
             additionalDataLoaderFn: (catalogKey) =>
                 loadCatalogData(catalogKey, {
                     baseUrl: this.manager.catalogUrl ?? PUBLIC_CATALOG_URL,
@@ -162,6 +166,11 @@ export class ConfigEditor {
             reaction(
                 () => this.isModified,
                 (isModified) => this.manager.onModifiedChange?.(isModified)
+            ),
+            reaction(
+                () => this.chartPageUrl,
+                (url) => (this.grapherState.chartPageUrl = url),
+                { fireImmediately: true }
             )
         )
         if (this.manager.syncTabWithUrl)
@@ -261,14 +270,15 @@ export class ConfigEditor {
         return new EditorFeatures(this)
     }
 
-    withPublicationState(config: GrapherInterface): GrapherInterface {
-        const { isPublished } = this.manager
-        return isPublished === undefined ? config : { ...config, isPublished }
+    @computed private get chartPageUrl(): string | undefined {
+        const { chartPageBaseUrl } = this.manager
+        if (!chartPageBaseUrl) return undefined
+        return `${chartPageBaseUrl}/${this.grapherState.displaySlug}`
     }
 
     @action.bound updateLiveGrapher(config: GrapherInterface): void {
         this.grapherState.reset()
-        this.grapherState.updateFromObject(this.withPublicationState(config))
+        this.grapherState.updateFromObject(config)
         this.grapherState.updateAuthoredVersion(config)
     }
 

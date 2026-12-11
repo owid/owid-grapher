@@ -29,7 +29,6 @@ import {
     AnnotationFieldsInTitle,
     GrapherInterface,
     GrapherTooltipAnchor,
-    NarrativeChartInfo,
     ArchiveContext,
     AdditionalGrapherDataFetchFn,
     GrapherVariant,
@@ -74,17 +73,15 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     bounds?: Bounds
     /** @internal */
     table?: OwidTable
-    /** @internal */
-    baseUrl?: string
-    /** Base URL that chart page links are derived from: published charts link
-     *  to `<bakedGrapherURL>/<slug>`. Defaults to `"/grapher"`. */
-    bakedGrapherURL?: string
-    /** The URL of the chart's own page, which the title and the "Explore the
-     *  data" button link to and the share menu shares. Overrides the URL
-     *  derived from `bakedGrapherURL` and `slug`. `null` means the chart has
-     *  no such page: the title is plain text, and the "Explore the data"
-     *  button and share menu are not shown. */
-    canonicalUrl?: string | null
+    /** The URL of the chart's own page, without a query string. Without it
+     *  the chart has no page: its title is plain text, and it has no
+     *  "Explore the data" button, share menu, embed code or server-side
+     *  downloads. */
+    chartPageUrl?: string
+    /** Whether `<chartPageUrl>.zip`, `.csv`, `.metadata.json` and `.png` exist */
+    enableServerSideDownloads?: boolean
+    /** URL of the font stylesheet that SVG exports import, `/fonts.css` by default */
+    fontsCssUrl?: string
     /** @internal */
     adminBaseUrl?: string
     /** @internal */
@@ -135,7 +132,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hasTableTab?: boolean
     /** Whether to hide the "Explore the data" button, which links to the
      *  chart's own page. Defaults to `true`, except inside an iframe, where
-     *  the button is always shown. Never shown without a `canonicalUrl`. */
+     *  the button is always shown. Without a `chartPageUrl` it is never
+     *  shown. */
     hideExploreTheDataButton?: boolean
     /** Hide the related question link below the chart. */
     hideRelatedQuestion?: boolean
@@ -162,7 +160,7 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     recommendedIframeEmbedHeight?: number
 
     /** @internal */
-    narrativeChartInfo?: MinimalNarrativeChartInfo
+    narrativeChartContext?: NarrativeChartContext
     /** @internal */
     archiveContext?: ArchiveContext
 
@@ -172,10 +170,12 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     additionalDataLoaderFn?: AdditionalGrapherDataFetchFn
 }
 
-export type MinimalNarrativeChartInfo = Pick<
-    NarrativeChartInfo,
-    "name" | "parentChartSlug" | "queryParamsForParentChart"
->
+export interface NarrativeChartContext {
+    name: string
+    parentChartSlug: string
+    parentChartPageUrl: string
+    parentChartQueryParams: QueryParams
+}
 
 interface AnalyticsContext {
     slug?: string
@@ -183,7 +183,6 @@ interface AnalyticsContext {
 }
 
 export interface GrapherManager {
-    baseUrl?: string
     queryStr?: string
     selection?: SelectionArray
     focusArray?: FocusArray
@@ -513,7 +512,7 @@ export class Grapher extends React.Component<GrapherProps> {
                 data-grapher-url={JSON.stringify({
                     grapherUrl: this.grapherState.canonicalUrl,
                     narrativeChartName:
-                        this.grapherState.narrativeChartInfo?.name,
+                        this.grapherState.narrativeChartContext?.name,
                     viewConfigId:
                         this.grapherState.analyticsContext.viewConfigId,
                 })}
@@ -643,14 +642,14 @@ export class Grapher extends React.Component<GrapherProps> {
                             if (!this.hasLoggedGAViewEvent) {
                                 this.hasLoggedGAViewEvent = true
 
-                                if (this.grapherState.narrativeChartInfo) {
+                                const { narrativeChartContext } =
+                                    this.grapherState
+                                if (narrativeChartContext) {
                                     this.grapherState.analytics.logGrapherView(
-                                        this.grapherState.narrativeChartInfo
-                                            .parentChartSlug,
+                                        narrativeChartContext.parentChartSlug,
                                         {
                                             narrativeChartName:
-                                                this.grapherState
-                                                    .narrativeChartInfo.name,
+                                                narrativeChartContext.name,
                                         }
                                     )
                                     this.hasLoggedGAViewEvent = true

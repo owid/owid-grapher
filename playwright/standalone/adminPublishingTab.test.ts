@@ -94,11 +94,13 @@ test.describe("Copy as Markdown", () => {
     }) => {
         await context.grantPermissions(["clipboard-read", "clipboard-write"])
         const editor = await openEditor(
-            await seedChart({
-                ...lineChart(indicators.lifeExpectancy),
-                slug: "published-life-expectancy",
-                isPublished: true,
-            })
+            await seedChart(
+                {
+                    ...lineChart(indicators.lifeExpectancy),
+                    slug: "published-life-expectancy",
+                },
+                { published: true }
+            )
         )
         const form = await editor.openTab("Publishing")
 

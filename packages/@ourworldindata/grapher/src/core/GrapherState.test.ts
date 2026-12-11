@@ -2806,28 +2806,17 @@ describe("isStaticLayoutResponsive", () => {
 })
 
 describe("urls", () => {
-    it("can change base url", () => {
-        const url = new GrapherState({
-            isPublished: true,
-            slug: "foo",
-            bakedGrapherURL: "/grapher",
-        })
-        expect(url.baseUrl).toEqual("/grapher/foo")
-    })
-
     it("does not include country param in url if unchanged", () => {
         const grapher = new GrapherState({
+            chartPageUrl: "/grapher/foo",
             selectedEntityNames: ["Iceland", "Afghanistan"],
         })
-        grapher.isPublished = true
-        expect(grapher.canonicalUrl?.includes("country")).toBeFalsy()
+        expect(grapher.canonicalUrl).toBe("/grapher/foo")
     })
 
     it("includes the tab param in embed url even if it's the default value", () => {
         const grapher = new GrapherState({
-            isPublished: true,
-            slug: "foo",
-            bakedGrapherURL: "/grapher",
+            chartPageUrl: "/grapher/foo",
             tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
             hasMapTab: true,
         })
