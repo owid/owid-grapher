@@ -37,21 +37,6 @@
     margin-right: 4px;
 }
 
-.dataset-page-header__avatar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    margin-right: 4px;
-    border-radius: 50%;
-    background: $blue-90;
-    color: $white;
-    font-size: 0.625rem;
-    font-weight: 700;
-    object-fit: cover;
-}
-
 .dataset-page-header__key-info {
     display: grid;
     grid-template-columns: repeat(4, 1fr);

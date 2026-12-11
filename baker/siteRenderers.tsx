@@ -73,7 +73,7 @@ import {
     getImageMetadataByFilenames,
 } from "../db/db.js"
 import { loadTopicTagGraph } from "../db/model/TagGraph.js"
-import { getMinimalAuthorsByNames } from "../db/model/Gdoc/GdocBase.js"
+import { getLinkedAuthorsForOwners } from "./DatapageHelpers.js"
 import { ProminentLink } from "../site/blocks/ProminentLink.js"
 import { formatUrls } from "../site/formatting.js"
 
@@ -578,10 +578,6 @@ export const renderDatasetPage = async (
             await getChartsForDatasetPageTable(knex, catalogPathsByColumn)
         )
     }
-    const ownerName = files.manifest.owners?.[0]?.name
-    const ownerImageUrl = ownerName
-        ? await getAuthorImageUrl(knex, ownerName)
-        : undefined
     // The articles and topic pages that embed the charts of any of the tables
     const relatedPages = await getPagesEmbeddingCharts(knex, {
         charts: chartLookups.flatMap((lookup) => lookup.charts),
@@ -599,32 +595,26 @@ export const renderDatasetPage = async (
     const dataset = makeDatasetPageData(
         files,
         chartLookups,
-        ownerImageUrl,
         makeRelatedResearch(relatedPages, featuredImageUrls, BAKED_BASE_URL)
+    )
+    // The owners and their photos, for the byline
+    const linkedAuthors = await getLinkedAuthorsForOwners(
+        knex,
+        dataset.managedBy
+    )
+    const imageMetadata = await getImageMetadataByFilenames(
+        knex,
+        linkedAuthors.flatMap((author) => author.featuredImage ?? [])
     )
     return renderToHtmlPage(
         <DatasetPage
             dataset={dataset}
+            linkedAuthors={linkedAuthors}
+            imageMetadata={imageMetadata}
             baseUrl={BAKED_BASE_URL}
             jsonLd={files.jsonLd}
         />
     )
-}
-
-/** The photo of a team member, from their published author page, if they have one */
-async function getAuthorImageUrl(
-    knex: KnexReadonlyTransaction,
-    name: string
-): Promise<string | undefined> {
-    const [author] = await getMinimalAuthorsByNames(knex, [name])
-    if (!author?.featuredImage) return undefined
-    const images = await getImageMetadataByFilenames(knex, [
-        author.featuredImage,
-    ])
-    const cloudflareId = images[author.featuredImage]?.cloudflareId
-    return cloudflareId
-        ? `${CLOUDFLARE_IMAGES_URL}/${cloudflareId}/w=96`
-        : undefined
 }
 
 export const renderSubscribePage = (): string => {
