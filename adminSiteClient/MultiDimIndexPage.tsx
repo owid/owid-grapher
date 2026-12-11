@@ -352,12 +352,18 @@ function createColumns(
         sort.key === key ? sort.order : null
     return [
         {
+            // The thumbnail and the title read as one cell, so the header
+            // starts above the thumbnail. antd centres a header over two
+            // columns unless told otherwise.
+            title: "Multi-dim",
+            colSpan: 2,
+            align: "left",
             key: "preview",
             width: 112,
             render: (_, mdim) => <PreviewCell mdim={mdim} />,
         },
         {
-            title: "Multi-dim",
+            colSpan: 0,
             key: "multiDim",
             render: (_, mdim) => (
                 <MultiDimCell

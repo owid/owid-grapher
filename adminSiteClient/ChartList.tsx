@@ -514,12 +514,18 @@ function createColumns({
 
     return excludeUndefined([
         {
+            // The thumbnail and the title read as one cell, so the header
+            // starts above the thumbnail. antd centres a header over two
+            // columns unless told otherwise.
+            title: "Chart",
+            colSpan: 2,
+            align: "left",
             key: "preview",
             width: 112,
             render: (_, chart) => <PreviewCell chart={chart} />,
         },
         {
-            title: "Chart",
+            colSpan: 0,
             key: "chart",
             render: (_, chart) => (
                 <ChartCell
