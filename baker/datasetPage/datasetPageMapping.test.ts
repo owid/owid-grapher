@@ -550,6 +550,18 @@ describe("makeDatasetPageData, for a manifest without the new fields", () => {
         ])
     })
 
+    it("has no links to this version when the version isn't a date", () => {
+        const [table] = makeDatasetWithoutCharts({
+            ...manifestWithoutNewFields,
+            version: "latest",
+        }).tables
+        expect(table.downloads.map((file) => file.versionedUrl)).toEqual([
+            undefined,
+            undefined,
+            undefined,
+        ])
+    })
+
     it("lists the table's codebook and sources files", () => {
         const [table] = makeDatasetWithoutCharts(
             manifestWithoutNewFields

@@ -37,6 +37,7 @@ import {
     getDatasetPageSlug,
     type DatasetPageListEntry,
 } from "./datasetPage/datasetPageFiles.js"
+import { formatVersionDate } from "./datasetPage/datasetPageMapping.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 
 interface SitemapUrl {
@@ -219,13 +220,14 @@ export const makeSitemap = async (
             }))
         )
         .concat(
-            datasetPages.map(({ key, lastmod }) => ({
+            datasetPages.map(({ key, version }) => ({
                 loc: urljoin(
                     BAKED_BASE_URL,
                     "datasets",
                     getDatasetPageSlug(key)
                 ),
-                lastmod,
+                // A version like "latest" says nothing about when it changed
+                lastmod: formatVersionDate(version) ? version : undefined,
             }))
         )
 

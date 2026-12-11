@@ -245,11 +245,21 @@ export function makeSources(
     return [...sources.values()]
 }
 
+/**
+ * Only a dated version has files of its own that never change: those of a
+ * version like "latest" are replaced at each release, so the page offers no
+ * links to "this version" for it.
+ */
+function isDatedVersion(files: DatasetPageFiles): boolean {
+    return formatVersionDate(files.manifest.version) !== undefined
+}
+
 function makeDownloads(
     files: DatasetPageFiles,
     tableName: string
 ): DatasetDownloadFile[] {
     const allFiles = files.manifest.files
+    const hasVersionedFiles = isDatedVersion(files)
     const downloads: DatasetDownloadFile[] = []
     for (const format of DOWNLOAD_FORMATS) {
         const file = allFiles.find(
@@ -269,7 +279,7 @@ function makeDownloads(
             format,
             sizeBytes: file.size_bytes,
             latestUrl: file.url,
-            versionedUrl: versionedFile?.url,
+            versionedUrl: hasVersionedFiles ? versionedFile?.url : undefined,
         })
     }
     return downloads
@@ -280,6 +290,7 @@ function makeAuxiliaryFiles(
     manifestTable: DatasetPageManifestTable
 ): DatasetAuxiliaryFile[] {
     const allFiles = files.manifest.files
+    const hasVersionedFiles = isDatedVersion(files)
     return allFiles
         .filter(
             (file) =>
@@ -302,7 +313,9 @@ function makeAuxiliaryFiles(
             return {
                 label,
                 latestUrl: file.url,
-                versionedUrl: versionedFile?.url,
+                versionedUrl: hasVersionedFiles
+                    ? versionedFile?.url
+                    : undefined,
             }
         })
 }

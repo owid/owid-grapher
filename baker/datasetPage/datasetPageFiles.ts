@@ -195,32 +195,15 @@ export function getDatasetPageKey(slug: string): string {
 export interface DatasetPageListEntry {
     /** "<namespace>/<short_name>" */
     key: string
-    /** The dataset's version, when it is a date, e.g. "2026-09-10" */
-    lastmod?: string
+    /** The dataset's version: a date like "2026-09-10", or e.g. "latest" */
+    version: string
 }
 
-/**
- * The datasets listed in a sitemap that the ETL publishes at `baseUrl` (without
- * a trailing slash). The sitemap has one address per dataset page, e.g.
- * "<baseUrl>/energy/owid_energy/", with the dataset's version as its lastmod.
- */
-export function parseDatasetPageList(
-    sitemapXml: string,
-    baseUrl: string
-): DatasetPageListEntry[] {
-    const prefix = `${baseUrl}/`
-    const entries: DatasetPageListEntry[] = []
-    for (const match of sitemapXml.matchAll(/<url>([\s\S]*?)<\/url>/g)) {
-        const url = match[1].match(/<loc>([^<]+)<\/loc>/)?.[1].trim()
-        if (!url?.startsWith(prefix)) continue
-        const key = url.slice(prefix.length).replace(/\/+$/, "")
-        if (!/^[\w-]+\/[\w-]+$/.test(key)) continue
-        const lastmod = match[1]
-            .match(/<lastmod>([^<]+)<\/lastmod>/)?.[1]
-            .trim()
-        entries.push({ key, lastmod })
-    }
-    return entries
+/** An entry of the dataset_pages.json the ETL publishes */
+interface DatasetPagesJsonEntry {
+    namespace: string
+    short_name: string
+    version: string
 }
 
 /**
@@ -231,16 +214,16 @@ export function parseDatasetPageList(
 export async function fetchDatasetPageList(): Promise<DatasetPageListEntry[]> {
     const entries = new Map<string, DatasetPageListEntry>()
     for (const baseUrl of DATASET_PAGES_BASE_URLS) {
-        const sitemapUrl = `${baseUrl}/sitemap.xml`
-        const response = await fetch(sitemapUrl)
+        const listUrl = `${baseUrl}/dataset_pages.json`
+        const response = await fetch(listUrl)
         if (response.status === 404) continue
         if (!response.ok)
-            throw new Error(`Failed to fetch ${sitemapUrl}: ${response.status}`)
-        for (const entry of parseDatasetPageList(
-            await response.text(),
-            baseUrl
-        ))
-            if (!entries.has(entry.key)) entries.set(entry.key, entry)
+            throw new Error(`Failed to fetch ${listUrl}: ${response.status}`)
+        const list: DatasetPagesJsonEntry[] = await response.json()
+        for (const { namespace, short_name, version } of list) {
+            const key = `${namespace}/${short_name}`
+            if (!entries.has(key)) entries.set(key, { key, version })
+        }
     }
     return [...entries.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
