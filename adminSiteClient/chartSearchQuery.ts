@@ -639,3 +639,13 @@ export function countNames<Row>(
         [({ count }) => -count, ({ name }) => name]
     )
 }
+
+/** "5,230 charts", or "12 of 5,230 charts" when a search narrows them */
+export function describeResults(
+    found: number,
+    total: number,
+    noun: string
+): string {
+    const all = `${total.toLocaleString()} ${noun}${total === 1 ? "" : "s"}`
+    return found === total ? all : `${found.toLocaleString()} of ${all}`
+}
