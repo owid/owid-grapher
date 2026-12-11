@@ -10,7 +10,6 @@ import type {
     IncomeGroup,
     OwidIncomeGroupCode,
     RegionName,
-    RegionPublisher,
     RegionSet,
     SuffixedRegionName,
     AggregateWithPublisher,
@@ -42,24 +41,6 @@ const REGION_SET_BACKFILLS: Partial<Record<RegionSet, SuffixedRegionName[]>> = {
         "North Africa and Middle East (IHME GBD)",
         "South Asia (IHME GBD)",
     ],
-}
-
-/**
- * Region sets of memberships rather than regions. Their names have no "(Publisher)"
- * suffix (e.g. "OECD countries", "European Union (27)"), so the regions updater takes
- * their publisher from here, and their hover attaches to the name itself.
- */
-export const MEMBERSHIP_REGION_SET_PUBLISHERS: Partial<
-    Record<RegionSet, RegionPublisher>
-> = {
-    oecd_members: "oecd",
-    oecd_dac: "oecd",
-    oecd_oda: "oecd",
-    eu_members: "eu",
-}
-
-export function checkIsMembershipRegionSet(regionSet: RegionSet): boolean {
-    return regionSet in MEMBERSHIP_REGION_SET_PUBLISHERS
 }
 
 export function checkIsCountry(region: Region): region is Country {

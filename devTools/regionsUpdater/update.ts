@@ -11,11 +11,7 @@ import { format, type FormatConfig } from "oxfmt"
 import oxfmtConfig from "../../.oxfmtrc.json"
 import * as _ from "lodash-es"
 import * as R from "remeda"
-import {
-    MEMBERSHIP_REGION_SET_PUBLISHERS,
-    parseRegionNameSuffix,
-    type RegionSet,
-} from "@ourworldindata/utils"
+import { parseRegionNameSuffix } from "@ourworldindata/utils"
 
 // This is the number of decimal places to round lat/long coordinates to when generating the MapTopology.ts file.
 // at n=2 that's ~1.1km at the equator, more than enough for a world map
@@ -39,6 +35,13 @@ const ETL_REGIONS_URL =
         USA: ["US", "USA"],
     },
     REGIONS_TO_EXCLUDE: string[] = [],
+    // publishers of the membership sets, whose region names have no "(Publisher)" suffix
+    MEMBERSHIP_REGION_SET_PUBLISHERS: Record<string, string> = {
+        oecd_members: "oecd",
+        oecd_dac: "oecd",
+        oecd_oda: "oecd",
+        eu_members: "eu",
+    },
     // used for Intl.DisplayNames mapping
     // see https://github.com/unicode-org/cldr/blob/480029bab5301d79e762b872b463e9101ba91a40/common/main/en.xml#L927-L957 for these codes
     // note that these currently only work in Firefox and Safari, not Chrome: see https://issues.chromium.org/issues/40801814
@@ -304,9 +307,8 @@ async function main() {
         // suffix. Emit that suffix as its own key
         if (entity.defined_by) {
             entity.publisher =
-                MEMBERSHIP_REGION_SET_PUBLISHERS[
-                    entity.defined_by as RegionSet
-                ] ?? parseRegionNameSuffix(entity.name)?.publisherKey
+                MEMBERSHIP_REGION_SET_PUBLISHERS[entity.defined_by] ??
+                parseRegionNameSuffix(entity.name)?.publisherKey
             if (!entity.publisher)
                 console.log(
                     `⚠️  ${entity.name} (${entity.code}) is published by ${entity.defined_by} but its name has no "(Publisher)" suffix, so it will be left out of its region set`
