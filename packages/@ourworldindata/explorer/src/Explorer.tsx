@@ -95,7 +95,6 @@ export interface ExplorerProps extends SerializedGridProgram {
     selection?: SelectionArray
     adminBaseUrl: string
     bakedBaseUrl: string
-    bakedGrapherUrl: string
     dataApiUrl: string
     catalogUrl: string
     bounds?: Bounds
@@ -325,7 +324,6 @@ export class Explorer
     dataApiUrl = this.props.dataApiUrl
     catalogUrl = this.props.catalogUrl
     adminBaseUrl = this.props.adminBaseUrl
-    bakedGrapherUrl = this.props.bakedGrapherUrl
 
     selection = this.props.selection?.hasSelection
         ? this.props.selection
