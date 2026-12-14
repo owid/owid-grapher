@@ -322,7 +322,7 @@ describe(getTableDateRange, () => {
 describe(getColumnCatalogPaths, () => {
     const columns = ["country", "coal_energy_twh"]
 
-    it("gives each column its own grapher path, with the version replaced by *", () => {
+    it("gives each column its own path, with the version replaced by *", () => {
         expect(
             getColumnCatalogPaths(
                 "garden/energy/2026-09-10/owid_energy",
@@ -330,9 +330,9 @@ describe(getColumnCatalogPaths, () => {
                 columns
             )
         ).toEqual({
-            country: ["grapher/energy/*/owid_energy/owid_energy#country"],
+            country: ["garden/energy/*/owid_energy/owid_energy#country"],
             coal_energy_twh: [
-                "grapher/energy/*/owid_energy/owid_energy#coal_energy_twh",
+                "garden/energy/*/owid_energy/owid_energy#coal_energy_twh",
             ],
         })
     })
@@ -345,9 +345,9 @@ describe(getColumnCatalogPaths, () => {
                 columns
             )
         ).toEqual({
-            country: ["grapher/energy/*/owid_energy/owid_energy#country"],
+            country: ["garden/energy/*/owid_energy/owid_energy#country"],
             coal_energy_twh: [
-                "grapher/energy/*/owid_energy/owid_energy#coal_energy_twh",
+                "garden/energy/*/owid_energy/owid_energy#coal_energy_twh",
                 "grapher/energy/*/energy_mix/energy_mix#coal_twh",
             ],
         })

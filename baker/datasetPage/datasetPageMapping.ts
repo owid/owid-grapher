@@ -89,8 +89,7 @@ export function getTableDateRange(dateRanges: string[]): string | undefined {
 
 /**
  * For each column, the catalog paths of the indicators with its data: the
- * column's own path in the grapher channel and any version, plus the table's
- * `indicator_links`.
+ * column's own path in any version, plus the table's `indicator_links`.
  */
 export function getColumnCatalogPaths(
     catalogPath: string,
@@ -100,10 +99,8 @@ export function getColumnCatalogPaths(
     const parts = catalogPath.split("/")
     if (parts.length !== 4)
         throw new Error(`Unexpected catalog path "${catalogPath}"`)
-    // The manifest points at the garden dataset, but indicators only come
-    // from grapher steps, so their paths all start with grapher/
-    const [, namespace, , dataset] = parts
-    const tablePath = `grapher/${namespace}/*/${dataset}/${manifestTable.name}`
+    const [channel, namespace, , dataset] = parts
+    const tablePath = `${channel}/${namespace}/*/${dataset}/${manifestTable.name}`
 
     const links = manifestTable.indicator_links ?? {}
     const unknownColumns = Object.keys(links).filter(
