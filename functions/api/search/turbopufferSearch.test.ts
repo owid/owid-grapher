@@ -561,7 +561,7 @@ describe("/api/search on turbopuffer", () => {
                 "type=autocomplete&q=co2%20emis"
             )
 
-            expect(sentFor("charts").limit.total).toBe(10)
+            expect(sentFor("charts").limit.total).toBe(20)
             expect(json.charts.map((hit) => hit.slug)).toEqual([
                 "co2",
                 "co2-per-capita",

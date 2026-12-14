@@ -467,8 +467,8 @@ const AUTOCOMPLETE_CHARTS = 3
 const AUTOCOMPLETE_PAGES = 2
 // Charts are fetched deeper than shown, since a chart, its explorer view and
 // its multi-dim view often share a title, and the suggestions show each title
-// once
-const AUTOCOMPLETE_CHARTS_FETCHED = 10
+// once: the 10 most popular "life expectancy" matches hold only 2 titles
+const AUTOCOMPLETE_CHARTS_FETCHED = 20
 
 // Profiles and featured viz each have their own suggestion
 const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
