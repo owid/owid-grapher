@@ -315,7 +315,8 @@ components:
             of every record that mentions the query. Without a query, the
             number of results; `page` goes no further than the 1,000th. With
             `engine=algolia`, Algolia's count of matching records (see also
-            `closestMatches`).
+            `closestMatches`). See `exhaustiveNbHits` for when it is only a
+            lower bound.
           example: 84
         page:
           type: integer
@@ -329,6 +330,16 @@ components:
           type: integer
           description: Number of results per page
           example: 20
+        exhaustiveNbHits:
+          type: boolean
+          enum: [false]
+          description: |
+            Present and false when `nbHits` is likely only a lower bound: a
+            search with a query found as many relevant results as one of its
+            candidate pools holds, so more probably exist (show "{nbHits}+").
+            As in Algolia's response, but only ever set to false, and only by
+            the default engine.
+          example: false
         closestMatches:
           type: boolean
           description: |
@@ -479,7 +490,8 @@ components:
             so this is not a count of every record that mentions the query.
             Without a query, the number of results; `offset` goes no further
             than the 1,000th. With `engine=algolia`, Algolia's count of
-            matching records (see also `closestMatches`).
+            matching records (see also `closestMatches`). See
+            `exhaustiveNbHits` for when it is only a lower bound.
           example: 42
         offset:
           type: integer
@@ -489,6 +501,16 @@ components:
           type: integer
           description: Number of results returned
           example: 20
+        exhaustiveNbHits:
+          type: boolean
+          enum: [false]
+          description: |
+            Present and false when `nbHits` is likely only a lower bound: a
+            search with a query found as many relevant results as one of its
+            candidate pools holds, so more probably exist (show "{nbHits}+").
+            As in Algolia's response, but only ever set to false, and only by
+            the default engine.
+          example: false
         closestMatches:
           type: boolean
           description: |

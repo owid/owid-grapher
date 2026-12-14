@@ -88,6 +88,8 @@ export interface SearchApiResponse {
     // these are relaxed "closest matches" instead (see
     // searchSingleForHitsWithClosestMatches).
     closestMatches?: boolean
+    // Set to false, and only then, when nbHits is a lower bound
+    exhaustiveNbHits?: false
 }
 
 /** A type=topics response: page results that are never closest matches. */
@@ -106,6 +108,8 @@ export interface SearchPagesApiResponse {
     // these are relaxed "closest matches" instead (see
     // searchSingleForHitsWithClosestMatches).
     closestMatches?: boolean
+    // Set to false, and only then, when nbHits is a lower bound
+    exhaustiveNbHits?: false
 }
 
 /** What type=pages searches without a `pageTypes` param: the site's writing section */

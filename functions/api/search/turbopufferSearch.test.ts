@@ -258,6 +258,28 @@ describe("/api/search on turbopuffer", () => {
             expect(gibberish.nbHits).toBe(0)
         })
 
+        it("flags the count of a typed search as a lower bound once more rows pass than one pool holds", async () => {
+            const pool = (n: number): unknown[] =>
+                Array.from({ length: n }, (_, i) => ({
+                    ...lifeExpectancy,
+                    id: `${i}`,
+                    chart_key: `grapher/chart-${i}`,
+                }))
+            rows = pool(50)
+            const full = await searchJson("q=population")
+            expect(full).toMatchObject({ nbHits: 50, exhaustiveNbHits: false })
+
+            rows = pool(49)
+            const all = await searchJson("q=tetanus")
+            expect(all.nbHits).toBe(49)
+            expect(all).not.toHaveProperty("exhaustiveNbHits")
+
+            // Browsing counts every row
+            count = 12_000
+            const browsed = await searchJson("page=0")
+            expect(browsed).not.toHaveProperty("exhaustiveNbHits")
+        })
+
         it("browses without a query with featured-metric copies first in their topic's order, then by popularity, in the same order every time, counting every chart except featured-metric copies", async () => {
             count = 12_000
             const json = await searchJson("page=2&hitsPerPage=20")
@@ -341,6 +363,27 @@ describe("/api/search on turbopuffer", () => {
                     url: "http://localhost/vaccines",
                 },
             ])
+        })
+
+        it("flags the count of a typed search as a lower bound once more pages pass than one pool holds", async () => {
+            const pages = (n: number): unknown[] =>
+                Array.from({ length: n }, (_, i) => ({
+                    ...chunk,
+                    id: `p${i}-c1`,
+                    path: `/page-${i}`,
+                    slug: `page-${i}`,
+                }))
+            pageRows = pages(20)
+            const full = await searchJson<SearchPagesApiResponse>(
+                "type=pages&q=population"
+            )
+            expect(full).toMatchObject({ nbHits: 20, exhaustiveNbHits: false })
+
+            pageRows = pages(19)
+            const all = await searchJson<SearchPagesApiResponse>(
+                "type=pages&q=tetanus"
+            )
+            expect(all).not.toHaveProperty("exhaustiveNbHits")
         })
 
         it("counts pages, not their chunks, when browsing", async () => {
