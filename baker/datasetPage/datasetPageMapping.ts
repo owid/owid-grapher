@@ -1,5 +1,4 @@
 import {
-    DEFAULT_THUMBNAIL_FILENAME,
     GRAPHER_TAB_NAMES,
     GrapherChartType,
     GrapherTabName,
@@ -353,22 +352,17 @@ export function makeDatasetTable(
     }
 }
 
-/**
- * The cards of the pages that embed the dataset's charts. `imageUrls` has the
- * address of a page's featured image, by file name.
- */
+/** The cards of the pages that embed the dataset's charts */
 export function makeRelatedResearch(
     pages: DatasetPageRelatedPage[],
-    imageUrls: Record<string, string>,
     baseUrl: string
 ): DatasetRelatedResearch[] {
     return pages.map((page) => ({
         title: page.title,
-        description: page.excerpt ?? "",
+        excerpt: page.excerpt,
         url: `${baseUrl}/${page.slug}`,
-        imageUrl:
-            (page.featuredImage && imageUrls[page.featuredImage]) ||
-            `${baseUrl}/${DEFAULT_THUMBNAIL_FILENAME}`,
+        authors: page.authors,
+        imageUrl: page.featuredImage ?? "",
     }))
 }
 

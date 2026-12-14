@@ -6,11 +6,11 @@ import {
     LinkedAuthor,
 } from "@ourworldindata/types"
 import { AttachmentsContext } from "../gdocs/AttachmentsContext.js"
+import DataPageResearchAndWriting from "../DataPageResearchAndWriting.js"
 import { DatasetPageChangelog } from "./DatasetPageChangelog.js"
 import { ChartSelection, DatasetPageCharts } from "./DatasetPageCharts.js"
 import { DatasetPageHeader } from "./DatasetPageHeader.js"
 import { DatasetPageIndicators } from "./DatasetPageIndicators.js"
-import { DatasetPageRelatedResearch } from "./DatasetPageRelatedResearch.js"
 import { DatasetPageReuse } from "./DatasetPageReuse.js"
 import { DatasetPageSourcesAndProcessing } from "./DatasetPageSourcesAndProcessing.js"
 import {
@@ -130,7 +130,14 @@ export function DatasetPageContent({
                         selection={chartSelection}
                         onSelect={setChartSelection}
                     />
-                    <DatasetPageRelatedResearch dataset={dataset} />
+                    {dataset.relatedResearch.length > 0 && (
+                        <DataPageResearchAndWriting
+                            className="dataset-page__section dataset-page__section--bordered dataset-page__research-and-writing col-start-2 span-cols-12"
+                            headingClassName="dataset-page__section-title"
+                            relatedResearch={dataset.relatedResearch}
+                            showExcerpt
+                        />
+                    )}
                 </div>
                 <div className="dataset-page__band grid grid-cols-12-full-width">
                     <DatasetPageSourcesAndProcessing

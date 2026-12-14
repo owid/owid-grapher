@@ -64,6 +64,16 @@
     }
 }
 
+.dataset-page__research-and-writing {
+    padding-bottom: 48px;
+}
+
+// The page underlines its links, but the research cards underline only their
+// title, on hover
+.dataset-page .data-page-research-and-writing__item {
+    text-decoration: none;
+}
+
 .dataset-page__body-text {
     @include body-3-regular;
     & {

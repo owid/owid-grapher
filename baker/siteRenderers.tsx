@@ -582,28 +582,23 @@ export const renderDatasetPage = async (
         charts: chartLookups.flatMap((lookup) => lookup.charts),
         multiDims: chartLookups.flatMap((lookup) => lookup.multiDims),
     })
-    const featuredImages = await getImageMetadataByFilenames(
-        knex,
-        _.uniq(relatedPages.flatMap((page) => page.featuredImage ?? []))
-    )
-    const featuredImageUrls: Record<string, string> = {}
-    for (const [filename, image] of Object.entries(featuredImages))
-        if (image.cloudflareId)
-            featuredImageUrls[filename] =
-                `${CLOUDFLARE_IMAGES_URL}/${image.cloudflareId}/w=192`
     const dataset = makeDatasetPageData(
         files,
         chartLookups,
-        makeRelatedResearch(relatedPages, featuredImageUrls, BAKED_BASE_URL)
+        makeRelatedResearch(relatedPages, BAKED_BASE_URL)
     )
     // The owners and their photos, for the byline
     const linkedAuthors = await getLinkedAuthorsForOwners(
         knex,
         dataset.managedBy
     )
+    // The owners' photos and the related research thumbnails
     const imageMetadata = await getImageMetadataByFilenames(
         knex,
-        linkedAuthors.flatMap((author) => author.featuredImage ?? [])
+        _.uniq([
+            ...linkedAuthors.flatMap((author) => author.featuredImage ?? []),
+            ...relatedPages.flatMap((page) => page.featuredImage ?? []),
+        ])
     )
     return renderToHtmlPage(
         <DatasetPage

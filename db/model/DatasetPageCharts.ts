@@ -349,6 +349,7 @@ export interface DatasetPageRelatedPage {
     slug: string
     title: string
     excerpt?: string
+    authors: string[]
     /** File name of the page's featured image */
     featuredImage?: string
 }
@@ -413,6 +414,7 @@ export async function getPagesEmbeddingCharts(
         slug: string
         title: string
         excerpt: string | null
+        authors: string
         featuredImage: string | null
     }>(
         knex,
@@ -421,6 +423,7 @@ export async function getPagesEmbeddingCharts(
                 p.slug,
                 p.content ->> "$.title" AS title,
                 p.content ->> "$.excerpt" AS excerpt,
+                p.authors,
                 p.content ->> '$."featured-image"' AS featuredImage,
                 COALESCE(MAX(pv.views_365d), 0) AS pageviews
             FROM posts_gdocs p
@@ -460,6 +463,7 @@ export async function getPagesEmbeddingCharts(
         slug: row.slug,
         title: row.title,
         excerpt: textOrUndefined(row.excerpt),
+        authors: JSON.parse(row.authors),
         featuredImage: textOrUndefined(row.featuredImage),
     }))
 }

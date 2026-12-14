@@ -3,6 +3,8 @@
 // baker/datasetPage/datasetPageFiles.ts). A dataset has one or more tables;
 // the page currently shows the first one.
 
+import { DataPageRelatedResearch } from "../gdocTypes/Datapage.js"
+
 export interface DatasetIndicator {
     /** Column name in the downloaded table, e.g. `biofuel_elec_per_capita` */
     shortName: string
@@ -72,12 +74,8 @@ export interface DatasetChangelogEntry {
     changes: string[]
 }
 
-export interface DatasetRelatedResearch {
-    title: string
-    description: string
-    url: string
-    imageUrl: string
-}
+/** Like a data page's related research, where `imageUrl` is a file name */
+export type DatasetRelatedResearch = Omit<DataPageRelatedResearch, "tags">
 
 export type DatasetDownloadFormat = "csv" | "xlsx" | "parquet"
 

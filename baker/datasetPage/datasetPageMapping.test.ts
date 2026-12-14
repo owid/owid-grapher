@@ -713,8 +713,6 @@ describe("makeDatasetPageData, owner", () => {
 })
 
 describe(makeRelatedResearch, () => {
-    const BASE_URL = "https://ourworldindata.org"
-
     it("makes one card per page, in the order given", () => {
         const cards = makeRelatedResearch(
             [
@@ -722,47 +720,34 @@ describe(makeRelatedResearch, () => {
                     slug: "energy-mix",
                     title: "Energy Mix",
                     excerpt: "Where our energy comes from.",
+                    authors: ["Hannah Ritchie"],
                     featuredImage: "energy-mix.png",
                 },
                 {
                     slug: "carbon-price",
                     title: "The argument for a carbon price",
+                    authors: [],
                 },
             ],
-            { "energy-mix.png": "https://example.org/energy-mix/w=192" },
-            BASE_URL
+            "https://ourworldindata.org"
         )
         expect(cards).toEqual([
             {
                 title: "Energy Mix",
-                description: "Where our energy comes from.",
+                excerpt: "Where our energy comes from.",
                 url: "https://ourworldindata.org/energy-mix",
-                imageUrl: "https://example.org/energy-mix/w=192",
+                authors: ["Hannah Ritchie"],
+                imageUrl: "energy-mix.png",
             },
             {
-                // A page without an excerpt or an image still gets a card
+                // A page without an excerpt or an image still gets a card,
+                // with the default thumbnail
                 title: "The argument for a carbon price",
-                description: "",
+                excerpt: undefined,
                 url: "https://ourworldindata.org/carbon-price",
-                imageUrl: "https://ourworldindata.org/default-thumbnail.png",
+                authors: [],
+                imageUrl: "",
             },
         ])
-    })
-
-    it("uses the default image when the featured image has no address", () => {
-        const [card] = makeRelatedResearch(
-            [
-                {
-                    slug: "energy-mix",
-                    title: "Energy Mix",
-                    featuredImage: "gone.png",
-                },
-            ],
-            {},
-            BASE_URL
-        )
-        expect(card.imageUrl).toEqual(
-            "https://ourworldindata.org/default-thumbnail.png"
-        )
     })
 })
