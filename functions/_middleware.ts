@@ -15,7 +15,10 @@ export const onRequest = [
         dataCollection: SENTRY_DATA_COLLECTION,
         dsn: context.env.SENTRY_DSN,
         environment: context.env.ENV,
-        tracesSampleRate: 0.01,
+        // /api/search is traced more, to break down turbopuffer's latency
+        // by region and cache (see recordSearchTiming); ~10k requests a day
+        tracesSampler: ({ name }) =>
+            name.endsWith(" /api/search") ? 0.1 : 0.01,
     })),
     // Inside Sentry, so that the errors it reports carry the request context
     errorResponseMiddleware,
