@@ -12,7 +12,7 @@ Charts and pages indexes in [turbopuffer](https://turbopuffer.com), built from t
 # needs TURBOPUFFER_API_KEY in .env; STAGING=<branch> reads that staging server's database
 STAGING=master yarn indexToTurbopuffer --index pages --dry-run   # rows + stats to tmp/ and each region's plan, no writes
 yarn indexToTurbopuffer --index pages --from-file tmp/owid-pages-v1.json --namespace owid-pages-test --batches 1 --regions aws-eu-central-1
-TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the production namespace, every region
+TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index pages   # the production namespace, every region in TURBOPUFFER_REGIONS
 ```
 
 Every reader shares one set of namespaces, so writing the index's own namespace takes `TURBOPUFFER_INDEXING=true`, which only the scheduled indexer sets (like `ALGOLIA_INDEXING`); anything else writes another namespace with `--namespace`. Keys are scoped per turbopuffer organisation, so the catch only matters where a key can write production's: there, a run by hand against a local or staging database would replace what readers get with stale rows, and then delete the newer ones as left over from an earlier run.
@@ -42,7 +42,14 @@ A schema change gets a new namespace (bump the `-v1` suffix in `turbopuffer.ts`)
 
 ## Regions
 
-Each namespace exists in Frankfurt (`aws-eu-central-1`) and N. Virginia (`aws-us-east-1`). turbopuffer has no cross-region replication, so the indexer writes both. Readers query N. Virginia for readers Cloudflare places in North or South America (`request.cf.continent`) and Frankfurt for everyone else, as long as that region is listed in `LOADED_REGIONS`. A second region doubles the storage and write cost but not the query cost, since each search goes to one region.
+turbopuffer has no cross-region replication or geo-routing: each region is its own endpoint (`https://<region>.turbopuffer.com`) with its own copy of every namespace. `TURBOPUFFER_REGIONS` lists the regions in use, comma-separated, out of Frankfurt (`aws-eu-central-1`) and Oregon (`aws-us-west-2`); unset, it's Frankfurt alone (`parseTurbopufferRegions` in `turbopuffer.ts`).
+
+Why these two: the embedding (`baai/bge-m3`) and rerank (`zeroentropy/zerank-2`) models aren't offered in any Asian, Australian or South American region, so a write or query there fails with a 400 (checked December 2026). N. Virginia offers them but took ~60 ms longer to embed a query than Frankfurt or Oregon, which cancels most of its shorter round trip for the US East Coast; Oregon is about as fast for the East Coast and much nearer the West Coast and East Asia.
+
+- The indexer writes the same rows to every listed region, one after the other (`--regions` overrides the list for one run).
+- `/api/search` tries the listed region nearer the reader first: Oregon for readers Cloudflare places in the Americas, Oceania or East Asia (`request.cf.continent` and `country`, see `turbopufferRegionsForReader`), Frankfurt for everyone else. A 400 isn't retried elsewhere, so a region whose models are missing breaks search. If that region fails (no response within 2 s, a missing namespace, a 429 or a 5xx), the query goes to the next listed region (`postQuery`).
+
+To add a region, load it first (`TURBOPUFFER_INDEXING=true yarn indexToTurbopuffer --index <name> --regions aws-us-west-2` for both indexes), then add it to `TURBOPUFFER_REGIONS` for the scheduled indexer and for the Cloudflare Pages project. A second region doubles the storage and write cost but not the query cost, since each search goes to one region unless it fails over.
 
 ## Rows
 
@@ -92,7 +99,7 @@ Without a query, rows come in the index's browse order. Every shape returns one 
 
 ```bash
 yarn queryTurbopuffer --index pages --check   # post-load checks
-yarn queryTurbopuffer --index charts --region aws-us-east-1 "co2" "poulation"
+yarn queryTurbopuffer --index charts --region aws-us-west-2 "co2" "poulation"
 ```
 
 ### Algolia settings not ported
