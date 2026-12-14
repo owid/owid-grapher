@@ -1,4 +1,5 @@
 import { csvParse } from "d3-dsv"
+import pRetry, { AbortError } from "p-retry"
 import { PRODUCTION_CATALOG_URL } from "@ourworldindata/types"
 import { DATASET_PAGES_URL } from "../../settings/serverSettings.js"
 
@@ -127,11 +128,37 @@ const DATASET_PAGES_BASE_URLS = [
     ),
 ]
 
-async function fetchText(url: string): Promise<string> {
-    const response = await fetch(url)
-    if (!response.ok)
-        throw new Error(`Failed to fetch ${url}: ${response.status}`)
-    return response.text()
+/**
+ * Reads a file of the catalog, or undefined if it isn't there (a 404). Each
+ * try gives up after 10 seconds, so a stalled catalog can't hold up the bake,
+ * and server errors get two more tries.
+ */
+function fetchCatalogFile(url: string): Promise<string | undefined> {
+    return pRetry(
+        async () => {
+            const response = await fetch(url, {
+                signal: AbortSignal.timeout(10_000),
+            })
+            if (response.status === 404) return undefined
+            if (!response.ok) {
+                const error = `Failed to fetch ${url}: ${response.status}`
+                // Asking again won't fix a 403 or a 400
+                if (response.status < 500) throw new AbortError(error)
+                // A server error (5xx), often short-lived
+                throw new Error(error)
+            }
+            // Read inside the try, so the timeout and retries cover it too
+            return response.text()
+        },
+        { retries: 2 }
+    )
+}
+
+/** Like fetchCatalogFile, for a file that must be there */
+async function fetchRequiredCatalogFile(url: string): Promise<string> {
+    const text = await fetchCatalogFile(url)
+    if (text === undefined) throw new Error(`Failed to fetch ${url}: 404`)
+    return text
 }
 
 /**
@@ -145,23 +172,23 @@ export async function fetchDatasetPageFiles(
     for (const baseUrl of DATASET_PAGES_BASE_URLS) {
         const folderUrl = `${baseUrl}/${namespace}/${shortName}`
         const manifestUrl = `${folderUrl}/manifest.json`
-        const response = await fetch(manifestUrl)
-        if (response.status === 404) continue
-        if (!response.ok)
-            throw new Error(
-                `Failed to fetch ${manifestUrl}: ${response.status}`
-            )
-        const manifest: DatasetPageManifest = await response.json()
+        const manifestText = await fetchCatalogFile(manifestUrl)
+        if (manifestText === undefined) continue
+        const manifest: DatasetPageManifest = JSON.parse(manifestText)
 
         // All the files of a dataset are read from the same folder
         const tables = await Promise.all(
             manifest.tables.map(async (manifestTable) => ({
                 manifestTable,
                 codebook: csvParse<keyof DatasetPageCodebookRow>(
-                    await fetchText(`${folderUrl}/${manifestTable.codebook}`)
+                    await fetchRequiredCatalogFile(
+                        `${folderUrl}/${manifestTable.codebook}`
+                    )
                 ),
                 sources: csvParse<keyof DatasetPageSourcesRow>(
-                    await fetchText(`${folderUrl}/${manifestTable.sources}`)
+                    await fetchRequiredCatalogFile(
+                        `${folderUrl}/${manifestTable.sources}`
+                    )
                 ),
             }))
         )
@@ -206,11 +233,14 @@ export async function fetchDatasetPageList(): Promise<DatasetPageListEntry[]> {
     const entries = new Map<string, DatasetPageListEntry>()
     for (const baseUrl of DATASET_PAGES_BASE_URLS) {
         const listUrl = `${baseUrl}/dataset_pages.json`
-        const response = await fetch(listUrl)
-        if (response.status === 404) continue
-        if (!response.ok)
-            throw new Error(`Failed to fetch ${listUrl}: ${response.status}`)
-        const list: DatasetPagesJsonEntry[] = await response.json()
+        // A staging server may have no list of its own, but production
+        // always has one: a missing one would remove every baked page
+        const listText =
+            baseUrl === PRODUCTION_CATALOG_URL
+                ? await fetchRequiredCatalogFile(listUrl)
+                : await fetchCatalogFile(listUrl)
+        if (listText === undefined) continue
+        const list: DatasetPagesJsonEntry[] = JSON.parse(listText)
         for (const { namespace, short_name, version } of list) {
             const key = `${namespace}/${short_name}`
             if (!entries.has(key)) entries.set(key, { key, version })
