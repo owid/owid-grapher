@@ -162,10 +162,9 @@ paths:
         - name: engine
           in: query
           description: |
-            The search engine that answers. `turbopuffer` serves the site's
-            search; `algolia`, the engine it replaced, stays available to
-            compare the two on the same request. Only `algolia` responses can
-            carry `closestMatches`.
+            The search engine that answers: `turbopuffer` by default, or
+            `algolia`, to compare the two on the same request. Only `algolia`
+            responses can carry `closestMatches`.
           required: false
           schema:
             type: string
@@ -317,7 +316,7 @@ components:
             number of results; `page` goes no further than the 1,000th. With
             `engine=algolia`, Algolia's count of matching records (see also
             `closestMatches`).
-          example: 125
+          example: 84
         page:
           type: integer
           description: Current page number (0-indexed)
@@ -325,7 +324,7 @@ components:
         nbPages:
           type: integer
           description: Total number of pages available
-          example: 7
+          example: 5
         hitsPerPage:
           type: integer
           description: Number of results per page

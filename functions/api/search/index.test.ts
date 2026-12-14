@@ -635,11 +635,13 @@ describe("Search API endpoint", () => {
                 turbopufferSearch,
                 "searchChartsTurbopuffer"
             ).mockResolvedValue({ ...emptyCharts, nbHits: 1 })
-            await onRequestGet({
+            const response = await onRequestGet({
                 request: new Request("http://localhost/api/search?q=test"),
                 env: mockEnv,
             } as any)
 
+            expect(response.status).toBe(200)
+            expect(await response.json()).toMatchObject({ nbHits: 1 })
             expect(
                 turbopufferSearch.searchChartsTurbopuffer
             ).toHaveBeenCalledOnce()
