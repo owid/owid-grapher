@@ -1,0 +1,64 @@
+.data-page-research-and-writing__items {
+    row-gap: 24px;
+}
+
+.data-page-research-and-writing__item {
+    display: flex;
+    gap: 24px;
+    text-decoration: none;
+
+    &:hover .data-page-research-and-writing__item-title {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+}
+
+.data-page-research-and-writing__thumbnail {
+    flex-shrink: 0;
+
+    img {
+        @include search-thumbnail;
+        display: block;
+        height: auto;
+    }
+}
+
+// A flex item doesn't shrink below its longest word unless told to
+.data-page-research-and-writing__item-text {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.data-page-research-and-writing__item-title {
+    @include h3-bold;
+    & {
+        margin: 0;
+        color: $blue-90;
+    }
+}
+
+.data-page-research-and-writing__item-excerpt {
+    @include body-3-medium;
+    & {
+        margin: 4px 0 0;
+        color: $blue-90;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+        overflow: hidden;
+    }
+}
+
+.data-page-research-and-writing__item-authors {
+    @include body-3-medium-italic;
+    & {
+        margin: 4px 0 0;
+        color: $blue-50;
+    }
+}
+
+// The same gap as between two rows of cards
+.data-page-research-and-writing__expand-button {
+    margin-top: 24px;
+}
