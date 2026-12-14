@@ -651,6 +651,22 @@ describe("/api/search on turbopuffer", () => {
                 })
             })
 
+            it("doesn't correct a query that matches a profile's title", async () => {
+                matchFor.peru = {
+                    profiles: [
+                        page("profile", "energy/peru", "Energy in Peru"),
+                    ],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=peru"
+                )
+                expect(sent().some(({ body }) => body.queries)).toBe(false)
+                expect(json).toMatchObject({
+                    charts: [],
+                    profiles: [{ slug: "energy/peru" }],
+                })
+            })
+
             it("suggests the chart search's results when no typed word is close to their titles", async () => {
                 const json = await searchJson<Autocomplete>(
                     "type=autocomplete&q=qwertyu"

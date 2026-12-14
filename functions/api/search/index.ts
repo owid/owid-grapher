@@ -470,13 +470,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             hitsPerPage,
             userCountry,
         })
-        const results = await cachedJson<SearchResponse>(
-            url.origin,
-            cacheKey,
-            RESPONSE_CACHE_SECONDS,
-            engine === "algolia" ? searchAlgolia : searchTurbopuffer,
-            waitUntil
-        )
+        const results: SearchResponse =
+            engine === "algolia"
+                ? await searchAlgolia()
+                : await cachedJson<SearchResponse>(
+                      url.origin,
+                      cacheKey,
+                      RESPONSE_CACHE_SECONDS,
+                      searchTurbopuffer,
+                      waitUntil
+                  )
 
         // A misspelled topic matches nothing; say so instead of returning an
         // empty page. Only worth checking then, since it loads the tag graph.

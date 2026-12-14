@@ -550,6 +550,20 @@ async function titleMatches(
     }
 }
 
+/** Whether a profile's title matches, whatever the reader's country */
+const matchesProfileTitle = async (
+    request: TurbopufferRequest,
+    query: string
+): Promise<boolean> => {
+    const { rows } = await queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
+        ...AUTOCOMPLETE_TUNING,
+        query,
+        filters: pageFilters({ pageTypes: [OwidGdocType.Profile] }),
+        limit: 1,
+    })
+    return rows.length > 0
+}
+
 type AutocompleteSuggestions = Omit<
     SearchAutocompleteResponse,
     "query" | "profiles"
@@ -567,7 +581,8 @@ type AutocompleteSuggestions = Omit<
  * results are the chart suggestions; its relevance cut keeps a query that
  * means nothing ("asdfghjk") without suggestions. A query that matches a
  * page's title but no chart's (an article's) skips it, so its keystrokes don't
- * each pay for a rerank.
+ * each pay for a rerank, and so does one that matches only a profile's title
+ * (a country name, "peru", which the correction would turn into "per").
  */
 async function autocompleteSuggestions(
     request: TurbopufferRequest,
@@ -576,7 +591,10 @@ async function autocompleteSuggestions(
 ): Promise<AutocompleteSuggestions> {
     let found = await titleMatches(request, query)
     let correctedQuery: string | undefined
-    if (Object.values(found).every((rows) => rows.length === 0)) {
+    if (
+        Object.values(found).every((rows) => rows.length === 0) &&
+        !(await matchesProfileTitle(request, query))
+    ) {
         const searched = await rankedRows(
             request,
             TURBOPUFFER_CHARTS_INDEX,
