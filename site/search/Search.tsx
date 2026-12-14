@@ -34,10 +34,9 @@ import { SearchTemplatesAll } from "./SearchTemplatesAll.js"
 import { SearchTemplatesData } from "./SearchTemplatesData.js"
 import { SearchTemplatesWriting } from "./SearchTemplatesWriting.js"
 import { SearchNoResults } from "./SearchNoResults.js"
-import { getSynonymMap } from "./synonymUtils.js"
 import { SiteAnalytics } from "../SiteAnalytics.js"
 import { PoweredBy } from "react-instantsearch"
-import { listedRegionsNames } from "@ourworldindata/utils"
+import { getSynonymMap, listedRegionsNames } from "@ourworldindata/utils"
 
 const analytics = new SiteAnalytics()
 
