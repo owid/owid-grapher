@@ -6,6 +6,7 @@ import {
     type TurbopufferRegion,
 } from "@ourworldindata/utils"
 import { TURBOPUFFER_API_KEY } from "../../settings/serverSettings.js"
+import type { ChartPicks } from "./picks.js"
 
 const EMBEDDING_MODEL = "baai/bge-m3"
 const SUBTITLE_CHARS_IN_SEARCH_TEXT = 300
@@ -38,8 +39,6 @@ export type ChartRow = {
     containerTitle: string
     tags: string[]
     availableEntities: string[]
-    /** Featured-metric copies only: the chart's entities before the income-group filter, else [] */
-    originalAvailableEntities: string[]
     titleVariant: string
     availableTabs: string[]
     chartConfigId: string
@@ -53,15 +52,18 @@ export type ChartRow = {
     datasetVersions: string[]
     datasetProducts: string[]
     datasetProducers: string[]
-    /** A featured-metric copy: listed first when browsing its topic, left out of typed searches */
-    isFM: boolean
-    isIncomeGroupSpecificFM: boolean
     /** Title, variant, container, the start of the subtitle and tags: embedded, fuzzy-matched, and the text a reranker would score */
     search_text: string
-    /** Log-scaled 7-day views, 0 to 1 (see `logScaledPopularity`); FM copies carry their chart's, without the boost */
+    /** Log-scaled 7-day views plus editorial credit (`popularityViews`), 0 to 1 (see `logScaledPopularity`) */
     popularity: number
-    /** An FM copy's rank among its topic's featured metrics (1 first); 0 on other rows */
-    fmRank: number
+    /**
+     * The topic pick lists (featured metrics) the chart is on, as
+     * `<topic>|<income group>`. Browsing a topic looks its
+     * picks up by this (see `topicPicks.ts` in utils).
+     */
+    pickedFor: string[]
+    /** The chart's place on each of those lists, as `<topic>|<income group>|<rank>` */
+    pickOrder: string[]
     /** Start time (ms) of the indexing run that last wrote the row (upserted or patched it) */
     indexed_at: number
 }
@@ -78,7 +80,9 @@ const STEMMED = { stemming: true }
 /** Attributes that move on most runs: patched, not re-upserted (see `incremental.ts`) */
 export const CHARTS_VOLATILE_ATTRIBUTES = [
     "popularity",
-    "fmRank",
+    // Editors reorder picks without the chart changing
+    "pickedFor",
+    "pickOrder",
 ] as const satisfies readonly (keyof ChartRow)[]
 
 export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
@@ -94,7 +98,6 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     // Full-text attributes aren't filterable by default, but tags are also a topic filter
     tags: { type: "[]string", full_text_search: STEMMED, filterable: true },
     availableEntities: "[]string",
-    originalAvailableEntities: { type: "[]string", filterable: false },
     titleVariant: { type: "string", filterable: false },
     availableTabs: { type: "[]string", filterable: false },
     chartConfigId: { type: "string", filterable: false },
@@ -106,8 +109,6 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     datasetVersions: "[]string",
     datasetProducts: "[]string",
     datasetProducers: "[]string",
-    isFM: "bool",
-    isIncomeGroupSpecificFM: "bool",
     search_text: {
         type: "string",
         embed: EMBEDDING_MODEL,
@@ -115,7 +116,8 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
         filterable: false,
     },
     popularity: "float",
-    fmRank: "uint",
+    pickedFor: "[]string",
+    pickOrder: { type: "[]string", filterable: false },
     indexed_at: "uint",
     content_hash: { type: "string", filterable: false },
 }
@@ -157,6 +159,26 @@ export const logScaledPopularity = (value: number, max: number): number =>
     max > 0 ? Math.log1p(Math.max(0, value)) / Math.log1p(max) : 0
 
 /**
+ * Views a chart is credited with per article that links to it, and for being
+ * a topic pick anywhere, on top of its own 7-day views. They replace the
+ * Algolia score's +500 per related article and +500 for a pick, but views
+ * are log-scaled (see `logScaledPopularity`), where a constant lifts quiet
+ * charts far more than busy ones, so Algolia's numbers don't carry over:
+ * these are tuned against Algolia's order (readme.md, "Popularity").
+ */
+export const VIEWS_PER_RELATED_ARTICLE = 0
+export const VIEWS_FOR_A_PICK = 0
+
+/** The views a row's popularity is scaled from: its own plus the editorial credit above */
+export const popularityViews = (
+    record: Pick<ChartRecord, "views_7d" | "numRelatedArticles">,
+    { isPick }: { isPick: boolean }
+): number =>
+    record.views_7d +
+    VIEWS_PER_RELATED_ARTICLE * record.numRelatedArticles +
+    (isPick ? VIEWS_FOR_A_PICK : 0)
+
+/**
  * The records with each multi-dim view's `views_7d` counting only its own
  * views. The Algolia records give every view of a multi-dim that replaced an
  * explorer the explorer's busiest view count (its redirects carry no query
@@ -179,25 +201,22 @@ export function withOwnViews(
     )
 }
 
-/**
- * One row per record. Featured-metric (FM) copies share their chart's
- * `chart_key`, so the distinct limit keeps one of the two.
- */
+/** One row per record, with the topic pick lists it's on */
 export function toChartRow(
     record: ChartRecord,
     {
         indexedAt,
         maxViews,
-        fmRank = 0,
-        boosted = false,
+        views = record.views_7d,
+        picks,
     }: {
         indexedAt: number
-        /** The most 7-day views of any record in the index */
+        /** The most `views` of any record in the index */
         maxViews: number
-        /** An FM copy's rank among its topic's featured metrics */
-        fmRank?: number
-        /** The original chart of a featured metric with "boost in search" set */
-        boosted?: boolean
+        /** The views popularity is scaled from (`popularityViews`) */
+        views?: number
+        /** The topic pick lists the chart is on */
+        picks?: ChartPicks
     }
 ): ChartRow {
     return {
@@ -213,7 +232,6 @@ export function toChartRow(
         containerTitle: record.containerTitle ?? "",
         tags: record.tags,
         availableEntities: record.availableEntities,
-        originalAvailableEntities: record.originalAvailableEntities ?? [],
         titleVariant: record.titleVariant ?? "",
         availableTabs: record.availableTabs,
         chartConfigId: record.chartConfigId ?? "",
@@ -227,18 +245,12 @@ export function toChartRow(
         datasetVersions: record.datasetVersions,
         datasetProducts: record.datasetProducts,
         datasetProducers: record.datasetProducers,
-        isFM: record.isFM,
-        isIncomeGroupSpecificFM: record.isIncomeGroupSpecificFM,
         search_text: makeSearchText(record),
         // Views rather than Algolia's `score`, whose weights and offsets were
-        // set by hand (see readme.md, "Popularity and featured metrics").
-        // A hack, kept from Algolia: the admin's "boost in search" ranks a
-        // chart like the index's most viewed one, whatever its views. It
-        // exists so "gdp" suggests the GDP chart first (#6493).
-        popularity: boosted
-            ? 1
-            : logScaledPopularity(record.views_7d, maxViews),
-        fmRank,
+        // set by hand (see readme.md, "Popularity and featured metrics")
+        popularity: logScaledPopularity(views, maxViews),
+        pickedFor: picks?.pickedFor ?? [],
+        pickOrder: picks?.pickOrder ?? [],
         indexed_at: indexedAt,
     }
 }

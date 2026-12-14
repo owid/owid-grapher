@@ -484,7 +484,17 @@ export {
     pageFilters,
     queryTurbopuffer,
     countTurbopuffer,
+    multiQueryTurbopuffer,
 } from "./search/turbopuffer.js"
+export {
+    topicPickList,
+    topicPickOrder,
+    parseTopicPickOrders,
+    TOPIC_PICK_INCOME_GROUP_CODES,
+    incomeGroupOfCountries,
+    topicPicksFilter,
+    orderTopicPicks,
+} from "./search/topicPicks.js"
 export {
     type AlgoliaHostOption,
     getAlgoliaBaseUrl,
