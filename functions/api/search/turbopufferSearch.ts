@@ -114,7 +114,12 @@ const countIndex = (
         options
     )
 
-/** The row's public attributes; the namespaces store missing values as "" or [] */
+/**
+ * The row's public attributes. The namespaces store a missing string as "",
+ * which is dropped, as Algolia leaves the attribute out; an empty list stays,
+ * as Algolia returns it as [] (the spec requires availableEntities and
+ * availableTabs).
+ */
 function pickAttributes(
     row: Row,
     attributes: readonly string[]
@@ -122,11 +127,7 @@ function pickAttributes(
     const hit: Record<string, unknown> = {}
     for (const attr of attributes) {
         const value = row[attr]
-        const isEmpty =
-            value === "" ||
-            value === undefined ||
-            (Array.isArray(value) && value.length === 0)
-        if (!isEmpty) hit[attr] = value
+        if (value !== "" && value !== undefined) hit[attr] = value
     }
     return hit
 }

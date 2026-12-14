@@ -422,10 +422,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             }
         }
 
-        // The same few searches come in all day, so each answer is kept at
-        // the edge for a while (see searchCache.ts). The key is the parsed
-        // request, so parameters that can't change the answer (utm_* tags,
-        // cache-busters, a repeated parameter's ignored values) share it.
+        // The same few searches come in all day, so each turbopuffer answer
+        // is kept at the edge for a while (see searchCache.ts). The key is
+        // the parsed request, so parameters that can't change the answer
+        // (utm_* tags, cache-busters, a repeated parameter's ignored values)
+        // share it. Algolia answers stay live, as before.
         const cacheKey = JSON.stringify({
             engine,
             searchType,
@@ -434,13 +435,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             page,
             hitsPerPage,
         })
-        const results = await cachedJson(
-            url.origin,
-            cacheKey,
-            RESPONSE_CACHE_SECONDS,
-            engine === "algolia" ? searchAlgolia : searchTurbopuffer,
-            waitUntil
-        )
+        const results =
+            engine === "algolia"
+                ? await searchAlgolia()
+                : await cachedJson(
+                      url.origin,
+                      cacheKey,
+                      RESPONSE_CACHE_SECONDS,
+                      searchTurbopuffer,
+                      waitUntil
+                  )
 
         // A misspelled topic matches nothing; say so instead of returning an
         // empty page. Only worth checking then, since it loads the tag graph.
