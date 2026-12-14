@@ -511,11 +511,13 @@ const toAutocompletePageHits = (
         ...titleHighlights(rows[i]),
     }))
 
+type TitleMatches = { charts: Row[]; pages: Row[]; featuredViz: Row[] }
+
 /** The title matches that don't depend on the reader */
 async function titleMatches(
     request: TurbopufferRequest,
     query: string
-): Promise<{ charts: Row[]; pages: Row[]; featuredViz: Row[] }> {
+): Promise<TitleMatches> {
     const pinnedFor = normalizePinnedSearch(query)
     const [charts, pages, featuredViz] = await Promise.all([
         queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
@@ -564,6 +566,40 @@ const matchesProfileTitle = async (
     return rows.length > 0
 }
 
+const hasTitleMatch = (found: TitleMatches): boolean =>
+    Object.values(found).some((rows) => rows.length > 0)
+
+/**
+ * The query with its last word cut by 1 to 4 letters (to no fewer than 4)
+ * that matches the most titles. Titles are stored stemmed, so a word typed
+ * past its stem starts none: "populat" misses "population" (stored "popul"),
+ * as do "electrici", "vaccinat" and "mortalit". The most matches (the
+ * longest cut among ties), since a cut can end on a rarer word: "popula"
+ * finds only "popular".
+ */
+async function matchShorterLastWord(
+    request: TurbopufferRequest,
+    query: string
+): Promise<{ query: string; found: TitleMatches } | undefined> {
+    const words = query.split(/\s+/)
+    const last = words.pop() ?? ""
+    const queries = [1, 2, 3, 4]
+        .filter((cut) => last.length - cut >= 4)
+        .map((cut) => [...words, last.slice(0, -cut)].join(" "))
+    const matches = await Promise.all(
+        queries.map((shorter) => titleMatches(request, shorter))
+    )
+    const count = (found: TitleMatches): number =>
+        found.charts.length + found.pages.length + found.featuredViz.length
+    const best = R.firstBy(R.range(0, queries.length), [
+        (i) => count(matches[i]),
+        "desc",
+    ])
+    return best === undefined || count(matches[best]) === 0
+        ? undefined
+        : { query: queries[best], found: matches[best] }
+}
+
 type AutocompleteSuggestions = Omit<
     SearchAutocompleteResponse,
     "query" | "profiles"
@@ -573,8 +609,9 @@ type AutocompleteSuggestions = Omit<
 }
 
 /**
- * The suggestions that don't depend on the reader. A typo ("popultion")
- * starts no title word, so when no title matches at all, the chart search,
+ * The suggestions that don't depend on the reader. When no title matches at
+ * all, a shorter last word is tried first (`matchShorterLastWord`). A typo
+ * ("popultion") starts no title word either, so then the chart search,
  * whose fuzzy match and vector half find what was meant, corrects the typed
  * words from its top titles ("population"), and the titles are matched again
  * with the corrected query. Where no word is close enough to correct, its
@@ -591,10 +628,15 @@ async function autocompleteSuggestions(
 ): Promise<AutocompleteSuggestions> {
     let found = await titleMatches(request, query)
     let correctedQuery: string | undefined
-    if (
-        Object.values(found).every((rows) => rows.length === 0) &&
-        !(await matchesProfileTitle(request, query))
-    ) {
+    const unmatched =
+        !hasTitleMatch(found) && !(await matchesProfileTitle(request, query))
+    const shorter = unmatched
+        ? await matchShorterLastWord(request, query)
+        : undefined
+    if (shorter) {
+        found = shorter.found
+        correctedQuery = shorter.query
+    } else if (unmatched) {
         const searched = await rankedRows(
             request,
             TURBOPUFFER_CHARTS_INDEX,

@@ -637,6 +637,29 @@ describe("/api/search on turbopuffer", () => {
                 expect(json).not.toHaveProperty("correctedQuery")
             })
 
+            it("cuts a last word typed past its stem until it matches, before correcting typos", async () => {
+                // "population" is stored as "popul", so "populat" starts no word
+                matchFor.popul = {
+                    charts: [population],
+                    profiles: [
+                        page(
+                            "profile",
+                            "population-demography/czechia",
+                            "Population and Demography in Czechia"
+                        ),
+                    ],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=populat&userCountry=Czechia"
+                )
+                expect(sent().some(({ body }) => body.queries)).toBe(false)
+                expect(json).toMatchObject({
+                    query: "populat",
+                    charts: [{ slug: "population" }],
+                    profiles: [{ slug: "population-demography/czechia" }],
+                })
+            })
+
             it("doesn't run the chart search when a page's title matches", async () => {
                 matchFor.malthus = {
                     pages: [page("article", "malthus", "Malthus was wrong")],
