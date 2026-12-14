@@ -33,12 +33,9 @@ export function DatasetPageHeader({
         <header className="dataset-page-header grid grid-cols-12-full-width">
             <div className="dataset-page-header__main col-start-2 span-cols-8 col-md-start-2 span-md-cols-12">
                 <h1 className="dataset-page-header__title">{dataset.title}</h1>
-                <p className="dataset-page-header__description">
-                    <SimpleMarkdownText
-                        text={dataset.description}
-                        useParagraphs={false}
-                    />
-                </p>
+                <div className="dataset-page-header__description">
+                    <SimpleMarkdownText text={dataset.description} />
+                </div>
                 {dataset.managedBy.length > 0 && (
                     <div className="dataset-page-header__byline">
                         <span className="dataset-page-header__byline-label">

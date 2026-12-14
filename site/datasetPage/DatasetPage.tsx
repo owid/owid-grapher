@@ -1,3 +1,4 @@
+import { toPlaintext } from "@ourworldindata/components"
 import { SiteFooterContext } from "@ourworldindata/types"
 import { serializeJSONForInlineScript } from "@ourworldindata/utils"
 import { Head } from "../Head.js"
@@ -24,7 +25,11 @@ export function DatasetPage({
             <Head
                 canonicalUrl={canonicalUrl}
                 pageTitle={dataset.title}
-                pageDesc={dataset.description}
+                // Meta descriptions are one line of plain text
+                pageDesc={toPlaintext(dataset.description).replaceAll(
+                    "\n",
+                    " "
+                )}
                 baseUrl={baseUrl}
             />
             <body>

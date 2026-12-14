@@ -15,8 +15,11 @@
     @include body-1-regular;
     & {
         color: $blue-60;
-        margin: 0 0 8px;
         max-width: 640px;
+    }
+
+    p {
+        margin: 0 0 8px;
     }
 }
 
