@@ -23,6 +23,14 @@ export function AgentDrawer({ serverUrl }: { serverUrl: string }) {
     // Mounted on first open and kept, so the chat survives closing the drawer.
     const [mounted, setMounted] = useState(false)
     const [ready, setReady] = useState(false)
+    const [attempt, setAttempt] = useState(0)
+    const [timedOut, setTimedOut] = useState(false)
+    useEffect(() => {
+        if (!mounted || ready || timedOut) return
+        const timeout = window.setTimeout(() => setTimedOut(true), 8000)
+        return () => window.clearTimeout(timeout)
+    }, [mounted, ready, timedOut])
+
     const [count, setCount] = useState(0)
 
     const workItem = useMemo(
@@ -123,7 +131,26 @@ export function AgentDrawer({ serverUrl }: { serverUrl: string }) {
                     hidden={!open}
                     aria-label="OWID agent"
                 >
+                    {timedOut && !ready && (
+                        <div role="status" style={{ padding: 16 }}>
+                            The agent hasn't connected.{" "}
+                            <a href={origin} target="_blank" rel="noreferrer">
+                                Open Agents to sign in
+                            </a>{" "}
+                            then{" "}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setTimedOut(false)
+                                    setAttempt((a) => a + 1)
+                                }}
+                            >
+                                Retry
+                            </button>
+                        </div>
+                    )}
                     <iframe
+                        key={attempt}
                         ref={iframeRef}
                         title="OWID agent"
                         src={`${origin}/embed?surface=admin&tools=get_active_context`}
