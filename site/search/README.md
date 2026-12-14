@@ -123,8 +123,6 @@ The search bar's suggestions (`Autocomplete.tsx`) come from `/api/search?type=au
 
 The Research & Writing column requests its profiles, articles and topic pages at once (`firstPageFetchSize` in `useInfiniteSearchOffset`): its first page's six slots go to profiles, then articles, then topic pages, so each section is requested at its largest first-page size and cut down once all three have answered.
 
-The search bar's suggestions (`Autocomplete.tsx`) come from `/api/search?type=autocomplete` instead (`SEARCH_API_URL`): one request per query, after a 200 ms debounce, split into its profile, page, featured-viz and chart suggestions; the topic and country suggestions are computed in the browser. In development that's the local functions server `make up.worktree` and `make up.full` start; with only `make up`, set `SEARCH_API_URL` to a staging site's.
-
 #### Topic page recommendations
 
 The "Topic page" cards in the Research & Writing section are not a text search over topic pages. Topic pages consist mostly of charts and key indicators, whose text isn't indexed, so their records rarely contain the words a user searches for ("gdp" appears nowhere in the Economic Growth page's records) while long-form pages match on passing mentions. Instead, `/api/search?type=topics` looks at the best-ranked charts matching the query and shows the topic pages of their tags, weighted by chart rank (`rankTopicsOfChartHits` in `@ourworldindata/utils`), so a topic with hundreds of poorly-ranked matching explorer views can't outvote the charts at the top. Text search over topic pages is the fallback for empty queries and queries no chart matches.

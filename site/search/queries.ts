@@ -340,22 +340,6 @@ export async function queryAutocomplete(
     })
 }
 
-/** The search bar's suggestions from /api/search?type=autocomplete */
-export async function queryAutocomplete(
-    query: string,
-    userCountry: string | undefined
-): Promise<SearchAutocompleteResponse> {
-    const url = new URL(SEARCH_API_URL)
-    url.searchParams.set("type", "autocomplete")
-    // Matching ignores case, so equal queries share a cached URL
-    url.searchParams.set(SearchUrlParam.QUERY, query.trim().toLowerCase())
-    if (userCountry) url.searchParams.set("userCountry", userCountry)
-    const response = await fetch(url)
-    if (!response.ok)
-        throw new Error(`Search failed: ${response.status} ${url.search}`)
-    return response.json()
-}
-
 export interface LatestPagesResult {
     response: SearchResponse<PageChronologicalRecord>
     /** The type filter this page was fetched with. The UI judges displayed

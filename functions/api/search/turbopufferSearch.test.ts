@@ -390,6 +390,7 @@ describe("/api/search on turbopuffer", () => {
                     authors: ["A. Author"],
                     content: "First. Vaccines saved lives.",
                     excerpt: "How vaccines work",
+                    excerptLong: [],
                     url: "http://localhost/vaccines",
                 },
             ])
