@@ -59,7 +59,10 @@ export const SearchDataResults = ({
                     <SearchDataResultsSkeleton />
                 ) : (
                     <>
-                        <SearchResultHeader count={totalResults}>
+                        <SearchResultHeader
+                            count={totalResults}
+                            isLowerBound={query.isTotalLowerBound}
+                        >
                             Data
                         </SearchResultHeader>
                         {featuredVizHit && (

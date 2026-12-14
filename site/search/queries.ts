@@ -116,6 +116,8 @@ export const chartHitQueryKeys = {
 export interface SearchResults<THit> {
     hits: THit[]
     nbHits: number
+    /** More results likely exist than `nbHits` (the API's exhaustiveNbHits: false) */
+    isLowerBound?: boolean
     page?: number
     nbPages?: number
 }
@@ -139,13 +141,21 @@ async function fetchSearchApi<TResponse>(
 async function searchApi<THit>(
     params: SearchApiParams
 ): Promise<SearchResults<THit>> {
-    const { results, nbHits, page, nbPages } = await fetchSearchApi<{
-        results: THit[]
-        nbHits: number
-        page?: number
-        nbPages?: number
-    }>(params)
-    return { hits: results, nbHits, page, nbPages }
+    const { results, nbHits, exhaustiveNbHits, page, nbPages } =
+        await fetchSearchApi<{
+            results: THit[]
+            nbHits: number
+            exhaustiveNbHits?: boolean
+            page?: number
+            nbPages?: number
+        }>(params)
+    return {
+        hits: results,
+        nbHits,
+        isLowerBound: exhaustiveNbHits === false,
+        page,
+        nbPages,
+    }
 }
 
 const joinNames = (state: SearchState, type: FilterType): string | undefined =>
