@@ -429,9 +429,15 @@ const AUTOCOMPLETE_TUNING = {
     // Synonyms let "co2" find titles that write "CO₂"; scoring them too put
     // "Gross domestic product (GDP)" above "GDP per capita" for "gdp"
     synonymsMatchOnly: true,
+    // A title with only some typed words reads as noise: "tobacco use"
+    // suggested "Tobacco production", "gdp per capita" Peru's profile
+    requireWords: "all",
     // Popularity is at most 1, the score of one prefix match, so
     // the title match decides and popularity orders equal matches
     popularityWeight: 1,
+    // A whole word beats a prefix, as in Algolia: "usa" finds "United
+    // States" before "usage"
+    wholeLastWordWeight: 1,
     highlight: ["title"],
 } as const satisfies Omit<TurbopufferQuery, "query">
 
@@ -519,16 +525,33 @@ async function titleMatches(
     query: string
 ): Promise<TitleMatches> {
     const pinnedFor = normalizePinnedSearch(query)
-    const [charts, pages, featuredViz] = await Promise.all([
-        queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
+    // Titles with every typed word, else with all but one: no title has
+    // every word of "population japan" or "literacy rate" (the topic page is
+    // "Literacy")
+    const titlesWithWords = async (
+        index: TurbopufferIndex,
+        params: Omit<TurbopufferQuery, "query">
+    ): Promise<TurbopufferResult> => {
+        const all = await queryIndex(request, index, {
             ...AUTOCOMPLETE_TUNING,
+            ...params,
             query,
+        })
+        return all.rows.length > 0 || !query.includes(" ")
+            ? all
+            : queryIndex(request, index, {
+                  ...AUTOCOMPLETE_TUNING,
+                  ...params,
+                  query,
+                  requireWords: "allButOne",
+              })
+    }
+    const [charts, pages, featuredViz] = await Promise.all([
+        titlesWithWords(AUTOCOMPLETE_CHARTS_INDEX, {
             filters: chartFilters({ query }),
             limit: AUTOCOMPLETE_CHARTS_FETCHED,
         }),
-        queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
-            ...AUTOCOMPLETE_TUNING,
-            query,
+        titlesWithWords(AUTOCOMPLETE_PAGES_INDEX, {
             filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
             limit: AUTOCOMPLETE_PAGES,
         }),
@@ -700,6 +723,7 @@ export async function autocompleteTurbopuffer(
             // or Ukraine's, whichever is the reader's or more popular.
             // Both weights stay below 1, and the boost above popularity.
             textScore: "allWords",
+            wholeLastWordWeight: 0,
             popularityWeight: 0.5,
             ...(userCountry && {
                 boost: {

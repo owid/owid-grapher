@@ -248,6 +248,18 @@ export interface TurbopufferQuery {
      * small boost decide between them.
      */
     textScore?: "bm25" | "allWords"
+    /**
+     * Match only rows with every query word (the last as a prefix) or a
+     * synonym of it, as Algolia does, or with all but one of them, rather
+     * than any one word
+     */
+    requireWords?: "all" | "allButOne"
+    /**
+     * Rows with the last word whole (or a synonym of it), not only as the
+     * start of a longer word, score this much more: "usa" prefers "United
+     * States" to "usage", "ai" "Artificial Intelligence" to "Air pollution"
+     */
+    wholeLastWordWeight?: number
     /** Also match the whole query within one typo */
     fuzzy?: boolean
     /** Score the text match's and a vector search's candidates with the rerank model */
@@ -393,36 +405,60 @@ function textClauses(
 }
 
 /**
- * Rows with a text field that contains every query word (the last as a
- * prefix) or a synonym of a phrase the word is part of, so "energy uk" finds
- * "Energy in the United Kingdom". Each word is a clause of its own, as in
+ * Each query word's match on a field: the word (the last as a prefix) or a
+ * synonym of a phrase the word is part of, so "energy uk" finds "Energy in
+ * the United Kingdom". Each word is a clause of its own, as in
  * `splitLastWord`.
  */
-const allWordsFilter = (index: TurbopufferIndex, query: string): Filter => {
+function wordMatches(field: string, query: string): Filter[] {
     const words = findWordSynonyms(query, getSynonymMap())
+    return words.map(({ word, synonyms }, i): Filter => [
+        "Or",
+        [
+            i === words.length - 1
+                ? [field, "ContainsAnyToken", word, { last_as_prefix: true }]
+                : // A token sequence, since a token filter can match as a
+                  // prefix (see `synonymFilters`): "per" finding "Peru"
+                  [field, "ContainsTokenSequence", word],
+            ...synonyms.map((synonym): Filter => [
+                field,
+                "ContainsTokenSequence",
+                synonym,
+            ]),
+        ],
+    ])
+}
+
+/** Rows with a text field that matches every query word, or all but one */
+const wordsFilter = (
+    index: TurbopufferIndex,
+    query: string,
+    words: "all" | "allButOne" = "all"
+): Filter => [
+    "Or",
+    index.textFields.flatMap(([field]): Filter[] => {
+        const matches = wordMatches(field, query)
+        if (words === "all" || matches.length < 2) return [["And", matches]]
+        return matches.map((_, skipped): Filter => [
+            "And",
+            matches.filter((_, i) => i !== skipped),
+        ])
+    }),
+]
+
+/** Rows with the query's last word whole, or a synonym of it */
+function wholeLastWordFilter(index: TurbopufferIndex, query: string): Filter {
+    const words = findWordSynonyms(query, getSynonymMap())
+    const { word, synonyms } = words[words.length - 1]
     return [
         "Or",
-        index.textFields.map(([field]): Filter => [
-            "And",
-            words.map(({ word, synonyms }, i): Filter => [
-                "Or",
-                [
-                    i === words.length - 1
-                        ? [
-                              field,
-                              "ContainsAnyToken",
-                              word,
-                              { last_as_prefix: true },
-                          ]
-                        : [field, "ContainsAnyToken", word],
-                    ...synonyms.map((synonym): Filter => [
-                        field,
-                        "ContainsTokenSequence",
-                        synonym,
-                    ]),
-                ],
-            ]),
-        ]),
+        index.textFields.flatMap(([field]) =>
+            [word, ...synonyms].map((phrase): Filter => [
+                field,
+                "ContainsTokenSequence",
+                phrase,
+            ])
+        ),
     ]
 }
 
@@ -569,9 +605,11 @@ function buildTextQuery(
     const text = textClauses(index, query, { lastAsPrefix: true })
     const terms: RankByText[] =
         params.textScore === "allWords"
-            ? [["Product", 1, allWordsFilter(index, query)]]
+            ? [["Product", 1, wordsFilter(index, query)]]
             : text.terms
-    const matchFilters = text.filters
+    const matchFilters = params.requireWords
+        ? [wordsFilter(index, query, params.requireWords)]
+        : text.filters
     // Synonyms match like the query's own words, without the prefix match
     const synonyms = querySynonyms(query)
     if (synonyms.length > 0) {
@@ -580,10 +618,18 @@ function buildTextQuery(
         })
         if (!params.synonymsMatchOnly && params.textScore !== "allWords")
             terms.push(...synonymClauses.terms)
-        matchFilters.push(...synonymFilters(index, synonyms))
+        // wordsFilter already takes each word's synonyms
+        if (!params.requireWords)
+            matchFilters.push(...synonymFilters(index, synonyms))
     }
     if (params.boost)
         terms.push(["Product", params.boost.weight, params.boost.filter])
+    if (params.wholeLastWordWeight)
+        terms.push([
+            "Product",
+            params.wholeLastWordWeight,
+            wholeLastWordFilter(index, query),
+        ])
     terms.push(["Product", popularityWeight, POPULARITY])
     if (params.fuzzy) {
         terms.push(fuzzyMatch(query))

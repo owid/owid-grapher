@@ -504,6 +504,12 @@ describe("/api/search on turbopuffer", () => {
                 [
                     ["title", "BM25", "co2"],
                     ["title", "BM25", "emis", { last_as_prefix: true }],
+                    // A whole last word scores above a prefix
+                    [
+                        "Product",
+                        1,
+                        ["Or", [["title", "ContainsTokenSequence", "emis"]]],
+                    ],
                     ["Product", 1, ["Max", [0, ["Attribute", "popularity"]]]],
                 ],
             ])
@@ -537,6 +543,42 @@ describe("/api/search on turbopuffer", () => {
                     ["$fragment", "BM25", "co2 emis"],
                 ],
             ])
+        })
+
+        it("matches titles with every typed word, and with all but one when none has every one", async () => {
+            // No chart title has every word, so the charts index is asked again
+            let chartQueries = 0
+            fetchMock.mockImplementation(
+                async (url: string, init: RequestInit) => {
+                    const body = JSON.parse(init.body as string)
+                    const isChart = kindOf(url, body) === "charts"
+                    if (isChart) chartQueries++
+                    return respond(
+                        body,
+                        isChart && chartQueries > 1 ? rows : [],
+                        count
+                    )
+                }
+            )
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=tobacco%20us"
+            )
+
+            const sentCharts = sent().filter(
+                ({ url, body }) => kindOf(url, body) === "charts"
+            )
+            expect(sentCharts).toHaveLength(2)
+            // Every word ("tobacco" whole, "us" as a prefix), then either
+            const [every, allButOne] = sentCharts.map(({ body }) =>
+                JSON.stringify(body.filters)
+            )
+            expect(every).toContain(
+                '["And",[["Or",[["title","ContainsTokenSequence","tobacco"]'
+            )
+            expect(allButOne).toContain(
+                '["And",[["Or",[["title","ContainsAnyToken","us",{"last_as_prefix":true}]'
+            )
+            expect(json.charts.length).toBeGreaterThan(0)
         })
 
         it("suggests each chart title once, the first three, with the typed words highlighted", async () => {
@@ -758,7 +800,7 @@ describe("/api/search on turbopuffer", () => {
                                         [
                                             [
                                                 "title",
-                                                "ContainsAnyToken",
+                                                "ContainsTokenSequence",
                                                 "energy",
                                             ],
                                         ],
