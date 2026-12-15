@@ -140,7 +140,8 @@ export function IndicatorSwitcher({
                             </ListBoxSection>
                         </>
                     ) : (
-                        mainItems.map(renderItem)
+                        // One of the groups is empty
+                        [...mainItems, ...auxiliaryItems].map(renderItem)
                     )}
                 </ListBox>
             </Popover>

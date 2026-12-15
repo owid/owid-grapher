@@ -191,6 +191,17 @@ describe(stitchIndicatorPanes, () => {
         ).toEqual(["1950-2023", "2024-2100"])
     })
 
+    it.each(["2030", "2024–2030", "2024 - 2030"])(
+        "reads a date range written as %s",
+        (dateRange) => {
+            const stitched = stitchIndicatorPanes([
+                pane(),
+                deaths({ dateRange }),
+            ])
+            expect(stitched?.metadata.dateRange).toBe("1950-2030")
+        }
+    )
+
     it("makes no list of indicators that differ only in their date ranges", () => {
         const stitched = stitchIndicatorPanes([
             pane(),

@@ -6,6 +6,7 @@ import {
     FaqEntryData,
     GRAPHER_CHART_TYPES,
     GrapherInterface,
+    IndicatorDimensionInterface,
     IndicatorPaneData,
     IndicatorSwitcherOption,
     isIndicatorDimension,
@@ -73,7 +74,11 @@ export function planIndicatorPanes(
         grapher.chartTypes?.[0] === GRAPHER_CHART_TYPES.ScatterPlot
             ? SCATTER_PLOT_PANE_PROPERTIES
             : [DimensionProperty.y]
-    const dimensions = (grapher.dimensions ?? []).filter(isIndicatorDimension)
+    // A stored config can hold a dimension whose variableId is null
+    const dimensions = (grapher.dimensions ?? []).filter(
+        (dimension): dimension is IndicatorDimensionInterface =>
+            isIndicatorDimension(dimension) && !!dimension.variableId
+    )
     const panes = properties
         .flatMap((paneProperty) =>
             dimensions.filter(({ property }) => property === paneProperty)
