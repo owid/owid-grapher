@@ -655,11 +655,11 @@ const hasTitleMatch = (found: TitleMatches): boolean =>
 async function matchShorterLastWord(
     request: TurbopufferRequest,
     query: string,
-    options: { allButOne?: boolean } = {}
+    { maxCut = 4, ...options }: { allButOne?: boolean; maxCut?: number } = {}
 ): Promise<{ query: string; found: TitleMatches } | undefined> {
     const words = query.split(/\s+/)
     const last = words.pop() ?? ""
-    const queries = [1, 2, 3, 4]
+    const queries = R.range(1, maxCut + 1)
         .filter((cut) => last.length - cut >= 4)
         .map((cut) => [...words, last.slice(0, -cut)].join(" "))
     const matches = await Promise.all(
@@ -719,7 +719,18 @@ async function autocompleteSuggestions(
                 matchShorterLastWord(request, query, { allButOne: false }),
                 startsTitleWord(request, lastWord),
             ]).then(([cut, startsWord]) => (startsWord ? undefined : cut))
-          : undefined
+          : // A page alone can match the typed prefix: "popula" finds only
+            // "most popular work", while "popul" finds the population
+            // charts. Cutting one or two letters keeps "malthus" from
+            // becoming "malt".
+            found.charts.length === 0 &&
+              found.pages.length > 0 &&
+              lastWord.length > 4
+            ? await matchShorterLastWord(request, query, {
+                  allButOne: false,
+                  maxCut: 2,
+              }).then((cut) => (cut?.found.charts.length ? cut : undefined))
+            : undefined
     if (shorter) {
         found = shorter.found
         correctedQuery = shorter.query
