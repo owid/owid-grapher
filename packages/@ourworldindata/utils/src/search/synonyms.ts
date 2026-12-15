@@ -126,6 +126,7 @@ export const synonyms = [
     ["meter", "metre", "meters", "metres"],
     ["kilometer", "kilometre", "kilometers", "kilometres"],
     ["time use", "time spent", "time spend"],
+    ["spending", "expenditure", "expenditures"],
 
     // Population and Demographic Change
     ["people", "population"],
@@ -287,6 +288,7 @@ export const synonyms = [
     ["plastic pollution", "plastic waste"],
     ["recycling", "reuse"],
     ["electric power", "power", "electricity"],
+    ["electricity mix", "electricity production by source"],
     ["energy consumption", "energy use", "energy demand"],
     [
         "energy access",
