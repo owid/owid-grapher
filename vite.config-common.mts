@@ -35,8 +35,8 @@ export const defineViteConfigForEntrypoint = (
         // Resolves absolute asset urls like /fonts/*.woff2 at build time; we
         // don't copy the folder to dist (see build.copyPublicDir below).
         publicDir: "public",
+        dev: { sourcemap: { js: true, css: true } },
         css: {
-            devSourcemap: true,
             preprocessorOptions: {
                 scss: scssPreprocessorOptions,
             },
@@ -91,6 +91,10 @@ export const defineViteConfigForEntrypoint = (
                         // To troubleshoot Sentry with `debug: true`, disable this and rebuild.
                         excludeDebugStatements: true,
                     },
+
+                    // Prefer COMMIT_SHA when set, otherwise fall back to SENTRY_RELEASE / git rev-parse HEAD.
+                    // Injected into the bundle as window.SENTRY_RELEASE (picked up automatically by Sentry.init).
+                    release: { name: process.env.COMMIT_SHA },
 
                     // When running inside Bundlemon, we want the output file size to be totally deterministic, and
                     // therefore don't want sentry to inject any release or _sentryDebugIdIdentifier information.

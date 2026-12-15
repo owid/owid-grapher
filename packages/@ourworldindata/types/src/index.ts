@@ -7,6 +7,31 @@ export {
 } from "./DonationTypes.js"
 
 export {
+    EMAIL_NOTIFICATIONS_CONTENT_TYPES,
+    type EmailNotificationsContentType,
+    EMAIL_NOTIFICATIONS_CONTENT_TYPE_BY_LATEST_TYPE,
+    EMAIL_NOTIFICATIONS_CONTENT_TYPE_LABELS,
+    EMAIL_NOTIFICATIONS_FREQUENCIES,
+    EMAIL_NOTIFICATIONS_FREQUENCY_LABELS,
+    EMAIL_BROADCAST_FROM_ADDRESS,
+    EMAIL_REPLY_TO_ADDRESS,
+    EMAIL_TRANSACTIONAL_FROM_ADDRESS,
+    EMAIL_NOTIFICATIONS_MAGIC_LINK_TTL_MS,
+    type EmailNotificationsFrequency,
+    EMAIL_NOTIFICATIONS_STATUSES,
+    type EmailNotificationsStatus,
+    type EmailNotificationsPreferences,
+    mergeEmailNotificationsPreferences,
+    type EmailNotificationsSubscribeRequest,
+    type EmailNotificationsSubscribeResponse,
+    type EmailNotificationsRequestLinkRequest,
+    type EmailNotificationsUpdatePreferencesRequest,
+    type EmailNotificationsUpdatePreferencesResponse,
+    type EmailNotificationsPreferencesResponse,
+    type OwidBriefOptInResult,
+} from "./EmailNotificationsTypes.js"
+
+export {
     DodLinksTableName,
     type DbInsertDodLink,
     type DbPlainDodLink,
@@ -47,10 +72,8 @@ export {
 } from "./domainTypes/Toc.js"
 
 export {
-    type Deploy,
-    type DeployChange,
-    DeployStatus,
-    type DeployMetadata,
+    type DeployBuild,
+    DEPLOY_REQUEST_WINDOW_MS,
 } from "./domainTypes/DeployStatus.js"
 
 export {
@@ -82,6 +105,7 @@ export {
     type PrimitiveType,
     DimensionProperty,
     type RelatedChart,
+    type RelatedChartTier,
     ToleranceStrategy,
     ScaleType,
     type Time,
@@ -146,6 +170,7 @@ export {
     type GlobeConfig,
     type ProjectionColumnInfo,
     GrapherVariant,
+    ChartLabelMode,
     type ChartErrorInfo,
     type ToleranceOptions,
 } from "./grapherTypes/GrapherTypes.js"
@@ -160,19 +185,22 @@ export {
 } from "./domainTypes/Layout.js"
 
 export {
+    type PostReference,
+    ContentGraphLinkType,
+    TOPIC_AREA_NAMES,
+    type TopicAreaName,
+} from "./domainTypes/ContentGraph.js"
+export {
     TagGraphRootName,
     TagGraphTableName,
-    type CategoryWithEntries,
-    type EntryMeta,
-    type FlatTagGraph,
-    type FlatTagGraphNode,
-    type PostReference,
-    type TagGraphNode,
-    type TagGraphRoot,
-    type DbInsertTagGraphNode,
-    type DbPlainTagGraphNode,
-    ContentGraphLinkType,
-} from "./domainTypes/ContentGraph.js"
+    type DbInsertTagGraphEdge,
+    type TagGraphTag,
+    type TagGraphEdge,
+    type NormalizedTagGraph,
+    type PublicTagGraphTopic,
+    type PublicTagGraphArea,
+    type AdminTagGraphNode,
+} from "./domainTypes/TagGraph.js"
 export {
     WP_PostType,
     type PostRestApi,
@@ -291,7 +319,6 @@ export {
     type LinkedCallout,
     type LinkedCallouts,
     type LinkedStaticViz,
-    DYNAMIC_COLLECTION_PAGE_CONTAINER_ID,
     type OwidGdocContent,
     type OwidGdocIndexItem,
     type OwidGdocIndexTag,
@@ -395,6 +422,7 @@ export {
     joinTitleFragments,
     normalizeDescriptionKey,
     type OwidVariableType,
+    type OwidVariableAnnotation,
 } from "./OwidVariable.js"
 
 export type { OwidSource } from "./OwidSource.js"
@@ -436,10 +464,10 @@ export {
     type CoreMatrix,
     OwidTableSlugs,
     type EntityName,
-    type EntityCode,
     type EntityId,
-    type Entity,
     type OwidColumnDef,
+    type AnnotationTimeScope,
+    type IndicatorAnnotation,
     OwidEntityNameColumnDef,
     OwidEntityIdColumnDef,
     OwidEntityCodeColumnDef,
@@ -540,6 +568,7 @@ export {
     type DbInsertNarrativeChart,
     NarrativeChartsTableName,
     NARRATIVE_CHART_PROPS_TO_PERSIST,
+    NARRATIVE_CHART_MAP_PROPS_TO_PERSIST,
     NARRATIVE_CHART_PROPS_TO_OMIT,
 } from "./dbTypes/NarrativeCharts.js"
 export {
@@ -692,6 +721,11 @@ export {
     PostsGdocsLinksTableName,
 } from "./dbTypes/PostsGdocsLinks.js"
 export {
+    type DbPlainPostGdocMigrationTarget,
+    type DbInsertPostGdocMigrationTarget,
+    PostsGdocsMigrationTargetsTableName,
+} from "./dbTypes/PostsGdocsMigrationTargets.js"
+export {
     type DbInsertPostGdocTombstone,
     type DbPlainPostGdocTombstone,
 } from "./dbTypes/PostsGdocsTombstones.js"
@@ -776,6 +810,7 @@ export {
     type MinimalTag,
     type TagGraphRole,
     TagsTableName,
+    UNLISTED_TAG_NAME,
 } from "./dbTypes/Tags.js"
 export {
     type DbPlainTagVariableTopicTag,
@@ -812,6 +847,7 @@ export {
 
 export {
     RedirectsTableName,
+    type DbInsertRedirect,
     type DbPlainRedirect,
 } from "./dbTypes/Redirects.js"
 
@@ -870,25 +906,54 @@ export type {
     MultiDimDataPageProps,
     MultiDimPageCompanion,
     MultiDimPageCompanionView,
+    MultiDimExplorerPresentation,
     FaqEntryKeyedByGdocIdAndFragmentId,
     Choice,
     ChoicesEnriched,
+    Dimension,
     DimensionEnriched,
+    DimensionPresentation,
+    DimensionPresentationType,
     MultiDimDimensionChoices,
     ExplorerRedirectTarget,
     View,
     ViewEnriched,
 } from "./siteTypes/MultiDimDataPage.js"
 export { MULTI_DIM_COMPANION_FILE_SUFFIX } from "./siteTypes/MultiDimDataPage.js"
+export {
+    type DatasetIndicator,
+    type DatasetIndicatorGroup,
+    type DatasetChartView,
+    type DatasetChart,
+    type DatasetSource,
+    type DatasetSourceDownload,
+    type DatasetChangelogEntry,
+    type DatasetRelatedResearch,
+    type DatasetDownloadFormat,
+    type DatasetDownloadFile,
+    type DatasetAuxiliaryFile,
+    type DatasetTable,
+    type DatasetPageData,
+    INDEX_COLUMNS_GROUP_ID,
+} from "./domainTypes/DatasetPage.js"
 
 export {
     GRAPHER_PREVIEW_CLASS,
+    MAILCHIMP_API_SERVER,
+    MAILCHIMP_DONOR_LIST_ID,
+    MAILCHIMP_NEWSLETTER_LIST_ID,
+    MAILCHIMP_OWID_BRIEF_INTEREST_ID,
+    MAILCHIMP_DATA_INSIGHTS_INTEREST_ID,
+    MAILCHIMP_ARTICLES_INTEREST_ID,
     HIDE_IF_JS_DISABLED_CLASSNAME,
     HIDE_IF_JS_ENABLED_CLASSNAME,
     SENTRY_DEFAULT_REPLAYS_SESSION_SAMPLE_RATE,
     SENTRY_SESSION_STORAGE_KEY,
     SENTRY_SAMPLED_RATE_KEY,
-    SUBSCRIBE_PAGE_FORM_CONTAINER_ID,
+    SUBSCRIBE_PAGE_ROOT_ID,
+    OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID,
+    PREFERENCES_PAGE_ROOT_ID,
+    PRODUCTION_CATALOG_URL,
 } from "./siteTypes/SiteConstants.js"
 export {
     ARCHIVE_DATE_TIME_FORMAT,

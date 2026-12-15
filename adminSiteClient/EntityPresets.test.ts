@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest"
+import { getAggregatesInRegionSet } from "@ourworldindata/utils"
+import { getAvailablePresets } from "./EntityPresets.js"
+
+const oecdMembers = getAggregatesInRegionSet("oecd_members").map((r) => r.name)
+
+describe(getAvailablePresets, () => {
+    it("offers a two-region set when both regions are available", () => {
+        expect(oecdMembers).toHaveLength(2)
+
+        const presetIds = getAvailablePresets([...oecdMembers, "France"]).map(
+            ({ preset }) => preset.id
+        )
+
+        expect(presetIds).toContain("oecd_members")
+    })
+
+    it("doesn't offer a two-region set with a region missing", () => {
+        const presetIds = getAvailablePresets([oecdMembers[0], "France"]).map(
+            ({ preset }) => preset.id
+        )
+
+        expect(presetIds).not.toContain("oecd_members")
+    })
+})

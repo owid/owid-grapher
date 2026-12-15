@@ -1,3 +1,5 @@
+import { DataPageDataV2 } from "@ourworldindata/types"
+
 interface MarkdownBlock {
     type: "heading" | "listItem" | "paragraph"
     lines: string[]
@@ -62,6 +64,22 @@ function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
         }
     }
     return blocks
+}
+
+export function countDescriptionKeyBullets(markdown: string): number {
+    return parseMarkdownBlocks(markdown).filter(
+        (block) => block.type === "listItem"
+    ).length
+}
+
+const LEFT_COLUMN_TALLER_BULLET_COUNT = 5
+
+/** Whether the description column is expected to be the shorter of the two. */
+export function isDescriptionColumnShorter(descriptionKey?: string): boolean {
+    const bulletCount = descriptionKey
+        ? countDescriptionKeyBullets(descriptionKey)
+        : 0
+    return bulletCount < LEFT_COLUMN_TALLER_BULLET_COUNT
 }
 
 // Adjacent list items are always rejoined tightly, so a "loose" list (bullets
@@ -141,4 +159,19 @@ function splitBlocksAt(
 export function splitDescriptionKey(markdown: string): DescriptionKeySplit {
     const blocks = parseMarkdownBlocks(markdown)
     return splitBlocksAt(blocks, findPreviewEnd(blocks))
+}
+
+export function getProducerDocsLabel(
+    datapageData: Pick<DataPageDataV2, "attributionShort" | "origins">
+): string {
+    if (datapageData.attributionShort) return datapageData.attributionShort
+    const origins = datapageData.origins.filter((origin) => origin.producer)
+    const [producer, ...otherProducers] = new Set(
+        origins.map((origin) => origin.producer)
+    )
+    if (!producer || otherProducers.length > 0) return "Principal data source"
+    const shortNames = new Set(origins.map((origin) => origin.attributionShort))
+    const [shortName] = shortNames
+    if (shortNames.size === 1 && shortName) return shortName
+    return producer
 }

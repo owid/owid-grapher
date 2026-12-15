@@ -1,6 +1,6 @@
 import * as _ from "lodash-es"
 import React, { useContext, useState, useMemo, useEffect } from "react"
-import { useHistory, useLocation } from "react-router-dom"
+import { useNavigate, useLocation } from "react-router"
 import { Flex, Input, Breadcrumb, Space, Tooltip } from "antd"
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
@@ -12,11 +12,8 @@ import urlJoin from "url-join"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCopy, faSpinner, faTimes } from "@fortawesome/free-solid-svg-icons"
 import { copyToClipboard } from "@ourworldindata/utils"
-import {
-    buildSearchWordsFromSearchString,
-    filterFunctionForSearchWords,
-    highlightFunctionForSearchWords,
-} from "../adminShared/search.js"
+import { useListSearch } from "./useListSearch.js"
+import { useSearchQueryParam } from "./useSearchQueryParam.js"
 
 type FileMapOrFile = DbPlainFile | FileMap
 
@@ -119,10 +116,10 @@ function FileMapViewer({
     fileMap: FileMap
     currentPath: string
 }) {
-    const history = useHistory()
+    const navigate = useNavigate()
 
     const handleFolderClick = (folderName: string) => {
-        history.push(`?path=${urlJoin(currentPath, folderName)}`)
+        void navigate(`?path=${urlJoin(currentPath, folderName)}`)
     }
 
     const pathSegments = currentPath.split("/").filter(Boolean)
@@ -147,13 +144,9 @@ function FileMapViewer({
     )
 }
 
-function SearchResultsViewer({
-    fileMap,
-    searchValue,
-}: {
-    fileMap: FileMap
-    searchValue: string
-}) {
+const searchedText = (file: DbPlainFile) => [file.filename, file.path]
+
+function SearchResultsViewer({ fileMap }: { fileMap: FileMap }) {
     const allFiles = useMemo(() => {
         const flattenFiles = (
             map: FileMap,
@@ -176,22 +169,9 @@ function SearchResultsViewer({
 
         return flattenFiles(fileMap)
     }, [fileMap])
-    const searchWords = useMemo(
-        () => buildSearchWordsFromSearchString(searchValue),
-        [searchValue]
-    )
-
-    const filteredFiles = useMemo(() => {
-        const filterFn = filterFunctionForSearchWords(
-            searchWords,
-            (file: DbPlainFile) => [file.filename, file.path]
-        )
-        return allFiles.filter(filterFn)
-    }, [allFiles, searchWords])
-
-    const highlightFn = useMemo(
-        () => highlightFunctionForSearchWords(searchWords),
-        [searchWords]
+    const { filtered: filteredFiles, highlight: highlightFn } = useListSearch(
+        allFiles,
+        searchedText
     )
 
     return (
@@ -218,7 +198,7 @@ function SearchResultsViewer({
 function PostFileButton({ currentPath }: { currentPath: string }) {
     const { admin } = useContext(AdminAppContext)
     const queryClient = useQueryClient()
-    const history = useHistory()
+    const navigate = useNavigate()
 
     const [now] = useState(() => new Date())
     const defaultPath = urlJoin(
@@ -251,7 +231,7 @@ function PostFileButton({ currentPath }: { currentPath: string }) {
         },
         onSuccess: async (response) => {
             await queryClient.invalidateQueries({ queryKey: ["files"] })
-            history.push(`?path=${response.path}`)
+            void navigate(`?path=${response.path}`)
         },
         onError: (error) => {
             console.error("File upload error:", error)
@@ -303,8 +283,8 @@ function PostFileButton({ currentPath }: { currentPath: string }) {
 export function FilesIndexPage() {
     const { admin } = useContext(AdminAppContext)
     const location = useLocation()
-    const history = useHistory()
-    const [searchValue, setSearchValue] = useState("")
+    const navigate = useNavigate()
+    const [searchValue, setSearchValue] = useSearchQueryParam()
 
     const { data } = useQuery({
         queryKey: ["files"],
@@ -322,11 +302,11 @@ export function FilesIndexPage() {
         for (const segment of pathSegments) {
             activeNode = activeNode[segment] as FileMap
             if (!activeNode) {
-                history.push("/files")
+                void navigate("/files")
                 break
             }
         }
-    }, [data, currentPath, history])
+    }, [data, currentPath, navigate])
 
     const clearSearch = () => {
         setSearchValue("")
@@ -363,7 +343,7 @@ export function FilesIndexPage() {
                                 href: "#",
                                 onClick: (e) => {
                                     e.preventDefault()
-                                    history.push("/files")
+                                    void navigate("/files")
                                 },
                             },
                             ...currentPath
@@ -378,7 +358,7 @@ export function FilesIndexPage() {
                                         href: `?path=${path}`,
                                         onClick: (e: any) => {
                                             e.preventDefault()
-                                            history.push(`?path=${path}`)
+                                            void navigate(`?path=${path}`)
                                         },
                                     }
                                 }),
@@ -386,10 +366,7 @@ export function FilesIndexPage() {
                     />
                 </Space>
                 {searchValue.length > 3 ? (
-                    <SearchResultsViewer
-                        fileMap={data || {}}
-                        searchValue={searchValue}
-                    />
+                    <SearchResultsViewer fileMap={data || {}} />
                 ) : (
                     <FileMapViewer
                         fileMap={data || {}}

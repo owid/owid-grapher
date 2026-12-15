@@ -25,8 +25,9 @@ import {
     createFilter,
     SEARCH_BASE_PATH,
 } from "./searchUtils.js"
+import { getSynonymMap, listedRegionsNames } from "@ourworldindata/utils"
 import { useMemo, useEffect, useCallback } from "react"
-import { useSearchParams } from "react-router-dom-v5-compat"
+import { useSearchParams } from "../useSearchParams.js"
 
 export const DEFAULT_SEARCH_STATE: SearchState = {
     query: "",
@@ -56,7 +57,7 @@ export function useSearchParamsState(
     // This ensures state consistency when URLs are manually edited.
     const state = useMemo(() => {
         const rawState = searchParamsToState(
-            searchParams,
+            searchParams ?? new URLSearchParams(),
             eligibleRegionNames,
             eligibleTopicsAndAreas
         )
@@ -68,7 +69,7 @@ export function useSearchParamsState(
     // - query params are invalid (e.g. "countryes=France")
     // - query params contain invalid values (e.g. "countries=Franc")
     useEffect(() => {
-        if (urlNeedsSanitization(searchParams, state)) {
+        if (searchParams && urlNeedsSanitization(searchParams, state)) {
             // replace current entry in browser history to keep it clean.
             setSearchParams(stateToSearchParams(state), { replace: true })
         }
@@ -376,22 +377,21 @@ export function stateToSearchParams(state: SearchState): URLSearchParams {
     return params
 }
 
-/**
- * Build a link to the site search, pre-filtered to a single topic and a given
- * result type (Data / Writing). Used by the LTP "Sections" block and the
- * sidebar TOC's bottom "See all charts" CTA.
- */
-export function buildSearchHrefForCard(
-    resultType: SearchResultType,
-    tagName: string
-): string {
-    const searchState: SearchState = {
-        query: "",
-        filters: [createTopicFilter(tagName)],
+export function buildSearchHref({
+    resultType,
+    query = "",
+    topic,
+}: {
+    resultType: SearchResultType
+    query?: string
+    topic?: string
+}): string {
+    const params = stateToSearchParams({
+        query,
+        filters: topic ? [createTopicFilter(topic)] : [],
         requireAllCountries: false,
         resultType,
-    }
-    const params = stateToSearchParams(searchState)
+    })
     return `${SEARCH_BASE_PATH}?${params.toString()}`
 }
 
@@ -468,4 +468,26 @@ export function applyAutomaticFilters(
     )
 
     return replaceQueryWordsWithFilters(state, countryMatches)
+}
+
+export interface AllChartsBlockQuery {
+    textQuery: string
+    countries: string[]
+}
+
+export function parseAllChartsBlockQuery(query: string): AllChartsBlockQuery {
+    const state = applyAutomaticFilters(
+        {
+            query,
+            filters: [],
+            requireAllCountries: true,
+            resultType: SearchResultType.DATA,
+        },
+        listedRegionsNames(),
+        getSynonymMap()
+    )
+    return {
+        textQuery: state.query,
+        countries: [...getFilterNamesOfType(state.filters, FilterType.COUNTRY)],
+    }
 }

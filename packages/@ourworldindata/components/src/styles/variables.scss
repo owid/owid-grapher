@@ -10,6 +10,11 @@ $vertical-spacing: 16px;
 // ToC can offset against it (see $sidebar-toc-header-gap).
 $topic-page-header-margin-bottom: 32px;
 
+// Offsets of the indicator metadata box, shared with the topic newsletter card
+// that sits beside it.
+$indicator-metadata-box-margin-top: 16px;
+$indicator-metadata-box-bleed-sm: 8px;
+
 :root {
     --grid-gap: 24px;
     --viewport-height: 100vh;
@@ -34,6 +39,14 @@ $header-bar-height-sm: 64px;
 $header-bar-height-md: 72px;
 $header-height-sm: $header-bar-height-sm + $header-border-height;
 $header-height-md: $header-bar-height-md + $header-border-height;
+
+// Shape of article featured images (the social-card shape). Listings crop
+// thumbnails to it so they line up.
+$featured-image-aspect-ratio: 1.91;
+
+// Width of article and featured-viz thumbnails in search results. Fixed, not
+// tied to the grid.
+$search-thumbnail-width: 110px;
 
 $content-max-width: 800px;
 $text-min-content-width: 480px;

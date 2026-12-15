@@ -16,7 +16,7 @@ import {
 } from "./VerticalLabelsFilterAlgorithms.js"
 import { computeHeight } from "./VerticalLabelsHelpers.js"
 import {
-    ANNOTATION_PADDING,
+    INLINE_ANNOTATION_PADDING,
     DEFAULT_CONNECTOR_LINE_WIDTH,
     DEFAULT_FONT_WEIGHT,
     LEGEND_ITEM_MIN_SPACING,
@@ -38,7 +38,8 @@ export interface VerticalLabelsStateOptions {
     fontWeight?: number
     verticalAlign?: VerticalAlign
     textAnchor?: "start" | "end"
-    showRegionTooltip?: boolean
+    isInteractive?: boolean
+    hasAnnotationMarkers?: boolean
     seriesNamesSortedByImportance?: SeriesName[]
 }
 
@@ -56,7 +57,8 @@ export class VerticalLabelsState {
         maxWidth: Infinity,
         verticalAlign: VerticalAlign.middle,
         textAnchor: "start",
-        showRegionTooltip: true,
+        isInteractive: true,
+        hasAnnotationMarkers: false,
     } as const satisfies Partial<VerticalLabelsStateOptions>
 
     constructor(series: LabelSeries[], options: VerticalLabelsStateOptions) {
@@ -69,6 +71,10 @@ export class VerticalLabelsState {
         keyof typeof this.defaultOptions
     > {
         return { ...this.defaultOptions, ...this.initialOptions }
+    }
+
+    @computed get isInteractive(): boolean {
+        return this.options.isInteractive
     }
 
     @computed get textAnchor(): "start" | "end" {
@@ -87,11 +93,13 @@ export class VerticalLabelsState {
         return this.options.maxWidth - DEFAULT_CONNECTOR_LINE_WIDTH
     }
 
-    private makeAnnotationTextWrap(series: LabelSeries): TextWrap | undefined {
-        if (!series.annotation) return undefined
+    private makeInlineAnnotationTextWrap(
+        series: LabelSeries
+    ): TextWrap | undefined {
+        if (!series.inlineAnnotation) return undefined
         const maxWidth = Math.min(this.textMaxWidth, 150)
         return new TextWrap({
-            text: series.annotation,
+            text: series.inlineAnnotation,
             maxWidth,
             fontSize: roundFontSize(this.fontSize * 0.9),
             lineHeight: 1,
@@ -113,21 +121,26 @@ export class VerticalLabelsState {
                 formattedValue: series.formattedValue,
                 placeFormattedValueInNewLine:
                     series.placeFormattedValueInNewLine,
-                showRegionTooltip: this.options.showRegionTooltip,
+                showRegionTooltip: this.isInteractive,
+                annotations: this.isInteractive
+                    ? series.annotations
+                    : undefined,
+                hasAnnotationMarkers: this.options.hasAnnotationMarkers,
             })
 
-            const annotationTextWrap = this.makeAnnotationTextWrap(series)
-            const annotationWidth = annotationTextWrap?.width ?? 0
-            const annotationHeight = annotationTextWrap
-                ? ANNOTATION_PADDING + annotationTextWrap.height
+            const inlineAnnotationTextWrap =
+                this.makeInlineAnnotationTextWrap(series)
+            const inlineAnnotationWidth = inlineAnnotationTextWrap?.width ?? 0
+            const inlineAnnotationHeight = inlineAnnotationTextWrap
+                ? INLINE_ANNOTATION_PADDING + inlineAnnotationTextWrap.height
                 : 0
 
             return {
                 ...series,
                 seriesLabel,
-                annotationTextWrap,
-                width: Math.max(seriesLabel.width, annotationWidth),
-                height: seriesLabel.height + annotationHeight,
+                inlineAnnotationTextWrap,
+                width: Math.max(seriesLabel.width, inlineAnnotationWidth),
+                height: seriesLabel.height + inlineAnnotationHeight,
             }
         })
     }
@@ -158,8 +171,11 @@ export class VerticalLabelsState {
         return [Math.min(range[1], range[0]), Math.max(range[1], range[0])]
     }
 
-    private getYPositionForSeriesLabel(series: SizedLabelSeries): number {
-        const y = this.yAxis.place(series.yValue)
+    private getYPositionForSeriesLabel(
+        series: SizedLabelSeries,
+        placeY: (value: number) => number
+    ): number {
+        const y = placeY(series.yValue)
         const lineHeight = series.seriesLabel.singleLineHeight
         switch (this.options.verticalAlign) {
             case VerticalAlign.middle:
@@ -178,12 +194,13 @@ export class VerticalLabelsState {
         const legendX = 0
 
         const [legendYMin, legendYMax] = legendY
+        const placeY = yAxis.placer
 
         return this.sizedSeries.map((series) => {
             const labelHeight = series.height
             const labelWidth = series.width + DEFAULT_CONNECTOR_LINE_WIDTH
 
-            const midY = yAxis.place(series.yValue)
+            const midY = placeY(series.yValue)
             const origBounds = new Bounds(
                 legendX,
                 midY - series.height / 2,
@@ -192,7 +209,7 @@ export class VerticalLabelsState {
             )
 
             // ensure label doesn't go beyond the top or bottom of the chart
-            const initialY = this.getYPositionForSeriesLabel(series)
+            const initialY = this.getYPositionForSeriesLabel(series, placeY)
             const y = Math.min(
                 Math.max(initialY, legendYMin),
                 legendYMax - labelHeight
@@ -379,12 +396,14 @@ export class VerticalLabelsState {
         })
     }
 
-    @computed get annotatedSeries(): RenderLabelSeries[] {
-        return this.renderSeries.filter((series) => series.annotationTextWrap)
+    @computed get seriesWithInlineAnnotation(): RenderLabelSeries[] {
+        return this.renderSeries.filter(
+            (series) => series.inlineAnnotationTextWrap
+        )
     }
 
-    @computed get hasAnnotatedSeries(): boolean {
-        return this.annotatedSeries.length > 0
+    @computed get hasInlineAnnotations(): boolean {
+        return this.seriesWithInlineAnnotation.length > 0
     }
 }
 

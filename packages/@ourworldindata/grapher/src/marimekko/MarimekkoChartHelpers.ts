@@ -6,6 +6,7 @@ import { DualAxis } from "../axis/Axis"
 import { ColorScaleBin } from "../color/ColorScaleBin"
 import { resolveEmphasis } from "../interaction/Emphasis"
 import { FocusArray } from "../focus/FocusArray"
+import { InteractionState } from "../interaction/InteractionState"
 import {
     getHoverStateForSeries,
     getShortNameForEntity,
@@ -40,18 +41,17 @@ export function toPlacedMarimekkoSeries(
     const onePixelInDomain =
         verticalAxis.invert(barY - 1) - verticalAxis.invert(barY)
     const placeholderHeight = noDataAreaHeight()
+    const placeX = horizontalAxis.placer,
+        placeY = verticalAxis.placer
 
     const placedSeries: PlacedMarimekkoSeries[] = []
     let xOffset = 0
     for (const series of sortedSeries) {
         const xValue = series.xPoint?.value ?? 1 // one is the default here because if no x dim is given we make all bars the same width
-        const barWidth = horizontalAxis.place(xValue) - originX
+        const barWidth = placeX(xValue) - originX
         const barHeight =
             series.yPoint !== undefined
-                ? barY -
-                  verticalAxis.place(
-                      Math.max(series.yPoint.value, onePixelInDomain)
-                  )
+                ? barY - placeY(Math.max(series.yPoint.value, onePixelInDomain))
                 : placeholderHeight
 
         placedSeries.push({
@@ -71,9 +71,11 @@ export function toRenderMarimekkoSeries(
     {
         hoveredEntityName,
         hoveredColorBin,
+        focusArray,
     }: {
         hoveredEntityName?: EntityName
         hoveredColorBin?: ColorScaleBin
+        focusArray?: FocusArray
     } = {}
 ): RenderMarimekkoSeries[] {
     const hoveredSeriesNames = hoveredEntityName
@@ -96,8 +98,10 @@ export function toRenderMarimekkoSeries(
             hoveredSeriesNames,
             isHoverModeActive,
         })
-        // A hovered legend bin decides membership on its own, so a selected bar outside it fades like any other
-        const focus = hoveredColorBin ? undefined : series.focus
+        const focus = getFocusStateForSeries(series, {
+            hoveredColorBin,
+            focusArray,
+        })
         return { ...series, emphasis: resolveEmphasis({ hover, focus }) }
     })
 
@@ -432,4 +436,19 @@ function splitIntoEqualDomainSizeChunks(
     chunks.push(currentChunk)
 
     return chunks.filter((chunk) => chunk.length > 0)
+}
+
+function getFocusStateForSeries(
+    series: PlacedMarimekkoSeries,
+    {
+        hoveredColorBin,
+        focusArray,
+    }: { hoveredColorBin?: ColorScaleBin; focusArray?: FocusArray }
+): InteractionState | undefined {
+    if (hoveredColorBin) return undefined
+    if (!focusArray) return series.focus
+    return new InteractionState(
+        focusArray.has(series.entityName),
+        focusArray.hasFocusedSeries
+    )
 }

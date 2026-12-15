@@ -17,7 +17,7 @@ import { classicTheme } from "handsontable/themes"
 import { action, computed, observable, makeObservable } from "mobx"
 import { observer } from "mobx-react"
 import { Component, createRef } from "react"
-import { Prompt } from "react-router-dom"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 import {
     DefaultNewExplorerSlug,
     ExplorerChoiceParams,
@@ -310,7 +310,10 @@ export class ExplorerCreatePage extends Component<ExplorerCreatePageProps> {
 
         return (
             <>
-                <Prompt when={isModified} message={modifiedMessage} />
+                <UnsavedChangesPrompt
+                    when={isModified}
+                    message={modifiedMessage}
+                />
                 <main
                     style={{
                         padding: 0,

@@ -1,6 +1,6 @@
 import * as React from "react"
-import { Prompt } from "react-router-dom"
-import { CATALOG_URL } from "../settings/clientSettings.mjs"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
+import { ADMIN_BASE_URL, CATALOG_URL } from "../settings/clientSettings.mjs"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { GrapherEditor, GrapherEditorProps } from "./GrapherEditor.js"
 import {
@@ -15,6 +15,7 @@ export function AdminGrapherEditor(
         | "store"
         | "details"
         | "catalogUrl"
+        | "adminBaseUrl"
         | "indicatorUrl"
         | "syncTabWithUrl"
         | "onModifiedChange"
@@ -26,15 +27,13 @@ export function AdminGrapherEditor(
     const [isModified, setIsModified] = React.useState(false)
     return (
         <>
-            <Prompt
-                when={isModified}
-                message="Are you sure you want to leave? Unsaved changes will be lost."
-            />
+            <UnsavedChangesPrompt when={isModified} />
             <GrapherEditor
                 {...props}
                 store={store}
                 details={details}
                 catalogUrl={CATALOG_URL}
+                adminBaseUrl={ADMIN_BASE_URL}
                 indicatorUrl={adminIndicatorUrl}
                 syncTabWithUrl
                 onModifiedChange={setIsModified}

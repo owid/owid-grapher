@@ -42,7 +42,6 @@ export enum SiteFooterContext {
     grapherPage = "grapherPage",
     dataPageV2 = "dataPageV2",
     multiDimDataPage = "multiDimDataPage",
-    dynamicCollectionPage = "dynamicCollectionPage",
     explorerPage = "explorerPage",
     explorerIndexPage = "explorerIndexPage",
     default = "default",
@@ -50,6 +49,7 @@ export enum SiteFooterContext {
     searchPage = "search-page",
     subscribePage = "subscribe-page",
     slideshowPage = "slideshow-page",
+    datasetPage = "dataset-page",
 }
 
 export interface GitCommit {

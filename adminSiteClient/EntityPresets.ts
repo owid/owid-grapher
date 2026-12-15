@@ -41,6 +41,10 @@ export const regionSetLabels: Record<RegionSet, string> = {
     ihme_gbd_1: "IHME GBD (super-regions)",
     ihme_gbd_2: "IHME GBD (regions)",
     ucdp: "UCDP regions",
+    oecd_members: "OECD members",
+    oecd_dac: "OECD DAC donors",
+    oecd_oda: "ODA recipients",
+    eu_members: "EU members",
 }
 
 /**
@@ -98,6 +102,8 @@ export const STATIC_ENTITY_PRESETS: EntityPreset[] = [
     }),
 ]
 
+const MIN_PRESET_ENTITIES = 2
+
 export interface AvailablePreset {
     preset: EntityPreset
     entities: EntityName[]
@@ -119,7 +125,7 @@ export function getAvailablePresets(
             availableSet.has(name)
         )
         return { preset, entities: availableEntities }
-    }).filter(({ entities }) => entities.length >= 3)
+    }).filter(({ entities }) => entities.length >= MIN_PRESET_ENTITIES)
 
     // Check custom region sources (entities like "Africa (PIP)")
     const entitiesByPublisher = R.groupBy(
@@ -142,7 +148,7 @@ export function getAvailablePresets(
         })
         .filter(
             ({ entities }) =>
-                entities.length >= 3 &&
+                entities.length >= MIN_PRESET_ENTITIES &&
                 entities.some((name) => !entitiesInStaticPresets.has(name))
         )
 

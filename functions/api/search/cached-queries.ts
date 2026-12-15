@@ -1,8 +1,12 @@
 import * as Sentry from "@sentry/cloudflare"
 import { SearchIndexName } from "@ourworldindata/types"
-import { isEmptyQuerySearchPayload } from "@ourworldindata/utils"
+import {
+    getAlgoliaBaseUrl,
+    isEmptyQuerySearchPayload,
+} from "@ourworldindata/utils"
 import { Env } from "../../_common/env.js"
 import { getIndexName } from "./algoliaClient.js"
+import { sha256Hex } from "./searchCache.js"
 
 /**
  * Caching proxy for empty-query Algolia searches.
@@ -44,16 +48,6 @@ const errorResponse = (status: number, error: string): Response =>
             ...CORS_HEADERS,
         },
     })
-
-const sha256Hex = async (text: string): Promise<string> => {
-    const digest = await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(text)
-    )
-    return [...new Uint8Array(digest)]
-        .map((byte) => byte.toString(16).padStart(2, "0"))
-        .join("")
-}
 
 // The Cache API only caches GET requests, so we key the cache on a synthetic
 // GET request whose URL contains a hash of the POST body.
@@ -133,7 +127,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
 
         const algoliaResponse = await fetch(
-            `https://${env.ALGOLIA_ID}-dsn.algolia.net/1/indexes/*/queries`,
+            `${getAlgoliaBaseUrl(env.ALGOLIA_ID, env.ALGOLIA_HOST)}/1/indexes/*/queries`,
             {
                 method: "POST",
                 headers: {

@@ -19,6 +19,7 @@ import { EditableTags } from "./EditableTags.js"
 
 interface EditorPublishingTabProps {
     editor: ConfigEditor
+    isPublished: boolean
 
     indicatorId: number | undefined
     indicatorConfig: GrapherInterface | undefined
@@ -36,7 +37,7 @@ interface EditorPublishingTabProps {
 @observer
 export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
     override render(): React.ReactElement {
-        const { editor, indicatorId, indicatorConfig } = this.props
+        const { editor, isPublished, indicatorId, indicatorConfig } = this.props
         const { grapherState } = editor
         return (
             <>
@@ -55,7 +56,7 @@ export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
                         helpText="Human-friendly URL for this chart"
                     />
                 </Section>
-                {(grapherState.id || grapherState.isPublished) && (
+                {(grapherState.id || isPublished) && (
                     <Section name="Copy as Markdown">
                         <Space orientation="vertical" size="small">
                             {grapherState.id && (
@@ -69,7 +70,7 @@ export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
                                     Copy admin URL
                                 </Button>
                             )}
-                            {grapherState.isPublished && (
+                            {isPublished && (
                                 <Button
                                     onClick={() =>
                                         copyToClipboard(
@@ -122,12 +123,25 @@ export class EditorPublishingTab extends Component<EditorPublishingTabProps> {
                     onSaveTags={this.props.onSaveTags}
                 />
                 <Section name="Data page">
-                    <Toggle
-                        label="Force to be a data page"
-                        secondaryLabel="Use metadata from the first Y indicator (same behavior as multi-dimensional data pages)."
-                        value={this.props.forceDatapage}
-                        onValue={this.props.onForceDatapageChange}
-                    />
+                    {grapherState.id !== undefined ? (
+                        <>
+                            <Toggle
+                                label="Force to be a data page"
+                                secondaryLabel="Use metadata from the first Y indicator (same behavior as multi-dimensional data pages)."
+                                value={this.props.forceDatapage}
+                                onValue={this.props.onForceDatapageChange}
+                            />
+                            <small className="form-text text-muted">
+                                Changes to this setting will be applied
+                                instantly, without the need to save the chart.
+                            </small>
+                        </>
+                    ) : (
+                        <p>
+                            Can't force this chart to be a data page, because it
+                            hasn't been saved yet.
+                        </p>
+                    )}
                 </Section>
             </>
         )

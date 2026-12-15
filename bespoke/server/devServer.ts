@@ -19,7 +19,6 @@ import net from "node:net"
 import { execSync, spawn, type ChildProcess } from "node:child_process"
 import path from "node:path"
 import fs from "node:fs"
-import os from "node:os"
 import util from "node:util"
 
 // The demo pages mount a component the way an article does, so they need the same feed root the
@@ -39,7 +38,9 @@ const PORT =
         ? parseInt(process.env.PORT, 10)
         : BESPOKE_PORT
 const PROJECTS_DIR = path.resolve(dirname, "..", "projects")
-const hostname = os.hostname()
+// Not os.hostname(), which can resolve to different addresses over a staging
+// server's lifetime, nor "localhost", which may resolve to ::1 or 127.0.0.1
+const hostname = "127.0.0.1"
 const BUILD_MODE = process.argv.includes("--build")
 
 interface ViteServer {
@@ -400,9 +401,16 @@ const ENTRYPOINT_ALIASES: Record<string, string> = {
     "index.js": "js",
 }
 
-// If the request is for /<project>/index.js, redirect to the actual
-// source entrypoint so Vite can serve it
-function tryEntrypointRedirect(
+// If the request is for /<project>/index.js, serve a module that re-exports
+// the actual source entrypoint so Vite can serve it. It imports Vite's client
+// first, as the demo page does: in dev, Vite doesn't replace `define`d
+// constants in the code but sets them as globals from @vite/env, which the
+// client imports. Stylesheets import the client too, but only once the
+// modules imported before them have run, so a page that imports the bundle
+// directly (an article on the local site) would throw on the first constant
+// used at the top of a module (e.g. vite-plugin-css-position's
+// __VITE_CSS_POS_GLOBAL_VAR_NAME__).
+function tryServeEntrypoint(
     projectName: string,
     pathname: string,
     res: http.ServerResponse,
@@ -415,12 +423,19 @@ function tryEntrypointRedirect(
     const entrypointKey = ENTRYPOINT_ALIASES[tail]
     if (!entrypointKey) return false
 
-    if (!entrypoints?.[entrypointKey]) return false
+    const entrypoint = entrypoints?.[entrypointKey]
+    // An entrypoint that is itself index.js can't be wrapped (the module
+    // would re-export itself), so Vite serves it as-is
+    if (!entrypoint || entrypoint === tail) return false
 
-    res.writeHead(302, {
-        Location: `/${projectName}/${entrypoints[entrypointKey]}`,
+    res.writeHead(200, {
+        "Content-Type": "text/javascript",
+        "Cache-Control": "no-store",
     })
-    res.end()
+    res.end(
+        `import "/${projectName}/@vite/client"\n` +
+            `export * from "/${projectName}/${entrypoint}"\n`
+    )
     return true
 }
 
@@ -519,12 +534,12 @@ const server = http.createServer(
             return
         }
 
-        // In dev mode, redirect /<project>/index.js to the actual source
-        // entrypoint so Vite can serve it.
-        // In build mode, that file exists as-is in dist/, so no redirect needed.
+        // In dev mode, serve /<project>/index.js as a module re-exporting the source
+        // entrypoint (see tryServeEntrypoint).
+        // In build mode, that file exists as-is in dist/.
         if (
             !BUILD_MODE &&
-            tryEntrypointRedirect(
+            tryServeEntrypoint(
                 projectName,
                 rawPathname,
                 res,

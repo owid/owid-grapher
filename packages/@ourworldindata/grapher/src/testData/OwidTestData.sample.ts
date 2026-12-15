@@ -6,7 +6,7 @@ import {
     createOwidTestDataset,
     fakeEntities,
 } from "../testData/OwidTestData"
-import { legacyToOwidTableAndDimensions } from "../core/LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "../core/buildOwidTableFromIndicators.js"
 
 /**
 Grapher properties:
@@ -61,7 +61,7 @@ export const LifeExpectancyGrapher = (
         ...props,
         dimensions,
     })
-    const inputTable = legacyToOwidTableAndDimensions(
+    const inputTable = buildOwidTableFromIndicators(
         createOwidTestDataset([
             { data: lifeExpectancyData, metadata: lifeExpectancyMetadata },
         ]),

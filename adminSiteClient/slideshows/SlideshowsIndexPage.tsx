@@ -15,11 +15,8 @@ import { AdminAppContext } from "../AdminAppContext.js"
 import { Timeago } from "../Forms.js"
 import { ApiSlideshowOverview } from "../../adminShared/AdminTypes.js"
 import { Link } from "../Link.js"
-import {
-    buildSearchWordsFromSearchString,
-    filterFunctionForSearchWords,
-    highlightFunctionForSearchWords,
-} from "../../adminShared/search.js"
+import { useListSearch } from "../useListSearch.js"
+import { BAKED_BASE_URL } from "../../settings/clientSettings.mjs"
 
 function createColumns(ctx: {
     highlightFn: (
@@ -39,7 +36,17 @@ function createColumns(ctx: {
             dataIndex: "slug",
             key: "slug",
             width: 200,
-            render: (slug) => ctx.highlightFn(slug),
+            render: (slug, slideshow) =>
+                slideshow.isPublished ? (
+                    <a
+                        href={`${BAKED_BASE_URL}/slideshows/${slug}`}
+                        target="_blank"
+                    >
+                        {ctx.highlightFn(slug)}
+                    </a>
+                ) : (
+                    ctx.highlightFn(slug)
+                ),
         },
         {
             title: "Author",
@@ -99,34 +106,22 @@ function createColumns(ctx: {
     ]
 }
 
+const searchedText = (slideshow: ApiSlideshowOverview) => [
+    `${slideshow.id}`,
+    slideshow.title,
+    slideshow.slug,
+    slideshow.authorName,
+]
+
 export function SlideshowsIndexPage() {
     const { admin } = useContext(AdminAppContext)
     const [slideshows, setSlideshows] = useState<ApiSlideshowOverview[]>([])
-    const [searchValue, setSearchValue] = useState("")
-
-    const searchWords = useMemo(
-        () => buildSearchWordsFromSearchString(searchValue),
-        [searchValue]
-    )
-
-    const filteredSlideshows = useMemo(() => {
-        const filterFn = filterFunctionForSearchWords(
-            searchWords,
-            (slideshow: ApiSlideshowOverview) => [
-                `${slideshow.id}`,
-                slideshow.title,
-                slideshow.slug,
-                slideshow.authorName,
-            ]
-        )
-
-        return slideshows.filter(filterFn)
-    }, [slideshows, searchWords])
-
-    const highlightFn = useMemo(
-        () => highlightFunctionForSearchWords(searchWords),
-        [searchWords]
-    )
+    const {
+        searchValue,
+        setSearchValue,
+        filtered: filteredSlideshows,
+        highlight: highlightFn,
+    } = useListSearch(slideshows, searchedText)
 
     const deleteFn = useCallback(
         (slideshowId: number) => {

@@ -115,33 +115,29 @@ class IndicatorSelector {
         this.modal = page.locator(".VariableSelector")
     }
 
+    get searchBox(): Locator {
+        return this.modal.getByPlaceholder("Search indicators...")
+    }
+
     async search(text: string): Promise<void> {
-        await this.modal.getByPlaceholder("Search...").fill(text)
+        await this.searchBox.fill(text)
     }
 
     /** An indicator in the search results */
     result(name: string): Locator {
         return this.modal
-            .locator(".searchResults")
-            .getByRole("checkbox", { name: new RegExp(`^${name} \\(`) })
+            .locator(".VariableSelector__results")
+            .getByRole("checkbox", { name, exact: true })
     }
 
     /** The indicators chosen so far */
     get chosen(): Locator {
-        return this.modal.locator(".selectedData li")
-    }
-
-    async removeNamespace(namespace: string): Promise<void> {
-        await this.modal
-            .locator(".ant-select-selection-item")
-            .filter({ hasText: namespace })
-            .locator(".ant-select-selection-item-remove")
-            .click()
+        return this.modal.locator(".VariableSelector__selected-item")
     }
 
     async confirm(): Promise<void> {
         await this.modal
-            .getByRole("button", { name: /^Set variables?$/ })
+            .getByRole("button", { name: /^Set indicators?$/ })
             .click()
         await expect(this.modal).toHaveCount(0)
     }
@@ -169,6 +165,10 @@ const y = (
 })
 const x = (indicator: FixtureIndicator): OwidChartDimensionInterface => ({
     property: DimensionProperty.x,
+    variableId: indicator.id,
+})
+const map = (indicator: FixtureIndicator): OwidChartDimensionInterface => ({
+    property: DimensionProperty.map,
     variableId: indicator.id,
 })
 
@@ -448,7 +448,9 @@ test.describe("Indicators", () => {
 
         await selector.search("oil")
         await expect(
-            selector.modal.locator(".searchResults").getByRole("checkbox")
+            selector.modal
+                .locator(".VariableSelector__results")
+                .getByRole("checkbox")
         ).toHaveCount(1)
         await selector.result(indicators.oilEmissions.name).check()
         await selector.search("gas")
@@ -474,7 +476,7 @@ test.describe("Indicators", () => {
         })
     })
 
-    test("the indicator selector only searches the chart's namespaces until their filter is removed", async ({
+    test("the indicator selector opens on the chart's dataset, and a search of its own looks everywhere", async ({
         seedChart,
         openEditor,
     }) => {
@@ -482,12 +484,15 @@ test.describe("Indicators", () => {
             await seedChart(stackedAreaChart(indicators.coalEmissions))
         )
         const selector = await openIndicatorSelector(editor, "Y axis")
+        await expect(selector.searchBox).toHaveValue(
+            `dataset-id:${indicators.coalEmissions.dataset.id} `
+        )
+        await expect(
+            selector.result(indicators.oilEmissions.name)
+        ).toBeVisible()
+        await expect(selector.result(indicators.gdpGrowth.name)).toHaveCount(0)
 
         await selector.search("GDP growth")
-        await expect(selector.result(indicators.gdpGrowth.name)).toHaveCount(0)
-        await selector.removeNamespace(
-            indicators.coalEmissions.dataset.namespace
-        )
         await selector.result(indicators.gdpGrowth.name).check()
         await selector.confirm()
 
@@ -507,7 +512,7 @@ test.describe("Indicators", () => {
         await selector.search("oil")
         await selector.result(indicators.oilEmissions.name).check()
 
-        await selector.modal.getByRole("button", { name: "Close" }).click()
+        await selector.modal.getByRole("button", { name: "Cancel" }).click()
 
         await expect(selector.modal).toHaveCount(0)
         await expect(slotIndicators(editor, "Y axis")).toHaveText([
@@ -754,6 +759,64 @@ test.describe("Indicators", () => {
         expect(config.subtitle).toBeUndefined()
         expect(config.note).toBeUndefined()
         expect(config.hasMapTab).toBeFalsy()
+    })
+})
+
+test.describe("Map indicator", () => {
+    test("adding a map indicator writes a map dimension", async ({
+        seedChart,
+        openEditor,
+    }) => {
+        const editor = await openEditor(
+            await seedChart({
+                ...lineChart(indicators.coalEmissions, indicators.oilEmissions),
+                hasMapTab: true,
+            })
+        )
+        const selector = await openIndicatorSelector(editor, "Map")
+        await selector.result(indicators.oilEmissions.name).check()
+        await expect(selector.chosen).toHaveText([/^CO2 emissions from oil/])
+        await selector.confirm()
+
+        await expect(slotIndicators(editor, "Map")).toHaveText([
+            indicators.oilEmissions.name,
+        ])
+        expect(await editor.saveChanges()).toEqual({
+            dimensions: [
+                y(indicators.coalEmissions),
+                y(indicators.oilEmissions),
+                map(indicators.oilEmissions),
+            ],
+        })
+    })
+
+    test("removing the map indicator deletes the map dimension", async ({
+        seedChart,
+        openEditor,
+    }) => {
+        const editor = await openEditor(
+            await seedChart({
+                ...lineChart(indicators.coalEmissions, indicators.oilEmissions),
+                hasMapTab: true,
+                dimensions: [
+                    y(indicators.coalEmissions),
+                    y(indicators.oilEmissions),
+                    map(indicators.oilEmissions),
+                ],
+            })
+        )
+
+        await removeButton(
+            indicatorSlot(editor, "Map").locator(".DimensionCard")
+        ).click()
+
+        await expect(slotIndicators(editor, "Map")).toHaveCount(0)
+        expect(await editor.saveChanges()).toEqual({
+            dimensions: [
+                y(indicators.coalEmissions),
+                y(indicators.oilEmissions),
+            ],
+        })
     })
 })
 

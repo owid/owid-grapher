@@ -37,7 +37,6 @@ export {
     isMobile,
     isTouchDevice,
     type Json,
-    csvEscape,
     trimObject,
     fetchText,
     fetchJson,
@@ -52,9 +51,7 @@ export {
     findClosestTime,
     es6mapValues,
     type DataValue,
-    valuesByEntityAtTimes,
     diffDatesInDays,
-    getYearFromISOStringAndDayOffset,
     parseIntOrUndefined,
     anyToString,
     scrollIntoViewIfNeeded,
@@ -70,6 +67,7 @@ export {
     getClosestTimePairs,
     omitUndefinedValues,
     isInIFrame,
+    isInSameOriginIFrame,
     openLinkInNewTabAttrs,
     differenceObj,
     findDOMParent,
@@ -89,6 +87,7 @@ export {
     extractGdocPageData,
     deserializeOwidGdocPageData,
     formatDate,
+    hasClipboardWriteApi,
     canWriteToClipboard,
     isNegativeInfinity,
     isPositiveInfinity,
@@ -127,9 +126,6 @@ export {
     removeTrailingParenthetical,
     commafyNumber,
     isFiniteWithGuard,
-    createTagGraph,
-    getAllChildrenOfArea,
-    flattenNonTopicNodes,
     formatInlineList,
     formatAuthors,
     formatAuthorsForBibtex,
@@ -137,10 +133,10 @@ export {
     getParentIndicatorIdFromChartConfig,
     isArrayDifferentFromReference,
     readFromAssetMap,
-    getUniqueNamesFromTagHierarchies,
     getUserNavigatorLanguages,
     getUserNavigatorLanguagesNonEnglish,
     convertDaysSinceEpochToDate,
+    getYearFromDaysSinceEpoch,
     convertDateToDaysSinceEpoch,
     plainUtcTimestamp,
     epochDate,
@@ -170,6 +166,7 @@ export {
 export {
     getOriginAttributions,
     getAttributionFragmentsFromVariable,
+    getAttributionShortFromVariable,
     getAttributionFragmentsFromBespokeMetadata,
     formatAttributions,
     formatAttributionsShortened,
@@ -181,6 +178,8 @@ export {
     prepareSourcesForDisplay,
     formatSourceDate,
     getDateRange,
+    getDateRangeLabel,
+    parseTimespan,
     getIndicatorCitations,
 } from "./metadataHelpers.js"
 
@@ -257,6 +256,7 @@ export {
     getRegionAlternativeNames,
     mappableCountries,
     checkIsCountry,
+    checkIsCountryName,
     checkIsOwidContinent,
     checkIsIncomeGroup,
     checkIsAggregate,
@@ -271,6 +271,7 @@ export {
     getSiblingRegions,
     getContinentForCountry,
     articulateEntity,
+    checkHasDefiniteArticle,
 } from "./regions/index.js"
 export {
     instantiateProfile,
@@ -374,6 +375,8 @@ export {
 
 export { isAndroid, isIOS } from "./BrowserUtils.js"
 
+export { registerKeyboardShortcuts } from "./keyboardShortcuts.js"
+
 export {
     diffGrapherConfigs,
     mergeGrapherConfigs,
@@ -384,6 +387,9 @@ export {
     MultiDimDataPageConfig,
     extractMultiDimChoicesFromSearchParams,
     getMultiDimPageTitle,
+    isMultiDimDataExplorer,
+    MultiDimViewNotFoundError,
+    resolveDimensionPresentationType,
     searchParamsToMultiDimView,
 } from "./MultiDimDataPageConfig.js"
 
@@ -399,11 +405,7 @@ export {
     parseArchivalDate,
 } from "./archival/archivalDate.js"
 
-export {
-    experiments,
-    isUrlInActiveExperiment,
-    isDataPageMetadataRedesignActive,
-} from "./experiments/config.js"
+export { experiments, isUrlInActiveExperiment } from "./experiments/config.js"
 export {
     Experiment,
     validateUniqueExperimentIds,
@@ -417,10 +419,11 @@ export {
 export {
     EXPERIMENT_ARM_SEPARATOR,
     EXPERIMENT_PREFIX,
-    DATA_PAGE_METADATA_EXPERIMENT_ID,
-    DATA_PAGE_METADATA_EXPERIMENT_TREATMENT_ARM,
     LATEST_STICKY_FILTERS_EXPERIMENT_ID,
     LATEST_STICKY_FILTERS_ARMS,
+    LATEST_DATA_INSIGHTS_EXPERIMENT_ID,
+    LATEST_DATA_INSIGHTS_ARMS,
+    type LatestDataInsightsArm,
 } from "./experiments/constants.js"
 
 export {
@@ -444,6 +447,7 @@ export {
 export {
     searchSingleForHits,
     searchSingleForHitsWithClosestMatches,
+    searchSingleForHitsWithWholeShortWords,
 } from "./search/searchClosestMatches.js"
 
 export {
@@ -452,6 +456,45 @@ export {
 } from "./search/searchTopicPages.js"
 
 export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
+export { synonyms, buildSynonymMap, getSynonymMap } from "./search/synonyms.js"
+export {
+    TOPIC_PAGE_TYPES,
+    TOPIC_VOTING_CHART_HITS,
+    rankTopicsOfChartHits,
+} from "./search/topicRecommendations.js"
+export {
+    TURBOPUFFER_REGIONS,
+    type TurbopufferRegion,
+    DEFAULT_TURBOPUFFER_REGION,
+    isTurbopufferRegion,
+    parseTurbopufferRegions,
+    turbopufferRegionsForReader,
+    type ReaderLocation,
+    TURBOPUFFER_REGION_TIMEOUT_MS,
+    type TurbopufferIndex,
+    TURBOPUFFER_CHARTS_INDEX,
+    TURBOPUFFER_PAGES_INDEX,
+    TURBOPUFFER_INDEXES,
+    type TurbopufferIndexName,
+    prefixedIndex,
+    type TurbopufferQuery,
+    type TurbopufferResult,
+    chartFilters,
+    pageFilters,
+    queryTurbopuffer,
+    countTurbopuffer,
+} from "./search/turbopuffer.js"
+export {
+    type AlgoliaHostOption,
+    getAlgoliaBaseUrl,
+    getAlgoliaHostClientOptions,
+} from "./search/algoliaHost.js"
+
+export {
+    PINNED_SEARCHES_ATTRIBUTE,
+    normalizePinnedSearch,
+    parsePinnedSearches,
+} from "./search/pinnedSearch.js"
 
 export { placeGrapherTabsInLargeVariantGrid } from "./search/LargeVariantRichDataHelpers.js"
 export { placeGrapherTabsInMediumVariantGridLayout } from "./search/MediumVariantRichDataHelpers.js"
@@ -466,3 +509,11 @@ export {
 } from "./QueryParamDecisionTree.js"
 
 export { SENTRY_DATA_COLLECTION } from "./sentry.js"
+
+export {
+    TagGraph,
+    validateTagGraphEdges,
+    type TagGraphValidationResult,
+} from "./tagGraph/TagGraph.js"
+
+export { binarySearchSortedIndex, int32Range } from "./TypedArrayUtils.js"

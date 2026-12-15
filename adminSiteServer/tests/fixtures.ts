@@ -46,6 +46,18 @@ export async function seedDataset(
     )
 }
 
+export async function setChartPublished(
+    env: TestEnv,
+    chartId: number,
+    published: boolean
+): Promise<void> {
+    await env.request({
+        method: "PATCH",
+        path: `/charts/${chartId}`,
+        body: JSON.stringify({ published }),
+    })
+}
+
 export const catalogPath = "test/catalog#path"
 
 /** A multi-dim page config for the given views */

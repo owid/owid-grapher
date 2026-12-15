@@ -20,8 +20,10 @@ export interface GrapherEditorProps {
     store: IndicatorStore
     details?: DetailsProvider
     catalogUrl?: ConfigEditorManager["catalogUrl"]
+    adminBaseUrl?: ConfigEditorManager["adminBaseUrl"]
     scatterDefaults?: ConfigEditorManager["scatterDefaults"]
     indicatorUrl?: ConfigEditorManager["indicatorUrl"]
+    chartPageBaseUrl?: ConfigEditorManager["chartPageBaseUrl"]
 
     onSave: ConfigEditorManager["onSave"]
     onChange?: ConfigEditorManager["onChange"]
@@ -40,6 +42,11 @@ export interface GrapherEditorProps {
     syncTabWithUrl?: ConfigEditorManager["syncTabWithUrl"]
 }
 
+/**
+ * Needs a React Query `QueryClientProvider` above it, which caches the
+ * editor's requests, such as the picker's searches. The admin's lasts the
+ * whole session; the package's GrapherEditor gives each editor its own.
+ */
 @observer
 export class GrapherEditor
     extends React.Component<GrapherEditorProps>
@@ -74,12 +81,20 @@ export class GrapherEditor
         return this.props.catalogUrl
     }
 
+    get adminBaseUrl(): string | undefined {
+        return this.props.adminBaseUrl
+    }
+
     get scatterDefaults(): ConfigEditorManager["scatterDefaults"] {
         return this.props.scatterDefaults
     }
 
     get indicatorUrl(): ConfigEditorManager["indicatorUrl"] {
         return this.props.indicatorUrl
+    }
+
+    get chartPageBaseUrl(): ConfigEditorManager["chartPageBaseUrl"] {
+        return this.props.chartPageBaseUrl
     }
 
     get onSave(): ConfigEditorManager["onSave"] {

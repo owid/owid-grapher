@@ -12,6 +12,7 @@ export interface DbInsertChart {
     lastEditedByUserId: number
     publishedAt?: Date | null
     publishedByUserId?: number | null
+    published?: boolean
     updatedAt?: Date
 }
 export type DbPlainChart = Required<DbInsertChart>

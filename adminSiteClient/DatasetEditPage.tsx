@@ -2,7 +2,7 @@ import { Component } from "react"
 import { observer } from "mobx-react"
 import { observable, computed, runInAction, action, makeObservable } from "mobx"
 import * as lodash from "lodash-es"
-import { Prompt } from "react-router-dom"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 
 import { OwidSource, DbChartTagJoin, OwidOrigin } from "@ourworldindata/utils"
 
@@ -26,7 +26,9 @@ import {
     plural,
     TableCount,
 } from "./variableSearchQuery.js"
+import urljoin from "url-join"
 import {
+    ADMIN_BASE_URL,
     BAKED_BASE_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
     EXPLORER_DYNAMIC_THUMBNAIL_URL,
@@ -43,7 +45,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faDownload,
     faMagnifyingGlass,
-    faChartColumn,
 } from "@fortawesome/free-solid-svg-icons"
 import { Button, Divider, Flex, Select, Space, Typography } from "antd"
 
@@ -305,7 +306,18 @@ class MultiDimList extends Component<MultiDimListProps> {
                                             className="chartPreview"
                                         />
                                     </a>
-                                ) : null}
+                                ) : (
+                                    <a
+                                        href={urljoin(
+                                            ADMIN_BASE_URL,
+                                            `/admin/grapher/${encodeURIComponent(mdim.catalogPath)}`
+                                        )}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Preview draft
+                                    </a>
+                                )}
                             </td>
                             <td>
                                 {mdim.slug ? (
@@ -514,21 +526,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                 )
         }
         return variables
-    }
-
-    @computed get collectionUrl(): string | null {
-        const { publishedCharts } = this
-        if (publishedCharts.length === 0) {
-            return null
-        }
-
-        // Sort by pageviews descending (most views first)
-        const sortedSlugs = publishedCharts
-            .sort((a, b) => b.grapherViewsPerDay - a.grapherViewsPerDay)
-            .map((chart) => chart.slug)
-
-        const chartsParam = sortedSlugs.join("+")
-        return `https://ourworldindata.org/collection/custom?charts=${chartsParam}`
     }
 
     @computed get publishedCharts(): ChartListItem[] {
@@ -894,10 +891,7 @@ class DatasetEditor extends Component<DatasetEditorProps> {
 
         return (
             <main className="DatasetEditPage">
-                <Prompt
-                    when={this.isModified}
-                    message="Are you sure you want to leave? Unsaved changes will be lost."
-                />
+                <UnsavedChangesPrompt when={this.isModified} />
 
                 {/* HEADER */}
                 <section>
@@ -953,22 +947,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                                     >
                                         in search
                                     </Button>
-                                    {this.collectionUrl && (
-                                        <Button
-                                            type="text"
-                                            size="middle"
-                                            href={this.collectionUrl}
-                                            target="_blank"
-                                            rel="noopener"
-                                            icon={
-                                                <FontAwesomeIcon
-                                                    icon={faChartColumn}
-                                                />
-                                            }
-                                        >
-                                            in collection
-                                        </Button>
-                                    )}
                                 </Space>
                             </>
                         )}

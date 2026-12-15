@@ -1,0 +1,66 @@
+.dataset-page-expandable-row {
+    margin: 0 24px;
+    border-bottom: 1px solid $blue-20;
+
+    &:last-child {
+        border-bottom: none;
+    }
+}
+
+.dataset-page-expandable-row__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    // Bleed into the card's padding, so the hover background fills it
+    width: calc(100% + 48px);
+    margin: 0 -24px;
+    padding: 12px 24px;
+    background: none;
+    border: none;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 150ms ease;
+
+    &:hover {
+        background: $blue-5;
+    }
+}
+
+.dataset-page-expandable-row__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.dataset-page-expandable-row__title {
+    @include body-2-regular;
+    & {
+        line-height: 22px;
+        color: $blue-90;
+    }
+}
+
+.dataset-page-expandable-row--open .dataset-page-expandable-row__title {
+    font-weight: 700;
+}
+
+.dataset-page-expandable-row__subtitle {
+    @include label-2-medium;
+    & {
+        line-height: 16px;
+        color: $blue-50;
+    }
+}
+
+.dataset-page-expandable-row__icon {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    margin-top: 5px;
+    color: $blue-90;
+}
+
+.dataset-page-expandable-row__content {
+    padding: 0 0 16px;
+}

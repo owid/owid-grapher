@@ -7,7 +7,7 @@ import {
     useState,
 } from "react"
 import * as React from "react"
-import { useHistory } from "react-router-dom"
+import { useNavigate } from "react-router"
 import cx from "clsx"
 import { Button, Dropdown, Modal, Popconfirm, Tabs, Tooltip } from "antd"
 import type { MenuProps } from "antd"
@@ -24,6 +24,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons"
 import { AdminLayout } from "../AdminLayout.js"
 import { AdminAppContext } from "../AdminAppContext.js"
+import { BAKED_BASE_URL } from "../../settings/clientSettings.mjs"
 import {
     DbPlainSlideshow,
     ImageMetadata,
@@ -92,12 +93,13 @@ export function SlideshowEditorPage(props: {
     slideshowId?: number
 }): React.ReactElement {
     const { admin } = useContext(AdminAppContext)
-    const history = useHistory()
+    const navigate = useNavigate()
     const isCreate = props.slideshowId === undefined
 
     const [title, setTitle] = useState("")
     const [slug, setSlug] = useState("")
     const [slugIsCustom, setSlugIsCustom] = useState(false)
+    const [savedSlug, setSavedSlug] = useState("")
     const [authors, setAuthors] = useState(admin.username)
     const [slides, setSlides] = useState<Slide[]>([
         makeDefaultSlideForTemplate(SlideTemplate.Cover),
@@ -144,6 +146,7 @@ export function SlideshowEditorPage(props: {
             const { slideshow } = res
             setTitle(slideshow.title)
             setSlug(slideshow.slug)
+            setSavedSlug(slideshow.slug)
             setSlugIsCustom(true)
             setIsPublished(Boolean(slideshow.isPublished))
             setAuthors(slideshow.config.authors ?? admin.username)
@@ -298,7 +301,7 @@ export function SlideshowEditorPage(props: {
                 if (res.success) {
                     if (shouldPublish) setIsPublished(true)
                     setIsDirty(false)
-                    history.push(`/slideshows/${res.slideshowId}/edit`)
+                    void navigate(`/slideshows/${res.slideshowId}/edit`)
                 }
             } else {
                 await admin.requestJSON(
@@ -307,6 +310,7 @@ export function SlideshowEditorPage(props: {
                     "PUT"
                 )
                 if (shouldPublish) setIsPublished(true)
+                setSavedSlug(slug)
                 setIsDirty(false)
             }
         },
@@ -319,7 +323,7 @@ export function SlideshowEditorPage(props: {
             authors,
             interactiveCharts,
             slides,
-            history,
+            navigate,
             isPublished,
         ]
     )
@@ -341,8 +345,8 @@ export function SlideshowEditorPage(props: {
             {},
             "DELETE"
         )
-        history.push("/slideshows")
-    }, [admin, isCreate, props.slideshowId, history])
+        void navigate("/slideshows")
+    }, [admin, isCreate, props.slideshowId, navigate])
 
     const confirmDeleteSlideshow = useCallback(() => {
         Modal.confirm({
@@ -574,6 +578,22 @@ export function SlideshowEditorPage(props: {
                                     }
                                 >
                                     Preview
+                                </Button>
+                            </a>
+                        )}
+                        {!isCreate && isPublished && savedSlug && (
+                            <a
+                                href={`${BAKED_BASE_URL}/slideshows/${savedSlug}`}
+                                target="_blank"
+                            >
+                                <Button
+                                    icon={
+                                        <FontAwesomeIcon
+                                            icon={faExternalLinkAlt}
+                                        />
+                                    }
+                                >
+                                    View live
                                 </Button>
                             </a>
                         )}

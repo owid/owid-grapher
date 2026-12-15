@@ -28,8 +28,10 @@ export {
 } from "./SimpleMarkdownText.js"
 export {
     DOD_TIPPY_PROPS,
+    getWindowDetails,
     initializeDetailsOnDemand,
     renderDodContentHtml,
+    setWindowDetails,
     type InitializeDetailsOnDemandOptions,
 } from "./detailsOnDemand.js"
 export {
@@ -37,6 +39,7 @@ export {
     getUrlTarget,
     checkIsInternalLink,
     convertHeadingTextToId,
+    getHeadingId,
     getBakePath,
     getCanonicalUrl,
     getCanonicalPath,
@@ -48,6 +51,7 @@ export { ExpandableToggle } from "./ExpandableToggle/ExpandableToggle.js"
 export {
     makeSource,
     makeDateRange,
+    makeDateRangeLabel,
     makeLastUpdated,
     makeNextUpdate,
     makeUnit,
@@ -58,6 +62,7 @@ export { IndicatorProcessing } from "./IndicatorProcessing/IndicatorProcessing.j
 
 export { MetadataBoxExpander } from "./MetadataBox/MetadataBoxExpander.js"
 export { MetadataBoxCollapseButton } from "./MetadataBox/MetadataBoxCollapseButton.js"
+export { MetadataBoxToggleButton } from "./MetadataBox/MetadataBoxToggleButton.js"
 export { MetadataBoxSection } from "./MetadataBox/MetadataBoxSection.js"
 export { MetadataBoxReuseNotice } from "./MetadataBox/MetadataBoxReuseNotice.js"
 export {
@@ -74,6 +79,7 @@ export { BespokeMetadataKeyData } from "./BespokeMetadata/BespokeMetadataKeyData
 export { getBespokeKeyDataRows } from "./BespokeMetadata/bespokeKeyDataRows.js"
 export { BespokeMetadataSections } from "./BespokeMetadata/BespokeMetadataSections.js"
 
+export { DualLabeledSwitch } from "./DualLabeledSwitch/DualLabeledSwitch.js"
 export { LabeledSwitch } from "./LabeledSwitch/LabeledSwitch.js"
 export { Checkbox } from "./Checkbox.js"
 export { RadioButton } from "./RadioButton.js"
@@ -87,7 +93,6 @@ export { IndicatorSources } from "./IndicatorSources/IndicatorSources.js"
 export { TextInput } from "./TextInput.js"
 
 export { CodeSnippet } from "./CodeSnippet/CodeSnippet.js"
-export { hydrateCodeSnippets } from "./CodeSnippet/hydrateCodeSnippets.js"
 
 export { DataCitation } from "./DataCitation/DataCitation.js"
 export { DownloadButton } from "./DownloadButton/DownloadButton.js"

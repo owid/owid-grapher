@@ -2,12 +2,22 @@ import { useEffect, useRef, useState } from "react"
 import { useUserCountryInformation } from "./useUserCountryInformation.js"
 import { useEmbedOptions } from "./useEmbedOptions.js"
 
-const USER_LOCATION_CONFIG_OPTION = "userLocation"
+export const USER_LOCATION_CONFIG_OPTION = "userLocation"
 
 export function isUserLocationCountry(
     configCountry: string | undefined
 ): boolean {
     return configCountry === USER_LOCATION_CONFIG_OPTION
+}
+
+/** The country to show before the user's location is known */
+export function findInitialCountry(
+    configCountry: string | undefined,
+    defaultCountry: string
+): string {
+    return configCountry && !isUserLocationCountry(configCountry)
+        ? configCountry
+        : defaultCountry
 }
 
 export function useResolveUserLocation({

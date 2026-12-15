@@ -2,9 +2,11 @@ import * as _ from "lodash-es"
 import React from "react"
 import { expect, it, describe } from "vitest"
 import {
+    ChartLabelMode,
     GRAPHER_CHART_TYPES,
     EntitySelectionMode,
     GRAPHER_TAB_CONFIG_OPTIONS,
+    GrapherTabConfigOption,
     ScaleType,
     GrapherInterface,
     GrapherQueryParams,
@@ -20,6 +22,8 @@ import {
     GrapherTabName,
     MultipleOwidVariableDataDimensionsMap,
     CoreValueType,
+    PeerCountryStrategy,
+    OwidVariableDimensions,
 } from "@ourworldindata/types"
 import {
     TimeBoundValue,
@@ -45,7 +49,7 @@ import { MapConfig } from "../mapCharts/MapConfig"
 import { TimelineDragTarget } from "../timeline/TimelineController"
 import { SelectionArray } from "../selection/SelectionArray"
 import { latestGrapherConfigSchema } from "./GrapherConstants.js"
-import { legacyToOwidTableAndDimensions } from "./LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators.js"
 import { GrapherProgrammaticInterface } from "./Grapher.js"
 import { GrapherState } from "./GrapherState"
 
@@ -63,6 +67,12 @@ it("can get dimension slots", () => {
 
     grapher.chartTypes = [GRAPHER_CHART_TYPES.ScatterPlot]
     expect(grapher.dimensionSlots.length).toBe(4)
+
+    // Charts with a map tab get an additional map slot
+    grapher.hasMapTab = true
+    expect(grapher.dimensionSlots.map((slot) => slot.property)).toContain(
+        DimensionProperty.map
+    )
 })
 
 describe("toObject", () => {
@@ -121,10 +131,35 @@ describe("hideFullScreenButton", () => {
     })
 })
 
+describe("hideScreenshotButton", () => {
+    it("respects the explicit hideScreenshotButton config", () => {
+        const grapher = new GrapherState({ hideScreenshotButton: true })
+        expect(grapher.hideScreenshotButton).toBe(true)
+    })
+})
+
 describe("hideDownloadButton", () => {
     it("respects the explicit hideDownloadButton config", () => {
         const grapher = new GrapherState({ hideDownloadButton: true })
         expect(grapher.hideDownloadButton).toBe(true)
+    })
+})
+
+describe("showLegend under each label mode", () => {
+    it.each([ChartLabelMode.Values, ChartLabelMode.Names, ChartLabelMode.None])(
+        "is false for %s",
+        (labelMode) => {
+            const grapher = new GrapherState({})
+            grapher.labelMode = labelMode
+            expect(grapher.showLegend).toBe(false)
+        }
+    )
+
+    it("follows hideLegend for All", () => {
+        const grapher = new GrapherState({})
+        expect(grapher.showLegend).toBe(true)
+        grapher.hideLegend = true
+        expect(grapher.showLegend).toBe(false)
     })
 })
 
@@ -157,11 +192,18 @@ describe("a grapher built from a legacy config", () => {
         selectedEntityNames: ["Iceland", "Afghanistan"],
     }
 
-    const makeOwidDataset = (
+    const makeVariableDimensions = (
         entities: { name: string; id: number; code?: string }[] = [
             { name: "Afghanistan", id: 15, code: "AFG" },
             { name: "Iceland", id: 207, code: "ISL" },
         ]
+    ): OwidVariableDimensions => ({
+        entities: { values: entities },
+        years: { values: [{ id: 2000 }, { id: 2010 }] },
+    })
+
+    const makeOwidDataset = (
+        entities?: { name: string; id: number; code?: string }[]
     ): MultipleOwidVariableDataDimensionsMap =>
         new Map([
             [
@@ -171,21 +213,28 @@ describe("a grapher built from a legacy config", () => {
                     metadata: {
                         id: 3512,
                         display: { name: displayName },
-                        dimensions: {
-                            entities: { values: entities },
-                            years: { values: [{ id: 2000 }, { id: 2010 }] },
-                        },
+                        dimensions: makeVariableDimensions(entities),
                     },
                 },
             ],
         ])
+
+    const mapVariable = {
+        data: variableData,
+        metadata: {
+            id: 4001,
+            descriptionShort: "Short description of the map variable",
+            display: { name: "Map variable" },
+            dimensions: makeVariableDimensions(),
+        },
+    }
 
     const makeLegacyGrapher = (
         config: GrapherProgrammaticInterface = legacyConfig,
         owidDataset = makeOwidDataset()
     ): GrapherState => {
         const grapher = new GrapherState(config)
-        grapher.inputTable = legacyToOwidTableAndDimensions(
+        grapher.inputTable = buildOwidTableFromIndicators(
             owidDataset,
             config.dimensions!,
             config.selectedEntityColors
@@ -228,6 +277,116 @@ describe("a grapher built from a legacy config", () => {
         expect(grapher.mapColumnSlug).toEqual("3512")
     })
 
+    it("uses the dedicated map dimension as the map column, ignoring map.columnSlug", () => {
+        const config = {
+            ...legacyConfig,
+            map: { columnSlug: "3512" },
+            dimensions: [
+                ...legacyConfig.dimensions!,
+                { variableId: 4001, property: DimensionProperty.map },
+            ],
+        } as GrapherInterface
+        const grapher = new GrapherState(config)
+        expect(grapher.mapColumnSlug).toEqual("4001")
+    })
+
+    it("does not auto-plot the map column on chart tabs if the chart only has a map dimension", () => {
+        const grapher = makeLegacyGrapher(
+            {
+                ...legacyConfig,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.chart,
+                dimensions: [
+                    { variableId: 4001, property: DimensionProperty.map },
+                ],
+            },
+            new Map([[4001, mapVariable]])
+        )
+        expect(grapher.chartState.errorInfo.reason).toEqual(
+            "Missing Y axis column"
+        )
+    })
+
+    describe("default title and subtitle with a dedicated map dimension", () => {
+        const configWithMapDimension = {
+            ...legacyConfig,
+            dimensions: [
+                ...legacyConfig.dimensions!,
+                { variableId: 4001, property: DimensionProperty.map },
+            ],
+        } as GrapherInterface
+
+        const makeGrapher = (config: GrapherInterface): GrapherState =>
+            makeLegacyGrapher(config, makeOwidDataset().set(4001, mapVariable))
+
+        it("derives the default title and subtitle from the map column on the map tab", () => {
+            const grapher = makeGrapher({
+                ...configWithMapDimension,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
+            })
+            expect(grapher.defaultTitle).toEqual("Map variable")
+            expect(grapher.effectiveSubtitle).toEqual(
+                "Short description of the map variable"
+            )
+        })
+
+        it("derives the default title and subtitle from the y column on the chart tab", () => {
+            const grapher = makeGrapher({
+                ...configWithMapDimension,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.chart,
+            })
+            expect(grapher.defaultTitle).toEqual(displayName)
+            expect(grapher.effectiveSubtitle).toEqual("")
+        })
+
+        it("derives the default title from the y column on the map tab if no map dimension is given", () => {
+            const grapher = makeGrapher({
+                ...legacyConfig,
+                tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
+            })
+            expect(grapher.defaultTitle).toEqual(displayName)
+        })
+    })
+
+    describe("primary columns with a dedicated map dimension", () => {
+        const mapVariableWithOrigin = {
+            ...mapVariable,
+            metadata: {
+                ...mapVariable.metadata,
+                origins: [{ producer: "Example producer" }],
+            },
+        }
+
+        const makeGrapher = (tab: GrapherTabConfigOption): GrapherState =>
+            makeLegacyGrapher(
+                {
+                    ...legacyConfig,
+                    tab,
+                    dimensions: [
+                        ...legacyConfig.dimensions!,
+                        { variableId: 4001, property: DimensionProperty.map },
+                    ],
+                },
+                makeOwidDataset().set(4001, mapVariableWithOrigin)
+            )
+
+        it("renders the map column on the map tab", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
+            expect(grapher.primaryColumnSlugs).toEqual(["4001"])
+        })
+
+        it("renders the y column on the chart tab", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.chart)
+            expect(grapher.primaryColumnSlugs).toEqual(["3512"])
+        })
+
+        it("lists the map column among the columns with sources", () => {
+            const grapher = makeGrapher(GRAPHER_TAB_CONFIG_OPTIONS.map)
+            expect(
+                grapher.inputColumnsWithSources.map((column) => column.slug)
+            ).toContain("4001")
+        })
+    })
+
     it("can generate a url with country selection", () => {
         const grapher = makeLegacyGrapher({
             ...legacyConfig,
@@ -263,24 +422,12 @@ it("correctly identifies inputColumnSlugs", () => {
             "entityColor",
             "year",
             "gdp",
-            "gdp-annotations",
             "child_mortality",
             "population",
             "continent",
             "happiness",
         ],
-        [
-            "Belgium",
-            "BEL",
-            "#f6f",
-            2010,
-            80000,
-            "pretty damn high",
-            1.5,
-            9000000,
-            "Europe",
-            81.2,
-        ],
+        ["Belgium", "BEL", "#f6f", 2010, 80000, 1.5, 9000000, "Europe", 81.2],
     ])
     const grapher = new GrapherState({
         table,
@@ -297,6 +444,30 @@ it("correctly identifies inputColumnSlugs", () => {
         "continent",
         "gdp",
         "population",
+    ])
+})
+
+it("lists a y column once in inputColumnSlugs when it is also the map dimension", () => {
+    const table = SynthesizeGDPTable({ entityNames: ["A", "B"] })
+    const grapher = new GrapherState({
+        table,
+        hasMapTab: true,
+        dimensions: [
+            { slug: SampleColumnSlugs.GDP, property: DimensionProperty.y },
+            {
+                slug: SampleColumnSlugs.Population,
+                property: DimensionProperty.y,
+            },
+            {
+                slug: SampleColumnSlugs.Population,
+                property: DimensionProperty.map,
+            },
+        ] as OwidChartDimensionInterface[],
+    })
+
+    expect(grapher.inputColumnSlugs).toEqual([
+        SampleColumnSlugs.GDP,
+        SampleColumnSlugs.Population,
     ])
 })
 
@@ -421,6 +592,47 @@ describe("projectionColumnInfoBySlug", () => {
         })
 
         expect(grapherState.projectionColumnInfoBySlug.size).toBe(0)
+    })
+
+    describe("mapColumnSlugs", () => {
+        const table = createOwidTableForColumns([
+            { slug: "population", display: { name: "Population" } },
+            {
+                slug: "population_projection",
+                display: { name: "Population", isProjection: true },
+            },
+        ])
+
+        const createGrapherState = (
+            dimensions: OwidChartDimensionInterface[]
+        ): GrapherState => new GrapherState({ table, dimensions })
+
+        it("joins the pair as historical then projected when the projection comes first", () => {
+            const grapherState = createGrapherState(
+                createYDimensionsForSlugs([
+                    "population_projection",
+                    "population",
+                ])
+            )
+            expect(grapherState.mapColumnSlugs).toEqual([
+                "population",
+                "population_projection",
+            ])
+        })
+
+        it.each(["population", "population_projection"])(
+            "draws only %s when it is the map dimension",
+            (mapSlug) => {
+                const grapherState = createGrapherState([
+                    ...createYDimensionsForSlugs([
+                        "population",
+                        "population_projection",
+                    ]),
+                    { slug: mapSlug, property: DimensionProperty.map },
+                ])
+                expect(grapherState.mapColumnSlugs).toEqual([mapSlug])
+            }
+        )
     })
 })
 
@@ -1631,20 +1843,6 @@ describe("download", () => {
         )
     })
 
-    it("includes annotation columns when present", () => {
-        const table = new OwidTable([
-            ["entityName", "entityCode", "year", "gdp", "gdp-annotations"],
-            ["France", "FRA", 2020, 2500, "preliminary"],
-            ["France", "FRA", 2021, 2600, ""],
-        ])
-
-        const grapher = makeGrapher(table)
-
-        const downloadTable = grapher.filteredTableForDownload
-
-        expect(downloadTable.columnSlugs).toContain("gdp-annotations")
-    })
-
     it("drops rows without any x or y values", () => {
         const table = new OwidTable([
             ["entityName", "entityCode", "year", "gdp", "population"],
@@ -1661,27 +1859,54 @@ describe("download", () => {
         expect(downloadTable.numRows).toBe(2) // Only 2020 and 2022
     })
 
-    it("attempts to fill in missing entity codes from inputTable", () => {
-        // Create a table where entity codes may be missing or present
+    it("looks up entity codes by entity name from the regions list", () => {
+        // The input table has no code column; codes come from regionsData
         const table = new OwidTable([
-            ["entityName", "entityCode", "entityId", "year", "gdp"],
-            ["France", "FRA", 1, 2020, 2500],
-            ["United Kingdom", "GBR", 2, 2020, 3500],
-            ["United Kingdom", undefined, 2, 2021, 3600], // Missing code in one row
+            ["entityName", "entityId", "year", "gdp"],
+            ["France", 1, 2020, 2500],
+            ["Africa (FAO)", 2, 2020, 3500],
+            ["Some Custom Entity", 3, 2020, 3600],
         ])
 
         const grapher = makeGrapher(table, {
-            selectedEntityNames: ["France", "United Kingdom"],
+            selectedEntityNames: [
+                "France",
+                "Africa (FAO)",
+                "Some Custom Entity",
+            ],
         })
 
         const downloadTable = grapher.filteredTableForDownload
-        const ukRows = downloadTable.rows.filter(
-            (r) => r.entityName === "United Kingdom"
-        )
 
-        // All UK rows should have the code backfilled
-        expect(ukRows.length).toBeGreaterThan(0)
-        expect(ukRows.every((r) => r.entityCode === "GBR")).toBe(true)
+        // The code column comes right after the entity name
+        expect(downloadTable.columnSlugs.slice(0, 2)).toEqual([
+            "entityName",
+            "entityCode",
+        ])
+        expect(downloadTable.toPrettyCsv()).toEqual(
+            [
+                "Entity,Code,Year,gdp",
+                "Africa (FAO),FAO_AFR,2020,3500",
+                "France,FRA,2020,2500",
+                "Some Custom Entity,,2020,3600",
+            ].join("\n")
+        )
+    })
+
+    it("omits the entity code column if no entity has a code", () => {
+        const table = new OwidTable([
+            ["entityName", "entityId", "year", "gdp"],
+            ["Fire", 1, 2020, 2500],
+            ["Earthquake", 2, 2020, 3500],
+        ])
+
+        const grapher = makeGrapher(table, {
+            selectedEntityNames: ["Fire", "Earthquake"],
+        })
+
+        expect(grapher.filteredTableForDownload.columnSlugs).not.toContain(
+            "entityCode"
+        )
     })
 
     it("uses original time as main time column when there's only one y column", () => {
@@ -2048,7 +2273,7 @@ describe("time domain tests", () => {
     })
 
     it("get the default time domain from the primary dimensions", () => {
-        expect(grapher.times).toEqual([2003, 2004, 2008])
+        expect(grapher.times).toEqual(Int32Array.of(2003, 2004, 2008))
         expect(grapher.startHandleTimeBound).toEqual(-Infinity)
         expect(grapher.endHandleTimeBound).toEqual(Infinity)
     })
@@ -2510,29 +2735,89 @@ describe("relative mode follows the facet strategy in effect", () => {
     })
 })
 
-describe("urls", () => {
-    it("can change base url", () => {
-        const url = new GrapherState({
-            isPublished: true,
-            slug: "foo",
-            bakedGrapherURL: "/grapher",
+describe("isStaticLayoutResponsive", () => {
+    const phoneBounds = new Bounds(0, 0, 328, 575)
+    const createStaticGrapher = (
+        options: GrapherProgrammaticInterface,
+        bounds: Bounds = phoneBounds
+    ): GrapherState => {
+        const grapher = new GrapherState({
+            bounds,
+            staticBounds: bounds,
+            ...options,
         })
-        expect(url.baseUrl).toEqual("/grapher/foo")
+        grapher.isExportingToSvgOrPng = true
+        return grapher
+    }
+
+    it.each([
+        {
+            width: 328,
+            isNarrow: true,
+            isSemiNarrow: true,
+            isSmall: true,
+            isMedium: true,
+        },
+        {
+            width: 600,
+            isNarrow: false,
+            isSemiNarrow: false,
+            isSmall: true,
+            isMedium: true,
+        },
+    ])("takes breakpoints from a width of $width when set", (expected) => {
+        const grapher = createStaticGrapher(
+            { isStaticLayoutResponsive: true },
+            new Bounds(0, 0, expected.width, 575)
+        )
+        expect({
+            width: expected.width,
+            isNarrow: grapher.isNarrow,
+            isSemiNarrow: grapher.isSemiNarrow,
+            isSmall: grapher.isSmall,
+            isMedium: grapher.isMedium,
+        }).toEqual(expected)
     })
 
+    it("sizes fonts and patterns like a live chart when set", () => {
+        const grapher = createStaticGrapher({ isStaticLayoutResponsive: true })
+        expect(grapher.isStaticAndSmall).toBe(false)
+        expect(grapher.baseFontSize).toBe(14)
+        expect(grapher.patternScale).toBe(1)
+    })
+
+    it("keeps the static layout when unset", () => {
+        const grapher = createStaticGrapher({})
+        expect(grapher.isNarrow).toBe(false)
+        expect(grapher.isSemiNarrow).toBe(false)
+        expect(grapher.isSmall).toBe(false)
+        expect(grapher.isMedium).toBe(false)
+        expect(grapher.isStaticAndSmall).toBe(true)
+        expect(grapher.baseFontSize).toBeCloseTo(22.36, 2)
+        expect(grapher.patternScale).toBeLessThan(1)
+    })
+
+    it("lets an explicit baseFontSize win", () => {
+        const grapher = createStaticGrapher({
+            isStaticLayoutResponsive: true,
+            baseFontSize: 12,
+        })
+        expect(grapher.baseFontSize).toBe(12)
+    })
+})
+
+describe("urls", () => {
     it("does not include country param in url if unchanged", () => {
         const grapher = new GrapherState({
+            chartPageUrl: "/grapher/foo",
             selectedEntityNames: ["Iceland", "Afghanistan"],
         })
-        grapher.isPublished = true
-        expect(grapher.canonicalUrl?.includes("country")).toBeFalsy()
+        expect(grapher.canonicalUrl).toBe("/grapher/foo")
     })
 
     it("includes the tab param in embed url even if it's the default value", () => {
         const grapher = new GrapherState({
-            isPublished: true,
-            slug: "foo",
-            bakedGrapherURL: "/grapher",
+            chartPageUrl: "/grapher/foo",
             tab: GRAPHER_TAB_CONFIG_OPTIONS.map,
             hasMapTab: true,
         })
@@ -2544,7 +2829,6 @@ describe("urls", () => {
             "narrative-charts/create?type=multiDim&chartConfigId=abc"
         const makeGrapherState = (queryStr: string): GrapherState =>
             new GrapherState({
-                isPublished: true,
                 env: "dev", // so that admin controls are shown
                 adminBaseUrl: "https://ourworldindata.org",
                 manager: { adminCreateNarrativeChartPath, queryStr },
@@ -2881,7 +3165,7 @@ describe("time and year url params", () => {
             maxTime: 5000,
             hasMapTab: true,
         })
-        state.inputTable = legacyToOwidTableAndDimensions(
+        state.inputTable = buildOwidTableFromIndicators(
             dataset,
             state.dimensionConfigs,
             {}
@@ -3151,4 +3435,73 @@ describe("side panel renderer", () => {
         grapher.sidePanelRenderer = renderer
         expect(grapher.sidePanelBounds).toBeUndefined()
     })
+})
+
+describe("showLegend", () => {
+    it("shows the legend by default", () => {
+        expect(new GrapherState({}).showLegend).toBe(true)
+    })
+
+    it("hides the legend when the chart shows values only", () => {
+        expect(
+            new GrapherState({ labelMode: ChartLabelMode.Values }).showLegend
+        ).toBe(false)
+    })
+})
+
+describe("removeInvalidFocusedSeriesNames", () => {
+    const table = SynthesizeGDPTable({ entityNames: ["France", "Spain"] })
+
+    it("drops a focused entity when the series are indicators", () => {
+        const grapher = new GrapherState({
+            table,
+            ySlugs: `${SampleColumnSlugs.GDP} ${SampleColumnSlugs.Population}`,
+            selectedEntityNames: ["France"],
+            focusedSeriesNames: ["France"],
+        })
+
+        grapher.removeInvalidFocusedSeriesNames()
+
+        expect(grapher.focusArray.seriesNames).toEqual([])
+    })
+
+    it("keeps focused series that are plotted and drops the rest", () => {
+        const grapher = new GrapherState({
+            table,
+            ySlugs: SampleColumnSlugs.GDP,
+            selectedEntityNames: ["France", "Spain"],
+            focusedSeriesNames: ["France", "Canada"],
+        })
+
+        grapher.removeInvalidFocusedSeriesNames()
+
+        expect(grapher.focusArray.seriesNames).toEqual(["France"])
+    })
+
+    it("leaves focus alone before the data is ready", () => {
+        const grapher = new GrapherState({
+            table,
+            ySlugs: SampleColumnSlugs.GDP,
+            selectedEntityNames: ["France"],
+            focusedSeriesNames: ["Canada"],
+        })
+        grapher.isDataReady = false
+
+        grapher.removeInvalidFocusedSeriesNames()
+
+        expect(grapher.focusArray.seriesNames).toEqual(["Canada"])
+    })
+})
+
+it("clears the peer params along with the other query params", () => {
+    const grapher = new GrapherState({})
+    grapher.populateFromQueryParams({
+        peerCountries: PeerCountryStrategy.DefaultSelection,
+        peerCount: "6",
+    })
+
+    grapher.clearQueryParams()
+
+    expect(grapher.peerCountryStrategy).toBeUndefined()
+    expect(grapher.peerCount).toBeUndefined()
 })

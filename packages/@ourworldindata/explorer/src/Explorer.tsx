@@ -95,7 +95,6 @@ export interface ExplorerProps extends SerializedGridProgram {
     selection?: SelectionArray
     adminBaseUrl: string
     bakedBaseUrl: string
-    bakedGrapherUrl: string
     dataApiUrl: string
     catalogUrl: string
     bounds?: Bounds
@@ -201,7 +200,6 @@ export class Explorer
 {
     analytics = new GrapherAnalytics()
     grapherState: GrapherState
-    isOnArchivalPage: boolean
     inputTableTransformer = (table: OwidTable) => table
 
     constructor(props: ExplorerProps) {
@@ -232,7 +230,6 @@ export class Explorer
         const { archiveContext } = props
         const isOnArchivalPage = archiveContext?.type === "archive-page"
         const assetMaps = isOnArchivalPage ? archiveContext?.assets : undefined
-        this.isOnArchivalPage = isOnArchivalPage
         this.grapherState = new GrapherState({
             staticBounds: props.staticBounds,
             bounds: props.bounds,
@@ -240,6 +237,8 @@ export class Explorer
             manager: this,
             isEmbeddedInAnOwidPage: this.props.isEmbeddedInAnOwidPage,
             adminBaseUrl: this.adminBaseUrl,
+            chartPageUrl: this.chartPageUrl,
+            fontsCssUrl: this.fontsCssUrl,
             canHideExternalControlsInEmbed: true,
             // Iframe embeds are 600px tall when external controls are hidden.
             // Explorer controls need another 96px, so the embed code we
@@ -299,9 +298,8 @@ export class Explorer
         }
 
         // Handle explorer-specific migrations.
-        // This is how we migrate the old CO2 explorer to the new CO2 explorer.
-        // Because they are on the same path, we can't handle it like we handle
-        // the COVID explorer redirects above.
+        // These migrate an explorer's old query params when its new version is on
+        // the same path, so we can't handle it like the COVID explorer redirects above.
         url = migrateExplorerUrl(url)
 
         // Update the window URL
@@ -326,7 +324,6 @@ export class Explorer
     dataApiUrl = this.props.dataApiUrl
     catalogUrl = this.props.catalogUrl
     adminBaseUrl = this.props.adminBaseUrl
-    bakedGrapherUrl = this.props.bakedGrapherUrl
 
     selection = this.props.selection?.hasSelection
         ? this.props.selection
@@ -611,9 +608,6 @@ export class Explorer
                 finalGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            baseUrl: this.baseUrl,
-            bakedGrapherURL: this.bakedBaseUrl,
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -637,6 +631,7 @@ export class Explorer
                 archiveContext: this.props.archiveContext,
                 noCache: this.props.isPreview,
                 loadMetadataOnly: this.props.loadMetadataOnly,
+                slug: this.props.slug,
             }).then((owidTable) => (owidTable ? owidTable : BlankOwidTable()))
             // We use the PromiseSwitcher here to make sure that only the last
             // of several user triggered load operations in quick succession
@@ -677,8 +672,6 @@ export class Explorer
                 partialGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            bakedGrapherURL: this.bakedBaseUrl,
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -834,6 +827,7 @@ export class Explorer
                 dataApiUrl: this.props.dataApiUrl,
                 noCache: this.props.isPreview,
                 loadMetadataOnly: this.props.loadMetadataOnly,
+                slug: this.props.slug,
             }).then((owidTable) => (owidTable ? owidTable : BlankOwidTable()))
             // We use the PromiseSwitcher here to make sure that only the last
             // of several user triggered load operations in quick succession
@@ -848,8 +842,6 @@ export class Explorer
 
         const config: GrapherProgrammaticInterface = {
             ...this.explorerProgram.grapherConfig,
-            bakedGrapherURL: this.bakedBaseUrl,
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -1138,15 +1130,12 @@ export class Explorer
         return `${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
     }
 
-    @computed get baseUrl() {
-        let archiveUrl = undefined
-        if (this.isOnArchivalPage) {
-            archiveUrl = this.props.archiveContext?.archiveUrl
-        }
-        return (
-            archiveUrl ??
-            `${this.bakedBaseUrl}/${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
-        )
+    @computed get chartPageUrl(): string {
+        return `${this.bakedBaseUrl}/${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
+    }
+
+    @computed private get fontsCssUrl(): string {
+        return `${this.bakedBaseUrl}/fonts.css`
     }
 
     @computed get grapherTable() {

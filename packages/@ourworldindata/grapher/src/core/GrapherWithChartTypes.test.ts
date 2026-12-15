@@ -12,12 +12,12 @@ import {
     legacyMapGrapherData,
 } from "../mapCharts/MapChart.sample"
 import { GRAPHER_CHART_TYPES } from "@ourworldindata/types"
-import { legacyToOwidTableAndDimensions } from "./LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators.js"
 import { MapChartState } from "../mapCharts/MapChartState"
 
 describe("grapher and map charts", () => {
     describe("map time tolerance plus query string works with a map chart", () => {
-        const inputTable = legacyToOwidTableAndDimensions(
+        const inputTable = buildOwidTableFromIndicators(
             legacyMapGrapherData,
             legacyMapGrapher.dimensions!,
             legacyMapGrapher.selectedEntityColors
@@ -30,7 +30,7 @@ describe("grapher and map charts", () => {
         expect(grapher.mapColumnSlug).toBe("3512")
         expect(grapher.inputTable.minTime).toBe(2000)
         expect(grapher.inputTable.maxTime).toBe(2010)
-        expect(grapher.times).toEqual([2000, 2010])
+        expect(grapher.times).toEqual(Int32Array.of(2000, 2010))
 
         // Todo: not actually clear what the desired behavior is here (we have a query string time not actually an available time.)
         it("sets correct time handles", () => {
@@ -41,7 +41,7 @@ describe("grapher and map charts", () => {
 
     it("can change time and see more points", () => {
         const manager = new GrapherState(legacyMapGrapher)
-        manager.inputTable = legacyToOwidTableAndDimensions(
+        manager.inputTable = buildOwidTableFromIndicators(
             legacyMapGrapherData,
             legacyMapGrapher.dimensions!,
             legacyMapGrapher.selectedEntityColors

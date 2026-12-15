@@ -1,6 +1,11 @@
 import * as R from "remeda"
 import * as _ from "lodash-es"
+import { InitialAnchoredLabelSeries } from "../anchoredLabels/AnchoredLabelsTypes.js"
+import { AnchoredLabelsState } from "../anchoredLabels/AnchoredLabelsState.js"
+import { FontSettings } from "../core/GrapherConstants.js"
+import { Emphasis } from "../interaction/Emphasis.js"
 import {
+    SeriesName,
     sortNumeric,
     isArrayOfNumbers,
     omitUndefinedValues,
@@ -10,10 +15,10 @@ import {
 } from "@ourworldindata/utils"
 import {
     PlacedStackedAreaSeries,
-    StackedPoint,
     StackedPointPositionType,
     StackedSeries,
     PlacedStackedBarSeries,
+    MIN_LABELED_BAND_HEIGHT_EM,
 } from "./StackedConstants"
 import { DualAxis } from "../axis/Axis"
 import { Time } from "@ourworldindata/types"
@@ -111,50 +116,34 @@ export const withMissingValuesAsZeroes = <
     })
 }
 
-export function resolveCollision(
+export function compareStackedSeriesByImportance(
     s1: StackedSeries<number>,
     s2: StackedSeries<number>
-): StackedSeries<number> | undefined {
-    // Early return if one series is all zeroes
-    if (s1.isAllZeros && !s2.isAllZeros) return s2
-    if (s2.isAllZeros && !s1.isAllZeros) return s1
+): number {
+    return (
+        Number(s1.isAllZeros) - Number(s2.isAllZeros) ||
+        getLastValue(s2) - getLastValue(s1) ||
+        getMaxValue(s2) - getMaxValue(s1) ||
+        getArea(s2) - getArea(s1)
+    )
+}
 
-    // Prefer series with a higher maximum value
-    const yMax1 = _.maxBy(s1.points, (p) => p.value)?.value ?? 0
-    const yMax2 = _.maxBy(s2.points, (p) => p.value)?.value ?? 0
-    if (yMax1 > yMax2) return s1
-    if (yMax2 > yMax1) return s2
+function getLastValue(series: StackedSeries<number>): number {
+    return R.last(series.points)?.value ?? 0
+}
 
-    // Prefer series with a higher last value
-    const yLast1 = R.last(s1.points)?.value ?? 0
-    const yLast2 = R.last(s2.points)?.value ?? 0
-    if (yLast1 > yLast2) return s1
-    if (yLast2 > yLast1) return s2
+function getMaxValue(series: StackedSeries<number>): number {
+    return _.maxBy(series.points, (p) => p.value)?.value ?? 0
+}
 
-    // Prefer series with a higher total area
-    const area1 = _.sumBy(s1.points, (p) => p.value)
-    const area2 = _.sumBy(s2.points, (p) => p.value)
-    if (area1 > area2) return s1
-    if (area2 > area1) return s2
-
-    return undefined // no preference
+function getArea(series: StackedSeries<number>): number {
+    return _.sumBy(series.points, (p) => p.value)
 }
 
 export function getXAxisConfigDefaultsForStackedBar(
     chartState: StackedBarChartState
 ): AxisConfigInterface {
     return { hideGridlines: true, bandValues: chartState.xValues }
-}
-
-function placeStackedAreaPoint(
-    point: StackedPoint<number>,
-    dualAxis: DualAxis
-): Point {
-    const { horizontalAxis, verticalAxis } = dualAxis
-    return {
-        x: horizontalAxis.place(point.position),
-        y: verticalAxis.place(point.value + point.valueOffset),
-    }
 }
 
 // This places a whole series, but the points only represent the top of the area.
@@ -166,9 +155,12 @@ function placeStackedAreaSeries(
     const { horizontalAxis, verticalAxis } = dualAxis
 
     if (series.points.length > 1) {
-        return series.points.map((point) =>
-            placeStackedAreaPoint(point, dualAxis)
-        )
+        const placeX = horizontalAxis.placer,
+            placeY = verticalAxis.placer
+        return series.points.map((point) => ({
+            x: placeX(point.position),
+            y: placeY(point.value + point.valueOffset),
+        }))
     } else if (series.points.length === 1) {
         // We only have one point, so make it so it stretches out over the whole x axis range
         // There are two cases here that we need to consider:
@@ -250,16 +242,123 @@ export function toPlacedStackedBarSeries(
 ): readonly PlacedStackedBarSeries<Time>[] {
     const { horizontalAxis, verticalAxis } = dualAxis
     const barWidth = (horizontalAxis.bandWidth ?? 0) * 0.8
+    const placeX = horizontalAxis.placer,
+        placeY = verticalAxis.placer
 
     return series.map((series) => ({
         ...series,
         placedPoints: series.points.map((bar) => {
-            const x = horizontalAxis.place(bar.position) - barWidth / 2
-            const y1 = verticalAxis.place(bar.valueOffset)
-            const y2 = verticalAxis.place(bar.value + bar.valueOffset)
+            const x = placeX(bar.position) - barWidth / 2
+            const y1 = placeY(bar.valueOffset)
+            const y2 = placeY(bar.value + bar.valueOffset)
             const y = Math.min(y1, y2)
             const barHeight = Math.abs(y2 - y1)
             return { ...bar, x, y, barWidth, barHeight }
         }),
     }))
+}
+
+/** Series labels at the right edge of a stacked thumbnail */
+export function makeStackedAnchoredLabelsState(
+    labelsSeries: readonly Omit<InitialAnchoredLabelSeries, "position">[],
+    {
+        seriesByName,
+        dualAxis,
+        fontSettings,
+        maxWidth,
+        labelPadding,
+        yRange,
+    }: {
+        seriesByName: Map<SeriesName, StackedSeries<number>>
+        dualAxis: DualAxis
+        fontSettings: FontSettings
+        maxWidth: number
+        labelPadding: number
+        yRange: [number, number]
+    }
+): AnchoredLabelsState {
+    const compare = makeStackedLabelComparator(seriesByName)
+    const series = toInitialAnchoredLabelSeries(labelsSeries, {
+        seriesByName,
+        dualAxis,
+        fontSize: fontSettings.fontSize,
+        compare,
+    })
+    return new AnchoredLabelsState(series, {
+        ...fontSettings,
+        maxWidth,
+        labelPadding,
+        yRanges: { edge: yRange },
+        compare,
+    })
+}
+
+/**
+ * Labels of highlighted series and of series whose last band is tall enough to
+ * label, anchored at the chart's right edge. When there are none, the
+ * top-ranked series keeps its label.
+ */
+function toInitialAnchoredLabelSeries(
+    labelsSeries: readonly Omit<InitialAnchoredLabelSeries, "position">[],
+    {
+        seriesByName,
+        dualAxis,
+        fontSize,
+        compare,
+    }: {
+        seriesByName: Map<SeriesName, StackedSeries<number>>
+        dualAxis: DualAxis
+        fontSize: number
+        compare: (
+            a: InitialAnchoredLabelSeries,
+            b: InitialAnchoredLabelSeries
+        ) => number
+    }
+): InitialAnchoredLabelSeries[] {
+    const placeY = dualAxis.verticalAxis.placer
+    const anchoredSeries = labelsSeries.map((series) => ({
+        ...series,
+        position: {
+            x: dualAxis.bounds.right,
+            y: placeY(series.value),
+        },
+    }))
+
+    const minBandHeightPx = MIN_LABELED_BAND_HEIGHT_EM * fontSize
+    const seriesToLabel = anchoredSeries.filter((series) => {
+        if (series.emphasis === Emphasis.Highlighted) return true
+        const stackedSeries = seriesByName.get(series.seriesName)
+        return (
+            !!stackedSeries &&
+            measureLastBandHeightPx(stackedSeries, dualAxis) >= minBandHeightPx
+        )
+    })
+    if (seriesToLabel.length > 0 || anchoredSeries.length === 0)
+        return seriesToLabel
+
+    const topRankedSeries = anchoredSeries.toSorted(compare)[0]
+    return [topRankedSeries]
+}
+
+function makeStackedLabelComparator(
+    seriesByName: Map<SeriesName, StackedSeries<number>>
+): (a: InitialAnchoredLabelSeries, b: InitialAnchoredLabelSeries) => number {
+    return (a, b) => {
+        const seriesA = seriesByName.get(a.seriesName)
+        const seriesB = seriesByName.get(b.seriesName)
+        if (!seriesA || !seriesB) return 0
+        return compareStackedSeriesByImportance(seriesA, seriesB)
+    }
+}
+
+function measureLastBandHeightPx(
+    series: StackedSeries<number>,
+    dualAxis: DualAxis
+): number {
+    const lastPoint = R.last(series.points)
+    if (!lastPoint) return 0
+    return Math.abs(
+        dualAxis.verticalAxis.place(lastPoint.valueOffset + lastPoint.value) -
+            dualAxis.verticalAxis.place(lastPoint.valueOffset)
+    )
 }

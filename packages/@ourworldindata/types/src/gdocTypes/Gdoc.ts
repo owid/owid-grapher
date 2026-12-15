@@ -1,10 +1,10 @@
 import {
     GrapherChartOrMapType,
     GrapherTabConfigOption,
-    RelatedChart,
 } from "../grapherTypes/GrapherTypes.js"
 import { BespokeMetadata } from "../domainTypes/BespokeMetadata.js"
 import { BreadcrumbItem } from "../domainTypes/Site.js"
+import { BakedAllChartsBlockResults } from "../domainTypes/Search.js"
 import { TocHeadingWithSupertitle } from "../domainTypes/Toc.js"
 import { ImageMetadata } from "./Image.js"
 import {
@@ -18,7 +18,7 @@ import {
 import { DbPlainTag, MinimalTag } from "../dbTypes/Tags.js"
 import { DbEnrichedLatestWork } from "../domainTypes/Author.js"
 import { QueryParams } from "../domainTypes/Various.js"
-import { TagGraphRoot } from "../domainTypes/ContentGraph.js"
+import { PublicTagGraphArea } from "../domainTypes/TagGraph.js"
 import { DbRawImage } from "../dbTypes/Images.js"
 import { DbPlainNarrativeChart } from "../dbTypes/NarrativeCharts.js"
 import { ArchivedPageVersion } from "../domainTypes/Archive.js"
@@ -152,15 +152,16 @@ export interface OwidGdocBaseInterface {
     linkedIndicators?: Record<number, LinkedIndicator>
     linkedCallouts?: LinkedCallouts
     imageMetadata?: Record<string, ImageMetadata>
-    relatedCharts?: RelatedChart[]
     tags?: MinimalTag[] | null
     errors?: OwidGdocErrorMessage[]
     breadcrumbs?: BreadcrumbItem[] | null
+    topicArea?: string
     markdown: string | null
 }
 
 export interface OwidGdocPostInterface extends OwidGdocBaseInterface {
     content: OwidGdocPostContent
+    allChartsBlockResults?: BakedAllChartsBlockResults
 }
 
 // Used for linkedDocuments attachments, instead of attaching the entire gdoc model
@@ -352,6 +353,7 @@ export interface OwidGdocFeaturedVizContent {
     excerpt?: string
     "featured-image"?: string
     "hide-citation"?: boolean
+    "pinned-for-searches"?: string[]
     body: OwidEnrichedGdocBlock[]
     refs?: { definitions: RefDictionary; errors: OwidGdocErrorMessage[] }
 }
@@ -374,7 +376,7 @@ export interface OwidGdocHomepageMetadata {
     topicCount?: number
     explorerCount?: number
     articleCount?: number
-    tagGraph?: TagGraphRoot
+    tagGraph?: PublicTagGraphArea[]
     announcements?: OwidGdocMinimalAnnouncementInterface[]
 }
 
@@ -743,6 +745,7 @@ export const OWID_GDOC_FEATURED_VIZ_CONTENT_KEY_KINDS = {
     refs: "authored",
     "hide-citation": "authored",
     "featured-image": "authored",
+    "pinned-for-searches": "authored",
     contributors: "authored",
     acknowledgements: "authored",
     authorRoles: "computed", // from authors
@@ -827,8 +830,6 @@ export enum GdocsContentSource {
     Internal = "internal",
     Gdocs = "gdocs",
 }
-
-export const DYNAMIC_COLLECTION_PAGE_CONTAINER_ID = "dynamic-collection-page"
 
 export type EnrichedDetail = {
     id: string

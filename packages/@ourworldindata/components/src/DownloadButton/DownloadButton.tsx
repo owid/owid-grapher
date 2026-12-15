@@ -6,6 +6,7 @@ import { faDownload, faSpinner } from "@fortawesome/free-solid-svg-icons"
 import { DownloadIconFull } from "../icons/DownloadIconFull.js"
 import { DownloadIconSelected } from "../icons/DownloadIconSelected.js"
 import { useSpinDelay } from "@ourworldindata/utils"
+import type { TrackNote } from "@ourworldindata/types"
 
 export function DownloadButton({
     className,
@@ -26,12 +27,16 @@ export function DownloadButton({
     previewImageUrl?: string
     previewImageDimensions?: { width: number; height: number }
     imageStyle?: React.CSSProperties
-    trackingNote?: string
+    trackingNote?: TrackNote
     onClick: () => void | Promise<void>
     disabled?: boolean
 }) {
     const [isDownloading, setIsDownloading] = useState(false)
     const showLoading = useSpinDelay(isDownloading, {
+        delay: 300,
+        ssr: false,
+    })
+    const showDisabled = useSpinDelay(!!disabled, {
         delay: 300,
         ssr: false,
     })
@@ -50,6 +55,7 @@ export function DownloadButton({
         <button
             className={cx("download-button", className, {
                 "download-button--loading": showLoading,
+                "download-button--disabled": showDisabled && !showLoading,
             })}
             onClick={handleClick}
             data-track-note={trackingNote}
