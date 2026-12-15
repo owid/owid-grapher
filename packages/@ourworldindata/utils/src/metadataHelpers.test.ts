@@ -566,6 +566,36 @@ describe(prepareSourcesForDisplay, () => {
             },
         ])
     })
+
+    it("gives a source its indicators' own references in place of its link and citation", () => {
+        const references = [
+            { label: "Urban population", retrievedFrom: "https://urban" },
+            { label: "Rural population", retrievedFrom: "https://rural" },
+        ]
+        const sources = prepareSourcesForDisplay(
+            {
+                origins: [
+                    { producer: "UN", urlMain: "https://un.org" },
+                    {
+                        producer: "World Bank",
+                        urlMain: "https://urban",
+                        citationFull: "World Bank (2026).",
+                    },
+                ],
+            },
+            { 1: references }
+        )
+        expect(sources).toMatchObject([
+            { label: "UN", retrievedFrom: "https://un.org" },
+            {
+                label: "World Bank",
+                retrievedFrom: undefined,
+                citation: undefined,
+                indicatorReferences: references,
+            },
+        ])
+        expect(sources[0]).not.toHaveProperty("indicatorReferences")
+    })
 })
 
 describe(getIndicatorCitations, () => {
@@ -802,6 +832,18 @@ describe(getIndicatorCitations, () => {
                 "Attribution – processed by Our World in Data. “Indicator” [dataset]."
             )
         })
+
+        it("can leave out the line that names the indicator as a dataset", () => {
+            expect(
+                citations({
+                    origins: [{ producer: "Producer", title: "Title" }],
+                    includeDatasetTitle: false,
+                }).long
+            ).toEqual(
+                "Attribution – processed by Our World in Data. " +
+                    "Producer, “Title” [original data]."
+            )
+        })
     })
 
     describe("datapage", () => {
@@ -889,10 +931,7 @@ describe(getIndicatorCitations, () => {
             expect(
                 citations({
                     origins: [{ producer: "A" }],
-                    pageCitation: {
-                        title: "Chart",
-                        origins: [{ producer: "A" }, { producer: "B" }],
-                    },
+                    citedPage: { title: "Chart", producers: ["A", "B"] },
                     citationUrl,
                 }).datapage
             ).toEqual(

@@ -23,14 +23,18 @@ import {
 } from "@ourworldindata/components"
 import {
     ArchiveContext,
+    CitedPage,
     DataPageDataV2,
     FaqEntryData,
+    IndicatorListEntry,
     IndicatorPaneData,
+    IndicatorPaneMetadata,
+    IndicatorProducerDocs,
+    IndicatorSourceReference,
     LicenseOption,
     MultiIndicatorMetadata,
     OwidEnrichedGdocBlock,
-    SourceWithIndicatorLinks,
-    StitchedIndicator,
+    StitchedIndicatorMetadata,
 } from "@ourworldindata/types"
 import cx from "clsx"
 import * as _ from "lodash-es"
@@ -40,26 +44,28 @@ import {
     prepareSourcesForDisplay,
     getIndicatorCitations,
     spansToUnformattedPlainText,
-    type PageCitation,
 } from "@ourworldindata/utils"
 import AvatarByline from "./gdocs/components/AvatarByline.js"
 import { ArticleBlocks } from "./gdocs/components/ArticleBlocks.js"
-import {
-    appendTitleVariant,
-    getProducerDocsLabel,
-    splitDescriptionKey,
-} from "./datapageUtils.js"
+import { getProducerDocsLabel, splitDescriptionKey } from "./datapageUtils.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
 import { IndicatorSwitcher } from "./IndicatorSwitcher.js"
 
 const analytics = new SiteAnalytics()
 
-type StitchedMetadata = Extract<MultiIndicatorMetadata, { type: "stitched" }>
-
 // A longer list of indicators shows its first few until the reader asks for
 // the rest
 const MAX_INDICATORS_LISTED_IN_FULL = 5
-const INDICATORS_LISTED_WHEN_FOLDED = 3
+const INDICATORS_LISTED_WHEN_COLLAPSED = 3
+
+/** What the citations of every pane of a box have in common */
+interface CitationContext {
+    citationUrl: string
+    archivalDate: string | undefined
+    /** Set on a page with several indicators */
+    citedPage: CitedPage | undefined
+    dataCitationLabel: string
+}
 
 interface FaqQuestion {
     id: string
@@ -119,17 +125,17 @@ function openDetailsAroundLinkTarget(event: React.MouseEvent): void {
 }
 
 function IndicatorDataDetails({
-    datapageData,
-    stitchedIndicators = [],
+    metadata,
+    indicatorList = [],
 }: {
-    datapageData: DataPageDataV2
+    metadata: IndicatorPaneMetadata
     /** A stitched pane's indicators, when it lists them */
-    stitchedIndicators?: StitchedIndicator[]
+    indicatorList?: IndicatorListEntry[]
 }): React.ReactElement | null {
-    const { unit, dateRange, lastUpdated, nextUpdate } = datapageData
+    const { unit, dateRange, lastUpdated, nextUpdate } = metadata
     // Indicators that give their own date ranges make the span of them all
     // redundant
-    const formattedDateRange = stitchedIndicators.some(
+    const formattedDateRange = indicatorList.some(
         (indicator) => indicator.dateRange
     )
         ? undefined
@@ -139,7 +145,7 @@ function IndicatorDataDetails({
         !formattedDateRange &&
         !lastUpdated &&
         !nextUpdate &&
-        stitchedIndicators.length === 0
+        indicatorList.length === 0
     )
         return null
     return (
@@ -171,10 +177,10 @@ function IndicatorDataDetails({
                     </MetadataBoxKeyDataRow>
                 )}
             </MetadataBoxKeyData>
-            {stitchedIndicators.length > 0 && (
+            {indicatorList.length > 0 && (
                 <StitchedIndicatorList
-                    indicators={stitchedIndicators}
-                    sharedTitleVariant={datapageData.titleVariant?.trim()}
+                    indicators={indicatorList}
+                    sharedTitleVariant={metadata.titleVariant?.trim()}
                 />
             )}
         </MetadataBoxSection>
@@ -186,19 +192,19 @@ function StitchedIndicatorList({
     indicators,
     sharedTitleVariant,
 }: {
-    indicators: StitchedIndicator[]
+    indicators: IndicatorListEntry[]
     sharedTitleVariant?: string
 }): React.ReactElement {
     const [isExpanded, setIsExpanded] = useState(false)
-    const isFoldable = indicators.length > MAX_INDICATORS_LISTED_IN_FULL
+    const isCollapsible = indicators.length > MAX_INDICATORS_LISTED_IN_FULL
     const visibleCount =
-        isFoldable && !isExpanded
-            ? INDICATORS_LISTED_WHEN_FOLDED
+        isCollapsible && !isExpanded
+            ? INDICATORS_LISTED_WHEN_COLLAPSED
             : indicators.length
     const listRef = useRef<HTMLDivElement>(null)
-    const fold = (): void => {
+    const collapse = (): void => {
         setIsExpanded(false)
-        // Folding pulls the page up under the reader, so a list whose top
+        // Collapsing pulls the page up under the reader, so a list whose top
         // has scrolled out of view is brought back
         const list = listRef.current
         if (list && list.getBoundingClientRect().top < 0)
@@ -212,14 +218,11 @@ function StitchedIndicatorList({
             </h3>
             <ul>
                 {indicators.map((indicator, i) => (
-                    // Folded indicators stay in the HTML, where crawlers and
-                    // agents can read them
+                    // Collapsed indicators stay in the HTML, where crawlers
+                    // and agents can read them
                     <li key={i} hidden={i >= visibleCount}>
                         <span className="indicator-metadata-box__indicator-list-title">
-                            {appendTitleVariant(
-                                indicator.title,
-                                indicator.titleVariant
-                            )}
+                            {indicator.label}
                         </span>
                         {(indicator.descriptionShort ||
                             indicator.descriptionKey) && (
@@ -270,11 +273,11 @@ function StitchedIndicatorList({
                     </li>
                 ))}
             </ul>
-            {isFoldable && (
+            {isCollapsible && (
                 <button
                     type="button"
                     className="indicator-metadata-box__indicator-list-toggle"
-                    onClick={isExpanded ? fold : () => setIsExpanded(true)}
+                    onClick={isExpanded ? collapse : () => setIsExpanded(true)}
                     aria-expanded={isExpanded}
                     data-track-note="metadata_box_indicator_list_toggle"
                 >
@@ -351,35 +354,11 @@ function IndicatorFaqs({
     )
 }
 
-function IndicatorProducerDocs({
-    datapageData,
-    stitchedIndicators = [],
+function IndicatorProducerDocsSection({
+    docs,
 }: {
-    datapageData: DataPageDataV2
-    stitchedIndicators?: StitchedIndicator[]
+    docs: IndicatorProducerDocs[]
 }): React.ReactElement | null {
-    // The pane's own or, on a stitched pane whose indicators' docs differ,
-    // each of theirs
-    const docs = datapageData.descriptionFromProducer
-        ? [
-              {
-                  label: getProducerDocsLabel(datapageData),
-                  text: datapageData.descriptionFromProducer,
-              },
-          ]
-        : stitchedIndicators.flatMap((indicator) =>
-              indicator.descriptionFromProducer
-                  ? [
-                        {
-                            label: appendTitleVariant(
-                                indicator.title,
-                                indicator.titleVariant
-                            ),
-                            text: indicator.descriptionFromProducer,
-                        },
-                    ]
-                  : []
-          )
     if (docs.length === 0) return null
     return (
         <MetadataBoxSection title="Documentation from data sources">
@@ -409,17 +388,21 @@ function IndicatorProducerDocs({
 }
 
 function IndicatorDataSources({
-    datapageData,
-    sourcesWithIndicatorLinks,
+    metadata,
+    indicatorReferencesByOriginIndex,
     idSuffix,
 }: {
-    datapageData: DataPageDataV2
-    sourcesWithIndicatorLinks?: SourceWithIndicatorLinks[]
+    metadata: IndicatorPaneMetadata
+    /** A stitched pane's, for the sources its indicators reference differently */
+    indicatorReferencesByOriginIndex?: Record<
+        number,
+        IndicatorSourceReference[]
+    >
     idSuffix: string
 }): React.ReactElement {
     const sourcesForDisplay = prepareSourcesForDisplay(
-        { origins: datapageData.origins, source: datapageData.source },
-        sourcesWithIndicatorLinks
+        { origins: metadata.origins, source: metadata.source },
+        indicatorReferencesByOriginIndex
     )
     return (
         <MetadataBoxSection
@@ -464,18 +447,17 @@ function CitationSnippet({
 }
 
 function IndicatorCitations({
-    datapageData,
-    canonicalUrl,
-    archiveContext,
-    pageCitation,
-    dataCitationLabel,
+    metadata,
+    citationContext: {
+        citationUrl,
+        archivalDate,
+        citedPage,
+        dataCitationLabel,
+    },
     idSuffix,
 }: {
-    datapageData: DataPageDataV2
-    canonicalUrl: string
-    archiveContext: ArchiveContext | undefined
-    pageCitation?: PageCitation
-    dataCitationLabel: string
+    metadata: IndicatorPaneMetadata
+    citationContext: CitationContext
     idSuffix: string
 }): React.ReactElement | null {
     const {
@@ -483,17 +465,20 @@ function IndicatorCitations({
         long: citationLong,
         datapage: citationDatapage,
     } = getIndicatorCitations({
-        indicatorTitle: datapageData.title,
-        origins: datapageData.origins,
-        source: datapageData.source,
-        attributions: datapageData.attributions,
-        attributionShort: datapageData.attributionShort,
-        titleVariant: datapageData.titleVariant,
-        owidProcessingLevel: datapageData.owidProcessingLevel,
-        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
-        archivalDate: archiveContext?.archivalDate,
-        primaryTopic: datapageData.primaryTopic,
-        pageCitation,
+        indicatorTitle: metadata.title,
+        origins: metadata.origins,
+        source: metadata.source,
+        attributions: metadata.attributions,
+        attributionShort: metadata.attributionShort,
+        titleVariant: metadata.titleVariant,
+        owidProcessingLevel: metadata.owidProcessingLevel,
+        citationUrl,
+        archivalDate,
+        primaryTopic: metadata.primaryTopic,
+        citedPage,
+        // On a page with several indicators, the data citation leaves out
+        // the line that names one indicator as the dataset
+        includeDatasetTitle: !citedPage,
     })
 
     if (!citationShort && !citationLong) return null
@@ -595,51 +580,44 @@ function IndicatorFinePrint({
 }
 
 /**
- * One indicator's metadata: a header with the box's toggle, the key data and
- * the expandable sections. A box with a switcher holds one for each indicator
- * and shows the active one.
+ * One indicator's metadata, or what a stitched pane's indicators share: a
+ * header with the box's toggle, the key data and the expandable sections. A
+ * box with a switcher holds one for each indicator and shows the active one.
  */
 function IndicatorPane({
+    pane: { metadata, faqEntries },
+    stitched,
+    citationContext,
     isActive,
-    datapageData,
-    faqEntries,
-    canonicalUrl,
-    archiveContext,
+    idSuffix,
     detailsRef,
     detailsId,
-    idSuffix,
     onToggle,
-    stitched,
-    pageCitation,
-    hasSwitcher,
-    headerControl,
+    switcher,
 }: {
+    pane: IndicatorPaneData
+    /** Set when the pane is a stitched one */
+    stitched: StitchedIndicatorMetadata | undefined
+    citationContext: CitationContext
     isActive: boolean
-    datapageData: DataPageDataV2
-    faqEntries: FaqEntryData | undefined
-    canonicalUrl: string
-    archiveContext: ArchiveContext | undefined
-    detailsRef: React.RefObject<HTMLDetailsElement | null>
-    detailsId: string | undefined
     /** Keeps the section ids unique among the panes of a box */
     idSuffix: string
+    detailsRef: React.RefObject<HTMLDetailsElement | null>
+    detailsId: string | undefined
     onToggle: (isOpen: boolean) => void
-    stitched: StitchedMetadata | undefined
-    pageCitation: PageCitation | undefined
-    hasSwitcher: boolean
-    /** Sits beside the title */
-    headerControl?: React.ReactNode
+    /** The box's indicator switcher, which sits beside the title */
+    switcher: React.ReactNode
 }): React.ReactElement {
     // A stitched pane's indicators can come from several datasets
     const owners = _.uniq(
-        (datapageData.owners ?? []).flatMap((dataset) => dataset.owners)
+        (metadata.owners ?? []).flatMap((dataset) => dataset.owners)
     )
 
-    const descriptionProcessing = datapageData.descriptionProcessing?.trim()
-    const attribution = formatAttributions(datapageData.attributions ?? [])
+    const descriptionProcessing = metadata.descriptionProcessing?.trim()
+    const attribution = formatAttributions(metadata.attributions ?? [])
     const sourceString = makeSource({
         attribution,
-        owidProcessingLevel: datapageData.owidProcessingLevel,
+        owidProcessingLevel: metadata.owidProcessingLevel,
         // Without processing notes there's nothing to link to
         processingId: descriptionProcessing
             ? `${INDICATOR_PROCESSING_SECTION_ID}${idSuffix}`
@@ -650,25 +628,42 @@ function IndicatorPane({
     // rest goes inside the <details> so that it works without JavaScript and
     // browsers auto-expand it when in-page search matches hidden text.
     const { preview: descriptionKeyPreview, remainder: descriptionKeyRest } =
-        splitDescriptionKey(datapageData.descriptionKey ?? "")
+        splitDescriptionKey(metadata.descriptionKey ?? "")
+
+    // Where a stitched pane's indicators have different producer docs, it
+    // shows each one's
+    const producerDocs =
+        stitched?.producerDocs ??
+        (metadata.descriptionFromProducer
+            ? [
+                  {
+                      label: getProducerDocsLabel(metadata),
+                      text: metadata.descriptionFromProducer,
+                  },
+              ]
+            : [])
 
     return (
         <div className="indicator-metadata-box__pane" hidden={!isActive}>
             <div className="indicator-metadata-box__header">
                 <div className="indicator-metadata-box__heading">
                     <h2 className="indicator-metadata-box__title">
-                        {stitched
-                            ? "About this data"
-                            : datapageData.title.title}
-                        {!stitched && datapageData.titleVariant && (
-                            <span className="indicator-metadata-box__title-variant">
-                                {datapageData.titleVariant}
-                            </span>
+                        {stitched ? (
+                            "About this data"
+                        ) : (
+                            <>
+                                {metadata.title.title}
+                                {metadata.titleVariant && (
+                                    <span className="indicator-metadata-box__title-variant">
+                                        {metadata.titleVariant}
+                                    </span>
+                                )}
+                            </>
                         )}
                     </h2>
-                    {headerControl && (
+                    {switcher && (
                         <div className="indicator-metadata-box__header-control">
-                            {headerControl}
+                            {switcher}
                         </div>
                     )}
                 </div>
@@ -678,14 +673,14 @@ function IndicatorPane({
                 />
             </div>
             <MetadataBoxKeyData>
-                {datapageData.descriptionShort && (
+                {metadata.descriptionShort && (
                     <MetadataBoxKeyDataRow
                         label="Description"
                         isFullWidth
                         isLabelScreenReaderOnly
                     >
                         <SimpleMarkdownText
-                            text={datapageData.descriptionShort}
+                            text={metadata.descriptionShort}
                             dodTrackNote="key_data"
                         />
                     </MetadataBoxKeyDataRow>
@@ -745,42 +740,28 @@ function IndicatorPane({
                     </div>
                 )}
                 <IndicatorDataDetails
-                    datapageData={datapageData}
-                    stitchedIndicators={
-                        stitched?.showIndicatorList
-                            ? stitched.indicators
-                            : undefined
-                    }
+                    metadata={metadata}
+                    indicatorList={stitched?.indicatorList}
                 />
                 <IndicatorFaqs
                     descriptionProcessing={descriptionProcessing}
                     faqEntries={faqEntries}
                     idSuffix={idSuffix}
                 />
-                <IndicatorProducerDocs
-                    datapageData={datapageData}
-                    stitchedIndicators={stitched?.indicators}
-                />
+                <IndicatorProducerDocsSection docs={producerDocs} />
                 <IndicatorDataSources
-                    datapageData={datapageData}
-                    sourcesWithIndicatorLinks={
-                        stitched?.sourcesWithIndicatorLinks
+                    metadata={metadata}
+                    indicatorReferencesByOriginIndex={
+                        stitched?.indicatorReferencesByOriginIndex
                     }
                     idSuffix={idSuffix}
                 />
                 <IndicatorCitations
-                    datapageData={datapageData}
-                    canonicalUrl={canonicalUrl}
-                    archiveContext={archiveContext}
-                    pageCitation={pageCitation}
-                    dataCitationLabel={
-                        hasSwitcher
-                            ? "How to cite this indicator"
-                            : "How to cite this data"
-                    }
+                    metadata={metadata}
+                    citationContext={citationContext}
                     idSuffix={idSuffix}
                 />
-                <IndicatorFinePrint license={datapageData.license} />
+                <IndicatorFinePrint license={metadata.license} />
             </MetadataBoxExpander>
         </div>
     )
@@ -789,31 +770,37 @@ function IndicatorPane({
 export default function IndicatorMetadataBox({
     datapageData,
     faqEntries,
-    multiIndicator,
-    chartTitle,
+    multiIndicatorMetadata,
     id,
     canonicalUrl,
     archiveContext,
 }: {
     datapageData: DataPageDataV2
     faqEntries: FaqEntryData | undefined
-    multiIndicator?: MultiIndicatorMetadata
-    /** Names the page in its citation when the chart has several indicators */
-    chartTitle?: string
+    multiIndicatorMetadata?: MultiIndicatorMetadata
     id?: string
     canonicalUrl: string
     archiveContext: ArchiveContext | undefined
 }): React.ReactElement {
+    const stitched =
+        multiIndicatorMetadata?.type === "stitched"
+            ? multiIndicatorMetadata
+            : undefined
+    const switcherMetadata =
+        multiIndicatorMetadata?.type === "switcher"
+            ? multiIndicatorMetadata
+            : undefined
     const panes: IndicatorPaneData[] = [
-        { datapageData, faqEntries },
-        ...(multiIndicator?.type === "switcher"
-            ? multiIndicator.additionalPanes
-            : []),
+        { metadata: datapageData, faqEntries },
+        ...(switcherMetadata?.additionalPanes ?? []),
     ]
-    const hasSwitcher = panes.length > 1
-    const pageCitation: PageCitation | undefined = multiIndicator && {
-        title: chartTitle ?? datapageData.title.title,
-        origins: panes.flatMap((pane) => pane.datapageData.origins ?? []),
+    const citationContext: CitationContext = {
+        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
+        archivalDate: archiveContext?.archivalDate,
+        citedPage: multiIndicatorMetadata?.citedPage,
+        dataCitationLabel: switcherMetadata
+            ? "How to cite this indicator"
+            : "How to cite this data",
     }
 
     const rootRef = useRef<HTMLDivElement | null>(null)
@@ -854,15 +841,14 @@ export default function IndicatorMetadataBox({
     }
 
     const logToggle = (paneIndex: number, isOpen: boolean): void => {
-        // Only the reader's own expanding and collapsing is logged
+        // A switch opens and closes panes too, which isn't the reader
+        // expanding or collapsing the box
         if (panesToggledBySwitch.current.delete(paneIndex)) return
         analytics.logSiteClick(
             isOpen ? "expand_metadata_box" : "collapse_metadata_box"
         )
     }
 
-    const stitched =
-        multiIndicator?.type === "stitched" ? multiIndicator : undefined
     return (
         <div
             className="metadata-box indicator-metadata-box"
@@ -880,23 +866,19 @@ export default function IndicatorMetadataBox({
                 return (
                     <IndicatorPane
                         key={paneIndex}
+                        pane={pane}
+                        stitched={stitched}
+                        citationContext={citationContext}
                         isActive={isActive}
-                        datapageData={pane.datapageData}
-                        faqEntries={pane.faqEntries}
-                        canonicalUrl={canonicalUrl}
-                        archiveContext={archiveContext}
+                        idSuffix={idSuffix}
                         detailsRef={detailsRefs[paneIndex]}
                         detailsId={id ? `${id}-details${idSuffix}` : undefined}
-                        idSuffix={idSuffix}
                         onToggle={(isOpen) => logToggle(paneIndex, isOpen)}
-                        stitched={stitched}
-                        pageCitation={pageCitation}
-                        hasSwitcher={hasSwitcher}
-                        headerControl={
-                            hasSwitcher &&
+                        switcher={
+                            switcherMetadata &&
                             isActive && (
                                 <IndicatorSwitcher
-                                    panes={panes}
+                                    options={switcherMetadata.options}
                                     activeIndex={activeIndex}
                                     onChange={switchToPane}
                                     // A switch replaces the button that had

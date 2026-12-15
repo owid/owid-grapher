@@ -31,14 +31,6 @@ export interface DatasetOwners {
 export interface DataPageDataV2 {
     status: "published" | "draft"
     title: IndicatorTitleWithFragments
-    /**
-     * The chart author's name for this indicator's dimension, on a chart with
-     * several indicators. The indicator switcher prefers it to the title, so
-     * that its menu matches the chart's legend.
-     */
-    chartDimensionName?: string
-    /** Set on the pane of a scatter plot's bubble-size or colour indicator. */
-    auxiliaryRole?: AuxiliaryIndicatorRole
     titleVariant?: string
     attributionShort?: string
     topicTagsLinks?: string[]
@@ -83,68 +75,124 @@ export type Distribution =
     | { allowed: true }
     | { allowed: false; sourceLinks: string[] }
 
-/** What a scatter plot uses an indicator for besides its axes. */
-export type AuxiliaryIndicatorRole = "size" | "color"
+/**
+ * An indicator's metadata as a pane of the metadata box shows it: a data
+ * page's, without what belongs to the page as a whole.
+ */
+export type IndicatorPaneMetadata = Omit<
+    DataPageDataV2,
+    | "status"
+    | "chartConfig"
+    | "relatedCharts"
+    | "relatedResearch"
+    | "linkedAuthors"
+>
 
-/** One indicator's pane in the metadata box of a chart with several indicators. */
+/** One indicator's pane in the metadata box. */
 export interface IndicatorPaneData {
-    datapageData: DataPageDataV2
-    faqEntries?: FaqEntryData
+    metadata: IndicatorPaneMetadata
+    faqEntries: FaqEntryData | undefined
+}
+
+/** An indicator's entry in the menu of the indicator switcher. */
+export interface IndicatorSwitcherOption {
+    label: string
+    /**
+     * A scatter plot's bubble-size or colour indicator, which the menu lists
+     * apart from the indicators on its axes
+     */
+    isAuxiliary: boolean
 }
 
 /**
- * One indicator of a stitched metadata box, whose single pane shows what the
- * indicators share. Every field but the title is set only when it differs
- * between the indicators.
+ * An indicator's entry in the list of a stitched pane, with what differs
+ * between the pane's indicators.
  */
-export interface StitchedIndicator {
-    title: string
-    titleVariant?: string
+export interface IndicatorListEntry {
+    /** The indicator's title, with its variant where the variants differ */
+    label: string
     descriptionShort?: string
-    unit?: string
+    /** A short "What you should know", which runs on from the description */
     descriptionKey?: string
+    unit?: string
     dateRange?: string
-    descriptionFromProducer?: string
 }
 
-/** One indicator's link and citation for a data source several indicators share. */
-export interface IndicatorLink {
-    /** The indicator's title, with its variant */
+/** One indicator's producer documentation. */
+export interface IndicatorProducerDocs {
+    label: string
+    text: string
+}
+
+/**
+ * One indicator's own link and citation for a data source that several
+ * indicators share.
+ */
+export interface IndicatorSourceReference {
     label: string
     retrievedFrom?: string
     citation?: string
 }
 
-/** A source of a stitched pane that its indicators link or cite differently. */
-export interface SourceWithIndicatorLinks {
-    /** The source's index in the pane's origins */
-    originIndex: number
-    indicatorLinks: IndicatorLink[]
+/**
+ * How a page with several indicators is cited: by the chart's title, as no
+ * one indicator's title describes the page, and with the producers of all of
+ * its indicators' data.
+ */
+export interface CitedPage {
+    title: string
+    producers: string[]
+}
+
+interface MultiIndicatorMetadataBase {
+    citedPage: CitedPage
+}
+
+/** Each indicator has a pane, and the box a menu to switch between them. */
+export interface SwitcherIndicatorMetadata extends MultiIndicatorMetadataBase {
+    type: "switcher"
+    /** An option for each pane in display order, the primary indicator's first */
+    options: IndicatorSwitcherOption[]
+    /**
+     * The panes after the primary indicator's, which shows the page's own
+     * datapageData and faqEntries
+     */
+    additionalPanes: IndicatorPaneData[]
 }
 
 /**
- * How the metadata box documents a chart with several indicators. When they
- * share their sources, processing and FAQs the baker stitches them into one
- * pane; otherwise each indicator gets a pane and the box a switcher.
+ * One pane for all of the indicators, showing what they share: the page's
+ * datapageData and faqEntries.
+ */
+export interface StitchedIndicatorMetadata extends MultiIndicatorMetadataBase {
+    type: "stitched"
+    /** Absent when the list would only repeat the chart's legend */
+    indicatorList?: IndicatorListEntry[]
+    /**
+     * Each indicator's, when they differ. The pane's datapageData has what
+     * they share.
+     */
+    producerDocs?: IndicatorProducerDocs[]
+    /**
+     * For the sources that the indicators link or cite differently, each
+     * indicator's own references, by the source's index in the pane's origins
+     */
+    indicatorReferencesByOriginIndex: Record<number, IndicatorSourceReference[]>
+}
+
+/**
+ * How the metadata box documents a chart with several indicators. The baker
+ * stitches them into one pane where their metadata agrees (see
+ * stitchIndicatorPanes) and otherwise gives each a pane of its own.
  */
 export type MultiIndicatorMetadata =
-    | {
-          type: "switcher"
-          /** The panes after the primary indicator's, in display order */
-          additionalPanes: IndicatorPaneData[]
-      }
-    | {
-          type: "stitched"
-          indicators: StitchedIndicator[]
-          /** False when the list would only repeat the chart's legend */
-          showIndicatorList: boolean
-          sourcesWithIndicatorLinks: SourceWithIndicatorLinks[]
-      }
+    | SwitcherIndicatorMetadata
+    | StitchedIndicatorMetadata
 
 export interface DataPageV2ContentFields {
     datapageData: DataPageDataV2
     /** Set when the chart has more than one indicator to document */
-    multiIndicator?: MultiIndicatorMetadata
+    multiIndicatorMetadata?: MultiIndicatorMetadata
     topicArea?: string
     faqEntries: FaqEntryData | undefined
     // TODO: add gdocs for FAQs
@@ -164,11 +212,11 @@ export interface DisplaySource {
     retrievedFrom?: string
     citation?: string
     /**
-     * Each indicator's own link and citation, on a stitched page where they
-     * differ. The Sources UI then shows these in place of retrievedFrom and
-     * citation.
+     * Each indicator's own link and citation, where a stitched pane's
+     * indicators link or cite the source differently. The source then has no
+     * retrievedFrom and citation of its own.
      */
-    indicatorLinks?: IndicatorLink[]
+    indicatorReferences?: IndicatorSourceReference[]
     // Only the data-download readme reads these; the Sources UIs render the
     // fields above. They are here so both start from one shape.
     producer?: string

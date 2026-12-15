@@ -1,49 +1,72 @@
 import * as _ from "lodash-es"
+import { excludeUndefined, parseYears } from "@ourworldindata/utils"
 import {
-    excludeUndefined,
-    getOriginIdentityKey,
-    parseYears,
-} from "@ourworldindata/utils"
-import {
-    DataPageDataV2,
+    IndicatorListEntry,
     IndicatorPaneData,
+    IndicatorPaneMetadata,
+    IndicatorProducerDocs,
+    IndicatorSourceReference,
+    OwidOrigin,
     OwidProcessingLevel,
-    SourceWithIndicatorLinks,
-    StitchedIndicator,
+    StitchedIndicatorMetadata,
 } from "@ourworldindata/types"
-import { appendTitleVariant } from "../site/datapageUtils.js"
 
 // A longer "What you should know" is an indicator's own story and keeps its
 // own pane
 const MAX_STITCHABLE_DESCRIPTION_KEY_LENGTH = 250
 
-export interface StitchedPane {
+/** The stitched pane, and what the box shows of each of its indicators */
+type StitchedPane = Pick<
+    StitchedIndicatorMetadata,
+    "indicatorList" | "producerDocs" | "indicatorReferencesByOriginIndex"
+> & {
     /**
      * What the indicators share, with their date ranges, update dates and
      * owners combined
      */
-    datapageData: DataPageDataV2
-    indicators: StitchedIndicator[]
-    sourcesWithIndicatorLinks: SourceWithIndicatorLinks[]
+    metadata: IndicatorPaneMetadata
 }
 
-export const hasDistinctValues = (values: unknown[]): boolean =>
+/** "Title – variant", unless the title already says the variant. */
+export function appendTitleVariant(
+    title: string,
+    titleVariant: string | undefined
+): string {
+    const variant = titleVariant?.trim()
+    return variant && !title.includes(variant) ? `${title} – ${variant}` : title
+}
+
+const hasDistinctValues = (values: unknown[]): boolean =>
     _.uniqWith(values, _.isEqual).length > 1
+
+/**
+ * A key for what identifies an origin as a data source to a reader: two
+ * origins with the same key are the same source. It leaves out what each
+ * indicator may link or cite differently (urlMain, citationFull) and what the
+ * data page doesn't show (license, urlDownload).
+ */
+const getOriginIdentityKey = (origin: OwidOrigin): string =>
+    JSON.stringify([
+        origin.producer,
+        origin.title,
+        origin.versionProducer,
+        origin.attribution,
+        origin.description,
+        origin.dateAccessed,
+    ])
 
 /** What a reader could act on: panes that differ in any of it stay apart. */
 const getFieldsThatMustMatch = ({
-    datapageData,
+    metadata,
     faqEntries,
 }: IndicatorPaneData) => ({
-    descriptionProcessing: datapageData.descriptionProcessing ?? null,
-    attributionShort: datapageData.attributionShort ?? null,
-    attributions: [...(datapageData.attributions ?? [])].sort(),
-    legacySource: datapageData.source ?? null,
+    descriptionProcessing: metadata.descriptionProcessing ?? null,
+    attributionShort: metadata.attributionShort ?? null,
+    attributions: [...metadata.attributions].sort(),
+    legacySource: metadata.source ?? null,
     // The same sources in any order, each counted once. Their links and
-    // citations may differ: see getSourcesWithIndicatorLinks.
-    sources: _.uniq(
-        (datapageData.origins ?? []).map(getOriginIdentityKey)
-    ).sort(),
+    // citations may differ: see getIndicatorReferencesByOriginIndex.
+    sources: _.uniq(metadata.origins.map(getOriginIdentityKey)).sort(),
     faqEntries: faqEntries ?? null,
 })
 
@@ -78,50 +101,55 @@ function getHighestProcessingLevel(
 }
 
 /**
- * The sources whose link or full citation differs between the indicators
- * (one World Bank source with a landing page for each, say), with every
+ * For the sources whose link or full citation differs between the indicators
+ * (one World Bank source with a landing page for each, say), every
  * indicator's own.
  */
-function getSourcesWithIndicatorLinks(
-    datapages: DataPageDataV2[],
-    indicators: StitchedIndicator[]
-): SourceWithIndicatorLinks[] {
-    const primaryKeys = (datapages[0].origins ?? []).map(getOriginIdentityKey)
-    return primaryKeys.flatMap((key, originIndex) => {
+function getIndicatorReferencesByOriginIndex(
+    indicators: IndicatorPaneMetadata[],
+    labels: string[]
+): Record<number, IndicatorSourceReference[]> {
+    const primaryOriginKeys = indicators[0].origins.map(getOriginIdentityKey)
+    const referencesByOriginIndex: Record<number, IndicatorSourceReference[]> =
+        {}
+    primaryOriginKeys.forEach((key, originIndex) => {
         // An indicator can list a source more than once, for two snapshots
-        // of it, and so have more than one link to it. The source's first
-        // entry lists them all.
-        if (primaryKeys.indexOf(key) !== originIndex) return []
-        const linksOfEachIndicator = datapages.map((datapage) =>
+        // of it, and so have more than one reference to it. The source's
+        // first entry lists them all.
+        if (primaryOriginKeys.indexOf(key) !== originIndex) return
+        const referencesOfEachIndicator = indicators.map((indicator) =>
             _.uniqWith(
-                (datapage.origins ?? [])
-                    .filter(
-                        (paneOrigin) => getOriginIdentityKey(paneOrigin) === key
-                    )
-                    .map((paneOrigin) => ({
-                        retrievedFrom: paneOrigin.urlMain,
-                        citation: paneOrigin.citationFull,
+                indicator.origins
+                    .filter((origin) => getOriginIdentityKey(origin) === key)
+                    .map((origin) => ({
+                        retrievedFrom: origin.urlMain,
+                        citation: origin.citationFull,
                     })),
                 _.isEqual
             )
         )
-        const [linksOfFirstIndicator] = linksOfEachIndicator
-        const allHaveTheSameLinks = linksOfEachIndicator.every((links) =>
-            _.isEmpty(_.xorWith(links, linksOfFirstIndicator, _.isEqual))
+        const [referencesOfPrimaryIndicator] = referencesOfEachIndicator
+        const allHaveTheSameReferences = referencesOfEachIndicator.every(
+            (references) =>
+                _.isEmpty(
+                    _.xorWith(
+                        references,
+                        referencesOfPrimaryIndicator,
+                        _.isEqual
+                    )
+                )
         )
-        if (allHaveTheSameLinks) return []
+        if (allHaveTheSameReferences) return
 
-        const indicatorLinks = linksOfEachIndicator.flatMap((links, i) =>
-            links.map((link) => ({
-                label: appendTitleVariant(
-                    indicators[i].title,
-                    indicators[i].titleVariant
-                ),
-                ...link,
-            }))
-        )
-        return [{ originIndex, indicatorLinks }]
+        referencesByOriginIndex[originIndex] =
+            referencesOfEachIndicator.flatMap((references, i) =>
+                references.map((reference) => ({
+                    label: labels[i],
+                    ...reference,
+                }))
+            )
     })
+    return referencesByOriginIndex
 }
 
 /**
@@ -134,10 +162,12 @@ function getSourcesWithIndicatorLinks(
  * - A source the indicators share may link or cite differently for each. The
  *   Sources section then lists each indicator's own.
  * - "What you should know" may differ if every version is short. Each then
- *   goes on its own indicator, as do short descriptions, units, title
- *   variants and producer documentation that differ. The pane drops whatever
- *   has moved to the indicators, since the primary indicator's value would
- *   read as true of all of them.
+ *   goes on its own indicator in a list of them, as do short descriptions,
+ *   units and title variants that differ. The pane drops whatever has moved
+ *   to the list, since the primary indicator's value would read as true of
+ *   all of them.
+ * - Producer documentation may differ, and the pane then shows each
+ *   indicator's.
  * - Date ranges, update dates and dataset owners may differ, and the pane
  *   shows them combined. A date range that doesn't parse keeps the panes
  *   apart, so the pane never shows a wrong one.
@@ -149,11 +179,11 @@ export function stitchIndicatorPanes(
 ): StitchedPane | undefined {
     if (hasDistinctValues(panes.map(getFieldsThatMustMatch))) return undefined
 
-    const datapages = panes.map((pane) => pane.datapageData)
-    const [primary] = datapages
+    const indicators = panes.map((pane) => pane.metadata)
+    const [primary] = indicators
 
     const descriptionKeys = getDifferingValues(
-        datapages.map((datapage) => datapage.descriptionKey)
+        indicators.map((indicator) => indicator.descriptionKey)
     )
     const isAnyDescriptionKeyLong = descriptionKeys?.some(
         (descriptionKey) =>
@@ -163,36 +193,51 @@ export function stitchIndicatorPanes(
     if (isAnyDescriptionKeyLong) return undefined
 
     const dateRanges = getDifferingValues(
-        datapages.map((datapage) => datapage.dateRange)
+        indicators.map((indicator) => indicator.dateRange)
     )
     const dateRange = dateRanges
-        ? combineDateRanges(datapages.map((datapage) => datapage.dateRange))
+        ? combineDateRanges(indicators.map((indicator) => indicator.dateRange))
         : primary.dateRange
     if (dateRange === undefined) return undefined
 
     const titleVariants = getDifferingValues(
-        datapages.map((datapage) => datapage.titleVariant)
+        indicators.map((indicator) => indicator.titleVariant)
     )
     const descriptionShorts = getDifferingValues(
-        datapages.map((datapage) => datapage.descriptionShort)
+        indicators.map((indicator) => indicator.descriptionShort)
     )
-    const units = getDifferingValues(datapages.map((datapage) => datapage.unit))
+    const units = getDifferingValues(
+        indicators.map((indicator) => indicator.unit)
+    )
     const producerDescriptions = getDifferingValues(
-        datapages.map((datapage) => datapage.descriptionFromProducer)
+        indicators.map((indicator) => indicator.descriptionFromProducer)
     )
 
-    const indicators = datapages.map((datapage, i): StitchedIndicator => ({
-        title: datapage.title.title,
-        titleVariant: titleVariants?.[i],
-        descriptionShort: descriptionShorts?.[i],
-        unit: units?.[i],
-        descriptionKey: descriptionKeys?.[i],
-        dateRange: dateRanges?.[i],
-        descriptionFromProducer: producerDescriptions?.[i],
-    }))
+    // A variant every indicator shares stays on the pane
+    const labels = indicators.map((indicator, i) =>
+        appendTitleVariant(indicator.title.title, titleVariants?.[i])
+    )
+    // Titles alone would repeat the chart's legend. Nor do date ranges make
+    // a list: the pane shows the span of them all.
+    const hasSomethingToList = Boolean(
+        titleVariants || descriptionShorts || units || descriptionKeys
+    )
+    const indicatorList = hasSomethingToList
+        ? labels.map((label, i): IndicatorListEntry => ({
+              label,
+              descriptionShort: descriptionShorts?.[i],
+              descriptionKey: descriptionKeys?.[i],
+              unit: units?.[i],
+              dateRange: dateRanges?.[i],
+          }))
+        : undefined
+    const producerDocs = producerDescriptions?.flatMap(
+        (text, i): IndicatorProducerDocs[] =>
+            text ? [{ label: labels[i], text }] : []
+    )
 
     return {
-        datapageData: {
+        metadata: {
             ...primary,
             title: titleVariants
                 ? { ...primary.title, titleVariant: undefined }
@@ -210,22 +255,24 @@ export function stitchIndicatorPanes(
                 : primary.descriptionFromProducer,
             dateRange,
             lastUpdated:
-                _.max(datapages.map((datapage) => datapage.lastUpdated)) ?? "",
+                _.max(indicators.map((indicator) => indicator.lastUpdated)) ??
+                "",
             nextUpdate: _.min(
-                _.compact(datapages.map((datapage) => datapage.nextUpdate))
+                _.compact(indicators.map((indicator) => indicator.nextUpdate))
             ),
             owners: _.uniqBy(
-                datapages.flatMap((datapage) => datapage.owners ?? []),
+                indicators.flatMap((indicator) => indicator.owners ?? []),
                 (dataset) => dataset.datasetId
             ),
             owidProcessingLevel: getHighestProcessingLevel(
-                datapages.map((datapage) => datapage.owidProcessingLevel)
+                indicators.map((indicator) => indicator.owidProcessingLevel)
             ),
         },
-        indicators,
-        sourcesWithIndicatorLinks: getSourcesWithIndicatorLinks(
-            datapages,
-            indicators
+        indicatorList,
+        producerDocs,
+        indicatorReferencesByOriginIndex: getIndicatorReferencesByOriginIndex(
+            indicators,
+            labels
         ),
     }
 }

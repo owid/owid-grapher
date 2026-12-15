@@ -22,11 +22,7 @@ import {
     getRelatedResearchAndWritingForVariables,
 } from "../db/model/Post.js"
 import {
-    DataPageDataV2,
-    DatasetOwners,
     FaqDictionary,
-    IndicatorPaneData,
-    MultiIndicatorMetadata,
     GrapherInterface,
     DimensionProperty,
     OwidVariableWithSource,
@@ -38,7 +34,6 @@ import {
     DbEnrichedImage,
     ArchiveMetaInformation,
     ArchiveContext,
-    PrimaryTopic,
 } from "@ourworldindata/types"
 import ProgressBar from "progress"
 import {
@@ -67,16 +62,16 @@ import { getAllMultiDimDataPageSlugs } from "../db/model/MultiDimDataPage.js"
 import pMap from "p-map"
 import { stringify } from "safe-stable-stringify"
 import { GrapherArchivalManifest } from "../serverUtils/archivalUtils.js"
-import { stitchIndicatorPanes } from "./stitchIndicatorPanes.js"
 import {
-    PlannedIndicatorPane,
+    LoadedIndicatorPane,
+    arrangeIndicatorPanes,
     hasMultipleIndicators,
     planIndicatorPanes,
-} from "./indicatorPanePlan.js"
-import { shouldShowIndicatorList } from "./stitchedIndicatorList.js"
+    putPrimaryIndicatorFirst,
+} from "./indicatorPanes.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 
-/** Set from the query string of the admin's preview routes */
+/** Ways to render a chart's page other than by the usual rules, for QA */
 export interface DatapageRenderOptions {
     /** Render a data page even if the chart isn't one by the usual rules */
     forceDatapage?: boolean
@@ -84,15 +79,15 @@ export interface DatapageRenderOptions {
     disableMetadataStitching?: boolean
 }
 
-export type PreviewRenderOptions = DatapageRenderOptions & {
+export interface PreviewRenderOptions extends DatapageRenderOptions {
     isPublished: boolean
 }
 
 /**
- * The render options of an admin preview: the chart's own settings, which
- * `?forceDatapage=` and `?disableMetadataStitching=` can override
+ * How an admin preview renders a chart: by the chart's own settings, unless
+ * the URL has `?forceDatapage=` or `?disableMetadataStitching=`
  */
-export const parseDatapageRenderOptions = (
+export const getPreviewRenderOptions = (
     query: Record<string, unknown>,
     chart: { published: boolean; forceDatapage: boolean }
 ): PreviewRenderOptions => ({
@@ -224,83 +219,89 @@ async function getFaqEntries(
     }
 }
 
-type LoadedIndicatorPane = IndicatorPaneData & { variableId: number }
-
-/** What the panes of one page share, read once for all of them */
-interface SharedPaneData {
-    grapher: GrapherInterface
-    faqGdocs: Record<string, FaqDictionary>
-    datasetOwners: DatasetOwners[]
-    getPrimaryTopicForTags: (
-        tags: string[] | undefined
-    ) => Promise<PrimaryTopic | undefined>
-}
-
-async function loadIndicatorPane(
-    variableMetadata: OwidVariableWithSource,
-    /** Given for each pane of a chart with several indicators */
-    pane: PlannedIndicatorPane | undefined,
-    { grapher, faqGdocs, datasetOwners, getPrimaryTopicForTags }: SharedPaneData
-): Promise<LoadedIndicatorPane> {
-    const datapageData = getDatapageDataV2(variableMetadata, grapher, pane)
-    datapageData.primaryTopic = await getPrimaryTopicForTags(
-        datapageData.topicTagsLinks
-    )
-    // Each pane shows who manages its own indicator's dataset
-    datapageData.owners = datasetOwners.filter(
-        ({ datasetId }) => datasetId === variableMetadata.datasetId
-    )
-    return {
-        variableId: variableMetadata.id,
-        datapageData,
-        faqEntries: await getFaqEntries(faqGdocs, variableMetadata),
-    }
-}
-
 /**
- * Stitches the panes into one where they agree, and otherwise keeps one for
- * each indicator.
+ * Loads a pane for each of the chart's indicators that the metadata box
+ * documents, the page's primary indicator first.
  */
-async function arrangeIndicatorPanes(
+async function loadIndicatorPanes(
     knex: db.KnexReadonlyTransaction,
-    panes: LoadedIndicatorPane[],
-    allowStitching: boolean
-): Promise<{
-    datapageData: DataPageDataV2
-    multiIndicator?: MultiIndicatorMetadata
-}> {
-    const [primaryPane, ...additionalPanes] = panes
-    if (additionalPanes.length === 0)
-        return { datapageData: primaryPane.datapageData }
+    grapher: GrapherInterface,
+    primaryIndicator: {
+        variableId: number
+        variableMetadata: OwidVariableWithSource
+    },
+    { isPreviewing }: { isPreviewing: boolean }
+): Promise<LoadedIndicatorPane[]> {
+    const plannedPanes = putPrimaryIndicatorFirst(
+        planIndicatorPanes(grapher),
+        primaryIndicator.variableId
+    )
+    const indicators = await pMap(
+        plannedPanes,
+        async (plan) => ({
+            plan,
+            variableMetadata:
+                plan.variableId === primaryIndicator.variableId
+                    ? primaryIndicator.variableMetadata
+                    : // Not cached, like the primary indicator's
+                      await getVariableMetadata(plan.variableId, {
+                          noCache: true,
+                      }),
+        }),
+        { concurrency: 5 }
+    )
 
-    const stitchedPane = allowStitching
-        ? stitchIndicatorPanes(panes)
-        : undefined
-    if (!stitchedPane)
-        return {
-            datapageData: primaryPane.datapageData,
-            multiIndicator: {
-                type: "switcher",
-                additionalPanes: additionalPanes.map(
-                    ({ datapageData, faqEntries }) => ({
-                        // The browser only reads the primary pane's chart
-                        // config
-                        datapageData: { ...datapageData, chartConfig: {} },
-                        faqEntries,
-                    })
-                ),
-            },
-        }
+    // Indicators of one dataset tend to share their FAQ documents, owners and
+    // topic, so each is read once for all of the panes
+    const faqGdocs = await fetchAndParseFaqs(
+        knex,
+        getFaqGdocIds(
+            indicators.map(({ variableMetadata }) => variableMetadata)
+        ),
+        { isPreviewing }
+    )
+    const datasetOwners = await getOwnersForVariables(
+        knex,
+        plannedPanes.map((plan) => plan.variableId)
+    )
+    const getPrimaryTopicOnce = _.memoize(
+        (tags: string[] | undefined) => getPrimaryTopic(knex, tags),
+        // The topic is that of the first tag
+        (tags) => tags?.[0]
+    )
 
-    return {
-        datapageData: stitchedPane.datapageData,
-        multiIndicator: {
-            type: "stitched",
-            indicators: stitchedPane.indicators,
-            showIndicatorList: shouldShowIndicatorList(stitchedPane.indicators),
-            sourcesWithIndicatorLinks: stitchedPane.sourcesWithIndicatorLinks,
+    // A lone indicator is described by the chart, and so titled by it. One of
+    // several is titled as the chart names it or, failing that, by its own
+    // name.
+    const isOneOfSeveral = indicators.length > 1
+
+    return pMap(
+        indicators,
+        async ({ plan, variableMetadata }) => {
+            const datapageData = getDatapageDataV2(
+                variableMetadata,
+                grapher,
+                isOneOfSeveral
+                    ? (plan.chartDimensionName ??
+                          (variableMetadata.display?.name?.trim() ||
+                              variableMetadata.name))
+                    : undefined
+            )
+            datapageData.primaryTopic = await getPrimaryTopicOnce(
+                datapageData.topicTagsLinks
+            )
+            // Each pane shows who manages its own indicator's dataset
+            datapageData.owners = datasetOwners.filter(
+                ({ datasetId }) => datasetId === variableMetadata.datasetId
+            )
+            return {
+                plan,
+                datapageData,
+                faqEntries: await getFaqEntries(faqGdocs, variableMetadata),
+            }
         },
-    }
+        { concurrency: 5 }
+    )
 }
 
 export async function renderDataPageV2(
@@ -356,61 +357,17 @@ export async function renderDataPageV2(
     )
     const distribution = await getVariableDistribution(knex, variableIds)
 
-    const plannedPanes = planIndicatorPanes(grapher)
-    // The primary indicator's pane comes first
-    const orderedPanes: PlannedIndicatorPane[] = [
-        plannedPanes.find((pane) => pane.variableId === variableId) ?? {
-            variableId,
-        },
-        ...plannedPanes.filter((pane) => pane.variableId !== variableId),
-    ]
-    const isMultiIndicator = orderedPanes.length > 1
-    const paneVariableMetadata = [
-        variableMetadata,
-        ...(await pMap(
-            orderedPanes.slice(1),
-            // Not cached, like the primary indicator's
-            (pane) => getVariableMetadata(pane.variableId, { noCache: true }),
-            { concurrency: 5 }
-        )),
-    ]
-
-    // Indicators of one dataset tend to share their FAQ documents, owners and
-    // topic
-    const sharedPaneData: SharedPaneData = {
-        grapher,
-        faqGdocs: await fetchAndParseFaqs(
-            knex,
-            getFaqGdocIds(paneVariableMetadata),
-            { isPreviewing }
-        ),
-        datasetOwners: await getOwnersForVariables(
-            knex,
-            orderedPanes.map((pane) => pane.variableId)
-        ),
-        getPrimaryTopicForTags: _.memoize(
-            (tags) => getPrimaryTopic(knex, tags),
-            (tags) => tags?.[0]
-        ),
-    }
-    const panes = await pMap(
-        orderedPanes,
-        (pane, i) =>
-            loadIndicatorPane(
-                paneVariableMetadata[i],
-                // A lone indicator is described by the chart, and so titled
-                // by it
-                isMultiIndicator ? pane : undefined,
-                sharedPaneData
-            ),
-        { concurrency: 5 }
-    )
-    const { faqEntries } = panes[0]
-    const { datapageData, multiIndicator } = await arrangeIndicatorPanes(
+    const panes = await loadIndicatorPanes(
         knex,
-        panes,
-        !disableMetadataStitching
+        grapher,
+        { variableId, variableMetadata },
+        { isPreviewing }
     )
+    const { datapageData, faqEntries, multiIndicatorMetadata } =
+        arrangeIndicatorPanes(panes, {
+            chartTitle: grapher.title,
+            disableMetadataStitching,
+        })
 
     const { tagGraph, byChartId } =
         topicAreaAssignments ??
@@ -494,7 +451,7 @@ export async function renderDataPageV2(
         <DataPageV2
             grapher={grapher}
             datapageData={datapageData}
-            multiIndicator={multiIndicator}
+            multiIndicatorMetadata={multiIndicatorMetadata}
             topicArea={topicArea}
             canonicalUrl={canonicalUrl}
             baseUrl={BAKED_BASE_URL}

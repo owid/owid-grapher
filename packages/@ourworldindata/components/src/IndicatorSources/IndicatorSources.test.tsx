@@ -32,7 +32,7 @@ describe(IndicatorSources, () => {
         }
     })
 
-    it("shows each indicator's link and citation in place of the source's own", () => {
+    it("shows each indicator's own link and citation for a source", () => {
         const { container } = render(
             <IndicatorSources
                 // As in the metadata box: a teaser would repeat the content
@@ -40,9 +40,7 @@ describe(IndicatorSources, () => {
                 sources={[
                     {
                         label: "World Bank – World Development Indicators",
-                        retrievedFrom: "https://data.worldbank.org",
-                        citation: "World Bank (2026).",
-                        indicatorLinks: [
+                        indicatorReferences: [
                             {
                                 label: "Urban population",
                                 retrievedFrom:
@@ -67,6 +65,5 @@ describe(IndicatorSources, () => {
         ])
         expect(container.textContent).toContain("Urban population")
         expect(container.textContent).toContain("Indicator SP.RUR.TOTL.")
-        expect(container.textContent).not.toContain("World Bank (2026).")
     })
 })

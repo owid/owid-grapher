@@ -17,11 +17,15 @@ import {
     SelectValue,
 } from "react-aria-components"
 import { useEffect, useRef } from "react"
-import { IndicatorPaneData } from "@ourworldindata/types"
+import { IndicatorSwitcherOption } from "@ourworldindata/types"
 import { SiteAnalytics } from "./SiteAnalytics.js"
-import { getIndicatorLabels } from "./datapageUtils.js"
 
 const analytics = new SiteAnalytics()
+
+interface MenuItem extends IndicatorSwitcherOption {
+    /** The index of the option's pane */
+    index: number
+}
 
 /**
  * A "Switch indicator" button for beside a pane's title, which opens a menu
@@ -29,12 +33,13 @@ const analytics = new SiteAnalytics()
  * a group of their own in the menu.
  */
 export function IndicatorSwitcher({
-    panes,
+    options,
     activeIndex,
     onChange,
     focusOnMount = false,
 }: {
-    panes: IndicatorPaneData[]
+    /** An option for each pane, in the panes' order */
+    options: IndicatorSwitcherOption[]
     activeIndex: number
     onChange: (index: number) => void
     /** For the button of the pane that a switch has just shown */
@@ -49,18 +54,13 @@ export function IndicatorSwitcher({
         return () => cancelAnimationFrame(frame)
     }, [focusOnMount])
 
-    const labels = getIndicatorLabels(panes)
-    const options = labels.map((label, index) => ({ index, label }))
-    const [auxiliaryOptions, mainOptions] = _.partition(
-        options,
-        ({ index }) => !!panes[index].datapageData.auxiliaryRole
+    const [auxiliaryItems, mainItems] = _.partition(
+        options.map((option, index): MenuItem => ({ ...option, index })),
+        (item) => item.isAuxiliary
     )
-    const isGrouped = auxiliaryOptions.length > 0 && mainOptions.length > 0
+    const isGrouped = auxiliaryItems.length > 0 && mainItems.length > 0
 
-    const renderOption = ({
-        index,
-        label,
-    }: (typeof options)[number]): React.ReactElement => (
+    const renderItem = ({ index, label }: MenuItem): React.ReactElement => (
         <ListBoxItem
             key={index}
             id={index}
@@ -93,7 +93,7 @@ export function IndicatorSwitcher({
                 // data-track-note doesn't reach
                 analytics.logSiteClick(
                     "metadata_box_indicator_switch",
-                    labels[index]
+                    options[index].label
                 )
                 onChange(index)
             }}
@@ -130,17 +130,17 @@ export function IndicatorSwitcher({
                                 <Header className="indicator-switcher__menu-group-label">
                                     Main indicators
                                 </Header>
-                                {mainOptions.map(renderOption)}
+                                {mainItems.map(renderItem)}
                             </ListBoxSection>
                             <ListBoxSection>
                                 <Header className="indicator-switcher__menu-group-label">
                                     Auxiliary indicators
                                 </Header>
-                                {auxiliaryOptions.map(renderOption)}
+                                {auxiliaryItems.map(renderItem)}
                             </ListBoxSection>
                         </>
                     ) : (
-                        options.map(renderOption)
+                        mainItems.map(renderItem)
                     )}
                 </ListBox>
             </Popover>

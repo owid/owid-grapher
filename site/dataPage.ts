@@ -31,22 +31,15 @@ export function processRelatedResearch(
 export function getDatapageDataV2(
     variableMetadata: OwidVariableWithSource,
     partialGrapherConfig: GrapherInterface,
-    /** Given for each pane of a chart with several indicators */
-    pane?: Pick<DataPageDataV2, "chartDimensionName" | "auxiliaryRole">
+    /**
+     * Titles an indicator that has no public title in place of the chart's
+     * title. Given for a chart with several indicators, whose title
+     * describes all of them.
+     */
+    titleFallback?: string
 ): DataPageDataV2 {
     const lastUpdated = getLastUpdatedFromVariable(variableMetadata) ?? ""
     const nextUpdate = getNextUpdateFromVariable(variableMetadata)
-    // The chart's title describes all of its indicators, so a pane that is
-    // one of several is titled by its own indicator first
-    const indicatorName =
-        variableMetadata.display?.name?.trim() || variableMetadata.name
-    const fallbackTitle = pane
-        ? (pane.chartDimensionName ??
-          indicatorName ??
-          partialGrapherConfig.title)
-        : (partialGrapherConfig.title ??
-          variableMetadata.display?.name ??
-          variableMetadata.name)
     const attributionShort = getAttributionShortFromVariable(variableMetadata)
     return {
         status: "draft",
@@ -56,9 +49,14 @@ export function getDatapageDataV2(
                   attributionShort,
                   titleVariant: variableMetadata.presentation?.titleVariant,
               })
-            : { title: fallbackTitle ?? "" },
-        chartDimensionName: pane?.chartDimensionName,
-        auxiliaryRole: pane?.auxiliaryRole,
+            : {
+                  title:
+                      titleFallback ??
+                      partialGrapherConfig.title ??
+                      variableMetadata.display?.name ??
+                      variableMetadata.name ??
+                      "",
+              },
         description: variableMetadata.description,
         descriptionShort: variableMetadata.descriptionShort,
         descriptionFromProducer: variableMetadata.descriptionFromProducer,

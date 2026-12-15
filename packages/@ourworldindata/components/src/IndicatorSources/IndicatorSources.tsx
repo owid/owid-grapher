@@ -54,7 +54,7 @@ export const IndicatorSources = (props: IndicatorSourcesProps) => {
                 const useExpandableToggle =
                     source.description ||
                     source.citation ||
-                    source.indicatorLinks
+                    source.indicatorReferences
                 return useExpandableToggle ? (
                     <ExpandableToggle
                         key={source.label}
@@ -104,16 +104,13 @@ const SourceContent = (props: {
 }) => {
     const { source } = props
     const retrievedOn = formatSourceDate(source.retrievedOn, "MMMM D, YYYY")
-    const { indicatorLinks } = source
-    // A source its indicators link and cite differently lists theirs instead
-    const retrievedFrom = indicatorLinks ? undefined : source.retrievedFrom
-    const citation = indicatorLinks ? undefined : source.citation
+    const { retrievedFrom, citation, indicatorReferences } = source
     const showKeyInfo =
         source.dataPublishedBy ||
         retrievedOn ||
         retrievedFrom ||
         citation ||
-        indicatorLinks
+        indicatorReferences
     return (
         <div className="source">
             {source.description && (
@@ -157,20 +154,20 @@ const SourceContent = (props: {
                             </div>
                         </div>
                     )}
-                    {indicatorLinks?.map((indicatorLink, i) => (
+                    {indicatorReferences?.map((reference, i) => (
                         <div
                             key={i}
                             className="source-key-data source-key-data--span-2"
                         >
                             <div className="source-key-data__title">
-                                {indicatorLink.label}
+                                {reference.label}
                             </div>
                             <div className="source-key-data__content">
-                                {indicatorLink.retrievedFrom && (
+                                {reference.retrievedFrom && (
                                     <div>
                                         Retrieved from{" "}
                                         {makeLinks({
-                                            link: indicatorLink.retrievedFrom,
+                                            link: reference.retrievedFrom,
                                             trackNote:
                                                 props.retrievedFromTrackNote,
                                             openLinksInNewTab:
@@ -178,9 +175,9 @@ const SourceContent = (props: {
                                         })}
                                     </div>
                                 )}
-                                {indicatorLink.citation && (
+                                {reference.citation && (
                                     <CodeSnippet
-                                        code={indicatorLink.citation.trim()}
+                                        code={reference.citation.trim()}
                                         theme="light"
                                         useMarkdown={true}
                                     />

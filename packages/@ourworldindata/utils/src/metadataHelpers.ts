@@ -3,7 +3,8 @@ import {
     OwidVariableWithSource,
     OwidProcessingLevel,
     DisplaySource,
-    SourceWithIndicatorLinks,
+    IndicatorSourceReference,
+    CitedPage,
     IndicatorTitleWithFragments,
     OwidSource,
     PrimaryTopic,
@@ -187,22 +188,6 @@ export const getProcessingPhraseForAttribution = (
         ? undefined
         : getPhraseForProcessingLevel(owidProcessingLevel)
 
-/**
- * A key for what identifies an origin as a data source to a reader: two
- * origins with the same key are the same source. It leaves out what each
- * indicator may link or cite differently (urlMain, citationFull) and what the
- * data page doesn't show (license, urlDownload).
- */
-export const getOriginIdentityKey = (origin: OwidOrigin): string =>
-    JSON.stringify([
-        origin.producer,
-        origin.title,
-        origin.versionProducer,
-        origin.attribution,
-        origin.description,
-        origin.dateAccessed,
-    ])
-
 const prepareOriginForDisplay = (origin: OwidOrigin): DisplaySource => {
     const title = origin.title !== origin.producer ? origin.title : undefined
     const label = excludeUndefined([origin.producer, title]).join(" – ")
@@ -224,7 +209,15 @@ const prepareOriginForDisplay = (origin: OwidOrigin): DisplaySource => {
 
 export const prepareSourcesForDisplay = (
     variable: Pick<OwidVariableWithSource, "origins" | "source">,
-    sourcesWithIndicatorLinks: SourceWithIndicatorLinks[] = []
+    /**
+     * For a stitched pane, whose indicators can link or cite a source they
+     * share differently: each indicator's own references, by the source's
+     * index in the origins
+     */
+    indicatorReferencesByOriginIndex: Record<
+        number,
+        IndicatorSourceReference[]
+    > = {}
 ): DisplaySource[] => {
     const { origins, source } = variable
 
@@ -244,12 +237,20 @@ export const prepareSourcesForDisplay = (
 
     if (origins && origins.length > 0) {
         sourcesForDisplay.push(
-            ...origins.map((origin, originIndex) => ({
-                ...prepareOriginForDisplay(origin),
-                indicatorLinks: sourcesWithIndicatorLinks.find(
-                    (withLinks) => withLinks.originIndex === originIndex
-                )?.indicatorLinks,
-            }))
+            ...origins.map((origin, originIndex) => {
+                const source = prepareOriginForDisplay(origin)
+                const indicatorReferences =
+                    indicatorReferencesByOriginIndex[originIndex]
+                return indicatorReferences
+                    ? {
+                          ...source,
+                          // The origin's own are one indicator's
+                          retrievedFrom: undefined,
+                          citation: undefined,
+                          indicatorReferences,
+                      }
+                    : source
+            })
         )
     }
 
@@ -351,7 +352,7 @@ const getCitationLong = ({
  * at once ("A; B"), which would otherwise repeat the ones another origin
  * names singly.
  */
-const getDistinctProducers = (origins: OwidOrigin[]): string[] =>
+export const getDistinctProducers = (origins: OwidOrigin[]): string[] =>
     _.uniq(
         origins.flatMap((origin) =>
             (origin.producer ?? "")
@@ -397,17 +398,6 @@ const getCitationDatapage = ({
     ]).join(" ")
 }
 
-/**
- * How a data page with several indicators is cited: by the chart's title, as
- * no one indicator's title describes the page, and so without the long
- * citation's line naming a single indicator's dataset.
- */
-export interface PageCitation {
-    title: string
-    /** The origins of all of the page's indicators */
-    origins: OwidOrigin[]
-}
-
 export const getIndicatorCitations = ({
     indicatorTitle,
     origins,
@@ -419,7 +409,8 @@ export const getIndicatorCitations = ({
     citationUrl,
     archivalDate,
     primaryTopic,
-    pageCitation,
+    citedPage,
+    includeDatasetTitle = true,
 }: {
     indicatorTitle: IndicatorTitleWithFragments
     origins: OwidOrigin[]
@@ -431,7 +422,10 @@ export const getIndicatorCitations = ({
     citationUrl?: string
     archivalDate?: string
     primaryTopic?: PrimaryTopic
-    pageCitation?: PageCitation
+    /** Set for a page with several indicators, which isn't cited by one's title */
+    citedPage?: CitedPage
+    /** Whether the long citation names the indicator, as a dataset */
+    includeDatasetTitle?: boolean
 }): { short: string; long: string; datapage?: string } => ({
     short: getCitationShort({ attributions, owidProcessingLevel }),
     long: getCitationLong({
@@ -444,12 +438,12 @@ export const getIndicatorCitations = ({
         owidProcessingLevel,
         citationUrl,
         archivalDate,
-        includeDatasetTitle: !pageCitation,
+        includeDatasetTitle,
     }),
     datapage: citationUrl
         ? getCitationDatapage({
-              title: pageCitation?.title ?? indicatorTitle.title,
-              producers: getDistinctProducers(pageCitation?.origins ?? origins),
+              title: citedPage?.title ?? indicatorTitle.title,
+              producers: citedPage?.producers ?? getDistinctProducers(origins),
               source,
               primaryTopic,
               citationUrl,
