@@ -958,6 +958,45 @@ describe("/api/search on turbopuffer", () => {
                 expect(json.charts).toMatchObject([{ slug: "child-mortality" }])
             })
 
+            it("keeps titles with all but one word when the last word starts a title word as typed", async () => {
+                // No title has both words of "gdp india", but "india" is a
+                // whole word, so cutting it to "indi" ("individuals") is wrong
+                const gdp = chartTitled("gdp-per-capita", "GDP per capita")
+                const individuals = chartTitled(
+                    "income-tax",
+                    "Taxes on incomes of individuals"
+                )
+                const india = chartTitled(
+                    "india-population",
+                    "India population"
+                )
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        if (kindOf(url, body) !== "charts")
+                            return respond(body, [], count)
+                        const filters = JSON.stringify(body.filters)
+                        const allButOne = JSON.stringify(body.rank_by).includes(
+                            '"BM25"'
+                        )
+                        const hits = allButOne
+                            ? [gdp]
+                            : !filters.includes('"gdp"') &&
+                                filters.includes('"india"')
+                              ? [india]
+                              : filters.includes('"indi"')
+                                ? [individuals]
+                                : []
+                        return respond(body, hits, count)
+                    }
+                )
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=gdp%20india"
+                )
+                expect(json.charts).toMatchObject([{ slug: "gdp-per-capita" }])
+                expect(json).not.toHaveProperty("correctedQuery")
+            })
+
             it("doesn't run the chart search when a page's title matches", async () => {
                 matchFor.malthus = {
                     pages: [page("article", "malthus", "Malthus was wrong")],
