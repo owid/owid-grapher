@@ -18,8 +18,8 @@ import {
 } from "../../settings/clientSettings.mjs"
 
 // Multi-query search requests where every query string is empty (the
-// "browse" requests issued by default states: the search landing page, the
-// empty autocomplete panel, /latest, featured metrics, ...) don't depend on
+// "browse" requests issued by default states: the search landing page,
+// /latest, featured metrics, ...) don't depend on
 // user input, so instead of hitting Algolia directly we send them to a
 // Cloudflare function of ours that proxies Algolia and caches the results
 // aggressively (functions/api/search/cached-queries.ts). Everything else
@@ -74,24 +74,4 @@ export const getLiteSearchClient = (): LiteClient => {
         })
     }
     return liteSearchClient
-}
-
-let autocompleteSearchClient: LiteClient | null = null
-
-/**
- * Keep Algolia's response cache for autocomplete. It already manages requests
- * through @algolia/autocomplete-js, so adding React Query solely for caching
- * would introduce another state layer. A separate client lets React Query-backed
- * searches disable Algolia's cache without making autocomplete re-request prior
- * input when users backspace or retype it.
- */
-export const getAutocompleteSearchClient = (): LiteClient => {
-    if (!autocompleteSearchClient) {
-        autocompleteSearchClient = liteClient(
-            ALGOLIA_ID,
-            ALGOLIA_SEARCH_KEY,
-            getAlgoliaHostClientOptions(ALGOLIA_HOST)
-        )
-    }
-    return autocompleteSearchClient
 }
