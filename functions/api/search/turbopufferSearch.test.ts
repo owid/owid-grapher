@@ -833,6 +833,22 @@ describe("/api/search on turbopuffer", () => {
                 })
             })
 
+            it("cuts a last word whose prefix matches only a page, when the cut matches charts", async () => {
+                // "popula" starts "popular" (a page) but not "population",
+                // stored as "popul"
+                matchFor.popula = {
+                    pages: [page("article", "top-charts", "Most popular work")],
+                }
+                matchFor.popul = { charts: [population] }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=popula"
+                )
+                expect(json).toMatchObject({
+                    query: "popula",
+                    charts: [{ slug: "population" }],
+                })
+            })
+
             it("doesn't correct a query that matches a profile's title", async () => {
                 matchFor.peru = {
                     profiles: [
