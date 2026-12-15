@@ -253,7 +253,7 @@ export interface SiteClickParams {
     eventAction: TrackNote | SiteClickAction
     /** Target element or label */
     eventTarget?: string
-    /** Optional short qualifier, e.g. which tier supplied a related-chart card */
+    /** Optional short qualifier, e.g. which tier supplied a related-chart card, or which ordering produced the homepage pills */
     eventContext?: string
 }
 
