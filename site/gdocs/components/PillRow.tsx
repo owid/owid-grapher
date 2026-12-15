@@ -77,7 +77,7 @@ export function PillRow(props: EnrichedBlockPillRow & { className?: string }) {
         pillOrder &&
         orderPills(
             props.pills,
-            props.pills.map((pill) => getPillPath(pill.url, linkedDocuments)),
+            props.pills.map((pill) => getPillPath(pill, linkedDocuments)),
             pillOrder.items
         )
     const pills = orderedPills ?? props.pills

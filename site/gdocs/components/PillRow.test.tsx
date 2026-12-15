@@ -116,13 +116,22 @@ it("shows the homepage pills in today's order and logs its version", () => {
     )
 })
 
-it("hides authored pills that today's order leaves out", () => {
+it("puts pills that today's order doesn't name after the ordered ones", () => {
     renderPillRow(OwidGdocType.Homepage, false, {
-        version: "model-v1",
+        version: "rotation-v1",
         items: ["/life-expectancy"],
     })
 
-    expect(pillTexts()).toEqual(["Life Expectancy"])
+    expect(pillTexts()).toEqual(["Life Expectancy", "Population Growth"])
+})
+
+it("doesn't let pills that render nothing count as a match", () => {
+    renderPillRow(OwidGdocType.Homepage, false, {
+        version: "rotation-v1",
+        items: ["/no-text"],
+    })
+
+    expect(pillTexts()).toEqual(["Population Growth", "Life Expectancy"])
 })
 
 it("keeps the authored order when no pill matches today's order", () => {
