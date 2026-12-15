@@ -21,16 +21,19 @@ afterEach(() => {
 })
 
 const PILLS = [
-    { text: "Population Growth", url: "https://ourworldindata.org/population-growth" },
+    {
+        text: "Population Growth",
+        url: "https://ourworldindata.org/population-growth",
+    },
     // Renders nothing, so it takes no visible slot.
     { url: "https://ourworldindata.org/no-text" },
-    { text: "Life Expectancy", url: "https://ourworldindata.org/life-expectancy" },
+    {
+        text: "Life Expectancy",
+        url: "https://ourworldindata.org/life-expectancy",
+    },
 ]
 
-function renderPillRow(
-    gdocType: OwidGdocType,
-    isPreviewing = false
-): void {
+function renderPillRow(gdocType: OwidGdocType, isPreviewing = false): void {
     render(
         <DocumentContext.Provider value={{ gdocType, isPreviewing }}>
             <PillRow
