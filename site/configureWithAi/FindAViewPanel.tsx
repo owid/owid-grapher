@@ -7,7 +7,6 @@ import {
     faArrowRight,
     faChevronRight,
     faSliders,
-    faWandMagicSparkles,
 } from "@fortawesome/free-solid-svg-icons"
 import { getUserCountryInformation } from "@ourworldindata/utils"
 import type {
@@ -118,7 +117,7 @@ export function FindAViewPanel({
             <section className="viewfinder__find" aria-label="Find a view">
                 <SectionHeader
                     title="Find a view"
-                    icon={faWandMagicSparkles}
+                    icon={<FindAViewIcon />}
                     isCollapsed={layout === "manual"}
                     onExpand={() => store.setLayout(hasAsked ? "ai" : "both")}
                     labsFeature="7480"
@@ -148,7 +147,7 @@ export function FindAViewPanel({
             >
                 <SectionHeader
                     title="Select countries and regions manually"
-                    icon={faSliders}
+                    icon={<FontAwesomeIcon icon={faSliders} />}
                     isCollapsed={layout === "ai"}
                     onExpand={() => store.setLayout("manual")}
                 />
@@ -177,6 +176,23 @@ export function FindAViewPanel({
     )
 }
 
+/** Find a view's mark: a burst of short rays */
+function FindAViewIcon() {
+    return (
+        <svg
+            className="viewfinder__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.8}
+            strokeLinecap="round"
+            aria-hidden
+        >
+            <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" />
+        </svg>
+    )
+}
+
 /** A section's title; collapsed, it's the button that opens the section again */
 function SectionHeader({
     title,
@@ -186,7 +202,7 @@ function SectionHeader({
     labsFeature,
 }: {
     title: string
-    icon: typeof faSliders
+    icon: React.ReactNode
     isCollapsed: boolean
     onExpand: () => void
     labsFeature?: string
@@ -194,7 +210,7 @@ function SectionHeader({
     if (!isCollapsed)
         return (
             <h3 className="viewfinder__title" data-labs-feature={labsFeature}>
-                <FontAwesomeIcon icon={icon} />
+                {icon}
                 {title}
             </h3>
         )
@@ -206,7 +222,7 @@ function SectionHeader({
             onClick={onExpand}
             data-labs-feature={labsFeature}
         >
-            <FontAwesomeIcon icon={icon} />
+            {icon}
             {title}
             <FontAwesomeIcon
                 className="viewfinder__chevron"
