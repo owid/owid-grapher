@@ -5,7 +5,8 @@ metadata:
 
     This table is populated automatically with `reviewer = 'production'`: by the `etl related-charts`
     CLI (co-views only), or by the `ana related-charts` job in owid/analytics, which also learns the
-    order from clicks on the cards and fills `rankingScore` and `rankingVersion`.
+    order from clicks on the cards and fills `rankingScore` and `rankingVersion`. Both replace every
+    production row, so only one of them may run: a run of the etl CLI clears the learned ranking.
 fields:
   id:
     description: Unique identifier for the recommendation row

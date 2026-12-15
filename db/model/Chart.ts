@@ -684,7 +684,7 @@ export const getMostViewedGrapherIdsByChartType = async (
  * from clicks, where it is set, else by coview `score`. Needs
  * `related_charts` joined as `rc`.
  */
-export const RELATED_CHARTS_ORDER = `rc.rankingScore IS NULL, rc.rankingScore DESC, rc.score DESC`
+export const RELATED_CHARTS_ORDER = `rc.rankingScore IS NULL, rc.rankingScore DESC, rc.score DESC, rc.relatedChartId`
 
 // Needs `charts` joined under that name
 const LISTED_CHART_CLAUSE = `-- sql
