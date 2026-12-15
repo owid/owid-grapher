@@ -75,8 +75,6 @@ fields:
     description: Key information about the variable that users should know, as markdown text (JSON-encoded string; rows written before the string migration may carry arrays of bullet points)
   descriptionProcessing:
     description: Description of any processing steps applied to the data
-  licenses:
-    description: License information for the variable data
   license:
     description: Primary license under which the data is available
   type:
