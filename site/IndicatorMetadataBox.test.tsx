@@ -273,6 +273,36 @@ describe("a chart with several indicators", () => {
         )
     })
 
+    it("names a switcher pane's indicator as the dataset in its citation, but not a stitched pane's", () => {
+        const withOrigins = {
+            ...datapageData,
+            origins: [{ producer: "World Bank", title: "World Development" }],
+        }
+        const switcherHtml = renderToStaticMarkup(
+            multiIndicatorBox({
+                datapageData: withOrigins,
+                multiIndicatorMetadata: {
+                    ...switcher,
+                    additionalPanes: switcher.additionalPanes.map((pane) => ({
+                        ...pane,
+                        metadata: {
+                            ...pane.metadata,
+                            origins: withOrigins.origins,
+                        },
+                    })),
+                },
+            })
+        )
+        expect(switcherHtml).toContain("“Another indicator” [dataset].")
+        const stitchedHtml = renderToStaticMarkup(
+            multiIndicatorBox({
+                datapageData: withOrigins,
+                multiIndicatorMetadata: stitched(),
+            })
+        )
+        expect(stitchedHtml).not.toContain("[dataset]")
+    })
+
     it("puts every indicator's pane in the HTML, without repeating an id", () => {
         const html = renderToStaticMarkup(
             multiIndicatorBox({

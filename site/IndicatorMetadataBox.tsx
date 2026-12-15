@@ -64,6 +64,8 @@ interface CitationContext {
     archivalDate: string | undefined
     /** Set on a page with several indicators */
     citedPage: CitedPage | undefined
+    /** Whether the data citation names the pane's indicator as the dataset */
+    includeDatasetTitle: boolean
     dataCitationLabel: string
 }
 
@@ -452,6 +454,7 @@ function IndicatorCitations({
         citationUrl,
         archivalDate,
         citedPage,
+        includeDatasetTitle,
         dataCitationLabel,
     },
     idSuffix,
@@ -476,9 +479,7 @@ function IndicatorCitations({
         archivalDate,
         primaryTopic: metadata.primaryTopic,
         citedPage,
-        // On a page with several indicators, the data citation leaves out
-        // the line that names one indicator as the dataset
-        includeDatasetTitle: !citedPage,
+        includeDatasetTitle,
     })
 
     if (!citationShort && !citationLong) return null
@@ -798,6 +799,10 @@ export default function IndicatorMetadataBox({
         citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
         archivalDate: archiveContext?.archivalDate,
         citedPage: multiIndicatorMetadata?.citedPage,
+        // A stitched pane's one citation covers several indicators, so it
+        // can't name the primary one as the dataset. A switcher pane
+        // documents one indicator and cites it as a single-indicator page does.
+        includeDatasetTitle: !stitched,
         dataCitationLabel: switcherMetadata
             ? "How to cite this indicator"
             : "How to cite this data",
