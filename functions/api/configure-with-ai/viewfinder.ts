@@ -737,3 +737,74 @@ export function sanitizeSuggestions(raw: unknown): string[] {
     }
     return suggestions
 }
+
+// "Find a view": the two prompts the panel opens with, written for the chart
+
+const MAX_WHERE_LEAD_LENGTH = 60
+const MAX_COMPLETION_LENGTH = 24
+const MAX_COMPLETIONS = 3
+const MAX_PLACES = 2
+
+export interface FindAViewPrompts {
+    /** "Where is extreme poverty", "Where are per capita CO₂ emissions" */
+    whereLead: string
+    /** "highest", "lowest", "falling fastest" */
+    whereCompletions: string[]
+    /** Places that suit this chart, beyond the reader's country and the world */
+    places: string[]
+}
+
+export function buildPromptsRequest(): string {
+    return `## Quick prompts instead of views
+No reader request this time. The panel next to the chart opens with two prompts a reader can complete with one click:
+1. "Show me data for …": suggest up to ${MAX_PLACES} countries, regions or groups from THIS chart's data that suit what it measures (e.g. a region where the measure is concentrated, a relevant income group, or a large country). Not "World", which is offered anyway. Use names exactly as they appear in the data.
+2. "Where … ": write the start of the question about this measure, in plain words a reader would use, at most ${MAX_WHERE_LEAD_LENGTH} characters, starting with "Where is" or "Where are" and without a question mark, e.g. "Where is extreme poverty", "Where are per capita CO₂ emissions", "Where are incomes", "Where is life expectancy". Then ${MAX_COMPLETIONS} short endings (at most ${MAX_COMPLETION_LENGTH} characters each, lowercase) that complete it into a question answerable with views of THIS chart's data, e.g. "highest", "lowest", "falling fastest". Pick endings that make sense for this measure and the years the data has (e.g. "rising fastest" for a measure where increases are the story).
+
+Reply with ONLY a JSON object, no other text: {"places": string[], "whereLead": string, "whereCompletions": string[]}`
+}
+
+/**
+ * Keeps prompts the panel can show: places the chart has data for (and not
+ * the world, which the panel offers anyway), a "Where is/are…" lead and up to
+ * three short, distinct endings. A missing or malformed lead gives null, and
+ * the panel falls back to its own.
+ */
+export function sanitizePrompts(
+    raw: unknown,
+    data: IndicatorSummary
+): FindAViewPrompts | null {
+    const reply = (raw && typeof raw === "object" ? raw : {}) as Record<
+        string,
+        unknown
+    >
+    const lead =
+        typeof reply.whereLead === "string"
+            ? reply.whereLead.trim().replace(/[?…]+$/, "")
+            : ""
+    if (
+        !/^where (is|are) \S/i.test(lead) ||
+        lead.length > MAX_WHERE_LEAD_LENGTH
+    )
+        return null
+
+    const completions: string[] = []
+    for (const item of Array.isArray(reply.whereCompletions)
+        ? reply.whereCompletions
+        : []) {
+        if (typeof item !== "string") continue
+        const text = item.trim().replace(/[?.]+$/, "")
+        if (!text || text.length > MAX_COMPLETION_LENGTH) continue
+        if (!completions.includes(text)) completions.push(text)
+        if (completions.length === MAX_COMPLETIONS) break
+    }
+    if (!completions.length) return null
+
+    const places: string[] = []
+    for (const item of Array.isArray(reply.places) ? reply.places : []) {
+        const name = resolveEntity(item, data)
+        if (!name || name === "World" || places.includes(name)) continue
+        places.push(name)
+        if (places.length === MAX_PLACES) break
+    }
+    return { whereLead: lead, whereCompletions: completions, places }
+}

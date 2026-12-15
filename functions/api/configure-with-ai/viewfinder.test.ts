@@ -9,6 +9,7 @@ import {
     MdimContext,
     parseJsonReply,
     rankEntities,
+    sanitizePrompts,
     sanitizeSuggestions,
     sanitizeViews,
 } from "./viewfinder.js"
@@ -565,5 +566,50 @@ describe("charts whose countries are fixed", () => {
         expect(dropped).toEqual([
             "view selecting countries on a fixed chart (table)",
         ])
+    })
+})
+
+describe(sanitizePrompts, () => {
+    it("keeps the lead, short distinct endings, and places the data has", () => {
+        expect(
+            sanitizePrompts(
+                {
+                    whereLead: "Where is extreme poverty?",
+                    whereCompletions: [
+                        "highest",
+                        "highest",
+                        "lowest.",
+                        "falling fastest",
+                        "rising",
+                    ],
+                    places: ["india", "World", "Atlantis", "Canada"],
+                },
+                data
+            )
+        ).toEqual({
+            whereLead: "Where is extreme poverty",
+            whereCompletions: ["highest", "lowest", "falling fastest"],
+            // Spelled as in the data; World is offered anyway
+            places: ["India", "Canada"],
+        })
+    })
+
+    it("gives null for a lead that isn't a where-question or has no endings", () => {
+        expect(
+            sanitizePrompts(
+                {
+                    whereLead: "Show extreme poverty",
+                    whereCompletions: ["highest"],
+                },
+                data
+            )
+        ).toBeNull()
+        expect(
+            sanitizePrompts(
+                { whereLead: "Where are incomes", whereCompletions: [] },
+                data
+            )
+        ).toBeNull()
+        expect(sanitizePrompts("not an object", data)).toBeNull()
     })
 })

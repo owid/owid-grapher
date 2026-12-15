@@ -30,11 +30,29 @@ export interface ChartAdapter {
     /** The table's current sort, which the query string doesn't carry */
     getTableSort: () => ConfigureWithAiView["tableSort"]
     applyView: (view: ConfigureWithAiView) => void
+    /** Countries and regions the chart has data for */
+    getAvailableEntityNames: () => string[]
     /** Restores the chart as it was when the panel was installed */
     restoreStart: () => void
 }
 
-export type PanelTab = "customize" | "ai"
+/**
+ * How the panel shares its height between "Find a view" and "Configure
+ * manually": both open (as the page loads), the country list expanded once
+ * the reader uses it, or the answers expanded once the reader asks.
+ */
+export type PanelLayout = "both" | "manual" | "ai"
+
+/** The two prompts "Find a view" opens with, written for the chart */
+export interface FindAViewPrompts {
+    whereLead: string
+    whereCompletions: string[]
+    places: string[]
+}
+
+export type PromptsState =
+    | { status: "idle" | "loading" | "error" }
+    | { status: "done"; prompts: FindAViewPrompts | null }
 
 export interface HistoryEntry {
     id: number
@@ -63,7 +81,7 @@ export type Request =
       }
 
 export interface PanelState {
-    tab: PanelTab
+    layout: PanelLayout
     request: Request
     /** Newest first */
     history: HistoryEntry[]
@@ -71,13 +89,8 @@ export interface PanelState {
     currentId: number | null
     /** Set while an MDim page loads another view; history and views wait for it */
     isBusy: boolean
-    /** "Try…" suggestions written by the model, for staff on charts without any */
-    suggestions: Suggestions
+    prompts: PromptsState
 }
-
-export type Suggestions =
-    | { status: "idle" | "loading" | "error" }
-    | { status: "done"; items: string[] }
 
 const MAX_HISTORY = 10
 
@@ -92,12 +105,12 @@ const errorMessage = (error: unknown): string =>
 
 export class PanelStore {
     private state: PanelState = {
-        tab: "customize",
+        layout: "both",
         request: { status: "idle" },
         history: [],
         currentId: null,
         isBusy: false,
-        suggestions: { status: "idle" },
+        prompts: { status: "idle" },
     }
     private readonly listeners = new Set<() => void>()
     private abortController: AbortController | null = null
@@ -129,8 +142,12 @@ export class PanelStore {
         return this.state.history.find((e) => e.id === this.state.currentId)
     }
 
-    setTab(tab: PanelTab): void {
-        this.update({ tab })
+    get availableEntityNames(): string[] {
+        return this.adapter.getAvailableEntityNames()
+    }
+
+    setLayout(layout: PanelLayout): void {
+        if (layout !== this.state.layout) this.update({ layout })
     }
 
     setBusy(isBusy: boolean): void {
@@ -148,7 +165,9 @@ export class PanelStore {
             return
         const controller = new AbortController()
         this.abortController = controller
+        // Asking makes room for the answers
         this.update({
+            layout: "ai",
             request: { status: "thinking", query, started: Date.now() },
         })
         try {
@@ -226,12 +245,12 @@ export class PanelStore {
     }
 
     /** Asks once per chart; this also warms the prompt cache for the first question */
-    async loadSuggestions(): Promise<void> {
-        if (this.state.suggestions.status !== "idle") return
-        this.update({ suggestions: { status: "loading" } })
+    async loadPrompts(): Promise<void> {
+        if (this.state.prompts.status !== "idle") return
+        this.update({ prompts: { status: "loading" } })
         try {
             const response = await fetch(
-                `${CONFIGURE_WITH_AI_API_URL}/suggestions`,
+                `${CONFIGURE_WITH_AI_API_URL}/prompts`,
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -244,11 +263,11 @@ export class PanelStore {
             if (!response.ok) throw new Error(`Status ${response.status}`)
             const body = await response.json()
             this.update({
-                suggestions: { status: "done", items: body.suggestions },
+                prompts: { status: "done", prompts: body.prompts ?? null },
             })
         } catch (error) {
-            console.warn("Suggestions not loaded", error)
-            this.update({ suggestions: { status: "error" } })
+            console.warn("Find a view prompts not loaded", error)
+            this.update({ prompts: { status: "error" } })
         }
     }
 

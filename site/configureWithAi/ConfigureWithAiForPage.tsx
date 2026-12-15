@@ -3,7 +3,7 @@ import type {
     GrapherQueryParams,
     MultiDimDimensionChoices,
 } from "@ourworldindata/types"
-import { SidePanelTabs } from "./SidePanelTabs.js"
+import { FindAViewPanel } from "./FindAViewPanel.js"
 import { PanelStore } from "./configureWithAiStore.js"
 import {
     applyTableSortToGrapherState,
@@ -25,7 +25,7 @@ export interface SidePanel {
 const sidePanelFor = (store: PanelStore): SidePanel => ({
     store,
     renderer: ({ entitySelector }) => (
-        <SidePanelTabs store={store} entitySelector={entitySelector} />
+        <FindAViewPanel store={store} entitySelector={entitySelector} />
     ),
 })
 
@@ -42,6 +42,7 @@ export function createGrapherSidePanel(
                 dataTableSortToViewSort(grapherState.dataTableSort),
             applyView: (view) => applyViewToGrapherState(grapherState, view),
             restoreStart: () => restoreGrapherState(grapherState, start),
+            getAvailableEntityNames: () => grapherState.availableEntityNames,
         })
     )
 }
@@ -84,6 +85,7 @@ export function createMdimSidePanel(page: MdimPage): SidePanel {
                 grapherState.dataTableSort = start.dataTableSort
                 switchView(startChoices, start.params)
             },
+            getAvailableEntityNames: () => grapherState.availableEntityNames,
         })
     )
 }

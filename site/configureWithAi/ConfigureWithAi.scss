@@ -1,5 +1,6 @@
-// "Configure with AI" prototype: tabs in Grapher's side panel. Loaded with
-// the prototype's own chunk, so it imports the colours itself.
+// "Configure with AI" prototype: "Find a view" above "Configure manually" in
+// Grapher's side panel. Loaded with the prototype's own chunk, so it imports
+// the colours itself.
 @use "../../packages/@ourworldindata/components/src/styles/colors.scss" as *;
 
 .configure-with-ai {
@@ -24,93 +25,11 @@
     }
 }
 
-.configure-with-ai__tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex-shrink: 0;
-    border-bottom: 1px solid $blue-20;
-}
-
-.configure-with-ai__tab {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 44px;
-    padding: 0 6px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    background: $gray-5;
-    color: $blue-60;
-    white-space: nowrap;
-
-    &[aria-selected="true"] {
-        background: #fff;
-        border-bottom-color: $vermillion;
-        color: $blue-100;
-        font-weight: 700;
-    }
-
-    &:focus-visible {
-        outline: 2px solid $blue-60;
-        outline-offset: -2px;
-    }
-}
-
-.configure-with-ai__badge {
-    padding: 1px 5px;
-    border-radius: 999px;
-    background: $amber;
-    color: $blue-100;
-    font-size: 0.625rem;
-    font-weight: 900;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.configure-with-ai__tab-panel {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-}
-
-.configure-with-ai__customize {
-    flex: 1;
-    min-height: 0;
-    padding-top: 16px;
-
-    > .configure-with-ai__muted {
-        padding: 0 16px;
-    }
-}
-
 .configure-with-ai__muted {
     margin: 0;
     color: $blue-60;
     font-size: 0.8125rem;
     line-height: 1.45;
-}
-
-.configure-with-ai__try-ai {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    width: 100%;
-    padding: 10px 16px;
-    border: 0;
-    border-top: 1px solid $blue-20;
-    background: $blue-5;
-    text-align: left;
-
-    span {
-        flex: 1;
-    }
-
-    &:hover {
-        background: $blue-10;
-    }
 }
 
 // AI mode
@@ -693,4 +612,302 @@
     margin: 4px 0 0;
     color: $gray-80;
     font-size: 0.6875rem;
+}
+
+// "Find a view" above "Configure manually". The two share the panel's height:
+// both open on load (the country list fills what's left), the country list
+// expanded once it's used (--manual), the answers expanded once the reader
+// asks (--ai).
+
+.viewfinder {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    color: $blue-90;
+    font-size: 0.875rem;
+}
+
+// Zero specificity, so every class rule below and above wins over these
+:where(.viewfinder) :where(button) {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+:where(.viewfinder) :where(button:disabled) {
+    cursor: default;
+}
+
+:where(.viewfinder) :where(a) {
+    color: $vermillion;
+}
+
+.viewfinder__find {
+    flex-shrink: 0;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid $blue-20;
+}
+
+.viewfinder--ai .viewfinder__find {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 0;
+}
+
+.viewfinder__manual {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-top: 12px;
+}
+
+.viewfinder--ai .viewfinder__manual {
+    flex: 0 0 auto;
+    padding: 0;
+    border-bottom: 1px solid $blue-20;
+}
+
+.viewfinder--manual .viewfinder__find {
+    padding: 0;
+}
+
+.viewfinder__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-100;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    text-align: left;
+
+    svg {
+        color: $blue-50;
+        font-size: 0.8125rem;
+    }
+}
+
+.viewfinder__manual > .viewfinder__title {
+    padding: 0 16px;
+}
+
+.viewfinder__title--collapsed {
+    margin: 0;
+    padding: 12px 16px;
+    font-size: 0.875rem;
+
+    &:hover {
+        background: $blue-5;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $blue-60;
+        outline-offset: -2px;
+    }
+}
+
+.viewfinder__manual > .viewfinder__title--collapsed {
+    padding: 12px 16px;
+}
+
+.viewfinder__chevron {
+    margin-left: auto;
+}
+
+.viewfinder__prompts {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.viewfinder__prompt {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.viewfinder__prompt-label {
+    margin: 0;
+    color: $blue-90;
+    font-weight: 700;
+    font-size: 0.8125rem;
+}
+
+.viewfinder__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.viewfinder__chip {
+    padding: 5px 10px;
+    border: 1px solid $blue-20;
+    border-radius: 4px;
+    background: #fff;
+    color: $blue-90;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    text-align: left;
+
+    &:hover:not(:disabled) {
+        border-color: $blue-60;
+        background: $blue-5;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $blue-60;
+        outline-offset: 1px;
+    }
+}
+
+.viewfinder__other {
+    display: flex;
+    gap: 6px;
+}
+
+.viewfinder__other-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid $blue-20;
+    border-radius: 4px;
+    color: $blue-90;
+    font: inherit;
+    font-size: 0.8125rem;
+
+    &::placeholder {
+        color: $blue-50;
+    }
+
+    &:focus {
+        outline: 2px solid $blue-60;
+        outline-offset: -1px;
+        border-color: transparent;
+    }
+}
+
+.viewfinder__find-button {
+    flex-shrink: 0;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 4px;
+    background: $blue-90;
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 700;
+
+    &:hover:not(:disabled) {
+        background: $blue-100;
+    }
+
+    &:disabled {
+        background: $blue-20;
+        color: $blue-50;
+    }
+}
+
+.viewfinder__skeleton {
+    display: block;
+    width: 72px;
+    height: 28px;
+    border-radius: 4px;
+    background: $blue-10;
+    animation: viewfinder-pulse 1.4s ease-in-out infinite;
+}
+
+.viewfinder__skeleton--label {
+    width: 70%;
+    height: 14px;
+}
+
+@keyframes viewfinder-pulse {
+    50% {
+        opacity: 0.5;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .viewfinder__skeleton {
+        animation: none;
+    }
+}
+
+.viewfinder__answers {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 8px;
+}
+
+.viewfinder__back {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    font-size: 0.8125rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+
+    svg {
+        font-size: 0.6875rem;
+    }
+
+    &:hover {
+        color: $blue-90;
+    }
+}
+
+.viewfinder__answers-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 12px;
+}
+
+.viewfinder__selector {
+    flex: 1;
+    min-height: 0;
+    // The entity selector scrolls its own list; never let it spill out
+    overflow: hidden;
+}
+
+.viewfinder__padded {
+    padding: 0 16px;
+}
+
+.viewfinder__footer {
+    flex-shrink: 0;
+}
+
+// The country list is shorter while the prompts are open: tighter search
+// and sort bars, so more of its height goes to the list itself
+
+.viewfinder--both .entity-selector {
+    .entity-selector__search-bar {
+        padding-bottom: 4px;
+    }
+
+    .entity-selector__sort-bar {
+        margin-top: 4px;
+        margin-bottom: 8px;
+    }
+
+    .entity-selector__filter-bar {
+        margin-top: 8px;
+        margin-bottom: 4px;
+    }
 }
