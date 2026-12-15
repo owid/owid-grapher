@@ -739,73 +739,47 @@ export function sanitizeSuggestions(raw: unknown): string[] {
     return suggestions
 }
 
-// "Find a view": the two prompts the panel opens with, written for the chart
+// "Find a view": the quick links the panel opens with, written for the chart
 
-const MAX_WHERE_LEAD_LENGTH = 60
-const MAX_COMPLETION_LENGTH = 24
-const MAX_COMPLETIONS = 3
-const MAX_PLACES = 2
+const MAX_LINKS = 4
+const MAX_LINK_LENGTH = 70
 
 export interface FindAViewPrompts {
-    /** "Where is extreme poverty", "Where are per capita CO₂ emissions" */
-    whereLead: string
-    /** "highest", "lowest", "falling fastest" */
-    whereCompletions: string[]
-    /** Places that suit this chart, beyond the reader's country and the world */
-    places: string[]
+    /** One-click requests in mixed forms: phrases, rankings, questions */
+    links: string[]
 }
 
 export function buildPromptsRequest(): string {
-    return `## Quick prompts instead of views
-No reader request this time. The panel next to the chart opens with two prompts a reader can complete with one click:
-1. "Show me data for …": suggest up to ${MAX_PLACES} countries, regions or groups from THIS chart's data that suit what it measures (e.g. a region where the measure is concentrated, a relevant income group, or a large country). Not "World", which is offered anyway. Use names exactly as they appear in the data.
-2. "Where … ": write the start of the question about this measure, in plain words a reader would use, at most ${MAX_WHERE_LEAD_LENGTH} characters, starting with "Where is" or "Where are" and without a question mark, e.g. "Where is extreme poverty", "Where are per capita CO₂ emissions", "Where are incomes", "Where is life expectancy". Then ${MAX_COMPLETIONS} short endings (at most ${MAX_COMPLETION_LENGTH} characters each, lowercase) that complete it into a question answerable with views of THIS chart's data, e.g. "highest", "lowest", "falling fastest". Pick endings that make sense for this measure and the years the data has (e.g. "rising fastest" for a measure where increases are the story).
+    return `## Quick links instead of views
+No reader request this time. The panel next to the chart opens with a short list of links, each a request a reader can make with one click. Write ${MAX_LINKS} of them for THIS chart, each answerable with views of its data.
 
-Reply with ONLY a JSON object, no other text: {"places": string[], "whereLead": string, "whereCompletions": string[]}`
+Mix their grammatical forms so the list reads as a varied set of things to ask, for example:
+- a phrase naming a group of places: "Show data for countries in Africa"
+- a ranking: "The 10 highest rates today"
+- a question about change: "Where has extreme poverty fallen fastest since 2000?"
+- a comparison: "How does India compare with its neighbours?"
+At most ${MAX_LINK_LENGTH - 10} characters each, plain words, sentence case. Name places, groups and years the data has. Not a single country on its own (the panel adds the reader's country, in context).
+
+Reply with ONLY a JSON object, no other text: {"links": string[]}`
 }
 
 /**
- * Keeps prompts the panel can show: places the chart has data for (and not
- * the world, which the panel offers anyway), a "Where is/are…" lead and up to
- * three short, distinct endings. A missing or malformed lead gives null, and
- * the panel falls back to its own.
+ * Keeps up to four distinct, non-empty links short enough to read at a
+ * glance. None usable gives null, and the panel shows its own.
  */
-export function sanitizePrompts(
-    raw: unknown,
-    data: IndicatorSummary
-): FindAViewPrompts | null {
+export function sanitizePrompts(raw: unknown): FindAViewPrompts | null {
     const reply = (raw && typeof raw === "object" ? raw : {}) as Record<
         string,
         unknown
     >
-    const lead =
-        typeof reply.whereLead === "string"
-            ? reply.whereLead.trim().replace(/[?…]+$/, "")
-            : ""
-    if (
-        !/^where (is|are) \S/i.test(lead) ||
-        lead.length > MAX_WHERE_LEAD_LENGTH
-    )
-        return null
-
-    const completions: string[] = []
-    for (const item of Array.isArray(reply.whereCompletions)
-        ? reply.whereCompletions
-        : []) {
+    const links: string[] = []
+    for (const item of Array.isArray(reply.links) ? reply.links : []) {
         if (typeof item !== "string") continue
-        const text = item.trim().replace(/[?.]+$/, "")
-        if (!text || text.length > MAX_COMPLETION_LENGTH) continue
-        if (!completions.includes(text)) completions.push(text)
-        if (completions.length === MAX_COMPLETIONS) break
+        const text = item.trim()
+        if (!text || text.length > MAX_LINK_LENGTH) continue
+        if (links.includes(text)) continue
+        links.push(text)
+        if (links.length === MAX_LINKS) break
     }
-    if (!completions.length) return null
-
-    const places: string[] = []
-    for (const item of Array.isArray(reply.places) ? reply.places : []) {
-        const name = resolveEntity(item, data)
-        if (!name || name === "World" || places.includes(name)) continue
-        places.push(name)
-        if (places.length === MAX_PLACES) break
-    }
-    return { whereLead: lead, whereCompletions: completions, places }
+    return links.length ? { links } : null
 }

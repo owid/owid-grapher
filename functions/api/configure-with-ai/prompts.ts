@@ -13,7 +13,7 @@ import {
     suggestionsRequestSchema,
 } from "./viewfinder.js"
 
-// "Find a view" prompts: the "Where is…" question and the quick answers for this chart
+// "Find a view" quick links for this chart
 
 const json = (body: unknown, status = 200): Response =>
     Response.json(body, { status })
@@ -52,7 +52,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         )
         let prompts: FindAViewPrompts | null = null
         try {
-            prompts = sanitizePrompts(parseJsonReply(claude.text), ctx.data)
+            prompts = sanitizePrompts(parseJsonReply(claude.text))
         } catch {
             // No usable JSON: the panel uses its own prompts
         }

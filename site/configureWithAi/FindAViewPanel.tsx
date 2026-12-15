@@ -1,9 +1,10 @@
-import { useEffect, useId, useState, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { autorun } from "mobx"
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
-    faChevronDown,
+    faArrowLeft,
+    faArrowRight,
     faChevronRight,
     faSliders,
     faWandMagicSparkles,
@@ -14,46 +15,46 @@ import type {
     PanelState,
     PanelStore,
 } from "./configureWithAiStore.js"
-import {
-    Answer,
-    History,
-    RequestStatus,
-    StaffStrip,
-    StillShows,
-} from "./ViewfinderAnswers.js"
+import { RequestStatus, StaffStrip, ViewChoices } from "./ViewfinderAnswers.js"
 import { MAX_QUERY_LENGTH, useModel } from "./viewfinderModel.js"
 import "./ConfigureWithAi.scss"
 
-// Prompts written by hand for the charts the prototype was tested on. Other
-// charts get theirs from the model when the panel opens.
+// Quick links written by hand for the charts the prototype was tested on.
+// Other charts get theirs from the model when the panel opens.
 const HAND_WRITTEN_PROMPTS: Record<string, FindAViewPrompts> = {
     "share-of-population-in-extreme-poverty": {
-        whereLead: "Where is extreme poverty",
-        whereCompletions: ["highest", "lowest", "falling fastest"],
-        places: ["Sub-Saharan Africa"],
+        links: [
+            "Where has extreme poverty fallen fastest since 2000?",
+            "Show data for countries in Africa",
+            "The 10 highest rates today",
+            "How does India compare with its neighbours?",
+        ],
     },
     "co-emissions-per-capita": {
-        whereLead: "Where are per capita CO₂ emissions",
-        whereCompletions: ["highest", "lowest", "falling fastest"],
-        places: ["High-income countries"],
+        links: [
+            "Where have emissions per person fallen most since 1990?",
+            "Show data for the largest economies",
+            "The 10 highest emitters per person",
+            "How does China compare with the US and the EU?",
+        ],
     },
     "incomes-across-distribution-wb": {
-        whereLead: "Where are incomes",
-        whereCompletions: ["highest", "lowest", "growing fastest"],
-        places: ["Sub-Saharan Africa"],
+        links: [
+            "How unequal is South Africa compared to Brazil?",
+            "Show data for countries in Latin America",
+            "The 10 highest median incomes",
+            "How have the poorest 10% fared in China?",
+        ],
     },
     "life-expectancy": {
-        whereLead: "Where is life expectancy",
-        whereCompletions: ["highest", "lowest", "rising fastest"],
-        places: ["Africa"],
+        links: [
+            "Where has life expectancy risen fastest since 1950?",
+            "Show data for every continent",
+            "The 10 lowest life expectancies today",
+            "How does Japan compare with its neighbours?",
+        ],
     },
 }
-
-// While the model writes a chart's prompts, and if it can't
-const FALLBACK_COMPLETIONS = ["highest", "lowest", "changing fastest"]
-
-const SHOW_ME_LEAD = "Show me data for"
-const MAX_PLACES = 3
 
 /**
  * The countries and regions the chart has data for. Grapher fills them in
@@ -84,10 +85,10 @@ function useReaderCountry(): string | undefined {
 }
 
 /**
- * Grapher's side panel: "Find a view" (quick prompts answered by the model)
- * above "Configure manually" (the entity selector). The two share the
- * panel's height: using the country list collapses the prompts, and asking
- * collapses the country list to make room for the answers.
+ * Grapher's side panel: "Find a view" (quick links and a request box,
+ * answered by the model) above the entity selector. The two share the
+ * panel's height: using the country list collapses "Find a view", and asking
+ * collapses the country list to make room for the views.
  */
 export function FindAViewPanel({
     store,
@@ -123,11 +124,14 @@ export function FindAViewPanel({
                     labsFeature="7480"
                 />
                 {layout === "both" && (
-                    <Prompts
+                    <QuickLinks
                         state={state}
                         handWritten={handWritten}
-                        readerCountry={readerCountry}
-                        available={available}
+                        readerCountry={
+                            readerCountry && available.includes(readerCountry)
+                                ? readerCountry
+                                : undefined
+                        }
                         ask={ask}
                     />
                 )}
@@ -136,12 +140,14 @@ export function FindAViewPanel({
                 )}
             </section>
 
+            <div className="viewfinder__break" aria-hidden />
+
             <section
                 className="viewfinder__manual"
-                aria-label="Configure manually"
+                aria-label="Select countries and regions manually"
             >
                 <SectionHeader
-                    title="Select countries manually"
+                    title="Select countries and regions manually"
                     icon={faSliders}
                     isCollapsed={layout === "ai"}
                     onExpand={() => store.setLayout("manual")}
@@ -154,7 +160,7 @@ export function FindAViewPanel({
                         onKeyDownCapture={() => store.setLayout("manual")}
                     >
                         {entitySelector ?? (
-                            <p className="configure-with-ai__muted viewfinder__padded">
+                            <p className="viewfinder__muted viewfinder__padded">
                                 Countries can't be changed on this tab.
                             </p>
                         )}
@@ -210,156 +216,69 @@ function SectionHeader({
     )
 }
 
-function Prompts({
+/** One-click requests in mixed forms, then a box for the reader's own */
+function QuickLinks({
     state,
     handWritten,
     readerCountry,
-    available,
     ask,
 }: {
     state: PanelState
     handWritten: FindAViewPrompts | undefined
     readerCountry: string | undefined
-    available: string[]
     ask: (query: string) => void
 }) {
     const generated =
         state.prompts.status === "done" ? state.prompts.prompts : null
-    const prompts = handWritten ?? generated
     const isLoading =
         !handWritten &&
         (state.prompts.status === "idle" || state.prompts.status === "loading")
-    const places = [
-        ...new Set(
-            [readerCountry, "World", ...(prompts?.places ?? [])].filter(
-                (name): name is string => !!name && available.includes(name)
-            )
-        ),
-    ].slice(0, MAX_PLACES)
-    const whereLead = prompts?.whereLead ?? "Where are the values"
-    const completions = prompts?.whereCompletions ?? FALLBACK_COMPLETIONS
+    const links = [
+        ...(readerCountry ? [`${readerCountry} in context`] : []),
+        ...((handWritten ?? generated)?.links ?? []),
+    ]
 
     return (
-        <div className="viewfinder__prompts">
-            <PromptRow
-                label={`${SHOW_ME_LEAD}…`}
-                lead={SHOW_ME_LEAD}
-                chips={places.map((place) => ({
-                    label: place,
-                    query: `${SHOW_ME_LEAD} ${place}`,
-                }))}
-                placeholder="Another country or region"
+        <div className="viewfinder__quick">
+            <ul className="viewfinder__links">
+                {links.map((link) => (
+                    <li key={link}>
+                        <button
+                            className="viewfinder__link"
+                            type="button"
+                            disabled={state.isBusy}
+                            onClick={() => ask(link)}
+                        >
+                            <FontAwesomeIcon
+                                className="viewfinder__link-arrow"
+                                icon={faArrowRight}
+                            />
+                            <span>{link}</span>
+                        </button>
+                    </li>
+                ))}
+                {isLoading &&
+                    [0, 1, 2].map((i) => (
+                        <li key={`loading-${i}`} aria-hidden>
+                            <span className="viewfinder__skeleton" />
+                        </li>
+                    ))}
+            </ul>
+            <AskBar
+                initial=""
+                placeholder="Describe the view you want"
+                isThinking={false}
                 disabled={state.isBusy}
                 ask={ask}
+                stop={() => undefined}
             />
-            {isLoading ? (
-                <div className="viewfinder__prompt" aria-hidden>
-                    <span className="viewfinder__skeleton viewfinder__skeleton--label" />
-                    <div className="viewfinder__chips">
-                        <span className="viewfinder__skeleton" />
-                        <span className="viewfinder__skeleton" />
-                        <span className="viewfinder__skeleton" />
-                    </div>
-                </div>
-            ) : (
-                <PromptRow
-                    label={`${whereLead}…`}
-                    lead={whereLead}
-                    chips={completions.map((completion) => ({
-                        label: capitalize(completion),
-                        query: `${whereLead} ${completion}?`,
-                    }))}
-                    placeholder="Something else, e.g. rising since 2000"
-                    disabled={state.isBusy}
-                    ask={ask}
-                />
-            )}
-        </div>
-    )
-}
-
-const capitalize = (text: string): string =>
-    text.charAt(0).toUpperCase() + text.slice(1)
-
-/**
- * One prompt: quick answers that ask right away, and a field to complete
- * the prompt in the reader's own words.
- */
-function PromptRow({
-    label,
-    lead,
-    chips,
-    placeholder,
-    disabled,
-    ask,
-}: {
-    label: string
-    /** What the typed words complete into a request */
-    lead: string
-    chips: { label: string; query: string }[]
-    placeholder: string
-    disabled: boolean
-    ask: (query: string) => void
-}) {
-    const [text, setText] = useState("")
-    const id = useId()
-    const submit = (): void => {
-        const words = text.trim()
-        if (words) ask(`${lead} ${words}`)
-    }
-    return (
-        <div className="viewfinder__prompt" role="group" aria-labelledby={id}>
-            <p className="viewfinder__prompt-label" id={id}>
-                {label}
-            </p>
-            {chips.length > 0 && (
-                <div className="viewfinder__chips">
-                    {chips.map((chip) => (
-                        <button
-                            key={chip.query}
-                            className="viewfinder__chip"
-                            type="button"
-                            disabled={disabled}
-                            onClick={() => ask(chip.query)}
-                        >
-                            {chip.label}
-                        </button>
-                    ))}
-                </div>
-            )}
-            <form
-                className="viewfinder__other"
-                autoComplete="off"
-                onSubmit={(e) => {
-                    e.preventDefault()
-                    submit()
-                }}
-            >
-                <input
-                    className="viewfinder__other-input"
-                    type="text"
-                    enterKeyHint="go"
-                    maxLength={MAX_QUERY_LENGTH - lead.length - 1}
-                    placeholder={placeholder}
-                    aria-label={`${label} (your own words)`}
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                />
-                <button
-                    className="viewfinder__find-button"
-                    type="submit"
-                    disabled={!text.trim() || disabled}
-                >
-                    Find
-                </button>
-            </form>
         </div>
     )
 }
 
 /**
- * After a request: the question (editable, to ask again), the answer's views
- * and History, with a way back to the quick prompts.
+ * After a request: the question (editable, to ask again), a way back to the
+ * quick links, and the views to choose from.
  */
 function Answers({
     store,
@@ -380,9 +299,10 @@ function Answers({
     return (
         <div className="viewfinder__answers">
             <AskBar
-                // A new question or going back in History resets the field
+                // A new question resets the field
                 key={`${state.currentId}-${asked}`}
                 initial={asked}
+                placeholder="Describe another view"
                 isThinking={isThinking}
                 disabled={isBusy}
                 ask={ask}
@@ -393,22 +313,16 @@ function Answers({
                 type="button"
                 onClick={() => store.setLayout("both")}
             >
-                <FontAwesomeIcon icon={faChevronDown} />
-                Quick prompts
+                <FontAwesomeIcon icon={faArrowLeft} />
+                Quick links
             </button>
             <div className="viewfinder__answers-body">
-                <RequestStatus store={store} state={state} ask={ask} />
-                {(request.status === "empty" || request.status === "error") && (
-                    <StillShows slug={store.slug} entry={current} />
-                )}
+                <RequestStatus state={state} ask={ask} />
                 {current && isIdle && (
-                    <Answer store={store} entry={current} isBusy={isBusy} />
-                )}
-                {state.history.length > 0 && (
-                    <History
+                    <ViewChoices
                         store={store}
-                        state={state}
-                        afterGoingBack={() => undefined}
+                        entry={current}
+                        isBusy={isBusy}
                     />
                 )}
             </div>
@@ -418,12 +332,14 @@ function Answers({
 
 function AskBar({
     initial,
+    placeholder,
     isThinking,
     disabled,
     ask,
     stop,
 }: {
     initial: string
+    placeholder: string
     isThinking: boolean
     disabled: boolean
     ask: (query: string) => void
@@ -432,7 +348,7 @@ function AskBar({
     const [text, setText] = useState(initial)
     return (
         <form
-            className="viewfinder__other viewfinder__ask"
+            className="viewfinder__ask"
             autoComplete="off"
             onSubmit={(e) => {
                 e.preventDefault()
@@ -440,16 +356,15 @@ function AskBar({
             }}
         >
             <input
-                className="viewfinder__other-input"
+                className="viewfinder__ask-input"
                 type="text"
                 enterKeyHint="go"
                 maxLength={MAX_QUERY_LENGTH}
-                placeholder="Describe another view"
+                placeholder={placeholder}
                 aria-label="Describe the view you want"
                 value={text}
                 readOnly={isThinking || disabled}
                 onChange={(e) => setText(e.target.value)}
-                onFocus={(e) => e.target.select()}
             />
             {isThinking ? (
                 <button

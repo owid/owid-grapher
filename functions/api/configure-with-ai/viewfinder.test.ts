@@ -570,46 +570,33 @@ describe("charts whose countries are fixed", () => {
 })
 
 describe(sanitizePrompts, () => {
-    it("keeps the lead, short distinct endings, and places the data has", () => {
+    it("keeps up to four distinct, short links", () => {
         expect(
-            sanitizePrompts(
-                {
-                    whereLead: "Where is extreme poverty?",
-                    whereCompletions: [
-                        "highest",
-                        "highest",
-                        "lowest.",
-                        "falling fastest",
-                        "rising",
-                    ],
-                    places: ["india", "World", "Atlantis", "Canada"],
-                },
-                data
-            )
+            sanitizePrompts({
+                links: [
+                    "Show data for countries in Africa",
+                    "Show data for countries in Africa",
+                    "",
+                    42,
+                    "x".repeat(71),
+                    "The 10 highest rates today",
+                    "Where has extreme poverty fallen fastest since 2000?",
+                    "How does India compare with its neighbours?",
+                    "A fifth link",
+                ],
+            })
         ).toEqual({
-            whereLead: "Where is extreme poverty",
-            whereCompletions: ["highest", "lowest", "falling fastest"],
-            // Spelled as in the data; World is offered anyway
-            places: ["India", "Canada"],
+            links: [
+                "Show data for countries in Africa",
+                "The 10 highest rates today",
+                "Where has extreme poverty fallen fastest since 2000?",
+                "How does India compare with its neighbours?",
+            ],
         })
     })
 
-    it("gives null for a lead that isn't a where-question or has no endings", () => {
-        expect(
-            sanitizePrompts(
-                {
-                    whereLead: "Show extreme poverty",
-                    whereCompletions: ["highest"],
-                },
-                data
-            )
-        ).toBeNull()
-        expect(
-            sanitizePrompts(
-                { whereLead: "Where are incomes", whereCompletions: [] },
-                data
-            )
-        ).toBeNull()
-        expect(sanitizePrompts("not an object", data)).toBeNull()
+    it("gives null when no link is usable", () => {
+        expect(sanitizePrompts({ links: [] })).toBeNull()
+        expect(sanitizePrompts("not an object")).toBeNull()
     })
 })

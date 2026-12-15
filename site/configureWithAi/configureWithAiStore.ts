@@ -43,11 +43,9 @@ export interface ChartAdapter {
  */
 export type PanelLayout = "both" | "manual" | "ai"
 
-/** The two prompts "Find a view" opens with, written for the chart */
+/** The quick links "Find a view" opens with, written for the chart */
 export interface FindAViewPrompts {
-    whereLead: string
-    whereCompletions: string[]
-    places: string[]
+    links: string[]
 }
 
 export type PromptsState =

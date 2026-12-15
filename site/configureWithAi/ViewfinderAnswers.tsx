@@ -6,13 +6,9 @@ import {
     faMagnifyingGlass,
     faChartLine,
     faEarthAmericas,
-    faRotateLeft,
     faTable,
-    faThumbsDown,
-    faThumbsUp,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons"
-import cx from "clsx"
 import { MODELS, type ModelId } from "./viewfinderModel.js"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
 import {
@@ -86,12 +82,11 @@ export function StaffStrip({
     )
 }
 
+/** While the model works, and when it fails or finds nothing */
 export function RequestStatus({
-    store,
     state,
     ask,
 }: {
-    store: PanelStore
     state: PanelState
     ask: (query: string) => void
 }) {
@@ -108,35 +103,27 @@ export function RequestStatus({
 
     return (
         <>
-            <p className="configure-with-ai__status" role="status">
+            <p className="viewfinder__status" role="status">
                 {request.status === "thinking"
                     ? elapsed >= SLOW_AFTER_SECONDS
                         ? "Taking longer than usual…"
-                        : `Finding views for “${request.query}”…`
+                        : "Finding views…"
                     : state.isBusy
                       ? "Loading this view…"
-                      : store.current && (
-                            <span className="sr-only">
-                                Showing{" "}
-                                {
-                                    store.current.views[store.current.active]
-                                        .label
-                                }
-                            </span>
-                        )}
+                      : ""}
             </p>
             {request.status === "thinking" && (
-                <div className="configure-with-ai__placeholders" aria-hidden>
+                <div className="viewfinder__placeholders" aria-hidden>
                     <span />
                     <span />
                     <span />
                 </div>
             )}
             {request.status === "error" && (
-                <div className="configure-with-ai__message configure-with-ai__message--error">
+                <div className="viewfinder__message">
                     <p>{request.message} The chart hasn't changed.</p>
                     <button
-                        className="configure-with-ai__link-button"
+                        className="viewfinder__text-button"
                         type="button"
                         onClick={() => ask(request.query)}
                     >
@@ -145,11 +132,13 @@ export function RequestStatus({
                 </div>
             )}
             {request.status === "empty" && (
-                <div className="configure-with-ai__message">
-                    <strong>No view of this chart matches</strong>
-                    {request.interpretation && <p>{request.interpretation}</p>}
+                <div className="viewfinder__message">
+                    <p>
+                        No view of this chart matches.
+                        {request.interpretation && ` ${request.interpretation}`}
+                    </p>
                     <a
-                        className="configure-with-ai__search-link"
+                        className="viewfinder__search-link"
                         href={searchUrl(request.searchQuery ?? request.query)}
                     >
                         <FontAwesomeIcon icon={faMagnifyingGlass} />
@@ -161,7 +150,11 @@ export function RequestStatus({
     )
 }
 
-export function Answer({
+/**
+ * The answer's views, one card each: a small picture and what it shows. The
+ * one on the chart is marked quietly; any other is one click away.
+ */
+export function ViewChoices({
     store,
     entry,
     isBusy,
@@ -170,125 +163,33 @@ export function Answer({
     entry: HistoryEntry
     isBusy: boolean
 }) {
-    const view = entry.views[entry.active]
-    const others = entry.views
-        .map((v, i) => ({ view: v, index: i }))
-        .filter(({ index }) => index !== entry.active)
     return (
-        <div className="configure-with-ai__answer">
-            <div className="configure-with-ai__applied">
-                <span className="configure-with-ai__now">
-                    {isBusy ? "Loading…" : "Now showing"}
-                </span>
-                <span className="configure-with-ai__view-label">
-                    {view.label}
-                </span>
-                {view.closestMatch && (
-                    <span className="configure-with-ai__closest">
-                        Closest match
-                    </span>
-                )}
-                {view.facts && (
-                    <span className="configure-with-ai__facts">
-                        {view.facts}
-                    </span>
-                )}
-                {view.note && (
-                    <span className="configure-with-ai__note">{view.note}</span>
-                )}
-            </div>
-            {others.length > 0 && (
-                <div className="configure-with-ai__others">
-                    <p className="configure-with-ai__section-title">
-                        Other views
-                    </p>
-                    <ul className="configure-with-ai__strip">
-                        {others.map(({ view: other, index }) => (
-                            <li key={index}>
-                                <OtherView
-                                    slug={store.slug}
-                                    view={other}
-                                    disabled={isBusy}
-                                    onClick={() => store.selectView(index)}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-            <div className="configure-with-ai__feedback">
-                <span>
-                    {entry.feedback
-                        ? "Thanks for the feedback"
-                        : "Was this useful?"}
-                </span>
-                <button
-                    className="configure-with-ai__thumb"
-                    type="button"
-                    aria-pressed={entry.feedback === "up"}
-                    aria-label="Useful"
-                    onClick={() => store.sendFeedback("up")}
-                >
-                    <FontAwesomeIcon icon={faThumbsUp} />
-                </button>
-                <button
-                    className="configure-with-ai__thumb"
-                    type="button"
-                    aria-pressed={entry.feedback === "down"}
-                    aria-label="Not useful"
-                    onClick={() => store.sendFeedback("down")}
-                >
-                    <FontAwesomeIcon icon={faThumbsDown} />
-                </button>
-            </div>
-        </div>
-    )
-}
-
-/** What's on the chart after an answer that changed nothing */
-export function StillShows({
-    slug,
-    entry,
-}: {
-    slug: string
-    entry: HistoryEntry | undefined
-}) {
-    const view = entry?.views[entry.active]
-    const src = view
-        ? viewThumbnailUrl(GRAPHER_DYNAMIC_THUMBNAIL_URL, slug, view)
-        : null
-    return (
-        <div className="configure-with-ai__still">
-            {src ? (
-                <img
-                    className="configure-with-ai__still-image"
-                    src={src}
-                    alt=""
-                    loading="lazy"
-                />
-            ) : (
-                <span className="configure-with-ai__other-icon" aria-hidden>
-                    <FontAwesomeIcon
-                        icon={view ? iconForTab(view.tab) : faRotateLeft}
+        <ul className="viewfinder__views">
+            {entry.views.map((view, index) => (
+                <li key={index}>
+                    <ViewCard
+                        slug={store.slug}
+                        view={view}
+                        isActive={index === entry.active}
+                        disabled={isBusy}
+                        onClick={() => store.selectView(index)}
                     />
-                </span>
-            )}
-            <span className="configure-with-ai__still-text">
-                <span>The chart still shows</span>
-                <span>{view?.label ?? "The chart as you opened it"}</span>
-            </span>
-        </div>
+                </li>
+            ))}
+        </ul>
     )
 }
 
-function OtherView({
+function ViewCard({
     slug,
     view,
+    isActive,
     disabled,
     onClick,
 }: {
     slug: string
     view: ConfigureWithAiView
+    isActive: boolean
     disabled: boolean
     onClick: () => void
 }) {
@@ -296,113 +197,39 @@ function OtherView({
     const [hasFailed, setHasFailed] = useState(false)
     return (
         <button
-            className="configure-with-ai__other"
+            className="viewfinder__view"
             type="button"
+            aria-pressed={isActive}
             disabled={disabled}
             onClick={onClick}
         >
             {src && !hasFailed ? (
                 <img
-                    className="configure-with-ai__other-image"
+                    className="viewfinder__view-image"
                     src={src}
                     alt=""
                     loading="lazy"
                     onError={() => setHasFailed(true)}
                 />
             ) : (
-                <span className="configure-with-ai__other-icon" aria-hidden>
+                <span className="viewfinder__view-icon" aria-hidden>
                     <FontAwesomeIcon icon={iconForTab(view.tab)} />
                 </span>
             )}
-            <span className="configure-with-ai__other-label">
-                {view.label}
-                {view.closestMatch && (
-                    <span className="configure-with-ai__closest">
-                        Closest match
+            <span className="viewfinder__view-text">
+                <span className="viewfinder__view-label">{view.label}</span>
+                {isActive && (
+                    <span className="viewfinder__view-meta">
+                        Showing
+                        {view.closestMatch && " · closest match"}
+                    </span>
+                )}
+                {isActive && (view.note || view.facts) && (
+                    <span className="viewfinder__view-note">
+                        {[view.facts, view.note].filter(Boolean).join(". ")}
                     </span>
                 )}
             </span>
         </button>
-    )
-}
-
-export function History({
-    store,
-    state,
-    afterGoingBack,
-}: {
-    store: PanelStore
-    state: PanelState
-    afterGoingBack: () => void
-}) {
-    const rows: {
-        id: number | null
-        icon: IconDefinition
-        label: string
-        detail: string
-    }[] = [
-        ...state.history.map((entry) => {
-            const view = entry.views[entry.active]
-            return {
-                id: entry.id,
-                icon: iconForTab(view.tab),
-                label: view.label,
-                detail: `“${entry.query}”`,
-            }
-        }),
-        {
-            id: null,
-            icon: faRotateLeft,
-            label: "The chart as you opened it",
-            detail: "Before AI mode",
-        },
-    ]
-    return (
-        <div className="configure-with-ai__history">
-            <p className="configure-with-ai__section-title">History</p>
-            <ol>
-                {rows.map((row) => {
-                    const isCurrent = row.id === state.currentId
-                    return (
-                        <li key={row.id ?? "start"}>
-                            <button
-                                className={cx(
-                                    "configure-with-ai__history-row",
-                                    {
-                                        "configure-with-ai__history-row--current":
-                                            isCurrent,
-                                    }
-                                )}
-                                type="button"
-                                aria-current={isCurrent}
-                                disabled={isCurrent || state.isBusy}
-                                onClick={() => {
-                                    store.goBackTo(row.id)
-                                    afterGoingBack()
-                                }}
-                            >
-                                <span
-                                    className="configure-with-ai__history-icon"
-                                    aria-hidden
-                                >
-                                    <FontAwesomeIcon icon={row.icon} />
-                                </span>
-                                <span className="configure-with-ai__history-text">
-                                    <span>{row.label}</span>
-                                    <span>
-                                        {isCurrent ? "Now showing" : row.detail}
-                                    </span>
-                                </span>
-                                {!isCurrent && (
-                                    <span className="configure-with-ai__history-go">
-                                        Go back
-                                    </span>
-                                )}
-                            </button>
-                        </li>
-                    )
-                })}
-            </ol>
-        </div>
     )
 }
