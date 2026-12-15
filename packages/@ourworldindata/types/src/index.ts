@@ -838,8 +838,6 @@ export {
     serializeVariableDescriptionKey,
     parseVariableOriginalMetadata,
     serializeVariableOriginalMetadata,
-    parseVariableLicenses,
-    serializeVariableLicenses,
     parseVariableProcessingLog,
     serializeVariableProcessingLog,
     type License,
