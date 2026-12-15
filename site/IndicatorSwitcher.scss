@@ -48,10 +48,10 @@ button.indicator-switcher__trigger {
     margin-left: auto;
     font-size: 0.875rem;
     transition: transform 160ms ease;
+}
 
-    [aria-expanded="true"] > & {
-        transform: rotate(180deg);
-    }
+.indicator-switcher__trigger[aria-expanded="true"] .indicator-switcher__caret {
+    transform: rotate(180deg);
 }
 
 .indicator-switcher__popover {
@@ -88,12 +88,6 @@ button.indicator-switcher__trigger {
     line-height: 16px;
     cursor: pointer;
 
-    .indicator-switcher__menu--grouped & {
-        padding-left: 32px;
-    }
-
-    // The row's fill shows which option has focus, where the site's focus
-    // ring would be clipped by the menu's edges
     &:focus-visible {
         outline: none;
     }
@@ -104,16 +98,22 @@ button.indicator-switcher__trigger {
         color: $blue-90;
     }
 
+    // Keyboard focus only, which react-aria tracks. The ring is inset, as
+    // the menu's edges would clip one around the row.
+    &[data-focus-visible] {
+        outline: 2px solid $blue-60;
+        outline-offset: -2px;
+    }
+
     &[data-selected] {
         background: $blue-20;
         color: $blue-90;
         cursor: default;
-
-        // The selected option's own fill hides the focus fill
-        &[data-focus-visible] {
-            box-shadow: inset 0 0 0 2px $blue-60;
-        }
     }
+}
+
+.indicator-switcher__menu--grouped .indicator-switcher__option {
+    padding-left: 32px;
 }
 
 .indicator-switcher__option-check {
