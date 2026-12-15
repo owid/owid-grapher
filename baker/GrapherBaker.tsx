@@ -71,21 +71,15 @@ import {
 } from "./indicatorPanes.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 
-/** Ways to render a chart's page other than by the usual rules, for QA */
-export interface DatapageRenderOptions {
+export interface PreviewRenderOptions {
+    isPublished: boolean
     /** Render a data page even if the chart isn't one by the usual rules */
     forceDatapage?: boolean
-    /** Give each indicator its own pane even where they could be stitched */
-    disableMetadataStitching?: boolean
-}
-
-export interface PreviewRenderOptions extends DatapageRenderOptions {
-    isPublished: boolean
 }
 
 /**
  * How an admin preview renders a chart: by the chart's own settings, unless
- * the URL has `?forceDatapage=` or `?disableMetadataStitching=`
+ * the URL has `?forceDatapage=`
  */
 export const getPreviewRenderOptions = (
     query: Record<string, unknown>,
@@ -96,7 +90,6 @@ export const getPreviewRenderOptions = (
         query.forceDatapage === undefined
             ? chart.forceDatapage
             : query.forceDatapage === "true",
-    disableMetadataStitching: query.disableMetadataStitching === "true",
 })
 
 const renderDatapageIfApplicable = async (
@@ -110,14 +103,14 @@ const renderDatapageIfApplicable = async (
         teamPagePhotos,
         topicAreaAssignments,
         forceDatapage,
-        disableMetadataStitching,
     }: {
         isPublished: boolean
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
         teamPagePhotos?: TeamPagePhoto[]
         topicAreaAssignments?: db.TopicAreaAssignments
-    } & DatapageRenderOptions
+        forceDatapage?: boolean
+    }
 ) => {
     const variable = await getVariableOfDatapageIfApplicable(knex, grapher, {
         // A chart with several indicators is a data page without needing a
@@ -146,7 +139,6 @@ const renderDatapageIfApplicable = async (
             pageGrapher: grapher,
             imageMetadataDictionary,
             archiveContextDictionary,
-            disableMetadataStitching,
             teamPagePhotos,
             topicAreaAssignments,
         },
@@ -314,7 +306,6 @@ export async function renderDataPageV2(
         pageGrapher,
         imageMetadataDictionary = {},
         archiveContextDictionary,
-        disableMetadataStitching,
         teamPagePhotos,
         topicAreaAssignments,
     }: {
@@ -329,7 +320,7 @@ export async function renderDataPageV2(
         teamPagePhotos?: TeamPagePhoto[]
         /** Resolved once per bake; a page rendered on its own resolves it here. */
         topicAreaAssignments?: db.TopicAreaAssignments
-    } & Pick<DatapageRenderOptions, "disableMetadataStitching">,
+    },
     knex: db.KnexReadonlyTransaction
 ) {
     // Only merge the grapher config on the indicator if the caller tells us to do so -
@@ -364,10 +355,7 @@ export async function renderDataPageV2(
         { isPreviewing }
     )
     const { datapageData, faqEntries, multiIndicatorMetadata } =
-        arrangeIndicatorPanes(panes, {
-            chartTitle: grapher.title,
-            disableMetadataStitching,
-        })
+        arrangeIndicatorPanes(panes, { chartTitle: grapher.title })
 
     const { tagGraph, byChartId } =
         topicAreaAssignments ??
@@ -481,7 +469,6 @@ export const renderPreviewDataPageOrGrapherPage = async (
         isPublished: options.isPublished,
         archiveContextDictionary,
         forceDatapage: options.forceDatapage,
-        disableMetadataStitching: options.disableMetadataStitching,
     })
     if (datapage) return datapage
 

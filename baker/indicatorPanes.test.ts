@@ -263,14 +263,6 @@ describe(arrangeIndicatorPanes, () => {
         })
     })
 
-    it("keeps a pane for each indicator when stitching is disabled", () => {
-        const { multiIndicatorMetadata } = arrangeIndicatorPanes(
-            [population, loadedPane({ title: { title: "Births" } })],
-            { chartTitle, disableMetadataStitching: true }
-        )
-        expect(multiIndicatorMetadata?.type).toBe("switcher")
-    })
-
     it("sends the browser only one copy of what belongs to the page", () => {
         const { multiIndicatorMetadata } = arrangeIndicatorPanes(
             [population, gdp],

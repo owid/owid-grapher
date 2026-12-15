@@ -172,14 +172,7 @@ const toPaneData = ({
  */
 export function arrangeIndicatorPanes(
     panes: LoadedIndicatorPane[],
-    {
-        chartTitle,
-        disableMetadataStitching = false,
-    }: {
-        chartTitle: string | undefined
-        /** Give each indicator its own pane even where they could be stitched */
-        disableMetadataStitching?: boolean
-    }
+    { chartTitle }: { chartTitle: string | undefined }
 ): Pick<
     DataPageV2ContentFields,
     "datapageData" | "faqEntries" | "multiIndicatorMetadata"
@@ -194,9 +187,7 @@ export function arrangeIndicatorPanes(
             panes.flatMap((pane) => pane.datapageData.origins)
         ),
     }
-    const stitchedPane = disableMetadataStitching
-        ? undefined
-        : stitchIndicatorPanes(panes.map(toPaneData))
+    const stitchedPane = stitchIndicatorPanes(panes.map(toPaneData))
     if (!stitchedPane)
         return {
             datapageData,
