@@ -283,7 +283,7 @@ function StitchedIndicatorList({
                 >
                     <span aria-hidden>{isExpanded ? "−" : "+"}</span>{" "}
                     {isExpanded
-                        ? "Show less indicators"
+                        ? "Show fewer indicators"
                         : "Show more indicators"}
                 </button>
             )}
