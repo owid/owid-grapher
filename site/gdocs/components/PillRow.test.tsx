@@ -97,6 +97,7 @@ it.each([
 })
 
 const ROTATED: SlotOrder = {
+    day: "2027-01-04",
     version: "rotation-v1",
     items: ["/life-expectancy", "/not-in-the-row", "/population-growth"],
 }
@@ -112,12 +113,13 @@ it("shows the homepage pills in today's order and logs its version", () => {
     expect(logSiteClick).toHaveBeenCalledExactlyOnceWith(
         "homepage-pills",
         "2:/population-growth",
-        "rotation-v1"
+        "rotation-v1@2027-01-04"
     )
 })
 
 it("puts pills that today's order doesn't name after the ordered ones", () => {
     renderPillRow(OwidGdocType.Homepage, false, {
+        day: "2027-01-04",
         version: "rotation-v1",
         items: ["/life-expectancy"],
     })
@@ -127,6 +129,7 @@ it("puts pills that today's order doesn't name after the ordered ones", () => {
 
 it("doesn't let pills that render nothing count as a match", () => {
     renderPillRow(OwidGdocType.Homepage, false, {
+        day: "2027-01-04",
         version: "rotation-v1",
         items: ["/no-text"],
     })
@@ -136,6 +139,7 @@ it("doesn't let pills that render nothing count as a match", () => {
 
 it("keeps the authored order when no pill matches today's order", () => {
     renderPillRow(OwidGdocType.Homepage, false, {
+        day: "2027-01-04",
         version: "rotation-v1",
         items: ["/somewhere-else"],
     })
@@ -159,6 +163,7 @@ it("keeps the authored order in the homepage preview", () => {
 
 it("keeps the authored order on editorial days", () => {
     renderPillRow(OwidGdocType.Homepage, false, {
+        day: "2027-01-04",
         version: "editorial",
         items: ["/life-expectancy"],
     })

@@ -1,6 +1,6 @@
 metadata:
   description: |
-    The order in which a row of items on the site is shown on a given day, one row per slot. Written by the analytics service (owid/analytics), which owns the table's DDL, and read when the site is baked. Today it orders the homepage "Popular pages" pills (`surface = 'homepage-pills'`): each bake reads the rows of the current UTC day and the homepage shows those pills in slot order; pills of the gdoc's row that the rows don't name follow in their authored order. The order changes with the first bake after 00:00 UTC (bakes are scheduled every 6 hours), so analyses should go by the `version` that clicks log rather than by the day. Without rows for the day, or when the day's version is `editorial`, the homepage shows the gdoc's order.
+    The order in which a row of items on the site is shown on a given day, one row per slot. Written by the analytics service (owid/analytics), which owns the table's DDL, and read when the site is baked. Today it orders the homepage "Popular pages" pills (`surface = 'homepage-pills'`): each bake reads the rows of the current UTC day and the homepage shows those pills in slot order; pills of the gdoc's row that the rows don't name follow in their authored order. The order changes with the first bake after 00:00 UTC (bakes are scheduled every 6 hours), so analyses should join clicks to these rows by the day that clicks log, not by the click's own date. Without rows for the day, or when the day's version is `editorial`, the homepage shows the gdoc's order.
 
     Rows are kept for past days, so it is a record of what was shown when.
 
@@ -18,4 +18,4 @@ fields:
   item:
     description: The item shown in this slot, as the path of the page it links to, e.g. `/population-growth`
   version:
-    description: Names the ordering that produced the day's rows, e.g. `editorial` (the order authored in the gdoc), `rotation-v1` (a scheduled rotation) or `model-v1` (learned from clicks). Clicks on the row send it as their `eventContext`
+    description: Names the ordering that produced the day's rows, e.g. `editorial` (the order authored in the gdoc), `rotation-v1` (a scheduled rotation) or `model-v1` (learned from clicks). Clicks on a reordered row send `<version>@<day>` as their `eventContext`, naming the day whose rows were rendered

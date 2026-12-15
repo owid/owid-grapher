@@ -387,7 +387,9 @@ export interface OwidGdocHomepageMetadata {
  * analytics_slot_orders table
  */
 export interface SlotOrder {
-    /** Names the ordering, e.g. `editorial` or `rotation-v1`; clicks log it */
+    /** The UTC day whose rows these are, YYYY-MM-DD */
+    day: string
+    /** Names the ordering, e.g. `editorial` or `rotation-v1` */
     version: string
     /** The items' paths, from the first slot to the last */
     items: string[]

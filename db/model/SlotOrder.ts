@@ -45,5 +45,9 @@ export const getSlotOrder = async (
         [surface, day]
     )
     if (rows.length === 0) return undefined
-    return { version: rows[0].version, items: rows.map((row) => row.item) }
+    return {
+        day,
+        version: rows[0].version,
+        items: rows.map((row) => row.item),
+    }
 }

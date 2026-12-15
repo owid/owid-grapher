@@ -81,7 +81,12 @@ export function PillRow(props: EnrichedBlockPillRow & { className?: string }) {
             pillOrder.items
         )
     const pills = orderedPills ?? props.pills
-    const orderVersion = (orderedPills && pillOrder?.version) || EDITORIAL_ORDER
+    // Clicks name the day whose order was rendered, since a baked page keeps
+    // it until the next bake, past midnight
+    const orderVersion =
+        orderedPills && pillOrder
+            ? `${pillOrder.version}@${pillOrder.day}`
+            : EDITORIAL_ORDER
 
     return (
         <div className={props.className}>
