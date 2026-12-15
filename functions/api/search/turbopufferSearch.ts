@@ -542,9 +542,22 @@ const AUTOCOMPLETE_TUNING = {
     // Synonyms let "co2" find titles that write "CO₂"; scoring them too put
     // "Gross domestic product (GDP)" above "GDP per capita" for "gdp"
     synonymsMatchOnly: true,
-    // Popularity is at most 1, the score of one prefix match, so
-    // the title match decides and popularity orders equal matches
+    // A title with only some typed words reads as noise: "tobacco use"
+    // suggested "Tobacco production", "gdp per capita" Peru's profile
+    requireWords: "all",
+    // Every such title scores alike, so "co2" finds the "CO₂ ..." topic page
+    // rather than less popular articles that write "CO2" (BM25 scored only
+    // the typed spelling)
+    textScore: "allWords",
+    // Then, as in Algolia, titles with the words or one-word synonyms rank
+    // above longer synonyms: "solar energy" finds "solar energy" charts
+    // before "concentrating solar power"
+    exactWordsWeight: 1,
+    // Popularity is at most 1, so it orders equal matches
     popularityWeight: 1,
+    // A whole word beats a prefix, as in Algolia: "usa" finds "United
+    // States" before "usage"
+    wholeLastWordWeight: 1,
     highlight: { title: "none" },
 } as const satisfies Omit<TurbopufferQuery, "query">
 
@@ -580,8 +593,8 @@ const AUTOCOMPLETE_CHARTS = 3
 const AUTOCOMPLETE_PAGES = 2
 // Charts are fetched deeper than shown, since a chart, its explorer view and
 // its multi-dim view often share a title, and the suggestions show each title
-// once
-const AUTOCOMPLETE_CHARTS_FETCHED = 10
+// once: the 10 most popular "life expectancy" matches hold only 2 titles
+const AUTOCOMPLETE_CHARTS_FETCHED = 20
 
 // Profiles and featured viz each have their own suggestion
 const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
@@ -661,21 +674,43 @@ export async function searchFeaturedVizTurbopuffer(
     return { query, featuredViz: toPageHits(rows, baseUrl)[0] ?? null }
 }
 
+type TitleMatches = { charts: Row[]; pages: Row[]; featuredViz: Row[] }
+
 /** The title matches that don't depend on the reader */
 async function titleMatches(
     request: TurbopufferRequest,
     query: string
-): Promise<{ charts: Row[]; pages: Row[]; featuredViz: Row[] }> {
-    const [charts, pages, featuredViz] = await Promise.all([
-        queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
+): Promise<TitleMatches> {
+    // Titles with every typed word, else with all but one: no title has
+    // every word of "population japan" or "literacy rate" (the topic page is
+    // "Literacy")
+    const titlesWithWords = async (
+        index: TurbopufferIndex,
+        params: Omit<TurbopufferQuery, "query">
+    ): Promise<TurbopufferResult> => {
+        const all = await queryIndex(request, index, {
             ...AUTOCOMPLETE_TUNING,
+            ...params,
             query,
+        })
+        return all.rows.length > 0 || !query.includes(" ")
+            ? all
+            : queryIndex(request, index, {
+                  ...AUTOCOMPLETE_TUNING,
+                  ...params,
+                  query,
+                  requireWords: "allButOne",
+                  // BM25 puts the rarer word's matches first: "Literacy"
+                  // for "literacy rate"
+                  textScore: "bm25",
+              })
+    }
+    const [charts, pages, featuredViz] = await Promise.all([
+        titlesWithWords(AUTOCOMPLETE_CHARTS_INDEX, {
             filters: chartFilters({ query }),
             limit: AUTOCOMPLETE_CHARTS_FETCHED,
         }),
-        queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
-            ...AUTOCOMPLETE_TUNING,
-            query,
+        titlesWithWords(AUTOCOMPLETE_PAGES_INDEX, {
             filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
             limit: AUTOCOMPLETE_PAGES,
         }),
@@ -698,6 +733,41 @@ const matchesProfileTitle = async (
     return rows.length > 0
 }
 
+const hasTitleMatch = (found: TitleMatches): boolean =>
+    Object.values(found).some((rows) => rows.length > 0)
+
+/**
+ * The query with its last word cut by 1 to 4 letters (to no fewer than 4)
+ * that matches the most titles. Titles are stored stemmed, so a word typed
+ * past its stem starts none: "populat" misses "population" (stored "popul"),
+ * as do "electrici", "vaccinat" and "mortalit". The most matches, since a
+ * cut can end on a rarer word: "popula" finds only "popular". Among ties
+ * the shortest cut, as a shorter prefix starts more unrelated words
+ * ("mort" for "mortgage").
+ */
+async function matchShorterLastWord(
+    request: TurbopufferRequest,
+    query: string
+): Promise<{ query: string; found: TitleMatches } | undefined> {
+    const words = query.split(/\s+/)
+    const last = words.pop() ?? ""
+    const queries = [1, 2, 3, 4]
+        .filter((cut) => last.length - cut >= 4)
+        .map((cut) => [...words, last.slice(0, -cut)].join(" "))
+    const matches = await Promise.all(
+        queries.map((shorter) => titleMatches(request, shorter))
+    )
+    const count = (found: TitleMatches): number =>
+        found.charts.length + found.pages.length + found.featuredViz.length
+    const best = R.firstBy(R.range(0, queries.length), [
+        (i) => count(matches[i]),
+        "desc",
+    ])
+    return best === undefined || count(matches[best]) === 0
+        ? undefined
+        : { query: queries[best], found: matches[best] }
+}
+
 type AutocompleteSuggestions = Omit<
     SearchAutocompleteResponse,
     "query" | "profiles"
@@ -707,8 +777,9 @@ type AutocompleteSuggestions = Omit<
 }
 
 /**
- * The suggestions that don't depend on the reader. A typo ("popultion")
- * starts no title word, so when no title matches at all, the chart search,
+ * The suggestions that don't depend on the reader. When no title matches at
+ * all, a shorter last word is tried first (`matchShorterLastWord`). A typo
+ * ("popultion") starts no title word either, so then the chart search,
  * whose fuzzy match and vector half find what was meant, corrects the typed
  * words from its top titles ("population"), and the titles are matched again
  * with the corrected query. Where no word is close enough to correct, its
@@ -725,10 +796,15 @@ async function autocompleteSuggestions(
 ): Promise<AutocompleteSuggestions> {
     let found = await titleMatches(request, query)
     let correctedQuery: string | undefined
-    if (
-        Object.values(found).every((rows) => rows.length === 0) &&
-        !(await matchesProfileTitle(request, query))
-    ) {
+    const unmatched =
+        !hasTitleMatch(found) && !(await matchesProfileTitle(request, query))
+    const shorter = unmatched
+        ? await matchShorterLastWord(request, query)
+        : undefined
+    if (shorter) {
+        found = shorter.found
+        correctedQuery = shorter.query
+    } else if (unmatched) {
         const searched = await rankedRows(
             request,
             TURBOPUFFER_CHARTS_INDEX,
@@ -791,7 +867,8 @@ export async function autocompleteTurbopuffer(
             // "energy fr" France's and "energy uk" the United Kingdom's
             // or Ukraine's, whichever is the reader's or more popular.
             // Both weights stay below 1, and the boost above popularity.
-            textScore: "allWords",
+            exactWordsWeight: 0,
+            wholeLastWordWeight: 0,
             popularityWeight: 0.5,
             ...(userCountry && {
                 boost: {
