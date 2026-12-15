@@ -147,3 +147,12 @@ it("keeps the authored order in the homepage preview", () => {
 
     expect(pillTexts()).toEqual(["Population Growth", "Life Expectancy"])
 })
+
+it("keeps the authored order on editorial days", () => {
+    renderPillRow(OwidGdocType.Homepage, false, {
+        version: "editorial",
+        items: ["/life-expectancy"],
+    })
+
+    expect(pillTexts()).toEqual(["Population Growth", "Life Expectancy"])
+})

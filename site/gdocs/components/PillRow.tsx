@@ -66,10 +66,13 @@ export function PillRow(props: EnrichedBlockPillRow & { className?: string }) {
         gdocType === OwidGdocType.Homepage && !isPreviewing
 
     // The homepage shows today's order of its pills when one was set at bake
-    // time; the preview always shows the authored order
-    const pillOrder = isPublishedHomepage
-        ? homepageMetadata?.pillOrder
-        : undefined
+    // time; the preview always shows the authored order. Rows of an editorial
+    // day only record the authored order, which the gdoc has more recently
+    const todaysOrder = homepageMetadata?.pillOrder
+    const pillOrder =
+        isPublishedHomepage && todaysOrder?.version !== EDITORIAL_ORDER
+            ? todaysOrder
+            : undefined
     const orderedPills =
         pillOrder &&
         orderPills(

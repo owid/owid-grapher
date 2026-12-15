@@ -1,6 +1,6 @@
 metadata:
   description: |
-    The order in which a row of items on the site is shown on a given day, one row per slot. Written by the analytics service (owid/analytics), which owns the table's DDL, and read when the site is baked. Today it orders the homepage "Popular pages" pills (`surface = 'homepage-pills'`): the homepage reads the rows of the current UTC day and shows those pills in slot order, keeping only pills that are still in the homepage gdoc's pill row. Without rows for the day, the homepage shows the gdoc's order.
+    The order in which a row of items on the site is shown on a given day, one row per slot. Written by the analytics service (owid/analytics), which owns the table's DDL, and read when the site is baked. Today it orders the homepage "Popular pages" pills (`surface = 'homepage-pills'`): the homepage reads the rows of the current UTC day and shows those pills in slot order, keeping only pills that are still in the homepage gdoc's pill row. Without rows for the day, or when the day's version is `editorial`, the homepage shows the gdoc's order.
 
     Rows are kept for past days, so it is a record of what was shown when.
 
