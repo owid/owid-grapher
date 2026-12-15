@@ -432,8 +432,9 @@ export async function recommendTopicPagesTurbopuffer(
  * keystroke costs a few ~10 ms queries (see baker/turbopuffer/readme.md)
  */
 const AUTOCOMPLETE_TUNING = {
-    // Synonyms let "co2" find titles that write "CO₂"; scoring them too put
-    // "Gross domestic product (GDP)" above "GDP per capita" for "gdp"
+    // Synonyms let "co2" find titles that write "CO₂" but add nothing to the
+    // all-but-one fallback's BM25, which would otherwise favour titles
+    // matching several synonyms
     synonymsMatchOnly: true,
     // A title with only some typed words reads as noise: "tobacco use"
     // suggested "Tobacco production", "gdp per capita" Peru's profile
