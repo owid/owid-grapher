@@ -246,6 +246,7 @@ export interface SiteSearchResultClickParams {
  * @change 2026-10 `gdoc-header-browse-versions` split into `gdoc-header-date-versions` and `gdoc-past-versions-section-open`
  * @change 2026-12 Newsletter sign-up actions added, such as `header_open_newsletter`, `newsletter_latest_edition` and `topic_newsletter_subscribe_*`
  * @change 2026-12 Data page redesign: `metadata_box_top_toggle` and `data_pipeline_link` added, and `related-data-charts` also sends `eventContext`
+ * @change 2026-12 `homepage-pills` added: a click on a homepage pill, with `<slot>:<pathname>` as target and the ordering as context
  */
 export interface SiteClickParams {
     /** The clicked element's track note, or an action logged from code */
@@ -1061,6 +1062,7 @@ export type SiteClickAction =
     | "newsletter-follow-topics-handoff"
     | "header_open_newsletter"
     | "related-data-charts"
+    | "homepage-pills"
     | "copy_citation"
     | "expand_metadata_box"
     | "collapse_metadata_box"
