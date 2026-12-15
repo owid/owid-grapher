@@ -60,6 +60,11 @@ export interface DatasetPageManifest {
     /** Markdown */
     description: string
     published_at: string
+    /**
+     * File name of the dataset's Schema.org JSON-LD. Missing when the ETL
+     * judged the metadata not complete enough for it
+     */
+    jsonld?: string
     /** The first owner is the accountable one */
     owners?: DatasetPageManifestOwner[]
     topics: string[]
@@ -115,6 +120,8 @@ export interface DatasetPageFiles {
     manifest: DatasetPageManifest
     /** In the order of the manifest's tables */
     tables: DatasetPageFilesTable[]
+    /** The dataset's Schema.org JSON-LD, for the page's <head> */
+    jsonLd?: Record<string, unknown>
 }
 
 // A staging server only has the pages of the datasets its branch changed, so
@@ -192,7 +199,14 @@ export async function fetchDatasetPageFiles(
                 ),
             }))
         )
-        return { folderUrl, manifest, tables }
+        const jsonLd = manifest.jsonld
+            ? JSON.parse(
+                  await fetchRequiredCatalogFile(
+                      `${folderUrl}/${manifest.jsonld}`
+                  )
+              )
+            : undefined
+        return { folderUrl, manifest, tables, jsonLd }
     }
     return undefined
 }
