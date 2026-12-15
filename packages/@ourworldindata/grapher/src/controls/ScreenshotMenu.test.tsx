@@ -32,6 +32,8 @@ describe("ScreenshotPreview buttons", () => {
     const exportResult: GrapherExport = {
         blob: new Blob(["png"], { type: "image/png" }),
         svgBlob: new Blob(["svg"], { type: "image/svg+xml" }),
+        width: 850,
+        height: 600,
     }
 
     beforeEach(() => {

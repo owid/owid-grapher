@@ -85,10 +85,23 @@ export interface DatapageRenderOptions {
     disableMetadataStitching?: boolean
 }
 
+export type PreviewRenderOptions = DatapageRenderOptions & {
+    isPublished: boolean
+}
+
+/**
+ * The render options of an admin preview: the chart's own settings, which
+ * `?forceDatapage=` and `?disableMetadataStitching=` can override
+ */
 export const parseDatapageRenderOptions = (
-    query: Record<string, unknown>
-): DatapageRenderOptions => ({
-    forceDatapage: query.forceDatapage === "true",
+    query: Record<string, unknown>,
+    chart: { published: boolean; forceDatapage: boolean }
+): PreviewRenderOptions => ({
+    isPublished: chart.published,
+    forceDatapage:
+        query.forceDatapage === undefined
+            ? chart.forceDatapage
+            : query.forceDatapage === "true",
     disableMetadataStitching: query.disableMetadataStitching === "true",
 })
 
@@ -97,6 +110,7 @@ const renderDatapageIfApplicable = async (
     isPreviewing: boolean,
     knex: db.KnexReadonlyTransaction,
     {
+        isPublished,
         imageMetadataDictionary,
         archiveContextDictionary,
         teamPagePhotos,
@@ -104,11 +118,12 @@ const renderDatapageIfApplicable = async (
         forceDatapage,
         disableMetadataStitching,
     }: {
+        isPublished: boolean
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
         teamPagePhotos?: TeamPagePhoto[]
         topicAreaAssignments?: db.TopicAreaAssignments
-    } & DatapageRenderOptions = {}
+    } & DatapageRenderOptions
 ) => {
     const variable = await getVariableOfDatapageIfApplicable(knex, grapher, {
         // A chart with several indicators is a data page without needing a
@@ -132,6 +147,7 @@ const renderDatapageIfApplicable = async (
             variableId: variable.id,
             variableMetadata: variable.metadata,
             isPreviewing: isPreviewing,
+            isPublished,
             useIndicatorGrapherConfigs: false,
             pageGrapher: grapher,
             imageMetadataDictionary,
@@ -145,7 +161,7 @@ const renderDatapageIfApplicable = async (
 }
 
 /**
- * Render a datapage if available, otherwise render a grapher page.
+ * Render a chart's datapage if available, otherwise its grapher page
  */
 export const renderDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
@@ -163,6 +179,7 @@ export const renderDataPageOrGrapherPage = async (
     } = {}
 ): Promise<string> => {
     const datapage = await renderDatapageIfApplicable(grapher, false, knex, {
+        isPublished: true,
         imageMetadataDictionary,
         archiveContextDictionary,
         teamPagePhotos,
@@ -170,6 +187,7 @@ export const renderDataPageOrGrapherPage = async (
     })
     if (datapage) return datapage
     return renderGrapherPage(grapher, knex, {
+        isPublished: true,
         archiveContext:
             grapher.id !== undefined
                 ? archiveContextDictionary?.[grapher.id]
@@ -298,6 +316,7 @@ export async function renderDataPageV2(
         variableId,
         variableMetadata,
         isPreviewing,
+        isPublished,
         useIndicatorGrapherConfigs,
         pageGrapher,
         imageMetadataDictionary = {},
@@ -309,6 +328,7 @@ export async function renderDataPageV2(
         variableId: number
         variableMetadata: OwidVariableWithSource
         isPreviewing: boolean
+        isPublished: boolean
         useIndicatorGrapherConfigs: boolean
         pageGrapher?: GrapherInterface
         imageMetadataDictionary?: Record<string, ImageMetadata>
@@ -487,6 +507,7 @@ export async function renderDataPageV2(
             canonicalUrl={canonicalUrl}
             baseUrl={BAKED_BASE_URL}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             imageMetadata={imageMetadata}
             faqEntries={faqEntries}
             archiveContext={archiveContext}
@@ -503,17 +524,20 @@ export const renderPreviewDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
     chartId: number,
     knex: db.KnexReadonlyTransaction,
-    options?: DatapageRenderOptions
+    options: PreviewRenderOptions
 ) => {
     const archiveContextDictionary =
         await getLatestArchivedChartPageVersionsIfEnabled(knex)
     const datapage = await renderDatapageIfApplicable(grapher, true, knex, {
+        isPublished: options.isPublished,
         archiveContextDictionary,
-        ...options,
+        forceDatapage: options.forceDatapage,
+        disableMetadataStitching: options.disableMetadataStitching,
     })
     if (datapage) return datapage
 
     return renderGrapherPage(grapher, knex, {
+        isPublished: options.isPublished,
         archiveContext: archiveContextDictionary[chartId],
         isPreviewing: true,
     })
@@ -533,14 +557,16 @@ const renderGrapherPage = async (
     grapher: GrapherInterface,
     knex: db.KnexReadonlyTransaction,
     {
+        isPublished,
         archiveContext,
         isPreviewing,
         topicAreaAssignments,
     }: {
+        isPublished: boolean
         archiveContext?: ArchiveContext
         isPreviewing?: boolean
         topicAreaAssignments?: db.TopicAreaAssignments
-    } = {}
+    }
 ) => {
     const isOnArchivalPage = archiveContext?.type === "archive-page"
     const postSlug = Url.fromURL(grapher.originUrl ?? "").slug
@@ -570,6 +596,7 @@ const renderGrapherPage = async (
             relatedArticles={relatedArticles}
             baseUrl={BAKED_BASE_URL}
             baseGrapherUrl={BAKED_GRAPHER_URL}
+            isPublished={isPublished}
             archiveContext={archiveContext}
             isPreviewing={isPreviewing}
             topicArea={topicArea}
@@ -690,7 +717,7 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
             cc.slug
         FROM charts c
         JOIN chart_configs cc ON c.configId = cc.id
-        WHERE JSON_EXTRACT(cc.config, "$.isPublished")=true
+        WHERE c.published
         ORDER BY cc.slug ASC`
             )
 

@@ -213,11 +213,13 @@ export async function renderMultiDimDataPageFromConfig({
     imageMetadataDictionary,
     tagGraph,
     isPreviewing = false,
+    isPublished,
     archiveContext,
 }: {
     knex: db.KnexReadonlyTransaction
     slug: string | null
     config: MultiDimDataPageConfigEnriched
+    isPublished: boolean
     imageMetadataDictionary?: Record<string, ImageMetadata>
     tagGraph?: TagGraph
     isPreviewing?: boolean
@@ -313,6 +315,7 @@ export async function renderMultiDimDataPageFromConfig({
         relatedResearchCandidates,
         imageMetadata,
         isPreviewing,
+        isPublished,
         archiveContext,
     }
 
@@ -336,6 +339,7 @@ export const renderMultiDimDataPageBySlug = async (
         knex,
         slug,
         config: dbRow.config,
+        isPublished: Boolean(dbRow.published),
         archiveContext: archivedVersion[dbRow.id],
     })
 }
@@ -359,6 +363,7 @@ export async function renderMultiDimDataPageByCatalogPath(
         knex,
         slug: dbRow.slug,
         config: dbRow.config,
+        isPublished: Boolean(dbRow.published),
         archiveContext: archivedVersion[dbRow.id],
     })
 }
@@ -383,6 +388,7 @@ export const bakeMultiDimDataPage = async (
         slug,
         config,
         imageMetadataDictionary: imageMetadata,
+        isPublished: true,
         tagGraph,
         archiveContext: archivedVersion,
     })
@@ -520,6 +526,7 @@ export const bakeSingleMultiDimDataPageForArchival = async (
             imageMetadataDictionary,
             tagGraph,
             isPreviewing: false,
+            isPublished: true,
             archiveContext: archiveInfo,
         })
     )

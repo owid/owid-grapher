@@ -11,6 +11,18 @@ import { SubscribePage } from "../site/Newsletter/SubscribePage.js"
 import { OldSubscribePage } from "../site/Newsletter/OldSubscribePage.js"
 import { EmailNotificationsPreferencesPage } from "../site/Newsletter/EmailNotificationsPreferencesPage.js"
 import { ThankYouPage } from "../site/ThankYouPage.js"
+import { DatasetPage } from "../site/datasetPage/DatasetPage.js"
+import { fetchDatasetPageFiles } from "./datasetPage/datasetPageFiles.js"
+import {
+    getColumnCatalogPaths,
+    makeDatasetPageData,
+    makeRelatedResearch,
+} from "./datasetPage/datasetPageMapping.js"
+import {
+    DatasetPageChartLookup,
+    getChartsForDatasetPageTable,
+    getPagesEmbeddingCharts,
+} from "../db/model/DatasetPageCharts.js"
 import TombstonePage from "../site/TombstonePage.js"
 import OwidGdocPage from "../site/gdocs/OwidGdocPage.js"
 import ReactDOMServer from "react-dom/server"
@@ -21,7 +33,6 @@ import {
     GDOCS_DONATE_FAQS_DOCUMENT_ID,
 } from "../settings/serverSettings.js"
 import {
-    ADMIN_BASE_URL,
     BAKED_GRAPHER_URL,
     EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
@@ -58,8 +69,10 @@ import {
     KnexReadonlyTransaction,
     getHomepageId,
     getPublishedExplorersBySlug,
+    getImageMetadataByFilenames,
 } from "../db/db.js"
 import { loadTopicTagGraph } from "../db/model/TagGraph.js"
+import { getLinkedAuthorsForOwners } from "./DatapageHelpers.js"
 import { ProminentLink } from "../site/blocks/ProminentLink.js"
 import { formatUrls } from "../site/formatting.js"
 
@@ -537,6 +550,66 @@ export const renderExplorerIndexPage = async (
     )
 }
 
+/**
+ * Renders the page of a dataset from the page files the ETL
+ * publishes for it, with the charts that use its indicators. Returns undefined
+ * if the dataset has no page files.
+ */
+export const renderDatasetPage = async (
+    knex: KnexReadonlyTransaction,
+    namespace: string,
+    shortName: string
+): Promise<string | undefined> => {
+    // Both end up in the URL the files are fetched from
+    const isValidPart = (part: string): boolean => /^[\w-]+$/.test(part)
+    if (!isValidPart(namespace) || !isValidPart(shortName)) return undefined
+
+    const files = await fetchDatasetPageFiles(namespace, shortName)
+    if (!files) return undefined
+    const chartLookups: DatasetPageChartLookup[] = []
+    for (const filesTable of files.tables) {
+        const catalogPathsByColumn = getColumnCatalogPaths(
+            files.manifest.catalog_path,
+            filesTable.manifestTable,
+            filesTable.codebook.map((row) => row.column)
+        )
+        chartLookups.push(
+            await getChartsForDatasetPageTable(knex, catalogPathsByColumn)
+        )
+    }
+    // The articles and topic pages that embed the charts of any of the tables
+    const relatedPages = await getPagesEmbeddingCharts(knex, {
+        charts: chartLookups.flatMap((lookup) => lookup.charts),
+        multiDims: chartLookups.flatMap((lookup) => lookup.multiDims),
+    })
+    const dataset = makeDatasetPageData(
+        files,
+        chartLookups,
+        makeRelatedResearch(relatedPages, BAKED_BASE_URL)
+    )
+    // The owners and their photos, for the byline
+    const linkedAuthors = await getLinkedAuthorsForOwners(
+        knex,
+        dataset.managedBy
+    )
+    // The owners' photos and the related research thumbnails
+    const imageMetadata = await getImageMetadataByFilenames(
+        knex,
+        _.uniq([
+            ...linkedAuthors.flatMap((author) => author.featuredImage ?? []),
+            ...relatedPages.flatMap((page) => page.featuredImage ?? []),
+        ])
+    )
+    return renderToHtmlPage(
+        <DatasetPage
+            dataset={dataset}
+            linkedAuthors={linkedAuthors}
+            imageMetadata={imageMetadata}
+            baseUrl={BAKED_BASE_URL}
+        />
+    )
+}
+
 export const renderSubscribePage = (): string => {
     if (!FEATURE_FLAGS.includes(Features.EmailNotifications)) {
         return renderToHtmlPage(<OldSubscribePage baseUrl={BAKED_BASE_URL} />)
@@ -633,8 +706,6 @@ export const renderExplorerPage = async (
             row.config
         )
         config.id = row.id // Ensure each grapher has an id
-        config.adminBaseUrl = ADMIN_BASE_URL
-        config.bakedGrapherURL = BAKED_GRAPHER_URL
         return config
     }
     const grapherConfigs = grapherConfigRows.map(parseGrapherConfigFromRow)

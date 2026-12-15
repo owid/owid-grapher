@@ -1,5 +1,6 @@
 import * as _ from "lodash-es"
 import * as R from "remeda"
+import * as z from "zod"
 import { defaultGrapherConfig } from "@ourworldindata/grapher"
 import {
     GrapherInterface,
@@ -30,9 +31,10 @@ import {
     StaticVizReference,
 } from "../../adminSiteClient/adminChartApi.js"
 import {
+    type ChartRowWithConfig,
     getChartConfigById,
     getChartIdByConfigId,
-    getForceDatapageByChartId,
+    getChartSettingsByChartId,
     getPatchConfigByChartId,
     getParentByChartConfig,
     isInheritanceEnabledForChart,
@@ -279,16 +281,22 @@ export const expectChartId = async (
     )
 }
 
-export const expectChartById = async (
+const expectChartRowById = async (
     knex: db.KnexReadonlyTransaction,
     chartIdOrConfigId: string | number | undefined
-): Promise<GrapherInterface> => {
+): Promise<ChartRowWithConfig> => {
     const chartId = await expectChartId(knex, chartIdOrConfigId)
     const chart = await getChartConfigById(knex, chartId)
-    if (chart) return chart.config
+    if (chart) return chart
 
     throw new JsonError(`No chart found for id ${chartIdOrConfigId}`, 404)
 }
+
+export const expectChartById = async (
+    knex: db.KnexReadonlyTransaction,
+    chartIdOrConfigId: string | number | undefined
+): Promise<GrapherInterface> =>
+    (await expectChartRowById(knex, chartIdOrConfigId)).config
 
 const expectPatchConfigByChartId = async (
     knex: db.KnexReadonlyTransaction,
@@ -306,14 +314,12 @@ const saveNewChart = async (
     {
         config,
         user,
-        forceDatapage = false,
         // new charts inherit by default
         shouldInherit = true,
         chartConfigId: rawProvidedChartConfigId,
     }: {
         config: GrapherInterface
         user: DbPlainUser
-        forceDatapage?: boolean
         shouldInherit?: boolean
         // callers may supply the new chart's config UUID (e.g. the ETL, which
         // generates the chart's identity client-side); otherwise one is generated
@@ -375,24 +381,14 @@ const saveNewChart = async (
                 configId,
                 patchConfigId,
                 isInheritanceEnabled,
-                forceDatapage,
                 createdAt,
                 updatedAt,
                 lastEditedAt,
                 lastEditedByUserId
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         `,
-        [
-            chartConfigId,
-            patchConfigId,
-            shouldInherit,
-            forceDatapage,
-            now,
-            now,
-            now,
-            user.id,
-        ]
+        [chartConfigId, patchConfigId, shouldInherit, now, now, now, user.id]
     )
 
     // The chart config itself has an id field that should store the id of the
@@ -421,7 +417,6 @@ const updateExistingChart = async (
         config: GrapherInterface
         user: DbPlainUser
         chartId: number
-        forceDatapage?: boolean
         // if undefined, keep inheritance as is.
         // if true or false, enable or disable inheritance
         shouldInherit?: boolean
@@ -503,21 +498,27 @@ const updateExistingChart = async (
         now
     )
 
-    const forceDatapage =
-        params.forceDatapage ?? (await getForceDatapageByChartId(knex, chartId))
-
     // update charts row
     await db.knexRaw(
         knex,
         `-- sql
             UPDATE charts
-            SET isInheritanceEnabled=?, forceDatapage=?, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+            SET isInheritanceEnabled=?, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
             WHERE id = ?
         `,
-        [shouldInherit, forceDatapage, now, now, user.id, chartId]
+        [shouldInherit, now, now, user.id, chartId]
     )
 
     return { chartConfigId, patchConfig, fullConfig }
+}
+
+interface SaveGrapherParams {
+    user: DbPlainUser
+    newConfig: GrapherInterface
+    existingChart?: { config: GrapherInterface; published: boolean }
+    /** Turns inheritance on or off; undefined keeps the chart's current setting */
+    shouldInherit?: boolean
+    chartConfigId?: string
 }
 
 export const saveGrapher = async (
@@ -525,38 +526,25 @@ export const saveGrapher = async (
     {
         user,
         newConfig,
-        existingConfig,
-        forceDatapage,
+        existingChart,
         shouldInherit,
         chartConfigId: providedChartConfigId,
-    }: {
-        user: DbPlainUser
-        newConfig: GrapherInterface
-        existingConfig?: GrapherInterface
-        forceDatapage?: boolean
-        // if undefined, keep inheritance as is.
-        // if true or false, enable or disable inheritance
-        shouldInherit?: boolean
-        chartConfigId?: string
-    }
-) => {
+    }: SaveGrapherParams
+): Promise<{ chartId: number; savedPatch: GrapherInterface }> => {
+    const existingConfig = existingChart?.config
+    const published = existingChart?.published ?? false
     newConfig = ingestGrapherConfig(newConfig)
 
     // Validate slug if:
     // 1. Publishing - slug is required
     // 2. Draft with non-empty slug - prevent duplicates (empty slugs are allowed for drafts)
-    if (newConfig.isPublished) {
+    if (published) {
         await validateNewGrapherSlug(knex, newConfig.slug, existingConfig?.id)
-        if (
-            existingConfig &&
-            existingConfig.isPublished &&
-            existingConfig.slug !== newConfig.slug
-        ) {
-            // Changing slug of an existing chart, delete any old redirect and create new one
+        if (existingConfig && existingConfig.slug !== newConfig.slug) {
             await db.knexRaw(
                 knex,
-                `DELETE FROM chart_slug_redirects WHERE chart_id = ? AND slug = ?`,
-                [existingConfig.id, existingConfig.slug]
+                `DELETE FROM chart_slug_redirects WHERE chart_id = ? AND slug IN (?, ?)`,
+                [existingConfig.id, existingConfig.slug, newConfig.slug]
             )
             await db.knexRaw(
                 knex,
@@ -584,11 +572,6 @@ export const saveGrapher = async (
         newConfig.version += 1
     else newConfig.version = 1
 
-    // add the isPublished field if is missing
-    if (newConfig.isPublished === undefined) {
-        newConfig.isPublished = false
-    }
-
     // Execute the actual database update or creation
     let chartId: number
     let chartConfigId: string
@@ -600,7 +583,6 @@ export const saveGrapher = async (
             config: newConfig,
             user,
             chartId,
-            forceDatapage,
             shouldInherit,
         })
         chartConfigId = configs.chartConfigId
@@ -610,7 +592,6 @@ export const saveGrapher = async (
         const configs = await saveNewChart(knex, {
             config: newConfig,
             user,
-            forceDatapage,
             shouldInherit,
             chartConfigId: providedChartConfigId,
         })
@@ -633,51 +614,89 @@ export const saveGrapher = async (
     if (existingConfig) await replaceChartDimensions(knex, chartId, fullConfig)
     else await insertChartDimensions(knex, chartId, fullConfig)
 
-    if (fullConfig.isPublished) {
+    if (published) {
         await retrieveChartConfigFromDbAndSaveToR2(knex, chartConfigId, {
             directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
             filename: `${fullConfig.slug}.json`,
         })
     }
 
-    if (
-        fullConfig.isPublished &&
-        (!existingConfig || !existingConfig.isPublished)
-    ) {
-        // Newly published, set publication info
-        await db.knexRaw(
-            knex,
-            `UPDATE charts SET publishedAt=?, publishedByUserId=? WHERE id = ? `,
-            [now, user.id, chartId]
-        )
-        enqueueDeployChange(user, `Publishing chart ${fullConfig.slug}`)
-    } else if (
-        !fullConfig.isPublished &&
-        existingConfig &&
-        existingConfig.isPublished
-    ) {
-        // Unpublishing chart, delete any existing redirects to it
-        await db.knexRaw(
-            knex,
-            `DELETE FROM chart_slug_redirects WHERE chart_id = ?`,
-            [existingConfig.id]
-        )
-        await deleteGrapherConfigFromR2(
-            R2GrapherConfigDirectory.publishedGrapherBySlug,
-            `${existingConfig.slug}.json`
-        )
-        enqueueDeployChange(user, `Unpublishing chart ${fullConfig.slug}`)
-    } else if (fullConfig.isPublished)
-        enqueueDeployChange(user, `Updating chart ${fullConfig.slug}`)
-
     await enqueueExplorerRefreshJobsForDependencies(knex, {
         chartIds: [chartId],
     })
 
-    return {
-        chartId,
-        savedPatch: patchConfig,
+    if (published)
+        enqueueDeployChange(user, `Updating chart ${fullConfig.slug}`)
+
+    return { chartId, savedPatch: patchConfig }
+}
+
+export async function setChartPublished(
+    knex: db.KnexReadWriteTransaction,
+    chart: ChartRowWithConfig,
+    published: boolean,
+    user: DbPlainUser
+): Promise<void> {
+    const { slug } = chart.config
+    const now = new Date()
+    if (!published) {
+        await db.knexRaw(
+            knex,
+            `-- sql
+                UPDATE charts
+                SET published = FALSE, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+                WHERE id = ?
+            `,
+            [now, now, user.id, chart.id]
+        )
+        await db.knexRaw(
+            knex,
+            `DELETE FROM chart_slug_redirects WHERE chart_id = ?`,
+            [chart.id]
+        )
+        if (slug)
+            await deleteGrapherConfigFromR2(
+                R2GrapherConfigDirectory.publishedGrapherBySlug,
+                `${slug}.json`
+            )
+        enqueueDeployChange(user, `Unpublishing chart ${slug}`)
+        return
     }
+
+    await validateNewGrapherSlug(knex, slug, chart.id)
+    await db.knexRaw(
+        knex,
+        `-- sql
+            UPDATE charts
+            SET published = TRUE, publishedAt=?, publishedByUserId=?,
+                updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+            WHERE id = ?
+        `,
+        [now, user.id, now, now, user.id, chart.id]
+    )
+    await retrieveChartConfigFromDbAndSaveToR2(knex, chart.configId, {
+        directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
+        filename: `${slug}.json`,
+    })
+    enqueueDeployChange(user, `Publishing chart ${slug}`)
+}
+
+async function setChartForceDatapage(
+    knex: db.KnexReadWriteTransaction,
+    chartId: number,
+    forceDatapage: boolean,
+    user: DbPlainUser
+): Promise<void> {
+    const now = new Date()
+    await db.knexRaw(
+        knex,
+        `-- sql
+            UPDATE charts
+            SET forceDatapage=?, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
+            WHERE id = ?
+        `,
+        [forceDatapage, now, now, user.id, chartId]
+    )
 }
 
 export async function getChartsJson(
@@ -693,7 +712,7 @@ export async function getChartsJson(
             FROM charts
             JOIN chart_configs ON chart_configs.id = charts.configId
             JOIN users lastEditedByUser ON lastEditedByUser.id = charts.lastEditedByUserId
-            LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND chart_configs.config ->> '$.isPublished' = "true")
+            LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND charts.published)
             LEFT JOIN users publishedByUser ON publishedByUser.id = charts.publishedByUserId
             LEFT JOIN chart_references_view crv ON crv.chartId = charts.id
             ORDER BY charts.lastEditedAt DESC LIMIT ?
@@ -764,8 +783,7 @@ export async function getChartSettingsJson(
     trx: db.KnexReadonlyTransaction
 ) {
     const chartId = await expectChartId(trx, req.params.chartId)
-    const forceDatapage = await getForceDatapageByChartId(trx, chartId)
-    return { forceDatapage }
+    return getChartSettingsByChartId(trx, chartId)
 }
 
 export async function getChartPatchConfigJson(
@@ -856,8 +874,7 @@ export async function getChartViewsJson(
             FROM analytics_grapher_views v
             JOIN chart_configs cc
                 ON cc.slug = v.grapher_slug
-                AND cc.config ->> "$.isPublished" = "true"
-            JOIN charts c ON c.configId = cc.id
+            JOIN charts c ON c.configId = cc.id AND c.published
         ) ranked ON ranked.grapher_slug = v.grapher_slug
         WHERE v.grapher_slug = ?`,
         [slug]
@@ -901,10 +918,6 @@ export async function createChart(
     if (req.query.inheritance) {
         shouldInherit = req.query.inheritance === "enable"
     }
-    let forceDatapage: boolean | undefined
-    if (req.query.forceDatapage) {
-        forceDatapage = req.query.forceDatapage === "true"
-    }
     // optional caller-supplied config UUID, e.g. chart-sync carrying a chart's
     // identity from staging to production
     const rawChartConfigId = req.query.configId as string | undefined
@@ -917,7 +930,6 @@ export async function createChart(
         const { chartId } = await saveGrapher(trx, {
             user: res.locals.user,
             newConfig: req.body,
-            forceDatapage,
             shouldInherit,
             chartConfigId,
         })
@@ -955,23 +967,18 @@ export async function updateChart(
     if (req.query.inheritance) {
         shouldInherit = req.query.inheritance === "enable"
     }
-    let forceDatapage: boolean | undefined
-    if (req.query.forceDatapage) {
-        forceDatapage = req.query.forceDatapage === "true"
-    }
 
-    const existingConfig = await expectChartById(trx, req.params.chartId)
+    const existingChart = await expectChartRowById(trx, req.params.chartId)
 
     try {
         const { chartId, savedPatch } = await saveGrapher(trx, {
             user: res.locals.user,
             newConfig: req.body,
-            existingConfig,
-            forceDatapage,
+            existingChart,
             shouldInherit,
         })
 
-        const logs = await getLogsByChartId(trx, existingConfig.id as number)
+        const logs = await getLogsByChartId(trx, existingChart.id)
         return {
             success: true,
             chartId,
@@ -1031,6 +1038,55 @@ async function replaceChartDimensions(
         ])
 }
 
+const chartPatchBodySchema = z.object({
+    published: z.boolean().optional(),
+    forceDatapage: z.boolean().optional(),
+})
+
+export async function patchChart(
+    req: Request,
+    res: HandlerResponse,
+    trx: db.KnexReadWriteTransaction
+) {
+    const parseResult = chartPatchBodySchema.safeParse(req.body)
+    if (!parseResult.success) {
+        throw new JsonError(
+            `Invalid request: ${parseResult.error.message}`,
+            400
+        )
+    }
+    const { published, forceDatapage } = parseResult.data
+    if (published === undefined && forceDatapage === undefined) {
+        throw new JsonError(
+            "Expected published or forceDatapage in the request body",
+            400
+        )
+    }
+
+    const chartId = await expectChartId(trx, req.params.chartId)
+    const chartRow = await expectChartRowById(trx, chartId)
+    const {
+        config: chart,
+        published: isPublished,
+        forceDatapage: storedForceDatapage,
+    } = chartRow
+    const user = res.locals.user
+
+    const forceDatapageChanged =
+        forceDatapage !== undefined && forceDatapage !== storedForceDatapage
+    if (forceDatapageChanged)
+        await setChartForceDatapage(trx, chartId, forceDatapage, user)
+
+    const publicationChanged =
+        published !== undefined && published !== isPublished
+    if (publicationChanged)
+        await setChartPublished(trx, chartRow, published, user)
+    else if (forceDatapageChanged && isPublished)
+        enqueueDeployChange(user, `Updating chart ${chart.slug}`)
+
+    return { success: true }
+}
+
 /**
  * Refresh `chart_dimensions` and the chart's grapher_config in R2 (both the
  * UUID-keyed object and, if published, the slug-keyed object).
@@ -1039,11 +1095,12 @@ async function refreshChartDimensionsAndR2(
     trx: db.KnexReadWriteTransaction,
     chartId: number,
     chartConfigId: string,
-    fullConfig: GrapherInterface
+    fullConfig: GrapherInterface,
+    published: boolean
 ): Promise<void> {
     await replaceChartDimensions(trx, chartId, fullConfig)
     await retrieveChartConfigFromDbAndSaveToR2(trx, chartConfigId)
-    if (fullConfig.isPublished && fullConfig.slug) {
+    if (published && fullConfig.slug) {
         await retrieveChartConfigFromDbAndSaveToR2(trx, chartConfigId, {
             directory: R2GrapherConfigDirectory.publishedGrapherBySlug,
             filename: `${fullConfig.slug}.json`,
@@ -1197,6 +1254,7 @@ async function upsertEtlConfigForChart(
             | "patchConfigIdETL"
             | "isInheritanceEnabled"
             | "etlConfigCatalogPath"
+            | "published"
         > & { patch: string; full: string }
     >(
         trx,
@@ -1206,6 +1264,7 @@ async function upsertEtlConfigForChart(
                 c.patchConfigId,
                 c.patchConfigIdETL,
                 c.isInheritanceEnabled,
+                c.published,
                 c.etlConfigCatalogPath,
                 cc_patch.config AS patch,
                 cc.config AS full
@@ -1389,9 +1448,15 @@ async function upsertEtlConfigForChart(
         ]
     )
 
-    await refreshChartDimensionsAndR2(trx, chartId, row.configId, newFullConfig)
+    await refreshChartDimensionsAndR2(
+        trx,
+        chartId,
+        row.configId,
+        newFullConfig,
+        Boolean(row.published)
+    )
 
-    if (newFullConfig.isPublished) {
+    if (row.published) {
         enqueueDeployChange(user, `Updating ETL config for chart ${chartId}`)
     }
 
@@ -1428,6 +1493,7 @@ export async function deleteChartsChartIdEtlConfig(
             | "patchConfigId"
             | "patchConfigIdETL"
             | "isInheritanceEnabled"
+            | "published"
         > & { patch: string; full: string }
     >(
         trx,
@@ -1437,6 +1503,7 @@ export async function deleteChartsChartIdEtlConfig(
                 c.patchConfigId,
                 c.patchConfigIdETL,
                 c.isInheritanceEnabled,
+                c.published,
                 cc_patch.config AS patch,
                 cc.config AS full
             FROM charts c
@@ -1548,9 +1615,15 @@ export async function deleteChartsChartIdEtlConfig(
         ]
     )
 
-    await refreshChartDimensionsAndR2(trx, chartId, row.configId, newFullConfig)
+    await refreshChartDimensionsAndR2(
+        trx,
+        chartId,
+        row.configId,
+        newFullConfig,
+        Boolean(row.published)
+    )
 
-    if (newFullConfig.isPublished) {
+    if (row.published) {
         enqueueDeployChange(
             res.locals.user,
             `Clearing ETL config for chart ${chartId}`
@@ -1565,7 +1638,10 @@ export async function deleteChart(
     res: HandlerResponse,
     trx: db.KnexReadWriteTransaction
 ) {
-    const chart = await expectChartById(trx, req.params.chartId)
+    const { config: chart, published } = await expectChartRowById(
+        trx,
+        req.params.chartId
+    )
     if (chart.id) {
         // Narrative charts don't block deletion; they're deleted along with it
         const otherReferences = _.omit(
@@ -1616,7 +1692,7 @@ export async function deleteChart(
         ])
     }
 
-    if (chart.isPublished) {
+    if (published) {
         await deleteGrapherConfigFromR2(
             R2GrapherConfigDirectory.publishedGrapherBySlug,
             `${chart.slug}.json`

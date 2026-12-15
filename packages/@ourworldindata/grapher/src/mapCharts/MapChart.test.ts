@@ -15,7 +15,7 @@ import { INAPPLICABLE_COLOR } from "../color/ColorScale"
 import { renderToStaticMarkup } from "react-dom/server"
 import { GrapherState } from "../core/GrapherState"
 import { legacyMapGrapher, legacyMapGrapherData } from "./MapChart.sample"
-import { legacyToOwidTableAndDimensions } from "../core/LegacyToOwidTable"
+import { buildOwidTableFromIndicators } from "../core/buildOwidTableFromIndicators"
 import {
     ColumnTypeNames,
     DimensionProperty,
@@ -74,22 +74,17 @@ it("combines projected data with its historical counterpart", () => {
     })
 
     const combinedSlug = `${SampleColumnSlugs.ProjectedPopulation}-${SampleColumnSlugs.Population}`
-    const projectionColumnInfos = [
-        {
-            projectedSlug: SampleColumnSlugs.ProjectedPopulation,
-            historicalSlug: SampleColumnSlugs.Population,
-            combinedSlug,
-            slugForIsProjectionColumn: `${combinedSlug}-isProjection`,
-        },
-    ]
 
     const manager: MapChartManager = {
         table,
         mapColumnSlug: SampleColumnSlugs.ProjectedPopulation,
         endTime: 2000,
-        projectionColumnInfoBySlug: new Map(
-            projectionColumnInfos.map((info) => [info.projectedSlug, info])
-        ),
+        mapProjectionColumnInfo: {
+            projectedSlug: SampleColumnSlugs.ProjectedPopulation,
+            historicalSlug: SampleColumnSlugs.Population,
+            combinedSlug,
+            slugForIsProjectionColumn: `${combinedSlug}-isProjection`,
+        },
     }
 
     const chartState = new MapChartState({ manager })
@@ -182,7 +177,7 @@ describe("not applicable entities", () => {
                     }),
                 },
             })
-            grapherState.inputTable = legacyToOwidTableAndDimensions(
+            grapherState.inputTable = buildOwidTableFromIndicators(
                 legacyMapGrapherData,
                 legacyMapGrapher.dimensions!,
                 legacyMapGrapher.selectedEntityColors

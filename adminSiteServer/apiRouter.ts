@@ -168,6 +168,7 @@ import {
     createChart,
     setChartTagsHandler,
     updateChart,
+    patchChart,
     deleteChart,
     getChartTagsJson,
     getChartRecordsJson,
@@ -282,6 +283,7 @@ postRouteWithRWTransaction(
     setChartTagsHandler
 )
 putRouteWithRWTransaction(apiRouter, "/charts/:chartId", updateChart)
+patchRouteWithRWTransaction(apiRouter, "/charts/:chartId", patchChart)
 deleteRouteWithRWTransaction(apiRouter, "/charts/:chartId", deleteChart)
 deleteRouteWithRWTransaction(
     apiRouter,

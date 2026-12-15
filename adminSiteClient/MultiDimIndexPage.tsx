@@ -439,7 +439,10 @@ function createColumns(
                     />
                 </div>
             ),
-            sorter: (a, b) => Number(b.published) - Number(a.published),
+            sorter: (a, b) =>
+                new Date(a.publishedAt ?? 0).getTime() -
+                new Date(b.publishedAt ?? 0).getTime(),
+            sortDirections: DESCEND_FIRST,
         },
         {
             title: (

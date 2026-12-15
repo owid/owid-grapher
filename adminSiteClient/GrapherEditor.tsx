@@ -20,8 +20,10 @@ export interface GrapherEditorProps {
     store: IndicatorStore
     details?: DetailsProvider
     catalogUrl?: ConfigEditorManager["catalogUrl"]
+    adminBaseUrl?: ConfigEditorManager["adminBaseUrl"]
     scatterDefaults?: ConfigEditorManager["scatterDefaults"]
     indicatorUrl?: ConfigEditorManager["indicatorUrl"]
+    chartPageBaseUrl?: ConfigEditorManager["chartPageBaseUrl"]
 
     onSave: ConfigEditorManager["onSave"]
     onChange?: ConfigEditorManager["onChange"]
@@ -79,12 +81,20 @@ export class GrapherEditor
         return this.props.catalogUrl
     }
 
+    get adminBaseUrl(): string | undefined {
+        return this.props.adminBaseUrl
+    }
+
     get scatterDefaults(): ConfigEditorManager["scatterDefaults"] {
         return this.props.scatterDefaults
     }
 
     get indicatorUrl(): ConfigEditorManager["indicatorUrl"] {
         return this.props.indicatorUrl
+    }
+
+    get chartPageBaseUrl(): ConfigEditorManager["chartPageBaseUrl"] {
+        return this.props.chartPageBaseUrl
     }
 
     get onSave(): ConfigEditorManager["onSave"] {

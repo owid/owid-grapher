@@ -22,6 +22,7 @@ import {
 import urljoin from "url-join"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
@@ -45,6 +46,7 @@ export const GrapherPage = (props: {
     relatedArticles?: PostReference[]
     baseUrl: string
     baseGrapherUrl: string
+    isPublished: boolean
     archiveContext?: ArchiveContext
     isPreviewing?: boolean
     topicArea?: string
@@ -55,6 +57,7 @@ export const GrapherPage = (props: {
         relatedArticles,
         baseGrapherUrl,
         baseUrl,
+        isPublished,
         archiveContext,
         isPreviewing,
         topicArea,
@@ -100,7 +103,11 @@ export const GrapherPage = (props: {
     const script = `const jsonConfig = ${serializeJSONForHTML({
         ...grapher,
         adminBaseUrl: ADMIN_BASE_URL,
-        bakedGrapherURL: BAKED_GRAPHER_URL,
+        fontsCssUrl: FONTS_CSS_URL,
+        chartPageUrl:
+            isPublished && grapher.slug
+                ? `${BAKED_GRAPHER_URL}/${grapher.slug}`
+                : undefined,
     })}
 const archiveContext = window._OWID_ARCHIVE_CONTEXT
 const isPreviewing = ${isPreviewing}

@@ -2,6 +2,7 @@ import * as _ from "lodash-es"
 import * as R from "remeda"
 import { extent } from "d3-array"
 import dayjs from "./dayjs.js"
+import { binarySearchSortedIndex } from "./TypedArrayUtils.js"
 import { formatLocale, FormatLocaleObject } from "d3-format"
 import striptags from "striptags"
 import {
@@ -263,6 +264,16 @@ export const toStartOfDayUtc = (date: dayjs.Dayjs): dayjs.Dayjs =>
 export function convertDaysSinceEpochToDate(dayAsYear: number): dayjs.Dayjs {
     // Same as epochDate().add(dayAsYear, "days"), but faster!
     return dayjs.utc(epochTimestamp() + Math.round(dayAsYear) * MS_PER_DAY)
+}
+
+/**
+ * The UTC year of a day given as days since the epoch. Same as
+ * convertDaysSinceEpochToDate(day).year(), without creating a dayjs object
+ */
+export function getYearFromDaysSinceEpoch(daysSinceEpoch: number): number {
+    return new Date(
+        epochTimestamp() + Math.round(daysSinceEpoch) * MS_PER_DAY
+    ).getUTCFullYear()
 }
 
 // Inverse of convertDaysSinceEpochToDate.
@@ -787,14 +798,14 @@ export const getIdealGridParams = ({
 }
 
 export const findClosestTimeIndex = (
-    timesAsc: Time[],
+    timesAsc: ArrayLike<number>,
     targetTime: Time,
     tolerance?: number // When not specified, the tolerance is infinite
 ): Time | undefined => {
-    const closestIndex = R.sortedIndex(timesAsc, targetTime)
+    const closestIndex = binarySearchSortedIndex(timesAsc, targetTime)
 
     // This value is >= targetTime, or undefined in case there is no such value in the arr
-    const higherOrEqualVal = timesAsc.at(closestIndex)
+    const higherOrEqualVal = timesAsc[closestIndex] as Time | undefined
     if (higherOrEqualVal === targetTime) return closestIndex
 
     // if tolerance is set to 0, and no exact match was found, return undefined
@@ -829,12 +840,12 @@ export const isPositiveInfinity = (
 ): timeBound is TimeBoundValue => timeBound === TimeBoundValue.positiveInfinity
 
 export const findClosestTime = (
-    timesAsc: Time[],
+    timesAsc: ArrayLike<number>,
     targetTime: Time,
     tolerance?: number
 ): Time | undefined => {
-    if (isNegativeInfinity(targetTime)) return timesAsc.at(0)
-    if (isPositiveInfinity(targetTime)) return timesAsc.at(-1)
+    if (isNegativeInfinity(targetTime)) return timesAsc[0]
+    if (isPositiveInfinity(targetTime)) return timesAsc[timesAsc.length - 1]
     const index = findClosestTimeIndex(timesAsc, targetTime, tolerance)
     return index !== undefined ? timesAsc[index] : undefined
 }
@@ -855,43 +866,10 @@ export interface DataValue {
     value: number | string | undefined
 }
 
-const valuesAtTimes = (
-    valueByTime: Map<number, string | number>,
-    targetTimes: Time[],
-    tolerance = 0
-): { time: number | undefined; value: string | number | undefined }[] => {
-    const timesAsc = sortNumeric(Array.from(valueByTime.keys()))
-    return targetTimes.map((targetTime) => {
-        const time = findClosestTime(timesAsc, targetTime, tolerance)
-        const value = time === undefined ? undefined : valueByTime.get(time)
-        return {
-            time,
-            value,
-        }
-    })
-}
-
-export const valuesByEntityAtTimes = (
-    valueByEntityAndTime: Map<string, Map<number, string | number>>,
-    targetTimes: Time[],
-    tolerance = 0
-): Map<string, DataValue[]> =>
-    es6mapValues(valueByEntityAndTime, (valueByTime) =>
-        valuesAtTimes(valueByTime, targetTimes, tolerance)
-    )
-
 export const diffDatesInDays = (a: dayjs.Dayjs, b: dayjs.Dayjs): number => {
     const aUtc = toStartOfDayUtc(a)
     const bUtc = toStartOfDayUtc(b)
     return Math.trunc((aUtc.valueOf() - bUtc.valueOf()) / MS_PER_DAY)
-}
-
-export const getYearFromISOStringAndDayOffset = (
-    epoch: string,
-    daysOffset: number
-): number => {
-    const date = dayjs.utc(epoch).add(daysOffset, "day")
-    return date.year()
 }
 
 export const sleep = (ms: number): Promise<void> =>
@@ -1026,7 +1004,10 @@ export function scrollIntoViewIfNeeded(
     }
 }
 
-export function rollingMap<T, U>(array: T[], mapper: (a: T, b: T) => U): U[] {
+export function rollingMap<T, U>(
+    array: ArrayLike<T>,
+    mapper: (a: T, b: T) => U
+): U[] {
     const result: U[] = []
     if (array.length <= 1) return result
     for (let i = 0; i < array.length - 1; i++) {

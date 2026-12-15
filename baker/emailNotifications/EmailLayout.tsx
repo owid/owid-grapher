@@ -101,12 +101,15 @@ export function EmailLayout({
     preview,
     baseUrl,
     header,
+    headerHref = baseUrl,
     children,
 }: {
     title: string
     preview: string
     baseUrl: string
     header: EmailHeaderVariant
+    /** Where the header links to. Defaults to the homepage. */
+    headerHref?: string
     children: ReactNode
 }): ReactNode {
     return (
@@ -138,7 +141,11 @@ export function EmailLayout({
                         backgroundColor: COLORS.background,
                     }}
                 >
-                    <Header baseUrl={baseUrl} variant={header} />
+                    <Header
+                        baseUrl={baseUrl}
+                        href={headerHref}
+                        variant={header}
+                    />
                     {children}
                 </Container>
                 <div
@@ -178,9 +185,11 @@ const HEADER_IMAGES: Record<EmailHeaderVariant, { file: string; alt: string }> =
 
 function Header({
     baseUrl,
+    href,
     variant,
 }: {
     baseUrl: string
+    href: string
     variant: EmailHeaderVariant
 }): ReactNode {
     const image = HEADER_IMAGES[variant]
@@ -191,7 +200,7 @@ function Header({
                 own text styles, in its place when images are blocked; the
                 navy background keeps it legible there, and the line-height
                 matching the image height centers it vertically. */}
-            <Link href={baseUrl} style={IMAGE_LINK_STYLE}>
+            <Link href={href} style={IMAGE_LINK_STYLE}>
                 <Img
                     className="header-image"
                     src={`${baseUrl}/${image.file}`}

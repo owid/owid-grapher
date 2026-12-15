@@ -7,6 +7,7 @@ import {
     MultiDimDataPagesTableName,
     MultiDimViewDimensionsTableName,
     MultiDimXChartConfigsTableName,
+    VariablesTableName,
     View,
 } from "@ourworldindata/types"
 import { latestGrapherConfigSchema } from "@ourworldindata/grapher"
@@ -60,18 +61,6 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         return JSON.parse(row.config)
     }
 
-    async function publishMultiDim(): Promise<void> {
-        const multiDim = await env
-            .testKnex(MultiDimDataPagesTableName)
-            .where({ catalogPath })
-            .first()
-        await env.request({
-            method: "PATCH",
-            path: `/multi-dims/${multiDim.id}`,
-            body: JSON.stringify({ published: true, slug: "energy-use" }),
-        })
-    }
-
     beforeEach(async () => {
         await seedDatasetAndVariables(env)
     })
@@ -112,6 +101,46 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         expect(config.$schema).toBe(latestGrapherConfigSchema)
         expect(config.hideSeriesLabels).toBe(true)
         expect(config).not.toHaveProperty("hideLegend")
+    })
+
+    it("keeps a view's map indicator as a map dimension through an indicator config change", async () => {
+        const otherCatalogPath = "grapher/test/energy#per_capita"
+        await env
+            .testKnex(VariablesTableName)
+            .where({ id: otherVariableId })
+            .update({ catalogPath: otherCatalogPath })
+        await upsertMultiDim([
+            {
+                ...totalView,
+                indicators: {
+                    y: [variableId, otherVariableId],
+                    map: otherCatalogPath,
+                },
+            },
+        ])
+        const expectedDimensions = [
+            { property: "y", variableId },
+            { property: "y", variableId: otherVariableId },
+            { property: "map", variableId: otherVariableId },
+        ]
+
+        const viewConfigIds = await getViewConfigIds()
+        const viewConfigId = viewConfigIds["metric=total"]
+        expect((await getConfig(viewConfigId)).dimensions).toEqual(
+            expectedDimensions
+        )
+
+        await env.request({
+            method: "PUT",
+            path: `/variables/${variableId}/grapherConfigETL`,
+            body: JSON.stringify({
+                $schema: latestGrapherConfigSchema,
+                note: "Indicator note",
+            }),
+        })
+        const remergedConfig = await getConfig(viewConfigId)
+        expect(remergedConfig.note).toBe("Indicator note")
+        expect(remergedConfig.dimensions).toEqual(expectedDimensions)
     })
 
     it("rejects a view config that declares no schema version", async () => {
@@ -227,29 +256,5 @@ describe("Multi-dim views", { timeout: 20000 }, () => {
         const config = await getConfig(viewConfigIds["metric=total"])
         expect(config.note).toBe("Indicator note")
         expect(config.title).toBe("Total energy use")
-    })
-
-    it("keeps views published when the indicator's config changes", async () => {
-        await upsertMultiDim([totalView, perCapitaView])
-        const viewConfigIds = await getViewConfigIds()
-
-        await publishMultiDim()
-
-        for (const chartConfigId of Object.values(viewConfigIds)) {
-            expect((await getConfig(chartConfigId)).isPublished).toBe(true)
-        }
-
-        await env.request({
-            method: "PUT",
-            path: `/variables/${variableId}/grapherConfigETL`,
-            body: JSON.stringify({
-                $schema: latestGrapherConfigSchema,
-                note: "Indicator note",
-            }),
-        })
-
-        const config = await getConfig(viewConfigIds["metric=total"])
-        expect(config.isPublished).toBe(true)
-        expect(config.note).toBe("Indicator note")
     })
 })

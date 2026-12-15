@@ -125,7 +125,6 @@ export const ADDITIONAL_REGION_PUBLISHERS = [
     "unicef",
     "unaids",
     "undp",
-    "oecd",
     "unsd",
 ] as const
 

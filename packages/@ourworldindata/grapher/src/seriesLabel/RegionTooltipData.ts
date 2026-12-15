@@ -9,6 +9,7 @@ import {
     getAggregatesInRegionSet,
     getContinents,
     getIncomeGroups,
+    MapRegionName,
     Region,
     RegionSet,
     type AggregateWithPublisher,
@@ -24,6 +25,10 @@ import { parseLabel } from "../core/RegionGroups.js"
 import { getCountriesByRegion } from "../mapCharts/MapHelpers.js"
 
 export type TooltipKey = RegionSet | "incomeGroups" | "continents"
+
+export type RegionTooltipTarget =
+    | { tooltipKey: TooltipKey; regionName: EntityName }
+    | { tooltipKey: RegionSet; regionName?: undefined }
 
 export interface TooltipRegion {
     name: EntityName
@@ -68,6 +73,14 @@ const descriptions: Record<TooltipKey, string> = {
     ihme_gbd_2:
         "The **Institute for Health Metrics and Evaluation (IHME)** groups countries into 21 regions for its Global Burden of Disease (GBD) study:",
     ucdp: "The **Uppsala Conflict Data Program (UCDP)** groups countries into [five world regions](https://ourworldindata.org/world-region-map-definitions#uppsala-conflict-data-program-ucdp):",
+    oecd_members:
+        "The **Organisation for Economic Co-operation and Development (OECD)** has [38 member countries](https://ourworldindata.org/world-region-map-definitions#organisation-for-economic-co-operation-and-development-oecd):",
+    oecd_dac:
+        "The **OECD** groups donors into [Development Assistance Committee (DAC) countries](https://ourworldindata.org/world-region-map-definitions#oecd-development-assistance-committee-dac-donors) and non-DAC countries that report their aid to it. DAC _members_ also include the EU institutions:",
+    oecd_oda:
+        "The **OECD** lists the [countries and territories eligible for official development assistance (ODA)](https://ourworldindata.org/world-region-map-definitions#oecd-development-assistance-committee-dac-aid-recipients). Its totals also include aid not assigned to a single country:",
+    eu_members:
+        "The **European Union (EU)** has [27 member countries](https://ourworldindata.org/world-region-map-definitions#european-union-eu):",
 }
 
 // Geographic display order: left-to-right on the map
@@ -315,6 +328,31 @@ export const customRegionDisplayOrder: Record<
         "Europe (UCDP)",
         "Asia and Oceania (UCDP)",
     ],
+    oecd_members: ["OECD countries", "Not in the OECD"],
+    oecd_dac: [
+        "DAC countries",
+        "Non-DAC countries",
+        "Not reporting aid to the OECD",
+    ],
+    oecd_oda: ["All recipient countries", "Not eligible for ODA"],
+    eu_members: ["European Union (27)", "Not in the European Union"],
+}
+
+export const tooltipTargetAliases: Record<EntityName, RegionTooltipTarget> = {
+    "DAC members": { tooltipKey: "oecd_dac", regionName: "DAC countries" },
+    "All recipients": {
+        tooltipKey: "oecd_oda",
+        regionName: "All recipient countries",
+    },
+    "Official donors": { tooltipKey: "oecd_dac" },
+}
+
+const mapRegionByTooltipKey: Partial<Record<TooltipKey, MapRegionName>> = {
+    eu_members: MapRegionName.Europe,
+}
+
+export function getMapRegionForKey(key: TooltipKey): MapRegionName {
+    return mapRegionByTooltipKey[key] ?? MapRegionName.World
 }
 
 export function hasTooltipData(

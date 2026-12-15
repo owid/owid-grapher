@@ -17,7 +17,11 @@ import { isTouchDevice, roundForSvg } from "@ourworldindata/utils"
 import { FIGMA_TEXT_NODE_BREAK_DY, Halo } from "@ourworldindata/components"
 import { RegionTooltip } from "./RegionTooltip.js"
 import { SeriesLabelAnnotations } from "./SeriesLabelAnnotations.js"
-import { getDescriptionForKey, getRegionsForKey } from "./RegionTooltipData.js"
+import {
+    getDescriptionForKey,
+    getMapRegionForKey,
+    getRegionsForKey,
+} from "./RegionTooltipData.js"
 
 const defaultColors: Record<TextRole, string> = {
     name: GRAPHER_DARK_TEXT,
@@ -446,11 +450,12 @@ function TooltipTrigger({
                 onHidden={() => setTooltipRemountKey((k) => !k)}
                 content={
                     <>
-                        {tooltipKey && regionName && (
+                        {tooltipKey && (
                             <RegionTooltip
                                 key={tooltipRemountKey.toString()}
                                 description={getDescriptionForKey(tooltipKey)}
                                 regions={getRegionsForKey(tooltipKey)}
+                                mapRegion={getMapRegionForKey(tooltipKey)}
                                 initiallyHighlightedRegion={regionName}
                             />
                         )}

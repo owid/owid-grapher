@@ -84,7 +84,7 @@ export const getGrapherChecksumsFromDb = async (
         JOIN chart_configs cc on c.configId = cc.id
         JOIN chart_dimensions cd on cd.chartId = c.id
         JOIN variables v on cd.variableId = v.id
-        WHERE cc.config ->> "$.isPublished" = "true"
+        WHERE c.published
         ${slugs ? `AND cc.slug IN (${slugs.map(() => "?").join(",")})` : ""}
         GROUP BY c.id
         ORDER BY c.id

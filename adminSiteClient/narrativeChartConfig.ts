@@ -3,8 +3,9 @@ import {
     GrapherInterface,
     NARRATIVE_CHART_PROPS_TO_OMIT,
     NARRATIVE_CHART_PROPS_TO_PERSIST,
+    NARRATIVE_CHART_MAP_PROPS_TO_PERSIST,
 } from "@ourworldindata/types"
-import { diffGrapherConfigs } from "@ourworldindata/utils"
+import { diffGrapherConfigs, merge } from "@ourworldindata/utils"
 import { defaultGrapherConfig } from "@ourworldindata/grapher"
 
 /**
@@ -31,10 +32,18 @@ export function makeNarrativeChartPatchConfig(
 
     // The props that are always persisted in a narrative chart's config,
     // even if they match the parent chart's config
-    const alwaysPersistedProps = _.pick(
+    const alwaysPersistedProps: GrapherInterface = _.pick(
         liveConfigWithDefaults,
         NARRATIVE_CHART_PROPS_TO_PERSIST
     )
 
-    return { ...patchToParent, ...alwaysPersistedProps }
+    // The map props that are always persisted as well,
+    // but only if the chart has a map tab
+    if (liveConfigWithDefaults.hasMapTab)
+        alwaysPersistedProps.map = _.pick(
+            liveConfigWithDefaults.map,
+            NARRATIVE_CHART_MAP_PROPS_TO_PERSIST
+        )
+
+    return merge(patchToParent, alwaysPersistedProps)
 }

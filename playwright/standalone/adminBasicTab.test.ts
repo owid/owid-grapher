@@ -167,6 +167,10 @@ const x = (indicator: FixtureIndicator): OwidChartDimensionInterface => ({
     property: DimensionProperty.x,
     variableId: indicator.id,
 })
+const map = (indicator: FixtureIndicator): OwidChartDimensionInterface => ({
+    property: DimensionProperty.map,
+    variableId: indicator.id,
+})
 
 test.describe("Tabs", () => {
     test("adding a chart type from the same group combines it with the current one", async ({
@@ -755,6 +759,64 @@ test.describe("Indicators", () => {
         expect(config.subtitle).toBeUndefined()
         expect(config.note).toBeUndefined()
         expect(config.hasMapTab).toBeFalsy()
+    })
+})
+
+test.describe("Map indicator", () => {
+    test("adding a map indicator writes a map dimension", async ({
+        seedChart,
+        openEditor,
+    }) => {
+        const editor = await openEditor(
+            await seedChart({
+                ...lineChart(indicators.coalEmissions, indicators.oilEmissions),
+                hasMapTab: true,
+            })
+        )
+        const selector = await openIndicatorSelector(editor, "Map")
+        await selector.result(indicators.oilEmissions.name).check()
+        await expect(selector.chosen).toHaveText([/^CO2 emissions from oil/])
+        await selector.confirm()
+
+        await expect(slotIndicators(editor, "Map")).toHaveText([
+            indicators.oilEmissions.name,
+        ])
+        expect(await editor.saveChanges()).toEqual({
+            dimensions: [
+                y(indicators.coalEmissions),
+                y(indicators.oilEmissions),
+                map(indicators.oilEmissions),
+            ],
+        })
+    })
+
+    test("removing the map indicator deletes the map dimension", async ({
+        seedChart,
+        openEditor,
+    }) => {
+        const editor = await openEditor(
+            await seedChart({
+                ...lineChart(indicators.coalEmissions, indicators.oilEmissions),
+                hasMapTab: true,
+                dimensions: [
+                    y(indicators.coalEmissions),
+                    y(indicators.oilEmissions),
+                    map(indicators.oilEmissions),
+                ],
+            })
+        )
+
+        await removeButton(
+            indicatorSlot(editor, "Map").locator(".DimensionCard")
+        ).click()
+
+        await expect(slotIndicators(editor, "Map")).toHaveCount(0)
+        expect(await editor.saveChanges()).toEqual({
+            dimensions: [
+                y(indicators.coalEmissions),
+                y(indicators.oilEmissions),
+            ],
+        })
     })
 })
 

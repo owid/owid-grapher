@@ -1,6 +1,6 @@
 import * as React from "react"
 import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
-import { CATALOG_URL } from "../settings/clientSettings.mjs"
+import { ADMIN_BASE_URL, CATALOG_URL } from "../settings/clientSettings.mjs"
 import { AdminAppContext } from "./AdminAppContext.js"
 import { GrapherEditor, GrapherEditorProps } from "./GrapherEditor.js"
 import {
@@ -15,6 +15,7 @@ export function AdminGrapherEditor(
         | "store"
         | "details"
         | "catalogUrl"
+        | "adminBaseUrl"
         | "indicatorUrl"
         | "syncTabWithUrl"
         | "onModifiedChange"
@@ -32,6 +33,7 @@ export function AdminGrapherEditor(
                 store={store}
                 details={details}
                 catalogUrl={CATALOG_URL}
+                adminBaseUrl={ADMIN_BASE_URL}
                 indicatorUrl={adminIndicatorUrl}
                 syncTabWithUrl
                 onModifiedChange={setIsModified}

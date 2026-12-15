@@ -16,7 +16,6 @@ const parseIntOrUndefined = (value: string | undefined): number | undefined => {
 type Environment = "development" | "staging" | "production"
 export const ENV: Environment = (process.env.ENV as Environment) || "production"
 export const IS_ARCHIVE: boolean = process.env.IS_ARCHIVE === "true"
-export const COMMIT_SHA = process.env.COMMIT_SHA
 
 export const SENTRY_DSN: string | undefined = process.env.SENTRY_DSN
 export const SENTRY_ADMIN_DSN: string | undefined = process.env.SENTRY_ADMIN_DSN
@@ -33,6 +32,8 @@ export const ARCHIVE_BASE_URL: string | null =
 
 export const BAKED_GRAPHER_URL: string =
     process.env.BAKED_GRAPHER_URL ?? `${BAKED_BASE_URL}/grapher`
+
+export const FONTS_CSS_URL: string = `${BAKED_BASE_URL}/fonts.css`
 
 // Thumbnails are rendered by Cloudflare functions, which the admin server doesn't
 // serve, so in development they come from production unless set (e.g. to the
@@ -65,8 +66,10 @@ export const ADMIN_BASE_URL: string =
 export const DATA_API_URL: string =
     process.env.DATA_API_URL ?? "https://api.ourworldindata.org/v1/indicators"
 
+const PRODUCTION_CATALOG_URL = "https://catalog.ourworldindata.org"
+
 export const CATALOG_URL: string =
-    process.env.CATALOG_URL ?? "https://catalog.ourworldindata.org"
+    process.env.CATALOG_URL ?? PRODUCTION_CATALOG_URL
 
 export const ALGOLIA_ID: string = process.env.ALGOLIA_ID ?? ""
 export const ALGOLIA_SEARCH_KEY: string = process.env.ALGOLIA_SEARCH_KEY ?? ""

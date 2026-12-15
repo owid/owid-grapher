@@ -23,7 +23,6 @@ import {
     ColumnTypeMap,
 } from "@ourworldindata/core-table"
 import {
-    valuesByEntityAtTimes,
     es6mapValues,
     exposeInstanceOnWindow,
     DataValue,
@@ -113,6 +112,9 @@ export class DataTable extends React.Component<DataTableProps> {
             this.manager.closestTimelineMinTime ?? -Infinity,
             this.manager.closestTimelineMaxTime ?? Infinity
         )
+        if (!table.timeColumn.isMissing) {
+            table = table.sortBy([table.entityNameSlug, table.timeColumn.slug])
+        }
 
         return table
     }
@@ -465,8 +467,13 @@ export class DataTable extends React.Component<DataTableProps> {
                                     >
                                         {valuesForEntity?.sparkline && (
                                             <Sparkline
-                                                owidRows={
+                                                originalTimes={
                                                     valuesForEntity.sparkline
+                                                        .originalTimes
+                                                }
+                                                values={
+                                                    valuesForEntity.sparkline
+                                                        .values
                                                 }
                                                 strokeStyle={
                                                     isProjection
@@ -728,11 +735,18 @@ export class DataTable extends React.Component<DataTableProps> {
                     targetTimeMode,
                 })
 
-            // Add data for sparklines
+            // Add data for sparklines (including entities that have no values
+            // within the target time window)
             if (this.columnHasSparkline(coreTableColumn)) {
-                for (const [entityName, values] of valuesByEntityName) {
-                    values.sparkline =
-                        coreTableColumn.owidRowsByEntityName.get(entityName)
+                const sparklinesByEntityName =
+                    coreTableColumn.originalTimesAndValuesByEntityName
+                for (const [entityName, sparkline] of sparklinesByEntityName) {
+                    const values = valuesByEntityName.get(entityName)
+                    if (values) {
+                        values.sparkline = sparkline
+                    } else {
+                        valuesByEntityName.set(entityName, { sparkline })
+                    }
                 }
             }
 
@@ -820,8 +834,7 @@ export class DataTable extends React.Component<DataTableProps> {
         coreTableColumn: CoreColumn
         targetTimes: number[]
     }): Map<string, (DataValue | undefined)[]> {
-        return valuesByEntityAtTimes(
-            coreTableColumn.valueByEntityNameAndOriginalTime,
+        return coreTableColumn.valuesByEntityNameAtOriginalTimes(
             targetTimes,
             coreTableColumn.tolerance
         )

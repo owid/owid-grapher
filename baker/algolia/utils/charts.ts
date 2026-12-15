@@ -118,7 +118,7 @@ async function getRawChartsRecords(
                    c.updatedAt
             FROM charts c
                      LEFT JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config ->> "$.isPublished" = 'true'
+            WHERE c.published
             -- NOT tagged "Unlisted"
             AND NOT EXISTS (
                 SELECT 1 FROM chart_tags ct_unlisted

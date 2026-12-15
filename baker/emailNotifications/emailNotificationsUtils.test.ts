@@ -1,7 +1,9 @@
 import { expect, it, describe } from "vitest"
 import {
     EmailNotificationsSubscriber,
+    addUtmParams,
     areWebhooksMissing,
+    makeUtmCampaign,
     NotificationEmailItem,
     fillPostmarkTemplate,
     filterItemsForSubscriber,
@@ -217,7 +219,10 @@ describe(formatItemDate, () => {
 
 describe(groupSubscribersByItems, () => {
     const article = makeItem({ slug: "article" })
-    const dataInsight = makeItem({ slug: "data-insight", type: "data-insight" })
+    const dataInsight = makeItem({
+        slug: "data-insight",
+        type: "data-insight",
+    })
 
     it("puts subscribers who get the same items into one group", () => {
         const allTypes = makeSubscriber({ userId: 1 })
@@ -336,5 +341,58 @@ describe(areWebhooksMissing, () => {
                 now: twoHoursLater,
             })
         ).toBe(false)
+    })
+})
+
+describe(makeUtmCampaign, () => {
+    it("names the send by its frequency and UTC date", () => {
+        expect(makeUtmCampaign("daily", new Date("2026-12-07T23:30:00Z"))).toBe(
+            "daily-2026-12-07"
+        )
+    })
+})
+
+describe(addUtmParams, () => {
+    const baseUrl = "https://ourworldindata.org"
+    const tracking = {
+        baseUrl,
+        campaign: "weekly-2026-12-07",
+        content: "life-expectancy",
+    }
+    const utm =
+        "utm_source=OWID%20Topic%20Notifications&utm_medium=email&utm_campaign=weekly-2026-12-07&utm_content=life-expectancy"
+
+    it("adds the parameters to links to our site", () => {
+        expect(addUtmParams(`${baseUrl}/life-expectancy`, tracking)).toBe(
+            `${baseUrl}/life-expectancy?${utm}`
+        )
+    })
+
+    it("keeps the link's own query string as is, and its fragment", () => {
+        expect(
+            addUtmParams(
+                `${baseUrl}/grapher/life-expectancy?country=USA~GBR&tab=map#sources`,
+                tracking
+            )
+        ).toBe(
+            `${baseUrl}/grapher/life-expectancy?country=USA~GBR&tab=map&${utm}#sources`
+        )
+    })
+
+    it("leaves links to other sites alone", () => {
+        const href = "https://www.who.int/news-room/fact-sheets"
+        expect(addUtmParams(href, tracking)).toBe(href)
+    })
+
+    it("leaves links that already carry their own UTM parameters alone", () => {
+        const href = `${baseUrl}/donate?utm_source=other`
+        expect(addUtmParams(href, tracking)).toBe(href)
+    })
+
+    it("leaves anything that isn't an absolute URL alone", () => {
+        expect(addUtmParams("/latest", tracking)).toBe("/latest")
+        expect(addUtmParams("mailto:info@ourworldindata.org", tracking)).toBe(
+            "mailto:info@ourworldindata.org"
+        )
     })
 })

@@ -19,6 +19,7 @@ export interface FetchingGrapherProps {
     queryStr?: string
     externalBounds?: Bounds
     noCache?: boolean
+    chartPageBaseUrl?: string
 }
 
 export function FetchingGrapher(
@@ -31,7 +32,7 @@ export function FetchingGrapher(
     >(undefined)
 
     const grapherStateRef = useMaybeGlobalGrapherStateRef({
-        ...props.config,
+        ...addChartPageUrl(props.config ?? {}, props.chartPageBaseUrl),
         additionalDataLoaderFn: (catalogKey) =>
             loadCatalogData(catalogKey, {
                 baseUrl: props.catalogUrl,
@@ -74,10 +75,10 @@ export function FetchingGrapher(
                     const migratedConfig =
                         migrateGrapherConfigToLatestVersion(fetchedConfig)
 
-                    const mergedConfig = {
-                        ...migratedConfig,
-                        ...props.config,
-                    }
+                    const mergedConfig = addChartPageUrl(
+                        { ...migratedConfig, ...props.config },
+                        props.chartPageBaseUrl
+                    )
                     setDownloadedConfig(mergedConfig)
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
@@ -88,6 +89,8 @@ export function FetchingGrapher(
                     unstable_batchedUpdates(() => {
                         grapherStateRef.current.reset()
                         grapherStateRef.current.updateFromObject(mergedConfig)
+                        grapherStateRef.current.chartPageUrl =
+                            mergedConfig.chartPageUrl
                         grapherStateRef.current.legacyConfigAsAuthored =
                             mergedConfig
                         grapherStateRef.current.isConfigReady = true
@@ -112,7 +115,7 @@ export function FetchingGrapher(
         return (): void => {
             abortController.abort()
         }
-    }, [props.config, props.configUrl, grapherStateRef])
+    }, [props.config, props.configUrl, props.chartPageBaseUrl, grapherStateRef])
 
     React.useEffect(() => {
         let isCancelled = false
@@ -168,4 +171,12 @@ export function FetchingGrapher(
         />
     )
     /* oxlint-enable react/refs */
+}
+
+function addChartPageUrl(
+    config: GrapherProgrammaticInterface,
+    chartPageBaseUrl: string | undefined
+): GrapherProgrammaticInterface {
+    if (config.chartPageUrl || !chartPageBaseUrl || !config.slug) return config
+    return { ...config, chartPageUrl: `${chartPageBaseUrl}/${config.slug}` }
 }

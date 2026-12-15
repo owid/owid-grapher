@@ -569,6 +569,7 @@ function AllChartsBlockPreview({
                 className={GRAPHER_PREVIEW_CLASS}
                 isEmbeddedInAnOwidPage
                 isEmbeddedInADataPage={false}
+                isPublished={true}
                 config={PREVIEW_GRAPHER_CONFIG}
                 isPreviewing={isPreviewing}
             />

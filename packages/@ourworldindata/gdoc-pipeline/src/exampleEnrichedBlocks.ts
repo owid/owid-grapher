@@ -861,7 +861,7 @@ export const enrichedBlockExamples: Record<
         subtitle:
             "Our explorers show even more data than our normal visualizations.",
         explorers: [
-            { url: "https://ourworldindata.org/explorers/energy" },
+            { url: "https://ourworldindata.org/grapher/energy-mix" },
             { url: "https://ourworldindata.org/explorers/poverty-explorer" },
         ],
         parseErrors: [],

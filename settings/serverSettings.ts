@@ -16,6 +16,7 @@ if (baseDir === undefined) throw new Error("could not locate base package.json")
 import * as clientSettings from "./clientSettings.mjs"
 import { getContainerName } from "./stagingHostname.js"
 import { parseIntOrUndefined } from "@ourworldindata/utils"
+import { PRODUCTION_CATALOG_URL } from "@ourworldindata/types"
 
 const serverSettings = process.env ?? {}
 
@@ -86,6 +87,8 @@ export const ADMIN_BASE_URL: string = clientSettings.ADMIN_BASE_URL
 export const BAKED_GRAPHER_URL: string =
     serverSettings.BAKED_GRAPHER_URL ?? `${BAKED_BASE_URL}/grapher`
 
+export const FONTS_CSS_URL: string = clientSettings.FONTS_CSS_URL
+
 export const BLOG_POSTS_PER_PAGE: number =
     parseIntOrUndefined(serverSettings.BLOG_POSTS_PER_PAGE) ?? 21
 export const BLOG_SLUG: string = serverSettings.BLOG_SLUG ?? "latest"
@@ -122,6 +125,18 @@ export const ALGOLIA_SECRET_KEY: string =
     serverSettings.ALGOLIA_SECRET_KEY ?? ""
 export const ALGOLIA_INDEXING: boolean =
     serverSettings.ALGOLIA_INDEXING === "true"
+export const TURBOPUFFER_API_KEY: string =
+    serverSettings.TURBOPUFFER_API_KEY ?? ""
+// Lets indexToTurbopuffer write production's namespaces (baker/turbopuffer/readme.md)
+export const TURBOPUFFER_INDEXING: boolean =
+    serverSettings.TURBOPUFFER_INDEXING === "true"
+// Gives each staging server its own namespaces (baker/turbopuffer/readme.md)
+export const TURBOPUFFER_NAMESPACE_PREFIX: string =
+    serverSettings.TURBOPUFFER_NAMESPACE_PREFIX ?? ""
+// The regions the indexer writes by default, comma-separated: Frankfurt
+// (aws-eu-central-1) alone when unset (parseTurbopufferRegions)
+export const TURBOPUFFER_REGIONS: string =
+    serverSettings.TURBOPUFFER_REGIONS ?? ""
 
 export const UNCATEGORIZED_TAG_ID: number =
     parseIntOrUndefined(serverSettings.UNCATEGORIZED_TAG_ID) ?? 375
@@ -140,6 +155,9 @@ export const GDOCS_PRIVATE_KEY: string = (
     .replaceAll('"', "")
     .replaceAll("'", "")
 export const GDOCS_CLIENT_EMAIL: string = clientSettings.GDOCS_CLIENT_EMAIL
+/** Drive folder for gdoc migration test docs */
+export const GDOCS_MIGRATION_TEST_FOLDER: string =
+    serverSettings.GDOCS_MIGRATION_TEST_FOLDER ?? ""
 
 export const GDOCS_DONATE_FAQS_DOCUMENT_ID: string =
     serverSettings.GDOCS_DONATE_FAQS_DOCUMENT_ID ?? ""
@@ -222,6 +240,12 @@ export const GRAPHER_CONFIG_R2_BUCKET_PATH: string | undefined =
     serverSettings.GRAPHER_CONFIG_R2_BUCKET_PATH
 
 export const DATA_API_URL: string = clientSettings.DATA_API_URL
+// Where the ETL of this environment publishes the files dataset pages are built
+// from. Production publishes them to the catalog; a staging server sets its own
+// folder, e.g. "https://api-staging.owid.io/staging-site-<branch>/v1/dataset-pages".
+// Only the bake reads it, so it stays out of the client bundle.
+export const DATASET_PAGES_URL: string =
+    serverSettings.DATASET_PAGES_URL || PRODUCTION_CATALOG_URL
 export const CATALOG_URL: string = clientSettings.CATALOG_URL
 
 export const FEATURE_FLAGS = clientSettings.FEATURE_FLAGS

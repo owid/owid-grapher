@@ -201,6 +201,43 @@ describe(SeriesLabelState, () => {
         ])
     })
 
+    it.each([
+        ["OECD countries", "oecd_members"],
+        ["DAC countries", "oecd_dac"],
+        ["Non-DAC countries", "oecd_dac"],
+        ["DAC members", "oecd_dac"],
+        ["All recipient countries", "oecd_oda"],
+        ["All recipients", "oecd_oda"],
+        ["European Union (27)", "eu_members"],
+    ])(
+        "attaches the region tooltip of a region without a publisher suffix (%s) to its name",
+        (text, tooltipKey) => {
+            const label = new SeriesLabelState({
+                text,
+                maxWidth: Infinity,
+                fontSize: FONT_SIZE,
+                showRegionTooltip: true,
+            })
+
+            expect(label.tooltipTargets).toMatchObject([
+                { role: "name", content: { regionTooltip: { tooltipKey } } },
+            ])
+        }
+    )
+
+    it("shows a whole set's hover, highlighting no region, for an entity that stands for the set", () => {
+        const label = new SeriesLabelState({
+            text: "Official donors",
+            maxWidth: Infinity,
+            fontSize: FONT_SIZE,
+            showRegionTooltip: true,
+        })
+
+        const [target] = label.tooltipTargets
+        expect(target.role).toBe("name")
+        expect(target.content.regionTooltip).toEqual({ tooltipKey: "oecd_dac" })
+    })
+
     it("only attaches a tooltip if the suffix names a known region publisher", () => {
         const label = new SeriesLabelState({
             text: "Africa (FAKE)",

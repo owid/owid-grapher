@@ -95,7 +95,6 @@ export interface ExplorerProps extends SerializedGridProgram {
     selection?: SelectionArray
     adminBaseUrl: string
     bakedBaseUrl: string
-    bakedGrapherUrl: string
     dataApiUrl: string
     catalogUrl: string
     bounds?: Bounds
@@ -201,7 +200,6 @@ export class Explorer
 {
     analytics = new GrapherAnalytics()
     grapherState: GrapherState
-    isOnArchivalPage: boolean
     inputTableTransformer = (table: OwidTable) => table
 
     constructor(props: ExplorerProps) {
@@ -232,7 +230,6 @@ export class Explorer
         const { archiveContext } = props
         const isOnArchivalPage = archiveContext?.type === "archive-page"
         const assetMaps = isOnArchivalPage ? archiveContext?.assets : undefined
-        this.isOnArchivalPage = isOnArchivalPage
         this.grapherState = new GrapherState({
             staticBounds: props.staticBounds,
             bounds: props.bounds,
@@ -240,6 +237,8 @@ export class Explorer
             manager: this,
             isEmbeddedInAnOwidPage: this.props.isEmbeddedInAnOwidPage,
             adminBaseUrl: this.adminBaseUrl,
+            chartPageUrl: this.chartPageUrl,
+            fontsCssUrl: this.fontsCssUrl,
             canHideExternalControlsInEmbed: true,
             // Iframe embeds are 600px tall when external controls are hidden.
             // Explorer controls need another 96px, so the embed code we
@@ -325,7 +324,6 @@ export class Explorer
     dataApiUrl = this.props.dataApiUrl
     catalogUrl = this.props.catalogUrl
     adminBaseUrl = this.props.adminBaseUrl
-    bakedGrapherUrl = this.props.bakedGrapherUrl
 
     selection = this.props.selection?.hasSelection
         ? this.props.selection
@@ -610,9 +608,6 @@ export class Explorer
                 finalGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            baseUrl: this.baseUrl,
-            bakedGrapherURL: this.bakedBaseUrl,
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -677,8 +672,6 @@ export class Explorer
                 partialGrapherConfig,
                 this.explorerProgram.grapherConfig
             ),
-            bakedGrapherURL: this.bakedBaseUrl,
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -849,8 +842,6 @@ export class Explorer
 
         const config: GrapherProgrammaticInterface = {
             ...this.explorerProgram.grapherConfig,
-            bakedGrapherURL: this.bakedBaseUrl,
-            adminBaseUrl: this.adminBaseUrl,
             hideEntityControls: this.showExplorerControls,
             enableMapSelection: this.enableMapSelection,
         }
@@ -1139,15 +1130,12 @@ export class Explorer
         return `${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
     }
 
-    @computed get baseUrl() {
-        let archiveUrl = undefined
-        if (this.isOnArchivalPage) {
-            archiveUrl = this.props.archiveContext?.archiveUrl
-        }
-        return (
-            archiveUrl ??
-            `${this.bakedBaseUrl}/${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
-        )
+    @computed get chartPageUrl(): string {
+        return `${this.bakedBaseUrl}/${EXPLORERS_ROUTE_FOLDER}/${this.props.slug}`
+    }
+
+    @computed private get fontsCssUrl(): string {
+        return `${this.bakedBaseUrl}/fonts.css`
     }
 
     @computed get grapherTable() {

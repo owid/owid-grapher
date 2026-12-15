@@ -1,4 +1,11 @@
-import { CSSProperties, Fragment, ReactNode } from "react"
+import {
+    ComponentProps,
+    CSSProperties,
+    Fragment,
+    ReactNode,
+    createContext,
+    useContext,
+} from "react"
 import {
     Column,
     Heading,
@@ -33,9 +40,34 @@ import { formatAuthors } from "@ourworldindata/utils"
 import { splitLeadImage } from "../../site/latest/latestUtils.js"
 import {
     EmailNotificationsSubscriber,
+    LinkTrackingOptions,
     NotificationEmailItem,
+    addUtmParams,
     formatItemDate,
+    makeUtmCampaign,
 } from "./emailNotificationsUtils.js"
+
+/**
+ * UTM parameters for the links in the part of the email being rendered, so
+ * the site's analytics can tell which send, and which item in it, a visit
+ * came from.
+ */
+const LinkTrackingContext = createContext<LinkTrackingOptions | undefined>(
+    undefined
+)
+
+function useTrackedHref(href: string): string {
+    const tracking = useContext(LinkTrackingContext)
+    return tracking ? addUtmParams(href, tracking) : href
+}
+
+/** A link that carries the UTM parameters of the part of the email it's in. */
+function TrackedLink({
+    href,
+    ...props
+}: ComponentProps<typeof Link> & { href: string }) {
+    return <Link {...props} href={useTrackedHref(href)} />
+}
 
 /**
  * Leads with what's new rather than a generic "update", which reads like a
@@ -77,26 +109,41 @@ function NotificationEmail({
     now,
 }: NotificationEmailProps) {
     const updatePreferencesUrl = `${apiBaseUrl}/request-link?token=${subscriber.token}`
+    // Every subscriber in a send has the same frequency.
+    const campaign = makeUtmCampaign(subscriber.frequency, now)
     return (
         <EmailLayout
             title={makeNotificationEmailSubject(items)}
             preview={items.map((item) => item.title).join(" · ")}
             baseUrl={baseUrl}
+            headerHref={addUtmParams(baseUrl, {
+                baseUrl,
+                campaign,
+                content: "header",
+            })}
             header="update"
         >
             <EmailContent>
                 {items.map((item, index) => (
                     <Fragment key={item.url}>
                         {index > 0 && <Spacer height={32} />}
-                        <Item item={item} now={now} />
+                        <LinkTrackingContext.Provider
+                            value={{ baseUrl, campaign, content: item.slug }}
+                        >
+                            <Item item={item} now={now} />
+                        </LinkTrackingContext.Provider>
                     </Fragment>
                 ))}
             </EmailContent>
-            <Footer
-                email={subscriber.email}
-                baseUrl={baseUrl}
-                updatePreferencesUrl={updatePreferencesUrl}
-            />
+            <LinkTrackingContext.Provider
+                value={{ baseUrl, campaign, content: "footer" }}
+            >
+                <Footer
+                    email={subscriber.email}
+                    baseUrl={baseUrl}
+                    updatePreferencesUrl={updatePreferencesUrl}
+                />
+            </LinkTrackingContext.Provider>
         </EmailLayout>
     )
 }
@@ -172,12 +219,12 @@ function ItemTitle({ item }: { item: NotificationEmailItem }) {
                 color: COLORS.text,
             }}
         >
-            <Link
+            <TrackedLink
                 href={item.url}
                 style={{ color: COLORS.text, textDecoration: "none" }}
             >
                 {item.title}
-            </Link>
+            </TrackedLink>
         </Heading>
     )
 }
@@ -220,7 +267,7 @@ function ReadMoreLink({
                 margin: hasBylineBelow ? "0 0 16px" : 0,
             }}
         >
-            <Link
+            <TrackedLink
                 href={href}
                 style={{
                     color: COLORS.vermillion,
@@ -229,7 +276,7 @@ function ReadMoreLink({
                 }}
             >
                 <u>{label}</u> →
-            </Link>
+            </TrackedLink>
         </Text>
     )
 }
@@ -312,7 +359,7 @@ function ArticleCard({ item }: { item: NotificationEmailItem }) {
             }}
         >
             {item.thumbnailUrl && (
-                <Link href={item.url} style={IMAGE_LINK_STYLE}>
+                <TrackedLink href={item.url} style={IMAGE_LINK_STYLE}>
                     <Img
                         src={item.thumbnailUrl}
                         alt=""
@@ -323,7 +370,7 @@ function ArticleCard({ item }: { item: NotificationEmailItem }) {
                             margin: "0 0 24px",
                         }}
                     />
-                </Link>
+                </TrackedLink>
             )}
             <ItemTitle item={item} />
             {item.excerptBlocks ? (
@@ -462,7 +509,7 @@ function Block({
         case "cta":
             return (
                 <Text style={{ ...BODY_TEXT, margin: "16px 0" }}>
-                    <Link
+                    <TrackedLink
                         href={block.url}
                         style={{
                             color: COLORS.text,
@@ -471,7 +518,7 @@ function Block({
                         }}
                     >
                         <u>{block.text}</u> →
-                    </Link>
+                    </TrackedLink>
                 </Text>
             )
         case "image": {
@@ -495,9 +542,9 @@ function Block({
             )
             if (!imageHref) return image
             return (
-                <Link href={imageHref} style={IMAGE_LINK_STYLE}>
+                <TrackedLink href={imageHref} style={IMAGE_LINK_STYLE}>
                     {image}
-                </Link>
+                </TrackedLink>
             )
         }
     }
@@ -516,7 +563,7 @@ function SpanElement({ span }: { span: Span }): ReactNode {
         case "span-link":
         case "span-ref":
             return (
-                <Link
+                <TrackedLink
                     href={span.url}
                     style={{
                         color: "inherit",
@@ -524,7 +571,7 @@ function SpanElement({ span }: { span: Span }): ReactNode {
                     }}
                 >
                     <Spans spans={span.children} />
-                </Link>
+                </TrackedLink>
             )
         case "span-bold":
             return (
@@ -578,6 +625,7 @@ function Footer({
     baseUrl: string
     updatePreferencesUrl: string
 }) {
+    const latestUrl = useTrackedHref(`${baseUrl}/latest`)
     return (
         <EmailFooter>
             <Text
@@ -587,9 +635,7 @@ function Footer({
                     textAlign: "center",
                 }}
             >
-                <EmailButton href={`${baseUrl}/latest`}>
-                    Keep browsing
-                </EmailButton>
+                <EmailButton href={latestUrl}>Keep browsing</EmailButton>
             </Text>
             <Section
                 style={{
@@ -599,12 +645,12 @@ function Footer({
             >
                 <Text>
                     The{" "}
-                    <Link
+                    <TrackedLink
                         href={`${baseUrl}/about#our-mission`}
                         style={{ ...FOOTER_LINK_STYLE, color: COLORS.text }}
                     >
                         mission of Our World in Data
-                    </Link>{" "}
+                    </TrackedLink>{" "}
                     is to make data and research on the world's largest problems
                     understandable and accessible.
                 </Text>
@@ -613,7 +659,7 @@ function Footer({
                     good that's freely available to everyone. Help us do more by
                     supporting us with a donation.
                 </Text>
-                <Link
+                <TrackedLink
                     href={`${baseUrl}/donate`}
                     style={{
                         display: "inline-block",
@@ -626,7 +672,7 @@ function Footer({
                     }}
                 >
                     Donate now
-                </Link>
+                </TrackedLink>
             </Section>
             <Spacer height={24} />
             <Text style={FOOTER_TEXT_STYLE}>
@@ -635,6 +681,8 @@ function Footer({
             </Text>
             <Text style={FOOTER_TEXT_STYLE}>
                 You can{" "}
+                {/* Not tracked: it isn't a site page, and its token is a
+                    Postmark placeholder that URL parsing would mangle. */}
                 <Link href={updatePreferencesUrl} style={FOOTER_LINK_STYLE}>
                     update your preferences
                 </Link>{" "}

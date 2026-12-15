@@ -12,6 +12,7 @@ import {
     Button,
 } from "react-aria-components"
 import {
+    DimensionProperty,
     EntityName,
     FacetAxisDomain,
     GRAPHER_CHART_TYPES,
@@ -72,7 +73,7 @@ export interface SettingsMenuManager
     activeChartType?: GrapherChartType
     isRelativeMode?: boolean
     selection?: SelectionArray | EntityName[]
-    filledDimensions: ChartDimension[]
+    dimensions: ChartDimension[]
     xColumnSlug?: string
     xOverrideTime?: number
     hasTimeline?: boolean
@@ -137,13 +138,13 @@ export class SettingsMenu extends React.Component<SettingsMenuProps> {
         const isGroupVisible = (group: SettingsGroupId): boolean =>
             visibleSettings.some((id) => isSettingInGroup(id, group))
 
-        const { yAxis, xAxis, filledDimensions } = manager
+        const { yAxis, xAxis, dimensions } = manager
 
         const yLabel =
-                filledDimensions.find((d: ChartDimension) => d.property === "y")
+                dimensions.find((d: ChartDimension) => d.property === "y")
                     ?.display.name ?? "Y axis",
             xLabel =
-                filledDimensions.find((d: ChartDimension) => d.property === "x")
+                dimensions.find((d: ChartDimension) => d.property === "x")
                     ?.display.name ?? "X axis",
             omitLoneAxisLabel =
                 isVisible("yScale") &&
@@ -288,8 +289,10 @@ export function buildSettingsContext(
         isFaceted: manager.facetStrategy !== FacetStrategy.none,
         availableFacetStrategies: manager.availableFacetStrategies,
         hideFacetControl: !!manager.hideFacetControl,
-        hasProjection: manager.filledDimensions.some(
-            (dimension) => dimension.display.isProjection
+        hasProjection: manager.dimensions.some(
+            (dimension) =>
+                dimension.property !== DimensionProperty.map &&
+                dimension.display.isProjection
         ),
         hasSelection: makeSelectionArray(manager.selection).hasSelection,
         hasXColumn: manager.xColumnSlug !== undefined,

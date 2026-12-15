@@ -7,6 +7,7 @@ import {
     GrapherInterface,
     NARRATIVE_CHART_PROPS_TO_OMIT,
     NARRATIVE_CHART_PROPS_TO_PERSIST,
+    NARRATIVE_CHART_MAP_PROPS_TO_PERSIST,
     DbPlainNarrativeChart,
     JsonString,
     JsonError,
@@ -71,7 +72,7 @@ const createPatchConfigAndQueryParamsForNarrativeChart = async (
         defaultGrapherConfig,
         config
     )
-    const patchConfigToSave = {
+    const patchConfigToSave: GrapherInterface = {
         ...patchToParentChart,
 
         // We want to make sure we're explicitly persisting some props like entity selection
@@ -83,6 +84,14 @@ const createPatchConfigAndQueryParamsForNarrativeChart = async (
             NARRATIVE_CHART_PROPS_TO_PERSIST
         ),
     }
+    if (config.hasMapTab ?? parentChartConfig.hasMapTab)
+        patchConfigToSave.map = {
+            ...patchConfigToSave.map,
+            ..._.pick(
+                fullConfigIncludingDefaults.map,
+                NARRATIVE_CHART_MAP_PROPS_TO_PERSIST
+            ),
+        }
 
     const queryParams = grapherConfigToQueryParams(patchConfigToSave)
 
@@ -701,8 +710,6 @@ async function getDataInsightsForNarrativeChart(
         FROM posts_gdocs pg
         LEFT JOIN narrative_charts nc
             ON nc.name = content ->> '$."narrative-chart"'
-        LEFT JOIN chart_configs cc
-            ON cc.id = nc.chartConfigId
         -- only works if the image block comes first
         LEFT JOIN images i
             ON i.filename = COALESCE(pg.content ->> '$.body[0].smallFilename', pg.content ->> '$.body[0].filename')

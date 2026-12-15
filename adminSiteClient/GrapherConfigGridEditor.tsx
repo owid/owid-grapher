@@ -107,7 +107,11 @@ import CodeMirror, { EditorView } from "@uiw/react-codemirror"
 import { pointerParse } from "@hyperjump/json-pointer"
 import { EditorColorScaleSection } from "./EditorColorScaleSection.js"
 import { Operation } from "../adminShared/SqlFilterSExpression.js"
-import { CATALOG_URL, DATA_API_URL } from "../settings/clientSettings.mjs"
+import {
+    ADMIN_BASE_URL,
+    CATALOG_URL,
+    DATA_API_URL,
+} from "../settings/clientSettings.mjs"
 import { SortableList } from "./SortableList.js"
 import "react-querybuilder/dist/query-builder.css"
 
@@ -137,6 +141,7 @@ export class GrapherConfigGridEditor extends React.Component<GrapherConfigGridEd
     static override contextType = AdminAppContext
 
     grapherState = new GrapherState({
+        adminBaseUrl: ADMIN_BASE_URL,
         additionalDataLoaderFn: (catalogKey) =>
             loadCatalogData(catalogKey, { baseUrl: CATALOG_URL }),
         bounds: new Bounds(0, 0, 480, 500),

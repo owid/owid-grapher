@@ -35,6 +35,12 @@ const ETL_REGIONS_URL =
         USA: ["US", "USA"],
     },
     REGIONS_TO_EXCLUDE: string[] = [],
+    UNSUFFIXED_REGION_SET_PUBLISHERS: Record<string, string> = {
+        oecd_members: "oecd",
+        oecd_dac: "oecd",
+        oecd_oda: "oecd",
+        eu_members: "eu",
+    },
     // used for Intl.DisplayNames mapping
     // see https://github.com/unicode-org/cldr/blob/480029bab5301d79e762b872b463e9101ba91a40/common/main/en.xml#L927-L957 for these codes
     // note that these currently only work in Firefox and Safari, not Chrome: see https://issues.chromium.org/issues/40801814
@@ -299,7 +305,9 @@ async function main() {
         // `defined_by` per set (fao_1, fao_2, fao_sdg) while its region names share one
         // suffix. Emit that suffix as its own key
         if (entity.defined_by) {
-            entity.publisher = parseRegionNameSuffix(entity.name)?.publisherKey
+            entity.publisher =
+                UNSUFFIXED_REGION_SET_PUBLISHERS[entity.defined_by] ??
+                parseRegionNameSuffix(entity.name)?.publisherKey
             if (!entity.publisher)
                 console.log(
                     `⚠️  ${entity.name} (${entity.code}) is published by ${entity.defined_by} but its name has no "(Publisher)" suffix, so it will be left out of its region set`

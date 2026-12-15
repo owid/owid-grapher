@@ -26,7 +26,6 @@ export interface DbInsertVariable {
     patchConfigIdETL?: string | null
     id?: number
     license?: JsonString | null
-    licenses?: JsonString | null
     name?: string | null
     originalMetadata?: JsonString | null
     processingLevel?: string | null
@@ -79,7 +78,6 @@ export type DbEnrichedVariable = Omit<
     DbRawVariable,
     | "display"
     | "license"
-    | "licenses"
     | "dimensions"
     | "descriptionKey"
     | "originalMetadata"
@@ -89,7 +87,6 @@ export type DbEnrichedVariable = Omit<
 > & {
     display: OwidVariableDisplayConfigInterface
     license: License | null
-    licenses: License[] | null
     dimensions: VariableDisplayDimension | null
     descriptionKey: string | null
     originalMetadata: unknown | null
@@ -120,18 +117,6 @@ export function serializeVariableDimensions(
     dimensions: VariableDisplayDimension | null
 ): JsonString | null {
     return dimensions ? JSON.stringify(dimensions) : null
-}
-
-export function parseVariableLicenses(
-    licenses: JsonString | null
-): License[] | null {
-    return licenses ? JSON.parse(licenses) : null
-}
-
-export function serializeVariableLicenses(
-    licenses: License[] | null
-): JsonString | null {
-    return licenses ? JSON.stringify(licenses) : null
 }
 
 export function parseLicense(license: JsonString | null): License | null {
@@ -207,7 +192,6 @@ export function parseVariablesRow(row: DbRawVariable): DbEnrichedVariable {
         ...row,
         display: parseVariableDisplayConfig(row.display),
         license: row.license ? parseLicense(row.license) : null,
-        licenses: parseVariableLicenses(row.licenses),
         dimensions: parseVariableDimensions(row.dimensions),
         descriptionKey: parseVariableDescriptionKey(row.descriptionKey),
         originalMetadata: parseVariableOriginalMetadata(row.originalMetadata),
@@ -222,7 +206,6 @@ export function serializeVariablesRow(row: DbEnrichedVariable): DbRawVariable {
         ...row,
         display: serializeVariableDisplayConfig(row.display),
         license: row.license ? serializeLicense(row.license) : null,
-        licenses: serializeVariableLicenses(row.licenses),
         dimensions: serializeVariableDimensions(row.dimensions),
         descriptionKey: serializeVariableDescriptionKey(row.descriptionKey),
         originalMetadata: serializeVariableOriginalMetadata(

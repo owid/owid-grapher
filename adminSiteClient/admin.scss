@@ -430,6 +430,14 @@ $nav-height: 45px;
             margin: 1em 0;
         }
 
+        .DimensionCard__shared-settings-note {
+            margin: 1em 0 0;
+            padding: 0.75em 1em;
+            border-radius: 4px;
+            background: #f1f3f5;
+            color: #495057;
+        }
+
         .dimensionLink {
             color: inherit;
             text-decoration: underline;

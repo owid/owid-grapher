@@ -7,6 +7,8 @@ import {
     Bounds,
     FontFamily,
     openLinkInNewTabAttrs,
+    getWindowUrl,
+    Url,
 } from "@ourworldindata/utils"
 import {
     MarkdownTextWrap,
@@ -323,6 +325,12 @@ abstract class AbstractHeader<
         return !!this.logo || this.showTitle || this.showSubtitle
     }
 
+    @computed private get isOnCanonicalUrl(): boolean {
+        const { canonicalUrl } = this.manager
+        if (!canonicalUrl) return false
+        return getWindowUrl().pathname === Url.fromURL(canonicalUrl).pathname
+    }
+
     private renderTitle(): React.ReactElement {
         const { manager } = this
 
@@ -330,7 +338,7 @@ abstract class AbstractHeader<
         // we're already on it
         if (
             !manager.canonicalUrl ||
-            (manager.isOnCanonicalUrl && !manager.isInIFrame)
+            (this.isOnCanonicalUrl && !manager.isInIFrame)
         ) {
             return (
                 <h1 style={this.titleStyle} aria-label={this.titleAriaLabel}>

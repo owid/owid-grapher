@@ -76,7 +76,6 @@ export interface OwidVariableWithSource {
     license?: OwidLicense
     updatePeriodDays?: number
     datasetVersion?: string
-    licenses?: OwidLicense[]
     type?: OwidVariableType
 
     // omitted:

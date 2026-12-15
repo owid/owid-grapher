@@ -44,7 +44,7 @@ Read `docs/testing-strategy.md` when choosing, writing, or refactoring tests. It
 Dependency layers, enforced via TypeScript project references (diagram: `docs/imports-diagram.md`):
 
 1. **Reusable packages** — `packages/@ourworldindata/*` (yarn workspaces): `types` → `utils` → `core-table` (our custom dataframe classes consumed by charts), `components`, `gdoc-pipeline` (the pure gdocs/ArchieML conversion layer), `grapher` (the charting library itself), `explorer` (wraps Grapher with extra dropdowns for complex datasets).
-2. **Foundation** — `settings/` (env config split into `clientSettings.ts` / `serverSettings.ts`, loaded from `.env`), `serverUtils/`.
+2. **Foundation** — `settings/` (env config split into `clientSettings.mts` / `serverSettings.ts`, loaded from `.env`), `serverUtils/`.
 3. **Core** — `db/` (MySQL access; knex for queries, TypeORM only for migrations in `db/migration/`), `jobQueue/`.
 4. **Applications** — `adminSiteServer/` (Express admin API, entry `adminSiteServer/app.ts`), `adminSiteClient/` (admin React SPA), `baker/` (bakes the static public site), `site/` (React components for public pages, shared by baker and admin previews; uses React hooks, not MobX), `explorerAdminServer/`.
 5. **Edge** — `functions/`: Cloudflare Pages Functions serving dynamic routes (`/grapher/[slug]`, thumbnails, data downloads, `/api`, donations) with file-based routing plus `_routes.json`. Separate workspace with its own `package.json`; local dev via `yarn startLocalCloudflareFunctions` or `make up.full`.
@@ -63,7 +63,7 @@ Key facts that span multiple directories:
 
 ## Database
 
-- Table documentation lives in `db/docs/` — a `README.md` overview plus one `TABLE-NAME.yml` per table. ALWAYS list `db/docs/` and read the relevant table files before constructing a query or writing a migration.
+- Table documentation lives in `db/docs/` — a `README.md` overview plus one `TABLE-NAME.yml` per table. Before constructing a query or writing a migration, list `db/docs/` and read the relevant table files: they record column meanings and relationships the schema alone doesn't show.
 - `STAGING=1` points any server-side process at the current branch's staging database instead of the local one (`STAGING=<branch>` for another branch's); see the `test-on-staging` skill.
 - `yarn query 'SELECT ...'` — read-only SQL against the local dev DB. `yarn query -s "..."` queries the staging database for the current git branch (e.g. on branch `images-pageviews` it connects to `staging-site-images-pageviews`).
 - DB access convention in code: wrap queries in `knexReadonlyTransaction` / `knexReadWriteTransaction` from `db/db.ts` rather than using a raw knex instance.

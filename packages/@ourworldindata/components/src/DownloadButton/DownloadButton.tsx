@@ -36,6 +36,10 @@ export function DownloadButton({
         delay: 300,
         ssr: false,
     })
+    const showDisabled = useSpinDelay(!!disabled, {
+        delay: 300,
+        ssr: false,
+    })
 
     const handleClick = async (): Promise<void> => {
         setIsDownloading(true)
@@ -51,6 +55,7 @@ export function DownloadButton({
         <button
             className={cx("download-button", className, {
                 "download-button--loading": showLoading,
+                "download-button--disabled": showDisabled && !showLoading,
             })}
             onClick={handleClick}
             data-track-note={trackingNote}

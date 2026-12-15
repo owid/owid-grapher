@@ -337,6 +337,7 @@ export const OwidMapColors: Record<string, Color> = {
     SoftMagenta: "#A35C86",
     MutedPlum: "#6B3A62",
     LightPlum: "#C49BC0",
+    LightTaupe: "#DCD7CE",
 } as const
 
 /**
@@ -596,6 +597,23 @@ export const ContinentColors = {
     "Middle East (UCDP)": OwidDistinctColors.Camel,
     "Europe (UCDP)": OwidDistinctColors.Denim,
     "Asia and Oceania (UCDP)": OwidDistinctColors.Teal,
+
+    // OECD members
+    "OECD countries": OwidDistinctColors.Denim,
+    "Not in the OECD": OwidDistinctColors.Camel,
+
+    // OECD DAC donors
+    "DAC countries": OwidDistinctColors.Denim,
+    "Non-DAC countries": OwidDistinctColors.Peach,
+    "Not reporting aid to the OECD": OwidDistinctColors.Camel,
+
+    // OECD ODA recipients
+    "All recipient countries": OwidDistinctColors.Lime,
+    "Not eligible for ODA": OwidDistinctColors.Camel,
+
+    // EU members
+    "European Union (27)": OwidDistinctColors.Denim,
+    "Not in the European Union": OwidDistinctColors.Camel,
 
     // Income groups
     "High-income countries": IncomeGroupColors.HighIncome,
@@ -1156,6 +1174,23 @@ export const MapContinentColors = {
     "Middle East (UCDP)": OwidMapColors.Sand,
     "Europe (UCDP)": OwidMapColors.MutedDenim,
     "Asia and Oceania (UCDP)": OwidMapColors.MutedTeal,
+
+    // OECD members
+    "OECD countries": OwidMapColors.MutedDenim,
+    "Not in the OECD": OwidMapColors.LightTaupe,
+
+    // OECD DAC donors
+    "DAC countries": OwidMapColors.MutedDenim,
+    "Non-DAC countries": OwidMapColors.SoftOrange,
+    "Not reporting aid to the OECD": OwidMapColors.LightTaupe,
+
+    // OECD ODA recipients
+    "All recipient countries": OwidMapColors.LeafGreen,
+    "Not eligible for ODA": OwidMapColors.LightTaupe,
+
+    // EU members
+    "European Union (27)": OwidMapColors.MutedDenim,
+    "Not in the European Union": OwidMapColors.LightTaupe,
 } as const
 
 /**

@@ -45,8 +45,7 @@ export function buildMdimViewPatchConfig(
         MultiDimDataPageConfigEnriched,
         "defaultSelection" | "grapherConfigSchema"
     >,
-    view: View<IndicatorsAfterPreProcessing>,
-    published?: boolean
+    view: View<IndicatorsAfterPreProcessing>
 ): GrapherInterface {
     const viewGrapherConfig: GrapherInterface =
         migrateGrapherConfigToLatestVersion(
@@ -67,8 +66,6 @@ export function buildMdimViewPatchConfig(
         viewGrapherConfig,
         mainGrapherConfig
     )
-
-    if (published !== undefined) patchConfig.isPublished = published
 
     return patchConfig
 }

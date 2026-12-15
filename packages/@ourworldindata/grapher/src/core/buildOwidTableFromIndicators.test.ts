@@ -14,11 +14,7 @@ import {
     ErrorValueTypes,
     OwidTable,
 } from "@ourworldindata/core-table"
-import {
-    hasEntityRunsWithIncreasingTimes,
-    hasUniqueIndexValues,
-    legacyToOwidTableAndDimensions,
-} from "./LegacyToOwidTable"
+import { buildOwidTableFromIndicators } from "./buildOwidTableFromIndicators"
 import {
     MultipleOwidVariableDataDimensionsMap,
     OwidVariableDataMetadataDimensions,
@@ -27,7 +23,7 @@ import {
     dayjs,
 } from "@ourworldindata/utils"
 
-describe(legacyToOwidTableAndDimensions, () => {
+describe(buildOwidTableFromIndicators, () => {
     const legacyVariableEntry: OwidVariableDataMetadataDimensions = {
         data: { entities: [1], values: [8], years: [2020] },
         metadata: {
@@ -55,7 +51,7 @@ describe(legacyToOwidTableAndDimensions, () => {
     }
 
     it("contains the standard entity columns", () => {
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             legacyGrapherConfig.selectedEntityColors
@@ -71,7 +67,7 @@ describe(legacyToOwidTableAndDimensions, () => {
     })
 
     it("adds the config's selected entity colors as a color column", () => {
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             { World: "#123456" }
@@ -83,7 +79,7 @@ describe(legacyToOwidTableAndDimensions, () => {
 
     describe("conversionFactor", () => {
         it("applies the more specific chart-level conversionFactor", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 [
                     {
@@ -101,7 +97,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         })
 
         it("applies the more variable-level conversionFactor if a chart-level one is not present", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 legacyGrapherConfig.dimensions ?? [],
                 legacyGrapherConfig.selectedEntityColors
@@ -130,7 +126,7 @@ describe(legacyToOwidTableAndDimensions, () => {
                         },
                     ],
                 ])
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 variableConfig,
                 [
                     {
@@ -155,7 +151,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         const getAnnotations = (
             metadata: Partial<OwidVariableDataMetadataDimensions["metadata"]>
         ): IndicatorAnnotation[] | undefined =>
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 new Map([
                     [
                         2,
@@ -368,7 +364,7 @@ describe(legacyToOwidTableAndDimensions, () => {
 
     describe("slot display", () => {
         it("copies the slot's color onto the column def", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 [
                     {
@@ -384,7 +380,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         })
 
         it("builds columns for indicator slots only", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 [
                     { variableId: 2, property: DimensionProperty.y },
@@ -437,7 +433,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             const valuesAtTargetYear = (
                 slotDisplay?: OwidVariableDisplayConfigInterface
             ): unknown[] =>
-                legacyToOwidTableAndDimensions(
+                buildOwidTableFromIndicators(
                     variableConfig,
                     [
                         { variableId: 2, property: DimensionProperty.y },
@@ -538,7 +534,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         }
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             legacyGrapherConfig.selectedEntityColors
@@ -611,7 +607,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         const joinVariables = (
             ...variables: OwidVariableDataMetadataDimensions[]
         ): OwidTable =>
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 new Map(variables.map((v) => [v.metadata.id, v])),
                 variables.map((v) => ({
                     variableId: v.metadata.id,
@@ -652,34 +648,6 @@ describe(legacyToOwidTableAndDimensions, () => {
                 ["World", 2020, 8, 20],
                 ["High-income", 2020, 9, 21],
                 ["World", 2021, 10, 22],
-            ])
-        })
-
-        it("keeps only the first row of an entity-year repeated further down", () => {
-            const entities = [1, 2, 1]
-            const years = [2020, 2020, 2020]
-            const table = joinVariables(
-                makeVariable(2, { entities, years, values: [8, 9, 10] }),
-                makeVariable(3, { entities, years, values: [20, 21, 22] })
-            )
-            expect(pickValues(table)).toEqual([
-                ["World", 2020, 8, 20],
-                ["High-income", 2020, 9, 21],
-            ])
-        })
-
-        it("keeps only the first row of a repeated entity-year", () => {
-            // Both variables list World 2020 twice. Joining keys rows by
-            // entity-year, so only the first of the two rows is kept
-            const entities = [1, 1, 2]
-            const years = [2020, 2020, 2020]
-            const table = joinVariables(
-                makeVariable(2, { entities, years, values: [8, 9, 10] }),
-                makeVariable(3, { entities, years, values: [20, 21, 22] })
-            )
-            expect(pickValues(table)).toEqual([
-                ["World", 2020, 8, 20],
-                ["High-income", 2020, 10, 22],
             ])
         })
     })
@@ -781,7 +749,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         }
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             {}
@@ -820,7 +788,7 @@ describe(legacyToOwidTableAndDimensions, () => {
                         data: {
                             entities: [1, 1],
                             values: [8, 9],
-                            years: [0, 1],
+                            years: [0, 100],
                         },
                         metadata: {
                             id: 2,
@@ -836,14 +804,14 @@ describe(legacyToOwidTableAndDimensions, () => {
                                     ],
                                 },
                                 years: {
-                                    values: [{ id: 0 }, { id: 1 }],
+                                    values: [{ id: 0 }, { id: 100 }],
                                 },
                             },
                         },
                     },
                 ],
             ])
-            return legacyToOwidTableAndDimensions(
+            return buildOwidTableFromIndicators(
                 config,
                 [{ variableId: 2, property: DimensionProperty.y }],
                 {}
@@ -940,7 +908,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         ])
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             config,
             [
                 { variableId: 2, property: DimensionProperty.y },
@@ -990,7 +958,7 @@ describe(legacyToOwidTableAndDimensions, () => {
         const buildTable = (
             variables: OwidVariableDataMetadataDimensions[]
         ): OwidTable =>
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 new Map(variables.map((v) => [v.metadata.id, v])),
                 variables.map((v) => ({
                     variableId: v.metadata.id,
@@ -1133,7 +1101,7 @@ describe(legacyToOwidTableAndDimensions, () => {
             ],
         }
 
-        const table = legacyToOwidTableAndDimensions(
+        const table = buildOwidTableFromIndicators(
             legacyVariableConfig,
             legacyGrapherConfig.dimensions ?? [],
             legacyGrapherConfig.selectedEntityColors
@@ -1165,7 +1133,7 @@ describe(legacyToOwidTableAndDimensions, () => {
                     chartTypes: [GRAPHER_CHART_TYPES.ScatterPlot],
                 }
 
-                const table = legacyToOwidTableAndDimensions(
+                const table = buildOwidTableFromIndicators(
                     legacyVariableConfig,
                     scatterLegacyGrapherConfig.dimensions ?? [],
                     legacyGrapherConfig.selectedEntityColors
@@ -1324,7 +1292,7 @@ describe("variables with mixed days & years with missing overlap and multiple po
         ],
     }
 
-    const table = legacyToOwidTableAndDimensions(
+    const table = buildOwidTableFromIndicators(
         legacyVariableConfig,
         legacyGrapherConfig.dimensions ?? [],
         legacyGrapherConfig.selectedEntityColors
@@ -1344,7 +1312,7 @@ describe("variables with mixed days & years with missing overlap and multiple po
 
     describe("join behaviour without target times is sane", () => {
         it("creates a sane table join", () => {
-            const table = legacyToOwidTableAndDimensions(
+            const table = buildOwidTableFromIndicators(
                 legacyVariableConfig,
                 legacyGrapherConfig.dimensions ?? [],
                 legacyGrapherConfig.selectedEntityColors
@@ -1467,7 +1435,7 @@ describe("creating a table from legacy", () => {
         ...getLegacyGrapherConfig(),
         selectedEntityColors: { "Cape Verde": "blue" },
     }
-    const table = legacyToOwidTableAndDimensions(
+    const table = buildOwidTableFromIndicators(
         getOwidVarSet(),
         config.dimensions ?? [],
         config.selectedEntityColors
@@ -1503,7 +1471,7 @@ describe("creating a table from legacy", () => {
         const varSet = getOwidVarSet()
         varSet.get(3512)!.metadata.display!.conversionFactor = 100
         expect(
-            legacyToOwidTableAndDimensions(
+            buildOwidTableFromIndicators(
                 varSet,
                 getLegacyGrapherConfig().dimensions ?? [],
                 config.selectedEntityColors
@@ -1527,7 +1495,7 @@ Papua New Guinea,1983,5.5,1983,`
     it("passes on the non-redistributable flag", () => {
         const varSet = getOwidVarSet()
         varSet.get(3512)!.metadata.nonRedistributable = true
-        const columnDef = legacyToOwidTableAndDimensions(
+        const columnDef = buildOwidTableFromIndicators(
             varSet,
             getLegacyGrapherConfig().dimensions ?? [],
             config.selectedEntityColors
@@ -1536,118 +1504,87 @@ Papua New Guinea,1983,5.5,1983,`
     })
 })
 
-// The join's fast path for tables with identical indices may only run when the
-// index values are unique, because the general join keeps just the first row of
-// a repeated index value. hasUniqueIndexValues decides that, and tries the
-// cheaper hasEntityRunsWithIncreasingTimes first: a "true" from it must imply
-// uniqueness, while a "false" only means "couldn't tell this way".
-describe(hasEntityRunsWithIncreasingTimes, () => {
-    const HAITI = 10
-    const ARUBA = 20
+describe("input validation", () => {
+    // Entity ids and years are used without parsing, so anything else is a
+    // data error that should fail loudly
+    const buildTable = (data: {
+        entities: unknown[]
+        years: unknown[]
+    }): unknown =>
+        buildOwidTableFromIndicators(
+            new Map([
+                [
+                    2,
+                    {
+                        data: { ...data, values: [1, 2] },
+                        metadata: {
+                            id: 2,
+                            dimensions: {
+                                years: { values: [] },
+                                entities: {
+                                    values: [{ id: 1, name: "World" }],
+                                },
+                            },
+                        },
+                    } as OwidVariableDataMetadataDimensions,
+                ],
+            ]),
+            [{ variableId: 2, property: DimensionProperty.y }],
+            undefined
+        )
 
-    it.each([
-        {
-            name: "each entity in one run with increasing times",
-            entities: [HAITI, HAITI, ARUBA, ARUBA],
-            times: [2022, 2024, 2020, 2021],
-        },
-        { name: "a single row", entities: [HAITI], times: [2020] },
-        { name: "no rows", entities: [], times: [] },
-        {
-            name: "negative times, e.g. days before the epoch",
-            entities: [HAITI, HAITI],
-            times: [-30, -1],
-        },
-    ])("accepts $name", ({ entities, times }) => {
-        expect(
-            hasEntityRunsWithIncreasingTimes(entities, times, entities.length)
-        ).toBe(true)
+    it("accepts integer entity ids and years", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, 2001] })
+        ).not.toThrow()
     })
 
-    it.each([
-        {
-            name: "an entity that comes back after another one, even with unique times",
-            entities: [HAITI, ARUBA, HAITI],
-            times: [2020, 2020, 2021],
-        },
-        {
-            name: "a repeated time within a run",
-            entities: [HAITI, HAITI],
-            times: [2020, 2020],
-        },
-        {
-            name: "decreasing times within a run",
-            entities: [HAITI, HAITI],
-            times: [2021, 2020],
-        },
-        {
-            name: "a non-numeric entity, whose string key could match a number's",
-            entities: [HAITI, "10"],
-            times: [2020, 2021],
-        },
-        {
-            name: "a non-numeric time",
-            entities: [HAITI, HAITI],
-            times: [2020, "2021"],
-        },
-        {
-            name: "a missing time",
-            entities: [HAITI, HAITI],
-            times: [2020, undefined],
-        },
-        {
-            name: "a NaN time",
-            entities: [HAITI, HAITI],
-            times: [2020, NaN],
-        },
-    ])("refuses $name", ({ entities, times }) => {
-        expect(
-            hasEntityRunsWithIncreasingTimes(entities, times, entities.length)
-        ).toBe(false)
-    })
-})
-
-describe(hasUniqueIndexValues, () => {
-    const makeTable = (entityId: number[], year: number[]): OwidTable =>
-        new OwidTable({ entityId, year })
-    const YEAR_ENTITY = [OwidTableSlugs.Year, OwidTableSlugs.EntityId]
-
-    it("accepts entity runs with increasing years", () => {
-        const table = makeTable([1, 1, 2], [2020, 2021, 2020])
-        expect(hasUniqueIndexValues(table, YEAR_ENTITY)).toBe(true)
+    it("throws on a string entity id", () => {
+        expect(() =>
+            buildTable({ entities: [1, "1"], years: [2000, 2001] })
+        ).toThrow(
+            'Indicator 2 has a non-integer value in its entity ids at row 1: "1"'
+        )
     })
 
-    it("accepts the index columns in either order", () => {
-        const table = makeTable([1, 1, 2], [2020, 2021, 2020])
-        expect(
-            hasUniqueIndexValues(table, [
-                OwidTableSlugs.EntityId,
-                OwidTableSlugs.Year,
-            ])
-        ).toBe(true)
+    it("throws on a missing year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, null] })
+        ).toThrow(
+            "Indicator 2 has a non-integer value in its years at row 1: null"
+        )
     })
 
-    it("accepts unique values that don't form entity runs", () => {
-        // Entity 1 comes back after entity 2, so only the full check can tell
-        const table = makeTable([1, 2, 1], [2020, 2020, 2021])
-        expect(hasUniqueIndexValues(table, YEAR_ENTITY)).toBe(true)
+    it("throws on a fractional year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, 2000.5] })
+        ).toThrow(
+            "Indicator 2 has a non-integer value in its years at row 1: 2000.5"
+        )
     })
 
-    it("rejects an entity-year repeated in adjacent rows", () => {
-        const table = makeTable([1, 1, 2], [2020, 2020, 2020])
-        expect(hasUniqueIndexValues(table, YEAR_ENTITY)).toBe(false)
+    it("throws on a NaN year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 1], years: [2000, NaN] })
+        ).toThrow(
+            "Indicator 2 has a non-integer value in its years at row 1: NaN"
+        )
     })
 
-    it("rejects an entity-year repeated further down", () => {
-        const table = makeTable([1, 2, 1], [2020, 2020, 2020])
-        expect(hasUniqueIndexValues(table, YEAR_ENTITY)).toBe(false)
+    it("accepts entities and years in any order", () => {
+        expect(() =>
+            buildTable({
+                entities: [2, 1, 2, 1],
+                years: [2001, 2000, 2000, 2001],
+            })
+        ).not.toThrow()
     })
 
-    it("checks an index without an entity column by its values alone", () => {
-        const table = makeTable([1, 2, 3], [2020, 2021, 2020])
-        expect(hasUniqueIndexValues(table, [OwidTableSlugs.Year])).toBe(false)
-        expect(hasUniqueIndexValues(table, [OwidTableSlugs.EntityId])).toBe(
-            true
+    it("throws on a repeated entity-year", () => {
+        expect(() =>
+            buildTable({ entities: [1, 2, 1], years: [2000, 2000, 2000] })
+        ).toThrow(
+            "Indicator 2 has more than one row for entity 1 at time 2000 (rows 0 and 2)"
         )
     })
 })

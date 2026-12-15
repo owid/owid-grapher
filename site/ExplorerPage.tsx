@@ -26,7 +26,6 @@ import { Html } from "./Html.js"
 import {
     ADMIN_BASE_URL,
     BAKED_BASE_URL,
-    BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
 } from "../settings/clientSettings.mjs"
@@ -105,7 +104,6 @@ const explorerConstants = ${serializeJSONForHTML(
         {
             adminBaseUrl: ADMIN_BASE_URL,
             bakedBaseUrl: BAKED_BASE_URL,
-            bakedGrapherUrl: BAKED_GRAPHER_URL,
             dataApiUrl: DATA_API_URL,
             catalogUrl: CATALOG_URL,
         },

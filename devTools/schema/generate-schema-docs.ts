@@ -33,7 +33,7 @@ const SECTIONS: readonly SectionSpec[] = [
     {
         title: "Core",
         intro: "Identity of the chart and the schema it validates against.",
-        properties: ["$schema", "id", "version", "slug", "isPublished"],
+        properties: ["$schema", "id", "version", "slug"],
     },
     {
         title: "Text and metadata",

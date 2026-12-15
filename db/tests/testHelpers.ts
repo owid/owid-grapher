@@ -27,6 +27,7 @@ import {
     OriginsVariablesTableName,
     PostsGdocsComponentsTableName,
     PostsGdocsLinksTableName,
+    PostsGdocsMigrationTargetsTableName,
     PostsGdocsTableName,
     RelatedChartsTableName,
     SourcesTableName,
@@ -66,6 +67,7 @@ export const TABLES_IN_USE = [
     DatasetsTableName,
     PostsGdocsComponentsTableName, // Must come before PostsGdocsTableName due to foreign key
     PostsGdocsLinksTableName, // Must come before PostsGdocsTableName due to foreign key
+    PostsGdocsMigrationTargetsTableName, // Must come before PostsGdocsTableName due to foreign key
     PostsGdocsTableName,
     StaticVizTableName, // Must come before ImagesTableName due to foreign key
     ImagesTableName,
@@ -104,7 +106,12 @@ export async function insertTestChart(
     {
         config,
         lastEditedByUserId,
-    }: { config?: GrapherInterface; lastEditedByUserId: number }
+        published = false,
+    }: {
+        config?: GrapherInterface
+        lastEditedByUserId: number
+        published?: boolean
+    }
 ): Promise<{ chartId: number; configId: string; patchConfigId: string }> {
     const configId = await insertTestChartConfig(knexInstance, config)
     const patchConfigId = await insertTestChartConfig(knexInstance, config)
@@ -113,6 +120,7 @@ export async function insertTestChart(
         patchConfigId,
         lastEditedAt: new Date(),
         lastEditedByUserId,
+        published,
     }
     const [chartId] = await knexInstance(ChartsTableName).insert(row)
     return { chartId, configId, patchConfigId }

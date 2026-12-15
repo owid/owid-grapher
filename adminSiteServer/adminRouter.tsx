@@ -164,6 +164,7 @@ getPlainRouteWithROTransaction(
                     variableId,
                     variableMetadata,
                     isPreviewing: true,
+                    isPublished: false,
                     useIndicatorGrapherConfigs: true,
                 },
                 trx
@@ -184,12 +185,7 @@ getPlainRouteWithROTransaction(
                     chart.config,
                     chart.id,
                     trx,
-                    {
-                        ...parseDatapageRenderOptions(req.query),
-                        forceDatapage: req.query.forceDatapage
-                            ? req.query.forceDatapage === "true"
-                            : chart.forceDatapage,
-                    }
+                    parseDatapageRenderOptions(req.query, chart)
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -216,7 +212,7 @@ getPlainRouteWithROTransaction(
                     chart.config,
                     chart.id,
                     trx,
-                    parseDatapageRenderOptions(req.query)
+                    parseDatapageRenderOptions(req.query, chart)
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -231,6 +227,7 @@ getPlainRouteWithROTransaction(
                 knex: trx,
                 slug: mdd.slug,
                 config: mdd.config,
+                isPublished: Boolean(mdd.published),
                 isPreviewing: true,
             })
             res.send(renderedPage)

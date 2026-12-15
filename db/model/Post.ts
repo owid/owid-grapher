@@ -108,7 +108,7 @@ export const getPostRelatedCharts = async (
         INNER JOIN chart_tags ON charts.id=chart_tags.chartId
         INNER JOIN post_tags ON chart_tags.tagId=post_tags.tag_id
         WHERE post_tags.post_id=${postId}
-        AND chart_configs.config->>"$.isPublished" = "true"
+        AND charts.published
         ORDER BY title ASC
     `
     )
@@ -243,9 +243,9 @@ export const getRelatedResearchAndWritingForVariables = async (
                 JOIN chart_configs cc ON cc.id = c.configId
             WHERE
                 cd.variableId IN (?)
-                AND cd.property IN ('x', 'y') -- ignore cases where the indicator is size, color etc
+                AND cd.property IN ('x', 'y', 'map') -- ignore cases where the indicator is size or color
                 AND (
-                    cc.config ->> '$.isPublished' = 'true'
+                    c.published
                     OR NOT EXISTS (
                         SELECT 1
                         FROM chart_slug_redirects csr
@@ -260,14 +260,14 @@ export const getRelatedResearchAndWritingForVariables = async (
                 JOIN chart_slug_redirects csr ON csr.chart_id = cd.chartId
             WHERE
                 cd.variableId IN (?)
-                AND cd.property IN ('x', 'y')
+                AND cd.property IN ('x', 'y', 'map')
                 AND NOT EXISTS (
                     SELECT 1
                     FROM chart_configs cc
                         JOIN charts c ON c.configId = cc.id
                     WHERE
                         cc.slug = csr.slug
-                        AND cc.config ->> '$.isPublished' = 'true'
+                        AND c.published
                 )
         )
         SELECT

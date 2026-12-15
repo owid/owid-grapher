@@ -3,6 +3,7 @@
 
 import { JsonString } from "../domainTypes/Various.js"
 import { FacetStrategy, GrapherTabName } from "../grapherTypes/GrapherTypes.js"
+import { DatasetDownloadFormat } from "../domainTypes/DatasetPage.js"
 
 // =============================================================================
 // EVENT CATEGORIES
@@ -665,7 +666,7 @@ export interface GrapherEntitySelectorParams {
  * @change 2026-03 `viewConfigId` reaches GA4 from 2026-03-26. Before, GTM didn't forward it, so it was sent but not collected
  */
 export interface ExplorerViewParams {
-    /** Explorer path (e.g., '/explorers/migration') */
+    /** Explorer path (e.g., '/explorers/poverty-explorer') */
     explorerPath: string
     /** JSON string of the explorer view state */
     explorerView: string
@@ -953,6 +954,10 @@ export type TrackNote =
     | "datapage_download_data_link"
     | "datapage_download_full_data--server"
     | "datapage_download_filtered_data--server"
+    // Dataset page: downloads
+    | `dataset_page_quick_download_${DatasetDownloadFormat}`
+    | `dataset_page_download_${DatasetDownloadFormat}`
+    | "dataset_page_source_download"
     // Site header, footer and floating tools
     | "header_navigation"
     | "breadcrumb"

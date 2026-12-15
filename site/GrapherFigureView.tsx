@@ -6,6 +6,7 @@ import {
 } from "@ourworldindata/grapher"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     GRAPHER_DYNAMIC_CONFIG_URL,
     BAKED_GRAPHER_URL,
     DATA_API_URL,
@@ -21,6 +22,7 @@ export interface GrapherFigureViewProps {
     isEmbeddedInAnOwidPage: boolean
     isEmbeddedInADataPage: boolean
     isPreviewing?: boolean
+    isPublished: boolean
 }
 
 export function GrapherFigureView(
@@ -46,8 +48,8 @@ export function GrapherFigureView(
         return {
             enableKeyboardShortcuts: !props.isEmbeddedInAnOwidPage,
             ...props.config,
-            bakedGrapherURL: BAKED_GRAPHER_URL,
             adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
             isEmbeddedInAnOwidPage: props.isEmbeddedInAnOwidPage,
             isEmbeddedInADataPage: props.isEmbeddedInADataPage,
         }
@@ -87,6 +89,9 @@ export function GrapherFigureView(
                     queryStr={props.queryStr}
                     externalBounds={bounds}
                     noCache={props.isPreviewing}
+                    chartPageBaseUrl={
+                        props.isPublished ? BAKED_GRAPHER_URL : undefined
+                    }
                 />
             )}
         </figure>
