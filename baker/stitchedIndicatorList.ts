@@ -151,20 +151,18 @@ export function classifySliceFromTitles(
 }
 
 /**
- * Whether a stitched pane lists its indicators. The list is left out when it
- * would only repeat the chart's legend:
- * - when the indicators differ in nothing but their titles, or
- * - when they are one measure sliced by age group, sex or year, so that the
- *   list would read "0–4, 5–9, 10–14, …". Their short descriptions may then
- *   differ only in the way their titles do.
+ * Whether a stitched pane lists its indicators. The list is left out only when
+ * the indicators differ in nothing but their titles, since it would then only
+ * repeat the chart's legend.
  *
- * Title variants, units or "What you should know" that differ are always
- * worth listing.
+ * Short descriptions, title variants, units or "What you should know" that
+ * differ are always listed, whatever the indicators are split by: the pane
+ * drops them, so the list is the only place they appear.
  */
 export function shouldShowIndicatorList(
     indicators: StitchedIndicator[],
-    /** Each indicator's, in the same order */
-    sliceMetadata: (VariableSliceMetadata | undefined)[]
+    /** Each indicator's, in the same order. Unused since short descriptions that differ are always listed */
+    _sliceMetadata: (VariableSliceMetadata | undefined)[]
 ): boolean {
     // Fields are only set on the indicators when they differ between them
     const differsBeyondDescriptions = indicators.some(
@@ -172,18 +170,5 @@ export function shouldShowIndicatorList(
             indicator.titleVariant || indicator.unit || indicator.descriptionKey
     )
     if (differsBeyondDescriptions) return true
-    const descriptionsDiffer = indicators.some(
-        (indicator) => indicator.descriptionShort
-    )
-    if (!descriptionsDiffer) return false
-
-    const sliceClass =
-        classifySliceFromMetadata(sliceMetadata) ??
-        classifySliceFromTitles(indicators.map((indicator) => indicator.title))
-    if (!sliceClass) return true
-
-    const descriptions = indicators.map(
-        (indicator) => indicator.descriptionShort ?? ""
-    )
-    return classifySliceFromTitles(descriptions) !== sliceClass
+    return indicators.some((indicator) => indicator.descriptionShort)
 }
