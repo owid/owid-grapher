@@ -56,6 +56,7 @@ import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 import { deleteOldGraphers } from "./GrapherBakingUtils.js"
 import { knexRaw } from "../db/db.js"
 import { getRelatedChartCards } from "../db/model/RelatedChartCards.js"
+import { getChartViewsForParentChart } from "../db/model/NarrativeChart.js"
 import { getAllMultiDimDataPageSlugs } from "../db/model/MultiDimDataPage.js"
 import pMap from "p-map"
 import { stringify } from "safe-stable-stringify"
@@ -280,6 +281,10 @@ export async function renderDataPageV2(
                 ...chart,
                 archiveContext: archiveContextDictionary?.[chart.chartId],
             }))
+            datapageData.chartViews = await getChartViewsForParentChart(
+                knex,
+                grapher.id
+            )
         }
 
         datapageData.relatedResearch =

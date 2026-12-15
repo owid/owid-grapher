@@ -1,0 +1,785 @@
+// Prototype: "Try these chart views" on data pages, in two layouts
+// (see DataPageChartViews.tsx). Values measured from the design mockups.
+
+$chart-views-frame-color: $gray-10;
+$chart-views-thumbnail-beige: #fffbf5;
+// Same proportions as search result thumbnails (300×160)
+$chart-views-thumbnail-aspect-ratio: calc(
+    $grapher-thumbnail-width / $grapher-thumbnail-height
+);
+// Same fixed chart height as regular data pages on large screens
+// (see DataPageContent.scss)
+$chart-views-chart-height-lg: 680px;
+// Layouts 1 and 3: the list's column, attached to the chart (217px of
+// 1280px, so the chart keeps its 1063px width)
+$chart-views-sidebar-width: calc(15.1% + 24px);
+$chart-views-integrated-width: 25.5%; // 327px of 1280px
+
+// ---------- Chart area: chart + list of views ----------
+
+.DataPage .DataPageContent .chart-key-info.data-page-chart-area {
+    @include md-up {
+        display: grid;
+        align-items: stretch;
+    }
+}
+
+.DataPage .DataPageContent .chart-key-info.data-page-chart-area--sidebar {
+    @include md-up {
+        grid-template-columns: minmax(0, 1fr) $chart-views-sidebar-width;
+    }
+}
+
+.DataPage .DataPageContent .chart-key-info.data-page-chart-area--integrated {
+    @include md-up {
+        grid-template-columns: minmax(0, 1fr) $chart-views-integrated-width;
+    }
+}
+
+.data-page-chart-area__main {
+    min-width: 0;
+}
+
+// When a view is active, its header and the chart share one frame, which
+// keeps the size of the full chart
+.data-page-chart-area__main--view {
+    box-sizing: border-box;
+    border: 1px solid $chart-views-frame-color;
+    background: #fff;
+
+    .GrapherComponent {
+        border: none;
+    }
+
+    @include lg-up {
+        display: flex;
+        flex-direction: column;
+        height: $chart-views-chart-height-lg;
+    }
+}
+
+// Holds the open view's chart and, on small screens, its carousel arrows
+.data-page-chart-area__view-chart {
+    position: relative;
+
+    @include lg-up {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+}
+
+.DataPage
+    .DataPageContent
+    .data-page-chart-area__main--view
+    .GrapherWithFallback {
+    @include lg-up {
+        display: block;
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    figure[data-grapher-src],
+    figure.GrapherWithFallback__fallback,
+    figure.grapher-component {
+        @include lg-up {
+            position: absolute;
+            inset: 0;
+            height: auto;
+            min-height: 0;
+            max-height: none;
+        }
+    }
+}
+
+// ---------- Carousel arrows over an open view (small screens) ----------
+
+.data-page-chart-view-arrows {
+    display: none;
+
+    @include md-down {
+        display: block;
+        position: absolute;
+        inset: 0;
+        // Above the chart, which sets its own z-index
+        z-index: 20;
+        pointer-events: none;
+    }
+}
+
+.data-page-chart-view-arrows__button {
+    position: absolute;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    color: $blue-90;
+    cursor: pointer;
+    pointer-events: auto;
+    transform: translateY(-50%);
+
+    &:active {
+        background: $blue-10;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $blue-30;
+        outline-offset: 2px;
+    }
+}
+
+.data-page-chart-view-arrows__button--previous {
+    left: 8px;
+}
+
+.data-page-chart-view-arrows__button--next {
+    right: 8px;
+}
+
+// ---------- Header of an active view ----------
+
+.data-page-chart-view-header {
+    position: relative;
+    // Bottom padding keeps the go-deeper underline clear of the chart,
+    // which is painted on top of anything that overflows into it
+    padding: 16px 72px 8px 16px;
+}
+
+.data-page-chart-view-header__eyebrow {
+    font-family: $sans-serif-font-stack;
+    font-size: 0.625rem;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: $gray-70;
+    margin-bottom: 3px;
+}
+
+.data-page-chart-view-header__title {
+    // Same face and weight as Grapher's own chart titles
+    font-family: $serif-font-stack;
+    font-weight: 600;
+    font-size: 1.9375rem; // 31px
+    line-height: 1.2;
+    letter-spacing: 0;
+    color: $gray-100;
+    margin: 0;
+    max-width: 690px;
+}
+
+.data-page-chart-view-header__subtitle {
+    font-family: $sans-serif-font-stack;
+    font-size: 1.125rem;
+    line-height: 22px;
+    color: $gray-90;
+    margin: 8px 0 0;
+    max-width: 720px;
+}
+
+.data-page-chart-view-header__go-deeper {
+    font-family: $sans-serif-font-stack;
+    font-size: 0.875rem;
+    line-height: 17px;
+    color: $blue-50;
+    margin: 10px 0 0;
+}
+
+.data-page-chart-view-header__go-deeper-label {
+    font-weight: 700;
+}
+
+.data-page-chart-view-header__go-deeper-link {
+    color: $blue-50;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: $blue-40;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+
+    &:hover {
+        color: $blue-90;
+        text-decoration-color: $blue-90;
+    }
+}
+
+.data-page-chart-view-header__close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid $blue-40;
+    background: #fff;
+    color: $blue-40;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover {
+        border-color: $blue-60;
+        color: $blue-60;
+    }
+}
+
+// Layout 2 uses a sans-serif title and a little more padding
+.data-page-chart-area--integrated {
+    .data-page-chart-view-header {
+        padding: 24px 80px 8px 24px;
+    }
+
+    .data-page-chart-view-header__eyebrow {
+        margin-bottom: 2px;
+    }
+
+    .data-page-chart-view-header__title {
+        font-family: $sans-serif-font-stack;
+        font-weight: 600;
+        font-size: 1.5rem;
+        line-height: 1.375;
+        max-width: 520px;
+    }
+
+    .data-page-chart-view-header__subtitle {
+        margin-top: 5px;
+    }
+
+    .data-page-chart-view-header__go-deeper {
+        margin-top: 9px;
+    }
+}
+
+// Layout 3 (data perspectives): wider title and full-width subtitle. The
+// close button only takes the top-right corner, so the text below the
+// title can run underneath it.
+.data-page-chart-area--perspectives {
+    .data-page-chart-view-header {
+        padding-right: 16px;
+    }
+
+    .data-page-chart-view-header__title {
+        max-width: 900px;
+        margin-right: 56px;
+    }
+
+    .data-page-chart-view-header__subtitle {
+        max-width: none;
+    }
+}
+
+// ---------- List of views (shared) ----------
+
+.data-page-chart-views {
+    position: relative;
+    min-width: 0;
+    margin-top: 24px;
+
+    @include md-up {
+        margin-top: 0;
+        // Don't let the list grow the row: it takes the chart's height
+        // and scrolls within it
+        height: 0;
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+}
+
+.data-page-chart-views__heading {
+    font-family: $sans-serif-font-stack;
+    font-size: 0.6875rem;
+    line-height: 15px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: $blue-60;
+    margin: 0 0 12px;
+}
+
+.data-page-chart-views__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    @include md-up {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+}
+
+// Fade out the bottom of the list to hint that it scrolls
+.data-page-chart-views::after {
+    @include md-up {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 64px;
+        pointer-events: none;
+        background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0) 0%,
+            #fff 100%
+        );
+    }
+}
+
+.data-page-chart-views__item {
+    display: flex;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+}
+
+.data-page-chart-views__thumbnail-wrapper {
+    position: relative;
+    display: block;
+    flex: 0 0 auto;
+    overflow: hidden;
+    aspect-ratio: $chart-views-thumbnail-aspect-ratio;
+    // Placeholder while the image loads, like search result thumbnails
+    background-color: $gray-10;
+    outline: 1px solid $gray-10;
+    outline-offset: -1px;
+}
+
+.data-page-chart-views__thumbnail {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 150ms ease;
+}
+
+.data-page-chart-views__thumbnail--loaded {
+    opacity: 1;
+    background-color: #fff;
+}
+
+.data-page-chart-views__item:not(.data-page-chart-views__item--active):hover
+    .data-page-chart-views__thumbnail-wrapper {
+    outline-color: $blue-20;
+}
+
+.data-page-chart-views__title {
+    font-family: $sans-serif-font-stack;
+    font-size: 0.875rem;
+    line-height: 17px;
+    font-weight: 400;
+    color: $blue-50;
+}
+
+.data-page-chart-views__item:not(.data-page-chart-views__item--active):hover
+    .data-page-chart-views__title {
+    color: $blue-90;
+}
+
+.data-page-chart-views__item--active .data-page-chart-views__title {
+    color: $blue-90;
+    font-weight: 700;
+}
+
+.data-page-chart-views__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+// ---------- Layout 1: sidebar next to the chart ----------
+
+.data-page-chart-views--sidebar {
+    // Attached to the chart and sharing its border, as layout 2's list is
+    @include md-up {
+        box-sizing: border-box;
+        padding: 16px 12px 0;
+        border: 1px solid $chart-views-frame-color;
+        border-left: none;
+        background: #fff;
+
+        // Fits the heading on one line inside the frame on wide screens; it
+        // wraps on narrower ones
+        .data-page-chart-views__heading {
+            letter-spacing: 1.2px;
+        }
+    }
+
+    .data-page-chart-views__list > li + li {
+        margin-top: 24px;
+    }
+
+    .data-page-chart-views__item {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .data-page-chart-views__thumbnail-wrapper {
+        width: 100%;
+    }
+
+    .data-page-chart-views__item--active
+        .data-page-chart-views__thumbnail-wrapper::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: rgba(178, 198, 220, 0.9);
+        z-index: 1;
+    }
+
+    .data-page-chart-views__exit {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 2;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 4px;
+        background: $blue-60;
+        color: #fff;
+        font-size: 0.875rem;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .data-page-chart-views__exit-icon {
+        width: 12px;
+        height: 12px;
+    }
+
+    .data-page-chart-views__item--active:hover .data-page-chart-views__exit {
+        background: $blue-90;
+    }
+}
+
+// Layout 1 only: beige thumbnails, as in its design. Grapher's thumbnails
+// are white, so multiplying them onto the beige tints their background and
+// leaves the marks as they are.
+.data-page-chart-views--sidebar:not(.data-page-chart-views--perspectives) {
+    .data-page-chart-views__thumbnail-wrapper {
+        background-color: $chart-views-thumbnail-beige;
+        outline: none;
+    }
+
+    .data-page-chart-views__thumbnail {
+        mix-blend-mode: multiply;
+    }
+}
+
+// Layout 3: white thumbnails without an outline, as in its design
+.data-page-chart-views--perspectives .data-page-chart-views__thumbnail-wrapper,
+.data-page-chart-views--perspectives
+    .data-page-chart-views__item:not(.data-page-chart-views__item--active):hover
+    .data-page-chart-views__thumbnail-wrapper {
+    outline: none;
+}
+
+// ---------- Layout 2: list attached to the chart card ----------
+
+.data-page-chart-views--integrated {
+    border: 1px solid $chart-views-frame-color;
+    background: #fff;
+
+    @include md-up {
+        border-left: none;
+    }
+
+    .data-page-chart-views__heading {
+        padding: 16px 16px 0;
+        margin-bottom: 12px;
+    }
+
+    .data-page-chart-views__item {
+        align-items: center;
+        gap: 16px;
+        padding: 12px 16px 12px 12px;
+        border-left: 4px solid transparent;
+
+        &:hover {
+            background: $blue-5;
+        }
+    }
+
+    .data-page-chart-views__item--active {
+        background: $blue-5;
+        border-left-color: $blue-30;
+    }
+
+    .data-page-chart-views__thumbnail-wrapper {
+        width: 110px;
+    }
+
+    .data-page-chart-views__title {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+}
+
+// ---------- Small screens: a row of pills above the chart ----------
+// Below 960px the list can't sit beside the chart. A full-height chart would
+// push it out of sight, and picking a view would change a chart that's
+// scrolled away, so all layouts show it as one swipeable row of pills above
+// the chart, like the walkthrough pills on the income distribution chart
+// (bespoke/projects/income-distribution/src/components/WalkthroughRail.scss).
+
+@include md-down {
+    .DataPageContent .data-page-chart-area .data-page-chart-views {
+        order: -1;
+        margin: 0 0 16px;
+        padding: 0;
+        border: none;
+        background: none;
+
+        &::after {
+            content: none;
+        }
+
+        // Same heading as on desktop, above the row of pills
+        .data-page-chart-views__heading {
+            margin: 0 0 8px;
+            padding: 0;
+            font-size: 0.625rem;
+            line-height: 1.2;
+            letter-spacing: 1.2px;
+        }
+
+        .data-page-chart-views__list {
+            display: flex;
+            gap: 8px;
+            padding: 0;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scrollbar-width: none;
+
+            &::-webkit-scrollbar {
+                display: none;
+            }
+
+            > li {
+                flex: 0 0 auto;
+                margin: 0;
+            }
+        }
+
+        .data-page-chart-views__item {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            width: auto;
+            max-width: 280px;
+            height: 100%;
+            padding: 5px 12px 5px 5px;
+            border: 1px solid $blue-20;
+            border-radius: 4px;
+            background: #fff;
+
+            &:hover {
+                background: $blue-5;
+            }
+
+            &:focus-visible {
+                outline: 2px solid $blue-30;
+                outline-offset: 2px;
+            }
+        }
+
+        .data-page-chart-views__item--active,
+        .data-page-chart-views__item--active:hover {
+            border-color: $blue-20;
+            background: $blue-20;
+        }
+
+        .data-page-chart-views__thumbnail-wrapper {
+            width: 64px;
+            outline: none;
+        }
+
+        // The pill's fill marks the active view; no overlay or pill on top
+        .data-page-chart-views__item--active
+            .data-page-chart-views__thumbnail-wrapper::before,
+        .data-page-chart-views__exit {
+            display: none;
+        }
+
+        .data-page-chart-views__body {
+            gap: 2px;
+        }
+
+        .data-page-chart-views__title {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            color: $blue-90;
+            font-size: 0.875rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+    }
+}
+
+// Smaller view header on small screens, at the sizes Grapher uses for its
+// own header there: 20px title and 13px subtitle up to 960px wide, 18px and
+// 12px on phones
+@include md-down {
+    .DataPageContent .data-page-chart-area {
+        .data-page-chart-view-header {
+            padding: 16px 52px 4px 16px;
+        }
+
+        .data-page-chart-view-header__eyebrow {
+            font-size: 0.5625rem; // 9px
+            margin-bottom: 4px;
+        }
+
+        .data-page-chart-view-header__title {
+            font-size: 1.25rem; // 20px
+            line-height: 1.2;
+            max-width: none;
+            margin-right: 0;
+        }
+
+        .data-page-chart-view-header__subtitle {
+            font-size: 0.8125rem; // 13px
+            line-height: 1.2;
+            margin-top: 4px;
+        }
+
+        .data-page-chart-view-header__go-deeper {
+            font-size: 0.75rem; // 12px
+            line-height: 15px;
+            margin-top: 6px;
+        }
+
+        .data-page-chart-view-header__go-deeper-link {
+            text-underline-offset: 2px;
+        }
+
+        .data-page-chart-view-header__close {
+            top: 12px;
+            right: 12px;
+            width: 28px;
+            height: 28px;
+
+            svg {
+                width: 12px;
+                height: 12px;
+            }
+        }
+    }
+    // Keep the prototype switcher out of the way
+    .data-page-layout-switcher {
+        left: 8px;
+        bottom: 8px;
+        padding: 4px 6px;
+        max-width: calc(100vw - 16px);
+    }
+
+    .data-page-layout-switcher__eyebrow {
+        display: none;
+    }
+
+    .data-page-layout-switcher__select {
+        font-size: 0.75rem;
+        max-width: 100%;
+    }
+}
+
+@include sm-only {
+    .DataPageContent .data-page-chart-area {
+        .data-page-chart-view-header__title {
+            font-size: 1.125rem; // 18px
+            line-height: 1.1;
+        }
+
+        .data-page-chart-view-header__subtitle {
+            font-size: 0.75rem; // 12px
+        }
+    }
+}
+
+// ---------- Layout 1: metadata and newsletter align with the chart ----------
+
+.data-page-chart-views-layout--sidebar {
+    .indicator-metadata-box,
+    .topic-newsletter-card--below-metadata {
+        @include md-up {
+            grid-column: 2 / span 12;
+            margin-right: $chart-views-sidebar-width;
+        }
+    }
+}
+
+.topic-newsletter-card--below-metadata {
+    margin-top: -30px;
+    margin-bottom: 48px;
+}
+
+// ---------- Prototype layout switcher ----------
+
+.data-page-layout-switcher {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 100;
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid $blue-20;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.data-page-layout-switcher__label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.data-page-layout-switcher__eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.1rem;
+    text-transform: uppercase;
+    color: $blue-60;
+}
+
+.data-page-layout-switcher__select {
+    font: inherit;
+    font-size: 0.875rem;
+    color: $blue-90;
+    padding: 4px 8px;
+    border: 1px solid $blue-20;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+}

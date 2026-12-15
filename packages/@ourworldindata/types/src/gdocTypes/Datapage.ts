@@ -5,7 +5,11 @@ import {
     OwidLicense,
     OwidProcessingLevel,
 } from "../OwidVariable.js"
-import { LicenseOption, RelatedChart } from "../grapherTypes/GrapherTypes.js"
+import {
+    GrapherInterface,
+    LicenseOption,
+    RelatedChart,
+} from "../grapherTypes/GrapherTypes.js"
 import { OwidEnrichedGdocBlock } from "./ArchieMlComponents.js"
 import { ImageMetadata } from "./Image.js"
 import { ArchiveContext } from "../domainTypes/Archive.js"
@@ -55,6 +59,17 @@ export interface DataPageDataV2 {
     relatedCharts: RelatedChart[] // related-chart cards: coviews, then topic fallbacks
     owners?: DatasetOwners[]
     linkedAuthors?: LinkedAuthor[]
+    /** Narrative charts derived from this chart, shown as "Try these chart views" */
+    chartViews?: DataPageChartView[]
+}
+
+export interface DataPageChartView {
+    name: string
+    title: string
+    subtitle?: string
+    chartConfigId: string
+    queryParamsForParentChart: Record<string, string>
+    config: GrapherInterface
 }
 
 export interface DataPageRelatedResearch {

@@ -128,6 +128,9 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     /** Hide the row of controls between the header and the chart (tabs,
      *  entity selection, settings). */
     hideControlsRow?: boolean
+    /** Never show the entity selector as a side panel on wide charts;
+     *  use the modal instead. */
+    disableEntitySelectorPanel?: boolean
     /** Leave out the entity, time or "change in" annotations that are
      *  otherwise added to the title. */
     forceHideAnnotationFieldsInTitle?: AnnotationFieldsInTitle

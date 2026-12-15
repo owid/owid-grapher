@@ -626,6 +626,7 @@ export class GrapherState
     hideDonateButton = false
     hideExploreTheDataButton = true
     hideControlsRow = false
+    disableEntitySelectorPanel = false
     hideRelatedQuestion = false
     canHideExternalControlsInEmbed: boolean = false
     recommendedIframeEmbedHeight?: number
@@ -795,6 +796,7 @@ export class GrapherState
             hideScreenshotButton: observable,
             hideEntityControls: observable,
             hideControlsRow: observable,
+            disableEntitySelectorPanel: observable,
             enableMapSelection: observable,
             forceHideAnnotationFieldsInTitle: observable,
             hasTableTab: observable,
@@ -4393,7 +4395,8 @@ export class GrapherState
     }
 
     @computed get shouldShowEntitySelectorAs(): GrapherWindowType {
-        if (this.frameBounds.width > 940) return GrapherWindowType.panel
+        if (!this.disableEntitySelectorPanel && this.frameBounds.width > 940)
+            return GrapherWindowType.panel
 
         return this.isSemiNarrow
             ? GrapherWindowType.modal

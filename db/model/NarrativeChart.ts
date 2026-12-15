@@ -6,6 +6,8 @@ import {
     JsonString,
     ArchivedPageVersion,
     ContentGraphLinkType,
+    DataPageChartView,
+    GrapherInterface,
 } from "@ourworldindata/types"
 import * as db from "../db.js"
 import { getPublishedLinksTo } from "./Link.js"
@@ -157,5 +159,41 @@ export const getAllNarrativeChartNames = async (
             NarrativeChartsTableName
         ).select("name")
         return new Set(rows.map((row) => row.name))
+    })
+}
+
+/** Narrative charts derived from a standalone chart, for the data page's
+ * "Try these chart views" list */
+export const getChartViewsForParentChart = async (
+    knex: db.KnexReadonlyTransaction,
+    parentChartId: number
+): Promise<DataPageChartView[]> => {
+    const rows = await db.knexRaw<{
+        name: string
+        chartConfigId: string
+        config: JsonString
+        queryParamsForParentChart: JsonString
+    }>(
+        knex,
+        `-- sql
+        SELECT nc.name, nc.chartConfigId, cc.config, nc.queryParamsForParentChart
+        FROM narrative_charts nc
+        JOIN chart_configs cc ON cc.id = nc.chartConfigId
+        WHERE nc.parentChartId = ?
+        ORDER BY nc.id`,
+        [parentChartId]
+    )
+    return rows.map((row) => {
+        const config: GrapherInterface = JSON.parse(row.config)
+        return {
+            name: row.name,
+            title: config.title ?? row.name,
+            subtitle: config.subtitle,
+            chartConfigId: row.chartConfigId,
+            queryParamsForParentChart: JSON.parse(
+                row.queryParamsForParentChart
+            ),
+            config,
+        }
     })
 }

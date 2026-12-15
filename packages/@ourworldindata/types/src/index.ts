@@ -351,6 +351,7 @@ export {
     type DataPageV2ContentFields,
     type DataPageDataV2,
     type DataPageRelatedResearch,
+    type DataPageChartView,
     type PrimaryTopic,
     type DatasetOwners,
     type FaqLink,
