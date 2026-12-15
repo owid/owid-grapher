@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, useSyncExternalStore } from "react"
+import { autorun } from "mobx"
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
@@ -54,20 +55,31 @@ const FALLBACK_COMPLETIONS = ["highest", "lowest", "changing fastest"]
 const SHOW_ME_LEAD = "Show me data for"
 const MAX_PLACES = 3
 
-/** The reader's country, from their IP address, if the chart has data for it */
-function useReaderCountry(store: PanelStore): string | undefined {
+/**
+ * The countries and regions the chart has data for. Grapher fills them in
+ * once its data has loaded, which is usually after the panel first renders.
+ */
+function useAvailableEntityNames(store: PanelStore): string[] {
+    const [names, setNames] = useState<string[]>([])
+    useEffect(
+        () => autorun(() => setNames(store.availableEntityNames)),
+        [store]
+    )
+    return names
+}
+
+/** The reader's country, from their IP address */
+function useReaderCountry(): string | undefined {
     const [country, setCountry] = useState<string | undefined>()
     useEffect(() => {
         let isCancelled = false
         void getUserCountryInformation().then((info) => {
-            if (isCancelled || !info) return
-            if (store.availableEntityNames.includes(info.name))
-                setCountry(info.name)
+            if (!isCancelled && info) setCountry(info.name)
         })
         return () => {
             isCancelled = true
         }
-    }, [store])
+    }, [])
     return country
 }
 
@@ -86,17 +98,19 @@ export function FindAViewPanel({
 }) {
     const state = useSyncExternalStore(store.subscribe, store.getState)
     const { isStaff, model, changeModel } = useModel()
-    const readerCountry = useReaderCountry(store)
+    const readerCountry = useReaderCountry()
+    const available = useAvailableEntityNames(store)
     const handWritten = HAND_WRITTEN_PROMPTS[store.slug]
     const { layout } = state
-    const current = state.history.find((e) => e.id === state.currentId)
     const hasAsked = state.history.length > 0 || state.request.status !== "idle"
 
     useEffect(() => {
         if (!handWritten) void store.loadPrompts()
     }, [store, handWritten])
 
-    const ask = (query: string): void => void store.ask(query, model)
+    const ask = (query: string): void => {
+        void store.ask(query, model)
+    }
 
     return (
         <div className={cx("viewfinder", `viewfinder--${layout}`)}>
@@ -110,10 +124,10 @@ export function FindAViewPanel({
                 />
                 {layout === "both" && (
                     <Prompts
-                        store={store}
                         state={state}
                         handWritten={handWritten}
                         readerCountry={readerCountry}
+                        available={available}
                         ask={ask}
                     />
                 )}
@@ -127,7 +141,7 @@ export function FindAViewPanel({
                 aria-label="Configure manually"
             >
                 <SectionHeader
-                    title="Configure manually"
+                    title="Select countries manually"
                     icon={faSliders}
                     isCollapsed={layout === "ai"}
                     onExpand={() => store.setLayout("manual")}
@@ -148,19 +162,11 @@ export function FindAViewPanel({
                 )}
             </section>
 
-            <footer className="viewfinder__footer">
-                <p className="configure-with-ai__disclosure">
-                    Beta. Find a view sends your request to Claude, an AI
-                    model.
-                </p>
-                {isStaff && (
-                    <StaffStrip
-                        current={current}
-                        model={model}
-                        changeModel={changeModel}
-                    />
-                )}
-            </footer>
+            {isStaff && (
+                <footer className="viewfinder__footer">
+                    <StaffStrip model={model} changeModel={changeModel} />
+                </footer>
+            )}
         </div>
     )
 }
@@ -205,16 +211,16 @@ function SectionHeader({
 }
 
 function Prompts({
-    store,
     state,
     handWritten,
     readerCountry,
+    available,
     ask,
 }: {
-    store: PanelStore
     state: PanelState
     handWritten: FindAViewPrompts | undefined
     readerCountry: string | undefined
+    available: string[]
     ask: (query: string) => void
 }) {
     const generated =
@@ -223,7 +229,6 @@ function Prompts({
     const isLoading =
         !handWritten &&
         (state.prompts.status === "idle" || state.prompts.status === "loading")
-    const available = store.availableEntityNames
     const places = [
         ...new Set(
             [readerCountry, "World", ...(prompts?.places ?? [])].filter(

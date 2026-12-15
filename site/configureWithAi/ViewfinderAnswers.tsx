@@ -13,7 +13,7 @@ import {
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons"
 import cx from "clsx"
-import { DEFAULT_MODEL, MODELS, type ModelId } from "./viewfinderModel.js"
+import { MODELS, type ModelId } from "./viewfinderModel.js"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
 import {
     viewThumbnailUrl,
@@ -23,7 +23,6 @@ import type {
     HistoryEntry,
     PanelState,
     PanelStore,
-    Usage,
 } from "./configureWithAiStore.js"
 
 const SLOW_AFTER_SECONDS = 10
@@ -48,65 +47,11 @@ const iconForTab = (tab: string): IconDefinition =>
             ? faChartColumn
             : faChartLine
 
-const modelLabel = (model: string): string =>
-    MODELS.find((m) => model.startsWith(m.id))?.label ?? model
-
-const formatCost = (usd: number): string =>
-    usd >= 1
-        ? `$${usd.toFixed(2)}`
-        : usd >= 0.01
-          ? `$${usd.toFixed(3)}`
-          : `$${usd.toFixed(4)}`
-
-/**
- * This answer's cost, and what it would cost as the first question on its
- * chart (cache written, not read), which is how most readers would arrive.
- * Budget with the first-question figure; Sonnet also tends to write more.
- */
-/**
- * One line for the staff strip: time, this answer's cost as the first
- * question on its chart (how most readers would arrive, so the figure to
- * budget with) and the same tokens on the other model. The full breakdown
- * goes in the tooltip.
- */
-function usageSummary(usage: Usage): { line: string; details: string } {
-    const model =
-        MODELS.find((m) => usage.model.startsWith(m.id))?.id ?? DEFAULT_MODEL
-    const other =
-        model === "claude-haiku-5-5" ? "claude-sonnet-5-5" : "claude-haiku-5-5"
-    const costs = usage.costUsdByModel?.[model]
-    const seconds = `${(usage.ms / 1000).toFixed(1)} s`
-    // The other model's cost for the same tokens is in the tooltip
-    const parts = [seconds]
-    if (typeof costs?.firstQuestion === "number")
-        parts.push(formatCost(costs.firstQuestion))
-    const tokensIn =
-        usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
-    const details = [
-        `${modelLabel(usage.model)}, ${seconds}`,
-        `${tokensIn.toLocaleString()} tokens in (${usage.cacheReadTokens.toLocaleString()} cached), ${usage.outputTokens.toLocaleString()} out`,
-        ...[model, other].map((id) => {
-            const c = usage.costUsdByModel?.[id]
-            if (
-                typeof c?.asRun !== "number" ||
-                typeof c.firstQuestion !== "number"
-            )
-                return ""
-            return `${modelLabel(id)}: ${formatCost(c.asRun)} as run, ${formatCost(c.firstQuestion)} as the first question on a chart (${formatCost(c.firstQuestion * 1000)} per 1,000)`
-        }),
-    ]
-        .filter(Boolean)
-        .join("\n")
-    return { line: parts.join(" · "), details }
-}
-
-/** Staff only: the answer's time and cost, and the model picker */
+/** Staff only: the model to ask */
 export function StaffStrip({
-    current,
     model,
     changeModel,
 }: {
-    current: HistoryEntry | undefined
     model: ModelId
     changeModel: (id: ModelId) => void
 }) {
@@ -115,19 +60,13 @@ export function StaffStrip({
             <div className="configure-with-ai__staff-row">
                 <span
                     className="configure-with-ai__staff-label"
-                    title={
-                        current
-                            ? usageSummary(current.usage).details
-                            : "Only visible to OWID staff"
-                    }
+                    title="Only visible to OWID staff"
                 >
                     <FontAwesomeIcon
                         icon={faEyeSlash}
                         aria-label="Only visible to OWID staff"
                     />
-                    {current
-                        ? usageSummary(current.usage).line
-                        : "Only visible to OWID staff"}
+                    Model
                 </span>
                 <label className="configure-with-ai__model">
                     <span className="sr-only">Model</span>

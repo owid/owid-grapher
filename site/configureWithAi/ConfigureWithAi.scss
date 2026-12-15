@@ -644,7 +644,7 @@
 
 .viewfinder__find {
     flex-shrink: 0;
-    padding: 14px 16px 12px;
+    padding: 10px 16px;
     border-bottom: 1px solid $blue-20;
 }
 
@@ -661,7 +661,7 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    padding-top: 12px;
+    padding-top: 10px;
 }
 
 .viewfinder--ai .viewfinder__manual {
@@ -679,7 +679,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    margin: 0 0 10px;
+    margin: 0 0 6px;
     padding: 0;
     border: 0;
     background: none;
@@ -700,7 +700,7 @@
 
 .viewfinder__title--collapsed {
     margin: 0;
-    padding: 12px 16px;
+    padding: 10px 16px;
     font-size: 0.875rem;
 
     &:hover {
@@ -714,7 +714,7 @@
 }
 
 .viewfinder__manual > .viewfinder__title--collapsed {
-    padding: 12px 16px;
+    padding: 10px 16px;
 }
 
 .viewfinder__chevron {
@@ -724,13 +724,13 @@
 .viewfinder__prompts {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
 }
 
 .viewfinder__prompt {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
 }
 
 .viewfinder__prompt-label {
@@ -891,6 +891,11 @@
 
 .viewfinder__footer {
     flex-shrink: 0;
+}
+
+// The section title replaces the entity selector's own heading
+.viewfinder .entity-selector > .overlay-header {
+    display: none;
 }
 
 // The country list is shorter while the prompts are open: tighter search
