@@ -432,8 +432,15 @@ const AUTOCOMPLETE_TUNING = {
     // A title with only some typed words reads as noise: "tobacco use"
     // suggested "Tobacco production", "gdp per capita" Peru's profile
     requireWords: "all",
-    // Popularity is at most 1, the score of one prefix match, so
-    // the title match decides and popularity orders equal matches
+    // Every such title scores alike, so "co2" finds the "CO₂ ..." topic page
+    // rather than less popular articles that write "CO2" (BM25 scored only
+    // the typed spelling)
+    textScore: "allWords",
+    // Then, as in Algolia, titles with the words or one-word synonyms rank
+    // above longer synonyms: "solar energy" finds "solar energy" charts
+    // before "concentrating solar power"
+    exactWordsWeight: 1,
+    // Popularity is at most 1, so it orders equal matches
     popularityWeight: 1,
     // A whole word beats a prefix, as in Algolia: "usa" finds "United
     // States" before "usage"
@@ -544,6 +551,9 @@ async function titleMatches(
                   ...params,
                   query,
                   requireWords: "allButOne",
+                  // BM25 puts the rarer word's matches first: "Literacy"
+                  // for "literacy rate"
+                  textScore: "bm25",
               })
     }
     const [charts, pages, featuredViz] = await Promise.all([
@@ -722,7 +732,7 @@ export async function autocompleteTurbopuffer(
             // "energy fr" France's and "energy uk" the United Kingdom's
             // or Ukraine's, whichever is the reader's or more popular.
             // Both weights stay below 1, and the boost above popularity.
-            textScore: "allWords",
+            exactWordsWeight: 0,
             wholeLastWordWeight: 0,
             popularityWeight: 0.5,
             ...(userCountry && {

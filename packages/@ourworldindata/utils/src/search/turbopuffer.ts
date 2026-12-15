@@ -260,6 +260,8 @@ export interface TurbopufferQuery {
      * States" to "usage", "ai" "Artificial Intelligence" to "Air pollution"
      */
     wholeLastWordWeight?: number
+    /** Rows with every query word, or a one-word synonym of it */
+    exactWordsWeight?: number
     /** Also match the whole query within one typo */
     fuzzy?: boolean
     /** Score the text match's and a vector search's candidates with the rerank model */
@@ -410,7 +412,11 @@ function textClauses(
  * the United Kingdom". Each word is a clause of its own, as in
  * `splitLastWord`.
  */
-function wordMatches(field: string, query: string): Filter[] {
+function wordMatches(
+    field: string,
+    query: string,
+    synonymsOf: "anyLength" | "oneWord" = "anyLength"
+): Filter[] {
     const words = findWordSynonyms(query, getSynonymMap())
     return words.map(({ word, synonyms }, i): Filter => [
         "Or",
@@ -420,14 +426,29 @@ function wordMatches(field: string, query: string): Filter[] {
                 : // A token sequence, since a token filter can match as a
                   // prefix (see `synonymFilters`): "per" finding "Peru"
                   [field, "ContainsTokenSequence", word],
-            ...synonyms.map((synonym): Filter => [
-                field,
-                "ContainsTokenSequence",
-                synonym,
-            ]),
+            ...synonyms
+                .filter((s) => synonymsOf === "anyLength" || !s.includes(" "))
+                .map((synonym): Filter => [
+                    field,
+                    "ContainsTokenSequence",
+                    synonym,
+                ]),
         ],
     ])
 }
+
+/**
+ * Rows with a text field that has every query word, or a one-word synonym
+ * of it: Algolia's "exact" criterion, which counts "co₂" for "co2" but not
+ * "solar power" for "solar"
+ */
+const exactWordsFilter = (index: TurbopufferIndex, query: string): Filter => [
+    "Or",
+    index.textFields.map(([field]): Filter => [
+        "And",
+        wordMatches(field, query, "oneWord"),
+    ]),
+]
 
 /** Rows with a text field that matches every query word, or all but one */
 const wordsFilter = (
@@ -624,6 +645,12 @@ function buildTextQuery(
     }
     if (params.boost)
         terms.push(["Product", params.boost.weight, params.boost.filter])
+    if (params.exactWordsWeight)
+        terms.push([
+            "Product",
+            params.exactWordsWeight,
+            exactWordsFilter(index, query),
+        ])
     if (params.wholeLastWordWeight)
         terms.push([
             "Product",
