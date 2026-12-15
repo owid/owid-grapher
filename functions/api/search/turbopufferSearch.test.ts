@@ -746,6 +746,40 @@ describe("/api/search on turbopuffer", () => {
                 })
             })
 
+            it("prefers a shorter last word that every word matches to titles with all but one", async () => {
+                // "mortality" is stored as "mortal", so no title has every
+                // word of "child mortalit", and all but one finds "Child Labor"
+                const childMortality = chartTitled(
+                    "child-mortality",
+                    "Child mortality rate"
+                )
+                const childLabor = chartTitled("child-labor", "Child Labor")
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        if (kindOf(url, body) !== "charts")
+                            return respond(body, [], count)
+                        const filters = JSON.stringify(body.filters)
+                        const allButOne = JSON.stringify(body.rank_by).includes(
+                            '"BM25"'
+                        )
+                        return respond(
+                            body,
+                            allButOne
+                                ? [childLabor]
+                                : filters.includes('"mortal"')
+                                  ? [childMortality]
+                                  : [],
+                            count
+                        )
+                    }
+                )
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=child%20mortalit"
+                )
+                expect(json.charts).toMatchObject([{ slug: "child-mortality" }])
+            })
+
             it("doesn't run the chart search when a page's title matches", async () => {
                 matchFor.malthus = {
                     pages: [page("article", "malthus", "Malthus was wrong")],
@@ -898,18 +932,21 @@ describe("/api/search on turbopuffer", () => {
             ])
         })
 
-        it("suggests nothing for a blank query, without asking turbopuffer", async () => {
-            const json = await searchJson<Autocomplete>(
-                "type=autocomplete&q=%20%20"
-            )
-            expect(json).toMatchObject({
-                profiles: [],
-                pages: [],
-                featuredViz: null,
-                charts: [],
-            })
-            expect(fetchMock).not.toHaveBeenCalled()
-        })
+        it.each(["%20%20", "!!!", "%25"])(
+            "suggests nothing for a query without a letter or digit (%s), without asking turbopuffer",
+            async (q) => {
+                const json = await searchJson<Autocomplete>(
+                    `type=autocomplete&q=${q}`
+                )
+                expect(json).toMatchObject({
+                    profiles: [],
+                    pages: [],
+                    featuredViz: null,
+                    charts: [],
+                })
+                expect(fetchMock).not.toHaveBeenCalled()
+            }
+        )
 
         it("warns that userCountry applies only to autocomplete", async () => {
             const json = await searchJson("q=life&userCountry=France")
