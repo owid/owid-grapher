@@ -1,0 +1,21 @@
+metadata:
+  description: |
+    The order in which a row of items on the site is shown on a given day, one row per slot. Written by the analytics service (owid/analytics), which owns the table's DDL, and read when the site is baked. Today it orders the homepage "Popular pages" pills (`surface = 'homepage-pills'`): the homepage reads the rows of the current UTC day and shows those pills in slot order, keeping only pills that are still in the homepage gdoc's pill row. Without rows for the day, the homepage shows the gdoc's order.
+
+    Rows are kept for past days, so it is a record of what was shown when.
+
+    Availability:
+    - Production: written daily by the analytics service, for the next day as well as today
+    - Staging and local development: copied from prod with the metadata dump, but the bake ignores it outside production unless `READ_SLOT_ORDERS_OUTSIDE_PRODUCTION` in `db/model/SlotOrder.ts` is switched on
+    - Databases built from migrations alone (the test databases): empty
+fields:
+  surface:
+    description: Which row of items the order is for, e.g. `homepage-pills`; the same name as the `eventAction` of its clicks in Google Analytics
+  day:
+    description: The UTC day on which the order is shown
+  slot:
+    description: 1-based position in the row, from the left
+  item:
+    description: The item shown in this slot, as the path of the page it links to, e.g. `/population-growth`
+  version:
+    description: Names the ordering that produced the day's rows, e.g. `editorial` (the order authored in the gdoc), `rotation-v1` (a scheduled rotation) or `model-v1` (learned from clicks). Clicks on the row send it as their `eventContext`

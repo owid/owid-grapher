@@ -14,6 +14,11 @@ import {
 } from "@ourworldindata/types"
 import { getLatestDataInsights } from "./GdocFactory.js"
 import { loadTopicTagGraph } from "../TagGraph.js"
+import {
+    getSlotOrder,
+    HOMEPAGE_PILLS_SURFACE,
+    shouldReadSlotOrders,
+} from "../SlotOrder.js"
 
 export class GdocHomepage
     extends GdocBase
@@ -89,6 +94,9 @@ export class GdocHomepage
             articleCount: await db.getPublishedArticleCount(knex),
             tagGraph: await loadTopicTagGraph(knex),
             announcements: await db.getHomepageAnnouncements(knex),
+            pillOrder: shouldReadSlotOrders()
+                ? await getSlotOrder(knex, HOMEPAGE_PILLS_SURFACE)
+                : undefined,
         }
 
         const { dataInsights, imageMetadata } =

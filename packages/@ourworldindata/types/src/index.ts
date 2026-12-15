@@ -289,6 +289,7 @@ export {
     type OwidGdocHomepageContent,
     type OwidGdocHomepageInterface,
     type OwidGdocHomepageMetadata,
+    type SlotOrder,
     type OwidGdocProfileScope,
     type OwidGdocProfileContent,
     type OwidGdocProfileInterface,
@@ -501,6 +502,10 @@ export {
     type DbPlainAnalyticsPopularity,
     AnalyticsPopularityTableName,
 } from "./dbTypes/AnalyticsPopularity.js"
+export {
+    type DbPlainAnalyticsSlotOrder,
+    AnalyticsSlotOrdersTableName,
+} from "./dbTypes/AnalyticsSlotOrders.js"
 export {
     type DbInsertArchivedChartVersion,
     type DbPlainArchivedChartVersion,

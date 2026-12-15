@@ -16,6 +16,7 @@
 
 export const PUBLIC_DATA_TABLES = [
     "analytics_popularity",
+    "analytics_slot_orders", // the order of homepage pills per day, shown publicly on the homepage
     "archived_chart_versions",
     "archived_explorer_versions",
     "archived_multi_dim_versions",

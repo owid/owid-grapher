@@ -378,6 +378,19 @@ export interface OwidGdocHomepageMetadata {
     articleCount?: number
     tagGraph?: PublicTagGraphArea[]
     announcements?: OwidGdocMinimalAnnouncementInterface[]
+    /** Today's order of the "Popular pages" pills, if one was set */
+    pillOrder?: SlotOrder
+}
+
+/**
+ * The order in which a row of items is shown on a given day, from the
+ * analytics_slot_orders table
+ */
+export interface SlotOrder {
+    /** Names the ordering, e.g. `editorial` or `rotation-v1`; clicks log it */
+    version: string
+    /** The items' paths, from the first slot to the last */
+    items: string[]
 }
 
 export interface OwidGdocHomepageInterface extends OwidGdocBaseInterface {
