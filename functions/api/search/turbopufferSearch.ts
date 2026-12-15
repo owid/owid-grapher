@@ -623,6 +623,27 @@ const matchesProfileTitle = async (
     return rows.length > 0
 }
 
+/** Whether a word, as a prefix, starts a word of any chart or page title */
+async function startsTitleWord(
+    request: TurbopufferRequest,
+    word: string
+): Promise<boolean> {
+    const results = await Promise.all([
+        queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
+            ...AUTOCOMPLETE_TUNING,
+            query: word,
+            limit: 1,
+        }),
+        queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
+            ...AUTOCOMPLETE_TUNING,
+            query: word,
+            filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
+            limit: 1,
+        }),
+    ])
+    return results.some(({ rows }) => rows.length > 0)
+}
+
 const hasTitleMatch = (found: TitleMatches): boolean =>
     [found.charts, found.pages, found.featuredViz].some(
         (rows) => rows.length > 0
@@ -693,11 +714,17 @@ async function autocompleteSuggestions(
     const unmatched =
         !hasTitleMatch(found) && !(await matchesProfileTitle(request, query))
     // Titles with all but one word ("Child Labor" for "child mortalit")
-    // give way to a shorter last word that every word matches
+    // give way to a shorter last word that every word matches, unless the
+    // last word starts a title word as typed: "gdp india" mustn't become
+    // "gdp indi" ("individuals")
+    const lastWord = query.split(/\s+/).at(-1) ?? ""
     const shorter = unmatched
         ? await matchShorterLastWord(request, query)
-        : found.partial
-          ? await matchShorterLastWord(request, query, { allButOne: false })
+        : found.partial && lastWord.length > 4
+          ? await Promise.all([
+                matchShorterLastWord(request, query, { allButOne: false }),
+                startsTitleWord(request, lastWord),
+            ]).then(([cut, startsWord]) => (startsWord ? undefined : cut))
           : undefined
     if (shorter) {
         found = shorter.found
