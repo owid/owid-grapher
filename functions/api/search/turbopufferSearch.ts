@@ -606,9 +606,10 @@ const hasTitleMatch = (found: TitleMatches): boolean =>
  * The query with its last word cut by 1 to 4 letters (to no fewer than 4)
  * that matches the most titles. Titles are stored stemmed, so a word typed
  * past its stem starts none: "populat" misses "population" (stored "popul"),
- * as do "electrici", "vaccinat" and "mortalit". The most matches (the
- * longest cut among ties), since a cut can end on a rarer word: "popula"
- * finds only "popular".
+ * as do "electrici", "vaccinat" and "mortalit". The most matches, since a
+ * cut can end on a rarer word: "popula" finds only "popular". Among ties
+ * the shortest cut, as a shorter prefix starts more unrelated words
+ * ("mort" for "mortgage").
  */
 async function matchShorterLastWord(
     request: TurbopufferRequest,
