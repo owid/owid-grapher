@@ -524,12 +524,22 @@ const toAutocompletePageHits = (
         ...titleHighlights(rows[i]),
     }))
 
-type TitleMatches = { charts: Row[]; pages: Row[]; featuredViz: Row[] }
+type TitleMatches = {
+    charts: Row[]
+    pages: Row[]
+    featuredViz: Row[]
+    /** No title has every typed word: the matches have all but one */
+    partial: boolean
+}
 
-/** The title matches that don't depend on the reader */
+/**
+ * The title matches that don't depend on the reader; with `allButOne`
+ * false, only titles with every typed word
+ */
 async function titleMatches(
     request: TurbopufferRequest,
-    query: string
+    query: string,
+    { allButOne = true }: { allButOne?: boolean } = {}
 ): Promise<TitleMatches> {
     const pinnedFor = normalizePinnedSearch(query)
     // Titles with every typed word, else with all but one: no title has
@@ -538,23 +548,26 @@ async function titleMatches(
     const titlesWithWords = async (
         index: TurbopufferIndex,
         params: Omit<TurbopufferQuery, "query">
-    ): Promise<TurbopufferResult> => {
+    ): Promise<TurbopufferResult & { partial?: boolean }> => {
         const all = await queryIndex(request, index, {
             ...AUTOCOMPLETE_TUNING,
             ...params,
             query,
         })
-        return all.rows.length > 0 || !query.includes(" ")
+        return all.rows.length > 0 || !allButOne || !query.includes(" ")
             ? all
-            : queryIndex(request, index, {
-                  ...AUTOCOMPLETE_TUNING,
-                  ...params,
-                  query,
-                  requireWords: "allButOne",
-                  // BM25 puts the rarer word's matches first: "Literacy"
-                  // for "literacy rate"
-                  textScore: "bm25",
-              })
+            : {
+                  partial: true,
+                  ...(await queryIndex(request, index, {
+                      ...AUTOCOMPLETE_TUNING,
+                      ...params,
+                      query,
+                      requireWords: "allButOne",
+                      // BM25 puts the rarer word's matches first: "Literacy"
+                      // for "literacy rate"
+                      textScore: "bm25",
+                  })),
+              }
     }
     const [charts, pages, featuredViz] = await Promise.all([
         titlesWithWords(AUTOCOMPLETE_CHARTS_INDEX, {
@@ -582,6 +595,11 @@ async function titleMatches(
         charts: charts.rows,
         pages: pages.rows,
         featuredViz: featuredViz?.rows ?? [],
+        partial:
+            !featuredViz?.rows.length &&
+            [charts, pages].every(
+                ({ rows, partial }) => partial || rows.length === 0
+            ),
     }
 }
 
@@ -600,7 +618,9 @@ const matchesProfileTitle = async (
 }
 
 const hasTitleMatch = (found: TitleMatches): boolean =>
-    Object.values(found).some((rows) => rows.length > 0)
+    [found.charts, found.pages, found.featuredViz].some(
+        (rows) => rows.length > 0
+    )
 
 /**
  * The query with its last word cut by 1 to 4 letters (to no fewer than 4)
@@ -613,7 +633,8 @@ const hasTitleMatch = (found: TitleMatches): boolean =>
  */
 async function matchShorterLastWord(
     request: TurbopufferRequest,
-    query: string
+    query: string,
+    options: { allButOne?: boolean } = {}
 ): Promise<{ query: string; found: TitleMatches } | undefined> {
     const words = query.split(/\s+/)
     const last = words.pop() ?? ""
@@ -621,7 +642,7 @@ async function matchShorterLastWord(
         .filter((cut) => last.length - cut >= 4)
         .map((cut) => [...words, last.slice(0, -cut)].join(" "))
     const matches = await Promise.all(
-        queries.map((shorter) => titleMatches(request, shorter))
+        queries.map((shorter) => titleMatches(request, shorter, options))
     )
     const count = (found: TitleMatches): number =>
         found.charts.length + found.pages.length + found.featuredViz.length
@@ -644,7 +665,8 @@ type AutocompleteSuggestions = Omit<
 
 /**
  * The suggestions that don't depend on the reader. When no title matches at
- * all, a shorter last word is tried first (`matchShorterLastWord`). A typo
+ * all, or only with all but one typed word, a shorter last word is tried
+ * first (`matchShorterLastWord`). A typo
  * ("popultion") starts no title word either, so then the chart search,
  * whose fuzzy match and vector half find what was meant, corrects the typed
  * words from its top titles ("population"), and the titles are matched again
@@ -664,9 +686,13 @@ async function autocompleteSuggestions(
     let correctedQuery: string | undefined
     const unmatched =
         !hasTitleMatch(found) && !(await matchesProfileTitle(request, query))
+    // Titles with all but one word ("Child Labor" for "child mortalit")
+    // give way to a shorter last word that every word matches
     const shorter = unmatched
         ? await matchShorterLastWord(request, query)
-        : undefined
+        : found.partial
+          ? await matchShorterLastWord(request, query, { allButOne: false })
+          : undefined
     if (shorter) {
         found = shorter.found
         correctedQuery = shorter.query
@@ -719,7 +745,8 @@ export async function autocompleteTurbopuffer(
 ): Promise<SearchAutocompleteResponse> {
     // Matching ignores case and surrounding spaces, so the cache can too
     const normalizedQuery = query.trim().toLowerCase()
-    if (!normalizedQuery)
+    // A query without a letter or digit ("%", "!!!") matches no title word
+    if (!/[\p{L}\p{N}]/u.test(normalizedQuery))
         return { query, profiles: [], pages: [], featuredViz: null, charts: [] }
     const profile = (profileQuery: string): Promise<TurbopufferResult> =>
         queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
@@ -729,7 +756,7 @@ export async function autocompleteTurbopuffer(
             // Profile titles are all alike ("Energy in <country>"), so a
             // title with every typed word (or a synonym of it) scores 1
             // and the reader's country decides among the rest: "energy"
-            // and "energy use" suggest the reader's energy profile,
+            // suggests the reader's energy profile,
             // "energy fr" France's and "energy uk" the United Kingdom's
             // or Ukraine's, whichever is the reader's or more popular.
             // Both weights stay below 1, and the boost above popularity.
