@@ -276,7 +276,7 @@ function StitchedIndicatorList({
             {isCollapsible && (
                 <button
                     type="button"
-                    className="indicator-metadata-box__indicator-list-toggle"
+                    className="indicator-metadata-box__indicator-list-toggle js--hide-if-js-disabled"
                     onClick={isExpanded ? collapse : () => setIsExpanded(true)}
                     aria-expanded={isExpanded}
                     data-track-note="metadata_box_indicator_list_toggle"
@@ -662,7 +662,7 @@ function IndicatorPane({
                         )}
                     </h2>
                     {switcher && (
-                        <div className="indicator-metadata-box__header-control">
+                        <div className="indicator-metadata-box__switcher js--hide-if-js-disabled">
                             {switcher}
                         </div>
                     )}

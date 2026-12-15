@@ -25,13 +25,13 @@
 }
 
 // A box with an indicator switcher has a pane for each indicator and shows
-// the active one
-.indicator-metadata-box__pane {
-    display: contents;
-
-    &[hidden] {
-        display: none;
-    }
+// the active one. Without JavaScript there is no switcher, so it shows them
+// all.
+html.js-disabled .indicator-metadata-box__pane[hidden] {
+    display: block;
+    // Clear of the expander strip of the pane above, which extends into the
+    // box's padding
+    margin-top: calc(2 * var(--indicator-metadata-box-padding));
 }
 
 .indicator-metadata-box .indicator-metadata-box__expander--has-preview {
@@ -119,8 +119,8 @@
     gap: 16px;
 }
 
-// The title and what follows it. A control moves under the title whole when
-// both don't fit on a line, so the title is never cut short.
+// The title and the indicator switcher, which moves under the title whole
+// when both don't fit on a line, so the title is never cut short.
 .indicator-metadata-box__heading {
     display: flex;
     flex-wrap: wrap;
@@ -166,7 +166,7 @@
 }
 
 // What else in the row can be clicked sits above the hit area
-.indicator-metadata-box__header-control {
+.indicator-metadata-box__switcher {
     position: relative;
     z-index: 1;
 }
@@ -446,6 +446,11 @@
     a {
         @include owid-link-90;
     }
+}
+
+// Without JavaScript the list can't be expanded, so it shows every indicator
+html.js-disabled .indicator-metadata-box__indicator-list li[hidden] {
+    display: list-item;
 }
 
 .indicator-metadata-box__indicator-list-heading {
