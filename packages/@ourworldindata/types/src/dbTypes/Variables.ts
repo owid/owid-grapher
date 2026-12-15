@@ -53,20 +53,8 @@ export interface VariableDisplayDimension {
     originalName: string
     filters: {
         name: string
-        // A number where the column is numeric, as a year column is
-        value: string | number
+        value: string
     }[]
-}
-
-/**
- * How the ETL cut a variable from a table: the column it comes from and the
- * values the table's other columns were filtered to.
- */
-export interface VariableSliceMetadata {
-    originalShortName: string
-    filters: VariableDisplayDimension["filters"]
-    /** The table part of the variable's catalog path */
-    tablePath: string
 }
 
 export interface License {

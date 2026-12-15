@@ -47,7 +47,6 @@ import {
     getVariableMetadata,
     getVariableOfDatapageIfApplicable,
     getOwnersForVariables,
-    getVariableSliceMetadata,
 } from "../db/model/Variable.js"
 import {
     fetchAndParseFaqs,
@@ -293,19 +292,12 @@ async function arrangeIndicatorPanes(
             },
         }
 
-    const sliceMetadata = await getVariableSliceMetadata(
-        knex,
-        panes.map((pane) => pane.variableId)
-    )
     return {
         datapageData: stitchedPane.datapageData,
         multiIndicator: {
             type: "stitched",
             indicators: stitchedPane.indicators,
-            showIndicatorList: shouldShowIndicatorList(
-                stitchedPane.indicators,
-                panes.map((pane) => sliceMetadata.get(pane.variableId))
-            ),
+            showIndicatorList: shouldShowIndicatorList(stitchedPane.indicators),
             sourcesWithIndicatorLinks: stitchedPane.sourcesWithIndicatorLinks,
         },
     }
