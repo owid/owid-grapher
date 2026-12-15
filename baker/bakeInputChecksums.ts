@@ -354,7 +354,9 @@ export const getChartPageInputChecksums = async (
     const dimensionsByChartId = _.groupBy(dimensions, (d) => d.chartId)
     const listingsByChartId = _.groupBy(chartListings, (l) => l.chartId)
     // Every coview, in ranking order, not just the few a page shows: one
-    // dropping out of the top brings the next one in
+    // dropping out of the top brings the next one in. The ranking version is
+    // left out on purpose: a page whose order didn't change keeps the version
+    // it was baked with, and clicks on it still name an order it showed
     const coviews = await db.knexRaw<{
         chartId: number
         relatedChartId: number
@@ -366,7 +368,8 @@ export const getChartPageInputChecksums = async (
             WHERE reviewer = 'production'
                 AND label = 'good'
                 AND relatedChartId != chartId
-            ORDER BY chartId, score DESC, relatedChartId`
+            -- Same order as RELATED_CHARTS_ORDER in db/model/Chart.ts
+            ORDER BY chartId, rankingScore IS NULL, rankingScore DESC, score DESC, relatedChartId`
     )
     const coviewsByChartId = _.groupBy(coviews, (r) => r.chartId)
 

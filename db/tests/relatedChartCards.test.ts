@@ -14,6 +14,7 @@ import { dbTestConfig } from "./dbTestConfig.js"
 import { cleanTestDb, insertTestChart } from "./testHelpers.js"
 import { knexReadonlyTransaction, TransactionCloseMode } from "../db.js"
 import { getRelatedChartCards } from "../model/RelatedChartCards.js"
+import { getRelatedChartsForChart } from "../model/Chart.js"
 
 // The order of the tiers is covered by the unit tests in
 // db/model/RelatedChartCards.test.ts. This runs their queries against MySQL.
@@ -154,5 +155,37 @@ test("coviews, then topics ranked by aggregate coview score, then any chart, nev
         ["co2Niche", "primary-topic"],
         ["energy", "other-topics"],
         ["co2BySector", "site-wide"],
+    ])
+})
+
+test("a learned ranking orders a page's related charts over coview score, and names its version", async () => {
+    const readRelated = (): Promise<unknown[]> =>
+        knexReadonlyTransaction(
+            async (trx) =>
+                (await getRelatedChartsForChart(trx, charts.coviewed)).map(
+                    (c) => [c.slug, c.rankingVersion]
+                ),
+            TransactionCloseMode.KeepOpen,
+            knexInstance
+        )
+    expect(await readRelated()).toEqual([
+        ["co2Popular", null],
+        ["co2Niche", null],
+    ])
+
+    // The ranking puts the lower-scored chart first, with a negative score
+    const rank = (
+        relatedChartId: number,
+        rankingScore: number
+    ): Promise<number> =>
+        knexInstance!(RelatedChartsTableName)
+            .where({ chartId: charts.coviewed, relatedChartId })
+            .update({ rankingScore, rankingVersion: "clogit-20261216" })
+    await rank(charts.co2Popular, -1.2)
+    await rank(charts.co2Niche, -0.4)
+
+    expect(await readRelated()).toEqual([
+        ["co2Niche", "clogit-20261216"],
+        ["co2Popular", "clogit-20261216"],
     ])
 })
