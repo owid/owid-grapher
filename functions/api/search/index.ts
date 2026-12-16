@@ -128,6 +128,19 @@ async function fetchTagGraph(
 }
 
 /**
+ * Which kind of search the request is, on its trace, so the Sentry dashboard
+ * can chart each type and engine apart (all share the /api/search route)
+ */
+function recordSearchKind(searchType: string, engine: string): void {
+    const span = Sentry.getActiveSpan()
+    const rootSpan = span && Sentry.getRootSpan(span)
+    rootSpan?.setAttributes({
+        "search.type": searchType,
+        "search.engine": engine,
+    })
+}
+
+/**
  * Where a turbopuffer search's time went: whether the edge cache answered,
  * and each query's region, wait, turbopuffer's own time and how warm its
  * cache was. It goes on the request's trace, so the Sentry dashboard can tell
@@ -191,6 +204,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             throw new SearchValidationError(
                 `Invalid engine parameter: "${engine}". Engine must be one of: ${SEARCH_ENGINES.join(", ")}`
             )
+        recordSearchKind(searchType, engine)
 
         // utm_* tags are expected noise, not mistakes worth a warning
         const sentParams = [...new Set(url.searchParams.keys())]
