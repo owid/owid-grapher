@@ -27,6 +27,7 @@ import {
     OriginsVariablesTableName,
     PostsGdocsComponentsTableName,
     PostsGdocsLinksTableName,
+    PostsGdocsMigrationTargetsTableName,
     PostsGdocsTableName,
     RelatedChartsTableName,
     SourcesTableName,
@@ -66,6 +67,7 @@ export const TABLES_IN_USE = [
     DatasetsTableName,
     PostsGdocsComponentsTableName, // Must come before PostsGdocsTableName due to foreign key
     PostsGdocsLinksTableName, // Must come before PostsGdocsTableName due to foreign key
+    PostsGdocsMigrationTargetsTableName, // Must come before PostsGdocsTableName due to foreign key
     PostsGdocsTableName,
     StaticVizTableName, // Must come before ImagesTableName due to foreign key
     ImagesTableName,
