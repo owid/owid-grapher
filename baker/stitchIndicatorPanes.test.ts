@@ -51,6 +51,7 @@ describe(stitchIndicatorPanes, () => {
             },
             indicatorList: undefined,
             producerDocs: undefined,
+            indicatorReferencesByOriginIndex: {},
         })
     })
 
@@ -287,11 +288,6 @@ describe(stitchIndicatorPanes, () => {
                     references.map((reference) => reference.citation)
             )
         ).toEqual({ 0: ["Snapshot A.", "Snapshot B.", "Snapshot A."] })
-    })
-
-    it("gives no references for a source every indicator links the same way", () => {
-        const stitched = stitchIndicatorPanes([pane(), deaths()])
-        expect(stitched?.indicatorReferencesByOriginIndex).toEqual({})
     })
 
     it("shows the highest processing level when the levels differ", () => {

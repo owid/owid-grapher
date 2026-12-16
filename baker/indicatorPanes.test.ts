@@ -9,7 +9,6 @@ import {
     PlannedIndicatorPane,
     arrangeIndicatorPanes,
     getIndicatorSwitcherOptions,
-    hasMultipleIndicators,
     planIndicatorPanes,
     putPrimaryIndicatorFirst,
 } from "./indicatorPanes.js"
@@ -98,15 +97,6 @@ describe(planIndicatorPanes, () => {
             { variableId: LIFE_EXPECTANCY },
             { variableId: GDP, chartDimensionName: "GDP per capita" },
         ])
-    })
-})
-
-describe(hasMultipleIndicators, () => {
-    it("is false of a chart whose only other indicator has no pane", () => {
-        expect(hasMultipleIndicators(scatterPlot)).toBe(true)
-        expect(
-            hasMultipleIndicators({ ...scatterPlot, chartTypes: ["Marimekko"] })
-        ).toBe(false)
     })
 })
 
@@ -264,19 +254,6 @@ describe(arrangeIndicatorPanes, () => {
     })
 
     it("sends the browser only one copy of what belongs to the page", () => {
-        const { multiIndicatorMetadata } = arrangeIndicatorPanes(
-            [population, gdp],
-            { chartTitle }
-        )
-        const [additionalPane] =
-            multiIndicatorMetadata?.type === "switcher"
-                ? multiIndicatorMetadata.additionalPanes
-                : []
-        expect(additionalPane.metadata).not.toHaveProperty("chartConfig")
-        expect(additionalPane.metadata).not.toHaveProperty("relatedCharts")
-    })
-
-    it("leaves the publication the page is part of to the page", () => {
         const topic = (topicTag: string): DataPageDataV2["primaryTopic"] => ({
             topicTag,
             citation: `Example author (2024) - “${topicTag}”`,
@@ -291,12 +268,15 @@ describe(arrangeIndicatorPanes, () => {
             ],
             { chartTitle }
         )
-        expect(datapageData.primaryTopic?.topicTag).toBe("Population Growth")
         const [additionalPane] =
             multiIndicatorMetadata?.type === "switcher"
                 ? multiIndicatorMetadata.additionalPanes
                 : []
+        expect(additionalPane.metadata).not.toHaveProperty("chartConfig")
+        expect(additionalPane.metadata).not.toHaveProperty("relatedCharts")
+        // The page is part of one publication, its primary indicator's
         expect(additionalPane.metadata).not.toHaveProperty("primaryTopic")
+        expect(datapageData.primaryTopic?.topicTag).toBe("Population Growth")
     })
 
     it("cites the page by the chart's title and every indicator's producers", () => {

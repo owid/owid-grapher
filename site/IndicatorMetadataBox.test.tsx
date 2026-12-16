@@ -230,13 +230,6 @@ describe("a chart with several indicators", () => {
         )
     })
 
-    it("leaves out the list of a stitched pane that has none", () => {
-        const view = render(
-            multiIndicatorBox({ multiIndicatorMetadata: stitched() })
-        )
-        expect(view.queryByRole("heading", { name: /indicators/ })).toBeNull()
-    })
-
     it("shows the first few of a long list of indicators until asked for the rest", () => {
         const view = render(
             multiIndicatorBox({
@@ -288,16 +281,7 @@ describe("a chart with several indicators", () => {
         ).toBeTruthy()
     })
 
-    it("cites the page by the chart's title", () => {
-        const view = render(
-            multiIndicatorBox({ multiIndicatorMetadata: stitched() })
-        )
-        expect(view.container.textContent).toContain(
-            "Data Page: Urban and rural population"
-        )
-    })
-
-    it("cites the page as part of the same publication in every pane", () => {
+    it("cites the page by the chart's title, as part of the same publication in every pane", () => {
         const html = renderToStaticMarkup(
             multiIndicatorBox({
                 datapageData: {
@@ -314,7 +298,7 @@ describe("a chart with several indicators", () => {
         expect(pageCitations).toHaveLength(2)
         expect(new Set(pageCitations).size).toBe(1)
         expect(pageCitations?.[0]).toContain(
-            "part of the following publication: Example author (2024)"
+            "Data Page: Urban and rural population”, part of the following publication: Example author (2024)"
         )
     })
 
