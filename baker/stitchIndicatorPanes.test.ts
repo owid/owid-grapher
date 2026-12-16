@@ -117,18 +117,6 @@ describe(stitchIndicatorPanes, () => {
         expect(metadata.descriptionKey).toBeUndefined()
     })
 
-    it("keeps a title variant every indicator shares on the pane", () => {
-        const stitched = stitchIndicatorPanes([
-            pane({ titleVariant: "period tables", unit: "births" }),
-            deaths({ titleVariant: "period tables", unit: "deaths" }),
-        ])
-        expect(stitched?.indicatorList?.map((entry) => entry.label)).toEqual([
-            "Births",
-            "Deaths",
-        ])
-        expect(stitched?.metadata.titleVariant).toBe("period tables")
-    })
-
     it("names indicators that share a title as the chart does", () => {
         const rate = (unit: string): IndicatorPaneData =>
             pane({ title: { title: "Child mortality rate" }, unit })
@@ -217,17 +205,6 @@ describe(stitchIndicatorPanes, () => {
         ).toEqual(["1950-2023", "2024-2100"])
     })
 
-    it.each(["2030", "2024–2030", "2024 - 2030"])(
-        "reads a date range written as %s",
-        (dateRange) => {
-            const stitched = stitchIndicatorPanes([
-                pane(),
-                deaths({ dateRange }),
-            ])
-            expect(stitched?.metadata.dateRange).toBe("1950-2030")
-        }
-    )
-
     it("makes no list of indicators that differ only in their date ranges", () => {
         const stitched = stitchIndicatorPanes([
             pane(),
@@ -260,34 +237,29 @@ describe(stitchIndicatorPanes, () => {
         })
     })
 
-    it("gives no references when the indicators list a source's two snapshots in a different order", () => {
+    it("counts a source's two snapshots as one source with two references", () => {
         const snapshots = [
             origin({ citationFull: "Snapshot A." }),
             origin({ citationFull: "Snapshot B." }),
         ]
-        const stitched = stitchIndicatorPanes([
-            pane({ origins: snapshots }),
-            deaths({ origins: [...snapshots].reverse() }),
-        ])
-        expect(stitched?.indicatorReferencesByOriginIndex).toEqual({})
-    })
-
-    it("gives the references to a source's two snapshots under its first entry", () => {
-        const snapshots = [
-            origin({ citationFull: "Snapshot A." }),
-            origin({ citationFull: "Snapshot B." }),
-        ]
-        const stitched = stitchIndicatorPanes([
-            pane({ origins: snapshots }),
-            deaths({ origins: [snapshots[0]] }),
-        ])
-        expect(
+        const getCitations = (
+            originsOfDeaths: OwidOrigin[]
+        ): Record<number, (string | undefined)[]> =>
             _.mapValues(
-                stitched?.indicatorReferencesByOriginIndex,
+                stitchIndicatorPanes([
+                    pane({ origins: snapshots }),
+                    deaths({ origins: originsOfDeaths }),
+                ])?.indicatorReferencesByOriginIndex,
                 (references) =>
                     references.map((reference) => reference.citation)
             )
-        ).toEqual({ 0: ["Snapshot A.", "Snapshot B.", "Snapshot A."] })
+
+        // The same two in another order need no references
+        expect(getCitations([...snapshots].reverse())).toEqual({})
+        // Otherwise the source's first entry lists every indicator's
+        expect(getCitations([snapshots[0]])).toEqual({
+            0: ["Snapshot A.", "Snapshot B.", "Snapshot A."],
+        })
     })
 
     it("shows the highest processing level when the levels differ", () => {

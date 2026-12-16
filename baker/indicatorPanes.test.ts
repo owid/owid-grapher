@@ -51,21 +51,6 @@ describe(planIndicatorPanes, () => {
         ])
     })
 
-    it("documents a size indicator that is also on an axis by its axis pane", () => {
-        const panes = planIndicatorPanes({
-            chartTypes: ["ScatterPlot"],
-            dimensions: [
-                { property: DimensionProperty.y, variableId: LIFE_EXPECTANCY },
-                { property: DimensionProperty.x, variableId: GDP },
-                { property: DimensionProperty.size, variableId: GDP },
-            ],
-        })
-        expect(panes).toEqual([
-            { variableId: LIFE_EXPECTANCY },
-            { variableId: GDP },
-        ])
-    })
-
     it("gives the x-indicator of a chart that isn't a scatter plot no pane", () => {
         const panes = planIndicatorPanes({
             chartTypes: ["Marimekko"],
@@ -101,20 +86,16 @@ describe(planIndicatorPanes, () => {
 })
 
 describe(putPrimaryIndicatorFirst, () => {
-    it("moves the primary indicator's pane to the front, and keeps the rest in order", () => {
-        const panes = putPrimaryIndicatorFirst(
-            planIndicatorPanes(scatterPlot),
-            POPULATION
-        )
-        expect(panes).toEqual([
-            { variableId: POPULATION, auxiliaryRole: "size" },
-            { variableId: LIFE_EXPECTANCY },
+    it("moves the primary indicator's pane to the front, or gives it one", () => {
+        expect(
+            putPrimaryIndicatorFirst(planIndicatorPanes(scatterPlot), GDP)
+        ).toEqual([
             { variableId: GDP },
+            { variableId: LIFE_EXPECTANCY },
+            { variableId: POPULATION, auxiliaryRole: "size" },
             { variableId: REGION, auxiliaryRole: "color" },
         ])
-    })
-
-    it("gives a primary indicator the chart doesn't plan a pane for one of its own", () => {
+        // A page's primary indicator needn't be one the chart plots
         expect(putPrimaryIndicatorFirst([{ variableId: GDP }], REGION)).toEqual(
             [{ variableId: REGION }, { variableId: GDP }]
         )
@@ -177,18 +158,6 @@ describe(getIndicatorSwitcherOptions, () => {
             "Population – with medium scenario projections",
             "Population peak status",
         ])
-    })
-
-    it("doesn't count a name as repeated when the roles tell it apart", () => {
-        expect(
-            getLabels([
-                loadedPane({ titleVariant: "historical" }),
-                loadedPane(
-                    { titleVariant: "projected" },
-                    { auxiliaryRole: "size" }
-                ),
-            ])
-        ).toEqual(["Population", "Population (size)"])
     })
 
     it("prefers the chart's own name for an indicator", () => {

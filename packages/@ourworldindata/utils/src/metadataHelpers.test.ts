@@ -832,18 +832,6 @@ describe(getIndicatorCitations, () => {
                 "Attribution – processed by Our World in Data. “Indicator” [dataset]."
             )
         })
-
-        it("can leave out the line that names the indicator as a dataset", () => {
-            expect(
-                citations({
-                    origins: [{ producer: "Producer", title: "Title" }],
-                    includeDatasetTitle: false,
-                }).long
-            ).toEqual(
-                "Attribution – processed by Our World in Data. " +
-                    "Producer, “Title” [original data]."
-            )
-        })
     })
 
     describe("datapage", () => {

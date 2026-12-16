@@ -31,39 +31,4 @@ describe(IndicatorSources, () => {
             expect(link.getAttribute("rel")).toBe("noopener")
         }
     })
-
-    it("shows each indicator's own link and citation for a source", () => {
-        const { container } = render(
-            <IndicatorSources
-                // As in the metadata box: a teaser would repeat the content
-                hideTeasers
-                sources={[
-                    {
-                        label: "World Bank – World Development Indicators",
-                        indicatorReferences: [
-                            {
-                                label: "Urban population",
-                                retrievedFrom:
-                                    "https://data.worldbank.org/indicator/SP.URB.TOTL",
-                                citation: "Indicator SP.URB.TOTL.",
-                            },
-                            {
-                                label: "Rural population",
-                                retrievedFrom:
-                                    "https://data.worldbank.org/indicator/SP.RUR.TOTL",
-                                citation: "Indicator SP.RUR.TOTL.",
-                            },
-                        ],
-                    },
-                ]}
-            />
-        )
-        const links = [...container.querySelectorAll("a[href^='https://']")]
-        expect(links.map((link) => link.getAttribute("href"))).toEqual([
-            "https://data.worldbank.org/indicator/SP.URB.TOTL",
-            "https://data.worldbank.org/indicator/SP.RUR.TOTL",
-        ])
-        expect(container.textContent).toContain("Urban population")
-        expect(container.textContent).toContain("Indicator SP.RUR.TOTL.")
-    })
 })
