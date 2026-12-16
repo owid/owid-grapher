@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
     countTurbopuffer,
     parseTurbopufferRegions,
+    queryTurbopuffer,
     rerankQuery,
     TURBOPUFFER_CHARTS_INDEX,
     turbopufferRegionsForReader,
@@ -200,5 +201,40 @@ describe(rerankQuery, () => {
     it("leaves other queries as they are", () => {
         expect(rerankQuery("income")).toBe("income")
         expect(rerankQuery("death rate")).toBe("death rate")
+    })
+})
+
+describe("fuzzy matching", () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    /** The body of the reranked query a charts search sends */
+    async function sentBody(query: string): Promise<string> {
+        const fetchMock = vi.fn(async () =>
+            Response.json({ results: [{ rows: [] }], performance: {} })
+        )
+        vi.stubGlobal("fetch", fetchMock)
+        await queryTurbopuffer(
+            "key",
+            TURBOPUFFER_CHARTS_INDEX,
+            { query, rerank: true, fuzzy: true },
+            ["aws-eu-central-1"]
+        )
+        const [, init] = fetchMock.mock.calls[0] as unknown as [
+            string,
+            RequestInit,
+        ]
+        return init.body as string
+    }
+
+    it("matches a Latin-script query fuzzily, accents included", async () => {
+        expect(await sentBody("poulation growth")).toContain('"Fuzzy"')
+        expect(await sentBody("Bevölkerung 2024")).toContain('"Fuzzy"')
+    })
+
+    // turbopuffer took seconds on a fuzzy Cyrillic or Greek query
+    it("leaves the fuzzy match out for another script", async () => {
+        expect(await sentBody("население России")).not.toContain('"Fuzzy"')
+        expect(await sentBody("πληθυσμός")).not.toContain('"Fuzzy"')
+        expect(await sentBody("中国人口")).not.toContain('"Fuzzy"')
     })
 })

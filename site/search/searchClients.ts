@@ -9,6 +9,7 @@ import { createFetchRequester } from "@algolia/requester-fetch"
 import {
     getAlgoliaHostClientOptions,
     isEmptyQuerySearchPayload,
+    truncateSearchPayloadQueries,
 } from "@ourworldindata/utils"
 import {
     ALGOLIA_CACHED_QUERIES_URL,
@@ -36,11 +37,36 @@ const shouldUseCachedQueriesEndpoint = (request: EndRequest): boolean => {
     }
 }
 
+/**
+ * The request with its search queries cut to what Algolia accepts: a pasted
+ * paragraph would otherwise fail the whole search (see searchQueryLength.ts)
+ */
+const withTruncatedQueries = (request: EndRequest): EndRequest => {
+    if (typeof request.data !== "string") return request
+    if (!request.url.includes("/1/indexes/*/queries")) return request
+    try {
+        const data = JSON.stringify(
+            truncateSearchPayloadQueries(JSON.parse(request.data))
+        )
+        return data === request.data ? request : { ...request, data }
+    } catch {
+        return request
+    }
+}
+
+const createTruncatingRequester = (): Requester => {
+    const fetchRequester = createFetchRequester()
+    return {
+        send: (request: EndRequest): Promise<Response> =>
+            fetchRequester.send(withTruncatedQueries(request)),
+    }
+}
+
 const isSuccessStatus = (status: number): boolean =>
     status >= 200 && status < 300
 
 const createCachingRequester = (): Requester => {
-    const fetchRequester = createFetchRequester()
+    const fetchRequester = createTruncatingRequester()
     return {
         async send(request: EndRequest): Promise<Response> {
             if (!ALGOLIA_CACHED_QUERIES_URL) return fetchRequester.send(request)
@@ -87,11 +113,10 @@ let autocompleteSearchClient: LiteClient | null = null
  */
 export const getAutocompleteSearchClient = (): LiteClient => {
     if (!autocompleteSearchClient) {
-        autocompleteSearchClient = liteClient(
-            ALGOLIA_ID,
-            ALGOLIA_SEARCH_KEY,
-            getAlgoliaHostClientOptions(ALGOLIA_HOST)
-        )
+        autocompleteSearchClient = liteClient(ALGOLIA_ID, ALGOLIA_SEARCH_KEY, {
+            requester: createTruncatingRequester(),
+            ...getAlgoliaHostClientOptions(ALGOLIA_HOST),
+        })
     }
     return autocompleteSearchClient
 }
