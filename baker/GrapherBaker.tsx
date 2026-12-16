@@ -65,6 +65,7 @@ import { GrapherArchivalManifest } from "../serverUtils/archivalUtils.js"
 import {
     LoadedIndicatorPane,
     arrangeIndicatorPanes,
+    getUnitAsCharted,
     hasIndicatorsToDocument,
     planIndicatorPanes,
     putPrimaryIndicatorFirst,
@@ -273,6 +274,8 @@ async function loadIndicatorPanes(
                               variableMetadata.name))
                     : undefined
             )
+            // The box gives the unit the chart shows
+            datapageData.unit = getUnitAsCharted(datapageData, plan)
             // Each pane shows who manages its own indicator's dataset
             datapageData.owners = datasetOwners.filter(
                 ({ datasetId }) => datasetId === variableMetadata.datasetId

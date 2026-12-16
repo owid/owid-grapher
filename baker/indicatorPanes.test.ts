@@ -9,6 +9,7 @@ import {
     PlannedIndicatorPane,
     arrangeIndicatorPanes,
     getIndicatorSwitcherOptions,
+    getUnitAsCharted,
     planIndicatorPanes,
     putPrimaryIndicatorFirst,
 } from "./indicatorPanes.js"
@@ -62,26 +63,72 @@ describe(planIndicatorPanes, () => {
         expect(panes).toEqual([{ variableId: LIFE_EXPECTANCY }])
     })
 
-    it("takes the chart's name for an indicator, unless it is blank", () => {
+    it("takes the chart's name and unit for an indicator, unless they are blank", () => {
         const panes = planIndicatorPanes({
             chartTypes: ["LineChart"],
             dimensions: [
                 {
                     property: DimensionProperty.y,
                     variableId: LIFE_EXPECTANCY,
-                    display: { name: "  " },
+                    display: { name: "  ", unit: "" },
                 },
                 {
                     property: DimensionProperty.y,
                     variableId: GDP,
-                    display: { name: "GDP per capita" },
+                    display: {
+                        name: "GDP per capita",
+                        unit: "$",
+                        conversionFactor: 1000,
+                    },
                 },
             ],
         })
         expect(panes).toEqual([
             { variableId: LIFE_EXPECTANCY },
-            { variableId: GDP, chartDimensionName: "GDP per capita" },
+            {
+                variableId: GDP,
+                chartDimensionName: "GDP per capita",
+                chartUnit: "$",
+                chartConversionFactor: 1000,
+            },
         ])
+    })
+})
+
+describe(getUnitAsCharted, () => {
+    const energy = { unit: "kg of oil equivalent" }
+    type Indicator = Parameters<typeof getUnitAsCharted>[0]
+
+    it.each<[string, Indicator, Partial<PlannedIndicatorPane>, string]>([
+        ["the indicator's unit", energy, {}, "kg of oil equivalent"],
+        [
+            "the chart's unit where it has one",
+            energy,
+            { chartUnit: "kgoe" },
+            "kgoe",
+        ],
+        [
+            "what the chart converts the values to",
+            energy,
+            { chartUnit: "kWh", chartConversionFactor: 11.63 },
+            "kWh (converted from kg of oil equivalent, ×11.63)",
+        ],
+        [
+            "that the chart multiplies the values, under the same unit",
+            energy,
+            { chartConversionFactor: 1_000_000 },
+            "kg of oil equivalent (original data ×1,000,000)",
+        ],
+        [
+            "no conversion the indicator's own unit already accounts for",
+            { unit: "%", unitConversionFactor: 100 },
+            { chartConversionFactor: 100 },
+            "%",
+        ],
+    ])("gives %s", (_case, indicator, chart, unit) => {
+        expect(getUnitAsCharted(indicator, { variableId: GDP, ...chart })).toBe(
+            unit
+        )
     })
 })
 

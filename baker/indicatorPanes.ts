@@ -31,6 +31,10 @@ export interface PlannedIndicatorPane {
      * the chart's legend shows
      */
     chartDimensionName?: string
+    /** The chart author's unit for the indicator's values, if they gave one */
+    chartUnit?: string
+    /** What the chart multiplies the indicator's values by, if it does */
+    chartConversionFactor?: number
     auxiliaryRole?: AuxiliaryIndicatorRole
 }
 
@@ -85,11 +89,46 @@ export function planIndicatorPanes(
         )
         .map(({ variableId, display, property }): PlannedIndicatorPane => ({
             variableId,
-            // The chart editor saves "" when the name is cleared
+            // The chart editor saves "" when the name or the unit is cleared
             chartDimensionName: display?.name?.trim() || undefined,
+            chartUnit: display?.unit?.trim() || undefined,
+            chartConversionFactor: display?.conversionFactor ?? undefined,
             auxiliaryRole: AUXILIARY_ROLE_BY_PROPERTY[property],
         }))
     return _.uniqBy(panes, (pane) => pane.variableId)
+}
+
+/**
+ * The unit the box gives for an indicator: the one its chart shows, so that
+ * the two never disagree.
+ *
+ * A chart's author can give an indicator's values a unit of their own, to
+ * reword the indicator's, to supply one it lacks or to correct it. Nothing
+ * tells these apart, so the chart's unit always wins. A chart that leaves
+ * the unit blank only keeps it off the chart, and the indicator's stands.
+ *
+ * Where the chart also multiplies the values, the unit says so:
+ * "kWh (converted from kg of oil equivalent, ×11.63)".
+ */
+export function getUnitAsCharted(
+    /** The indicator's own unit, and the factor it is already shown by */
+    indicator: Pick<DataPageDataV2, "unit" | "unitConversionFactor">,
+    { chartUnit, chartConversionFactor }: PlannedIndicatorPane
+): string | undefined {
+    const indicatorUnit = indicator.unit?.trim() || undefined
+    const unit = chartUnit ?? indicatorUnit
+    if (!unit) return undefined
+
+    const indicatorFactor = indicator.unitConversionFactor ?? 1
+    const factor = (chartConversionFactor ?? indicatorFactor) / indicatorFactor
+    if (factor === 1 || !Number.isFinite(factor)) return unit
+
+    const timesFactor = `×${factor.toLocaleString("en-US", {
+        maximumSignificantDigits: 6,
+    })}`
+    return indicatorUnit && indicatorUnit !== unit
+        ? `${unit} (converted from ${indicatorUnit}, ${timesFactor})`
+        : `${unit} (original data ${timesFactor})`
 }
 
 /**
