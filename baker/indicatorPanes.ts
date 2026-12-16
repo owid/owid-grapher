@@ -93,12 +93,12 @@ export function planIndicatorPanes(
 }
 
 /**
- * Charts with several indicators to document are data pages whether or not
- * they have a `datapages` row, which wants exactly one Y-indicator, no
- * scatter plot X and descriptive metadata.
+ * A chart with an indicator to document is a data page whether or not it has
+ * a `datapages` row, which wants exactly one Y-indicator, no scatter plot X
+ * and descriptive metadata.
  */
-export const hasMultipleIndicators = (grapher: GrapherInterface): boolean =>
-    planIndicatorPanes(grapher).length > 1
+export const hasIndicatorsToDocument = (grapher: GrapherInterface): boolean =>
+    planIndicatorPanes(grapher).length > 0
 
 /**
  * The page's primary indicator gives the page its title and topic, so its

@@ -65,7 +65,7 @@ import { GrapherArchivalManifest } from "../serverUtils/archivalUtils.js"
 import {
     LoadedIndicatorPane,
     arrangeIndicatorPanes,
-    hasMultipleIndicators,
+    hasIndicatorsToDocument,
     planIndicatorPanes,
     putPrimaryIndicatorFirst,
 } from "./indicatorPanes.js"
@@ -113,9 +113,9 @@ const renderDatapageIfApplicable = async (
     }
 ) => {
     const variable = await getVariableOfDatapageIfApplicable(knex, grapher, {
-        // A chart with several indicators is a data page without needing a
-        // `datapages` row
-        forceDatapage: forceDatapage || hasMultipleIndicators(grapher),
+        // Every chart with an indicator to document is a data page, without
+        // needing a `datapages` row
+        forceDatapage: forceDatapage || hasIndicatorsToDocument(grapher),
     })
 
     if (!variable) return undefined
