@@ -206,6 +206,30 @@ describe("a chart with several indicators", () => {
         ).toBeTruthy()
     })
 
+    it("says where the links and details on demand of a stitched list are, for analytics", () => {
+        const html = renderToStaticMarkup(
+            multiIndicatorBox({
+                multiIndicatorMetadata: stitched({
+                    indicatorList: [
+                        {
+                            label: "Conflict and terrorism",
+                            descriptionShort:
+                                "Deaths per [capita](#dod:capita).",
+                            descriptionKey:
+                                "See [the paper](https://example.org/paper) on [PPP](#dod:ppp).",
+                        },
+                        { label: "Malaria", descriptionShort: "Deaths." },
+                    ],
+                }),
+            })
+        )
+        expect(html).toContain('data-dod-track-note="indicator_list"')
+        expect(html).toContain('data-dod-track-note="wysk/indicator_list"')
+        expect(html).toContain(
+            '<a href="https://example.org/paper" data-track-note="wysk_link">'
+        )
+    })
+
     it("leaves out the list of a stitched pane that has none", () => {
         const view = render(
             multiIndicatorBox({ multiIndicatorMetadata: stitched() })

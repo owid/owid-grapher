@@ -238,6 +238,7 @@ function StitchedIndicatorList({
                                     <SimpleMarkdownText
                                         text={indicator.descriptionShort}
                                         useParagraphs={false}
+                                        dodTrackNote="indicator_list"
                                     />
                                 )}
                                 {indicator.descriptionShort &&
@@ -247,6 +248,8 @@ function StitchedIndicatorList({
                                     <SimpleMarkdownText
                                         text={indicator.descriptionKey}
                                         useParagraphs={false}
+                                        dataTrackNote="wysk_link"
+                                        dodTrackNote="wysk/indicator_list"
                                     />
                                 )}
                             </span>
