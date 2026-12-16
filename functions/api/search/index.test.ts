@@ -651,6 +651,31 @@ describe("Search API endpoint", () => {
             expect(searchApi.searchCharts).not.toHaveBeenCalled()
         })
 
+        it("tells in Server-Timing where a turbopuffer answer's time went", async () => {
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockImplementation(async (tpuf) => {
+                tpuf.timings?.push({
+                    namespace: "owid-charts-v1",
+                    region: "aws-eu-central-1",
+                    ms: 160,
+                    serverMs: 150,
+                    rerankMs: 110,
+                    cacheTemperature: "hot",
+                })
+                return { ...emptyCharts, nbHits: 1 }
+            })
+            const response = await onRequestGet({
+                request: new Request("http://localhost/api/search?q=test"),
+                env: mockEnv,
+            } as any)
+
+            expect(response.headers.get("Server-Timing")).toBe(
+                'edge-cache;desc=miss, tpuf-0;dur=160;desc="owid-charts-v1 aws-eu-central-1 hot server=150ms rerank=110ms"'
+            )
+        })
+
         it("rejects an unknown engine", async () => {
             const response = await onRequestGet({
                 request: new Request(

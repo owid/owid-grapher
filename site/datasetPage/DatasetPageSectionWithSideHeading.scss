@@ -1,0 +1,26 @@
+.dataset-page-section-with-side-heading {
+    row-gap: 16px;
+
+    + .dataset-page-section-with-side-heading {
+        margin-top: 32px;
+    }
+}
+
+.dataset-page-section-with-side-heading__body > :last-child {
+    margin-bottom: 0;
+}
+
+.dataset-page-section-with-side-heading__heading {
+    @include h3-bold;
+    & {
+        margin: 0;
+    }
+}
+
+.dataset-page-section-with-side-heading__heading--large {
+    @include h1-semibold;
+    & {
+        font-size: 1.5rem;
+        margin: 0;
+    }
+}

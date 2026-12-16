@@ -10,6 +10,8 @@ metadata:
       column: gdocId
     - table: posts_gdocs_links
       column: sourceId
+    - table: posts_gdocs_migration_targets
+      column: gdocId
     - table: posts_gdocs_variables_faqs
       column: gdocId
     - table: posts_gdocs_x_images
