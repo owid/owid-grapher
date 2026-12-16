@@ -31,7 +31,12 @@ export async function cachedJson<T>(
     key: string,
     seconds: number,
     compute: () => Promise<T>,
-    waitUntil: (promise: Promise<unknown>) => void
+    waitUntil: (promise: Promise<unknown>) => void,
+    /**
+     * Store the value before returning it, for a value the caller's next
+     * request will look for, rather than after the response
+     */
+    { awaitPut = false }: { awaitPut?: boolean } = {}
 ): Promise<T> {
     // Outside the Workers runtime (unit tests) there is no cache
     const cache = typeof caches === "undefined" ? undefined : caches.default
@@ -42,16 +47,17 @@ export async function cachedJson<T>(
     const cached = await cache.match(cacheKey)
     if (cached) return cached.json<T>()
     const value = await compute()
-    waitUntil(
-        cache.put(
-            cacheKey,
-            new Response(JSON.stringify(value), {
-                headers: {
-                    "Content-Type": "application/json",
-                    "Cache-Control": `public, max-age=${seconds}`,
-                },
-            })
-        )
+    const put = cache.put(
+        cacheKey,
+        new Response(JSON.stringify(value), {
+            headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": `public, max-age=${seconds}`,
+            },
+        })
     )
+    // A failed put only costs the next request a recompute
+    if (awaitPut) await put.catch(() => undefined)
+    else waitUntil(put)
     return value
 }
