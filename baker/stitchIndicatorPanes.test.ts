@@ -128,6 +128,31 @@ describe(stitchIndicatorPanes, () => {
         expect(stitched?.metadata.titleVariant).toBe("period tables")
     })
 
+    it("names indicators that share a title as the chart does", () => {
+        const rate = (unit: string): IndicatorPaneData =>
+            pane({ title: { title: "Child mortality rate" }, unit })
+        const getLabels = (
+            chartDimensionNames?: (string | undefined)[]
+        ): string[] | undefined =>
+            stitchIndicatorPanes(
+                [rate("girls"), rate("boys"), deaths()],
+                chartDimensionNames
+            )?.indicatorList?.map((indicator) => indicator.label)
+
+        expect(getLabels(["Girls", "Boys", "All deaths"])).toEqual([
+            "Girls",
+            "Boys",
+            // A title of its own needs no help from the chart
+            "Deaths",
+        ])
+        // A chart with no names for them leaves the titles as they are
+        expect(getLabels()).toEqual([
+            "Child mortality rate",
+            "Child mortality rate",
+            "Deaths",
+        ])
+    })
+
     it("gives each indicator's producer documentation where they differ", () => {
         const stitched = stitchIndicatorPanes([
             pane({ descriptionFromProducer: "Births docs." }),

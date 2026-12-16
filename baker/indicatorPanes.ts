@@ -188,7 +188,10 @@ export function arrangeIndicatorPanes(
             panes.flatMap((pane) => pane.datapageData.origins)
         ),
     }
-    const stitchedPane = stitchIndicatorPanes(panes.map(toPaneData))
+    const stitchedPane = stitchIndicatorPanes(
+        panes.map(toPaneData),
+        panes.map((pane) => pane.plan.chartDimensionName)
+    )
     if (!stitchedPane)
         return {
             datapageData,

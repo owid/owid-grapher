@@ -175,7 +175,9 @@ function getIndicatorReferencesByOriginIndex(
  *   (an annual average we compute next to the monthly series it comes from).
  */
 export function stitchIndicatorPanes(
-    panes: IndicatorPaneData[]
+    panes: IndicatorPaneData[],
+    /** The chart's own name for each pane's indicator, where it has one */
+    chartDimensionNames: (string | undefined)[] = []
 ): StitchedPane | undefined {
     if (hasDistinctValues(panes.map(getFieldsThatMustMatch))) return undefined
 
@@ -214,8 +216,14 @@ export function stitchIndicatorPanes(
     )
 
     // A variant every indicator shares stays on the pane
-    const labels = indicators.map((indicator, i) =>
+    const titles = indicators.map((indicator, i) =>
         appendTitleVariant(indicator.title.title, titleVariants?.[i])
+    )
+    // Indicators that share a title (a rate for girls and for boys, say) go
+    // by the chart's names for them, which tell them apart in its legend
+    const titleCounts = _.countBy(titles)
+    const labels = titles.map((title, i) =>
+        titleCounts[title] > 1 ? (chartDimensionNames[i] ?? title) : title
     )
     // Titles alone would repeat the chart's legend. Nor do date ranges make
     // a list: the pane shows the span of them all.
