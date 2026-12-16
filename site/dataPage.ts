@@ -58,7 +58,10 @@ export function getDatapageDataV2(
                       "",
               },
         description: variableMetadata.description,
-        descriptionShort: variableMetadata.descriptionShort,
+        // An indicator that is described only the old way is described by
+        // that, as in the chart's Sources tab
+        descriptionShort:
+            variableMetadata.descriptionShort || variableMetadata.description,
         descriptionFromProducer: variableMetadata.descriptionFromProducer,
         attributionShort,
         titleVariant: variableMetadata.presentation?.titleVariant,
