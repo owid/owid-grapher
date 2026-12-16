@@ -456,6 +456,12 @@ export {
 } from "./search/searchTopicPages.js"
 
 export { isEmptyQuerySearchPayload } from "./search/emptyQuerySearchPayload.js"
+export {
+    MAX_SEARCH_QUERY_BYTES,
+    truncateSearchPayloadQueries,
+    truncateToUtf8Bytes,
+    utf8ByteLength,
+} from "./search/searchQueryLength.js"
 export { synonyms, buildSynonymMap, getSynonymMap } from "./search/synonyms.js"
 export {
     TOPIC_PAGE_TYPES,
