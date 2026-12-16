@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState } from "react"
 import cx from "clsx"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faPen } from "@fortawesome/free-solid-svg-icons"
 import {
     ChartLabelMode,
     DataPageChartView,
@@ -11,122 +13,18 @@ import {
     serializeImageRequest,
 } from "@ourworldindata/grapher"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../settings/clientSettings.mjs"
-
-/**
- * Prototype: three layouts for the list of chart views on data pages.
- * - "sidebar": a column of thumbnails next to the chart, captions below
- * - "integrated": a list attached to the chart card, captions to the right
- * - "perspectives": the sidebar layout, headed "Learn about this data",
- *   with wider view headers (data perspectives)
- */
-export type ChartViewsLayout = "sidebar" | "integrated" | "perspectives"
-
-const LAYOUT_URL_VALUES: Record<ChartViewsLayout, string> = {
-    sidebar: "1",
-    integrated: "2",
-    perspectives: "3",
-}
-
-export function parseChartViewsLayout(
-    queryStr: string | undefined
-): ChartViewsLayout {
-    const value = new URLSearchParams(queryStr ?? "").get("layout")
-    const match = (Object.keys(LAYOUT_URL_VALUES) as ChartViewsLayout[]).find(
-        (layout) => value === layout || value === LAYOUT_URL_VALUES[layout]
-    )
-    return match ?? "sidebar"
-}
-
-/** The perspectives layout builds on the sidebar layout */
-export function getChartViewsLayoutBase(
-    layout: ChartViewsLayout
-): "sidebar" | "integrated" {
-    return layout === "integrated" ? "integrated" : "sidebar"
-}
-
-// Each design was made for a specific page: versions 1 and 2 for population
-// density, version 3 (data perspectives) for the fertility rate drafts.
-// Switching versions opens that page, so each one shows the content it was
-// designed with.
-const PAGE_PATH_BY_LAYOUT: Record<ChartViewsLayout, string> = {
-    sidebar: "/grapher/population-density",
-    integrated: "/grapher/population-density",
-    perspectives: "/grapher/children-born-per-woman",
-}
-
-const PERSPECTIVES_PAGE_PATH = PAGE_PATH_BY_LAYOUT.perspectives
-const PROTOTYPE_PAGE_PATHS = new Set(Object.values(PAGE_PATH_BY_LAYOUT))
-
-// The admin preview of a data page (/admin/grapher/<slug>) renders it live
-// from the database, so the prototype also works there without a bake
-const ADMIN_PREVIEW_PREFIX = "/admin"
-
-function getPagePath(): { prefix: string; path: string } {
-    const { pathname } = window.location
-    return pathname.startsWith(`${ADMIN_PREVIEW_PREFIX}/grapher/`)
-        ? {
-              prefix: ADMIN_PREVIEW_PREFIX,
-              path: pathname.slice(ADMIN_PREVIEW_PREFIX.length),
-          }
-        : { prefix: "", path: pathname }
-}
-
-/** The layout in the URL, else the one designed for this page */
-function getInitialLayout(): ChartViewsLayout {
-    const hasLayoutParam = new URLSearchParams(window.location.search).has(
-        "layout"
-    )
-    if (!hasLayoutParam && getPagePath().path === PERSPECTIVES_PAGE_PATH)
-        return "perspectives"
-    return parseChartViewsLayout(window.location.search)
-}
-
-// The layout lives in a small module-level store rather than only in the URL,
-// because Grapher rewrites the query string as people interact with the chart
-// and would drop the `layout` param.
-const layoutListeners = new Set<() => void>()
-let currentLayout: ChartViewsLayout | undefined
-
-function subscribeToLayout(callback: () => void): () => void {
-    layoutListeners.add(callback)
-    return () => layoutListeners.delete(callback)
-}
-
-function getLayoutSnapshot(): ChartViewsLayout {
-    if (currentLayout === undefined)
-        currentLayout = getInitialLayout()
-    return currentLayout
-}
-
-const getServerLayoutSnapshot = (): ChartViewsLayout => "sidebar"
-
-function setChartViewsLayout(layout: ChartViewsLayout): void {
-    currentLayout = layout
-    const url = new URL(window.location.href)
-    url.searchParams.set("layout", LAYOUT_URL_VALUES[layout])
-    window.history.replaceState(window.history.state, "", url)
-    for (const listener of layoutListeners) listener()
-}
-
-export function useChartViewsLayout(): ChartViewsLayout {
-    return useSyncExternalStore(
-        subscribeToLayout,
-        getLayoutSnapshot,
-        getServerLayoutSnapshot
-    )
-}
-
-function openChartViewsLayout(layout: ChartViewsLayout): void {
-    const path = PAGE_PATH_BY_LAYOUT[layout]
-    const { prefix, path: pathname } = getPagePath()
-    if (pathname === path || !PROTOTYPE_PAGE_PATHS.has(pathname)) {
-        setChartViewsLayout(layout)
-        return
-    }
-    window.location.assign(
-        `${prefix}${path}?layout=${LAYOUT_URL_VALUES[layout]}`
-    )
-}
+import {
+    type ChartViewGoDeeperLink,
+    type ChartViewsLayout,
+    getChartViewsLayoutBase,
+    getLayoutSnapshot,
+    getPagePath,
+    LAYOUT_URL_VALUES,
+    openChartViewsLayout,
+    parseChartViewsLayout,
+    PAGE_PATH_BY_LAYOUT,
+    PROTOTYPE_PAGE_PATHS,
+} from "./dataPageChartViewsState.js"
 
 /** Prototype-only control to switch between the designs */
 export function ChartViewsLayoutSwitcher({
@@ -302,12 +200,18 @@ export function DataPageChartViews({
     parentSlug,
     activeViewName,
     onSelect,
+    onEdit,
+    activeGoDeeper,
     layout,
 }: {
     views: DataPageChartView[]
     parentSlug: string
     activeViewName?: string
     onSelect: (name: string | undefined) => void
+    /** Open the interactive chart, set up as the given view */
+    onEdit: (view: DataPageChartView) => void
+    /** Shown under the active view on larger screens */
+    activeGoDeeper?: ChartViewGoDeeperLink
     layout: ChartViewsLayout
 }) {
     const listRef = useRef<HTMLUListElement>(null)
@@ -322,9 +226,7 @@ export function DataPageChartViews({
             )}
         >
             <h2 className="data-page-chart-views__heading">
-                {layout === "perspectives"
-                    ? "Learn about this data"
-                    : "Try these chart views"}
+                Try these chart views
             </h2>
             <ul ref={listRef} className="data-page-chart-views__list">
                 {views.map((view) => {
@@ -338,8 +240,15 @@ export function DataPageChartViews({
                                         isActive,
                                 })}
                                 aria-pressed={isActive}
+                                aria-label={
+                                    isActive
+                                        ? `Edit chart: ${view.title}`
+                                        : undefined
+                                }
                                 onClick={() =>
-                                    onSelect(isActive ? undefined : view.name)
+                                    isActive
+                                        ? onEdit(view)
+                                        : onSelect(view.name)
                                 }
                             >
                                 <span className="data-page-chart-views__thumbnail-wrapper">
@@ -348,12 +257,13 @@ export function DataPageChartViews({
                                         parentSlug={parentSlug}
                                         layout={layout}
                                     />
-                                    {isActive &&
-                                        getChartViewsLayoutBase(layout) ===
-                                            "sidebar" && (
-                                        <span className="data-page-chart-views__exit">
-                                            <ThinXmarkIcon className="data-page-chart-views__exit-icon" />
-                                            Exit view
+                                    {isActive && (
+                                        <span className="data-page-chart-views__edit">
+                                            <FontAwesomeIcon
+                                                icon={faPen}
+                                                className="data-page-chart-views__edit-icon"
+                                            />
+                                            Edit chart
                                         </span>
                                     )}
                                 </span>
@@ -363,6 +273,20 @@ export function DataPageChartViews({
                                     </span>
                                 </span>
                             </button>
+                            {isActive && activeGoDeeper && (
+                                <p className="data-page-chart-views__go-deeper">
+                                    →{" "}
+                                    <strong className="data-page-chart-views__go-deeper-label">
+                                        Go deeper:
+                                    </strong>{" "}
+                                    <a
+                                        className="data-page-chart-views__go-deeper-link"
+                                        href={activeGoDeeper.url}
+                                    >
+                                        {activeGoDeeper.title}
+                                    </a>
+                                </p>
+                            )}
                         </li>
                     )
                 })}
@@ -430,101 +354,30 @@ export function ChartViewCarouselArrows({
     )
 }
 
-export interface ChartViewGoDeeperLink {
-    title: string
-    url: string
-}
-
-// Prototype: narrative charts don't have a "go deeper" field yet, so the
-// population density views get hand-picked articles. Other charts fall back
-// to the data page's first related research article.
-const PROTOTYPE_GO_DEEPER_LINKS: Record<string, ChartViewGoDeeperLink> = {
-    "population-density-risen-since-1950": {
-        title: "Two centuries of rapid global population growth will come to an end",
-        url: "/world-population-growth-past-future",
-    },
-    "population-density-africa": {
-        title: "Which countries are most densely populated?",
-        url: "/most-densely-populated-countries",
-    },
-    "population-density-most-dense": {
-        title: "Which countries are most densely populated?",
-        url: "/most-densely-populated-countries",
-    },
-    "population-density-un-projections-2100": {
-        title: "Two centuries of rapid global population growth will come to an end",
-        url: "/world-population-growth-past-future",
-    },
-    "population-density-by-continent": {
-        title: "Which countries are most densely populated?",
-        url: "/most-densely-populated-countries",
-    },
-    "population-density-most-populous-countries": {
-        title: "Which countries are most densely populated?",
-        url: "/most-densely-populated-countries",
-    },
-    "population-density-world-long-run": {
-        title: "How has world population growth changed over time?",
-        url: "/population-growth-over-time",
-    },
-    "population-density-asia": {
-        title: "Which countries are most densely populated?",
-        url: "/most-densely-populated-countries",
-    },
-}
-
-// Fertility rate perspectives (drafts, December 2026)
-const REPLACEMENT_LEVEL_INSIGHT: ChartViewGoDeeperLink = {
-    title: "Which countries have fertility rates above or below the “replacement level”?",
-    url: "https://ourworldindata.org/data-insights/which-countries-have-fertility-rates-above-or-below-the-replacement-level",
-}
-const FERTILITY_RATE_TOPIC: ChartViewGoDeeperLink = {
-    title: "Fertility Rate",
-    url: "https://ourworldindata.org/fertility-rate",
-}
-const GLOBAL_DECLINE_ARTICLE: ChartViewGoDeeperLink = {
-    title: "The global decline of the fertility rate",
-    url: "https://ourworldindata.org/global-decline-fertility-rate",
-}
-Object.assign(PROTOTYPE_GO_DEEPER_LINKS, {
-    "fertility-perspective-01": REPLACEMENT_LEVEL_INSIGHT,
-    "fertility-perspective-02": FERTILITY_RATE_TOPIC,
-    "fertility-perspective-03": REPLACEMENT_LEVEL_INSIGHT,
-    "fertility-perspective-04": FERTILITY_RATE_TOPIC,
-    "fertility-perspective-05": GLOBAL_DECLINE_ARTICLE,
-    "fertility-perspective-06": GLOBAL_DECLINE_ARTICLE,
-    "fertility-perspective-07": FERTILITY_RATE_TOPIC,
-    "fertility-perspective-08": {
-        title: "South Korea’s population is set to shrink: what would it take to stop the decline?",
-        url: "https://ourworldindata.org/south-koreas-population-is-set-to-shrink-what-would-it-take-to-stop-the-decline",
-    },
-    "fertility-perspective-09": GLOBAL_DECLINE_ARTICLE,
-    "fertility-perspective-10": {
-        title: "Until the late 1960s, the total fertility rate was five — since then, it has halved",
-        url: "https://ourworldindata.org/global-fertility-has-halved",
-    },
-} satisfies Record<string, ChartViewGoDeeperLink>)
-
-export function getChartViewGoDeeperLink(
-    view: DataPageChartView,
-    fallback: ChartViewGoDeeperLink | undefined
-): ChartViewGoDeeperLink | undefined {
-    return PROTOTYPE_GO_DEEPER_LINKS[view.name] ?? fallback
-}
-
 export function DataPageChartViewHeader({
     view,
     eyebrow,
-    goDeeper,
-    onClose,
+    onBack,
+    onEdit,
 }: {
     view: DataPageChartView
     eyebrow: string
-    goDeeper?: ChartViewGoDeeperLink
-    onClose: () => void
+    /** Back to the page's interactive chart, as the reader left it */
+    onBack: () => void
+    /** Open the interactive chart, set up as this view (small screens) */
+    onEdit: () => void
 }) {
     return (
         <header className="data-page-chart-view-header">
+            <button
+                type="button"
+                className="data-page-chart-view-header__back"
+                aria-label="Back to the chart"
+                title="Back to the chart"
+                onClick={onBack}
+            >
+                <ThinXmarkIcon />
+            </button>
             <div className="data-page-chart-view-header__text">
                 <div className="data-page-chart-view-header__eyebrow">
                     Chart views · {eyebrow}
@@ -532,33 +385,25 @@ export function DataPageChartViewHeader({
                 <h2 className="data-page-chart-view-header__title">
                     {view.title}
                 </h2>
-                {view.subtitle && (
-                    <p className="data-page-chart-view-header__subtitle">
-                        {view.subtitle}
-                    </p>
-                )}
-                {goDeeper && (
-                    <p className="data-page-chart-view-header__go-deeper">
-                        <strong className="data-page-chart-view-header__go-deeper-label">
-                            Go deeper:
-                        </strong>{" "}
-                        <a
-                            className="data-page-chart-view-header__go-deeper-link"
-                            href={goDeeper.url}
-                        >
-                            {goDeeper.title} →
-                        </a>
-                    </p>
-                )}
+                <div className="data-page-chart-view-header__subtitle-row">
+                    {view.subtitle && (
+                        <p className="data-page-chart-view-header__subtitle">
+                            {view.subtitle}
+                        </p>
+                    )}
+                    <button
+                        type="button"
+                        className="data-page-chart-view-header__edit"
+                        onClick={onEdit}
+                    >
+                        <FontAwesomeIcon
+                            icon={faPen}
+                            className="data-page-chart-view-header__edit-icon"
+                        />
+                        Edit view
+                    </button>
+                </div>
             </div>
-            <button
-                type="button"
-                className="data-page-chart-view-header__close"
-                aria-label="Exit chart view"
-                onClick={onClose}
-            >
-                <ThinXmarkIcon />
-            </button>
         </header>
     )
 }

@@ -38,6 +38,18 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
 
 .data-page-chart-area__main {
     min-width: 0;
+
+    // Small screens: the chart spans the full width of the screen
+    @include md-down {
+        width: 100vw;
+        margin-left: calc(50% - 50vw);
+
+        &,
+        .GrapherComponent {
+            border-left: none;
+            border-right: none;
+        }
+    }
 }
 
 // When a view is active, its header and the chart share one frame, which
@@ -96,6 +108,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
 
 // ---------- Carousel arrows over an open view (small screens) ----------
 
+// On small screens, over the left and right edges of the view's chart
 .data-page-chart-view-arrows {
     display: none;
 
@@ -120,9 +133,10 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     padding: 0;
     border: none;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-    color: $blue-90;
+    // Mostly see-through, so the chart underneath stays readable
+    background: rgba(255, 255, 255, 0.5);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    color: rgba($blue-90, 0.6);
     cursor: pointer;
     pointer-events: auto;
     transform: translateY(-50%);
@@ -147,6 +161,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
 
 // ---------- Header of an active view ----------
 
+// The back button sits in the top-right corner
 .data-page-chart-view-header {
     position: relative;
     // Bottom padding keeps the go-deeper underline clear of the chart,
@@ -177,6 +192,56 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     max-width: 690px;
 }
 
+// Small screens put an "Edit view" button to the right of the subtitle;
+// larger ones have "Edit chart" on the active view in the list
+.data-page-chart-view-header__subtitle-row {
+    @include md-down {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        // Out to the close button's right edge
+        margin-right: -40px;
+    }
+}
+
+.data-page-chart-view-header__edit {
+    display: none;
+
+    @include md-down {
+        // Looks like Grapher's "Edit countries" button
+        // (button.menu-toggle in grapher's Controls.scss)
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        height: 32px;
+        margin-left: auto;
+        padding: 7px;
+        border: 1px solid $gray-20;
+        border-radius: 4px;
+        background: #fff;
+        color: $gray-80;
+        font: 400 13px/16px $sans-serif-font-stack;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover {
+            background: $gray-10;
+        }
+
+        &:active {
+            color: $blue-90;
+            background: $blue-20;
+            border-color: $blue-20;
+        }
+    }
+}
+
+.data-page-chart-view-header__edit-icon {
+    height: 12px;
+    margin-right: 5px;
+}
+
 .data-page-chart-view-header__subtitle {
     font-family: $sans-serif-font-stack;
     font-size: 1.125rem;
@@ -186,33 +251,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     max-width: 720px;
 }
 
-.data-page-chart-view-header__go-deeper {
-    font-family: $sans-serif-font-stack;
-    font-size: 0.875rem;
-    line-height: 17px;
-    color: $blue-50;
-    margin: 10px 0 0;
-}
-
-.data-page-chart-view-header__go-deeper-label {
-    font-weight: 700;
-}
-
-.data-page-chart-view-header__go-deeper-link {
-    color: $blue-50;
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-decoration-color: $blue-40;
-    text-decoration-skip-ink: none;
-    text-underline-offset: 3px;
-
-    &:hover {
-        color: $blue-90;
-        text-decoration-color: $blue-90;
-    }
-}
-
-.data-page-chart-view-header__close {
+.data-page-chart-view-header__back {
     position: absolute;
     top: 16px;
     right: 16px;
@@ -255,14 +294,10 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     .data-page-chart-view-header__subtitle {
         margin-top: 5px;
     }
-
-    .data-page-chart-view-header__go-deeper {
-        margin-top: 9px;
-    }
 }
 
 // Layout 3 (data perspectives): wider title and full-width subtitle. The
-// close button only takes the top-right corner, so the text below the
+// back button only takes the top-right corner, so the text below the
 // title can run underneath it.
 .data-page-chart-area--perspectives {
     .data-page-chart-view-header {
@@ -280,6 +315,37 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
 }
 
 // ---------- List of views (shared) ----------
+
+// The active view's "go deeper" link, under its title (larger screens only)
+.data-page-chart-views__go-deeper {
+    font-family: $sans-serif-font-stack;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: $blue-50;
+    margin: 8px 0 0;
+
+    @include md-down {
+        display: none;
+    }
+}
+
+.data-page-chart-views__go-deeper-label {
+    font-weight: 700;
+}
+
+.data-page-chart-views__go-deeper-link {
+    color: $blue-50;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: $blue-40;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+
+    &:hover {
+        color: $blue-90;
+        text-decoration-color: $blue-90;
+    }
+}
 
 .data-page-chart-views {
     position: relative;
@@ -323,7 +389,6 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
             display: none;
         }
     }
-
 }
 
 // Fade out the bottom of the list to hint that it scrolls
@@ -440,49 +505,51 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     .data-page-chart-views__thumbnail-wrapper {
         width: 100%;
     }
-
-    .data-page-chart-views__item--active
-        .data-page-chart-views__thumbnail-wrapper::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: rgba(178, 198, 220, 0.9);
-        z-index: 1;
-    }
-
-    .data-page-chart-views__exit {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        z-index: 2;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 32px;
-        padding: 0 12px;
-        border-radius: 4px;
-        background: $blue-60;
-        color: #fff;
-        font-size: 0.875rem;
-        line-height: 1;
-        white-space: nowrap;
-    }
-
-    .data-page-chart-views__exit-icon {
-        width: 12px;
-        height: 12px;
-    }
-
-    .data-page-chart-views__item--active:hover .data-page-chart-views__exit {
-        background: $blue-90;
-    }
 }
 
-// Layout 1 only: beige thumbnails, as in its design. Grapher's thumbnails
-// are white, so multiplying them onto the beige tints their background and
-// leaves the marks as they are.
-.data-page-chart-views--sidebar:not(.data-page-chart-views--perspectives) {
+// The active view's thumbnail, in every layout: a tinted overlay with an
+// "Edit chart" button that opens the interactive chart set up as the view
+.data-page-chart-views__item--active
+    .data-page-chart-views__thumbnail-wrapper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(178, 198, 220, 0.9);
+    z-index: 1;
+}
+
+.data-page-chart-views__edit {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 4px;
+    background: $blue-60;
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.data-page-chart-views__edit-icon {
+    width: 12px;
+    height: 12px;
+}
+
+.data-page-chart-views__item--active:hover .data-page-chart-views__edit {
+    background: $blue-90;
+}
+
+// Layouts 1 and 3: beige thumbnails. Grapher's thumbnails are white, so
+// multiplying them onto the beige tints their background and leaves the
+// marks as they are.
+.data-page-chart-views--sidebar {
     .data-page-chart-views__thumbnail-wrapper {
         background-color: $chart-views-thumbnail-beige;
         outline: none;
@@ -491,14 +558,6 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     .data-page-chart-views__thumbnail {
         mix-blend-mode: multiply;
     }
-}
-
-// Layout 3: white thumbnails without an outline, as in its design
-.data-page-chart-views--perspectives .data-page-chart-views__thumbnail-wrapper,
-.data-page-chart-views--perspectives
-    .data-page-chart-views__item:not(.data-page-chart-views__item--active):hover
-    .data-page-chart-views__thumbnail-wrapper {
-    outline: none;
 }
 
 // ---------- Layout 2: list attached to the chart card ----------
@@ -530,6 +589,14 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     .data-page-chart-views__item--active {
         background: $blue-5;
         border-left-color: $blue-30;
+    }
+
+    // Continues the active item's background and bar below it
+    .data-page-chart-views__go-deeper {
+        margin: 0;
+        padding: 0 16px 12px 12px;
+        border-left: 4px solid $blue-30;
+        background: $blue-5;
     }
 
     .data-page-chart-views__thumbnail-wrapper {
@@ -626,7 +693,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
         // The pill's fill marks the active view; no overlay or pill on top
         .data-page-chart-views__item--active
             .data-page-chart-views__thumbnail-wrapper::before,
-        .data-page-chart-views__exit {
+        .data-page-chart-views__edit {
             display: none;
         }
 
@@ -674,17 +741,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
             margin-top: 4px;
         }
 
-        .data-page-chart-view-header__go-deeper {
-            font-size: 0.75rem; // 12px
-            line-height: 15px;
-            margin-top: 6px;
-        }
-
-        .data-page-chart-view-header__go-deeper-link {
-            text-underline-offset: 2px;
-        }
-
-        .data-page-chart-view-header__close {
+        .data-page-chart-view-header__back {
             top: 12px;
             right: 12px;
             width: 28px;

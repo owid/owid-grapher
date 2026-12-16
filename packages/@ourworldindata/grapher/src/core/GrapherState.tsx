@@ -627,6 +627,7 @@ export class GrapherState
     hideExploreTheDataButton = true
     hideControlsRow = false
     disableEntitySelectorPanel = false
+    noteLabel = "Note"
     hideRelatedQuestion = false
     canHideExternalControlsInEmbed: boolean = false
     recommendedIframeEmbedHeight?: number
@@ -797,6 +798,7 @@ export class GrapherState
             hideEntityControls: observable,
             hideControlsRow: observable,
             disableEntitySelectorPanel: observable,
+            noteLabel: observable,
             enableMapSelection: observable,
             forceHideAnnotationFieldsInTitle: observable,
             hasTableTab: observable,

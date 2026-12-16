@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 import cx from "clsx"
+import { useMediaQuery } from "usehooks-ts"
+import { MEDIUM_BREAKPOINT_MEDIA_QUERY } from "./SiteConstants.js"
 import { GrapherProgrammaticInterface } from "@ourworldindata/grapher"
+import type { DataPageChartView } from "@ourworldindata/types"
 import { DATAPAGE_ABOUT_THIS_DATA_SECTION_ID } from "@ourworldindata/components"
 import {
     DataPageV2ContentFields,
@@ -25,13 +28,14 @@ import TopicNewsletterCard from "./TopicNewsletterCard.js"
 import DataPageResearchAndWriting from "./DataPageResearchAndWriting.js"
 import {
     ChartViewCarouselArrows,
-    ChartViewsLayoutSwitcher,
     DataPageChartViewHeader,
     DataPageChartViews,
+} from "./DataPageChartViews.js"
+import {
     getChartViewGoDeeperLink,
     getChartViewsLayoutBase,
     useChartViewsLayout,
-} from "./DataPageChartViews.js"
+} from "./dataPageChartViewsState.js"
 
 declare global {
     interface Window {
@@ -135,6 +139,54 @@ export const DataPageV2Content = ({
     }, [])
     const activeView = chartViews.find((v) => v.name === activeViewName)
 
+    // "Edit chart" on the open view: close it and show the page's interactive
+    // chart set up the same way (the view's query params for its parent
+    // chart), so the reader can change it from there. Remounting the chart
+    // makes it read the new URL.
+    const [mainChartKey, setMainChartKey] = useState(0)
+    const [mainQueryStr, setMainQueryStr] = useState(queryStr)
+    // Back from a view: show the page's interactive chart again, as the
+    // reader left it. It stays bound to the URL while views are open (they
+    // don't touch it), so remounting it from the current URL restores any
+    // changes made before opening a view.
+    const backToMainChart = useCallback(() => {
+        setMainQueryStr(window.location.search)
+        setActiveViewName(undefined)
+    }, [])
+
+    const editView = useCallback((view: DataPageChartView) => {
+        const url = new URL(window.location.href)
+        const params = new URLSearchParams(view.queryParamsForParentChart)
+        const layoutParam = url.searchParams.get("layout")
+        if (layoutParam) params.set("layout", layoutParam)
+        url.search = params.toString()
+        window.history.replaceState(window.history.state, "", url)
+        setMainQueryStr(url.search)
+        setMainChartKey((key) => key + 1)
+        setActiveViewName(undefined)
+    }, [])
+
+    const relatedResearch = processRelatedResearch(
+        datapageData.relatedResearch,
+        datapageData.topicTagsLinks ?? []
+    )
+
+    // Under the active view in the list on larger screens. On small screens
+    // (where the list is a row of pills) it goes in the chart's footer,
+    // between the data source and the URL, in place of the note.
+    const activeGoDeeper = activeView
+        ? getChartViewGoDeeperLink(
+              activeView,
+              relatedResearch[0] && {
+                  title: relatedResearch[0].title,
+                  url: relatedResearch[0].url,
+              }
+          )
+        : undefined
+
+    const isMediumScreen = useMediaQuery(MEDIUM_BREAKPOINT_MEDIA_QUERY)
+    const goDeeperInFooter = isMediumScreen && !!activeGoDeeper
+
     const activeViewConfig: GrapherProgrammaticInterface | undefined = useMemo(
         () =>
             activeView
@@ -156,6 +208,10 @@ export const DataPageV2Content = ({
                           ...activeView.config.map,
                           hideTimeline: true,
                       },
+                      ...(goDeeperInFooter && {
+                          note: `[${activeGoDeeper.title} →](${activeGoDeeper.url})`,
+                          noteLabel: "Go deeper",
+                      }),
                       narrativeChartInfo: {
                           name: activeView.name,
                           parentChartSlug: slug ?? "",
@@ -164,12 +220,14 @@ export const DataPageV2Content = ({
                       },
                   }
                 : undefined,
-        [activeView, archiveContext, slug, hideScreenshotButton]
-    )
-
-    const relatedResearch = processRelatedResearch(
-        datapageData.relatedResearch,
-        datapageData.topicTagsLinks ?? []
+        [
+            activeView,
+            archiveContext,
+            slug,
+            hideScreenshotButton,
+            goDeeperInFooter,
+            activeGoDeeper,
+        ]
     )
 
     // Note: yColumns is not passed here, which means the short column names
@@ -212,7 +270,6 @@ export const DataPageV2Content = ({
                         isPreviewing={isPreviewing}
                     />
                 </div>
-                {hasChartViews && <ChartViewsLayoutSwitcher layout={layout} />}
                 <div className="DataPageContent grid grid-cols-12-full-width">
                     <div
                         className={cx(
@@ -244,27 +301,19 @@ export const DataPageV2Content = ({
                                 {activeView && activeViewConfig && (
                                     <DataPageChartViewHeader
                                         view={activeView}
-                                        goDeeper={getChartViewGoDeeperLink(
-                                            activeView,
-                                            relatedResearch[0] && {
-                                                title: relatedResearch[0].title,
-                                                url: relatedResearch[0].url,
-                                            }
-                                        )}
                                         eyebrow={
                                             grapherConfig.title ??
                                             datapageData.title.title
                                         }
-                                        onClose={() =>
-                                            setActiveViewName(undefined)
-                                        }
+                                        onBack={backToMainChart}
+                                        onEdit={() => editView(activeView)}
                                     />
                                 )}
                                 {grapherConfig.slug &&
                                     (activeView && activeViewConfig ? (
                                         <div className="data-page-chart-area__view-chart">
                                             <GrapherWithFallback
-                                                key={`${activeView.name}-${layout}`}
+                                                key={`${activeView.name}-${layout}-${goDeeperInFooter}`}
                                                 slug={grapherConfig.slug}
                                                 config={activeViewConfig}
                                                 useProvidedConfigOnly
@@ -282,12 +331,12 @@ export const DataPageV2Content = ({
                                         </div>
                                     ) : (
                                         <GrapherWithFallback
-                                            key={`main-${layout}`}
+                                            key={`main-${layout}-${mainChartKey}`}
                                             slug={grapherConfig.slug}
                                             config={mergedGrapherConfig}
                                             useProvidedConfigOnly
                                             id="explore-the-data"
-                                            queryStr={queryStr}
+                                            queryStr={mainQueryStr}
                                             enablePopulatingUrlParams
                                             isEmbeddedInADataPage={true}
                                             isEmbeddedInAnOwidPage={false}
@@ -301,6 +350,8 @@ export const DataPageV2Content = ({
                                     parentSlug={slug}
                                     activeViewName={activeViewName}
                                     onSelect={selectView}
+                                    onEdit={editView}
+                                    activeGoDeeper={activeGoDeeper}
                                     layout={layout}
                                 />
                             )}

@@ -6,6 +6,7 @@ import { GrapherModal } from "../core/GrapherConstants"
 export interface FooterManager extends TooltipManager, ActionButtonsManager {
     sourcesLine?: string
     effectiveNote?: string
+    noteLabel?: string
     hasOWIDLogo?: boolean
     license?: LicenseOption
     originUrlWithProtocol?: string

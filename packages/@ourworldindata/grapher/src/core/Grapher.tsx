@@ -131,6 +131,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     /** Never show the entity selector as a side panel on wide charts;
      *  use the modal instead. */
     disableEntitySelectorPanel?: boolean
+    /** Label in front of the note in the footer (default "Note") */
+    noteLabel?: string
     /** Leave out the entity, time or "change in" annotations that are
      *  otherwise added to the title. */
     forceHideAnnotationFieldsInTitle?: AnnotationFieldsInTitle

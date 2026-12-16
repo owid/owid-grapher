@@ -193,7 +193,7 @@ export class CaptionedChart extends AbstractCaptionedChart {
     @computed private get settingsPopoverMaxHeight(): number {
         const availableHeight =
             this.bounds.height -
-            2 * this.framePaddingVertical -
+            this.framePaddingVerticalTotal -
             this.headerHeightWithPadding -
             this.controlsRowHeightWithPadding
 
@@ -253,6 +253,17 @@ export class CaptionedChart extends AbstractCaptionedChart {
         return this.header.height > 0
     }
 
+    /**
+     * The header renders the frame's top padding itself, so without a header
+     * only the bottom padding takes up space. Reserving both would leave the
+     * unused top padding as extra space below the footer.
+     */
+    @computed private get framePaddingVerticalTotal(): number {
+        return this.showHeader
+            ? 2 * this.framePaddingVertical
+            : this.framePaddingVertical
+    }
+
     @computed private get headerHeightWithPadding(): number {
         if (!this.showHeader) return 0
         return this.header.height + this.verticalPadding
@@ -287,7 +298,7 @@ export class CaptionedChart extends AbstractCaptionedChart {
     @computed private get chartHeight(): number {
         return Math.floor(
             this.bounds.height -
-                2 * this.framePaddingVertical -
+                this.framePaddingVerticalTotal -
                 this.headerHeightWithPadding -
                 this.controlsRowHeightWithPadding -
                 this.timelineHeightWithPadding -
