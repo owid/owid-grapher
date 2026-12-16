@@ -491,6 +491,16 @@ function wholeLastWordFilter(index: TurbopufferIndex, query: string): Filter {
     ]
 }
 
+/**
+ * Whether the query is in Latin script, the only one a fuzzy match is for:
+ * every row's `search_text` is in English, so a query in another script
+ * matches nothing fuzzily, and turbopuffer then spends seconds on it
+ * (Cyrillic and Greek queries of 15–60 characters took 0.9–4.7 s instead of
+ * ~0.15 s, December 2026). The vector half still finds what such a query means.
+ */
+const isLatinScript = (query: string): boolean =>
+    /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u.test(query)
+
 /** Matches `search_text` within one edit for queries of 6+ characters; the whole query is one string */
 const fuzzyMatch = (query: string): Filter => [
     "search_text",
@@ -718,7 +728,7 @@ function buildTextQuery(
             wholeLastWordFilter(index, query),
         ])
     terms.push(["Product", popularityWeight, POPULARITY])
-    if (params.fuzzy) {
+    if (params.fuzzy && isLatinScript(query)) {
         terms.push(fuzzyMatch(query))
         matchFilters.push(fuzzyMatch(query))
     }
