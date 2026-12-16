@@ -21,7 +21,10 @@ describe(truncateToUtf8Bytes, () => {
 
 describe(truncateSearchPayloadQueries, () => {
     // A pasted chatbot prompt, as the search box sent it to Algolia
-    const prompt = "Erstelle ein horizontales Balkendiagramm über Energieträger. ".repeat(20)
+    const prompt =
+        "Erstelle ein horizontales Balkendiagramm über Energieträger. ".repeat(
+            20
+        )
 
     it("cuts every request's query to what Algolia accepts, wherever it sits", () => {
         const payload = truncateSearchPayloadQueries({

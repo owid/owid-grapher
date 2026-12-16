@@ -44,7 +44,8 @@ const truncateRequest = (request: unknown): unknown => {
     const params = truncated.params
     // The query can also sit in `params`, as an object (autocomplete) or a
     // URL-encoded string (algoliasearch v4's format)
-    if (isRecord(params)) return { ...truncated, params: truncateQueryOf(params) }
+    if (isRecord(params))
+        return { ...truncated, params: truncateQueryOf(params) }
     if (typeof params === "string") {
         const parsed = new URLSearchParams(params)
         const query = parsed.get("query")
