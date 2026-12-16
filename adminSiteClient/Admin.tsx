@@ -18,6 +18,7 @@ type HTTPMethod = "GET" | "PUT" | "POST" | "DELETE" | "PATCH"
 interface ClientSettings {
     ENV: "development" | "production"
     DATA_API_FOR_ADMIN_UI?: string
+    AGENTS_SERVER_URL?: string
 }
 
 interface ErrorMessage {
