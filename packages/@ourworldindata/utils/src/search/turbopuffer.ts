@@ -194,6 +194,23 @@ export const TURBOPUFFER_PAGES_INDEX: TurbopufferIndex = {
     ],
 }
 
+/**
+ * Topic pages in the pages namespace, matched on what says what a topic is
+ * about: their title, excerpt, tags and the titles of their topic's top
+ * charts, which the indexer adds since the charts' own text isn't indexed.
+ * Not their body text: a topic page's few paragraphs mention many subjects in
+ * passing, which outranked the page a query is about.
+ */
+export const TURBOPUFFER_TOPIC_PAGES_INDEX: TurbopufferIndex = {
+    ...TURBOPUFFER_PAGES_INDEX,
+    textFields: [
+        ["title", 3],
+        ["excerpt", 1],
+        ["tags", 1],
+        ["chartTitles", 1],
+    ],
+}
+
 /** The indexes by the name the CLIs and indexer take */
 export const TURBOPUFFER_INDEXES = {
     charts: TURBOPUFFER_CHARTS_INDEX,

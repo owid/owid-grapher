@@ -377,50 +377,81 @@ describe("/api/search on turbopuffer", () => {
             },
         } as unknown as Env
 
-        it("recommends the topic pages of the best-ranked charts, best first", async () => {
+        it("searches topic pages like other pages, on their chart titles and not their body text", async () => {
             pageRows = [
-                {
-                    type: "topic-page",
-                    slug: "coronavirus",
-                    title: "COVID-19",
-                    path: "/coronavirus",
-                },
                 {
                     type: "topic-page",
                     slug: "life-expectancy",
                     title: "Life Expectancy",
                     path: "/life-expectancy",
+                    $dist: 0.9,
                 },
             ]
+            const json = await searchJson<SearchPagesApiResponse>(
+                "type=topics&q=life&countries=France",
+                envWithAssets
+            )
+
+            // One reranked query on the pages namespace, none on the charts
+            const [pages, ...rest] = sent()
+            expect(rest).toEqual([])
+            expect(pages.url).toContain("owid-pages-v1")
+            expect(pages.body.rerank_by).toMatchObject({
+                attribute: "search_text",
+            })
+            const [textHalf, vectorHalf] = pages.body.queries
+            expect(JSON.stringify(textHalf.filters)).toContain(
+                '["type","In",["topic-page","linear-topic-page"]]'
+            )
+            expect(JSON.stringify(textHalf.rank_by)).toContain('"chartTitles"')
+            expect(JSON.stringify(textHalf.rank_by)).not.toContain('"content"')
+            expect(vectorHalf.limit.total).toBe(10)
+            // Countries don't filter topic pages
+            expect(JSON.stringify(pages.body)).not.toContain("France")
+            expect(json.results.map((hit) => hit.slug)).toEqual([
+                "life-expectancy",
+            ])
+        })
+
+        it("matches topic pages without chartTitles while the pages namespace lacks them", async () => {
+            pageRows = [
+                {
+                    type: "topic-page",
+                    slug: "life-expectancy",
+                    title: "Life Expectancy",
+                    path: "/life-expectancy",
+                    $dist: 0.9,
+                },
+            ]
+            const respondWithPages = fetchMock.getMockImplementation()!
+            fetchMock.mockImplementation(
+                async (url: string, init: RequestInit) =>
+                    (init.body as string).includes('"chartTitles"')
+                        ? new Response(
+                              JSON.stringify({
+                                  error: "💔 filter error in key `chartTitles`: attribute not found",
+                                  status: "error",
+                              }),
+                              { status: 400 }
+                          )
+                        : respondWithPages(url, init)
+            )
             const json = await searchJson<SearchPagesApiResponse>(
                 "type=topics&q=life",
                 envWithAssets
             )
 
-            const [charts, pages] = sent()
-            expect(charts.url).toContain("owid-charts-v1")
-            expect(pages.body.filters[1]).toContainEqual([
-                "path",
-                "In",
-                ["/life-expectancy", "/coronavirus"],
-            ])
+            const [withChartTitles, without] = sent()
+            expect(JSON.stringify(withChartTitles.body)).toContain(
+                '"chartTitles"'
+            )
+            expect(JSON.stringify(without.body.queries[0].rank_by)).toContain(
+                '"title"'
+            )
+            expect(JSON.stringify(without.body)).not.toContain('"chartTitles"')
             expect(json.results.map((hit) => hit.slug)).toEqual([
                 "life-expectancy",
-                "coronavirus",
             ])
-        })
-
-        it("searches topic pages by their text when no chart has a topic page", async () => {
-            rows = [{ ...covidDeaths, tags: ["Uncharted"] }]
-            await searchJson<SearchPagesApiResponse>(
-                "type=topics&q=life",
-                envWithAssets
-            )
-            const pages = sent()[1]
-            expect(pages.url).toContain("owid-pages-v1")
-            expect(JSON.stringify(pages.body)).toContain(
-                '["type","In",["topic-page","linear-topic-page"]]'
-            )
         })
 
         it("rejects a topic that isn't in the tag graph when nothing matches, listing the ones that are", async () => {
