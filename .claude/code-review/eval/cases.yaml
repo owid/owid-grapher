@@ -1,0 +1,46 @@
+cases:
+  - name: pr-7276
+    base: 08ccc8233a812ecb89c8f1384959ed7d148d3c95
+    head: 80b6b14fd0726122d978c1f77280494b89456545
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/axis/AxisConfig.ts
+        line: 151
+        severity: important
+        summary: "The new tickFontSize and labelFontSize pass 11.5 to scaleFontSize, but the code they replace, Math.floor(GRAPHER_FONT_SCALE_12 * fontSize), gave 12 at the default base of 16. Axis tick and label text, and the vertical and thumbnail labels converted the same way, shrink by half a pixel at the default size, which the refactor was meant to leave unchanged."
+        failure_scenario: A line chart at base font size 16 used to draw its y-axis tick labels at 12px; after this change they are drawn at 11.5px.
+    source: "fixed in #7282"
+  - name: pr-5633
+    base: 91c0e481ecc2bcf0696a66864ab2446e50a7f447
+    head: d75d810f29ad4ab2a404fe37061a299dc7a809bb
+    expected_findings:
+      - file: adminSiteClient/GdocsPreviewPage.tsx
+        line: 98
+        severity: important
+        summary: 'Url.setQueryParams returns a new Url instead of changing the one it is called on, and fetchGdoc throws its result away, so url.fullUrl is /api/gdocs/<id> with neither contentSource nor acceptSuggestions. The "Preview suggestions" switch has no effect, and the contentSource the old code sent in the URL is lost for both fetches.'
+        failure_scenario: 'An editor turns on "Preview suggestions" for a doc that has a suggested edit; the request carries no acceptSuggestions=true and the preview still shows the text without the edit.'
+    source: "fixed in #5635"
+  - name: pr-6715
+    base: fbe1fa2ff8a8a910acb7e2304906d4476292712f
+    head: 09dc027e9e73908e2ed2656b3c48f2fce2d21c36
+    expected_findings:
+      - file: site/search/queries.ts
+        line: 322
+        severity: important
+        summary: 'queryDataInsights and queryArticles add the selected countries to the query as quoted exact phrases. searchSingleForHitsWithClosestMatches retries an empty search with removeWordsIfNoResults "allOptional", which can drop those country phrases, so a country-filtered search shows results unrelated to the country under a closest-matches notice that blames the text query.'
+        failure_scenario: 'A search for "malaria" filtered to Peru finds no data insights; the fallback drops "Peru" and shows malaria data insights about other countries as closest matches.'
+    source: "fixed in #7328"
+  - name: pr-6905
+    base: 8fb85c397b21a15c55dff4805cf3267cedbbab9c
+    head: d532d83cde33401e18174c1ffc5b07be9294fd84
+    expected_findings: []
+    source: "healthy, control for pr-7276"
+  - name: pr-5762
+    base: 1a57f26fc80e424ca09275c272d38d63461575f6
+    head: b14cb0e763cf6510ace818c5084baa37f71314d7
+    expected_findings: []
+    source: "healthy, control for pr-5633"
+  - name: pr-6726
+    base: 41d00ca714a9efeefe12034d75719a49f25ad11b
+    head: 67c0bee6a27312745098e188d65f00b382015dbf
+    expected_findings: []
+    source: "healthy, control for pr-6715"
