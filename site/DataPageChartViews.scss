@@ -181,11 +181,10 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
 }
 
 .data-page-chart-view-header__title {
-    // Same face and weight as Grapher's own chart titles
-    font-family: $serif-font-stack;
+    font-family: $sans-serif-font-stack;
     font-weight: 600;
-    font-size: 1.9375rem; // 31px
-    line-height: 1.2;
+    font-size: 1.5rem; // 24px
+    line-height: 1.375;
     letter-spacing: 0;
     color: $gray-100;
     margin: 0;
