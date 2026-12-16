@@ -76,8 +76,8 @@ describe("sections that share a rerank", () => {
             queryCharts(state("")),
             queryTopicPages(state(""), 0, 6),
         ])
-        expect(sent.filter((request) => request.whileOthersPending)).toHaveLength(
-            3
-        )
+        expect(
+            sent.filter((request) => request.whileOthersPending)
+        ).toHaveLength(3)
     })
 })
