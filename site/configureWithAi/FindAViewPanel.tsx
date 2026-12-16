@@ -3,10 +3,9 @@ import { autorun } from "mobx"
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
-    faArrowLeft,
     faArrowRight,
-    faChevronRight,
-    faSliders,
+    faArrowUp,
+    faXmark,
 } from "@fortawesome/free-solid-svg-icons"
 import { getUserCountryInformation } from "@ourworldindata/utils"
 import type {
@@ -84,10 +83,10 @@ function useReaderCountry(): string | undefined {
 }
 
 /**
- * Grapher's side panel: "Find a view" (quick links and a request box,
- * answered by the model) above the entity selector. The two share the
- * panel's height: using the country list collapses "Find a view", and asking
- * collapses the country list to make room for the views.
+ * Grapher's side panel: the entity selector as usual, with "Find a view"
+ * over it. "Find a view" opens as a card over the lower part of the
+ * selector, closes to a bar along the bottom, and takes the panel's full
+ * height once the reader asks, to show the views.
  */
 export function FindAViewPanel({
     store,
@@ -102,7 +101,6 @@ export function FindAViewPanel({
     const available = useAvailableEntityNames(store)
     const handWritten = HAND_WRITTEN_PROMPTS[store.slug]
     const { layout } = state
-    const hasAsked = state.history.length > 0 || state.request.status !== "idle"
 
     useEffect(() => {
         if (!handWritten) void store.loadPrompts()
@@ -111,66 +109,97 @@ export function FindAViewPanel({
     const ask = (query: string): void => {
         void store.ask(query, model)
     }
+    const generated =
+        state.prompts.status === "done" ? state.prompts.prompts : null
+    const links = [
+        ...(readerCountry && available.includes(readerCountry)
+            ? [`Show me data for ${readerCountry}`]
+            : []),
+        ...((handWritten ?? generated)?.links ?? []),
+    ]
+    const isLoadingLinks =
+        !handWritten &&
+        (state.prompts.status === "idle" || state.prompts.status === "loading")
 
     return (
         <div className={cx("viewfinder", `viewfinder--${layout}`)}>
-            <section className="viewfinder__find" aria-label="Find a view">
-                <SectionHeader
-                    title="Find a view"
-                    icon={<FindAViewIcon />}
-                    isCollapsed={layout === "manual"}
-                    onExpand={() => store.setLayout(hasAsked ? "ai" : "both")}
-                    labsFeature="7480"
-                />
-                {layout === "both" && (
-                    <QuickLinks
-                        state={state}
-                        handWritten={handWritten}
-                        readerCountry={
-                            readerCountry && available.includes(readerCountry)
-                                ? readerCountry
-                                : undefined
-                        }
-                        ask={ask}
-                    />
-                )}
-                {layout === "ai" && (
-                    <Answers store={store} state={state} ask={ask} />
-                )}
-            </section>
-
-            <div className="viewfinder__break" aria-hidden />
-
-            <section
-                className="viewfinder__manual"
-                aria-label="Select countries and regions manually"
+            <div
+                className="viewfinder__selector"
+                // Picking countries by hand puts the card out of the way
+                onPointerDownCapture={() => {
+                    if (layout === "card") store.collapse()
+                }}
             >
-                <SectionHeader
-                    title="Select countries and regions manually"
-                    icon={<FontAwesomeIcon icon={faSliders} />}
-                    isCollapsed={layout === "ai"}
-                    onExpand={() => store.setLayout("manual")}
-                />
-                {layout !== "ai" && (
-                    <div
-                        className="viewfinder__selector"
-                        // Using the country list gives it the panel's height
-                        onPointerDownCapture={() => store.setLayout("manual")}
-                        onKeyDownCapture={() => store.setLayout("manual")}
-                    >
-                        {entitySelector ?? (
-                            <p className="viewfinder__muted viewfinder__padded">
-                                Countries can't be changed on this tab.
-                            </p>
-                        )}
-                    </div>
+                {entitySelector ?? (
+                    <p className="viewfinder__muted viewfinder__padded">
+                        Countries can't be changed on this tab.
+                    </p>
                 )}
-            </section>
+            </div>
 
-            {isStaff && (
-                <footer className="viewfinder__footer">
-                    <StaffStrip model={model} changeModel={changeModel} />
-                </footer>
+            {layout === "bar" ? (
+                <button
+                    className="viewfinder__bar"
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => store.reopen()}
+                    data-labs-feature="7480"
+                >
+                    <FindAViewIcon />
+                    <span className="viewfinder__heading">Find a view</span>
+                    <span className="viewfinder__round" aria-hidden>
+                        <FontAwesomeIcon icon={faArrowUp} />
+                    </span>
+                </button>
+            ) : (
+                <section
+                    className="viewfinder__card"
+                    aria-label="Find a view"
+                    data-labs-feature="7480"
+                >
+                    <header className="viewfinder__card-header">
+                        <FindAViewIcon />
+                        <h3 className="viewfinder__heading">Find a view</h3>
+                        <button
+                            className="viewfinder__close"
+                            type="button"
+                            aria-label="Close Find a view"
+                            onClick={() => store.collapse()}
+                        >
+                            <FontAwesomeIcon icon={faXmark} />
+                        </button>
+                    </header>
+
+                    {layout === "card" ? (
+                        <QuickLinks
+                            links={links}
+                            isLoading={isLoadingLinks}
+                            disabled={state.isBusy}
+                            ask={ask}
+                        />
+                    ) : (
+                        <Answers store={store} state={state} ask={ask} />
+                    )}
+
+                    <AskBox
+                        // A new question clears the box
+                        key={state.currentId ?? "start"}
+                        placeholder={
+                            layout === "card"
+                                ? "Describe the view of this chart you want"
+                                : links[1]
+                                  ? `Try: “${links[1]}”`
+                                  : "Describe another view"
+                        }
+                        isThinking={state.request.status === "thinking"}
+                        disabled={state.isBusy}
+                        ask={ask}
+                        stop={() => store.stop()}
+                    />
+                    {isStaff && (
+                        <StaffStrip model={model} changeModel={changeModel} />
+                    )}
+                </section>
             )}
         </div>
     )
@@ -193,109 +222,47 @@ function FindAViewIcon() {
     )
 }
 
-/** A section's title; collapsed, it's the button that opens the section again */
-function SectionHeader({
-    title,
-    icon,
-    isCollapsed,
-    onExpand,
-    labsFeature,
-}: {
-    title: string
-    icon: React.ReactNode
-    isCollapsed: boolean
-    onExpand: () => void
-    labsFeature?: string
-}) {
-    if (!isCollapsed)
-        return (
-            <h3 className="viewfinder__title" data-labs-feature={labsFeature}>
-                {icon}
-                {title}
-            </h3>
-        )
-    return (
-        <button
-            className="viewfinder__title viewfinder__title--collapsed"
-            type="button"
-            aria-expanded={false}
-            onClick={onExpand}
-            data-labs-feature={labsFeature}
-        >
-            {icon}
-            {title}
-            <FontAwesomeIcon
-                className="viewfinder__chevron"
-                icon={faChevronRight}
-            />
-        </button>
-    )
-}
-
-/** One-click requests in mixed forms, then a box for the reader's own */
+/** One-click requests in mixed forms */
 function QuickLinks({
-    state,
-    handWritten,
-    readerCountry,
+    links,
+    isLoading,
+    disabled,
     ask,
 }: {
-    state: PanelState
-    handWritten: FindAViewPrompts | undefined
-    readerCountry: string | undefined
+    links: string[]
+    isLoading: boolean
+    disabled: boolean
     ask: (query: string) => void
 }) {
-    const generated =
-        state.prompts.status === "done" ? state.prompts.prompts : null
-    const isLoading =
-        !handWritten &&
-        (state.prompts.status === "idle" || state.prompts.status === "loading")
-    const links = [
-        ...(readerCountry ? [`${readerCountry} in context`] : []),
-        ...((handWritten ?? generated)?.links ?? []),
-    ]
-
     return (
-        <div className="viewfinder__quick">
-            <ul className="viewfinder__links">
-                {links.map((link) => (
-                    <li key={link}>
-                        <button
-                            className="viewfinder__link"
-                            type="button"
-                            disabled={state.isBusy}
-                            onClick={() => ask(link)}
-                        >
-                            <FontAwesomeIcon
-                                className="viewfinder__link-arrow"
-                                icon={faArrowRight}
-                            />
-                            <span>{link}</span>
-                        </button>
+        <ul className="viewfinder__links">
+            {links.map((link) => (
+                <li key={link}>
+                    <button
+                        className="viewfinder__link"
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => ask(link)}
+                    >
+                        <FontAwesomeIcon
+                            className="viewfinder__link-arrow"
+                            icon={faArrowRight}
+                        />
+                        <span>{link}</span>
+                    </button>
+                </li>
+            ))}
+            {isLoading &&
+                [0, 1, 2].map((i) => (
+                    <li key={`loading-${i}`} aria-hidden>
+                        <span className="viewfinder__skeleton" />
                     </li>
                 ))}
-                {isLoading &&
-                    [0, 1, 2].map((i) => (
-                        <li key={`loading-${i}`} aria-hidden>
-                            <span className="viewfinder__skeleton" />
-                        </li>
-                    ))}
-            </ul>
-            <AskBar
-                initial=""
-                placeholder="Describe the view you want"
-                isThinking={false}
-                disabled={state.isBusy}
-                ask={ask}
-                stop={() => undefined}
-            />
-        </div>
+        </ul>
     )
 }
 
-/**
- * After a request: the question (editable, to ask again), a way back to the
- * quick links, and the views to choose from.
- */
+/** After a request: what was asked, then the views to choose from */
 function Answers({
     store,
     state,
@@ -307,85 +274,71 @@ function Answers({
 }) {
     const { request, isBusy } = state
     const current = state.history.find((e) => e.id === state.currentId)
-    const isThinking = request.status === "thinking"
     const isIdle = request.status === "idle" || request.status === "stopped"
     const asked =
         request.status !== "idle" ? request.query : (current?.query ?? "")
 
     return (
         <div className="viewfinder__answers">
-            <AskBar
-                // A new question resets the field
-                key={`${state.currentId}-${asked}`}
-                initial={asked}
-                placeholder="Describe another view"
-                isThinking={isThinking}
-                disabled={isBusy}
-                ask={ask}
-                stop={() => store.stop()}
-            />
-            <button
-                className="viewfinder__back"
-                type="button"
-                onClick={() => store.setLayout("both")}
-            >
-                <FontAwesomeIcon icon={faArrowLeft} />
-                Quick links
-            </button>
-            <div className="viewfinder__answers-body">
-                <RequestStatus state={state} ask={ask} />
-                {current && isIdle && (
-                    <ViewChoices
-                        store={store}
-                        entry={current}
-                        isBusy={isBusy}
-                    />
-                )}
-            </div>
+            {asked && <p className="viewfinder__asked">“{asked}”</p>}
+            <RequestStatus state={state} ask={ask} />
+            {current && isIdle && (
+                <ViewChoices store={store} entry={current} isBusy={isBusy} />
+            )}
         </div>
     )
 }
 
-function AskBar({
-    initial,
+/** The request box: a few lines of text and a round submit button */
+function AskBox({
     placeholder,
     isThinking,
     disabled,
     ask,
     stop,
 }: {
-    initial: string
     placeholder: string
     isThinking: boolean
     disabled: boolean
     ask: (query: string) => void
     stop: () => void
 }) {
-    const [text, setText] = useState(initial)
+    const [text, setText] = useState("")
+    const submit = (): void => {
+        if (text.trim() && !isThinking) ask(text)
+    }
     return (
         <form
             className="viewfinder__ask"
             autoComplete="off"
             onSubmit={(e) => {
                 e.preventDefault()
-                if (text.trim() && !isThinking) ask(text)
+                submit()
             }}
         >
-            <input
+            <textarea
                 className="viewfinder__ask-input"
-                type="text"
+                rows={2}
                 enterKeyHint="go"
                 maxLength={MAX_QUERY_LENGTH}
                 placeholder={placeholder}
-                aria-label="Describe the view you want"
+                aria-label="Describe the view of this chart you want"
                 value={text}
                 readOnly={isThinking || disabled}
-                onChange={(e) => setText(e.target.value)}
+                // One line of text: pasted line breaks become spaces
+                onChange={(e) =>
+                    setText(e.target.value.replace(/\s*\n\s*/g, " "))
+                }
+                onKeyDown={(e) => {
+                    if (e.key !== "Enter") return
+                    e.preventDefault()
+                    submit()
+                }}
             />
             {isThinking ? (
                 <button
                     key="stop"
-                    className="viewfinder__find-button"
+                    className="viewfinder__stop"
                     type="button"
                     onClick={stop}
                 >
@@ -394,11 +347,12 @@ function AskBar({
             ) : (
                 <button
                     key="find"
-                    className="viewfinder__find-button"
+                    className="viewfinder__round viewfinder__submit"
                     type="submit"
+                    aria-label="Find views"
                     disabled={!text.trim() || disabled}
                 >
-                    Find
+                    <FontAwesomeIcon icon={faArrowUp} />
                 </button>
             )}
         </form>

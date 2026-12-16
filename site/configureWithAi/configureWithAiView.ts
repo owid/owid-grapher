@@ -140,7 +140,9 @@ export function dataTableSortToViewSort(
 export function viewThumbnailUrl(
     grapherBaseUrl: string,
     slug: string,
-    view: ConfigureWithAiView
+    view: ConfigureWithAiView,
+    /** "uncaptioned": the chart alone, without title and footer, for a large preview */
+    imType: "thumbnail" | "uncaptioned" = "thumbnail"
 ): string | null {
     if (view.tab === "table") return null
     const params = new URLSearchParams()
@@ -149,6 +151,6 @@ export function viewThumbnailUrl(
     for (const [key, value] of Object.entries(viewToGrapherQueryParams(view)))
         if (value !== undefined && key !== "tableFilter")
             params.set(key, String(value))
-    params.set("imType", "thumbnail")
+    params.set("imType", imType)
     return `${grapherBaseUrl}/${slug}.png?${params.toString()}`
 }

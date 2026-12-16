@@ -151,8 +151,8 @@ export function RequestStatus({
 }
 
 /**
- * The answer's views, one card each: a small picture and what it shows. The
- * one on the chart is marked quietly; any other is one click away.
+ * The answer's views as large previews, each with a line saying what it
+ * shows. The one on the chart is marked quietly; any other is one click away.
  */
 export function ViewChoices({
     store,
@@ -167,7 +167,7 @@ export function ViewChoices({
         <ul className="viewfinder__views">
             {entry.views.map((view, index) => (
                 <li key={index}>
-                    <ViewCard
+                    <ViewPreview
                         slug={store.slug}
                         view={view}
                         isActive={index === entry.active}
@@ -180,7 +180,7 @@ export function ViewChoices({
     )
 }
 
-function ViewCard({
+function ViewPreview({
     slug,
     view,
     isActive,
@@ -193,7 +193,12 @@ function ViewCard({
     disabled: boolean
     onClick: () => void
 }) {
-    const src = viewThumbnailUrl(GRAPHER_DYNAMIC_THUMBNAIL_URL, slug, view)
+    const src = viewThumbnailUrl(
+        GRAPHER_DYNAMIC_THUMBNAIL_URL,
+        slug,
+        view,
+        "uncaptioned"
+    )
     const [hasFailed, setHasFailed] = useState(false)
     return (
         <button
@@ -216,20 +221,20 @@ function ViewCard({
                     <FontAwesomeIcon icon={iconForTab(view.tab)} />
                 </span>
             )}
-            <span className="viewfinder__view-text">
-                <span className="viewfinder__view-label">{view.label}</span>
-                {isActive && (
-                    <span className="viewfinder__view-meta">
-                        Showing
-                        {view.closestMatch && " · closest match"}
-                    </span>
-                )}
-                {isActive && (view.note || view.facts) && (
-                    <span className="viewfinder__view-note">
-                        {[view.facts, view.note].filter(Boolean).join(". ")}
-                    </span>
-                )}
-            </span>
+            <span className="viewfinder__view-label">{view.label}</span>
+            {isActive && (
+                <span className="viewfinder__view-meta">
+                    Showing
+                    {view.closestMatch && " · closest match"}
+                    {(view.facts || view.note) && (
+                        <span className="viewfinder__view-note">
+                            {" "}
+                            ·{" "}
+                            {[view.facts, view.note].filter(Boolean).join(". ")}
+                        </span>
+                    )}
+                </span>
+            )}
         </button>
     )
 }

@@ -37,11 +37,11 @@ export interface ChartAdapter {
 }
 
 /**
- * How the panel shares its height between "Find a view" and "Configure
- * manually": both open (as the page loads), the country list expanded once
- * the reader uses it, or the answers expanded once the reader asks.
+ * How "Find a view" sits over the entity selector: a card over its lower
+ * part (as the page loads), a bar along the bottom once closed, or the full
+ * height of the panel once the reader asks.
  */
-export type PanelLayout = "both" | "manual" | "ai"
+export type PanelLayout = "card" | "bar" | "expanded"
 
 /** The quick links "Find a view" opens with, written for the chart */
 export interface FindAViewPrompts {
@@ -80,6 +80,8 @@ export type Request =
 
 export interface PanelState {
     layout: PanelLayout
+    /** What the bar opens again: the card or the views it was closed from */
+    reopenLayout: Exclude<PanelLayout, "bar">
     request: Request
     /** Newest first */
     history: HistoryEntry[]
@@ -103,7 +105,8 @@ const errorMessage = (error: unknown): string =>
 
 export class PanelStore {
     private state: PanelState = {
-        layout: "both",
+        layout: "card",
+        reopenLayout: "card",
         request: { status: "idle" },
         history: [],
         currentId: null,
@@ -144,8 +147,16 @@ export class PanelStore {
         return this.adapter.getAvailableEntityNames()
     }
 
-    setLayout(layout: PanelLayout): void {
-        if (layout !== this.state.layout) this.update({ layout })
+    /** Closes "Find a view" to the bar, remembering what to open again */
+    collapse(): void {
+        const { layout } = this.state
+        if (layout !== "bar")
+            this.update({ layout: "bar", reopenLayout: layout })
+    }
+
+    reopen(): void {
+        if (this.state.layout === "bar")
+            this.update({ layout: this.state.reopenLayout })
     }
 
     setBusy(isBusy: boolean): void {
@@ -165,7 +176,7 @@ export class PanelStore {
         this.abortController = controller
         // Asking makes room for the answers
         this.update({
-            layout: "ai",
+            layout: "expanded",
             request: { status: "thinking", query, started: Date.now() },
         })
         try {
