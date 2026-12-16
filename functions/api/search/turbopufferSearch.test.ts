@@ -6,9 +6,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { onRequestGet } from "./index.js"
-import type { PublicTagGraphArea } from "@ourworldindata/types"
 import type { Env } from "../../_common/env.js"
 import type { SearchApiResponse, SearchPagesApiResponse } from "./searchApi.js"
+import type {
+    PublicTagGraphArea,
+    SearchAutocompleteResponse,
+} from "@ourworldindata/types"
 
 const env = {
     ENV: "development",
@@ -440,6 +443,551 @@ describe("/api/search on turbopuffer", () => {
         })
     })
 
+    describe("autocomplete", () => {
+        type Autocomplete = SearchAutocompleteResponse
+        const page = (type: string, slug: string, title: string) => ({
+            type,
+            slug,
+            title,
+            path: `/${slug}`,
+        })
+        const chartTitled = (slug: string, title: string) => ({
+            ...lifeExpectancy,
+            chart_key: `grapher/${slug}`,
+            slug,
+            title,
+        })
+        /** The rows each kind of suggestion's query returns */
+        let profileRows: unknown[]
+        let featuredVizRows: unknown[]
+        /** The body sent for each kind of suggestion */
+        const sentFor = (
+            kind: "charts" | "pages" | "profiles" | "featuredViz"
+        ): any =>
+            sent().find(({ url, body }) => kindOf(url, body) === kind)?.body
+        const kindOf = (url: string, body: any): string => {
+            if (!url.includes("owid-pages")) return "charts"
+            const filters = JSON.stringify(body.filters)
+            if (filters.includes("pinnedForSearches")) return "featuredViz"
+            if (filters.includes('["type","In",["profile"]]')) return "profiles"
+            return "pages"
+        }
+
+        beforeEach(() => {
+            profileRows = []
+            featuredVizRows = []
+            fetchMock.mockImplementation(
+                async (url: string, init: RequestInit) => {
+                    const body = JSON.parse(init.body as string)
+                    const kind = kindOf(url, body)
+                    return respond(
+                        body,
+                        kind === "charts"
+                            ? rows
+                            : kind === "profiles"
+                              ? profileRows
+                              : kind === "featuredViz"
+                                ? featuredVizRows
+                                : pageRows,
+                        count
+                    )
+                }
+            )
+        })
+
+        it("matches titles alone with the last word as a prefix, ordering equal matches by popularity, without vectors or a rerank", async () => {
+            await searchJson<Autocomplete>("type=autocomplete&q=CO2%20emis")
+
+            const charts = sentFor("charts")
+            const [sum, [everyWord, exactWords, wholeLastWord, popularity]] =
+                charts.rank_by
+            expect(sum).toBe("Sum")
+            // Every title with the words scores alike, through a synonym too
+            // ("CO₂ emissions" and "Carbon dioxide emissions" for "co2")
+            expect(everyWord.slice(0, 2)).toEqual(["Product", 1])
+            expect(JSON.stringify(everyWord)).toContain('"carbon dioxide"')
+            // Words and one-word synonyms score above longer synonyms, as
+            // Algolia's "exact" criterion does
+            expect(exactWords.slice(0, 2)).toEqual(["Product", 1])
+            expect(JSON.stringify(exactWords)).toContain('"co₂"')
+            expect(JSON.stringify(exactWords)).not.toContain('"carbon dioxide"')
+            // A whole last word scores above a prefix
+            expect(wholeLastWord).toEqual([
+                "Product",
+                1,
+                ["Or", [["title", "ContainsTokenSequence", "emis"]]],
+            ])
+            expect(popularity).toEqual([
+                "Product",
+                1,
+                ["Max", [0, ["Attribute", "popularity"]]],
+            ])
+            expect(charts.rerank_by).toBeUndefined()
+            expect(charts.queries).toBeUndefined()
+            // Synonyms widen which titles match ("CO₂") without scoring
+            expect(JSON.stringify(charts.filters)).toContain(
+                '["title","ContainsTokenSequence","co₂"]'
+            )
+            expect(JSON.stringify(charts.filters)).toContain(
+                '["title","ContainsTokenSequence","carbon dioxide"]'
+            )
+            expect(JSON.stringify(charts.filters)).toContain(
+                '["isFM","Eq",false]'
+            )
+            expect(charts.include_attributes).toEqual([
+                "chart_key",
+                "type",
+                "slug",
+                "queryParams",
+                "title",
+            ])
+            // The typed words in the title, a whole last word included, which
+            // the prefix match alone misses when its stem differs ("emissions")
+            expect(
+                charts.compute_attributes.title_highlight[2].rank_fragments_by
+            ).toEqual([
+                "Sum",
+                [
+                    ["$fragment", "BM25", "co2 emis", { last_as_prefix: true }],
+                    ["$fragment", "BM25", "co2 emis"],
+                ],
+            ])
+        })
+
+        it("matches titles with every typed word, and with all but one when none has every one", async () => {
+            // No chart title has every word, so the charts index is asked again
+            let chartQueries = 0
+            fetchMock.mockImplementation(
+                async (url: string, init: RequestInit) => {
+                    const body = JSON.parse(init.body as string)
+                    const isChart = kindOf(url, body) === "charts"
+                    if (isChart) chartQueries++
+                    return respond(
+                        body,
+                        isChart && chartQueries > 1 ? rows : [],
+                        count
+                    )
+                }
+            )
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=tobacco%20us"
+            )
+
+            const sentCharts = sent().filter(
+                ({ url, body }) => kindOf(url, body) === "charts"
+            )
+            expect(sentCharts).toHaveLength(2)
+            // Every word ("tobacco" whole, "us" as a prefix), then either
+            const [every, allButOne] = sentCharts.map(({ body }) =>
+                JSON.stringify(body.filters)
+            )
+            expect(every).toContain(
+                '["And",[["Or",[["title","ContainsTokenSequence","tobacco"]'
+            )
+            expect(allButOne).toContain(
+                '["And",[["Or",[["title","ContainsAnyToken","us",{"last_as_prefix":true}]'
+            )
+            // where BM25 ranks the rarer word's matches first
+            expect(JSON.stringify(sentCharts[1].body.rank_by)).toContain(
+                '["title","BM25","tobacco"]'
+            )
+            expect(json.charts.length).toBeGreaterThan(0)
+        })
+
+        it("suggests each chart title once, the first three, with the typed words highlighted", async () => {
+            rows = [
+                {
+                    ...chartTitled("co2", "CO₂ emissions"),
+                    title_highlight: [
+                        {
+                            text: "CO₂ emissions",
+                            fragment_range: [0, 13],
+                            match_ranges: [[4, 13]],
+                        },
+                    ],
+                },
+                // The same chart as an explorer view
+                { ...covidDeaths, title: "CO₂ emissions" },
+                chartTitled("co2-per-capita", "CO₂ emissions per capita"),
+                chartTitled("co2-by-fuel", "CO₂ emissions by fuel"),
+                chartTitled("co2-by-sector", "CO₂ emissions by sector"),
+            ]
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=co2%20emis"
+            )
+
+            expect(sentFor("charts").limit.total).toBe(20)
+            expect(json.charts.map((hit) => hit.slug)).toEqual([
+                "co2",
+                "co2-per-capita",
+                "co2-by-fuel",
+            ])
+            expect(json.charts[0]).toMatchObject({
+                url: "http://localhost/grapher/co2",
+                highlights: { title: [[4, 13]] },
+            })
+        })
+
+        describe("when no chart title matches", () => {
+            const population = {
+                ...chartTitled("population", "Population"),
+                $dist: 0.9,
+            }
+            /** Rows a title match returns when its query has a word */
+            let matchFor: Record<string, Record<string, unknown[]>>
+            beforeEach(() => {
+                matchFor = {}
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        const kind = kindOf(url, body)
+                        // The reranked chart search finds what a typo meant
+                        if (body.queries)
+                            return respond(body, [population], count)
+                        const ranking = JSON.stringify(body.rank_by)
+                        const word = Object.keys(matchFor).find((word) =>
+                            ranking.includes(`"${word}"`)
+                        )
+                        return respond(
+                            body,
+                            (word && matchFor[word][kind]) || [],
+                            count
+                        )
+                    }
+                )
+            })
+
+            it("corrects a typo from the chart search's titles and matches titles again", async () => {
+                matchFor.population = {
+                    charts: [population],
+                    pages: [
+                        page(
+                            "topic-page",
+                            "population-growth",
+                            "Population Growth"
+                        ),
+                    ],
+                    profiles: [
+                        page(
+                            "profile",
+                            "population-demography/czechia",
+                            "Population and Demography in Czechia"
+                        ),
+                    ],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=popultion&userCountry=Czechia"
+                )
+
+                const chartSearch = sent().find(
+                    ({ body }) => body.queries
+                )?.body
+                expect(chartSearch.rerank_by.model).toBe("zeroentropy/zerank-2")
+                expect(json).toMatchObject({
+                    query: "popultion",
+                    charts: [{ slug: "population" }],
+                    pages: [{ slug: "population-growth" }],
+                    profiles: [{ slug: "population-demography/czechia" }],
+                })
+                expect(json).not.toHaveProperty("correctedQuery")
+            })
+
+            it("cuts a last word typed past its stem until it matches, before correcting typos", async () => {
+                // "population" is stored as "popul", so "populat" starts no word
+                matchFor.popul = {
+                    charts: [population],
+                    profiles: [
+                        page(
+                            "profile",
+                            "population-demography/czechia",
+                            "Population and Demography in Czechia"
+                        ),
+                    ],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=populat&userCountry=Czechia"
+                )
+                expect(sent().some(({ body }) => body.queries)).toBe(false)
+                expect(json).toMatchObject({
+                    query: "populat",
+                    charts: [{ slug: "population" }],
+                    profiles: [{ slug: "population-demography/czechia" }],
+                })
+            })
+
+            it("prefers a shorter last word that every word matches to titles with all but one", async () => {
+                // "mortality" is stored as "mortal", so no title has every
+                // word of "child mortalit", and all but one finds "Child Labor"
+                const childMortality = chartTitled(
+                    "child-mortality",
+                    "Child mortality rate"
+                )
+                const childLabor = chartTitled("child-labor", "Child Labor")
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        if (kindOf(url, body) !== "charts")
+                            return respond(body, [], count)
+                        const filters = JSON.stringify(body.filters)
+                        const allButOne = JSON.stringify(body.rank_by).includes(
+                            '"BM25"'
+                        )
+                        return respond(
+                            body,
+                            allButOne
+                                ? [childLabor]
+                                : filters.includes('"mortal"')
+                                  ? [childMortality]
+                                  : [],
+                            count
+                        )
+                    }
+                )
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=child%20mortalit"
+                )
+                expect(json.charts).toMatchObject([{ slug: "child-mortality" }])
+            })
+
+            it("keeps titles with all but one word when the last word starts a title word as typed", async () => {
+                // No title has both words of "gdp india", but "india" is a
+                // whole word, so cutting it to "indi" ("individuals") is wrong
+                const gdp = chartTitled("gdp-per-capita", "GDP per capita")
+                const individuals = chartTitled(
+                    "income-tax",
+                    "Taxes on incomes of individuals"
+                )
+                const india = chartTitled(
+                    "india-population",
+                    "India population"
+                )
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        if (kindOf(url, body) !== "charts")
+                            return respond(body, [], count)
+                        const filters = JSON.stringify(body.filters)
+                        const allButOne = JSON.stringify(body.rank_by).includes(
+                            '"BM25"'
+                        )
+                        const hits = allButOne
+                            ? [gdp]
+                            : !filters.includes('"gdp"') &&
+                                filters.includes('"india"')
+                              ? [india]
+                              : filters.includes('"indi"')
+                                ? [individuals]
+                                : []
+                        return respond(body, hits, count)
+                    }
+                )
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=gdp%20india"
+                )
+                expect(json.charts).toMatchObject([{ slug: "gdp-per-capita" }])
+                expect(json).not.toHaveProperty("correctedQuery")
+            })
+
+            it("doesn't run the chart search when a page's title matches", async () => {
+                matchFor.malthus = {
+                    pages: [page("article", "malthus", "Malthus was wrong")],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=malthus"
+                )
+                expect(sent().some(({ body }) => body.queries)).toBe(false)
+                expect(json).toMatchObject({
+                    charts: [],
+                    pages: [{ slug: "malthus" }],
+                })
+            })
+
+            it("cuts a last word whose prefix matches only a page, when the cut matches charts", async () => {
+                // "popula" starts "popular" (a page) but not "population",
+                // stored as "popul"
+                matchFor.popula = {
+                    pages: [page("article", "top-charts", "Most popular work")],
+                }
+                matchFor.popul = { charts: [population] }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=popula"
+                )
+                expect(json).toMatchObject({
+                    query: "popula",
+                    charts: [{ slug: "population" }],
+                })
+            })
+
+            it("doesn't correct a query that matches a profile's title", async () => {
+                matchFor.peru = {
+                    profiles: [
+                        page("profile", "energy/peru", "Energy in Peru"),
+                    ],
+                }
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=peru"
+                )
+                expect(sent().some(({ body }) => body.queries)).toBe(false)
+                expect(json).toMatchObject({
+                    charts: [],
+                    profiles: [{ slug: "energy/peru" }],
+                })
+            })
+
+            it("suggests the chart search's results when no typed word is close to their titles", async () => {
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=qwertyu"
+                )
+                // Only what a suggestion shows, without a highlight
+                expect(json.charts).toEqual([
+                    {
+                        type: "chart",
+                        slug: "population",
+                        title: "Population",
+                        url: "http://localhost/grapher/population",
+                    },
+                ])
+                expect(json.pages).toEqual([])
+            })
+        })
+
+        it("suggests pages other than profiles and featured viz, which have their own suggestions", async () => {
+            pageRows = [page("article", "co2-emissions", "CO₂ emissions")]
+            profileRows = [page("profile", "co2/france", "CO₂ in France")]
+            featuredVizRows = [
+                page("featured-viz", "co2-explained", "CO₂ explained"),
+            ]
+            const json = await searchJson<Autocomplete>(
+                "type=autocomplete&q=co2"
+            )
+
+            expect(sentFor("pages").filters[1][0]).toEqual([
+                "type",
+                "NotIn",
+                ["profile", "featured-viz"],
+            ])
+            expect(sentFor("pages").limit.total).toBe(2)
+            expect(sentFor("featuredViz").filters[1]).toContainEqual([
+                "pinnedForSearches",
+                "Contains",
+                "co2",
+            ])
+            expect(json).toMatchObject({
+                query: "co2",
+                pages: [{ slug: "co2-emissions" }],
+                profiles: [{ slug: "co2/france" }],
+                featuredViz: { slug: "co2-explained" },
+            })
+        })
+
+        it("ranks the reader's country's profile above more popular ones, but below a better title match", async () => {
+            await searchJson<Autocomplete>(
+                "type=autocomplete&q=energy%20fr&userCountry=Canada"
+            )
+            const { rank_by } = sentFor("profiles")
+            // A title with every typed word scores 1, whatever its BM25 score;
+            // the boost and popularity stay below it
+            expect(rank_by[1]).toEqual([
+                [
+                    "Product",
+                    1,
+                    [
+                        "Or",
+                        [
+                            [
+                                "And",
+                                [
+                                    [
+                                        "Or",
+                                        [
+                                            [
+                                                "title",
+                                                "ContainsTokenSequence",
+                                                "energy",
+                                            ],
+                                        ],
+                                    ],
+                                    [
+                                        "Or",
+                                        [
+                                            [
+                                                "title",
+                                                "ContainsAnyToken",
+                                                "fr",
+                                                { last_as_prefix: true },
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                ["Product", 0.5, ["availableEntities", "Contains", "Canada"]],
+                ["Product", 0.5, ["Max", [0, ["Attribute", "popularity"]]]],
+            ])
+            expect(sentFor("profiles").limit.total).toBe(1)
+
+            fetchMock.mockClear()
+            await searchJson<Autocomplete>("type=autocomplete&q=energy")
+            expect(JSON.stringify(sentFor("profiles").rank_by)).not.toContain(
+                "availableEntities"
+            )
+        })
+
+        it("counts a typed word as in a profile's title when a synonym of it is", async () => {
+            // "uk" as a prefix is in "Energy in Ukraine"; its synonym puts
+            // "Energy in the United Kingdom" on a par
+            await searchJson<Autocomplete>(
+                "type=autocomplete&q=energy%20uk&userCountry=United%20Kingdom"
+            )
+            const [[, , allWords]] = sentFor("profiles").rank_by[1]
+            expect(allWords[1][0][1][1]).toEqual([
+                "Or",
+                [
+                    [
+                        "title",
+                        "ContainsAnyToken",
+                        "uk",
+                        { last_as_prefix: true },
+                    ],
+                    ["title", "ContainsTokenSequence", "united kingdom"],
+                ],
+            ])
+        })
+
+        it.each(["%20%20", "!!!", "%25"])(
+            "suggests nothing for a query without a letter or digit (%s), without asking turbopuffer",
+            async (q) => {
+                const json = await searchJson<Autocomplete>(
+                    `type=autocomplete&q=${q}`
+                )
+                expect(json).toMatchObject({
+                    profiles: [],
+                    pages: [],
+                    featuredViz: null,
+                    charts: [],
+                })
+                expect(fetchMock).not.toHaveBeenCalled()
+            }
+        )
+
+        it("warns that userCountry applies only to autocomplete", async () => {
+            const json = await searchJson("q=life&userCountry=France")
+            expect(json.warnings).toEqual([
+                expect.stringContaining('Ignored parameter "userCountry"'),
+            ])
+        })
+
+        it("is answered by turbopuffer only", async () => {
+            const response = await search(
+                "type=autocomplete&q=co2&engine=algolia"
+            )
+            expect(response.status).toBe(400)
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+    })
+
     describe("regions", () => {
         const hostsAsked = async (
             location: { country: string; continent: string },
@@ -509,6 +1057,17 @@ describe("/api/search on turbopuffer", () => {
             expect(
                 await namespacesQueried("type=pages&q=life", staging)
             ).toEqual(["staging-site-search-fix-owid-pages-v1"])
+            // Autocomplete queries both indexes, with its own attributes
+            const autocomplete = await namespacesQueried(
+                "type=autocomplete&q=life",
+                staging
+            )
+            expect(autocomplete.length).toBeGreaterThan(0)
+            expect(
+                autocomplete.every((ns) =>
+                    ns.startsWith("staging-site-search-fix-")
+                )
+            ).toBe(true)
         })
     })
 })
