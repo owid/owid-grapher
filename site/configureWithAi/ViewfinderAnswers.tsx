@@ -205,6 +205,10 @@ function ViewPreview({
             className="viewfinder__view"
             type="button"
             aria-pressed={isActive}
+            // How the view was worked out, on hover
+            title={
+                [view.facts, view.note].filter(Boolean).join(". ") || undefined
+            }
             disabled={disabled}
             onClick={onClick}
         >
@@ -226,13 +230,6 @@ function ViewPreview({
                 <span className="viewfinder__view-meta">
                     Showing
                     {view.closestMatch && " · closest match"}
-                    {(view.facts || view.note) && (
-                        <span className="viewfinder__view-note">
-                            {" "}
-                            ·{" "}
-                            {[view.facts, view.note].filter(Boolean).join(". ")}
-                        </span>
-                    )}
                 </span>
             )}
         </button>
