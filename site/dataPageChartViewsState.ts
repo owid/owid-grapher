@@ -1,6 +1,6 @@
 // Prototype: state and data for the chart views on data pages, shared by
 // DataPageChartViews.tsx and DataPageV2Content.tsx
-import { useSyncExternalStore } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import type { DataPageChartView } from "@ourworldindata/types"
 
 /**
@@ -194,4 +194,26 @@ export function getChartViewGoDeeperLink(
     fallback: ChartViewGoDeeperLink | undefined
 ): ChartViewGoDeeperLink | undefined {
     return PROTOTYPE_GO_DEEPER_LINKS[view.name] ?? fallback
+}
+
+/**
+ * On the two prototype pages, open the page the current version was designed
+ * for: version 3 (the default) is the fertility rate content, so
+ * /grapher/population-density opens /grapher/children-born-per-woman, while
+ * ?layout=1 and ?layout=2 stay on population density. Other data pages keep
+ * the layout in place. (Reads the store, as the layout passed to components
+ * is the server value while hydrating.)
+ */
+export function useOpenPageForLayout(enabled: boolean): void {
+    useEffect(() => {
+        if (!enabled) return
+        const { prefix, path: pathname } = getPagePath()
+        if (!PROTOTYPE_PAGE_PATHS.has(pathname)) return
+        const layout = getLayoutSnapshot()
+        const path = PAGE_PATH_BY_LAYOUT[layout]
+        if (pathname !== path)
+            window.location.replace(
+                `${prefix}${path}?layout=${LAYOUT_URL_VALUES[layout]}`
+            )
+    }, [enabled])
 }

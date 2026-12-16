@@ -17,13 +17,9 @@ import {
     type ChartViewGoDeeperLink,
     type ChartViewsLayout,
     getChartViewsLayoutBase,
-    getLayoutSnapshot,
-    getPagePath,
-    LAYOUT_URL_VALUES,
     openChartViewsLayout,
     parseChartViewsLayout,
-    PAGE_PATH_BY_LAYOUT,
-    PROTOTYPE_PAGE_PATHS,
+    useOpenPageForLayout,
 } from "./dataPageChartViewsState.js"
 
 /** Prototype-only control to switch between the designs */
@@ -32,20 +28,7 @@ export function ChartViewsLayoutSwitcher({
 }: {
     layout: ChartViewsLayout
 }) {
-    // On the two prototype pages, a link like
-    // /grapher/population-density?layout=3 opens the page that version was
-    // designed for. Other data pages just switch layout in place. (Reads the
-    // store rather than the prop, which is the server value while hydrating.)
-    useEffect(() => {
-        const { prefix, path: pathname } = getPagePath()
-        if (!PROTOTYPE_PAGE_PATHS.has(pathname)) return
-        const initialLayout = getLayoutSnapshot()
-        const path = PAGE_PATH_BY_LAYOUT[initialLayout]
-        if (pathname !== path)
-            window.location.replace(
-                `${prefix}${path}?layout=${LAYOUT_URL_VALUES[initialLayout]}`
-            )
-    }, [])
+    useOpenPageForLayout(true)
 
     return (
         <div className="data-page-layout-switcher">

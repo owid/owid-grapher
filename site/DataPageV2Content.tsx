@@ -35,6 +35,7 @@ import {
     getChartViewGoDeeperLink,
     getChartViewsLayoutBase,
     useChartViewsLayout,
+    useOpenPageForLayout,
 } from "./dataPageChartViewsState.js"
 
 declare global {
@@ -103,6 +104,7 @@ export const DataPageV2Content = ({
     // (or ?layout=1 / ?layout=2 / ?layout=3)
     const layout = useChartViewsLayout()
     const layoutBase = getChartViewsLayoutBase(layout)
+    useOpenPageForLayout(hasChartViews)
     // The perspectives designs keep Grapher's screenshot button
     const hideScreenshotButton = layout !== "perspectives"
 
