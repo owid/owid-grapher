@@ -246,7 +246,7 @@ export interface SiteSearchResultClickParams {
  * @change 2026-10 `gdoc-header-browse-versions` split into `gdoc-header-date-versions` and `gdoc-past-versions-section-open`
  * @change 2026-12 Newsletter sign-up actions added, such as `header_open_newsletter`, `newsletter_latest_edition` and `topic_newsletter_subscribe_*`
  * @change 2026-12 Data page redesign: `metadata_box_top_toggle` and `data_pipeline_link` added, and `related-data-charts` also sends `eventContext`
- * @change 2026-12 `related-data-charts` appends the ranking version to `eventContext` (`coviews:clogit-20261216`) when the cards come from a learned ranking
+ * @change 2026-12 `related-data-charts` appends the ranking version to `eventContext` (`coviews:shuffle-20261216`) when the cards' order is a stored ranking
  */
 export interface SiteClickParams {
     /** The clicked element's track note, or an action logged from code */
@@ -255,7 +255,7 @@ export interface SiteClickParams {
     eventTarget?: string
     /**
      * Optional short qualifier, e.g. which tier supplied a related-chart card,
-     * followed by `:<ranking version>` when a learned ranking placed it
+     * followed by `:<ranking version>` when a stored ranking placed it
      */
     eventContext?: string
 }

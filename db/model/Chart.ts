@@ -680,8 +680,8 @@ export const getMostViewedGrapherIdsByChartType = async (
 }
 
 /**
- * The order of a chart's related charts: by `rankingScore`, the order learned
- * from clicks, where it is set, else by coview `score`. Needs
+ * The order of a chart's related charts: by `rankingScore`, the stored order
+ * (e.g. a daily shuffle), where it is set, else by coview `score`. Needs
  * `related_charts` joined as `rc`.
  */
 export const RELATED_CHARTS_ORDER = `rc.rankingScore IS NULL, rc.rankingScore DESC, rc.score DESC, rc.relatedChartId`
@@ -697,7 +697,7 @@ const LISTED_CHART_CLAUSE = `-- sql
 
 // Currently only returns machine-written charts (i.e. with "production" as
 // reviewer). Can be changed if we we want manually-added related charts.
-// Ordered by the learned ranking where there is one, else by coview score
+// Ordered by the stored ranking where there is one, else by coview score
 export const getRelatedChartsForChart = async (
     knex: db.KnexReadonlyTransaction,
     chartId: number,
