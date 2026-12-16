@@ -273,6 +273,27 @@ describe("a chart with several indicators", () => {
         )
     })
 
+    it("cites the page as part of the same publication in every pane", () => {
+        const html = renderToStaticMarkup(
+            multiIndicatorBox({
+                datapageData: {
+                    ...datapageData,
+                    primaryTopic: {
+                        topicTag: "Urbanization",
+                        citation: "Example author (2024) - “Urbanization”",
+                    },
+                },
+                multiIndicatorMetadata: switcher,
+            })
+        )
+        const pageCitations = html.match(/Data Page: [^<]*/g)
+        expect(pageCitations).toHaveLength(2)
+        expect(new Set(pageCitations).size).toBe(1)
+        expect(pageCitations?.[0]).toContain(
+            "part of the following publication: Example author (2024)"
+        )
+    })
+
     it("names a switcher pane's indicator as the dataset in its citation, but not a stitched pane's", () => {
         const withOrigins = {
             ...datapageData,

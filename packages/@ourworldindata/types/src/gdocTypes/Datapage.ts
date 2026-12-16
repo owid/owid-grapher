@@ -86,6 +86,7 @@ export type IndicatorPaneMetadata = Omit<
     | "relatedCharts"
     | "relatedResearch"
     | "linkedAuthors"
+    | "primaryTopic"
 >
 
 /** One indicator's pane in the metadata box. */

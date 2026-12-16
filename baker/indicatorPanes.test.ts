@@ -276,6 +276,29 @@ describe(arrangeIndicatorPanes, () => {
         expect(additionalPane.metadata).not.toHaveProperty("relatedCharts")
     })
 
+    it("leaves the publication the page is part of to the page", () => {
+        const topic = (topicTag: string): DataPageDataV2["primaryTopic"] => ({
+            topicTag,
+            citation: `Example author (2024) - “${topicTag}”`,
+        })
+        const { datapageData, multiIndicatorMetadata } = arrangeIndicatorPanes(
+            [
+                loadedPane({ primaryTopic: topic("Population Growth") }),
+                loadedPane({
+                    ...gdp.datapageData,
+                    primaryTopic: topic("Economic Growth"),
+                }),
+            ],
+            { chartTitle }
+        )
+        expect(datapageData.primaryTopic?.topicTag).toBe("Population Growth")
+        const [additionalPane] =
+            multiIndicatorMetadata?.type === "switcher"
+                ? multiIndicatorMetadata.additionalPanes
+                : []
+        expect(additionalPane.metadata).not.toHaveProperty("primaryTopic")
+    })
+
     it("cites the page by the chart's title and every indicator's producers", () => {
         expect(
             arrangeIndicatorPanes([population, gdp], { chartTitle })

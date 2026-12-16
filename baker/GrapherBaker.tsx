@@ -243,8 +243,8 @@ async function loadIndicatorPanes(
         { concurrency: 5 }
     )
 
-    // Indicators of one dataset tend to share their FAQ documents, owners and
-    // topic, so each is read once for all of the panes
+    // Indicators of one dataset tend to share their FAQ documents and owners,
+    // so each is read once for all of the panes
     const faqGdocs = await fetchAndParseFaqs(
         knex,
         getFaqGdocIds(
@@ -256,12 +256,6 @@ async function loadIndicatorPanes(
         knex,
         plannedPanes.map((plan) => plan.variableId)
     )
-    const getPrimaryTopicOnce = _.memoize(
-        (tags: string[] | undefined) => getPrimaryTopic(knex, tags),
-        // The topic is that of the first tag
-        (tags) => tags?.[0]
-    )
-
     // A lone indicator is described by the chart, and so titled by it. One of
     // several is titled as the chart names it or, failing that, by its own
     // name.
@@ -278,9 +272,6 @@ async function loadIndicatorPanes(
                           (variableMetadata.display?.name?.trim() ||
                               variableMetadata.name))
                     : undefined
-            )
-            datapageData.primaryTopic = await getPrimaryTopicOnce(
-                datapageData.topicTagsLinks
             )
             // Each pane shows who manages its own indicator's dataset
             datapageData.owners = datasetOwners.filter(
@@ -356,6 +347,12 @@ export async function renderDataPageV2(
     )
     const { datapageData, faqEntries, multiIndicatorMetadata } =
         arrangeIndicatorPanes(panes, { chartTitle: grapher.title })
+    // The page is part of one publication, its primary indicator's topic,
+    // whichever indicator's pane is showing
+    datapageData.primaryTopic = await getPrimaryTopic(
+        knex,
+        datapageData.topicTagsLinks
+    )
 
     const { tagGraph, byChartId } =
         topicAreaAssignments ??

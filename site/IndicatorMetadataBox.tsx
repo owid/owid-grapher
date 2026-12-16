@@ -34,6 +34,7 @@ import {
     LicenseOption,
     MultiIndicatorMetadata,
     OwidEnrichedGdocBlock,
+    PrimaryTopic,
     StitchedIndicatorMetadata,
 } from "@ourworldindata/types"
 import cx from "clsx"
@@ -64,6 +65,8 @@ interface CitationContext {
     archivalDate: string | undefined
     /** Set on a page with several indicators */
     citedPage: CitedPage | undefined
+    /** The publication the page is part of */
+    primaryTopic: PrimaryTopic | undefined
     /** Whether the data citation names the pane's indicator as the dataset */
     includeDatasetTitle: boolean
     dataCitationLabel: string
@@ -454,6 +457,7 @@ function IndicatorCitations({
         citationUrl,
         archivalDate,
         citedPage,
+        primaryTopic,
         includeDatasetTitle,
         dataCitationLabel,
     },
@@ -477,7 +481,7 @@ function IndicatorCitations({
         owidProcessingLevel: metadata.owidProcessingLevel,
         citationUrl,
         archivalDate,
-        primaryTopic: metadata.primaryTopic,
+        primaryTopic,
         citedPage,
         includeDatasetTitle,
     })
@@ -799,6 +803,7 @@ export default function IndicatorMetadataBox({
         citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
         archivalDate: archiveContext?.archivalDate,
         citedPage: multiIndicatorMetadata?.citedPage,
+        primaryTopic: datapageData.primaryTopic,
         // A stitched pane's one citation covers several indicators, so it
         // can't name the primary one as the dataset. A switcher pane
         // documents one indicator and cites it as a single-indicator page does.

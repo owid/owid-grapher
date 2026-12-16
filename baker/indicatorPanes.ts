@@ -154,6 +154,7 @@ const PAGE_LEVEL_FIELDS = [
     "relatedCharts",
     "relatedResearch",
     "linkedAuthors",
+    "primaryTopic",
 ] as const satisfies (keyof DataPageDataV2)[]
 
 const toPaneData = ({
