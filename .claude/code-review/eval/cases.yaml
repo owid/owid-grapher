@@ -44,3 +44,144 @@ cases:
     head: 67c0bee6a27312745098e188d65f00b382015dbf
     expected_findings: []
     source: "healthy, control for pr-6715"
+
+  - name: pr-5974
+    base: 43a9b63da86d7af7b285fbef557a9556a10f39cb
+    head: 5299941da2ef6699a42b203aaa76347816954559
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/PeerCountrySelection.ts
+        line: 162
+        severity: important
+        summary: "`nonOwidContinent` is picked with `parentRegions.find((r) => checkIsAggregate(r))` before availability is checked, so it is always the first aggregate in regions.json order. If that aggregate isn't in the chart's data, `isAvailable(nonOwidContinent)` fails and no regional peer is added, even when a later parent aggregate is available. The same pattern applies to `incomeGroup`; the availability check belongs inside the `find` predicate."
+        failure_scenario: 'A chart has data for "World", "Europe (WHO)" and "High-income countries" but not "Europe" or "European Union (27)". The user selects Germany. The OWID continent is unavailable, so the code falls back to the first aggregate, "European Union (27)", which is also unavailable. Peers come out as ["World", "High-income countries"] and "Europe (WHO)" is never offered.'
+    source: "fixed in #6067"
+  - name: pr-5975
+    base: 5299941da2ef6699a42b203aaa76347816954559
+    head: 96e4aafc35d49bc440c0d69acaed7c48c322154f
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/PeerCountrySelection.ts
+        line: 57
+        severity: important
+        summary: "selectPeerCountriesForGrapher gains an explicit `options.targetCountry`, but still returns [] whenever `grapherState.selection.numSelectedEntities !== 1`. Search now routes through this function with a target country, and the grapher's default selection rarely has exactly one entity, so search result previews lose their peer countries and fall back to the chart's default entities."
+        failure_scenario: 'A chart''s default selection is ["France", "Spain", "Italy"] and its peer strategy is ParentRegions. A user searches for "Kenya"; selectPeerEntitiesForSearch calls selectPeerCountriesForGrapher(grapherState, { targetCountry: "Kenya" }), which sees 3 selected entities and returns []. The preview shows Kenya with France, Spain and Italy instead of Kenya, Africa, Low-income countries and World.'
+    source: "fixed in #6068"
+  - name: pr-5915
+    base: e0831227bcbfd4be36bd36b21cb533ae567f29ee
+    head: 6f77c4311e0ed8c7277e545eabbd7a7a8db9ac2e
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/barCharts/DiscreteBarChart.tsx
+        line: 348
+        severity: important
+        summary: 'Switching the d3Bars selector to "rect.bar" (and adding className="bar") activates animateBarWidth, which the old "g.bar > rect" selector never matched. It runs on every componentDidUpdate and sets each rect''s width from this.barWidths[i] by DOM index, but the rects now live in a react-move NodeGroup that keeps a removed entity''s row rendered while it exits. The DOM list and barWidths no longer line up, so the last bar gets an undefined width and disappears; React doesn''t restore the D3-written attribute.'
+        failure_scenario: "A discrete bar chart shows World, Germany, Japan and Hong Kong; the user deselects Germany. barWidths has 3 entries but 4 rect.bar elements remain while Germany's row exits, so the fourth rect gets barWidths[3] === undefined and Hong Kong's bar vanishes while its value label stays."
+    source: "fixed in #5950"
+  - name: pr-7621
+    base: c67a1ceb2891d6164d8edb55a47985c867aafb02
+    head: beb18fa6b9b726494752b433d6102ad8e2191734
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/Grapher.tsx
+        line: 837
+        severity: important
+        summary: "tinykeys listens on keydown and by default ignores only events targeted at input, select, textarea or contenteditable elements. react-aria's Autocomplete, used by the searchable Dropdown, stops the input's keydown and re-dispatches a copy on the virtually focused option, which bubbles to window with a non-input target. Letter shortcuts therefore fire while the user types into a dropdown search, and the handler's preventDefault makes Autocomplete cancel the keystroke. Mousetrap bound bare characters on keypress, which react-aria doesn't re-dispatch."
+        failure_scenario: 'On a standalone explorer page with shortcuts enabled, the user opens a searchable indicator dropdown and types "gas". The re-dispatched "g" keydown reaches window, the "g" shortcut toggles the globe, and the search box shows "as".'
+    source: "fixed in #7708"
+  - name: pr-5393
+    base: 419ba04ed8ed58f033467ddd6c6241efc1953c10
+    head: 43913a70e1d5b95661a5c0a1943e26d714ec4215
+    expected_findings:
+      - file: db/model/Dataset.ts
+        line: 144
+        severity: important
+        summary: 'The multi-dim usage check matches `config LIKE ''%"id":<id>%''` with no space after the colon, but multi_dim_data_pages.config is a MySQL JSON column, and MySQL stores JSON in its normalized form with a space after the colon (`"id": 123`). The LIKE never matches, multiDimCount is always 0, and a dataset can be archived while multi-dim pages still use its indicators. The pattern would also match ids sharing a prefix; multi_dim_x_chart_configs has a variableId column that could be joined instead.'
+        failure_scenario: 'Dataset 42 has indicator 9001, the y indicator of a published multi-dim page whose stored config holds `"id": 9001`. An admin archives dataset 42; the check runs `LIKE ''%"id":9001%''`, finds nothing, and the archive succeeds while the page still depends on it.'
+      - file: db/model/Dataset.ts
+        line: 144
+        severity: important
+        summary: "The query adds one unindexed `mdp.config LIKE '%...%'` clause per indicator in the dataset, joined with OR, each scanning the JSON text of every multi-dim page. For a large dataset the SQL becomes huge and slow, and the archive request times out instead of answering."
+        failure_scenario: "Dataset 77 has 5,000 indicators. Clicking archive builds a WHERE with 5,000 OR'd LIKE clauses over every multi_dim_data_pages row, the request runs past the gateway timeout, and the admin can neither archive the dataset nor see why."
+    source: "fixed in #7482"
+  - name: pr-5906
+    base: 9181a94cbab2402a54297c7a4f19e536664cf246
+    head: 5cf111a22640cc4f37ae0faaf88eced18f48873f
+    expected_findings:
+      - file: adminSiteServer/authentication.ts
+        line: 144
+        severity: important
+        summary: "When the API key's owner is a superuser and sends x-act-as-user, apiKeyAuthMiddleware swaps in the impersonated user without checking that the key owner is still active. requireAdminAuthMiddleware later checks only res.locals.user.isActive, which is now the impersonated user's, so deactivating a superuser doesn't stop their existing API key from getting admin access through any active user."
+        failure_scenario: "Superuser 5 is deactivated but their API key remains. A request with that key and `x-act-as-user: 12` (an active user) sets res.locals.user to user 12 and passes the admin check, while the same key without the header gets a 403."
+    source: "fixed in #6224"
+  - name: pr-6191
+    base: efa3c8bacf5ed98c42a8d7e18dae160a3b789fc7
+    head: 23cf4b6aca6b0d21783a8235f869ad347ba7bf42
+    expected_findings:
+      - file: baker/algolia/utils/pagesChronological.ts
+        line: 63
+        severity: important
+        summary: "The gdoc save handler now calls `indexIndividualGdocInChronological` on publish and update, and that function never checks whether `publishedAt` is in the future. A gdoc scheduled for later is written to the public pages-chronological index, which feeds functions/atom.xml.ts, as soon as it is published. The sibling paths `indexIndividualGdocPost` and `indexIndividualProfile` return early when `publishedAt.getTime() > Date.now()`, and the full rebuild filters on `publishedAt <= NOW()`."
+        failure_scenario: 'An author publishes an article with slug "new-energy-report" and `publishedAt` three days ahead. The record is saved to the pages-chronological index immediately, and the unreleased article appears in the public atom feed three days early.'
+    source: "fixed in #6570"
+  - name: pr-6959
+    base: 9cede3f4509f554c181690538981e79dcbc09040
+    head: d86e8c113a1cd70a47fc573785192fef088d5c56
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/chart/ToleranceNotice.ts
+        line: 49
+        severity: important
+        summary: "`makeToleranceNotice` bounds the stated window with `inputTable.timeRange`, which spans every column in the chart's table, not just the columns tolerance was applied to. When an unrelated column, such as a scatter's size column, runs far past the plotted indicators, the notice names years the indicators have no data for and misstates where substituted values can come from."
+        failure_scenario: 'A scatter plots gini against income, both with tolerance 5 and data only for 2020 and 2025, sized by population with projections to 2100. At 2025 one country''s 2020 gini is shown, and the note reads "the closest year between 2020 and 2030" although no data exists after 2025; the accurate window is 2020 to 2024.'
+    source: "fixed in #7322"
+  - name: pr-5770
+    base: 1e1145fe76db49a2f2262b86de4aa9709310b3da
+    head: 4d44c2e022a8f90f8bfa7172a8ac0894ef52c8fb
+    expected_findings:
+      - file: functions/_common/grapherTools.ts
+        line: 169
+        severity: important
+        summary: '`fetchGrapherConfig` declares `searchParams?: URLSearchParams` as optional but now calls `searchParams.has("nocache")` unconditionally. The by-uuid config handler calls `fetchGrapherConfig` without `searchParams`, so every config request by UUID throws a TypeError and returns a 500; the functions tsconfig has no strictNullChecks to catch it. That handler would also never forward `nocache`.'
+        failure_scenario: 'A request to /grapher/by-uuid/0d4f5a9e-1234-4abc-9def-001122334455.config.json calls `fetchGrapherConfig` with `searchParams` undefined and fails with "Cannot read properties of undefined (reading ''has'')" instead of returning the config.'
+    source: "fixed in #5780"
+  - name: pr-5790
+    base: 7e56721a710075123e7071a5763913c390287532
+    head: aef0f5c1f7751fa600cacdcf3dda5c4e9729809b
+    expected_findings: []
+    source: "healthy, control for pr-5974"
+  - name: pr-6066
+    base: 3a14c14e61c9f13eefa6e4d5154706824acdb492
+    head: 19e759f11026525be8ff7a762d519e426d537b0a
+    expected_findings: []
+    source: "healthy, control for pr-5975"
+  - name: pr-5719
+    base: ecf853ebe0cdfbf3d8b3934fe958451684df58df
+    head: c1cc15fd56c1671be94d531b3f48c06e152a9f74
+    expected_findings: []
+    source: "healthy, control for pr-5915"
+  - name: pr-7181
+    base: 2106b49613d5406d6d20789f291f8670b584be33
+    head: 6a599507dc43fcc13c409616fc297c6126543980
+    expected_findings: []
+    source: "healthy, control for pr-7621"
+  - name: pr-5383
+    base: 753298c2ca6fa0f079898cbb641bafa50540dcc0
+    head: c5722c3f7a886328a5787967f7bc39a26c495cab
+    expected_findings: []
+    source: "healthy, control for pr-5393"
+  - name: pr-6136
+    base: 90a09719cfd269ef916e1d05faff44f83c788315
+    head: d99b3daaa79ee2e6c25d704d581cb0e0ab841511
+    expected_findings: []
+    source: "healthy, control for pr-5906"
+  - name: pr-7463
+    base: ea1e68da07f66271bdf9b0aa6cd3f0296c7efed0
+    head: 4d841dac5b4dc3d193fee2ccd54f440ef850c4a5
+    expected_findings: []
+    source: "healthy, control for pr-6191"
+  - name: pr-7281
+    base: 46cfa70c7ebb901f26bc824e21c58bdb3298a805
+    head: 08ccc8233a812ecb89c8f1384959ed7d148d3c95
+    expected_findings: []
+    source: "healthy, control for pr-6959"
+  - name: pr-6186
+    base: efb74c9bb880b581c7bd9caa15bc3a0596fbf072
+    head: 428005f23b70fe6b7953064e2244421b4328cbae
+    expected_findings: []
+    source: "healthy, control for pr-5770"
