@@ -24,6 +24,29 @@
     }
 }
 
+// Beside a taller newsletter card, the grid row stretches the box to the
+// card's height. The spare height then goes above the bottom "Show more",
+// which stays at the box's bottom edge
+@include md-up {
+    .indicator-metadata-box {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .indicator-metadata-box__pane:not([hidden]) {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .indicator-metadata-box__pane
+        > .metadata-box-expander:not(
+            .indicator-metadata-box__expander--has-preview
+        ) {
+        margin-top: auto;
+    }
+}
+
 // A box with an indicator switcher has a pane for each indicator and shows
 // the active one. Without JavaScript there is no switcher, so it shows them
 // all.
