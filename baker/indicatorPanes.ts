@@ -1,5 +1,6 @@
 import * as _ from "lodash-es"
 import {
+    DATAPAGE_PAGE_LEVEL_FIELDS,
     DataPageDataV2,
     DataPageV2ContentFields,
     DimensionProperty,
@@ -187,20 +188,11 @@ export function getIndicatorSwitcherOptions(
     }))
 }
 
-const PAGE_LEVEL_FIELDS = [
-    "status",
-    "chartConfig",
-    "relatedCharts",
-    "relatedResearch",
-    "linkedAuthors",
-    "primaryTopic",
-] as const satisfies (keyof DataPageDataV2)[]
-
 const toPaneData = ({
     datapageData,
     faqEntries,
 }: LoadedIndicatorPane): IndicatorPaneData => ({
-    metadata: _.omit(datapageData, PAGE_LEVEL_FIELDS),
+    metadata: _.omit(datapageData, DATAPAGE_PAGE_LEVEL_FIELDS),
     faqEntries,
 })
 
@@ -228,8 +220,10 @@ export function arrangeIndicatorPanes(
         ),
     }
     const stitchedPane = stitchIndicatorPanes(
-        panes.map(toPaneData),
-        panes.map((pane) => pane.plan.chartDimensionName)
+        panes.map((pane) => ({
+            ...toPaneData(pane),
+            chartDimensionName: pane.plan.chartDimensionName,
+        }))
     )
     if (!stitchedPane)
         return {

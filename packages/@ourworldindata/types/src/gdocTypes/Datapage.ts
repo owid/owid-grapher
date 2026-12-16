@@ -75,18 +75,23 @@ export type Distribution =
     | { allowed: true }
     | { allowed: false; sourceLinks: string[] }
 
+/** What a data page's data says of the page as a whole, not of an indicator */
+export const DATAPAGE_PAGE_LEVEL_FIELDS = [
+    "status",
+    "chartConfig",
+    "relatedCharts",
+    "relatedResearch",
+    "linkedAuthors",
+    "primaryTopic",
+] as const satisfies (keyof DataPageDataV2)[]
+
 /**
  * An indicator's metadata as a pane of the metadata box shows it: a data
  * page's, without what belongs to the page as a whole.
  */
 export type IndicatorPaneMetadata = Omit<
     DataPageDataV2,
-    | "status"
-    | "chartConfig"
-    | "relatedCharts"
-    | "relatedResearch"
-    | "linkedAuthors"
-    | "primaryTopic"
+    (typeof DATAPAGE_PAGE_LEVEL_FIELDS)[number]
 >
 
 /** One indicator's pane in the metadata box. */

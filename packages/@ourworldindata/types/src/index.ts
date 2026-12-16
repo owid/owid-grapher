@@ -347,6 +347,7 @@ export type {
 } from "./gdocTypes/ComponentPreviews.js"
 
 export {
+    DATAPAGE_PAGE_LEVEL_FIELDS,
     type IndicatorPaneMetadata,
     type IndicatorPaneData,
     type IndicatorSwitcherOption,

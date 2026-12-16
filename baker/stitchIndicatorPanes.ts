@@ -1,5 +1,5 @@
 import * as _ from "lodash-es"
-import { excludeUndefined, parseYears } from "@ourworldindata/utils"
+import { parseYears } from "@ourworldindata/utils"
 import {
     IndicatorListEntry,
     IndicatorPaneData,
@@ -11,9 +11,78 @@ import {
     StitchedIndicatorMetadata,
 } from "@ourworldindata/types"
 
+type StitchRule =
+    | "must match"
+    | "listed"
+    | "shown for each"
+    | "combined"
+    | "primary's"
+
+/**
+ * What stitching the panes of a chart's indicators into one does with each
+ * field of their metadata. A field without a rule doesn't compile.
+ */
+const STITCH_RULE_BY_FIELD = {
+    // What a reader cites or relies on: panes that differ in any of these
+    // stay apart
+    descriptionProcessing: "must match",
+    attributionShort: "must match",
+    attributions: "must match",
+    source: "must match",
+    origins: "must match",
+
+    // Where the indicators differ in one of these, the pane drops it and
+    // lists each indicator's own. A "What you should know" must also be
+    // short: see getStitchBlocker.
+    titleVariant: "listed",
+    descriptionShort: "listed",
+    unit: "listed",
+    descriptionKey: "listed",
+
+    // Where they differ in this, its section shows each indicator's
+    descriptionFromProducer: "shown for each",
+
+    // The pane shows these for all of its indicators at once
+    dateRange: "combined",
+    lastUpdated: "combined",
+    nextUpdate: "combined",
+    owners: "combined",
+    owidProcessingLevel: "combined",
+
+    // The primary indicator's are kept. A stitched pane is headed "About
+    // this data", not by a title, and the page's topics are its primary
+    // indicator's. The box shows none of the others.
+    title: "primary's",
+    topicTagsLinks: "primary's",
+    description: "primary's",
+    unitConversionFactor: "primary's",
+    license: "primary's",
+} as const satisfies Record<keyof IndicatorPaneMetadata, StitchRule>
+
+type PaneField = keyof typeof STITCH_RULE_BY_FIELD
+
+type FieldWithRule<Rule extends StitchRule> = {
+    [Field in PaneField]: (typeof STITCH_RULE_BY_FIELD)[Field] extends Rule
+        ? Field
+        : never
+}[PaneField]
+
+const getFieldsWithRule = <Rule extends StitchRule>(
+    rule: Rule
+): FieldWithRule<Rule>[] =>
+    (Object.keys(STITCH_RULE_BY_FIELD) as PaneField[]).filter(
+        (field): field is FieldWithRule<Rule> =>
+            STITCH_RULE_BY_FIELD[field] === rule
+    )
+
 // A longer "What you should know" is an indicator's own story and keeps its
 // own pane
 const MAX_STITCHABLE_DESCRIPTION_KEY_LENGTH = 250
+
+/** A pane, with the chart's own name for its indicator where it has one */
+export interface IndicatorPaneToStitch extends IndicatorPaneData {
+    chartDimensionName?: string
+}
 
 /** The stitched pane, and what the box shows of each of its indicators */
 type StitchedPane = Pick<
@@ -39,6 +108,10 @@ export function appendTitleVariant(
 const hasDistinctValues = (values: unknown[]): boolean =>
     _.uniqWith(values, _.isEqual).length > 1
 
+/** A blank text is no text: the data API has both for a field left empty */
+const normalizeText = (text: string | undefined): string | undefined =>
+    text?.trim() || undefined
+
 /**
  * A key for what identifies an origin as a data source to a reader: two
  * origins with the same key are the same source. It leaves out what each
@@ -55,39 +128,54 @@ const getOriginIdentityKey = (origin: OwidOrigin): string =>
         origin.dateAccessed,
     ])
 
-/** What a reader could act on: panes that differ in any of it stay apart. */
-const getFieldsThatMustMatch = ({
-    metadata,
-    faqEntries,
-}: IndicatorPaneData) => ({
-    descriptionProcessing: metadata.descriptionProcessing ?? null,
-    attributionShort: metadata.attributionShort ?? null,
-    attributions: [...metadata.attributions].sort(),
-    legacySource: metadata.source ?? null,
+/** What panes are compared by, for each field that must match */
+const MUST_MATCH_VALUE_GETTERS: Record<
+    FieldWithRule<"must match">,
+    (metadata: IndicatorPaneMetadata) => unknown
+> = {
+    descriptionProcessing: (metadata) =>
+        normalizeText(metadata.descriptionProcessing),
+    attributionShort: (metadata) => normalizeText(metadata.attributionShort),
+    attributions: (metadata) => [...metadata.attributions].sort(),
+    // The legacy source
+    source: (metadata) => metadata.source,
     // The same sources in any order, each counted once. Their links and
     // citations may differ: see getIndicatorReferencesByOriginIndex.
-    sources: _.uniq(metadata.origins.map(getOriginIdentityKey)).sort(),
-    faqEntries: faqEntries ?? null,
-})
-
-/**
- * The indicators' values of a text field if they differ, or undefined if
- * they agree.
- */
-function getDifferingValues(
-    values: (string | undefined)[]
-): (string | undefined)[] | undefined {
-    const trimmedValues = values.map((value) => value?.trim() || undefined)
-    return hasDistinctValues(trimmedValues) ? trimmedValues : undefined
+    origins: (metadata) =>
+        _.uniq(metadata.origins.map(getOriginIdentityKey)).sort(),
 }
 
-/** The span from the earliest year to the latest, if every range parses. */
+type TextField = FieldWithRule<"listed" | "shown for each"> | "dateRange"
+
+/**
+ * Each indicator's text for the fields they differ in. A field they agree on
+ * is left out.
+ */
+function getDifferingTexts<Field extends TextField>(
+    indicators: IndicatorPaneMetadata[],
+    fields: readonly Field[]
+): Partial<Record<Field, (string | undefined)[]>> {
+    const differingTexts: Partial<Record<Field, (string | undefined)[]>> = {}
+    for (const field of fields) {
+        const texts = indicators.map((indicator) =>
+            normalizeText(indicator[field])
+        )
+        if (hasDistinctValues(texts)) differingTexts[field] = texts
+    }
+    return differingTexts
+}
+
+/**
+ * The date range of the indicators together: the one they share, or the span
+ * from the earliest year to the latest. Undefined if they differ and one is
+ * missing or can't be read.
+ */
 function combineDateRanges(dateRanges: string[]): string | undefined {
-    const timespans = dateRanges.map(parseYears)
-    if (timespans.includes(undefined)) return undefined
-    const years = excludeUndefined(timespans)
-    const firstYear = Math.min(...years.map((span) => span.firstYear))
-    const lastYear = Math.max(...years.map((span) => span.lastYear))
+    if (!hasDistinctValues(dateRanges.map(normalizeText))) return dateRanges[0]
+    const timespans = _.compact(dateRanges.map(parseYears))
+    if (timespans.length < dateRanges.length) return undefined
+    const firstYear = Math.min(...timespans.map((span) => span.firstYear))
+    const lastYear = Math.max(...timespans.map((span) => span.lastYear))
     return `${firstYear}-${lastYear}`
 }
 
@@ -100,44 +188,95 @@ function getHighestProcessingLevel(
     return undefined
 }
 
+function combineFields(
+    indicators: IndicatorPaneMetadata[]
+): Pick<IndicatorPaneMetadata, FieldWithRule<"combined">> {
+    const [primary] = indicators
+    return {
+        // Readable, or getStitchBlocker would have kept the panes apart
+        dateRange:
+            combineDateRanges(
+                indicators.map((indicator) => indicator.dateRange)
+            ) ?? primary.dateRange,
+        // The latest update, and the soonest next one
+        lastUpdated:
+            _.max(indicators.map((indicator) => indicator.lastUpdated)) ?? "",
+        nextUpdate: _.min(
+            _.compact(indicators.map((indicator) => indicator.nextUpdate))
+        ),
+        owners: _.uniqBy(
+            indicators.flatMap((indicator) => indicator.owners ?? []),
+            (dataset) => dataset.datasetId
+        ),
+        owidProcessingLevel: getHighestProcessingLevel(
+            indicators.map((indicator) => indicator.owidProcessingLevel)
+        ),
+    }
+}
+
+/**
+ * How a stitched pane names each of its indicators: by its title, with its
+ * title variant where the variants differ. The switcher's menu starts from
+ * the chart's names instead (see getIndicatorSwitcherOptions).
+ */
+function getIndicatorLabels(
+    panes: IndicatorPaneToStitch[],
+    /** Each indicator's, if they differ */
+    titleVariants: (string | undefined)[] | undefined
+): string[] {
+    const titles = panes.map(({ metadata }, i) =>
+        appendTitleVariant(metadata.title.title, titleVariants?.[i])
+    )
+    // Indicators that share a title (a rate for girls and for boys, say) go
+    // by the chart's names for them, which tell them apart in its legend
+    const titleCounts = _.countBy(titles)
+    return titles.map((title, i) =>
+        titleCounts[title] > 1 ? (panes[i].chartDimensionName ?? title) : title
+    )
+}
+
+const hasTheSameReferences = (
+    a: Omit<IndicatorSourceReference, "label">[],
+    b: Omit<IndicatorSourceReference, "label">[]
+): boolean => _.isEmpty(_.xorWith(a, b, _.isEqual))
+
 /**
  * For the sources whose link or full citation differs between the indicators
  * (one World Bank source with a landing page for each, say), every
- * indicator's own.
+ * indicator's own, by the source's index in the primary indicator's origins.
  */
 function getIndicatorReferencesByOriginIndex(
     indicators: IndicatorPaneMetadata[],
     labels: string[]
 ): Record<number, IndicatorSourceReference[]> {
-    const primaryOriginKeys = indicators[0].origins.map(getOriginIdentityKey)
-    const referencesByOriginIndex: Record<number, IndicatorSourceReference[]> =
-        {}
-    primaryOriginKeys.forEach((key, originIndex) => {
-        // An indicator can list a source more than once, for two snapshots
-        // of it, and so have more than one reference to it. The source's
-        // first entry lists them all.
-        if (primaryOriginKeys.indexOf(key) !== originIndex) return
-        const referencesOfEachIndicator = indicators.map((indicator) =>
-            _.uniqWith(
-                indicator.origins
-                    .filter((origin) => getOriginIdentityKey(origin) === key)
-                    .map((origin) => ({
+    // An indicator can list a source more than once, for two snapshots of
+    // it, and so have more than one reference to it
+    const referencesBySourceOfEachIndicator = indicators.map((indicator) =>
+        _.mapValues(
+            _.groupBy(indicator.origins, getOriginIdentityKey),
+            (origins) =>
+                _.uniqWith(
+                    origins.map((origin) => ({
                         retrievedFrom: origin.urlMain,
                         citation: origin.citationFull,
                     })),
-                _.isEqual
-            )
+                    _.isEqual
+                )
+        )
+    )
+    const referencesByOriginIndex: Record<number, IndicatorSourceReference[]> =
+        {}
+    const sourceKeys = indicators[0].origins.map(getOriginIdentityKey)
+    sourceKeys.forEach((sourceKey, originIndex) => {
+        // The first entry of a source that is listed twice has them all
+        if (sourceKeys.indexOf(sourceKey) !== originIndex) return
+        const referencesOfEachIndicator = referencesBySourceOfEachIndicator.map(
+            (referencesBySource) => referencesBySource[sourceKey]
         )
         const [referencesOfPrimaryIndicator] = referencesOfEachIndicator
         const allHaveTheSameReferences = referencesOfEachIndicator.every(
             (references) =>
-                _.isEmpty(
-                    _.xorWith(
-                        references,
-                        referencesOfPrimaryIndicator,
-                        _.isEqual
-                    )
-                )
+                hasTheSameReferences(references, referencesOfPrimaryIndicator)
         )
         if (allHaveTheSameReferences) return
 
@@ -152,90 +291,81 @@ function getIndicatorReferencesByOriginIndex(
     return referencesByOriginIndex
 }
 
+/** The field that keeps panes from being stitched */
+export type StitchBlocker =
+    | FieldWithRule<"must match">
+    | "faqEntries"
+    | "descriptionKey"
+    | "dateRange"
+
 /**
- * Stitches the panes of a chart with several indicators into one, when they
- * agree on everything a reader could act on. Returns undefined when they
- * don't, and the box then keeps a pane for each indicator behind a switcher.
- *
- * The panes must have the same processing description, attributions (short
- * and full), FAQs, legacy source and set of data sources. Beyond that:
- * - A source the indicators share may link or cite differently for each. The
- *   Sources section then lists each indicator's own.
- * - "What you should know" may differ if every version is short. Each then
- *   goes on its own indicator in a list of them, as do short descriptions,
- *   units and title variants that differ. The pane drops whatever has moved
- *   to the list, since the primary indicator's value would read as true of
- *   all of them.
- * - Producer documentation may differ, and the pane then shows each
- *   indicator's.
- * - Date ranges, update dates and dataset owners may differ, and the pane
- *   shows them combined. A date range that doesn't parse keeps the panes
- *   apart, so the pane never shows a wrong one.
- * - The processing level may differ when the processing description doesn't
- *   (an annual average we compute next to the monthly series it comes from).
+ * Why the panes of a chart's indicators can't be stitched into one, if they
+ * can't: the first field found that keeps them apart.
+ * - A field that must match differs, or their FAQs do.
+ * - "What you should know" differs and one version is long.
+ * - Their date ranges differ and one is missing or can't be read, so that
+ *   the pane couldn't give the span of them all.
  */
-export function stitchIndicatorPanes(
-    panes: IndicatorPaneData[],
-    /** The chart's own name for each pane's indicator, where it has one */
-    chartDimensionNames: (string | undefined)[] = []
-): StitchedPane | undefined {
-    if (hasDistinctValues(panes.map(getFieldsThatMustMatch))) return undefined
-
+export function getStitchBlocker(
+    panes: IndicatorPaneData[]
+): StitchBlocker | undefined {
     const indicators = panes.map((pane) => pane.metadata)
-    const [primary] = indicators
-
-    const descriptionKeys = getDifferingValues(
-        indicators.map((indicator) => indicator.descriptionKey)
+    const differingField = getFieldsWithRule("must match").find((field) =>
+        hasDistinctValues(indicators.map(MUST_MATCH_VALUE_GETTERS[field]))
     )
+    if (differingField) return differingField
+    if (hasDistinctValues(panes.map((pane) => pane.faqEntries)))
+        return "faqEntries"
+
+    const { descriptionKey: descriptionKeys } = getDifferingTexts(indicators, [
+        "descriptionKey",
+    ])
     const isAnyDescriptionKeyLong = descriptionKeys?.some(
         (descriptionKey) =>
             (descriptionKey ?? "").length >
             MAX_STITCHABLE_DESCRIPTION_KEY_LENGTH
     )
-    if (isAnyDescriptionKeyLong) return undefined
+    if (isAnyDescriptionKeyLong) return "descriptionKey"
 
-    const dateRanges = getDifferingValues(
+    const dateRange = combineDateRanges(
         indicators.map((indicator) => indicator.dateRange)
     )
-    const dateRange = dateRanges
-        ? combineDateRanges(indicators.map((indicator) => indicator.dateRange))
-        : primary.dateRange
-    if (dateRange === undefined) return undefined
+    if (dateRange === undefined) return "dateRange"
 
-    const titleVariants = getDifferingValues(
-        indicators.map((indicator) => indicator.titleVariant)
-    )
-    const descriptionShorts = getDifferingValues(
-        indicators.map((indicator) => indicator.descriptionShort)
-    )
-    const units = getDifferingValues(
-        indicators.map((indicator) => indicator.unit)
-    )
-    const producerDescriptions = getDifferingValues(
-        indicators.map((indicator) => indicator.descriptionFromProducer)
-    )
+    return undefined
+}
 
-    // A variant every indicator shares stays on the pane
-    const titles = indicators.map((indicator, i) =>
-        appendTitleVariant(indicator.title.title, titleVariants?.[i])
-    )
-    // Indicators that share a title (a rate for girls and for boys, say) go
-    // by the chart's names for them, which tell them apart in its legend
-    const titleCounts = _.countBy(titles)
-    const labels = titles.map((title, i) =>
-        titleCounts[title] > 1 ? (chartDimensionNames[i] ?? title) : title
-    )
-    // Titles alone would repeat the chart's legend. Nor do date ranges make
-    // a list: the pane shows the span of them all.
-    const hasSomethingToList = Boolean(
-        titleVariants || descriptionShorts || units || descriptionKeys
-    )
+/**
+ * Stitches the panes of a chart with several indicators into one, unless
+ * something keeps them apart (see getStitchBlocker). It then returns
+ * undefined, and the box keeps a pane for each indicator behind a switcher.
+ *
+ * STITCH_RULE_BY_FIELD says what the stitched pane does with each field.
+ */
+export function stitchIndicatorPanes(
+    panes: IndicatorPaneToStitch[]
+): StitchedPane | undefined {
+    if (getStitchBlocker(panes)) return undefined
+
+    const indicators = panes.map((pane) => pane.metadata)
+    const [primary] = indicators
+    const listed = getDifferingTexts(indicators, getFieldsWithRule("listed"))
+    const {
+        dateRange: dateRanges,
+        descriptionFromProducer: producerDescriptions,
+    } = getDifferingTexts(indicators, ["dateRange", "descriptionFromProducer"])
+    const labels = getIndicatorLabels(panes, listed.titleVariant)
+
+    // Titles alone would repeat the chart's legend. Date ranges and producer
+    // documentation make no list either: the pane shows the span of the
+    // ranges, and the documentation has a section of its own.
+    const hasSomethingToList = !_.isEmpty(listed)
     const indicatorList = hasSomethingToList
         ? labels.map((label, i): IndicatorListEntry => ({
               label,
-              descriptionShort: descriptionShorts?.[i],
-              descriptionKey: descriptionKeys?.[i],
-              unit: units?.[i],
+              descriptionShort: listed.descriptionShort?.[i],
+              descriptionKey: listed.descriptionKey?.[i],
+              unit: listed.unit?.[i],
               dateRange: dateRanges?.[i],
           }))
         : undefined
@@ -247,34 +377,16 @@ export function stitchIndicatorPanes(
     return {
         metadata: {
             ...primary,
-            title: titleVariants
+            // What differs is off the pane, where the primary indicator's
+            // would read as true of all of them
+            ..._.mapValues(listed, () => undefined),
+            title: listed.titleVariant
                 ? { ...primary.title, titleVariant: undefined }
                 : primary.title,
-            titleVariant: titleVariants ? undefined : primary.titleVariant,
-            descriptionShort: descriptionShorts
-                ? undefined
-                : primary.descriptionShort,
-            unit: units ? undefined : primary.unit,
-            descriptionKey: descriptionKeys
-                ? undefined
-                : primary.descriptionKey,
             descriptionFromProducer: producerDescriptions
                 ? undefined
                 : primary.descriptionFromProducer,
-            dateRange,
-            lastUpdated:
-                _.max(indicators.map((indicator) => indicator.lastUpdated)) ??
-                "",
-            nextUpdate: _.min(
-                _.compact(indicators.map((indicator) => indicator.nextUpdate))
-            ),
-            owners: _.uniqBy(
-                indicators.flatMap((indicator) => indicator.owners ?? []),
-                (dataset) => dataset.datasetId
-            ),
-            owidProcessingLevel: getHighestProcessingLevel(
-                indicators.map((indicator) => indicator.owidProcessingLevel)
-            ),
+            ...combineFields(indicators),
         },
         indicatorList,
         producerDocs,

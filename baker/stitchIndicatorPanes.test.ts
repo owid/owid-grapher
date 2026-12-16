@@ -5,7 +5,11 @@ import {
     IndicatorPaneMetadata,
     OwidOrigin,
 } from "@ourworldindata/types"
-import { stitchIndicatorPanes } from "./stitchIndicatorPanes.js"
+import {
+    StitchBlocker,
+    getStitchBlocker,
+    stitchIndicatorPanes,
+} from "./stitchIndicatorPanes.js"
 
 const origin = (overrides: Partial<OwidOrigin> = {}): OwidOrigin => ({
     producer: "UN",
@@ -55,28 +59,53 @@ describe(stitchIndicatorPanes, () => {
         })
     })
 
-    it.each<[string, IndicatorPaneData]>([
+    it.each<[string, StitchBlocker, IndicatorPaneData]>([
         [
             "processing description",
+            "descriptionProcessing",
             deaths({ descriptionProcessing: "Different processing." }),
         ],
-        ["short attribution", deaths({ attributionShort: "WHO" })],
-        ["attributions", deaths({ attributions: ["WHO (2024)"] })],
-        ["legacy source", deaths({ source: { id: 1, name: "WHO" } })],
+        [
+            "short attribution",
+            "attributionShort",
+            deaths({ attributionShort: "WHO" }),
+        ],
+        [
+            "attributions",
+            "attributions",
+            deaths({ attributions: ["WHO (2024)"] }),
+        ],
+        ["legacy source", "source", deaths({ source: { id: 1, name: "WHO" } })],
         [
             "FAQs",
+            "faqEntries",
             pane(
                 { title: { title: "Deaths" } },
                 { faqs: [{ type: "text", value: [], parseErrors: [] }] }
             ),
         ],
-        ["sources", deaths({ origins: [origin({ producer: "WHO" })] })],
+        [
+            "sources",
+            "origins",
+            deaths({ origins: [origin({ producer: "WHO" })] }),
+        ],
         [
             "set of sources",
+            "origins",
             deaths({ origins: [origin(), origin({ producer: "WHO" })] }),
         ],
-    ])("does not stitch panes whose %s differ", (_field, other) => {
+    ])("does not stitch panes whose %s differ", (_name, blocker, other) => {
+        expect(getStitchBlocker([pane(), other])).toBe(blocker)
         expect(stitchIndicatorPanes([pane(), other])).toBeUndefined()
+    })
+
+    it("takes a blank text and a missing one for the same", () => {
+        expect(
+            getStitchBlocker([
+                pane({ descriptionProcessing: undefined }),
+                deaths({ descriptionProcessing: " " }),
+            ])
+        ).toBeUndefined()
     })
 
     it("moves what differs between the indicators off the pane and into a list of them", () => {
@@ -121,11 +150,13 @@ describe(stitchIndicatorPanes, () => {
         const rate = (unit: string): IndicatorPaneData =>
             pane({ title: { title: "Child mortality rate" }, unit })
         const getLabels = (
-            chartDimensionNames?: (string | undefined)[]
+            chartDimensionNames: (string | undefined)[] = []
         ): string[] | undefined =>
             stitchIndicatorPanes(
-                [rate("girls"), rate("boys"), deaths()],
-                chartDimensionNames
+                [rate("girls"), rate("boys"), deaths()].map((pane, i) => ({
+                    ...pane,
+                    chartDimensionName: chartDimensionNames[i],
+                }))
             )?.indicatorList?.map((indicator) => indicator.label)
 
         expect(getLabels(["Girls", "Boys", "All deaths"])).toEqual([
@@ -160,10 +191,18 @@ describe(stitchIndicatorPanes, () => {
         expect(stitched?.indicatorList).toBeUndefined()
     })
 
-    it("does not stitch when a differing 'What you should know' is long", () => {
-        expect(
-            stitchIndicatorPanes([
+    it("does not stitch when a differing 'What you should know' is over 250 characters", () => {
+        const getBlocker = (length: number): StitchBlocker | undefined =>
+            getStitchBlocker([
                 pane({ descriptionKey: undefined }),
+                deaths({ descriptionKey: "x".repeat(length) }),
+            ])
+        expect(getBlocker(250)).toBeUndefined()
+        expect(getBlocker(251)).toBe("descriptionKey")
+        // One they all share can be any length
+        expect(
+            getStitchBlocker([
+                pane({ descriptionKey: "x".repeat(300) }),
                 deaths({ descriptionKey: "x".repeat(300) }),
             ])
         ).toBeUndefined()
@@ -214,11 +253,14 @@ describe(stitchIndicatorPanes, () => {
         expect(stitched?.indicatorList).toBeUndefined()
     })
 
-    it("does not stitch when a differing date range can't be read", () => {
-        expect(
-            stitchIndicatorPanes([pane(), deaths({ dateRange: "since 1950" })])
-        ).toBeUndefined()
-    })
+    it.each(["since 1950", ""])(
+        "does not stitch when a differing date range is '%s'",
+        (dateRange) => {
+            const panes = [pane(), deaths({ dateRange })]
+            expect(getStitchBlocker(panes)).toBe("dateRange")
+            expect(stitchIndicatorPanes(panes)).toBeUndefined()
+        }
+    )
 
     it("gives each indicator's link and citation for a source they share", () => {
         const stitched = stitchIndicatorPanes([
