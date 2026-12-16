@@ -28,6 +28,7 @@ import {
     renderExplorerIndexPage,
     renderLatestPage,
     renderSubscribePage,
+    renderDatasetPage,
 } from "../baker/siteRenderers.js"
 import { makeSitemap } from "../baker/sitemap.js"
 import {
@@ -115,6 +116,11 @@ import { getDods, getParsedDodsDictionary } from "../db/model/Dod.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 import { getLatestArchivedMultiDimPageVersionsIfEnabled } from "../db/model/ArchivedMultiDimVersion.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
+import {
+    fetchDatasetPageList,
+    getDatasetPageSlug,
+    type DatasetPageListEntry,
+} from "./datasetPage/datasetPageFiles.js"
 import { PostArchivalManifest } from "../serverUtils/archivalUtils.js"
 import {
     BakeState,
@@ -173,6 +179,7 @@ const nonWordpressSteps = [
     "dataInsights",
     "authors",
     "slideshows",
+    "datasetPages",
 ] as const
 
 const otherSteps = ["removeDeletedPosts"] as const
@@ -514,6 +521,9 @@ export class SiteBaker {
                     // The profiles step removes its own pages, since an
                     // incremental bake doesn't re-render all of them
                     !path.startsWith("profile/") &&
+                    // The dataset pages step removes its own pages, once it
+                    // has loaded the list of pages from the ETL
+                    !path.startsWith("datasets/") &&
                     path !== "donate" &&
                     path !== "feedback" &&
                     path !== "charts" &&
@@ -1403,6 +1413,52 @@ export class SiteBaker {
         await bakeAllPublishedSlideshows(this.bakedSiteDir, knex)
     }
 
+    private async bakeDatasetPages(knex: db.KnexReadonlyTransaction) {
+        if (!this.bakeSteps.has("datasetPages")) return
+        this.progressBar.tick({ name: "Baking dataset pages" })
+        // Which datasets have a page is decided in the ETL, which publishes the list
+        let datasetPages: DatasetPageListEntry[]
+        try {
+            datasetPages = await fetchDatasetPageList()
+        } catch (e) {
+            // Keep the pages of the last bake rather than ship none
+            await logErrorAndMaybeCaptureInSentry(
+                new Error(`Error reading the list of dataset pages: ${e}`)
+            )
+            return
+        }
+
+        // Remove the pages of datasets no longer in the list. A page that
+        // fails to render below keeps its last baked version.
+        const getPagePath = (key: string): string =>
+            path.resolve(
+                `${this.bakedSiteDir}/datasets/${getDatasetPageSlug(key)}.html`
+            )
+        const pagesToKeep = new Set(
+            datasetPages.map(({ key }) => getPagePath(key))
+        )
+        for (const page of fs.globSync(
+            `${this.bakedSiteDir}/datasets/**/*.html`
+        )) {
+            const pagePath = path.resolve(page)
+            if (pagesToKeep.has(pagePath)) continue
+            await fs.unlink(pagePath)
+            this.stage(pagePath, `DELETING ${pagePath}`)
+        }
+
+        for (const { key } of datasetPages) {
+            const [namespace, shortName] = key.split("/")
+            try {
+                const page = await renderDatasetPage(knex, namespace, shortName)
+                if (page) await this.stageWrite(getPagePath(key), page)
+            } catch (e) {
+                await logErrorAndMaybeCaptureInSentry(
+                    new Error(`Error baking the dataset page ${key}: ${e}`)
+                )
+            }
+        }
+    }
+
     // Bake the blog index
     private async bakeBlogIndex(knex: db.KnexReadonlyTransaction) {
         if (!this.bakeSteps.has("blogIndex")) return
@@ -1580,6 +1636,7 @@ export class SiteBaker {
         await this.bakeDataInsights(knex)
         await this.bakeAuthors(knex)
         await this.bakeSlideshows(knex)
+        await this.bakeDatasetPages(knex)
     }
 
     async bakeNonWordpressPages(knex: db.KnexReadonlyTransaction) {

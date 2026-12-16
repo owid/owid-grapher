@@ -554,6 +554,7 @@ export function DataPageContent({
                 <div className="col-start-2 span-cols-12">
                     {relatedResearch && relatedResearch.length > 0 && (
                         <DataPageResearchAndWriting
+                            className="section-wrapper"
                             relatedResearch={relatedResearch}
                         />
                     )}
