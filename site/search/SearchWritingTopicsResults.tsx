@@ -6,13 +6,12 @@ import { SearchWritingTopic } from "./SearchWritingTopic.js"
 import { SearchWritingTopicsResultsSkeleton } from "./SearchWritingTopicsResultsSkeleton.js"
 
 export const SearchWritingTopicsResults = () => {
-    const { state, liteSearchClient, topicTagGraph } = useSearchContext()
+    const { state, topicTagGraph } = useSearchContext()
     const selectedTopic = useSelectedTopic()
 
     const query = useQuery({
         queryKey: searchQueryKeys.writingTopics(state),
-        queryFn: () =>
-            queryWritingTopics(liteSearchClient, topicTagGraph, selectedTopic),
+        queryFn: () => queryWritingTopics(topicTagGraph, selectedTopic),
     })
 
     if (query.isLoading) return <SearchWritingTopicsResultsSkeleton />

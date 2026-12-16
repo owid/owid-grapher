@@ -5,7 +5,6 @@ import {
     SearchResultType,
 } from "@ourworldindata/types"
 import { faExclamationTriangle } from "@fortawesome/free-solid-svg-icons"
-import { LiteClient } from "algoliasearch/lite"
 import { useMemo, useState } from "react"
 import { match } from "ts-pattern"
 import { useIsFetching } from "@tanstack/react-query"
@@ -35,17 +34,14 @@ import { SearchTemplatesData } from "./SearchTemplatesData.js"
 import { SearchTemplatesWriting } from "./SearchTemplatesWriting.js"
 import { SearchNoResults } from "./SearchNoResults.js"
 import { SiteAnalytics } from "../SiteAnalytics.js"
-import { PoweredBy } from "react-instantsearch"
 import { getSynonymMap, listedRegionsNames } from "@ourworldindata/utils"
 
 const analytics = new SiteAnalytics()
 
 export const Search = ({
     topicTagGraph,
-    liteSearchClient,
 }: {
     topicTagGraph: PublicTagGraphArea[]
-    liteSearchClient: LiteClient
 }) => {
     // Extract topic and area data from the graph
     const { allAreas: eligibleAreas, allTopics: eligibleTopics } =
@@ -106,7 +102,6 @@ export const Search = ({
             value={{
                 state,
                 actions,
-                liteSearchClient,
                 templateConfig,
                 topicTagGraph,
                 synonymMap,
@@ -159,10 +154,6 @@ export const Search = ({
                     ))
                     .exhaustive()}
             </div>
-            <PoweredBy
-                className="col-start-2 span-cols-12"
-                style={{ width: "200px", marginTop: "32px" }}
-            />
         </SearchContext.Provider>
     )
 }

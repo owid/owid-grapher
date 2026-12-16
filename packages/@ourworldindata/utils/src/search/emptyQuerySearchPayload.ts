@@ -2,8 +2,8 @@
  * Helper for deciding whether an Algolia multi-query request payload (the
  * body POSTed to Algolia's multi-query "queries" endpoint) consists
  * exclusively of searches with an empty query string. These are the "browse"
- * requests issued by default states — the search landing page, the empty
- * autocomplete panel, /latest, featured metrics — and are highly cacheable
+ * requests issued by default states — /latest and the all-charts block —
+ * and are highly cacheable
  * since they don't depend on user input.
  *
  * Used on both sides of our caching proxy: the site's search client routes

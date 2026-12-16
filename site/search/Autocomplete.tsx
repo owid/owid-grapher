@@ -7,32 +7,28 @@ import {
     AutocompleteApi,
     AutocompleteSource,
     autocomplete,
-    getAlgoliaResults,
 } from "@algolia/autocomplete-js"
-import { LiteClient } from "algoliasearch/lite"
 import { createLocalStorageRecentSearchesPlugin } from "@algolia/autocomplete-plugin-recent-searches"
 import {
     ChartRecordType,
     Filter,
     FilterType,
+    SearchAutocompleteChartHit,
+    SearchAutocompletePageHit,
+    SearchAutocompleteResponse,
     SynonymMap,
     SearchResultType,
     SearchUrlParam,
 } from "@ourworldindata/types"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import {
-    ALGOLIA_ID,
-    ALGOLIA_SEARCH_KEY,
     BAKED_BASE_URL,
     BAKED_GRAPHER_URL,
 } from "../../settings/clientSettings.mjs"
 import { DEFAULT_SEARCH_PLACEHOLDER } from "./searchClient.js"
-import { getAutocompleteSearchClient } from "./searchClients.js"
+import { queryAutocomplete } from "./queries.js"
+import { SearchHighlightedText } from "./SearchHighlightedText.js"
 import {
-    PAGES_INDEX,
-    CHARTS_INDEX,
-    AUTOCOMPLETE_PAGES_FILTER,
-    getFeaturedVizFilters,
     suggestFiltersFromQuerySuffix,
     getFilterIcon,
     getItemUrlForFilter,
@@ -42,13 +38,11 @@ import {
 import {
     getUserCountryInformation,
     listedRegionsNames,
-    OwidGdocType,
     queryParamsToStr,
     registerKeyboardShortcuts,
     getSynonymMap,
 } from "@ourworldindata/utils"
 import { SiteAnalytics } from "../SiteAnalytics.js"
-import * as Sentry from "@sentry/react"
 import { match } from "ts-pattern"
 import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import { SearchFilterPill } from "./SearchFilterPill.js"
@@ -90,14 +84,6 @@ const buildRecentSearchesPlugin = () =>
         },
     })
 
-let liteSearchClient: LiteClient | null
-if (ALGOLIA_ID && ALGOLIA_SEARCH_KEY) {
-    liteSearchClient = getAutocompleteSearchClient()
-} else {
-    liteSearchClient = null
-    console.warn("Algolia credentials are not set")
-}
-
 const onSelect: AutocompleteSource<BaseItem>["onSelect"] = ({
     navigator,
     item,
@@ -110,60 +96,52 @@ const onSelect: AutocompleteSource<BaseItem>["onSelect"] = ({
 const getItemUrl: AutocompleteSource<BaseItem>["getItemUrl"] = ({ item }) =>
     item.slug as string
 
-// The slugs we index to Algolia don't include grapher/, explorers/, or data-insights/ subdirectories
-// Prepend them with this function when we need them
-const prependSubdirectoryToAlgoliaItemUrl = (item: BaseItem): string => {
-    const indexName = item.__autocomplete_indexName as string
-    return match(indexName)
-        .with(PAGES_INDEX, () => {
-            return getCanonicalUrl(BAKED_BASE_URL, {
-                slug: item.slug as string,
-                content: {
-                    type: item.type as OwidGdocType,
-                },
-            })
+/** A search result the search bar suggests: a chart or a page */
+type SuggestionItem =
+    | (SearchAutocompleteChartHit & { kind: "chart" })
+    | (SearchAutocompletePageHit & { kind: "page" })
+
+// autocomplete-js types items as string-keyed records, which the hit
+// interfaces aren't, so suggestions pass through it as BaseItem
+const fromSuggestion = (item: BaseItem): SuggestionItem =>
+    item as unknown as SuggestionItem
+const toSuggestions = (items: SuggestionItem[]): BaseItem[] =>
+    items as unknown as BaseItem[]
+
+/**
+ * The URL of a suggested result. The search API's own `url` names the host
+ * that answered it, which in development is the functions server, so the
+ * link is built from the slug for the site this page is on.
+ */
+const suggestionUrl = (item: SuggestionItem): string => {
+    if (item.kind === "page")
+        return getCanonicalUrl(BAKED_BASE_URL, {
+            slug: item.slug,
+            content: { type: item.type },
         })
-        .with(CHARTS_INDEX, () => {
-            return match(item.type as ChartRecordType)
-                .with(ChartRecordType.ExplorerView, () => {
-                    const url = new URL(
-                        urljoin(
-                            BAKED_BASE_URL,
-                            EXPLORERS_ROUTE_FOLDER,
-                            item.slug as string
-                        )
-                    )
-                    const queryParams = new URLSearchParams(
-                        item.queryParams as string
-                    )
-                    for (const [key, value] of queryParams) {
-                        url.searchParams.set(key, value)
-                    }
-                    return url.toString()
-                })
-                .with(ChartRecordType.Chart, () => {
-                    return urljoin(BAKED_GRAPHER_URL, item.slug as string)
-                })
-                .with(ChartRecordType.MultiDimView, () => {
-                    const url = new URL(
-                        urljoin(BAKED_GRAPHER_URL, item.slug as string)
-                    )
-                    const queryParams = new URLSearchParams(
-                        item.queryParams as string
-                    )
-                    for (const [key, value] of queryParams) {
-                        url.searchParams.set(key, value)
-                    }
-                    return url.toString()
-                })
-                .exhaustive()
-        })
-        .otherwise(() => {
-            Sentry.captureMessage(`Unknown Algolia index name: ${indexName}`, {
-                level: "error",
-            })
-            return urljoin(BAKED_BASE_URL, item.slug as string)
-        })
+    const withQueryParams = (base: string, queryParams = ""): string => {
+        const url = new URL(base)
+        for (const [key, value] of new URLSearchParams(queryParams))
+            url.searchParams.set(key, value)
+        return url.toString()
+    }
+    return match(item)
+        .with({ type: ChartRecordType.ExplorerView }, (hit) =>
+            withQueryParams(
+                urljoin(BAKED_BASE_URL, EXPLORERS_ROUTE_FOLDER, hit.slug),
+                hit.queryParams
+            )
+        )
+        .with({ type: ChartRecordType.Chart }, (hit) =>
+            urljoin(BAKED_GRAPHER_URL, hit.slug)
+        )
+        .with({ type: ChartRecordType.MultiDimView }, (hit) =>
+            withQueryParams(
+                urljoin(BAKED_GRAPHER_URL, hit.slug),
+                hit.queryParams
+            )
+        )
+        .exhaustive()
 }
 
 const FeaturedSearchesSource: AutocompleteSource<BaseItem> = {
@@ -195,52 +173,39 @@ const FeaturedSearchesSource: AutocompleteSource<BaseItem> = {
     },
 }
 
-const algoliaItemTemplate: AutocompleteSource<BaseItem>["templates"] = {
-    item: ({ item, components }) => {
-        const indexName = item.__autocomplete_indexName as string
-
-        const { label: indexLabel, icon: indexIcon } = match(indexName)
-            .with(CHARTS_INDEX, () => ({
-                label:
-                    item.type === ChartRecordType.ExplorerView
-                        ? "Explorer"
-                        : "Chart",
-                icon: faLineChart,
-            }))
-            .with(PAGES_INDEX, () => {
-                const { name, icon } = getPageTypeNameAndIcon(
-                    item.type as OwidGdocType
-                )
-                return { label: name, icon }
-            })
-            .otherwise(() => {
-                Sentry.captureMessage(
-                    `Unknown Algolia index name: ${indexName}`,
-                    { level: "error" }
-                )
-                return { label: "Result", icon: faSearch }
-            })
+const suggestionItemTemplate: AutocompleteSource<BaseItem>["templates"] = {
+    item: ({ item: baseItem }) => {
+        const item = fromSuggestion(baseItem)
+        const { name: label, icon } =
+            item.kind === "chart"
+                ? {
+                      name:
+                          item.type === ChartRecordType.ExplorerView
+                              ? "Explorer"
+                              : "Chart",
+                      icon: faLineChart,
+                  }
+                : getPageTypeNameAndIcon(item.type)
 
         return (
             <span
                 className="autocomplete-item-contents"
-                key={item.title as string}
+                key={item.title}
                 translate="no"
             >
                 <span>
                     <FontAwesomeIcon
-                        icon={indexIcon}
+                        icon={icon}
                         className="autocomplete-item-contents__type-icon"
                     />
                 </span>
                 <span>
-                    <components.Highlight
-                        hit={item}
-                        attribute={"title"}
-                        tagName="strong"
+                    <SearchHighlightedText
+                        text={item.title}
+                        ranges={item.highlights?.title}
                     />
                     <span className="autocomplete-item-contents__contentType">
-                        {indexLabel}
+                        {label}
                     </span>
                 </span>
             </span>
@@ -248,10 +213,10 @@ const algoliaItemTemplate: AutocompleteSource<BaseItem>["templates"] = {
     },
 }
 
-const makeAlgoliaOnSelect =
+const makeSuggestionOnSelect =
     (searchSource?: string): AutocompleteSource<BaseItem>["onSelect"] =>
     ({ navigator, item, state }) => {
-        const itemUrl = prependSubdirectoryToAlgoliaItemUrl(item)
+        const itemUrl = suggestionUrl(fromSuggestion(item))
         siteAnalytics.logInstantSearchClick({
             query: state.query,
             url: itemUrl,
@@ -261,102 +226,45 @@ const makeAlgoliaOnSelect =
         navigator.navigate({ itemUrl, item, state })
     }
 
-const algoliaGetItemUrl: AutocompleteSource<BaseItem>["getItemUrl"] = ({
-    item,
-}) => prependSubdirectoryToAlgoliaItemUrl(item)
-
-const ALGOLIA_PAGES_ITEM_PARAMS = {
-    attributesToRetrieve: ["title", "slug", "type"],
-    attributesToHighlight: ["title"],
+/**
+ * The suggestions for one query, fetched once on first use and shared by
+ * every source, so a keystroke sends one request after the debounce. A
+ * failed request suggests nothing, so the topic and country suggestions
+ * and recent searches still show.
+ */
+const loadSuggestions = (
+    query: string,
+    userCountry: string | undefined
+): (() => Promise<SearchAutocompleteResponse>) => {
+    let suggestions: Promise<SearchAutocompleteResponse> | undefined
+    return () =>
+        (suggestions ??= queryAutocomplete(query, userCountry).catch(() => ({
+            query,
+            profiles: [],
+            pages: [],
+            featuredViz: null,
+            charts: [],
+        })))
 }
 
-const ALGOLIA_CHARTS_ITEM_PARAMS = {
-    attributesToRetrieve: ["title", "slug", "type", "queryParams"],
-    attributesToHighlight: ["title"],
-}
-
-const createAlgoliaPagesSource = (
+/** A source of suggested results, picked from the shared suggestions */
+const createSuggestionsSource = (
+    sourceId: string,
+    getSuggestions: () => Promise<SearchAutocompleteResponse>,
+    pick: (suggestions: SearchAutocompleteResponse) => SuggestionItem[],
     searchSource?: string
 ): AutocompleteSource<BaseItem> => ({
-    sourceId: "autocomplete",
-    onSelect: makeAlgoliaOnSelect(searchSource),
-    getItemUrl: algoliaGetItemUrl,
-    getItems({ query }) {
-        if (!liteSearchClient) return []
-
-        return getAlgoliaResults<BaseItem>({
-            searchClient: liteSearchClient,
-            queries: [
-                {
-                    indexName: PAGES_INDEX,
-                    params: {
-                        query,
-                        hitsPerPage: 2,
-                        distinct: true,
-                        filters: AUTOCOMPLETE_PAGES_FILTER,
-                        ...ALGOLIA_PAGES_ITEM_PARAMS,
-                    },
-                },
-            ],
-        })
+    sourceId,
+    onSelect: makeSuggestionOnSelect(searchSource),
+    getItemUrl: ({ item }) => suggestionUrl(fromSuggestion(item)),
+    async getItems() {
+        return toSuggestions(pick(await getSuggestions()))
     },
-    templates: algoliaItemTemplate,
+    templates: suggestionItemTemplate,
 })
 
-const createFeaturedVizSource = (
-    searchSource?: string
-): AutocompleteSource<BaseItem> => ({
-    sourceId: "autocomplete-featured-viz",
-    onSelect: makeAlgoliaOnSelect(searchSource),
-    getItemUrl: algoliaGetItemUrl,
-    getItems({ query }) {
-        const filters = getFeaturedVizFilters(query)
-        if (!liteSearchClient || !filters) return []
-
-        return getAlgoliaResults<BaseItem>({
-            searchClient: liteSearchClient,
-            queries: [
-                {
-                    indexName: PAGES_INDEX,
-                    params: {
-                        query: "",
-                        hitsPerPage: 1,
-                        ...filters,
-                        ...ALGOLIA_PAGES_ITEM_PARAMS,
-                    },
-                },
-            ],
-        })
-    },
-    templates: algoliaItemTemplate,
-})
-
-const createAlgoliaChartsSource = (
-    searchSource?: string
-): AutocompleteSource<BaseItem> => ({
-    sourceId: "autocomplete-charts",
-    onSelect: makeAlgoliaOnSelect(searchSource),
-    getItemUrl: algoliaGetItemUrl,
-    getItems({ query }) {
-        if (!liteSearchClient) return []
-
-        return getAlgoliaResults<BaseItem>({
-            searchClient: liteSearchClient,
-            queries: [
-                {
-                    indexName: CHARTS_INDEX,
-                    params: {
-                        query,
-                        hitsPerPage: 3,
-                        distinct: true,
-                        ...ALGOLIA_CHARTS_ITEM_PARAMS,
-                    },
-                },
-            ],
-        })
-    },
-    templates: algoliaItemTemplate,
-})
+const pageItems = (hits: SearchAutocompletePageHit[]): SuggestionItem[] =>
+    hits.map((hit) => ({ ...hit, kind: "page" }))
 
 const createFiltersSource = (
     allTopics: string[],
@@ -445,50 +353,6 @@ const createFiltersSource = (
             )
         },
     },
-})
-
-/**
- * Creates a profile source that boosts the user's geolocated country
- * using Algolia's `optionalFilters`. This avoids running expensive
- * client-side country detection on every keystroke while still ensuring:
- * - "energy" → "Energy in Canada" (boosted by geolocation)
- * - "canada" → Canada profiles (matched by Algolia on title)
- * - "energy france" → "Energy in France" (matched naturally)
- *
- * Requires the `filters` ranking criterion in the index settings
- * (see configureAlgolia.ts).
- */
-const createProfileSource = (
-    countryName: string | undefined,
-    searchSource?: string
-): AutocompleteSource<BaseItem> => ({
-    sourceId: "profiles",
-    onSelect: makeAlgoliaOnSelect(searchSource),
-    getItemUrl: algoliaGetItemUrl,
-    getItems({ query }) {
-        if (!liteSearchClient) return []
-
-        return getAlgoliaResults<BaseItem>({
-            searchClient: liteSearchClient,
-            queries: [
-                {
-                    indexName: PAGES_INDEX,
-                    params: {
-                        query,
-                        filters: `type:${OwidGdocType.Profile}`,
-                        ...(countryName && {
-                            optionalFilters: [
-                                `availableEntities:${countryName}`,
-                            ],
-                        }),
-                        hitsPerPage: 1,
-                        ...ALGOLIA_PAGES_ITEM_PARAMS,
-                    },
-                },
-            ],
-        })
-    },
-    templates: algoliaItemTemplate,
 })
 
 export function Autocomplete({
@@ -615,19 +479,47 @@ export function Autocomplete({
             getSources({ query }) {
                 const sources: AutocompleteSource<BaseItem>[] = []
                 if (query) {
+                    const getSuggestions = loadSuggestions(
+                        query,
+                        userCountryNameRef.current
+                    )
                     sources.push(
                         createFiltersSource(
                             allTopics,
                             synonymMap,
                             searchSource
                         ),
-                        createProfileSource(
-                            userCountryNameRef.current,
+                        // The reader's country's profile comes first, e.g.
+                        // "Energy in Canada" for "energy" from Canada
+                        createSuggestionsSource(
+                            "profiles",
+                            getSuggestions,
+                            (s) => pageItems(s.profiles),
                             searchSource
                         ),
-                        createAlgoliaPagesSource(searchSource),
-                        createFeaturedVizSource(searchSource),
-                        createAlgoliaChartsSource(searchSource)
+                        createSuggestionsSource(
+                            "autocomplete",
+                            getSuggestions,
+                            (s) => pageItems(s.pages),
+                            searchSource
+                        ),
+                        createSuggestionsSource(
+                            "autocomplete-featured-viz",
+                            getSuggestions,
+                            (s) =>
+                                pageItems(s.featuredViz ? [s.featuredViz] : []),
+                            searchSource
+                        ),
+                        createSuggestionsSource(
+                            "autocomplete-charts",
+                            getSuggestions,
+                            (s) =>
+                                s.charts.map((hit) => ({
+                                    ...hit,
+                                    kind: "chart",
+                                })),
+                            searchSource
+                        )
                     )
                 } else {
                     debouncedResolveSources.cancel()

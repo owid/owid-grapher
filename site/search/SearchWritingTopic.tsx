@@ -2,7 +2,7 @@ import { faArrowRight } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { commafyNumber } from "@ourworldindata/utils"
 import type { StackedArticleHit, TopicPageHit } from "@ourworldindata/types"
-import type { SearchResponse } from "algoliasearch"
+import type { SearchResults } from "./queries.js"
 import { useSearchContext } from "./SearchContext.js"
 import { Button, getCanonicalPath } from "@ourworldindata/components"
 import { SearchStackedArticleHit } from "./SearchStackedArticleHit.js"
@@ -12,8 +12,8 @@ export const SearchWritingTopic = ({
 }: {
     result: {
         title: string
-        articles: SearchResponse<StackedArticleHit>
-        topicPages: SearchResponse<TopicPageHit>
+        articles: SearchResults<StackedArticleHit>
+        topicPages: SearchResults<TopicPageHit>
         totalCount: number
     }
 }) => {
@@ -69,7 +69,7 @@ export const SearchWritingTopic = ({
                         <div className="search-writing-featured-articles__list">
                             {result.articles.hits.map((hit, index) => (
                                 <SearchStackedArticleHit
-                                    key={hit.objectID}
+                                    key={hit.url}
                                     hit={hit}
                                     onClick={() =>
                                         handleHitClick(hit, index + 1)
@@ -88,7 +88,7 @@ export const SearchWritingTopic = ({
                         <ul className="search-writing-featured-topics__list">
                             {result.topicPages.hits.map((hit, index) => (
                                 <li
-                                    key={hit.objectID}
+                                    key={hit.url}
                                     className="search-writing-featured-topics__list-item"
                                 >
                                     <a
