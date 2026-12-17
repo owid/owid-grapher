@@ -288,19 +288,13 @@ export function rankEntities(
         rule.order === "highest" ? b.value - a.value : a.value - b.value
     )
     const entities = ranked.slice(0, rule.n).map((e) => e.name)
+    // The card already shows the chart type, the years and how many
+    // countries, so this only says what they were picked from
     const where = rule.continent ? ` in ${rule.continent}` : ""
-    const near =
-        tolerance > 0 ? ` (or the closest year within ${tolerance})` : ""
-    if (rule.by === "value")
-        return {
-            entities,
-            facts: `${rule.order === "highest" ? "Highest" : "Lowest"} ${entities.length} of the ${withData.length} countries${where} with data for ${rule.year}${near}`,
-        }
-    const kind = rule.by === "relativeChange" ? "relative " : ""
-    const direction = rule.order === "highest" ? "rises" : "falls"
+    const both = rule.by === "value" ? "" : " for both years"
     return {
         entities,
-        facts: `Largest ${entities.length} ${kind}${direction} from ${rule.from} to ${rule.year}, of the ${withData.length} countries${where} with data for both years${near}`,
+        facts: `Picked from the ${withData.length} ${withData.length === 1 ? "country" : "countries"}${where} with data${both}`,
     }
 }
 
@@ -318,7 +312,7 @@ function coverageFacts(
             valueNear(data.series.get(name), year, tolerance) === undefined
     )
     if (!missing.length) return null
-    return `${entities.length - missing.length} of ${entities.length} have data for ${year}${tolerance > 0 ? ` or a year within ${tolerance}` : ""}`
+    return `${missing.length} of ${entities.length} have no data for this year`
 }
 
 export interface SanitizedReply {
@@ -566,7 +560,7 @@ Reply with ONLY a JSON object, no other text:
 Rules:
 - 2 to 4 views, best first. Vary them across tabs${md ? " and options" : ""} where that helps (e.g. a line chart, a bar chart, a map). Offer a table only when it adds what a chart can't: a ranking of more countries than a chart shows well (about 15), exact values to look up, or the change between two years; not as a copy of a chart view.
 - "label": at most 45 characters, sentence case: what the view shows, in the reader's terms. Don't name the chart type or the years, and don't list or count the countries shown: the panel shows those next to the label (it names up to three countries). E.g. "Latin America's largest economies", "Every country, lowest ${sortedBy} first", "How Africa compares", "Where the fall was largest".${md ? ` Name the measure in plain words when it differs from the first view's, e.g. "Median income, Latin America" or "Average income of the poorest 10%".` : ""}
-- "note": explains how THIS view was worked out, but only where that helps the reader trust or read it: the assumption or rule behind the choice of ${md ? "measure, " : ""}countries, years or sort. E.g. "Ranked by the poverty rate in 2025, the latest year with data for most countries." or "Large = more than 50 million people in 2025." Max 30 words, plain and factual, no reference to the reader's request ("You asked…") or to yourself. Don't describe what the chart then shows (trends, dips, which countries lack data): the reader sees it, and you can't check it. Use null when the label already says everything.
+- "note": the one rule or assumption behind THIS view that the reader can't see elsewhere on the card, e.g. "Absolute fall, in tonnes per person, so big emitters dominate." or "Large = more than 50 million people." or "2025 is the latest year with data for most countries." The card already shows the label, the chart type, the years, which countries (or how many) and, for rankings, how many countries they were picked from, so never repeat any of those. Max 15 words, plain and factual, no reference to the reader's request ("You asked…"), to other views ("as in the previous view") or to yourself. Don't describe what the chart then shows (trends, dips, which countries lack data): the reader sees it, and you can't check it. Prefer null: use it whenever the rest of the card already says enough.
 - "closestMatch": true when the view stands in for something this data doesn't have (e.g. high-income countries for an "OECD average", or a threshold income for an average income); the note then says what it stands in for and how it differs. Otherwise false.
 - "interpretation": one short sentence (max 20 words) on how you understood the request. Only shown when no views are returned: then say what's missing or why it can't be shown, not just what was asked.
 - "followUp": a natural next request that builds on this one, as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map". It must be answerable with this chart. null when no views are returned.
@@ -714,7 +708,7 @@ export function sanitizeViews(
             const named = entities.filter((e) => !ranked.entities.includes(e))
             entities.splice(0, entities.length, ...ranked.entities, ...named)
             facts = named.length
-                ? `${ranked.facts}, plus ${named.join(", ")}`
+                ? `${ranked.facts}, plus ${named.join(" and ")}`
                 : ranked.facts
             const range =
                 rule.from !== null ? `${rule.from}..${rule.year}` : null

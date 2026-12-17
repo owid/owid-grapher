@@ -112,19 +112,28 @@ function viewKind(view: ConfigureWithAiView): string[] {
           : [`${type} · ${years}`]
 }
 
-/** Which countries the view shows, for the line under its label */
+/**
+ * Which countries the view shows, for the line under its label. Left out
+ * where it adds nothing: on maps, whose thumbnail shows the region, and
+ * when the label already names the places.
+ */
 function viewPlaces(view: ConfigureWithAiView): string | null {
-    if (view.tab === "map")
-        return view.mapRegion
-            ? view.mapRegion.replace(/([a-z])([A-Z])/g, "$1 $2")
-            : "World"
-    if (view.tab === "table" && view.tableFilter !== "selection")
-        return "All countries and regions"
-    const { entities } = view
-    if (!entities.length) return null
-    return entities.length <= MAX_NAMED
-        ? listOf(entities)
-        : `${entities.length} countries`
+    if (view.tab === "map") return null
+    const places =
+        view.tab === "table" && view.tableFilter !== "selection"
+            ? "All countries and regions"
+            : !view.entities.length
+              ? null
+              : view.entities.length <= MAX_NAMED
+                ? listOf(view.entities)
+                : `${view.entities.length} countries`
+    if (!places) return null
+    const label = view.label.toLowerCase()
+    const isInLabel =
+        view.entities.length > 0 &&
+        view.entities.length <= MAX_NAMED &&
+        view.entities.every((e) => label.includes(e.toLowerCase()))
+    return isInLabel ? null : places
 }
 
 const iconForTab = (tab: string): IconDefinition =>

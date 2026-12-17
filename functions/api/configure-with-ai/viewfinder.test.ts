@@ -418,7 +418,7 @@ describe(rankEntities, () => {
             )
         ).toEqual({
             entities: ["India", "Canada"],
-            facts: "Highest 2 of the 2 countries with data for 2022",
+            facts: "Picked from the 2 countries with data",
         })
     })
 
@@ -438,7 +438,7 @@ describe(rankEntities, () => {
             )
         ).toEqual({
             entities: ["India"],
-            facts: "Lowest 1 of the 1 countries in Asia with data for 1990 (or the closest year within 1)",
+            facts: "Picked from the 1 country in Asia with data",
         })
     })
 })
@@ -461,7 +461,7 @@ describe("ranked changes", () => {
         ).toEqual({
             // Canada rose (0.2 to 0.3), so it isn't among the falls
             entities: ["India"],
-            facts: "Largest 1 falls from 1990 to 2022, of the 2 countries with data for both years (or the closest year within 1)",
+            facts: "Picked from the 2 countries with data for both years",
         })
     })
 
@@ -519,7 +519,7 @@ describe("ranked views", () => {
             time: "2022",
             tableFilter: "selection",
             tableSort: { column: "value", order: "asc" },
-            facts: "Lowest 2 of the 2 countries with data for 2022",
+            facts: "Picked from the 2 countries with data",
         })
     })
 
@@ -536,7 +536,7 @@ describe("ranked views", () => {
             },
             singleChart
         )
-        expect(views[0].facts).toBe("1 of 2 have data for 2000")
+        expect(views[0].facts).toBe("1 of 2 have no data for this year")
     })
 })
 
@@ -581,7 +581,7 @@ describe("ranked views on another MDim combination", () => {
         expect(dropped).toEqual([])
         expect(views[0]).toMatchObject({
             entities: ["India", "World"],
-            facts: "Highest 1 of the 2 countries with data for 2022, plus World",
+            facts: "Picked from the 2 countries with data, plus World",
         })
     })
 
