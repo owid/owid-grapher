@@ -66,7 +66,7 @@ export interface LinkedChart {
     thumbnail?: string
     tags: string[]
     tab?: GrapherTabConfigOption
-    indicatorId?: number // in case of a datapage
+    indicatorId?: number // in case of a datapage, or of a multi-dim linked in a key-indicator block
     archivedPageVersion?: ArchivedPageVersion | undefined
     dimensionSlugs?: string[] // for validating mdim links, to make sure the query params are correct
 }
@@ -93,6 +93,7 @@ export interface LinkedStaticViz {
 
 /**
  * A linked indicator is derived from a linked grapher's config (see: getVariableOfDatapageIfApplicable)
+ * or from the view of a linked multi-dim (see: loadKeyIndicatorMultiDimView)
  * e.g. https://ourworldindata.org/grapher/tomato-production -> config for grapher with { slug: "tomato-production" } -> indicator metadata
  * currently we only attach a small amount of metadata that we need for key-indicator blocks.
  * In the future we might want to attach more metadata, e.g. the indicator's description, source, etc

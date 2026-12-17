@@ -12,7 +12,7 @@ All Google Doc subclasses inherit the attachment workflow from `GdocBase` (`db/m
     - `loadLinkedDocuments` → `linkedDocuments`: single query (`getMinimalGdocPostsByIds`) for referenced Google Docs.
     - `loadImageMetadataFromDB` → `imageMetadata`: batch query (`getImageMetadataByFilenames`) driven by filenames extracted from blocks, linked docs, and referenced authors.
     - `loadLinkedCharts` → `linkedCharts`: fetches Grapher, Explorer, or MultiDim configs for all linked slugs. (Currently an `O(n)` set of queries; see limitations below.)
-    - `loadLinkedIndicators` → `linkedIndicators`: derives indicator metadata for datapage-linked charts.
+    - `loadLinkedIndicators` → `linkedIndicators`: derives indicator metadata for the datapages and multi-dim views linked in key-indicator blocks.
     - `loadNarrativeChartsInfo` → `linkedNarrativeCharts`: fetches metadata for referenced narrative charts.
     - Subclass overrides `_loadSubclassAttachments` to append type-specific data (e.g., donor names, homepage metrics, latest insights, author “latest work” tiles).
 3. `validate` runs after attachments are loaded so that missing metadata (images, authors, links, etc.) can trigger contextual errors.

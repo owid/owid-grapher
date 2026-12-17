@@ -953,6 +953,10 @@ export class SiteBaker {
                     }
                     publishedGdoc.linkedIndicators =
                         attachments.linkedIndicators
+                    // The prefetched multi-dims don't have the indicator of the
+                    // view that each key-indicator block shows
+                    if (publishedGdoc.linkedKeyIndicatorSlugs.length > 0)
+                        await publishedGdoc.loadLinkedIndicators(knex)
                     publishedGdoc.linkedNarrativeCharts =
                         attachments.linkedNarrativeCharts
                     publishedGdoc.linkedStaticViz = attachments.linkedStaticViz

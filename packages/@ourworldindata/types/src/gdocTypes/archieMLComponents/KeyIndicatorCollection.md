@@ -104,7 +104,8 @@ It shows that, especially in several African countries, a large share of the pop
   data" button linking to the search page is always shown.
 - `blocks`: The accordion entries, authored as an `[.+indicators]`
   section containing `{.key-indicator}` blocks (each needing a
-  `datapageUrl` that links to a grapher backed by a datapage). Anything
-  that isn't a key indicator is ignored with a warning, and the whole
-  collection is dropped with a parse error unless it contains at least
-  two valid key indicators.
+  `datapageUrl` that links to a grapher backed by a datapage, or to a
+  multi-dim view with a single indicator). Anything that isn't a key
+  indicator is ignored with a warning, and the whole collection is
+  dropped with a parse error unless it contains at least two valid key
+  indicators.
