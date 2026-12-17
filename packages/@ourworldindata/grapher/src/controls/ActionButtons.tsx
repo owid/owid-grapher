@@ -173,15 +173,42 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         return width
     }
 
+    // The Cite button is the first to lose its label when space is short
+    @computed private get widthWithLabelsExceptCite(): number {
+        const {
+            hasCiteButton,
+            widthWithButtonLabels,
+            citeButtonWithLabelWidth,
+        } = this
+        if (!hasCiteButton) return widthWithButtonLabels
+        return (
+            widthWithButtonLabels -
+            citeButtonWithLabelWidth +
+            BUTTON_WIDTH_ICON_ONLY
+        )
+    }
+
     @computed get showButtonLabels(): boolean {
-        const { maxWidth, widthWithButtonLabels } = this
-        return widthWithButtonLabels <= maxWidth
+        const { maxWidth, widthWithLabelsExceptCite } = this
+        return widthWithLabelsExceptCite <= maxWidth
+    }
+
+    @computed private get showCiteButtonLabel(): boolean {
+        const { maxWidth, showButtonLabels, widthWithButtonLabels } = this
+        return showButtonLabels && widthWithButtonLabels <= maxWidth
     }
 
     @computed get width(): number {
-        const { showButtonLabels, widthWithButtonLabels, widthWithIconsOnly } =
-            this
-        return showButtonLabels ? widthWithButtonLabels : widthWithIconsOnly
+        const {
+            showButtonLabels,
+            showCiteButtonLabel,
+            widthWithButtonLabels,
+            widthWithLabelsExceptCite,
+            widthWithIconsOnly,
+        } = this
+        if (showCiteButtonLabel) return widthWithButtonLabels
+        if (showButtonLabels) return widthWithLabelsExceptCite
+        return widthWithIconsOnly
     }
 
     private static computeButtonWidth(label: string): number {
@@ -235,10 +262,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
     }
 
     @computed private get citeButtonWidth(): number {
-        const { hasCiteButton, showButtonLabels, citeButtonWithLabelWidth } =
+        const { hasCiteButton, showCiteButtonLabel, citeButtonWithLabelWidth } =
             this
         if (!hasCiteButton) return 0
-        if (!showButtonLabels) return BUTTON_WIDTH_ICON_ONLY
+        if (!showCiteButtonLabel) return BUTTON_WIDTH_ICON_ONLY
         return citeButtonWithLabelWidth
     }
 
@@ -484,7 +511,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                             <ActionButton
                                 label="Cite"
                                 dataTrackNote="chart_click_cite"
-                                showLabel={this.showButtonLabels}
+                                showLabel={this.showCiteButtonLabel}
                                 icon={faQuoteRight}
                                 onClick={action((e): void => {
                                     this.toggleActionMenu(ActionMenu.Cite)
