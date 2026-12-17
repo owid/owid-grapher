@@ -228,10 +228,13 @@ describe("fuzzy matching", () => {
 
     it("matches a one-word Latin-script query fuzzily, accents included", async () => {
         expect(await sentBody("poulation")).toContain('"Fuzzy"')
-        expect(await sentBody(" Bevölkerung ")).toContain('"Fuzzy"')
+        // The whole string is matched, so padding would cost the one edit
+        expect(await sentBody(" Bevölkerung ")).toContain(
+            '["search_text","Fuzzy","Bevölkerung",'
+        )
     })
 
-    // A fuzzy match on a longer query costs up to seconds and found nothing more
+    // A fuzzy match on a longer query cost up to seconds and rarely changed the top 10
     it("leaves the fuzzy match out for a query of several words", async () => {
         expect(await sentBody("poulation growth")).not.toContain('"Fuzzy"')
         expect(await sentBody("life-expectancy")).not.toContain('"Fuzzy"')
