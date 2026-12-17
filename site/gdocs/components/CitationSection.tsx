@@ -1,13 +1,17 @@
 import { CITATION_ID } from "@ourworldindata/utils"
-import { CodeSnippet } from "@ourworldindata/components"
+import { CitationOptions } from "@ourworldindata/components"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faQuoteRight } from "@fortawesome/free-solid-svg-icons"
 
 /** The "Cite this work" section at the foot of a gdoc page */
 export function CitationSection({
+    shortCitation,
     citationText,
     bibtex,
     description,
     isDeprecated,
 }: {
+    shortCitation: string
     citationText: string
     bibtex: string
     description: string
@@ -19,7 +23,10 @@ export function CitationSection({
             className="grid grid-cols-12-full-width col-start-1 col-end-limit no-dividers"
         >
             <div className="col-start-4 span-cols-8 col-md-start-3 span-md-cols-10 col-sm-start-2 span-sm-cols-12">
-                <h3>Cite this work</h3>
+                <h3 className="citation-section__heading">
+                    <FontAwesomeIcon icon={faQuoteRight} />
+                    Cite this work
+                </h3>
                 {isDeprecated && (
                     <p className="citation-deprecated-notice">
                         <span className="citation-deprecated-notice__highlight">
@@ -31,13 +38,14 @@ export function CitationSection({
                     </p>
                 )}
                 <p>{description}</p>
-                <div>
-                    <CodeSnippet code={citationText} />
-                </div>
-                <p>BibTeX citation</p>
-                <div>
-                    <CodeSnippet code={bibtex} />
-                </div>
+                <CitationOptions
+                    label={null}
+                    citations={{
+                        short: shortCitation,
+                        full: citationText,
+                        bibtex,
+                    }}
+                />
             </div>
         </section>
     )

@@ -39,7 +39,8 @@ export function CitationOptions({
     onCopy,
 }: {
     citations: Partial<Record<CitationFormat, string>>
-    label?: string
+    /** null leaves the label out, where a heading already says "Cite" */
+    label?: string | null
     defaultFormat?: CitationFormat
     onCopy?: (format: CitationFormat) => void
 }): React.ReactElement | null {
@@ -72,10 +73,12 @@ export function CitationOptions({
     return (
         <div className="citation-options">
             <div className="citation-options__bar">
-                <span className="citation-options__label">
-                    <FontAwesomeIcon icon={faQuoteRight} />
-                    {label}
-                </span>
+                {label && (
+                    <span className="citation-options__label">
+                        <FontAwesomeIcon icon={faQuoteRight} />
+                        {label}
+                    </span>
+                )}
                 <div
                     className="citation-options__formats"
                     role="group"
