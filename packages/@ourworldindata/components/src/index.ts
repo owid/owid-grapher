@@ -95,6 +95,10 @@ export { TextInput } from "./TextInput.js"
 export { CodeSnippet } from "./CodeSnippet/CodeSnippet.js"
 
 export { DataCitation } from "./DataCitation/DataCitation.js"
+export {
+    CitationOptions,
+    type CitationFormat,
+} from "./CitationOptions/CitationOptions.js"
 export { DownloadButton } from "./DownloadButton/DownloadButton.js"
 export { DownloadButtonLink } from "./DownloadButton/DownloadButtonLink.js"
 export { DownloadApiOptions } from "./DownloadApiOptions/DownloadApiOptions.js"

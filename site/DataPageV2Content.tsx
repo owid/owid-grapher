@@ -61,6 +61,7 @@ export const DataPageV2Content = ({
     isPreviewing = false,
     isPublished,
     faqEntries,
+    canonicalUrl = "{URL}", // when we bake pages to their proper url this will be set correctly but on preview pages we leave this undefined
     imageMetadata,
     archiveContext,
     distribution,
@@ -153,6 +154,8 @@ export const DataPageV2Content = ({
                         <IndicatorMetadataBox
                             datapageData={datapageData}
                             faqEntries={faqEntries}
+                            canonicalUrl={canonicalUrl}
+                            archiveContext={archiveContext}
                             id={DATAPAGE_ABOUT_THIS_DATA_SECTION_ID}
                         />
                         <TopicNewsletterCard

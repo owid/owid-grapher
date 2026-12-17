@@ -1,8 +1,10 @@
 import * as React from "react"
 import { useCallback, useState } from "react"
+import { action } from "mobx"
 import { observer } from "mobx-react"
 import { useTimeout } from "usehooks-ts"
 import { copyToClipboard } from "@ourworldindata/utils"
+import { REUSE_THIS_WORK_SECTION_ID } from "@ourworldindata/components"
 import {
     faCheck,
     faCircleExclamation,
@@ -11,11 +13,16 @@ import {
 import { Dialog } from "react-aria-components"
 import { ActionButton } from "./ActionButtons"
 import { PortaledPopover } from "./PortaledPopover"
-import { GRAPHER_FRAME_PADDING_HORIZONTAL } from "../core/GrapherConstants"
+import {
+    GRAPHER_FRAME_PADDING_HORIZONTAL,
+    GrapherModal,
+} from "../core/GrapherConstants"
 
 export interface CiteMenuManager {
     citationShort?: string
     base: React.RefObject<HTMLDivElement | null>
+    isEmbeddedInADataPage?: boolean
+    activeModal?: GrapherModal
 }
 
 interface CiteMenuProps {
@@ -35,7 +42,13 @@ const COPY_BUTTON_LABELS: Record<CopyState, string> = {
     error: "Couldn't copy",
 }
 
-function CitePanel({ citation }: { citation: string }): React.ReactElement {
+function CitePanel({
+    citation,
+    onShowMoreOptions,
+}: {
+    citation: string
+    onShowMoreOptions: () => void
+}): React.ReactElement {
     const [copyState, setCopyState] = useState<CopyState>("idle")
 
     useTimeout(
@@ -67,6 +80,14 @@ function CitePanel({ citation }: { citation: string }): React.ReactElement {
                 isActive={copyState === "copied"}
                 onClick={onCopy}
             />
+            <button
+                type="button"
+                className="cite-menu__more"
+                data-track-note="chart_click_cite_more_options"
+                onClick={onShowMoreOptions}
+            >
+                More citation options
+            </button>
             <span className="sr-only" aria-live="polite">
                 {copyState === "copied"
                     ? "Copied to clipboard"
@@ -80,6 +101,24 @@ function CitePanel({ citation }: { citation: string }): React.ReactElement {
 
 @observer
 export class CiteMenu extends React.Component<CiteMenuProps> {
+    // On a data page, go to the citation box below the chart; elsewhere
+    // (embeds, articles), open the Sources tab, which has the same options
+    private readonly showMoreOptions = action((): void => {
+        const { manager, onOpenChange } = this.props
+        onOpenChange(false)
+        const target = manager.isEmbeddedInADataPage
+            ? document.getElementById(REUSE_THIS_WORK_SECTION_ID)
+            : null
+        if (!target) {
+            manager.activeModal = GrapherModal.Sources
+            return
+        }
+        const hash = `#${REUSE_THIS_WORK_SECTION_ID}`
+        if (window.location.hash === hash)
+            window.dispatchEvent(new HashChangeEvent("hashchange"))
+        else window.location.hash = hash
+    })
+
     private readonly shouldCloseOnInteractOutside = (
         element: Element
     ): boolean => !this.props.triggerRef.current?.contains(element)
@@ -100,7 +139,10 @@ export class CiteMenu extends React.Component<CiteMenuProps> {
                 shouldCloseOnInteractOutside={this.shouldCloseOnInteractOutside}
             >
                 <Dialog className="cite-menu__dialog" aria-label="Cite">
-                    <CitePanel citation={manager.citationShort} />
+                    <CitePanel
+                        citation={manager.citationShort}
+                        onShowMoreOptions={this.showMoreOptions}
+                    />
                 </Dialog>
             </PortaledPopover>
         )

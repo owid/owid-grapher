@@ -581,6 +581,49 @@ describe(getIndicatorCitations, () => {
 
     const citationUrl = "https://ourworldindata.org/grapher/indicator"
 
+    describe("bibtex", () => {
+        afterEach(() => {
+            vi.useRealTimers()
+        })
+
+        it("builds a misc entry from the full citation's parts", () => {
+            vi.useFakeTimers()
+            vi.setSystemTime(new Date("2026-12-17T12:00:00Z"))
+            expect(
+                citations({
+                    indicatorTitle: { title: "CO₂ emissions per capita" },
+                    attributions: ["Global Carbon Budget (2026)"],
+                    owidProcessingLevel: "major",
+                    origins: [
+                        {
+                            producer: "Global Carbon Project",
+                            title: "Global Carbon Budget",
+                        },
+                    ],
+                    citationUrl,
+                }).bibtex
+            ).toEqual(
+                [
+                    "@misc{owid_co_emissions_per_capita,",
+                    "  author = {{Global Carbon Budget (2026) – with major processing by Our World in Data}},",
+                    "  title = {CO₂ emissions per capita [dataset]},",
+                    "  year = {2026},",
+                    "  publisher = {Our World in Data},",
+                    "  note = {Original data: Global Carbon Project, “Global Carbon Budget”},",
+                    `  url = {${citationUrl}},`,
+                    "  urldate = {2026-12-17}",
+                    "}",
+                ].join("\n")
+            )
+        })
+
+        it("escapes characters that BibTeX treats as special", () => {
+            expect(citations({ attributions: ["R&D_100%"] }).bibtex).toContain(
+                "author = {{R\\&D\\_100\\% – processed by Our World in Data}}"
+            )
+        })
+    })
+
     it("omits the datapage citation without a citation url", () => {
         expect(citations().datapage).toBeUndefined()
     })

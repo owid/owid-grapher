@@ -28,6 +28,22 @@
         user-select: text;
     }
 
+    .cite-menu__more {
+        align-self: center;
+        padding: 2px 4px;
+        border: none;
+        background: none;
+        color: $dark-text;
+        font-size: 13px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+
+        &:hover {
+            color: #000;
+        }
+    }
+
     div.ActionButton.cite-menu__button {
         --text-color: #5b5b5b;
 

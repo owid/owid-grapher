@@ -9,7 +9,8 @@ import {
     SimpleMarkdownText,
     IndicatorSources,
     ExpandableToggle,
-    CodeSnippet,
+    CitationOptions,
+    type CitationFormat,
     makeSource,
     INDICATOR_PROCESSING_SECTION_ID,
     REUSE_THIS_WORK_SECTION_ID,
@@ -27,6 +28,7 @@ import {
 import {
     CHART_LICENSES,
     DEFAULT_CHART_LICENSE,
+    ArchiveContext,
     DataPageDataV2,
     FaqEntryData,
     LicenseOption,
@@ -37,7 +39,7 @@ import { useEffect, useRef, useState } from "react"
 import {
     formatAttributions,
     prepareSourcesForDisplay,
-    getCitationShort,
+    getIndicatorCitations,
     spansToUnformattedPlainText,
 } from "@ourworldindata/utils"
 import AvatarByline from "./gdocs/components/AvatarByline.js"
@@ -269,30 +271,11 @@ function IndicatorDataSources({
     )
 }
 
-function CitationSnippet({
-    citation,
-    trackingContext,
-}: {
-    citation: string
-    trackingContext: string
-}): React.ReactElement {
-    return (
-        <CodeSnippet
-            code={citation}
-            theme="light"
-            useMarkdown={true}
-            onCopy={() =>
-                analytics.logSiteClick("copy_citation", trackingContext)
-            }
-        />
-    )
-}
-
-// Same short citation as the chart's Cite button
+// The citation in several formats; the short one is the "Data source" row
 function IndicatorCiteButton({
-    citation,
+    citations,
 }: {
-    citation: string
+    citations: Partial<Record<CitationFormat, string>>
 }): React.ReactElement {
     const [isOpen, setIsOpen] = useState(false)
     // Old links to the removed "How to cite" section land here, with the citation shown
@@ -320,9 +303,14 @@ function IndicatorCiteButton({
                 Cite
             </button>
             {isOpen && (
-                <CitationSnippet
-                    citation={citation}
-                    trackingContext="citation_cite_button"
+                <CitationOptions
+                    citations={citations}
+                    onCopy={(format) =>
+                        analytics.logSiteClick(
+                            "copy_citation",
+                            `citation_cite_button_${format}`
+                        )
+                    }
                 />
             )}
         </div>
@@ -375,10 +363,14 @@ export default function IndicatorMetadataBox({
     datapageData,
     faqEntries,
     id,
+    canonicalUrl,
+    archiveContext,
 }: {
     datapageData: DataPageDataV2
     id?: string
     faqEntries: FaqEntryData | undefined
+    canonicalUrl: string
+    archiveContext: ArchiveContext | undefined
 }): React.ReactElement {
     // Owners of the dataset backing this indicator. For now we show a single
     // indicator's owners; multi-indicator charts will get a separate metadata
@@ -395,9 +387,16 @@ export default function IndicatorMetadataBox({
             : null,
     })
 
-    const citationShort = getCitationShort({
+    const citations = getIndicatorCitations({
+        indicatorTitle: datapageData.title,
+        origins: datapageData.origins,
+        source: datapageData.source,
         attributions: datapageData.attributions ?? [],
+        attributionShort: datapageData.attributionShort,
+        titleVariant: datapageData.titleVariant,
         owidProcessingLevel: datapageData.owidProcessingLevel,
+        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
+        archivalDate: archiveContext?.archivalDate,
     })
 
     // Only the start of a long descriptionKey is shown above the fold; the
@@ -478,7 +477,15 @@ export default function IndicatorMetadataBox({
                     </MetadataBoxKeyDataRow>
                 )}
             </MetadataBoxKeyData>
-            {citationShort && <IndicatorCiteButton citation={citationShort} />}
+            {citations.short && (
+                <IndicatorCiteButton
+                    citations={{
+                        short: citations.short,
+                        full: citations.long,
+                        bibtex: citations.bibtex,
+                    }}
+                />
+            )}
             <MetadataBoxExpander
                 className={cx({
                     "indicator-metadata-box__expander--has-preview":

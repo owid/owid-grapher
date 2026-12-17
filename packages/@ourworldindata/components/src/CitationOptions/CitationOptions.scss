@@ -1,0 +1,35 @@
+.citation-options {
+    .citation-options__formats {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+    }
+
+    .citation-options__format {
+        padding: 4px 10px;
+        border: 1px solid $blue-20;
+        border-radius: 4px;
+        background: $white;
+        color: $blue-60;
+        font-size: 0.8125rem;
+        cursor: pointer;
+
+        &:hover {
+            color: $blue-90;
+        }
+    }
+
+    .citation-options__format--active {
+        border-color: $blue-60;
+        background: $blue-10;
+        color: $blue-90;
+    }
+
+    .wp-code-snippet {
+        margin-bottom: 0;
+    }
+
+    .wp-code-snippet__code {
+        white-space: pre-wrap;
+    }
+}

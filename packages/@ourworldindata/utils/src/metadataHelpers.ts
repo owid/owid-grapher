@@ -260,17 +260,7 @@ export const getCitationShort = ({
     )
 }
 
-const getCitationLong = ({
-    indicatorTitle,
-    origins,
-    source,
-    attributions,
-    attributionShort,
-    titleVariant,
-    owidProcessingLevel,
-    citationUrl,
-    archivalDate,
-}: {
+interface CitationLongArgs {
     indicatorTitle: IndicatorTitleWithFragments
     origins: OwidOrigin[]
     source?: OwidSource
@@ -280,7 +270,22 @@ const getCitationLong = ({
     owidProcessingLevel?: OwidProcessingLevel
     citationUrl?: string
     archivalDate?: string
-}): string => {
+}
+
+// The pieces shared by the full citation and its BibTeX version
+const getCitationLongParts = ({
+    indicatorTitle,
+    origins,
+    source,
+    attributions,
+    attributionShort,
+    titleVariant,
+    owidProcessingLevel,
+}: CitationLongArgs): {
+    attributionWithProcessing: string
+    titleWithFragments: string
+    originalData?: string
+} => {
     const citationTitleFragments =
         attributionShort && titleVariant
             ? `${attributionShort} – ${titleVariant}`
@@ -305,20 +310,57 @@ const getCitationLong = ({
             ]).join(", ")
         })
     ).join("; ")
+    return {
+        attributionWithProcessing,
+        titleWithFragments,
+        originalData: originCitations || source?.name || undefined,
+    }
+}
+
+const getCitationLong = (args: CitationLongArgs): string => {
+    const { attributionWithProcessing, titleWithFragments, originalData } =
+        getCitationLongParts(args)
+    const { citationUrl, archivalDate } = args
     const today = formatDateForCitation(dayjs())
     const archivalPhrase = getPhraseForArchivalDate(archivalDate)
     return excludeUndefined([
         `${attributionWithProcessing}.`,
         `“${titleWithFragments}” [dataset].`,
-        originCitations
-            ? `${originCitations} [original data].`
-            : source?.name
-              ? `${source?.name} [original data].`
-              : undefined,
+        originalData ? `${originalData} [original data].` : undefined,
         citationUrl
             ? `Retrieved ${today} from ${citationUrl}${archivalPhrase ? ` ${archivalPhrase}` : ""}`
             : undefined,
     ]).join(" ")
+}
+
+const escapeBibtex = (text: string): string =>
+    text.replace(/([&%$#_{}])/g, "\\$1")
+
+/** The full citation as a BibTeX entry, for reference managers */
+const getCitationBibtex = (args: CitationLongArgs): string => {
+    const { attributionWithProcessing, titleWithFragments, originalData } =
+        getCitationLongParts(args)
+    const { citationUrl } = args
+    const today = dayjs()
+    const key =
+        "owid_" +
+        titleWithFragments
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "_")
+            .replace(/^_+|_+$/g, "")
+    const fields = excludeUndefined([
+        // Double braces keep a group or organization as one author
+        `author = {{${escapeBibtex(attributionWithProcessing)}}}`,
+        `title = {${escapeBibtex(titleWithFragments)} [dataset]}`,
+        `year = {${today.year()}}`,
+        `publisher = {Our World in Data}`,
+        originalData
+            ? `note = {Original data: ${escapeBibtex(originalData)}}`
+            : undefined,
+        citationUrl ? `url = {${citationUrl}}` : undefined,
+        citationUrl ? `urldate = {${today.format("YYYY-MM-DD")}}` : undefined,
+    ])
+    return `@misc{${key},\n${fields.map((field) => `  ${field}`).join(",\n")}\n}`
 }
 
 const getCitationDatapage = ({
@@ -380,9 +422,20 @@ export const getIndicatorCitations = ({
     citationUrl?: string
     archivalDate?: string
     primaryTopic?: PrimaryTopic
-}): { short: string; long: string; datapage?: string } => ({
+}): { short: string; long: string; bibtex: string; datapage?: string } => ({
     short: getCitationShort({ attributions, owidProcessingLevel }),
     long: getCitationLong({
+        indicatorTitle,
+        origins,
+        source,
+        attributions,
+        attributionShort,
+        titleVariant,
+        owidProcessingLevel,
+        citationUrl,
+        archivalDate,
+    }),
+    bibtex: getCitationBibtex({
         indicatorTitle,
         origins,
         source,

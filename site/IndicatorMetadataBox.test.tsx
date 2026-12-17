@@ -50,6 +50,8 @@ const box = (
         datapageData={datapageData}
         faqEntries={faqEntries}
         id="about-this-data"
+        canonicalUrl="https://ourworldindata.org/grapher/example"
+        archiveContext={undefined}
     />
 )
 

@@ -20,7 +20,7 @@ import {
     IndicatorSources,
     IndicatorProcessing,
     SimpleMarkdownText,
-    DataCitation,
+    CitationOptions,
     OverlayHeader,
     CLOSE_BUTTON_WIDTH,
     CloseButton,
@@ -69,6 +69,7 @@ export interface SourcesModalManager {
     isInIFrame?: boolean
     isNarrow?: boolean
     fontSize?: number
+    canonicalUrl?: string
 }
 
 interface SourcesModalProps {
@@ -269,6 +270,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
                     this.manager.isEmbeddedInADataPage ?? false
                 }
                 openLinksInNewTab={this.manager.isInIFrame}
+                citationUrl={this.manager.canonicalUrl}
             />
         )
     }
@@ -454,7 +456,7 @@ interface SourceContent {
     additionalInfo?: string
     hasFaqs: boolean
     sourcesForDisplay: DisplaySource[]
-    citations: { short: string; long: string }
+    citations: { short: string; long: string; bibtex: string }
 }
 
 interface SourceProps {
@@ -465,6 +467,7 @@ interface SourceProps {
     editBaseUrl?: string
     isEmbeddedInADataPage?: boolean
     openLinksInNewTab?: boolean
+    citationUrl?: string
 }
 
 @observer
@@ -475,7 +478,7 @@ export class Source extends React.Component<SourceProps> {
     }
 
     @computed private get content(): SourceContent {
-        return getSourceContent(this.props.column)
+        return getSourceContent(this.props.column, this.props.citationUrl)
     }
 
     @computed private get title(): string {
@@ -574,6 +577,18 @@ export class Source extends React.Component<SourceProps> {
                     isEmbeddedInADataPage={this.props.isEmbeddedInADataPage}
                     openLinksInNewTab={this.props.openLinksInNewTab}
                 />
+                {this.content.citations.short && (
+                    <div className="sources-modal__cite">
+                        <h3 className="heading heading--tight">Cite</h3>
+                        <CitationOptions
+                            citations={{
+                                short: this.content.citations.short,
+                                full: this.content.citations.long,
+                                bibtex: this.content.citations.bibtex,
+                            }}
+                        />
+                    </div>
+                )}
                 {this.showDescriptions && (
                     <SourcesDescriptions
                         descriptionShort={this.content.descriptionShort}
@@ -606,13 +621,6 @@ export class Source extends React.Component<SourceProps> {
                     descriptionProcessing={this.content.descriptionProcessing}
                     openLinksInNewTab={this.props.openLinksInNewTab}
                 />
-                <h3 className="heading heading--tight">
-                    How to cite this data:
-                </h3>
-                <DataCitation
-                    citationShort={this.content.citations.short}
-                    citationLong={this.content.citations.long}
-                />
             </div>
         )
     }
@@ -644,7 +652,10 @@ const makeTabMergeKey = (label: string, column: CoreColumn): string => {
     ])
 }
 
-const getSourceContent = (column: CoreColumn): SourceContent => {
+const getSourceContent = (
+    column: CoreColumn,
+    citationUrl?: string
+): SourceContent => {
     const def: OwidColumnDef & { source: OwidSource } = {
         ...column.def,
         source: column.source,
@@ -689,6 +700,7 @@ const getSourceContent = (column: CoreColumn): SourceContent => {
             attributionShort: getAttributionShortFromVariable(def),
             titleVariant: def.presentation?.titleVariant,
             owidProcessingLevel: def.owidProcessingLevel,
+            citationUrl,
         }),
     }
 }
