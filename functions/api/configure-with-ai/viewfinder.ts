@@ -117,7 +117,19 @@ export interface ViewfinderView {
         order: "asc" | "desc"
     } | null
     tableFilter: "selection" | null
+    /** A table view's first rows, for its preview; null for other tabs */
+    tablePreview?: TablePreview | null
 }
+
+export interface TablePreview {
+    /** The year of the value column */
+    year: number
+    rows: { entity: string; value: number | null }[]
+    /** How many rows the table has in all */
+    total: number
+}
+
+const TABLE_PREVIEW_ROWS = 5
 
 export const CONTINENTS = [
     "Africa",
@@ -154,6 +166,63 @@ function valueNear(
         )
             best = point
     return best?.[1]
+}
+
+/** The year a time param ends on, or starts on */
+function timeEnd(
+    time: string | null,
+    data: IndicatorSummary,
+    end: "start" | "end"
+): number {
+    const parts = (time ?? "latest").split("..")
+    const part = end === "start" ? parts[0] : parts[parts.length - 1]
+    if (part === "earliest") return data.minYear
+    if (part === "latest" || !/^-?\d{1,4}$/.test(part)) return data.maxYear
+    return Number(part)
+}
+
+/**
+ * The first rows of a table view as the data table would show them: the
+ * selection or every country and region, sorted by the view's column
+ */
+export function tablePreview(
+    data: IndicatorSummary,
+    view: Pick<
+        ViewfinderView,
+        "entities" | "time" | "tableSort" | "tableFilter"
+    >,
+    tolerance: number
+): TablePreview {
+    const year = timeEnd(view.time, data, "end")
+    const isRange = !!view.time?.includes("..")
+    const from = timeEnd(view.time, data, "start")
+    const sort = view.tableSort ?? { column: "value", order: "desc" }
+    const names =
+        view.tableFilter === "selection" && view.entities.length
+            ? view.entities
+            : data.entities.map((e) => e.name)
+    const valueOf = (name: string): number | null => {
+        const series = data.series.get(name)
+        const end = valueNear(series, year, tolerance)
+        if (end === undefined) return null
+        if (!isRange || sort.column === "value" || sort.column === "entity")
+            return end
+        const start = valueNear(series, from, tolerance)
+        if (start === undefined) return null
+        if (sort.column === "change") return end - start
+        return start === 0 ? null : ((end - start) / Math.abs(start)) * 100
+    }
+    const rows = names.map((entity) => ({ entity, value: valueOf(entity) }))
+    const sign = sort.order === "asc" ? 1 : -1
+    rows.sort((a, b) => {
+        if (sort.column === "entity")
+            return sign * a.entity.localeCompare(b.entity)
+        // Countries without data go last, as in the table
+        if (a.value === null) return b.value === null ? 0 : 1
+        if (b.value === null) return -1
+        return sign * (a.value - b.value)
+    })
+    return { year, rows: rows.slice(0, TABLE_PREVIEW_ROWS), total: rows.length }
 }
 
 export function parseRankRule(raw: unknown): RankRule | undefined {
@@ -301,12 +370,15 @@ export function combinationKey(dims: MdimChoices): string {
     )
 }
 
-/** The combinations other than the one shown that the reply ranks countries on, so their data can be loaded */
+/**
+ * The combinations other than the one shown that the reply ranks countries
+ * on or shows as a table, so their data can be loaded
+ */
 export function combinationsToRank(
     raw: unknown,
     ctx: ChartContext
 ): MdimChoices[] {
-    if (!ctx.mdim || !ctx.canSelectEntities) return []
+    if (!ctx.mdim) return []
     const reply = (raw && typeof raw === "object" ? raw : {}) as Record<
         string,
         unknown
@@ -320,7 +392,8 @@ export function combinationsToRank(
             string,
             unknown
         >
-        if (!parseRankRule(v.rank)) continue
+        const ranks = ctx.canSelectEntities && !!parseRankRule(v.rank)
+        if (!ranks && v.tab !== "table") continue
         const target = findMdimView(v.options, ctx.mdim)
         if (!target) continue
         const key = combinationKey(target.dims)
@@ -679,6 +752,14 @@ export function sanitizeViews(
             tableFilter,
             closestMatch: v.closestMatch === true,
             facts,
+            tablePreview:
+                tab === "table" && rankData
+                    ? tablePreview(
+                          rankData.data,
+                          { entities, time, tableSort, tableFilter },
+                          rankData.columnTolerance
+                      )
+                    : null,
         })
     }
     return {

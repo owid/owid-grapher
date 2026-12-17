@@ -32,6 +32,53 @@ const BAR_TABS = [
     "marimekko",
 ]
 
+const compact = new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumSignificantDigits: 3,
+})
+
+/** A table value as short as it can be, in the terms of the column it's sorted by */
+function formatPreviewValue(
+    value: number | null,
+    column: NonNullable<ConfigureWithAiView["tableSort"]>["column"] | undefined
+): string {
+    if (value === null) return "–"
+    const sign = column === "change" && value > 0 ? "+" : ""
+    const unit = column === "relativeChange" ? "%" : ""
+    return `${sign}${compact.format(value)}${unit}`
+}
+
+/**
+ * A table view drawn as a small live table, since the thumbnail service
+ * can't draw tables: the first rows, with the view's filter and sort
+ */
+function TablePreview({ view }: { view: ConfigureWithAiView }) {
+    const preview = view.tablePreview
+    if (!preview) return null
+    const column = view.tableSort?.column
+    return (
+        <span className="viewfinder__table-preview" aria-hidden>
+            <span className="viewfinder__table-preview-row viewfinder__table-preview-head">
+                <span>
+                    {preview.total} {preview.total === 1 ? "row" : "rows"}
+                </span>
+                <span>{preview.year}</span>
+            </span>
+            {preview.rows.slice(0, 4).map((row) => (
+                <span
+                    key={row.entity}
+                    className="viewfinder__table-preview-row"
+                >
+                    <span className="viewfinder__table-preview-entity">
+                        {row.entity}
+                    </span>
+                    <span>{formatPreviewValue(row.value, column)}</span>
+                </span>
+            ))}
+        </span>
+    )
+}
+
 const iconForTab = (tab: string): IconDefinition =>
     tab === "table"
         ? faTable
@@ -166,7 +213,9 @@ function ViewPreview({
             disabled={disabled}
             onClick={onClick}
         >
-            {src && !hasFailed ? (
+            {view.tablePreview ? (
+                <TablePreview view={view} />
+            ) : src && !hasFailed ? (
                 <img
                     className="viewfinder__view-image"
                     src={src}

@@ -385,6 +385,48 @@ $drawer-radius: 12px;
     font-size: 1rem;
 }
 
+// A table view's first rows, in the space of a thumbnail
+.viewfinder__table-preview {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 96px;
+    aspect-ratio: 15 / 8;
+    padding: 2px 5px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid $blue-10;
+    background: #fff;
+    color: $gray-80;
+    font-size: 7px;
+    line-height: 8.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.viewfinder__table-preview-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    border-bottom: 0.5px solid $gray-10;
+
+    &:last-child {
+        border-bottom: 0;
+    }
+}
+
+.viewfinder__table-preview-head {
+    color: $gray-60;
+    font-weight: 700;
+    border-bottom-color: $gray-30;
+}
+
+.viewfinder__table-preview-entity {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 .viewfinder__view-text {
     display: flex;
     flex-direction: column;

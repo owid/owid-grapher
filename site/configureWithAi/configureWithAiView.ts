@@ -27,6 +27,12 @@ export interface ConfigureWithAiView {
         order: "asc" | "desc"
     } | null
     tableFilter: "selection" | null
+    /** A table view's first rows, for its preview */
+    tablePreview?: {
+        year: number
+        rows: { entity: string; value: number | null }[]
+        total: number
+    } | null
 }
 
 export function viewToGrapherQueryParams(

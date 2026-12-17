@@ -32,6 +32,8 @@ export interface ChartAdapter {
     applyView: (view: ConfigureWithAiView) => void
     /** Countries and regions the chart has data for */
     getAvailableEntityNames: () => string[]
+    /** Called once a view the page had to load (an MDim combination) is shown */
+    onViewLoaded?: () => void
     /** Restores the chart as it was when the panel was installed */
     restoreStart: () => void
 }
@@ -168,7 +170,9 @@ export class PanelStore {
     }
 
     setBusy(isBusy: boolean): void {
-        if (isBusy !== this.state.isBusy) this.update({ isBusy })
+        if (isBusy === this.state.isBusy) return
+        this.update({ isBusy })
+        if (!isBusy) this.adapter.onViewLoaded?.()
     }
 
     async ask(rawQuery: string, model: string): Promise<void> {

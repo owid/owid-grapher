@@ -12,6 +12,7 @@ import {
     sanitizePrompts,
     sanitizeSuggestions,
     sanitizeViews,
+    tablePreview,
 } from "./viewfinder.js"
 
 const data = {
@@ -150,6 +151,46 @@ describe("request validation", () => {
     })
 })
 
+describe(tablePreview, () => {
+    it("shows every row by value, highest first, like the table's default", () => {
+        expect(
+            tablePreview(
+                data,
+                {
+                    entities: [],
+                    time: null,
+                    tableSort: null,
+                    tableFilter: null,
+                },
+                0
+            )
+        ).toEqual({
+            year: 2022,
+            total: 3,
+            rows: [
+                { entity: "India", value: 12 },
+                { entity: "World", value: 9 },
+                { entity: "Canada", value: 0.3 },
+            ],
+        })
+    })
+
+    it("keeps to the selection and its sort, and finds values within the tolerance", () => {
+        const preview = tablePreview(
+            data,
+            {
+                entities: ["India", "Canada"],
+                time: "1990..2022",
+                tableSort: { column: "relativeChange", order: "asc" },
+                tableFilter: "selection",
+            },
+            1
+        )
+        expect(preview.rows.map((r) => r.entity)).toEqual(["India", "Canada"])
+        expect(preview.rows[0].value).toBeCloseTo(-76.06)
+    })
+})
+
 describe(sanitizeViews, () => {
     it("keeps valid fields, resolves entity codes and case, and reports what it dropped", () => {
         const result = sanitizeViews(
@@ -184,6 +225,15 @@ describe(sanitizeViews, () => {
                 tableFilter: "selection",
                 closestMatch: true,
                 facts: null,
+                // India has no value in 1990, so no change to sort by
+                tablePreview: {
+                    year: 2022,
+                    total: 2,
+                    rows: [
+                        { entity: "Canada", value: expect.closeTo(0.1) },
+                        { entity: "India", value: null },
+                    ],
+                },
             },
         ])
         expect(result.dropped).toEqual(['entity "Atlantis"', 'tab "scatter"'])
