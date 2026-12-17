@@ -414,17 +414,32 @@ $drawer-radius: 12px;
     }
 }
 
-.viewfinder__table-preview-head {
-    color: $gray-60;
-    font-weight: 700;
-    border-bottom-color: $gray-30;
-}
-
 .viewfinder__table-preview-entity {
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+.viewfinder__view-visual {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+    width: 96px;
+}
+
+// The chart type, years and countries, under the preview
+.viewfinder__view-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    color: $gray-70;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 .viewfinder__view-text {

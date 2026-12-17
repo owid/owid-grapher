@@ -58,13 +58,7 @@ function TablePreview({ view }: { view: ConfigureWithAiView }) {
     const column = view.tableSort?.column
     return (
         <span className="viewfinder__table-preview" aria-hidden>
-            <span className="viewfinder__table-preview-row viewfinder__table-preview-head">
-                <span>
-                    {preview.total} {preview.total === 1 ? "row" : "rows"}
-                </span>
-                <span>{preview.year}</span>
-            </span>
-            {preview.rows.slice(0, 4).map((row) => (
+            {preview.rows.map((row) => (
                 <span
                     key={row.entity}
                     className="viewfinder__table-preview-row"
@@ -77,6 +71,55 @@ function TablePreview({ view }: { view: ConfigureWithAiView }) {
             ))}
         </span>
     )
+}
+
+const TAB_NAMES: Record<string, string> = {
+    table: "Table",
+    map: "Map",
+    line: "Line chart",
+    slope: "Slope chart",
+    scatter: "Scatter plot",
+    marimekko: "Marimekko",
+    "discrete-bar": "Bar chart",
+    "stacked-discrete-bar": "Stacked bar chart",
+    "stacked-bar": "Stacked bar chart",
+    "stacked-area": "Stacked area chart",
+}
+
+const yearsOf = (time: string | null): string | null => {
+    if (!time) return null
+    const [start, end = start] = time.split("..")
+    return start === end ? start : `${start}–${end}`
+}
+
+const countriesOf = (n: number): string =>
+    `${n} ${n === 1 ? "country" : "countries"}`
+
+/**
+ * What kind of view it is, in short lines under its preview: the chart type
+ * and years, then the countries it shows. Read off the view, so the
+ * label can say what the view shows instead.
+ */
+function viewFacts(view: ConfigureWithAiView): string[] {
+    const type = TAB_NAMES[view.tab] ?? view.tab
+    const years = yearsOf(view.time)
+    // A range of years doesn't fit next to the type, so it gets its own line
+    const kind = !years
+        ? [type]
+        : years.includes("–")
+          ? [type, years]
+          : [`${type} · ${years}`]
+    const where =
+        view.tab === "map"
+            ? view.mapRegion
+                ? view.mapRegion.replace(/([a-z])([A-Z])/g, "$1 $2")
+                : "World"
+            : view.tab === "table" && view.tableFilter !== "selection"
+              ? "All countries"
+              : view.entities.length
+                ? countriesOf(view.entities.length)
+                : null
+    return [...kind, where].filter((line): line is string => !!line)
 }
 
 const iconForTab = (tab: string): IconDefinition =>
@@ -213,21 +256,28 @@ function ViewPreview({
             disabled={disabled}
             onClick={onClick}
         >
-            {view.tablePreview ? (
-                <TablePreview view={view} />
-            ) : src && !hasFailed ? (
-                <img
-                    className="viewfinder__view-image"
-                    src={src}
-                    alt=""
-                    loading="lazy"
-                    onError={() => setHasFailed(true)}
-                />
-            ) : (
-                <span className="viewfinder__view-icon" aria-hidden>
-                    <FontAwesomeIcon icon={iconForTab(view.tab)} />
+            <span className="viewfinder__view-visual">
+                {view.tablePreview ? (
+                    <TablePreview view={view} />
+                ) : src && !hasFailed ? (
+                    <img
+                        className="viewfinder__view-image"
+                        src={src}
+                        alt=""
+                        loading="lazy"
+                        onError={() => setHasFailed(true)}
+                    />
+                ) : (
+                    <span className="viewfinder__view-icon" aria-hidden>
+                        <FontAwesomeIcon icon={iconForTab(view.tab)} />
+                    </span>
+                )}
+                <span className="viewfinder__view-facts">
+                    {viewFacts(view).map((line) => (
+                        <span key={line}>{line}</span>
+                    ))}
                 </span>
-            )}
+            </span>
             <span className="viewfinder__view-text">
                 <span className="viewfinder__view-label">{view.label}</span>
                 {description && (
