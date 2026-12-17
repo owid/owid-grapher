@@ -15,6 +15,7 @@ import {
     openLinkInNewTabAttrs,
     parseTimespan,
     excludeUndefined,
+    Url,
 } from "@ourworldindata/utils"
 import {
     IndicatorSources,
@@ -128,6 +129,15 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
 
     @computed private get modalPadding(): number {
         return 1.5 * (this.manager.fontSize ?? 16)
+    }
+
+    // The chart's link, without the query parameter that opens this tab
+    @computed private get citationUrl(): string | undefined {
+        const { canonicalUrl } = this.manager
+        if (!canonicalUrl) return undefined
+        return Url.fromURL(canonicalUrl).updateQueryParams({
+            overlay: undefined,
+        }).fullUrl
     }
 
     @computed private get editBaseUrl(): string | undefined {
@@ -270,7 +280,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
                     this.manager.isEmbeddedInADataPage ?? false
                 }
                 openLinksInNewTab={this.manager.isInIFrame}
-                citationUrl={this.manager.canonicalUrl}
+                citationUrl={this.citationUrl}
             />
         )
     }

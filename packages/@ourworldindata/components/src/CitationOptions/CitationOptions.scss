@@ -1,11 +1,19 @@
 .citation-options {
-    .citation-options__formats {
+    .citation-options__bar {
         display: flex;
-        gap: 4px;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
         margin-bottom: 8px;
     }
 
-    .citation-options__format {
+    .citation-options__formats {
+        display: flex;
+        gap: 4px;
+    }
+
+    .citation-options__format,
+    .citation-options__copy {
         padding: 4px 10px;
         border: 1px solid $blue-20;
         border-radius: 4px;
@@ -25,11 +33,23 @@
         color: $blue-90;
     }
 
-    .wp-code-snippet {
-        margin-bottom: 0;
+    .citation-options__copy {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
     }
 
-    .wp-code-snippet__code {
+    .citation-options__text {
+        margin: 0;
+        padding: 16px 24px;
+        border: 1px solid $blue-20;
+        background: $gray-10;
+        color: $blue-60;
+        font-family: $monospace-font-stack;
+        font-size: 12px;
+        line-height: calc(16 / 12);
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
 }
