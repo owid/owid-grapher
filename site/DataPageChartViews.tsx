@@ -254,7 +254,7 @@ export function DataPageChartViews({
                 </div>
             )}
             <h2 className="data-page-chart-views__heading">
-                {hasToggle ? "Learn about this data" : "Try these chart views"}
+                Try these chart views
             </h2>
             <ul ref={listRef} className="data-page-chart-views__list">
                 {views.map((view) => {
