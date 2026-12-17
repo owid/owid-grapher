@@ -410,11 +410,11 @@ const ReferencesExplorers = (props: {
                         </a>{" "}
                         (
                         <a
-                            href={`/admin/explorers/${explorer}`}
+                            href={`/admin/explorers/preview/${explorer}`}
                             target="_blank"
                             rel="noopener"
                         >
-                            Edit
+                            Preview
                         </a>
                         )
                     </li>

@@ -1,5 +1,5 @@
 import { SortOrder, GrapherQueryParams } from "@ourworldindata/types"
-import { ColumnSlug, SerializedGridProgram } from "@ourworldindata/utils"
+import { ColumnSlug } from "@ourworldindata/utils"
 
 export enum ExplorerControlType {
     Radio = "Radio",
@@ -72,16 +72,6 @@ export const EXPLORER_EMBEDDED_FIGURE_SELECTOR = "data-explorer-src"
 
 export const ExplorerContainerId = "ExplorerContainer"
 
-export const GetAllExplorersRoute = "allExplorers.json"
-
-export const GetAllExplorersTagsRoute = "allExplorersTags.json"
-
 export const EXPLORERS_ROUTE_FOLDER = "explorers" // Url path: http://owid.org/{explorers}
 export const EXPLORERS_GIT_CMS_FOLDER = "explorers" // Disk path: /home/owid/git-content/{explorers}
 export const EXPLORERS_PREVIEW_ROUTE = `${EXPLORERS_ROUTE_FOLDER}/preview`
-
-export interface ExplorersRouteResponse {
-    success: boolean
-    errorMessage?: string
-    explorers: SerializedGridProgram[]
-}

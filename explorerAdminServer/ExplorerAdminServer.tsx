@@ -1,8 +1,5 @@
 import * as R from "remeda"
-import {
-    ExplorerProgram,
-    ExplorersRouteResponse,
-} from "@ourworldindata/explorer"
+import { ExplorerProgram } from "@ourworldindata/explorer"
 import { getExplorerBySlug, getAllExplorers } from "../db/model/Explorer"
 
 import * as db from "../db/db.js"
@@ -15,24 +12,6 @@ export class ExplorerAdminServer {
 
     private _cachedExplorers: null | Record<string, ExplorerProgram>
     private _cacheTime: Date
-
-    async getAllExplorersCommand(knex: db.KnexReadonlyTransaction) {
-        // Download all explorers for the admin index page
-        try {
-            const explorers = await this.getAllExplorers(knex)
-
-            return {
-                success: true,
-                explorers: explorers.map((explorer) => explorer.toJson()),
-            } as ExplorersRouteResponse
-        } catch (err) {
-            console.log(err)
-            return {
-                success: false,
-                errorMessage: err,
-            } as ExplorersRouteResponse
-        }
-    }
 
     async getExplorerFromSlug(
         knex: db.KnexReadonlyTransaction,

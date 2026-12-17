@@ -15,8 +15,6 @@ import { JsonError, parseIntOrUndefined, slugify } from "@ourworldindata/utils"
 import {
     DefaultNewExplorerSlug,
     EXPLORERS_PREVIEW_ROUTE,
-    GetAllExplorersRoute,
-    GetAllExplorersTagsRoute,
     ExplorerProgram,
 } from "@ourworldindata/explorer"
 import {
@@ -107,24 +105,6 @@ adminRouter.get("/nodeVersion", (req, res) => {
 })
 
 const explorerAdminServer = new ExplorerAdminServer()
-
-getPlainRouteWithROTransaction(
-    adminRouter,
-    `/${GetAllExplorersRoute}`,
-    async (_, res, trx) => {
-        res.send(await explorerAdminServer.getAllExplorersCommand(trx))
-    }
-)
-
-getPlainRouteWithROTransaction(
-    adminRouter,
-    `/${GetAllExplorersTagsRoute}`,
-    async (_, res, trx) => {
-        return res.send({
-            explorers: await db.getExplorerTags(trx),
-        })
-    }
-)
 
 getPlainRouteWithROTransaction(
     adminRouter,

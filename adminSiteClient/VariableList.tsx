@@ -141,7 +141,7 @@ function UsageCell({
             noun: "explorer",
             links: (variable.explorerSlugs ?? []).map((slug) => ({
                 key: slug,
-                href: `/admin/explorers/${slug}`,
+                href: `/admin/explorers/preview/${slug}`,
                 label: slug,
             })),
         },
