@@ -133,14 +133,6 @@ export function getUnitAsCharted(
 }
 
 /**
- * A chart with an indicator to document is a data page whether or not it has
- * a `datapages` row, which wants exactly one Y-indicator, no scatter plot X
- * and descriptive metadata.
- */
-export const hasIndicatorsToDocument = (grapher: GrapherInterface): boolean =>
-    planIndicatorPanes(grapher).length > 0
-
-/**
  * The page's primary indicator gives the page its title and topic, so its
  * pane comes first. It gets a pane even if the chart wouldn't give it one.
  */

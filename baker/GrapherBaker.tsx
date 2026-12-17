@@ -66,32 +66,10 @@ import {
     LoadedIndicatorPane,
     arrangeIndicatorPanes,
     getUnitAsCharted,
-    hasIndicatorsToDocument,
     planIndicatorPanes,
     putPrimaryIndicatorFirst,
 } from "./indicatorPanes.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
-
-export interface PreviewRenderOptions {
-    isPublished: boolean
-    /** Render a data page even if the chart isn't one by the usual rules */
-    forceDatapage?: boolean
-}
-
-/**
- * How an admin preview renders a chart: by the chart's own settings, unless
- * the URL has `?forceDatapage=`
- */
-export const getPreviewRenderOptions = (
-    query: Record<string, unknown>,
-    chart: { published: boolean; forceDatapage: boolean }
-): PreviewRenderOptions => ({
-    isPublished: chart.published,
-    forceDatapage:
-        query.forceDatapage === undefined
-            ? chart.forceDatapage
-            : query.forceDatapage === "true",
-})
 
 const renderDatapageIfApplicable = async (
     grapher: GrapherInterface,
@@ -103,21 +81,15 @@ const renderDatapageIfApplicable = async (
         archiveContextDictionary,
         teamPagePhotos,
         topicAreaAssignments,
-        forceDatapage,
     }: {
         isPublished: boolean
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
         teamPagePhotos?: TeamPagePhoto[]
         topicAreaAssignments?: db.TopicAreaAssignments
-        forceDatapage?: boolean
     }
 ) => {
-    const variable = await getVariableOfDatapageIfApplicable(knex, grapher, {
-        // Every chart with an indicator to document is a data page, without
-        // needing a `datapages` row
-        forceDatapage: forceDatapage || hasIndicatorsToDocument(grapher),
-    })
+    const variable = await getVariableOfDatapageIfApplicable(grapher)
 
     if (!variable) return undefined
 
@@ -461,14 +433,13 @@ export const renderPreviewDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
     chartId: number,
     knex: db.KnexReadonlyTransaction,
-    options: PreviewRenderOptions
+    options: { isPublished: boolean }
 ) => {
     const archiveContextDictionary =
         await getLatestArchivedChartPageVersionsIfEnabled(knex)
     const datapage = await renderDatapageIfApplicable(grapher, true, knex, {
         isPublished: options.isPublished,
         archiveContextDictionary,
-        forceDatapage: options.forceDatapage,
     })
     if (datapage) return datapage
 

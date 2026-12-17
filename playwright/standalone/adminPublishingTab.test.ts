@@ -369,35 +369,3 @@ test.describe("Tags", () => {
         ])
     })
 })
-
-test.describe("Data page", () => {
-    test("forcing a data page saves it right away, without saving the chart", async ({
-        seedChart,
-        openEditor,
-        page,
-    }) => {
-        const chart = await seedChart(lineChart(indicators.lifeExpectancy))
-        const editor = await openEditor(chart)
-        await editor.openTab("Publishing")
-        const toggle = editor.checkbox("Force to be a data page")
-        await expect(toggle).not.toBeChecked()
-
-        const [patchRequest] = await Promise.all([
-            page.waitForRequest(
-                (request) =>
-                    request.method() === "PATCH" &&
-                    new URL(request.url()).pathname ===
-                        `/admin/api/charts/${chart.id}`
-            ),
-            // the toggle flips only once the server has stored the change
-            toggle.click(),
-        ])
-        expect(patchRequest.postDataJSON()).toEqual({ forceDatapage: true })
-        expect((await patchRequest.response())?.ok()).toBe(true)
-        await expect(toggle).toBeChecked()
-
-        const reopened = await openEditor(chart)
-        await reopened.openTab("Publishing")
-        await expect(reopened.checkbox("Force to be a data page")).toBeChecked()
-    })
-})

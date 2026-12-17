@@ -60,7 +60,6 @@ import { generateEmbedSnippet } from "../site/viteUtils.js"
 import {
     renderPreviewDataPageOrGrapherPage,
     renderDataPageV2,
-    getPreviewRenderOptions,
 } from "../baker/GrapherBaker.js"
 import { getTombstoneBySlug } from "../db/model/GdocTombstone.js"
 import {
@@ -317,7 +316,7 @@ getPlainRouteWithROTransaction(
                     chartRow.config,
                     chartRow.id,
                     trx,
-                    getPreviewRenderOptions(req.query, chartRow)
+                    { isPublished: chartRow.published }
                 )
             res.send(previewDataPageOrGrapherPage)
             return

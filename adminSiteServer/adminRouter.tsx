@@ -22,7 +22,6 @@ import {
 import {
     renderDataPageV2,
     renderPreviewDataPageOrGrapherPage,
-    getPreviewRenderOptions,
 } from "../baker/GrapherBaker.js"
 import { getChartConfigById, getChartConfigBySlug } from "../db/model/Chart.js"
 import { getVariableMetadata } from "../db/model/Variable.js"
@@ -185,7 +184,7 @@ getPlainRouteWithROTransaction(
                     chart.config,
                     chart.id,
                     trx,
-                    getPreviewRenderOptions(req.query, chart)
+                    { isPublished: chart.published }
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -212,7 +211,7 @@ getPlainRouteWithROTransaction(
                     chart.config,
                     chart.id,
                     trx,
-                    getPreviewRenderOptions(req.query, chart)
+                    { isPublished: chart.published }
                 )
             res.send(previewDataPageOrGrapherPage)
             return

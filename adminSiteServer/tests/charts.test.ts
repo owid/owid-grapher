@@ -2219,24 +2219,7 @@ describe("Chart publishing", { timeout: 15000 }, () => {
         )
     })
 
-    it("updates forceDatapage without touching publication state", async () => {
-        const chartId = await createDraft()
-
-        const response = await env.request({
-            method: "PATCH",
-            path: `/charts/${chartId}`,
-            body: JSON.stringify({ forceDatapage: true }),
-        })
-        expect(response).toEqual({ success: true })
-
-        const settings = await env.fetchJson(`/charts/${chartId}.settings.json`)
-        expect(settings).toEqual({ forceDatapage: true, published: false })
-
-        const fullConfig = await env.fetchJson(`/charts/${chartId}.config.json`)
-        expect(fullConfig.version).toBe(1)
-    })
-
-    it("rejects a body with neither published nor forceDatapage", async () => {
+    it("rejects a body without a valid published", async () => {
         const chartId = await createDraft()
 
         await env.request({
