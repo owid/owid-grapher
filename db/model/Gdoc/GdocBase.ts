@@ -1618,7 +1618,8 @@ export function makeMultiDimLinkedChart(
 ): LinkedChart {
     let title = config.title.title
     const titleVariant = config.title.titleVariant
-    if (titleVariant) {
+    // Data explorers go by their plain title, as on their card on /explorers.
+    if (titleVariant && !isMultiDimDataExplorer(config)) {
         title = `${title} ${titleVariant}`
     }
     const slug = resolvedSlug ?? originalSlug

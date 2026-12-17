@@ -321,7 +321,6 @@ class TagsCell extends React.Component<{
                 suggestions={availableTags}
                 tagGraphRolesById={tagGraphRolesById}
                 onSave={this.onSaveTags}
-                hasKeyChartSupport
                 hasSuggestionsSupport
                 taggable={{ type: TaggableType.Charts, id: chart.id }}
                 iconOnlyActions

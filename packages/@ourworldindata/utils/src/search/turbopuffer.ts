@@ -61,10 +61,56 @@ export function parseTurbopufferRegions(
 
 /** Cloudflare's guess at where a reader is (`request.cf`) */
 export interface ReaderLocation {
+    /** Decimal degrees; Cloudflare sends them as strings such as "50.11" */
+    latitude?: string | number
+    longitude?: string | number
     /** ISO 3166-1 alpha-2 code */
     country?: string
     /** NA, SA, EU, AF, AS, OC or AN */
     continent?: string
+}
+
+/** Where each region's data centers are, as [latitude, longitude] */
+const REGION_COORDINATES: Record<TurbopufferRegion, readonly [number, number]> =
+    {
+        "aws-eu-central-1": [50.11, 8.68], // Frankfurt
+        "aws-us-west-2": [45.84, -119.7], // Boardman, Oregon
+    }
+
+/**
+ * Head start Oregon gets over Frankfurt when comparing distances. The cables
+ * across the Pacific run nearly straight, while traffic from East Asia to
+ * Europe goes the long way round, so by distance alone Hong Kong, Shanghai,
+ * Taipei, Seoul and Manila would pick Frankfurt even though Oregon answers
+ * them ~100 ms sooner (~100–130 ms against 200+). 2,000 km flips those and
+ * leaves Singapore, India and the rest of Southeast Asia with Frankfurt.
+ */
+const OREGON_HEAD_START_KM = 2000
+
+const EARTH_RADIUS_KM = 6371
+
+/** Great-circle distance in km (haversine) */
+function distanceKm(
+    [lat1, lon1]: readonly [number, number],
+    [lat2, lon2]: readonly [number, number]
+): number {
+    const rad = Math.PI / 180
+    const dLat = (lat2 - lat1) * rad
+    const dLon = (lon2 - lon1) * rad
+    const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a))
+}
+
+function readerCoordinates(
+    location: ReaderLocation | undefined
+): [number, number] | undefined {
+    const lat = Number.parseFloat(String(location?.latitude))
+    const lon = Number.parseFloat(String(location?.longitude))
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return
+    return [lat, lon]
 }
 
 const CONTINENTS_NEARER_OREGON = new Set(["NA", "SA", "OC"])
@@ -82,17 +128,29 @@ const COUNTRIES_NEARER_OREGON = new Set([
 ])
 
 /**
- * The configured regions in the order a reader there should try them: Oregon
- * first for the Americas, Oceania and East Asia, Frankfurt first for everyone
- * else, then the others as fallbacks
+ * The configured regions in the order a reader there should try them: the
+ * nearer of Frankfurt and Oregon first, then the others as fallbacks. Nearer
+ * is by great-circle distance from the reader's coordinates, with Oregon's
+ * head start for the Pacific (`OREGON_HEAD_START_KM`). Without coordinates it
+ * goes by continent and country: Oregon for the Americas, Oceania and East
+ * Asia, Frankfurt for everyone else.
+ *
+ * This isn't a nice solution, just a stopgap: a static guess from where
+ * Cloudflare places the reader, with a hand-tuned fudge for East Asia. A
+ * cleaner one would pick by measured latency, e.g. a running average of each
+ * region's response time per Cloudflare data center.
  */
 export function turbopufferRegionsForReader(
     location: ReaderLocation | undefined,
     regions: readonly TurbopufferRegion[]
 ): TurbopufferRegion[] {
-    const nearOregon =
-        CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
-        COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
+    const coordinates = readerCoordinates(location)
+    const nearOregon = coordinates
+        ? distanceKm(coordinates, REGION_COORDINATES["aws-us-west-2"]) -
+              OREGON_HEAD_START_KM <
+          distanceKm(coordinates, REGION_COORDINATES["aws-eu-central-1"])
+        : CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
+          COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
     const nearer: TurbopufferRegion = nearOregon
         ? "aws-us-west-2"
         : DEFAULT_TURBOPUFFER_REGION
@@ -224,7 +282,10 @@ export interface TurbopufferQuery {
     /** Filters every row must pass, e.g. from `chartFilters` */
     filters?: Filter[]
     limit?: number
-    /** Also match the whole query within one typo */
+    /**
+     * Also match a one-word query within one typo; a longer query's typos are
+     * left to its other words and, with `rerank`, the vector half
+     */
     fuzzy?: boolean
     /** Score the text match's and a vector search's candidates with the rerank model */
     rerank?: boolean
@@ -353,6 +414,29 @@ function textClauses(
     return { terms, filters }
 }
 
+/**
+ * Whether the query is in Latin script, the only one a fuzzy match is for:
+ * every row's `search_text` is in English, so a query in another script
+ * matches nothing fuzzily, and turbopuffer then spends seconds on it
+ * (Cyrillic and Greek queries of 15–60 characters took 0.9–4.7 s instead of
+ * ~0.15 s, December 2026). The vector half still finds what such a query means.
+ */
+const isLatinScript = (query: string): boolean =>
+    /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u.test(query)
+
+/**
+ * Whether the query is a single word, the only kind a fuzzy match helps.
+ * turbopuffer matches the whole query as one string, so its cost grows with
+ * the query's length: it added 0.6–1.6 s of server time to a query of several
+ * words or a long slug (production, December 2026). Without it, 16 of 18
+ * queries of several words found the same top 10 charts, typos included
+ * ("life expectncy", "obeisty rate"), since their other words and the vector
+ * half find them. Hyphens and underscores split words too, so a pasted slug
+ * counts as several.
+ */
+const isOneWord = (query: string): boolean =>
+    query.trim().split(/[\s_-]+/).length === 1
+
 /** Matches `search_text` within one edit for queries of 6+ characters; the whole query is one string */
 const fuzzyMatch = (query: string): Filter => [
     "search_text",
@@ -459,9 +543,9 @@ function buildTextQuery(
         matchFilters.push(...synonymFilters(index, synonyms))
     }
     terms.push(["Product", POPULARITY_WEIGHT, POPULARITY])
-    if (params.fuzzy) {
-        terms.push(fuzzyMatch(query))
-        matchFilters.push(fuzzyMatch(query))
+    if (params.fuzzy && isOneWord(query) && isLatinScript(query)) {
+        terms.push(fuzzyMatch(query.trim()))
+        matchFilters.push(fuzzyMatch(query.trim()))
     }
 
     return {
@@ -538,11 +622,14 @@ export interface TurbopufferResult {
 }
 
 /**
- * How long a query waits for a region before trying the next one. In-region
- * searches take 100–250 ms on turbopuffer's side, so this only cuts off a
- * region that's down or stuck; the last region gets no limit.
+ * How long a query waits for a region before trying the next one; the last
+ * region gets no limit. A region that's down usually fails at once (no
+ * connection, a 5xx), so this is for one that takes the query and hangs. It
+ * sits well above the slowest healthy searches (long multi-word queries took
+ * up to ~2.5 s on turbopuffer's side, December 2026): cutting one of those off
+ * doesn't make it faster, it reruns the same slow query in the farther region.
  */
-export const TURBOPUFFER_REGION_TIMEOUT_MS = 2000
+export const TURBOPUFFER_REGION_TIMEOUT_MS = 10_000
 
 /**
  * Failures another region could answer: no response, a timeout, a missing

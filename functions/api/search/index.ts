@@ -30,6 +30,7 @@ import {
     searchChartsTurbopuffer,
     searchPagesTurbopuffer,
     TurbopufferRequest,
+    TurbopufferTiming,
 } from "./turbopufferSearch.js"
 import { cachedJson, RESPONSE_CACHE_SECONDS } from "./searchCache.js"
 
@@ -126,6 +127,55 @@ async function fetchTagGraph(
     return response.json()
 }
 
+/**
+ * Which kind of search the request is, on its trace, so the Sentry dashboard
+ * can chart each type and engine apart (all share the /api/search route)
+ */
+function recordSearchKind(searchType: string, engine: string): void {
+    const span = Sentry.getActiveSpan()
+    const rootSpan = span && Sentry.getRootSpan(span)
+    rootSpan?.setAttributes({
+        "search.type": searchType,
+        "search.engine": engine,
+    })
+}
+
+/**
+ * Where a turbopuffer search's time went: whether the edge cache answered,
+ * and each query's region, wait, turbopuffer's own time and how warm its
+ * cache was. It goes on the request's trace, so the Sentry dashboard can tell
+ * a slow region or a cold namespace from the network, and into a
+ * Server-Timing header for anyone timing the API from outside.
+ */
+function recordSearchTiming(
+    computed: boolean,
+    timings: TurbopufferTiming[]
+): string {
+    const span = Sentry.getActiveSpan()
+    const rootSpan = span && Sentry.getRootSpan(span)
+    rootSpan?.setAttributes({
+        "search.edge_cache": computed ? "miss" : "hit",
+        "search.tpuf_queries": timings.length,
+        ...(timings.length > 0 && {
+            "search.tpuf_region": timings[0].region,
+            "search.tpuf_ms": Math.max(...timings.map((t) => t.ms)),
+            "search.tpuf_server_ms": Math.max(
+                ...timings.map((t) => t.serverMs)
+            ),
+            "search.tpuf_cache_temperature": timings
+                .map((t) => t.cacheTemperature)
+                .join(","),
+        }),
+    })
+    return [
+        `edge-cache;desc=${computed ? "miss" : "hit"}`,
+        ...timings.map(
+            (t, i) =>
+                `tpuf-${i};dur=${t.ms};desc="${t.namespace} ${t.region} ${t.cacheTemperature} server=${t.serverMs}ms${t.rerankMs !== undefined ? ` rerank=${t.rerankMs}ms` : ""}"`
+        ),
+    ].join(", ")
+}
+
 export const onRequestGet: PagesFunction<Env> = async (context) => {
     const { request, env } = context
     const url = new URL(request.url)
@@ -154,6 +204,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             throw new SearchValidationError(
                 `Invalid engine parameter: "${engine}". Engine must be one of: ${SEARCH_ENGINES.join(", ")}`
             )
+        recordSearchKind(searchType, engine)
 
         // utm_* tags are expected noise, not mistakes worth a warning
         const sentParams = [...new Set(url.searchParams.keys())]
@@ -343,9 +394,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             context.waitUntil(promise)
         const loadTagGraph = lazy(() => fetchTagGraph(env, baseUrl))
 
+        // Filled only when the answer isn't cached at the edge
+        let computed = false
+        const timings: TurbopufferTiming[] = []
         const searchTurbopuffer = async (): Promise<
             SearchApiResponse | SearchPagesApiResponse
         > => {
+            computed = true
             if (!env.TURBOPUFFER_API_KEY)
                 throw new Error("TURBOPUFFER_API_KEY is not set")
             const tpuf: TurbopufferRequest = {
@@ -356,6 +411,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     parseTurbopufferRegions(env.TURBOPUFFER_REGIONS)
                 ),
                 cache: { origin: url.origin, waitUntil },
+                timings,
             }
             switch (searchType) {
                 case "charts":
@@ -454,10 +510,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         )
             await assertTopicsInTagGraph(filters, loadTagGraph)
 
+        const serverTiming =
+            engine === "turbopuffer"
+                ? recordSearchTiming(computed, timings)
+                : undefined
+
         return new Response(JSON.stringify({ ...results, warnings }, null, 2), {
             status: 200,
             headers: {
                 "Content-Type": "application/json",
+                ...(serverTiming && { "Server-Timing": serverTiming }),
                 "Cache-Control": "public, max-age=600", // 10 minutes
                 "Access-Control-Allow-Origin": "*", // Allow CORS for API usage
             },
