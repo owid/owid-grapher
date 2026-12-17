@@ -7,7 +7,10 @@ import {
 import "../../db.js"
 import { findSingleIndicatorView } from "./GdocBase.js"
 
-const makeView = (povertyLine: string, indicatorIds: number[]): ViewEnriched => ({
+const makeView = (
+    povertyLine: string,
+    indicatorIds: number[]
+): ViewEnriched => ({
     dimensions: { poverty_line: povertyLine },
     indicators: { y: indicatorIds.map((id) => ({ id })) },
     fullConfigId: `view-${povertyLine}`,
@@ -26,7 +29,11 @@ const config: MultiDimDataPageConfigEnriched = {
             ],
         },
     ],
-    views: [makeView("3", [1]), makeView("10", [2]), makeView("several", [1, 2])],
+    views: [
+        makeView("3", [1]),
+        makeView("10", [2]),
+        makeView("several", [1, 2]),
+    ],
 }
 
 describe(findSingleIndicatorView, () => {
