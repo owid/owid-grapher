@@ -4,6 +4,7 @@ import { ChartRecordType, SearchChartHit } from "@ourworldindata/types"
 import { SearchChartHitRichData } from "./search/SearchChartHitRichData.js"
 import { SiteQueryClientProvider } from "./SiteQueryClientProvider.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
+import { relatedChartClickContext } from "./relatedChartClickContext.js"
 
 export const RELATED_DATA_CHARTS_ID = "explore-related-charts"
 
@@ -40,6 +41,7 @@ export const RelatedDataCharts = ({
     id?: string
 }) => {
     if (charts.length === 0) return null
+    const shownChartIds = charts.map((chart) => chart.chartId)
 
     return (
         <SiteQueryClientProvider>
@@ -66,7 +68,10 @@ export const RelatedDataCharts = ({
                                                 chart.slug,
                                                 ...(vizType ? [vizType] : []),
                                             ].join(":"),
-                                            chart.tier
+                                            relatedChartClickContext(
+                                                chart,
+                                                shownChartIds
+                                            )
                                         )
                                     }
                                 />

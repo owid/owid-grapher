@@ -679,6 +679,13 @@ export const getMostViewedGrapherIdsByChartType = async (
     return ids.map((row) => row.id)
 }
 
+/**
+ * The order of a chart's related charts: by `rankingScore`, the stored order
+ * (e.g. a daily shuffle), where it is set, else by coview `score`. Needs
+ * `related_charts` joined as `rc`.
+ */
+export const RELATED_CHARTS_ORDER = `rc.rankingScore IS NULL, rc.rankingScore DESC, rc.score DESC, rc.relatedChartId`
+
 // Needs `charts` joined under that name
 const LISTED_CHART_CLAUSE = `-- sql
     charts.published
@@ -688,8 +695,9 @@ const LISTED_CHART_CLAUSE = `-- sql
         WHERE ct.chartId = charts.id AND t.name = '${UNLISTED_TAG_NAME}'
     )`
 
-// Currently only returns charts from ETL (i.e. with "production" as reviewer)
-// Can be changed if we we want manually-added related charts
+// Currently only returns machine-written charts (i.e. with "production" as
+// reviewer). Can be changed if we we want manually-added related charts.
+// Ordered by the stored ranking where there is one, else by coview score
 export const getRelatedChartsForChart = async (
     knex: db.KnexReadonlyTransaction,
     chartId: number,
@@ -702,7 +710,8 @@ export const getRelatedChartsForChart = async (
                 charts.id AS chartId,
                 chart_configs.slug,
                 chart_configs.config->>"$.title" AS title,
-                chart_configs.config->>"$.variantName" AS variantName
+                chart_configs.config->>"$.variantName" AS variantName,
+                rc.rankingVersion
             FROM ${RelatedChartsTableName} rc
             JOIN charts ON charts.id = rc.relatedChartId
             JOIN chart_configs ON charts.configId = chart_configs.id
@@ -711,7 +720,7 @@ export const getRelatedChartsForChart = async (
                 AND rc.reviewer = 'production'
                 AND rc.label = 'good'
                 AND ${LISTED_CHART_CLAUSE}
-            ORDER BY rc.score DESC
+            ORDER BY ${RELATED_CHARTS_ORDER}
             LIMIT ?
         `,
         [chartId, limit]

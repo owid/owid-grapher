@@ -1,0 +1,313 @@
+cases:
+  - name: pr-7276
+    base: 08ccc8233a812ecb89c8f1384959ed7d148d3c95
+    head: 80b6b14fd0726122d978c1f77280494b89456545
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/axis/AxisConfig.ts
+        line: 151
+        severity: important
+        summary: "The new tickFontSize and labelFontSize pass 11.5 to scaleFontSize, but the code they replace, Math.floor(GRAPHER_FONT_SCALE_12 * fontSize), gave 12 at the default base of 16. Axis tick and label text, and the vertical and thumbnail labels converted the same way, shrink by half a pixel at the default size, which the refactor was meant to leave unchanged."
+        failure_scenario: A line chart at base font size 16 used to draw its y-axis tick labels at 12px; after this change they are drawn at 11.5px.
+    source: "fixed in #7282"
+  - name: pr-5633
+    base: 91c0e481ecc2bcf0696a66864ab2446e50a7f447
+    head: d75d810f29ad4ab2a404fe37061a299dc7a809bb
+    expected_findings:
+      - file: adminSiteClient/GdocsPreviewPage.tsx
+        line: 98
+        severity: important
+        summary: 'Url.setQueryParams returns a new Url instead of changing the one it is called on, and fetchGdoc throws its result away, so url.fullUrl is /api/gdocs/<id> with neither contentSource nor acceptSuggestions. The "Preview suggestions" switch has no effect, and the contentSource the old code sent in the URL is lost for both fetches.'
+        failure_scenario: 'An editor turns on "Preview suggestions" for a doc that has a suggested edit; the request carries no acceptSuggestions=true and the preview still shows the text without the edit.'
+    source: "fixed in #5635"
+  - name: pr-6715
+    base: fbe1fa2ff8a8a910acb7e2304906d4476292712f
+    head: 09dc027e9e73908e2ed2656b3c48f2fce2d21c36
+    expected_findings:
+      - file: site/search/queries.ts
+        line: 322
+        severity: important
+        summary: 'queryDataInsights and queryArticles add the selected countries to the query as quoted exact phrases. searchSingleForHitsWithClosestMatches retries an empty search with removeWordsIfNoResults "allOptional", which can drop those country phrases, so a country-filtered search shows results unrelated to the country under a closest-matches notice that blames the text query.'
+        failure_scenario: 'A search for "malaria" filtered to Peru finds no data insights; the fallback drops "Peru" and shows malaria data insights about other countries as closest matches.'
+    source: "fixed in #7328"
+  - name: pr-6905
+    base: 8fb85c397b21a15c55dff4805cf3267cedbbab9c
+    head: d532d83cde33401e18174c1ffc5b07be9294fd84
+    expected_findings: []
+    source: "healthy, control for pr-7276"
+  - name: pr-5762
+    base: 1a57f26fc80e424ca09275c272d38d63461575f6
+    head: b14cb0e763cf6510ace818c5084baa37f71314d7
+    expected_findings: []
+    source: "healthy, control for pr-5633"
+  - name: pr-6726
+    base: 41d00ca714a9efeefe12034d75719a49f25ad11b
+    head: 67c0bee6a27312745098e188d65f00b382015dbf
+    expected_findings: []
+    source: "healthy, control for pr-6715"
+
+  - name: pr-5974
+    base: 43a9b63da86d7af7b285fbef557a9556a10f39cb
+    head: 5299941da2ef6699a42b203aaa76347816954559
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/PeerCountrySelection.ts
+        line: 162
+        severity: important
+        summary: "`nonOwidContinent` is picked with `parentRegions.find((r) => checkIsAggregate(r))` before availability is checked, so it is always the first aggregate in regions.json order. If that aggregate isn't in the chart's data, `isAvailable(nonOwidContinent)` fails and no regional peer is added, even when a later parent aggregate is available. The same pattern applies to `incomeGroup`; the availability check belongs inside the `find` predicate."
+        failure_scenario: 'A chart has data for "World", "Europe (WHO)" and "High-income countries" but not "Europe" or "European Union (27)". The user selects Germany. The OWID continent is unavailable, so the code falls back to the first aggregate, "European Union (27)", which is also unavailable. Peers come out as ["World", "High-income countries"] and "Europe (WHO)" is never offered.'
+    source: "fixed in #6067"
+  - name: pr-5975
+    base: 5299941da2ef6699a42b203aaa76347816954559
+    head: 96e4aafc35d49bc440c0d69acaed7c48c322154f
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/PeerCountrySelection.ts
+        line: 57
+        severity: important
+        summary: "selectPeerCountriesForGrapher gains an explicit `options.targetCountry`, but still returns [] whenever `grapherState.selection.numSelectedEntities !== 1`. Search now routes through this function with a target country, and the grapher's default selection rarely has exactly one entity, so search result previews lose their peer countries and fall back to the chart's default entities."
+        failure_scenario: 'A chart''s default selection is ["France", "Spain", "Italy"] and its peer strategy is ParentRegions. A user searches for "Kenya"; selectPeerEntitiesForSearch calls selectPeerCountriesForGrapher(grapherState, { targetCountry: "Kenya" }), which sees 3 selected entities and returns []. The preview shows Kenya with France, Spain and Italy instead of Kenya, Africa, Low-income countries and World.'
+    source: "fixed in #6068"
+  - name: pr-5915
+    base: e0831227bcbfd4be36bd36b21cb533ae567f29ee
+    head: 6f77c4311e0ed8c7277e545eabbd7a7a8db9ac2e
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/barCharts/DiscreteBarChart.tsx
+        line: 348
+        severity: important
+        summary: 'Switching the d3Bars selector to "rect.bar" (and adding className="bar") activates animateBarWidth, which the old "g.bar > rect" selector never matched. It runs on every componentDidUpdate and sets each rect''s width from this.barWidths[i] by DOM index, but the rects now live in a react-move NodeGroup that keeps a removed entity''s row rendered while it exits. The DOM list and barWidths no longer line up, so the last bar gets an undefined width and disappears; React doesn''t restore the D3-written attribute.'
+        failure_scenario: "A discrete bar chart shows World, Germany, Japan and Hong Kong; the user deselects Germany. barWidths has 3 entries but 4 rect.bar elements remain while Germany's row exits, so the fourth rect gets barWidths[3] === undefined and Hong Kong's bar vanishes while its value label stays."
+    source: "fixed in #5950"
+  - name: pr-7621
+    base: c67a1ceb2891d6164d8edb55a47985c867aafb02
+    head: beb18fa6b9b726494752b433d6102ad8e2191734
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/Grapher.tsx
+        line: 837
+        severity: important
+        summary: "tinykeys listens on keydown and by default ignores only events targeted at input, select, textarea or contenteditable elements. react-aria's Autocomplete, used by the searchable Dropdown, stops the input's keydown and re-dispatches a copy on the virtually focused option, which bubbles to window with a non-input target. Letter shortcuts therefore fire while the user types into a dropdown search, and the handler's preventDefault makes Autocomplete cancel the keystroke. Mousetrap bound bare characters on keypress, which react-aria doesn't re-dispatch."
+        failure_scenario: 'On a standalone explorer page with shortcuts enabled, the user opens a searchable indicator dropdown and types "gas". The re-dispatched "g" keydown reaches window, the "g" shortcut toggles the globe, and the search box shows "as".'
+    source: "fixed in #7708"
+  - name: pr-5393
+    base: 419ba04ed8ed58f033467ddd6c6241efc1953c10
+    head: 43913a70e1d5b95661a5c0a1943e26d714ec4215
+    expected_findings:
+      - file: db/model/Dataset.ts
+        line: 144
+        severity: important
+        summary: 'The multi-dim usage check matches `config LIKE ''%"id":<id>%''` with no space after the colon, but multi_dim_data_pages.config is a MySQL JSON column, and MySQL stores JSON in its normalized form with a space after the colon (`"id": 123`). The LIKE never matches, multiDimCount is always 0, and a dataset can be archived while multi-dim pages still use its indicators. The pattern would also match ids sharing a prefix; multi_dim_x_chart_configs has a variableId column that could be joined instead.'
+        failure_scenario: 'Dataset 42 has indicator 9001, the y indicator of a published multi-dim page whose stored config holds `"id": 9001`. An admin archives dataset 42; the check runs `LIKE ''%"id":9001%''`, finds nothing, and the archive succeeds while the page still depends on it.'
+      - file: db/model/Dataset.ts
+        line: 144
+        severity: important
+        summary: "The query adds one unindexed `mdp.config LIKE '%...%'` clause per indicator in the dataset, joined with OR, each scanning the JSON text of every multi-dim page. For a large dataset the SQL becomes huge and slow, and the archive request times out instead of answering."
+        failure_scenario: "Dataset 77 has 5,000 indicators. Clicking archive builds a WHERE with 5,000 OR'd LIKE clauses over every multi_dim_data_pages row, the request runs past the gateway timeout, and the admin can neither archive the dataset nor see why."
+    source: "fixed in #7482"
+  - name: pr-5906
+    base: 9181a94cbab2402a54297c7a4f19e536664cf246
+    head: 5cf111a22640cc4f37ae0faaf88eced18f48873f
+    expected_findings:
+      - file: adminSiteServer/authentication.ts
+        line: 144
+        severity: important
+        summary: "When the API key's owner is a superuser and sends x-act-as-user, apiKeyAuthMiddleware swaps in the impersonated user without checking that the key owner is still active. requireAdminAuthMiddleware later checks only res.locals.user.isActive, which is now the impersonated user's, so deactivating a superuser doesn't stop their existing API key from getting admin access through any active user."
+        failure_scenario: "Superuser 5 is deactivated but their API key remains. A request with that key and `x-act-as-user: 12` (an active user) sets res.locals.user to user 12 and passes the admin check, while the same key without the header gets a 403."
+    source: "fixed in #6224"
+  - name: pr-6191
+    base: efa3c8bacf5ed98c42a8d7e18dae160a3b789fc7
+    head: 23cf4b6aca6b0d21783a8235f869ad347ba7bf42
+    expected_findings:
+      - file: baker/algolia/utils/pagesChronological.ts
+        line: 63
+        severity: important
+        summary: "The gdoc save handler now calls `indexIndividualGdocInChronological` on publish and update, and that function never checks whether `publishedAt` is in the future. A gdoc scheduled for later is written to the public pages-chronological index, which feeds functions/atom.xml.ts, as soon as it is published. The sibling paths `indexIndividualGdocPost` and `indexIndividualProfile` return early when `publishedAt.getTime() > Date.now()`, and the full rebuild filters on `publishedAt <= NOW()`."
+        failure_scenario: 'An author publishes an article with slug "new-energy-report" and `publishedAt` three days ahead. The record is saved to the pages-chronological index immediately, and the unreleased article appears in the public atom feed three days early.'
+    source: "fixed in #6570"
+  - name: pr-6959
+    base: 9cede3f4509f554c181690538981e79dcbc09040
+    head: d86e8c113a1cd70a47fc573785192fef088d5c56
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/chart/ToleranceNotice.ts
+        line: 49
+        severity: important
+        summary: "`makeToleranceNotice` bounds the stated window with `inputTable.timeRange`, which spans every column in the chart's table, not just the columns tolerance was applied to. When an unrelated column, such as a scatter's size column, runs far past the plotted indicators, the notice names years the indicators have no data for and misstates where substituted values can come from."
+        failure_scenario: 'A scatter plots gini against income, both with tolerance 5 and data only for 2020 and 2025, sized by population with projections to 2100. At 2025 one country''s 2020 gini is shown, and the note reads "the closest year between 2020 and 2030" although no data exists after 2025; the accurate window is 2020 to 2024.'
+    source: "fixed in #7322"
+  - name: pr-5770
+    base: 1e1145fe76db49a2f2262b86de4aa9709310b3da
+    head: 4d44c2e022a8f90f8bfa7172a8ac0894ef52c8fb
+    expected_findings:
+      - file: functions/_common/grapherTools.ts
+        line: 169
+        severity: important
+        summary: '`fetchGrapherConfig` declares `searchParams?: URLSearchParams` as optional but now calls `searchParams.has("nocache")` unconditionally. The by-uuid config handler calls `fetchGrapherConfig` without `searchParams`, so every config request by UUID throws a TypeError and returns a 500; the functions tsconfig has no strictNullChecks to catch it. That handler would also never forward `nocache`.'
+        failure_scenario: 'A request to /grapher/by-uuid/0d4f5a9e-1234-4abc-9def-001122334455.config.json calls `fetchGrapherConfig` with `searchParams` undefined and fails with "Cannot read properties of undefined (reading ''has'')" instead of returning the config.'
+    source: "fixed in #5780"
+  - name: pr-5790
+    base: 7e56721a710075123e7071a5763913c390287532
+    head: aef0f5c1f7751fa600cacdcf3dda5c4e9729809b
+    expected_findings: []
+    source: "healthy, control for pr-5974"
+  - name: pr-6066
+    base: 3a14c14e61c9f13eefa6e4d5154706824acdb492
+    head: 19e759f11026525be8ff7a762d519e426d537b0a
+    expected_findings: []
+    source: "healthy, control for pr-5975"
+  - name: pr-5719
+    base: ecf853ebe0cdfbf3d8b3934fe958451684df58df
+    head: c1cc15fd56c1671be94d531b3f48c06e152a9f74
+    expected_findings: []
+    source: "healthy, control for pr-5915"
+  - name: pr-7181
+    base: 2106b49613d5406d6d20789f291f8670b584be33
+    head: 6a599507dc43fcc13c409616fc297c6126543980
+    expected_findings: []
+    source: "healthy, control for pr-7621"
+  - name: pr-5383
+    base: 753298c2ca6fa0f079898cbb641bafa50540dcc0
+    head: c5722c3f7a886328a5787967f7bc39a26c495cab
+    expected_findings: []
+    source: "healthy, control for pr-5393"
+  - name: pr-6136
+    base: 90a09719cfd269ef916e1d05faff44f83c788315
+    head: d99b3daaa79ee2e6c25d704d581cb0e0ab841511
+    expected_findings: []
+    source: "healthy, control for pr-5906"
+  - name: pr-7463
+    base: ea1e68da07f66271bdf9b0aa6cd3f0296c7efed0
+    head: 4d841dac5b4dc3d193fee2ccd54f440ef850c4a5
+    expected_findings: []
+    source: "healthy, control for pr-6191"
+  - name: pr-7281
+    base: 46cfa70c7ebb901f26bc824e21c58bdb3298a805
+    head: 08ccc8233a812ecb89c8f1384959ed7d148d3c95
+    expected_findings: []
+    source: "healthy, control for pr-6959"
+  - name: pr-6186
+    base: efb74c9bb880b581c7bd9caa15bc3a0596fbf072
+    head: 428005f23b70fe6b7953064e2244421b4328cbae
+    expected_findings: []
+    source: "healthy, control for pr-5770"
+
+  - name: pr-6958
+    base: 8fe7dfafb453000fb54bc8edfa8d71c524dc5017
+    head: 791980a9ebcf624a487c242682b21d0060cc3c93
+    expected_findings:
+      - file: baker/MultiDimBaker.tsx
+        line: 151
+        severity: important
+        summary: "getMultiDimViewTitle checks the indicator's presentation.titlePublic before the view's chartConfig.title, and the new getMultiDimPageCompanion uses it for the per-view titles that rewriteMetaTags serves to search engines. In the browser, document.title and the chart heading come from GrapherState's effectiveTitle, which prefers the authored config title. So any view with its own config title gets one title from the server and a different one on the page."
+        failure_scenario: 'A view''s chart config title is "Expected years of schooling among children in pre-primary education" and its indicator''s titlePublic is "School life expectancy in pre-primary education". The CF Function serves the titlePublic text as the page <title>, while the chart and the client-side document.title show the config title.'
+    source: "fixed in #7452"
+  - name: pr-6495
+    base: e90332ce6fe7b3fd6e37f4e1b3b5fee905013e48
+    head: c1e6691f0854cae6ee320c382fe17f10006d4da9
+    expected_findings:
+      - file: bespoke/projects/demography/src/helpers/urlState.ts
+        line: 179
+        severity: important
+        summary: "When any control point of an assumption differs from baseline, simulationStateToQueryParams writes all three points, rounded with toFixed (1 decimal for fertility and migration, 0 for life expectancy). After a reload the rounded URL values replace the baseline for points the user never touched, and the modified checks compare with Math.abs(user - baseline) >= 0.01, so the rounding counts as a user change and every point of that assumption is flagged as modified. Unchanged points should stay out of the URL, or the checks should compare at the URL's precision."
+        failure_scenario: "Baseline fertility is 1.26, 1.38 and 1.48 for 2030, 2050 and 2100. The user drags only 2050 to 2.0, the URL becomes demographyFertility=1.3,2.0,1.5, and after a reload the summary table marks all three years as changed instead of just 2050."
+    source: "fixed in #6546"
+  - name: pr-6664
+    base: 54f53eeb1dce253c383037c56f2a30922ccdb4a3
+    head: d7f0cf3874fb8322ed4de0c348961f0e0255a8e2
+    expected_findings:
+      - file: site/useWideBlockInView.ts
+        line: 22
+        severity: important
+        summary: 'WIDE_BLOCK_SELECTORS decides which blocks collapse the sidebar by column span (span-cols-12 / span-cols-14), but what matters is the left edge: the expanded sidebar spills from the outer track into the start of the inner columns, so every block starting at col-start-2 overlaps it. Left-aligned blocks (recirc, aside and subscribe-banner "--left" layouts, "col-start-2 span-cols-3") are never observed, so the sidebar stays expanded over them and hides their left part.'
+        failure_scenario: "A topic page with the sidebar ToC has a left-aligned recirc block halfway down. At a 1440px window the outer track is about 80px but the expanded panel is 273px wide; the hook reports no wide block, and roughly the first 190px of the recirc box sit under the ToC links."
+    source: "fixed in #6859"
+  - name: pr-6579
+    base: 2d03430da26b3469315e90851d2164c71897c7ca
+    head: 716703e53fe2c6953c12cdb5896d3d33e858f145
+    expected_findings:
+      - file: site/DataPageV2Content.tsx
+        line: 212
+        severity: important
+        summary: 'The "Related research and writing" block (DataPageResearchAndWriting) used to render on every data page; it now renders only under `useNewDatapageDesign`, and the `!useNewDatapageDesign` branch that rebuilds the old layout leaves it out. `useNewDatapageDesign` is true only for the slugs in the experiment, so every other data page, the control layout the experiment should leave unchanged, loses its related research section.'
+        failure_scenario: '/grapher/child-mortality is not in the experiment and has 3 related articles. Before this change it showed the research cards above "Explore charts that include this data"; after it, the cards are gone.'
+    source: "fixed in #6757"
+  - name: pr-6285
+    base: 4808280688dc52f10358f8a25c96adfe32a2c57d
+    head: 6938501e6b39117b88cede520f85e6b30e96949e
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/GrapherState.tsx
+        line: 1949
+        severity: important
+        summary: "The new early return `if (this.validChartTypes.length < 2) return` in ensureEntitySelectionIsSensibleForTab skips all entity-selection fixing for any Grapher with a single chart type. Multi-dim and explorer pages call onChartSwitching after loading a view whose config has one chart type; previously that re-applied the authored selection when switching to a type that needs entities, such as a line chart. Now the empty selection left by a Marimekko or scatter view stays and the new chart shows nothing."
+        failure_scenario: 'An mdim view shows a Marimekko with an empty selection. The user picks a view whose config is a LineChart only; onChartSwitching returns early because validChartTypes is ["LineChart"], and the line chart renders with no entities instead of the author''s default countries.'
+    source: "fixed in #6319"
+  - name: pr-6046
+    base: d8009214b2af15c702daf20d79d498d4dbb85f70
+    head: 514e1faed1fa421bed8dc4bd8a979245d452dc9c
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/GrapherState.tsx
+        line: 1893
+        severity: important
+        summary: "checkSingleTimeSelectionPreferred returns true for every ScatterPlot tab, so ensureTimeHandlesAreSensibleForTab collapses the time handles to a single point whenever it runs for a scatter. That is meant for scatter as a secondary tab, but it also fires when the scatter is the chart's main type with an authored time range, such as a connected scatter, silently turning the range into one year. The code just above notes that scatters were excluded because a range is possible."
+        failure_scenario: 'A connected scatter is authored from 1976 to 2023. Search builds its preview via configureGrapherStateTab, which calls ensureTimeHandlesAreSensibleForTab("ScatterPlot"); the handles become [2023, 2023] and the thumbnail shows one dot per entity instead of the connected line.'
+    source: "fixed in #6285"
+  - name: pr-7789
+    base: 9590390ec6928997e74a769a21f9f76c6612ebad
+    head: 3fd26f38005958982932df3c3a3e9c0b75b666b4
+    expected_findings:
+      - file: db/model/Gdoc/GdocBase.ts
+        line: 1605
+        severity: important
+        summary: 'makeMultiDimLinkedChart now always sets thumbnail to `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${slug}.png` for data-explorer multi-dims. In archive builds GRAPHER_DYNAMIC_THUMBNAIL_URL is the empty string, so the thumbnail becomes "/<slug>.png", which Thumbnail treats as an uploaded-image filename; Image finds no such image and renders nothing. The card loses the default thumbnail it showed before, when thumbnail was undefined. The thumbnail should only be set when the base URL is non-empty.'
+        failure_scenario: 'A gdoc links to /grapher/energy-mix, a data-explorer multi-dim. In the archive bake the thumbnail is "/energy-mix.png", no image with that filename exists, and the archived page''s card shows an empty thumbnail slot instead of the default thumbnail.'
+    source: "fixed in #7797"
+  - name: pr-5799
+    base: f345ffc3bdcd0e3171a6291990aaf010d4b54be0
+    head: 980caa2b0ba7d705c58eb57fe323ea4bc6ab8ba6
+    expected_findings:
+      - file: site/multiDim/MultiDim.tsx
+        line: 178
+        severity: important
+        summary: "Guided chart links for multi-dims no longer clear the grapher's query params; GuidedChart passes the link's params to MultiDim as additionalQueryParams. MultiDim still builds newGrapherParams from grapherState.changedParams, the previous view's state, and only overlays the link's params, so any param the guided link omits, such as country, carries over from whatever was shown before."
+        failure_scenario: 'An article has guided links A (?metric=deaths&country=USA~CHN) and B (?metric=cases). The reader clicks A, then B; B''s params become {country: "USA~CHN", metric: "cases"}, so view B shows USA and China instead of its authored default selection.'
+      - file: site/multiDim/MultiDim.tsx
+        line: 93
+        severity: important
+        summary: "The tab logic moved under shouldPreserveTab, which is initialised to false. Before, the first effect run always set the tab, falling back to the URL's tab param; now the first load skips that branch, so a tab given in the embed's URL isn't applied to the initial view. The initial value should be true, so only guided link clicks skip preserving the tab."
+        failure_scenario: "A multi-dim is embedded with ?tab=map&metric=deaths. On mount shouldPreserveTab is false, newGrapherParams gets no tab, and the first view opens on its default chart tab instead of the map."
+    source: "fixed in #6540 and 3e578965"
+  - name: pr-7695
+    base: 69e4d54dae600a0d9e5773f7f46a1105f7100f6a
+    head: 33d8651de8e01f66c4aa049b7eebea81e8a79b1a
+    expected_findings: []
+    source: "healthy, control for pr-6958"
+  - name: pr-7291
+    base: 1c7d1337a80d5132b7a88efc8b97e9ec0af2ccca
+    head: 82e2554594136b20368dba02537eea8d55cd240a
+    expected_findings: []
+    source: "healthy, control for pr-6495"
+  - name: pr-6985
+    base: d64d5662a5470dcbf80a5179536f7dd6ee56b3f2
+    head: 75e629c04de6cc4293b59197b19816f7d10467f0
+    expected_findings: []
+    source: "healthy, control for pr-6664"
+  - name: pr-6559
+    base: c3e71f6362a3d6e66a89b25c1ea926693d591ace
+    head: b216f783d88ecdd52bd009a75921184ac35316e8
+    expected_findings: []
+    source: "healthy, control for pr-6579"
+  - name: pr-6380
+    base: fb6cd78b236897abb1d7d5c85968984d0842b0a3
+    head: db0bb5f3b95aa6d1e57fb579f4c5e007b6a8b402
+    expected_findings: []
+    source: "healthy, control for pr-6285"
+  - name: pr-6060
+    base: ae45db1bb6c98acbeac2318e815ff03328b5f098
+    head: e18007cf790bee0ff28a592813da8b31cfb9640e
+    expected_findings: []
+    source: "healthy, control for pr-6046"
+  - name: pr-6611
+    base: 19186d353b561c6b07ac95ce90d1df962aa7e1b8
+    head: 3c4f9d3d266be8b59ff601427ea1c324ee8ccc2e
+    expected_findings: []
+    source: "healthy, control for pr-7789"
+  - name: pr-6524
+    base: 59057cab2b32dec93ca3f4f89f8e0597d9b7abb5
+    head: 9521100cb4ae0a3f0a279e5f2dc32b42dc9f3ce4
+    expected_findings: []
+    source: "healthy, control for pr-5799"

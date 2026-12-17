@@ -3,8 +3,11 @@ metadata:
     Related-chart recommendations between standalone grapher charts, used to power the
     "related charts" recommendations on data pages.
 
-    This table is populated automatically by the `etl related-charts` CLI and writes them with
-    `reviewer = 'production'`.
+    This table is populated automatically by the `etl related-charts` CLI, which replaces every
+    `reviewer = 'production'` row on each run. It picks the related charts from co-views (`score`)
+    and, unless run with `--order coviews`, stores the order the cards are shown in (`rankingScore`,
+    `rankingVersion`): today a daily shuffle of each chart's top cards, later possibly an order
+    learned from clicks on them.
 fields:
   id:
     description: Unique identifier for the recommendation row
@@ -26,6 +29,18 @@ fields:
   score:
     description: |
       Relatedness score (higher is more related), computed by the ETL from coviews (jaccard,
-      with popularity regularization). Used to order recommendations. NULL if not scored.
+      with popularity regularization). Orders recommendations when `rankingScore` is NULL, and is
+      summed per related chart to rank the fallback tiers on data pages. NULL if not scored.
+  rankingScore:
+    description: |
+      Score of the stored card order (higher shows first), written by `etl related-charts`. Only
+      its order within a chart means anything: it can be negative and isn't comparable across charts.
+      Takes precedence over `score` for ordering. NULL when no order is stored (plain co-view order).
+  rankingVersion:
+    description: |
+      Version of the stored order that wrote the row, e.g. `shuffle-20261216`. Data pages bake it
+      in and send it with every click on a related-chart card (`eventContext`
+      `<tier>:<rankingVersion>:<shown chart ids>`), so clicks can be matched to the cards shown
+      together. NULL for rows without a stored order.
   updatedAt:
     description: Timestamp when the row was inserted or last updated (maintained automatically by MySQL).
