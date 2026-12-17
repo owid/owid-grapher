@@ -382,9 +382,10 @@ html.js-disabled .indicator-metadata-box__pane[hidden] {
         text-wrap: balance;
     }
 
-    // Only a name: a closed row
+    // Only a name: a closed row, in a closed row's colour
     &.NonExpandable--title-only .NonExpandable__title {
         margin-bottom: 0;
+        color: $blue-60;
     }
 }
 
