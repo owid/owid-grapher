@@ -1034,7 +1034,7 @@ $chart-views-tabs-height: 48px;
 
         .data-page-chart-views__item {
             flex-direction: row;
-            align-items: center;
+            align-items: flex-start;
             gap: 12px;
         }
 
