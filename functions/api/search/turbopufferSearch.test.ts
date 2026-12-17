@@ -572,10 +572,11 @@ describe("/api/search on turbopuffer", () => {
                 "type=autocomplete&q=tobacco%20us"
             )
 
-            const sentCharts = sent().filter(
-                ({ url, body }) => kindOf(url, body) === "charts"
-            )
-            expect(sentCharts).toHaveLength(2)
+            // (then the titles starting like "tobacco", which none of these
+            // rows has, to correct it as a typo)
+            const sentCharts = sent()
+                .filter(({ url, body }) => kindOf(url, body) === "charts")
+                .slice(0, 2)
             // Every word ("tobacco" whole, "us" as a prefix), then either
             const [every, allButOne] = sentCharts.map(({ body }) =>
                 JSON.stringify(body.filters)
@@ -697,6 +698,46 @@ describe("/api/search on turbopuffer", () => {
                     profiles: [{ slug: "population-demography/czechia" }],
                 })
                 expect(json).not.toHaveProperty("correctedQuery")
+            })
+
+            it("corrects a typo in a word no all-but-one title has, from the titles starting like it, without the chart search", async () => {
+                const energyUse = chartTitled(
+                    "energy-use",
+                    "Energy use per person"
+                )
+                const energyConsumption = chartTitled(
+                    "energy-consumption",
+                    "Primary energy consumption"
+                )
+                const alcohol = chartTitled(
+                    "alcohol",
+                    "Alcohol consumption per person"
+                )
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        if (kindOf(url, body) !== "charts")
+                            return respond(body, [], count)
+                        const filters = JSON.stringify(body.filters)
+                        const ranking = JSON.stringify(body.rank_by)
+                        // The titles with a word starting "en"
+                        if (filters.includes('"en",{"last_as_prefix":true}'))
+                            return respond(body, [energyUse], count)
+                        if (filters.includes('"energy"'))
+                            return respond(body, [energyConsumption], count)
+                        // All but one word: "consumption" alone
+                        if (ranking.includes("BM25"))
+                            return respond(body, [alcohol], count)
+                        return respond(body, [], count)
+                    }
+                )
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=enrgy%20consumption"
+                )
+                expect(sent().some(({ body }) => body.queries)).toBe(false)
+                expect(json.charts.map((hit) => hit.slug)).toEqual([
+                    "energy-consumption",
+                ])
             })
 
             it("finds a last word typed past its stem in the unstemmed title, without the chart search", async () => {
