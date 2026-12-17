@@ -479,13 +479,15 @@ const AUTOCOMPLETE_TUNING = {
     // A whole word beats a prefix, as in Algolia: "usa" finds "United
     // States" before "usage"
     wholeLastWordWeight: 1,
-    highlight: ["title"],
+    // The unstemmed copy finds a last word typed past its stem ("populat")
+    highlight: ["title", "title_raw"],
 } as const satisfies Omit<TurbopufferQuery, "query">
 
 /**
  * An index as the suggestions query it: by title only, since a match in a
- * subtitle or a page's body reads as noise next to the typed text, and
- * returning only what a suggestion shows and links to
+ * subtitle or a page's body reads as noise next to the typed text, the last
+ * word also as a prefix of the unstemmed title, and returning only what a
+ * suggestion shows and links to
  */
 const autocompleteIndex = (
     index: TurbopufferIndex,
@@ -493,6 +495,7 @@ const autocompleteIndex = (
 ): TurbopufferIndex => ({
     ...index,
     textFields: [["title", 1]],
+    unstemmedFields: { title: "title_raw" },
     attributes,
 })
 
@@ -523,19 +526,31 @@ const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
     OwidGdocType.FeaturedViz,
 ]
 
-/** The query's words in the row's title, relative to the title */
+/**
+ * The query's words in the row's title, relative to the title: those the
+ * stemmed title matches ("births" for "birth") and those the unstemmed copy
+ * does ("population" for "populat")
+ */
 function titleHighlights(row: Row): SearchTitleHighlights {
-    const [highlight] =
-        (row.title_highlight as TurbopufferHighlight[] | undefined) ?? []
-    if (!highlight || highlight.match_ranges.length === 0) return {}
-    const [start] = highlight.fragment_range
-    return {
-        highlights: {
-            title: highlight.match_ranges.map(
+    const ranges = [row.title_highlight, row.title_raw_highlight].flatMap(
+        (value) => {
+            const [highlight] = (value as TurbopufferHighlight[]) ?? []
+            if (!highlight) return []
+            const [start] = highlight.fragment_range
+            return highlight.match_ranges.map(
                 ([from, to]): [number, number] => [from - start, to - start]
-            ),
-        },
+            )
+        }
+    )
+    if (ranges.length === 0) return {}
+    // Both copies usually highlight the same words: merge overlapping ranges
+    const merged: [number, number][] = []
+    for (const [from, to] of R.sortBy(ranges, ([from]) => from)) {
+        const last = merged.at(-1)
+        if (last && from <= last[1]) last[1] = Math.max(last[1], to)
+        else merged.push([from, to])
     }
+    return { highlights: { title: merged } }
 }
 
 const toAutocompleteChartHits = (
@@ -562,18 +577,12 @@ type TitleMatches = {
     charts: Row[]
     pages: Row[]
     featuredViz: Row[]
-    /** No title has every typed word: the matches have all but one */
-    partial: boolean
 }
 
-/**
- * The title matches that don't depend on the reader; with `allButOne`
- * false, only titles with every typed word
- */
+/** The title matches that don't depend on the reader */
 async function titleMatches(
     request: TurbopufferRequest,
-    query: string,
-    { allButOne = true }: { allButOne?: boolean } = {}
+    query: string
 ): Promise<TitleMatches> {
     const pinnedFor = normalizePinnedSearch(query)
     // Titles with every typed word, else with all but one: no title has
@@ -582,26 +591,23 @@ async function titleMatches(
     const titlesWithWords = async (
         index: TurbopufferIndex,
         params: Omit<TurbopufferQuery, "query">
-    ): Promise<TurbopufferResult & { partial?: boolean }> => {
+    ): Promise<TurbopufferResult> => {
         const all = await queryIndex(request, index, {
             ...AUTOCOMPLETE_TUNING,
             ...params,
             query,
         })
-        return all.rows.length > 0 || !allButOne || !query.includes(" ")
+        return all.rows.length > 0 || !query.includes(" ")
             ? all
-            : {
-                  partial: true,
-                  ...(await queryIndex(request, index, {
-                      ...AUTOCOMPLETE_TUNING,
-                      ...params,
-                      query,
-                      requireWords: "allButOne",
-                      // BM25 puts the rarer word's matches first: "Literacy"
-                      // for "literacy rate"
-                      textScore: "bm25",
-                  })),
-              }
+            : queryIndex(request, index, {
+                  ...AUTOCOMPLETE_TUNING,
+                  ...params,
+                  query,
+                  requireWords: "allButOne",
+                  // BM25 puts the rarer word's matches first: "Literacy"
+                  // for "literacy rate"
+                  textScore: "bm25",
+              })
     }
     const [charts, pages, featuredViz] = await Promise.all([
         titlesWithWords(AUTOCOMPLETE_CHARTS_INDEX, {
@@ -629,11 +635,6 @@ async function titleMatches(
         charts: charts.rows,
         pages: pages.rows,
         featuredViz: featuredViz?.rows ?? [],
-        partial:
-            !featuredViz?.rows.length &&
-            [charts, pages].every(
-                ({ rows, partial }) => partial || rows.length === 0
-            ),
     }
 }
 
@@ -651,64 +652,10 @@ const matchesProfileTitle = async (
     return rows.length > 0
 }
 
-/** Whether a word, as a prefix, starts a word of any chart or page title */
-async function startsTitleWord(
-    request: TurbopufferRequest,
-    word: string
-): Promise<boolean> {
-    const results = await Promise.all([
-        queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
-            ...AUTOCOMPLETE_TUNING,
-            query: word,
-            limit: 1,
-        }),
-        queryIndex(request, AUTOCOMPLETE_PAGES_INDEX, {
-            ...AUTOCOMPLETE_TUNING,
-            query: word,
-            filters: [["type", "NotIn", AUTOCOMPLETE_EXCLUDED_PAGE_TYPES]],
-            limit: 1,
-        }),
-    ])
-    return results.some(({ rows }) => rows.length > 0)
-}
-
 const hasTitleMatch = (found: TitleMatches): boolean =>
     [found.charts, found.pages, found.featuredViz].some(
         (rows) => rows.length > 0
     )
-
-/**
- * The query with its last word cut by 1 to 4 letters (to no fewer than 4)
- * that matches the most titles. Titles are stored stemmed, so a word typed
- * past its stem starts none: "populat" misses "population" (stored "popul"),
- * as do "electrici", "vaccinat" and "mortalit". The most matches, since a
- * cut can end on a rarer word: "popula" finds only "popular". Among ties
- * the shortest cut, as a shorter prefix starts more unrelated words
- * ("mort" for "mortgage").
- */
-async function matchShorterLastWord(
-    request: TurbopufferRequest,
-    query: string,
-    { maxCut = 4, ...options }: { allButOne?: boolean; maxCut?: number } = {}
-): Promise<{ query: string; found: TitleMatches } | undefined> {
-    const words = query.split(/\s+/)
-    const last = words.pop() ?? ""
-    const queries = R.range(1, maxCut + 1)
-        .filter((cut) => last.length - cut >= 4)
-        .map((cut) => [...words, last.slice(0, -cut)].join(" "))
-    const matches = await Promise.all(
-        queries.map((shorter) => titleMatches(request, shorter, options))
-    )
-    const count = (found: TitleMatches): number =>
-        found.charts.length + found.pages.length + found.featuredViz.length
-    const best = R.firstBy(R.range(0, queries.length), [
-        (i) => count(matches[i]),
-        "desc",
-    ])
-    return best === undefined || count(matches[best]) === 0
-        ? undefined
-        : { query: queries[best], found: matches[best] }
-}
 
 type AutocompleteSuggestions = Omit<
     SearchAutocompleteResponse,
@@ -720,17 +667,16 @@ type AutocompleteSuggestions = Omit<
 
 /**
  * The suggestions that don't depend on the reader. When no title matches at
- * all, or only with all but one typed word, a shorter last word is tried
- * first (`matchShorterLastWord`). A typo
- * ("popultion") starts no title word either, so then the chart search,
- * whose fuzzy match and vector half find what was meant, corrects the typed
- * words from its top titles ("population"), and the titles are matched again
- * with the corrected query. Where no word is close enough to correct, its
- * results are the chart suggestions; its relevance cut keeps a query that
- * means nothing ("asdfghjk") without suggestions. A query that matches a
- * page's title but no chart's (an article's) skips it, so its keystrokes don't
- * each pay for a rerank, and so does one that matches only a profile's title
- * (a country name, "peru", which the correction would turn into "per").
+ * all, as for a typo ("popultion") that starts no title word, the chart
+ * search, whose fuzzy match and vector half find what was meant, corrects
+ * the typed words from its top titles ("population"), and the titles are
+ * matched again with the corrected query. Where no word is close enough to
+ * correct, its results are the chart suggestions; its relevance cut keeps a
+ * query that means nothing ("asdfghjk") without suggestions. A query that
+ * matches a page's title but no chart's (an article's) skips it, so its
+ * keystrokes don't each pay for a rerank, and so does one that matches only
+ * a profile's title (a country name, "peru", which the correction would turn
+ * into "per").
  */
 async function autocompleteSuggestions(
     request: TurbopufferRequest,
@@ -739,36 +685,7 @@ async function autocompleteSuggestions(
 ): Promise<AutocompleteSuggestions> {
     let found = await titleMatches(request, query)
     let correctedQuery: string | undefined
-    const unmatched =
-        !hasTitleMatch(found) && !(await matchesProfileTitle(request, query))
-    // Titles with all but one word ("Child Labor" for "child mortalit")
-    // give way to a shorter last word that every word matches, unless the
-    // last word starts a title word as typed: "gdp india" mustn't become
-    // "gdp indi" ("individuals")
-    const lastWord = query.split(/\s+/).at(-1) ?? ""
-    const shorter = unmatched
-        ? await matchShorterLastWord(request, query)
-        : found.partial && lastWord.length > 4
-          ? await Promise.all([
-                matchShorterLastWord(request, query, { allButOne: false }),
-                startsTitleWord(request, lastWord),
-            ]).then(([cut, startsWord]) => (startsWord ? undefined : cut))
-          : // A page alone can match the typed prefix: "popula" finds only
-            // "most popular work", while "popul" finds the population
-            // charts. Cutting one or two letters keeps "malthus" from
-            // becoming "malt".
-            found.charts.length === 0 &&
-              found.pages.length > 0 &&
-              lastWord.length > 4
-            ? await matchShorterLastWord(request, query, {
-                  allButOne: false,
-                  maxCut: 2,
-              }).then((cut) => (cut?.found.charts.length ? cut : undefined))
-            : undefined
-    if (shorter) {
-        found = shorter.found
-        correctedQuery = shorter.query
-    } else if (unmatched) {
+    if (!hasTitleMatch(found) && !(await matchesProfileTitle(request, query))) {
         const searched = await rankedRows(
             request,
             TURBOPUFFER_CHARTS_INDEX,
