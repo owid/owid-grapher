@@ -669,5 +669,13 @@ export function Autocomplete({
         return registerKeyboardShortcuts(window, { "[Shift]+/": openSearch })
     }, [search, containerRef])
 
-    return <div className={className} ref={containerRef} id={id} />
+    // Marks the search bar as a Labs feature (labs.owid.io); does nothing elsewhere.
+    return (
+        <div
+            className={className}
+            ref={containerRef}
+            id={id}
+            data-labs-feature="8137"
+        />
+    )
 }
