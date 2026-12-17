@@ -468,12 +468,10 @@ const AUTOCOMPLETE_TUNING = {
     requireWords: "all",
     // Every such title scores alike, so "co2" finds the "CO₂ ..." topic page
     // rather than less popular articles that write "CO2" (BM25 scored only
-    // the typed spelling)
+    // the typed spelling). A longer synonym counts as much as the typed
+    // words, as in Algolia's "exact" criterion: "ai" finds the "Artificial
+    // Intelligence" topic page, "climate change" the "Global warming" chart
     textScore: "allWords",
-    // Then, as in Algolia, titles with the words or one-word synonyms rank
-    // above longer synonyms: "solar energy" finds "solar energy" charts
-    // before "concentrating solar power"
-    exactWordsWeight: 1,
     // Popularity is at most 1, so it orders equal matches
     popularityWeight: 1,
     // A whole word beats a prefix, as in Algolia: "usa" finds "United
@@ -749,7 +747,6 @@ export async function autocompleteTurbopuffer(
             // "energy fr" France's and "energy uk" the United Kingdom's
             // or Ukraine's, whichever is the reader's or more popular.
             // Both weights stay below 1, and the boost above popularity.
-            exactWordsWeight: 0,
             wholeLastWordWeight: 0,
             popularityWeight: 0.5,
             ...(userCountry && {
