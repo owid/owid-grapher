@@ -221,17 +221,13 @@ export const DataPageV2Content = ({
         [selectView]
     )
 
-    // Version 2's close button on an open view: the "Edit chart" tab, with
-    // the chart set up as the view so the reader can carry on from it
-    // Version 4 (V2) goes back to the chart as the reader last left it in
-    // "Edit chart", not set up as the view.
+    // The close button on an open view. V2 and V3 go back to "Edit chart"
+    // with the chart as the reader last left it there, not set up as the
+    // view; V1 goes back to the page's chart.
     const closeView = useCallback(() => {
-        if (layout === "perspectivesTabs") {
-            setIsEditing(true)
-            backToMainChart()
-        } else if (hasTabs) setEditing(true)
-        else backToMainChart()
-    }, [backToMainChart, hasTabs, layout, setEditing])
+        if (hasTabs) setIsEditing(true)
+        backToMainChart()
+    }, [backToMainChart, hasTabs])
 
     const relatedResearch = processRelatedResearch(
         datapageData.relatedResearch,
