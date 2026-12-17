@@ -308,6 +308,14 @@ $drawer-radius: 12px;
     font-style: italic;
 }
 
+.viewfinder__asked-intro {
+    display: block;
+    margin-bottom: 2px;
+    color: $gray-70;
+    font-size: 13px;
+    font-style: normal;
+}
+
 .viewfinder__status {
     margin: 0;
     color: $blue-60;
