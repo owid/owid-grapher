@@ -49,8 +49,6 @@ const box = (
     <IndicatorMetadataBox
         datapageData={datapageData}
         faqEntries={faqEntries}
-        canonicalUrl="https://ourworldindata.org/grapher/example"
-        archiveContext={undefined}
         id="about-this-data"
     />
 )
@@ -102,15 +100,16 @@ describe("FAQ fragment compatibility", () => {
         ).toBe(false)
     })
 
-    it("opens the box at the citations for the old layout's #reuse-this-work", () => {
+    it("shows the citation for the old layout's #reuse-this-work links", () => {
         window.history.replaceState(null, "", "#reuse-this-work")
         const view = render(box)
-        const heading = view.getByRole("heading", { name: "How to cite" })
-        expect(document.getElementById("reuse-this-work")).toBe(heading)
-        expect(heading.closest("details")!.open).toBe(true)
+        const button = view.getByRole("button", { name: "Cite" })
+        const target = document.getElementById("reuse-this-work")
+        expect(target).toBe(button.parentElement)
+        expect(button.getAttribute("aria-expanded")).toBe("true")
         expect(
             vi.mocked(HTMLElement.prototype.scrollIntoView).mock.contexts
-        ).toContain(heading)
+        ).toContain(target)
     })
 
     it.each(["#%E0%A4%A", "#outside"])(

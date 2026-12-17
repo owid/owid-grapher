@@ -27,7 +27,6 @@ import {
     getHeadingId,
 } from "@ourworldindata/components"
 import {
-    ArchiveContext,
     DataPageDataV2,
     FaqEntryData,
     LicenseOption,
@@ -38,7 +37,6 @@ import { useEffect, useRef, useState } from "react"
 import {
     formatAttributions,
     prepareSourcesForDisplay,
-    getIndicatorCitations,
     getCitationShort,
     spansToUnformattedPlainText,
 } from "@ourworldindata/utils"
@@ -295,8 +293,21 @@ function IndicatorCiteButton({
     citation: string
 }): React.ReactElement {
     const [isOpen, setIsOpen] = useState(false)
+    // Old links to the removed "How to cite" section land here, with the citation shown
+    useEffect(() => {
+        const openForHash = (): void => {
+            if (window.location.hash === `#${REUSE_THIS_WORK_SECTION_ID}`)
+                setIsOpen(true)
+        }
+        openForHash()
+        window.addEventListener("hashchange", openForHash)
+        return () => window.removeEventListener("hashchange", openForHash)
+    }, [])
     return (
-        <div className="indicator-metadata-box__cite">
+        <div
+            className="indicator-metadata-box__cite"
+            id={REUSE_THIS_WORK_SECTION_ID}
+        >
             <button
                 type="button"
                 className="indicator-metadata-box__cite-button"
@@ -313,101 +324,6 @@ function IndicatorCiteButton({
                 />
             )}
         </div>
-    )
-}
-
-function IndicatorCitations({
-    datapageData,
-    canonicalUrl,
-    archiveContext,
-}: {
-    datapageData: DataPageDataV2
-    canonicalUrl: string
-    archiveContext: ArchiveContext | undefined
-}): React.ReactElement | null {
-    const {
-        short: citationShort,
-        long: citationLong,
-        datapage: citationDatapage,
-    } = getIndicatorCitations({
-        indicatorTitle: datapageData.title,
-        origins: datapageData.origins,
-        source: datapageData.source,
-        attributions: datapageData.attributions,
-        attributionShort: datapageData.attributionShort,
-        titleVariant: datapageData.titleVariant,
-        owidProcessingLevel: datapageData.owidProcessingLevel,
-        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
-        archivalDate: archiveContext?.archivalDate,
-        primaryTopic: datapageData.primaryTopic,
-    })
-
-    if (!citationShort && !citationLong) return null
-    return (
-        <MetadataBoxSection
-            title="How to cite"
-            // The old layout's id, which existing links still use
-            id={REUSE_THIS_WORK_SECTION_ID}
-        >
-            {citationDatapage && (
-                <ExpandableToggle
-                    label="How to cite this page"
-                    content={
-                        <>
-                            <p>
-                                To cite this page overall, including any
-                                descriptions, FAQs or explanations of the data
-                                authored by Our World in Data, please use the
-                                following citation:
-                            </p>
-                            <CitationSnippet
-                                citation={citationDatapage}
-                                trackingContext="citation_page"
-                            />
-                        </>
-                    }
-                    onToggle={(isOpen) =>
-                        analytics.logExpandableToggle(
-                            "how_to_cite_page",
-                            isOpen
-                        )
-                    }
-                />
-            )}
-            {citationShort && (
-                <ExpandableToggle
-                    label="How to cite this data"
-                    content={
-                        <>
-                            <p>
-                                If you have limited space (e.g. in data
-                                visualizations), you can use this abbreviated
-                                in-line citation:
-                            </p>
-                            <CitationSnippet
-                                citation={citationShort}
-                                trackingContext="citation_data_short"
-                            />
-                            {citationLong && (
-                                <>
-                                    <p>Full citation</p>
-                                    <CitationSnippet
-                                        citation={citationLong}
-                                        trackingContext="citation_data_full"
-                                    />
-                                </>
-                            )}
-                        </>
-                    }
-                    onToggle={(isOpen) =>
-                        analytics.logExpandableToggle(
-                            "how_to_cite_data",
-                            isOpen
-                        )
-                    }
-                />
-            )}
-        </MetadataBoxSection>
     )
 }
 
@@ -444,14 +360,10 @@ export default function IndicatorMetadataBox({
     datapageData,
     faqEntries,
     id,
-    canonicalUrl,
-    archiveContext,
 }: {
     datapageData: DataPageDataV2
     id?: string
     faqEntries: FaqEntryData | undefined
-    canonicalUrl: string
-    archiveContext: ArchiveContext | undefined
 }): React.ReactElement {
     // Owners of the dataset backing this indicator. For now we show a single
     // indicator's owners; multi-indicator charts will get a separate metadata
@@ -597,11 +509,6 @@ export default function IndicatorMetadataBox({
                 />
                 <IndicatorProducerDocs datapageData={datapageData} />
                 <IndicatorDataSources datapageData={datapageData} />
-                <IndicatorCitations
-                    datapageData={datapageData}
-                    canonicalUrl={canonicalUrl}
-                    archiveContext={archiveContext}
-                />
                 <IndicatorFinePrint license={datapageData.license} />
             </MetadataBoxExpander>
         </div>
