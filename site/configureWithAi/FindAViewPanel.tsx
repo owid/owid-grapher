@@ -44,6 +44,14 @@ const HAND_WRITTEN_PROMPTS: Record<string, FindAViewPrompts> = {
             "How have the poorest 10% fared in China?",
         ],
     },
+    "global-health": {
+        links: [
+            "Where has child mortality fallen fastest since 2000?",
+            "Malaria deaths across Africa",
+            "Compare vaccination rates in India and Nigeria",
+            "The 10 highest maternal mortality rates",
+        ],
+    },
     "life-expectancy": {
         links: [
             "Where has life expectancy risen fastest since 1950?",
