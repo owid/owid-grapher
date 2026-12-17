@@ -206,6 +206,56 @@ describe("a chart with several indicators", () => {
         ).toBeTruthy()
     })
 
+    it("keeps the bullets of a listed indicator's note, under its description", () => {
+        const view = render(
+            multiIndicatorBox({
+                multiIndicatorMetadata: stitched({
+                    indicatorList: [
+                        {
+                            label: "Omicron (JN)",
+                            descriptionShort: "Share of sequences.",
+                            descriptionKey:
+                                "A group of lineages:\n- JN.1\n- JN.1.11.1",
+                        },
+                        { label: "Others", descriptionShort: "The rest." },
+                    ],
+                }),
+            })
+        )
+        // The description stands alone, and no longer runs into the note
+        expect(view.getByText("Share of sequences.")).toBeTruthy()
+        const bullet = view.getByText("JN.1")
+        expect(bullet.tagName).toBe("LI")
+        expect(bullet.parentElement!.children).toHaveLength(2)
+        expect(
+            bullet.closest(".indicator-metadata-box__indicator-list-note")
+        ).toBeTruthy()
+    })
+
+    it("gives no date range for months or ages kept where the years go", () => {
+        const view = render(
+            multiIndicatorBox({
+                datapageData: { ...datapageData, dateRange: "1-12" },
+                multiIndicatorMetadata: stitched({
+                    indicatorList: [
+                        { label: "Born in 1950", dateRange: "12-55" },
+                        { label: "Born in 1990", dateRange: "1950-2020" },
+                    ],
+                }),
+            })
+        )
+        expect(view.getAllByText("Date range")).toHaveLength(1)
+        expect(view.getByText("1950–2020")).toBeTruthy()
+        expect(view.queryByText("12–55")).toBeNull()
+
+        view.rerender(
+            multiIndicatorBox({
+                datapageData: { ...datapageData, dateRange: "1-12" },
+            })
+        )
+        expect(view.queryByText("Date range")).toBeNull()
+    })
+
     it("says where the links and details on demand of a stitched list are, for analytics", () => {
         const html = renderToStaticMarkup(
             multiIndicatorBox({

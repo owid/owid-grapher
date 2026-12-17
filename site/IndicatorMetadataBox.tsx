@@ -48,7 +48,11 @@ import {
 } from "@ourworldindata/utils"
 import AvatarByline from "./gdocs/components/AvatarByline.js"
 import { ArticleBlocks } from "./gdocs/components/ArticleBlocks.js"
-import { getProducerDocsLabel, splitDescriptionKey } from "./datapageUtils.js"
+import {
+    countDescriptionKeyBullets,
+    getProducerDocsLabel,
+    splitDescriptionKey,
+} from "./datapageUtils.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
 import { IndicatorSwitcher } from "./IndicatorSwitcher.js"
 
@@ -225,60 +229,11 @@ function StitchedIndicatorList({
                 {indicators.map((indicator, i) => (
                     // Collapsed indicators stay in the HTML, where crawlers
                     // and agents can read them
-                    <li key={i} hidden={i >= visibleCount}>
-                        <span className="indicator-metadata-box__indicator-list-title">
-                            {indicator.label}
-                        </span>
-                        {(indicator.descriptionShort ||
-                            indicator.descriptionKey) && (
-                            // The note runs on from the description, in the
-                            // same paragraph
-                            <span className="indicator-metadata-box__indicator-list-text">
-                                {indicator.descriptionShort && (
-                                    <SimpleMarkdownText
-                                        text={indicator.descriptionShort}
-                                        useParagraphs={false}
-                                        dodTrackNote="indicator_list"
-                                    />
-                                )}
-                                {indicator.descriptionShort &&
-                                    indicator.descriptionKey &&
-                                    " "}
-                                {indicator.descriptionKey && (
-                                    <SimpleMarkdownText
-                                        text={indicator.descriptionKey}
-                                        useParagraphs={false}
-                                        dataTrackNote="wysk_link"
-                                        dodTrackNote="wysk/indicator_list"
-                                    />
-                                )}
-                            </span>
-                        )}
-                        {(indicator.unit || indicator.dateRange) && (
-                            <span className="indicator-metadata-box__indicator-list-key-data">
-                                {indicator.unit && (
-                                    <span>
-                                        <span className="indicator-metadata-box__indicator-list-key">
-                                            Unit
-                                        </span>{" "}
-                                        {indicator.unit}
-                                    </span>
-                                )}
-                                {indicator.dateRange && (
-                                    <span>
-                                        <span className="indicator-metadata-box__indicator-list-key">
-                                            {makeDateRangeLabel({
-                                                dateRange: indicator.dateRange,
-                                            })}
-                                        </span>{" "}
-                                        {makeDateRange({
-                                            dateRange: indicator.dateRange,
-                                        })}
-                                    </span>
-                                )}
-                            </span>
-                        )}
-                    </li>
+                    <StitchedIndicatorListItem
+                        key={i}
+                        indicator={indicator}
+                        hidden={i >= visibleCount}
+                    />
                 ))}
             </ul>
             {isCollapsible && (
@@ -296,6 +251,79 @@ function StitchedIndicatorList({
                 </button>
             )}
         </div>
+    )
+}
+
+/** One indicator of a stitched pane's list */
+function StitchedIndicatorListItem({
+    indicator,
+    hidden,
+}: {
+    indicator: IndicatorListEntry
+    hidden: boolean
+}): React.ReactElement {
+    const { label, descriptionShort, descriptionKey, unit } = indicator
+    // A note of several points keeps its bullets, under the description. Any
+    // other note runs on from the description, in the same paragraph.
+    const isNoteBulleted =
+        !!descriptionKey && countDescriptionKeyBullets(descriptionKey) > 0
+    const note = descriptionKey && (
+        <SimpleMarkdownText
+            text={descriptionKey}
+            useParagraphs={isNoteBulleted}
+            dataTrackNote="wysk_link"
+            dodTrackNote="wysk/indicator_list"
+        />
+    )
+    const runOnNote = isNoteBulleted ? undefined : note
+    // Null for a range that isn't of years, like the ages of "15-85"
+    const dateRange = makeDateRange({ dateRange: indicator.dateRange })
+    return (
+        <li hidden={hidden}>
+            <span className="indicator-metadata-box__indicator-list-title">
+                {label}
+            </span>
+            {(descriptionShort || runOnNote) && (
+                <span className="indicator-metadata-box__indicator-list-text">
+                    {descriptionShort && (
+                        <SimpleMarkdownText
+                            text={descriptionShort}
+                            useParagraphs={false}
+                            dodTrackNote="indicator_list"
+                        />
+                    )}
+                    {descriptionShort && runOnNote && " "}
+                    {runOnNote}
+                </span>
+            )}
+            {isNoteBulleted && (
+                <div className="indicator-metadata-box__indicator-list-note">
+                    {note}
+                </div>
+            )}
+            {(unit || dateRange) && (
+                <span className="indicator-metadata-box__indicator-list-key-data">
+                    {unit && (
+                        <span>
+                            <span className="indicator-metadata-box__indicator-list-key">
+                                Unit
+                            </span>{" "}
+                            {unit}
+                        </span>
+                    )}
+                    {dateRange && (
+                        <span>
+                            <span className="indicator-metadata-box__indicator-list-key">
+                                {makeDateRangeLabel({
+                                    dateRange: indicator.dateRange,
+                                })}
+                            </span>{" "}
+                            {dateRange}
+                        </span>
+                    )}
+                </span>
+            )}
+        </li>
     )
 }
 

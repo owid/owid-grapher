@@ -1017,6 +1017,19 @@ describe(getDateRange, () => {
         expect(getDateRange("1990")).toEqual("1990")
     })
 
+    it("keeps a range that starts in the first millennium and ends later", () => {
+        expect(getDateRange("1-2022")).toEqual("1–2022")
+        expect(getDateRange("500-1450")).toEqual("500–1450")
+    })
+
+    it("returns null for months, weeks or ages kept where the years go", () => {
+        expect(getDateRange("1-12")).toBeNull()
+        expect(getDateRange("1-52")).toBeNull()
+        expect(getDateRange("15-85")).toBeNull()
+        expect(getDateRange("0-0")).toBeNull()
+        expect(getDateRange("7")).toBeNull()
+    })
+
     it("returns null for an unrecognised separator", () => {
         expect(getDateRange("1990 to 2020")).toBeNull()
     })

@@ -502,6 +502,29 @@ html.js-disabled .indicator-metadata-box__indicator-list li[hidden] {
     margin-top: 4px;
 }
 
+// A note of several points, under the indicator's description
+.indicator-metadata-box__indicator-list-note {
+    margin-top: 4px;
+
+    p {
+        @include body-3-regular;
+        margin: 0;
+    }
+
+    ul,
+    ol {
+        padding-left: 1.5em;
+    }
+
+    ul {
+        list-style: disc;
+    }
+
+    li {
+        margin-bottom: 0;
+    }
+}
+
 .indicator-metadata-box__indicator-list-key-data {
     display: flex;
     flex-wrap: wrap;

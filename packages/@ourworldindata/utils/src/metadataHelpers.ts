@@ -515,9 +515,21 @@ export const getDateRangeLabel = (timespan: string): string =>
 const formatYear = (year: number, withEra = false): string =>
     year < 0 ? `${Math.abs(year)} BCE` : withEra ? `${year} CE` : `${year}`
 
+/**
+ * Some charts keep months, weeks or ages where the years go ("1-12",
+ * "15-85"), and nothing in an indicator's metadata says so. No indicator we
+ * chart ends in the first millennium CE, so a timespan that ends there is
+ * taken to be one of those.
+ */
+const EARLIEST_LAST_YEAR_READ_AS_A_YEAR = 1000
+
+const isOfCalendarYears = (years: { lastYear: number }): boolean =>
+    years.lastYear < 0 || years.lastYear >= EARLIEST_LAST_YEAR_READ_AS_A_YEAR
+
+/** Null for a timespan that can't be read, or that isn't of calendar years. */
 export const getDateRange = (timespan: string): string | null => {
     const years = parseYears(timespan)
-    if (!years) return null
+    if (!years || !isOfCalendarYears(years)) return null
     const { firstYear, lastYear } = years
 
     if (firstYear === lastYear) return formatYear(firstYear)
