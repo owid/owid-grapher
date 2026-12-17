@@ -7,8 +7,8 @@
 // open over the lower part of the selector (--card), closed to a bar
 // (--bar), or the panel's full height once the reader asks (--expanded).
 
-$bar-height: 48px;
-$drawer-radius: 8px;
+$bar-height: 46px;
+$drawer-radius: 12px;
 
 .viewfinder {
     position: relative;
@@ -53,7 +53,7 @@ $drawer-radius: 8px;
     padding: 16px;
 }
 
-// The card
+// The card, in the entity selector's own type and colours
 
 .viewfinder__card {
     position: absolute;
@@ -62,19 +62,21 @@ $drawer-radius: 8px;
     bottom: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     max-height: 100%;
-    padding: 14px 16px 16px;
+    padding: 16px;
     box-sizing: border-box;
-    border-top: 1px solid $blue-20;
+    border: 1px solid $gray-20;
+    border-bottom: 0;
     border-radius: $drawer-radius $drawer-radius 0 0;
     background: #fff;
-    box-shadow: 0 -6px 16px rgba(0, 33, 71, 0.08);
+    box-shadow: 0 -6px 16px rgba(0, 33, 71, 0.06);
 }
 
 .viewfinder--expanded .viewfinder__card {
     top: 0;
-    border-top: 0;
+    gap: 12px;
+    border: 0;
     border-radius: 0;
     box-shadow: none;
 }
@@ -82,22 +84,17 @@ $drawer-radius: 8px;
 .viewfinder__card-header {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-shrink: 0;
 }
 
-.viewfinder__icon {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    color: $blue-60;
-}
-
+// As the selector's "Add/remove countries and regions"
 .viewfinder__heading {
     margin: 0;
-    color: $blue-90;
-    font-size: 0.8125rem;
+    color: $gray-70;
+    font-size: 12px;
     font-weight: 900;
+    line-height: 1.3333;
     letter-spacing: 0.1em;
     text-transform: uppercase;
 }
@@ -106,24 +103,32 @@ $drawer-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    margin-left: auto;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px auto;
     padding: 0;
-    border: 1px solid $blue-60;
-    border-radius: 50%;
-    background: #fff;
-    color: $blue-90;
-    font-size: 0.8125rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: $gray-70;
+    font-size: 14px;
 
     &:hover {
-        background: $blue-5;
+        background: $gray-10;
+        color: $gray-80;
     }
 
     &:focus-visible {
         outline: 2px solid $blue-60;
-        outline-offset: 2px;
+        outline-offset: 0;
     }
+}
+
+.viewfinder__intro {
+    margin: 0 0 4px;
+    color: $gray-70;
+    font-size: 13px;
+    line-height: 1.35;
 }
 
 // The bar it closes to
@@ -135,19 +140,19 @@ $drawer-radius: 8px;
     bottom: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     height: $bar-height;
-    padding: 0 12px 0 16px;
+    padding: 0 10px 0 16px;
     box-sizing: border-box;
-    border: 0;
-    border-top: 1px solid $blue-20;
+    border: 1px solid $gray-20;
+    border-bottom: 0;
     border-radius: $drawer-radius $drawer-radius 0 0;
     background: #fff;
-    box-shadow: 0 -4px 12px rgba(0, 33, 71, 0.06);
+    box-shadow: 0 -4px 12px rgba(0, 33, 71, 0.05);
     text-align: left;
 
     &:hover {
-        background: $blue-5;
+        background: $gray-5;
     }
 
     &:focus-visible {
@@ -175,62 +180,13 @@ $drawer-radius: 8px;
     font-size: 0.8125rem;
 }
 
-// Quick links
-
-.viewfinder__links {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.viewfinder__link {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    width: 100%;
-    padding: 5px 0;
-    border: 0;
-    background: none;
-    color: $blue-90;
-    font-style: italic;
-    line-height: 1.35;
-    text-align: left;
-
-    &:hover:not(:disabled) span {
-        text-decoration: underline;
-        text-underline-offset: 3px;
-    }
-
-    &:focus-visible {
-        outline: 2px solid $blue-60;
-        outline-offset: 1px;
-    }
-}
-
-.viewfinder__link-arrow {
-    flex-shrink: 0;
-    color: $vermillion;
-    font-size: 0.8125rem;
-}
-
-.viewfinder__skeleton {
-    display: block;
-    height: 14px;
-    margin: 7px 0;
-    border-radius: 2px;
-    background: $blue-10;
-    animation: viewfinder-pulse 1.4s ease-in-out infinite;
-}
-
 @keyframes viewfinder-pulse {
     50% {
         opacity: 0.5;
     }
 }
 
-// The request box
+// The request box: one line that grows, like the selector's search field
 
 .viewfinder__ask {
     position: relative;
@@ -240,19 +196,22 @@ $drawer-radius: 8px;
 .viewfinder__ask-input {
     display: block;
     width: 100%;
-    min-height: 76px;
-    padding: 10px 48px 10px 12px;
+    min-height: 42px;
+    max-height: 120px;
+    padding: 11px 46px 11px 12px;
     box-sizing: border-box;
-    border: 2px solid $blue-30;
-    border-radius: 8px;
-    color: $blue-90;
+    overflow-y: auto;
+    border: 1px solid $gray-30;
+    border-radius: 6px;
+    background: #fff;
+    color: $gray-80;
     font: inherit;
-    font-size: 0.875rem;
-    line-height: 1.4;
+    font-size: 14px;
+    line-height: 1.35;
     resize: none;
 
     &::placeholder {
-        color: $blue-50;
+        color: $gray-60;
     }
 
     &:focus {
@@ -261,35 +220,35 @@ $drawer-radius: 8px;
     }
 }
 
-// A suggested next request: quieter than a placeholder, and Tab takes it
+// A suggested request: italic, and Tab takes it
 .viewfinder__ask--suggesting .viewfinder__ask-input::placeholder {
-    color: $blue-40;
     font-style: italic;
 }
 
 .viewfinder__submit {
     position: absolute;
-    right: 10px;
-    bottom: 10px;
+    right: 6px;
+    bottom: 6px;
 
     &:hover:not(:disabled) {
         background: $blue-100;
     }
 
     &:disabled {
-        background: $blue-20;
-        color: $blue-50;
+        background: $gray-20;
+        color: $gray-60;
     }
 }
 
 .viewfinder__stop {
     position: absolute;
-    right: 10px;
-    bottom: 10px;
+    right: 6px;
+    bottom: 8px;
     padding: 4px 10px;
-    border: 1px solid $blue-60;
+    border: 1px solid $gray-50;
     border-radius: 999px;
     background: #fff;
+    color: $gray-80;
     font-size: 0.75rem;
 }
 
@@ -445,7 +404,6 @@ $drawer-radius: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .viewfinder__skeleton,
     .viewfinder__placeholders span {
         animation: none;
     }

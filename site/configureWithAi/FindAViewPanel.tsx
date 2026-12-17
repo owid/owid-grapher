@@ -1,13 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from "react"
-import { autorun } from "mobx"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import {
-    faArrowRight,
-    faArrowUp,
-    faXmark,
-} from "@fortawesome/free-solid-svg-icons"
-import { getUserCountryInformation } from "@ourworldindata/utils"
+import { faArrowUp, faXmark } from "@fortawesome/free-solid-svg-icons"
 import type {
     FindAViewPrompts,
     PanelState,
@@ -17,9 +11,9 @@ import { RequestStatus, ViewChoices } from "./ViewfinderAnswers.js"
 import { MAX_QUERY_LENGTH, MODEL } from "./viewfinderModel.js"
 import "./ConfigureWithAi.scss"
 
-// Quick links written by hand for the charts the prototype was tested on.
-// Other charts get theirs from the model when the panel opens.
-const MAX_LINKS = 3
+// Example requests written by hand for the charts the prototype was tested
+// on; the first is the box's suggestion. Other charts get theirs from the
+// model when the panel opens.
 const HAND_WRITTEN_PROMPTS: Record<string, FindAViewPrompts> = {
     "share-of-population-in-extreme-poverty": {
         links: [
@@ -56,38 +50,11 @@ const HAND_WRITTEN_PROMPTS: Record<string, FindAViewPrompts> = {
 }
 
 /**
- * The countries and regions the chart has data for. Grapher fills them in
- * once its data has loaded, which is usually after the panel first renders.
- */
-function useAvailableEntityNames(store: PanelStore): string[] {
-    const [names, setNames] = useState<string[]>([])
-    useEffect(
-        () => autorun(() => setNames(store.availableEntityNames)),
-        [store]
-    )
-    return names
-}
-
-/** The reader's country, from their IP address */
-function useReaderCountry(): string | undefined {
-    const [country, setCountry] = useState<string | undefined>()
-    useEffect(() => {
-        let isCancelled = false
-        void getUserCountryInformation().then((info) => {
-            if (!isCancelled && info) setCountry(info.name)
-        })
-        return () => {
-            isCancelled = true
-        }
-    }, [])
-    return country
-}
-
-/**
  * Grapher's side panel: the entity selector as usual, with "Find a view"
- * as a drawer along its bottom. The drawer opens over the lower part of the
- * selector, closes to a bar (forgetting what was asked), and takes the
- * panel's full height once the reader asks, to show the views.
+ * as a drawer along its bottom, styled like the selector itself. The drawer
+ * opens over the lower part of the selector, closes to a bar (forgetting
+ * what was asked), and takes the panel's full height once the reader asks,
+ * to show the views.
  */
 export function FindAViewPanel({
     store,
@@ -97,8 +64,6 @@ export function FindAViewPanel({
     entitySelector: React.ReactElement | null
 }) {
     const state = useSyncExternalStore(store.subscribe, store.getState)
-    const readerCountry = useReaderCountry()
-    const available = useAvailableEntityNames(store)
     const handWritten = HAND_WRITTEN_PROMPTS[store.slug]
     const { layout } = state
 
@@ -111,16 +76,11 @@ export function FindAViewPanel({
     }
     const generated =
         state.prompts.status === "done" ? state.prompts.prompts : null
-    const links = [
-        ...(readerCountry && available.includes(readerCountry)
-            ? [`Show me data for ${readerCountry}`]
-            : []),
-        ...((handWritten ?? generated)?.links ?? []),
-    ].slice(0, MAX_LINKS)
+    const example = (handWritten ?? generated)?.links[0]
     const current = state.history.find((e) => e.id === state.currentId)
-    const isLoadingLinks =
-        !handWritten &&
-        (state.prompts.status === "idle" || state.prompts.status === "loading")
+    // Before asking, an example request for this chart; after, a follow-up
+    const suggestion =
+        layout === "expanded" ? (current?.followUp ?? undefined) : example
 
     return (
         <div className={cx("viewfinder", `viewfinder--${layout}`)}>
@@ -146,7 +106,6 @@ export function FindAViewPanel({
                     onClick={() => store.reopen()}
                     data-labs-feature="7480"
                 >
-                    <FindAViewIcon />
                     <span className="viewfinder__heading">Find a view</span>
                     <span className="viewfinder__round" aria-hidden>
                         <FontAwesomeIcon icon={faArrowUp} />
@@ -159,7 +118,6 @@ export function FindAViewPanel({
                     data-labs-feature="7480"
                 >
                     <header className="viewfinder__card-header">
-                        <FindAViewIcon />
                         <h3 className="viewfinder__heading">Find a view</h3>
                         <button
                             className="viewfinder__close"
@@ -172,12 +130,10 @@ export function FindAViewPanel({
                     </header>
 
                     {layout === "card" ? (
-                        <QuickLinks
-                            links={links}
-                            isLoading={isLoadingLinks}
-                            disabled={state.isBusy}
-                            ask={ask}
-                        />
+                        <p className="viewfinder__intro">
+                            Describe the view of this chart you want. We’ll
+                            match it with the closest available in this chart.
+                        </p>
                     ) : (
                         <Answers store={store} state={state} ask={ask} />
                     )}
@@ -185,16 +141,8 @@ export function FindAViewPanel({
                     <AskBox
                         // A new question clears the box
                         key={state.currentId ?? "start"}
-                        suggestion={
-                            layout === "expanded"
-                                ? (current?.followUp ?? undefined)
-                                : undefined
-                        }
-                        placeholder={
-                            layout === "card"
-                                ? "Describe the view of this chart you want"
-                                : "Describe another view"
-                        }
+                        suggestion={suggestion}
+                        placeholder="Describe another view"
                         isThinking={state.request.status === "thinking"}
                         disabled={state.isBusy}
                         ask={ask}
@@ -203,63 +151,6 @@ export function FindAViewPanel({
                 </section>
             )}
         </div>
-    )
-}
-
-/** Find a view's mark: a burst of short rays */
-function FindAViewIcon() {
-    return (
-        <svg
-            className="viewfinder__icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2.8}
-            strokeLinecap="round"
-            aria-hidden
-        >
-            <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" />
-        </svg>
-    )
-}
-
-/** One-click requests in mixed forms */
-function QuickLinks({
-    links,
-    isLoading,
-    disabled,
-    ask,
-}: {
-    links: string[]
-    isLoading: boolean
-    disabled: boolean
-    ask: (query: string) => void
-}) {
-    return (
-        <ul className="viewfinder__links">
-            {links.map((link) => (
-                <li key={link}>
-                    <button
-                        className="viewfinder__link"
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => ask(link)}
-                    >
-                        <FontAwesomeIcon
-                            className="viewfinder__link-arrow"
-                            icon={faArrowRight}
-                        />
-                        <span>{link}</span>
-                    </button>
-                </li>
-            ))}
-            {isLoading &&
-                [0, 1, 2].map((i) => (
-                    <li key={`loading-${i}`} aria-hidden>
-                        <span className="viewfinder__skeleton" />
-                    </li>
-                ))}
-        </ul>
     )
 }
 
@@ -291,8 +182,9 @@ function Answers({
 }
 
 /**
- * The request box: a few lines of text and a round submit button. A
- * suggested next request shows in the empty box; Tab takes it as the text.
+ * The request box: a line of text that grows as needed, and a round submit
+ * button. A suggested request shows in the empty box; Tab takes it as the
+ * text, and the button sends it as it is.
  */
 function AskBox({
     suggestion,
@@ -310,9 +202,24 @@ function AskBox({
     stop: () => void
 }) {
     const [text, setText] = useState("")
+    const inputRef = useRef<HTMLTextAreaElement>(null)
+    const query = text.trim() || suggestion || ""
     const submit = (): void => {
-        if (text.trim() && !isThinking) ask(text)
+        if (query && !isThinking) ask(query)
     }
+
+    // Grow with the text, or with the suggestion while the box is empty
+    useEffect(() => {
+        const input = inputRef.current
+        if (!input) return
+        const measured = text || suggestion || ""
+        // A placeholder doesn't count towards scrollHeight, so measure it as text
+        input.value = measured
+        input.style.height = "auto"
+        input.style.height = `${input.scrollHeight}px`
+        input.value = text
+    }, [text, suggestion])
+
     return (
         <form
             className={cx("viewfinder__ask", {
@@ -325,8 +232,9 @@ function AskBox({
             }}
         >
             <textarea
+                ref={inputRef}
                 className="viewfinder__ask-input"
-                rows={2}
+                rows={1}
                 enterKeyHint="go"
                 maxLength={MAX_QUERY_LENGTH}
                 placeholder={suggestion ?? placeholder}
@@ -345,7 +253,8 @@ function AskBox({
                     }
                     if (e.key !== "Enter") return
                     e.preventDefault()
-                    submit()
+                    // Enter sends only what was typed; Tab takes the suggestion
+                    if (text.trim() && !isThinking) ask(text)
                 }}
             />
             {isThinking ? (
@@ -363,7 +272,7 @@ function AskBox({
                     className="viewfinder__round viewfinder__submit"
                     type="submit"
                     aria-label="Find views"
-                    disabled={!text.trim() || disabled}
+                    disabled={!query || disabled}
                 >
                     <FontAwesomeIcon icon={faArrowUp} />
                 </button>
