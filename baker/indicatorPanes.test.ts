@@ -218,7 +218,11 @@ describe(getIndicatorSwitcherOptions, () => {
                     { chartDimensionName: "Rate (projection)" }
                 ),
             ])
-        ).toEqual(["Births, estimates", "Births, projections", "Rate (projection)"])
+        ).toEqual([
+            "Births, estimates",
+            "Births, projections",
+            "Rate (projection)",
+        ])
     })
 
     it("adds the title variant to names that would otherwise repeat", () => {

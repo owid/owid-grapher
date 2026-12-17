@@ -148,7 +148,9 @@ export function pickDistinctLabels(
         )
         const candidateCount = candidatesByIndicator[indices[0]].length
         const firstDistinct = _.range(candidateCount).find((candidate) => {
-            const labels = indices.map((i) => candidatesByIndicator[i][candidate])
+            const labels = indices.map(
+                (i) => candidatesByIndicator[i][candidate]
+            )
             return (
                 !hasRepeatedValues(labels) &&
                 (candidate === 0 ||
