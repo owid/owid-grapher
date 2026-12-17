@@ -1,4 +1,9 @@
-import { faCaretDown, faCaretUp } from "@fortawesome/free-solid-svg-icons"
+import {
+    faCaretDown,
+    faCaretUp,
+    faQuoteRight,
+} from "@fortawesome/free-solid-svg-icons"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     DATAPAGE_SOURCES_AND_PROCESSING_SECTION_ID,
     SimpleMarkdownText,
@@ -29,11 +34,12 @@ import {
     OwidEnrichedGdocBlock,
 } from "@ourworldindata/types"
 import cx from "clsx"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
     formatAttributions,
     prepareSourcesForDisplay,
     getIndicatorCitations,
+    getCitationShort,
     spansToUnformattedPlainText,
 } from "@ourworldindata/utils"
 import AvatarByline from "./gdocs/components/AvatarByline.js"
@@ -283,6 +289,34 @@ function CitationSnippet({
     )
 }
 
+// Same short citation as the chart's Cite button
+function IndicatorCiteButton({
+    citation,
+}: {
+    citation: string
+}): React.ReactElement {
+    const [isOpen, setIsOpen] = useState(false)
+    return (
+        <div className="indicator-metadata-box__cite">
+            <button
+                type="button"
+                className="indicator-metadata-box__cite-button"
+                aria-expanded={isOpen}
+                onClick={() => setIsOpen(!isOpen)}
+            >
+                <FontAwesomeIcon icon={faQuoteRight} />
+                Cite
+            </button>
+            {isOpen && (
+                <CitationSnippet
+                    citation={citation}
+                    trackingContext="citation_cite_button"
+                />
+            )}
+        </div>
+    )
+}
+
 function IndicatorCitations({
     datapageData,
     canonicalUrl,
@@ -435,6 +469,11 @@ export default function IndicatorMetadataBox({
             : null,
     })
 
+    const citationShort = getCitationShort({
+        attributions: datapageData.attributions ?? [],
+        owidProcessingLevel: datapageData.owidProcessingLevel,
+    })
+
     // Only the start of a long descriptionKey is shown above the fold; the
     // rest goes inside the <details> so that it works without JavaScript and
     // browsers auto-expand it when in-page search matches hidden text.
@@ -513,6 +552,7 @@ export default function IndicatorMetadataBox({
                     </MetadataBoxKeyDataRow>
                 )}
             </MetadataBoxKeyData>
+            {citationShort && <IndicatorCiteButton citation={citationShort} />}
             <MetadataBoxExpander
                 className={cx({
                     "indicator-metadata-box__expander--has-preview":

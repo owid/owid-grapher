@@ -8,6 +8,7 @@ import {
     faCompress,
     faDownload,
     faCamera,
+    faQuoteRight,
     faArrowRight,
     IconDefinition,
     faHeart,
@@ -26,6 +27,7 @@ import {
     shareScreenshotUsingShareApi,
     shouldShareScreenshotUsingShareApi,
 } from "./ScreenshotMenu.js"
+import { CiteMenu, CiteMenuManager } from "./CiteMenu.js"
 import { GrapherExport } from "../captionedChart/rasterizeSvg.js"
 import { Bounds, Tippy } from "@ourworldindata/utils"
 import type { TrackNote } from "@ourworldindata/types"
@@ -38,7 +40,7 @@ import {
 import { DownloadModalTabName } from "../modal/DownloadModal.js"
 
 export interface ActionButtonsManager
-    extends ShareMenuManager, ScreenshotMenuManager {
+    extends ShareMenuManager, ScreenshotMenuManager, CiteMenuManager {
     isAdmin?: boolean
     activeActionMenu?: ActionMenu
     hideShareButton?: boolean
@@ -72,6 +74,7 @@ interface ActionButtonsProps {
 export class ActionButtons extends React.Component<ActionButtonsProps> {
     private readonly screenshotButtonRef = React.createRef<HTMLLIElement>()
     private readonly shareButtonRef = React.createRef<HTMLLIElement>()
+    private readonly citeButtonRef = React.createRef<HTMLLIElement>()
     private isSharingScreenshot = false
     private screenshotFallbackExport:
         | { exported: GrapherExport; isPortrait: boolean }
@@ -110,12 +113,14 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
             buttonCount,
             hasDownloadButton,
             hasScreenshotButton,
+            hasCiteButton,
             hasShareButton,
             hasFullScreenButton,
             hasDonateButton,
             hasExploreTheDataButton,
             downloadButtonWithLabelWidth,
             screenshotButtonWithLabelWidth,
+            citeButtonWithLabelWidth,
             shareButtonWithLabelWidth,
             donateButtonWithLabelWidth,
             exploreTheDataButtonWithLabelWidth,
@@ -127,6 +132,9 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         }
         if (hasScreenshotButton) {
             width += screenshotButtonWithLabelWidth
+        }
+        if (hasCiteButton) {
+            width += citeButtonWithLabelWidth
         }
         if (hasShareButton) {
             width += shareButtonWithLabelWidth
@@ -190,6 +198,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         return ActionButtons.computeButtonWidth("Screenshot")
     }
 
+    @computed private get citeButtonWithLabelWidth(): number {
+        return ActionButtons.computeButtonWidth("Cite")
+    }
+
     @computed private get downloadButtonWithLabelWidth(): number {
         return ActionButtons.computeButtonWidth("Download")
     }
@@ -220,6 +232,14 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         if (!hasScreenshotButton) return 0
         if (!showButtonLabels) return BUTTON_WIDTH_ICON_ONLY
         return screenshotButtonWithLabelWidth
+    }
+
+    @computed private get citeButtonWidth(): number {
+        const { hasCiteButton, showButtonLabels, citeButtonWithLabelWidth } =
+            this
+        if (!hasCiteButton) return 0
+        if (!showButtonLabels) return BUTTON_WIDTH_ICON_ONLY
+        return citeButtonWithLabelWidth
     }
 
     @computed private get downloadButtonWidth(): number {
@@ -343,6 +363,10 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         return !this.manager.hideScreenshotButton && !this.manager.isOnTableTab
     }
 
+    @computed private get hasCiteButton(): boolean {
+        return !!this.manager.citationShort
+    }
+
     @computed private get hasDownloadButton(): boolean {
         return !this.manager.hideDownloadButton
     }
@@ -384,6 +408,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         let count = 0
         if (this.hasDownloadButton) count += 1
         if (this.hasScreenshotButton) count += 1
+        if (this.hasCiteButton) count += 1
         if (this.hasShareButton) count += 1
         if (this.hasFullScreenButton) count += 1
         if (this.hasDonateButton) count += 1
@@ -396,6 +421,7 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
         const isShareMenuOpen = manager.activeActionMenu === ActionMenu.Share
         const isScreenshotMenuOpen =
             manager.activeActionMenu === ActionMenu.Screenshot
+        const isCiteMenuOpen = manager.activeActionMenu === ActionMenu.Cite
         const screenshotInitialExport =
             this.screenshotFallbackExport &&
             this.screenshotFallbackExport.isPortrait === manager.isPortrait
@@ -447,6 +473,32 @@ export class ActionButtons extends React.Component<ActionButtonsProps> {
                                 isOpen={isScreenshotMenuOpen}
                                 onOpenChange={this.onActionMenuOpenChange}
                                 initialExport={screenshotInitialExport}
+                            />
+                        </li>
+                    )}
+                    {this.hasCiteButton && (
+                        <li
+                            ref={this.citeButtonRef}
+                            style={{ width: this.citeButtonWidth }}
+                        >
+                            <ActionButton
+                                label="Cite"
+                                dataTrackNote="chart_click_cite"
+                                showLabel={this.showButtonLabels}
+                                icon={faQuoteRight}
+                                onClick={action((e): void => {
+                                    this.toggleActionMenu(ActionMenu.Cite)
+                                    e.stopPropagation()
+                                })}
+                                isActive={isCiteMenuOpen}
+                                ariaExpanded={isCiteMenuOpen}
+                                ariaHasPopup="dialog"
+                            />
+                            <CiteMenu
+                                manager={manager}
+                                triggerRef={this.citeButtonRef}
+                                isOpen={isCiteMenuOpen}
+                                onOpenChange={this.onActionMenuOpenChange}
                             />
                         </li>
                     )}

@@ -899,6 +899,7 @@ export type TrackNote =
     | "chart_click_share"
     | "chart_click_fullscreen"
     | "chart_click_screenshot"
+    | "chart_click_cite"
     | "chart_click_donate"
     | "chart_click_exploredata"
     // Chart: share menu

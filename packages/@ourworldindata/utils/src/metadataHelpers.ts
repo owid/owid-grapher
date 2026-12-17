@@ -247,7 +247,7 @@ export const getAttributionWithProcessing = (
         : attribution
 }
 
-const getCitationShort = ({
+export const getCitationShort = ({
     attributions,
     owidProcessingLevel,
 }: {

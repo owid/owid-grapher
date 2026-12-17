@@ -68,6 +68,7 @@ import {
     MapRegionName,
     OwidTableSlugs,
     OwidEntityCodeColumnDef,
+    OwidSource,
     PeerCountryStrategy,
 } from "@ourworldindata/types"
 import {
@@ -103,6 +104,9 @@ import {
     sortNumeric,
     isMobile,
     guid,
+    getAttributionFragmentsFromVariable,
+    getAttributionWithProcessing,
+    getCitationShort,
 } from "@ourworldindata/utils"
 import * as _ from "lodash-es"
 import {
@@ -2953,6 +2957,34 @@ export class GrapherState
                 this.inputColorColumnSlug,
                 this.inputMapColumnSlug,
             ])
+        )
+    }
+
+    /** Short citation offered by the Cite button */
+    @computed get citationShort(): string | undefined {
+        const defs: (OwidColumnDef & { source: OwidSource })[] =
+            this.inputColumnsWithSources.map((column) => ({
+                ...column.def,
+                source: column.source,
+            }))
+        // A single indicator gets the same in-line citation as its data page
+        if (defs.length === 1) {
+            const [def] = defs
+            return getCitationShort({
+                attributions: getAttributionFragmentsFromVariable(def),
+                owidProcessingLevel: def.owidProcessingLevel,
+            })
+        }
+        // Several indicators: build it from the chart's footer source line
+        if (!this.sourcesLine) return undefined
+        const owidProcessingLevel = defs.some(
+            (def) => def.owidProcessingLevel === "major"
+        )
+            ? "major"
+            : defs[0]?.owidProcessingLevel
+        return getAttributionWithProcessing(
+            this.sourcesLine,
+            owidProcessingLevel
         )
     }
 
