@@ -133,7 +133,7 @@ $drawer-radius: 12px;
 
 // The bar it closes to
 
-.viewfinder__bar {
+.viewfinder .viewfinder__bar {
     position: absolute;
     left: 0;
     right: 0;
@@ -165,7 +165,8 @@ $drawer-radius: 12px;
     }
 }
 
-.viewfinder__round {
+// Scoped, to win over Grapher's `.GrapherComponent button { background: none }`
+.viewfinder .viewfinder__round {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -240,7 +241,7 @@ $drawer-radius: 12px;
     }
 }
 
-.viewfinder__stop {
+.viewfinder .viewfinder__stop {
     position: absolute;
     right: 6px;
     bottom: 8px;
