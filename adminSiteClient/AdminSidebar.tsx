@@ -12,7 +12,6 @@ import {
     faUser,
     faArrowRight,
     faEye,
-    faCoffee,
     faSatelliteDish,
     faHatWizard,
     faSitemap,
@@ -99,20 +98,6 @@ export const AdminSidebar = (): React.ReactElement => (
                     <FontAwesomeIcon icon={faDisplay} className="fa-fw" />{" "}
                     Slideshows
                 </Link>
-            </li>
-            <li>
-                <Link to="/explorers">
-                    <FontAwesomeIcon icon={faCoffee} className="fa-fw" />{" "}
-                    Explorers
-                </Link>
-                <ul>
-                    <li>
-                        <Link to="/explorer-tags">
-                            <FontAwesomeIcon icon={faTag} className="fa-fw" />{" "}
-                            Explorer Tags
-                        </Link>
-                    </li>
-                </ul>
             </li>
             <li>
                 <Link to="/files">
