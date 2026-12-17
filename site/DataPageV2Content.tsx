@@ -11,7 +11,6 @@ import { BAKED_GRAPHER_URL } from "../settings/clientSettings.mjs"
 import DownloadSection, {
     type DownloadSectionProps,
 } from "./DownloadSection.js"
-import { processRelatedResearch } from "./dataPage.js"
 import { GrapherWithFallback } from "./GrapherWithFallback.js"
 import { AttachmentsContext } from "./gdocs/AttachmentsContext.js"
 import { DocumentContext } from "./gdocs/DocumentContext.js"
@@ -85,10 +84,8 @@ export const DataPageV2Content = ({
         [grapherConfig, archiveContext]
     )
 
-    const relatedResearch = processRelatedResearch(
-        datapageData.relatedResearch,
-        datapageData.topicTagsLinks ?? []
-    )
+    // Narrowed at bake time (getRelatedResearch in the baker)
+    const relatedResearch = datapageData.relatedResearch
 
     // Note: yColumns is not passed here, which means the short column names
     // option won't be visible in the download section on data pages. To enable

@@ -28,6 +28,7 @@ import {
     OwidVariableWithSource,
     OwidChartDimensionInterface,
     FaqEntryData,
+    DataPageRelatedResearch,
     ImageMetadata,
     DbPlainChart,
     DbRawChartConfig,
@@ -50,7 +51,7 @@ import {
     resolveFaqsForVariable,
 } from "./DatapageHelpers.js"
 import { getTeamPagePhotos, TeamPagePhoto } from "../db/model/Gdoc/GdocBase.js"
-import { getDatapageDataV2 } from "../site/dataPage.js"
+import { getDatapageDataV2, processRelatedResearch } from "../site/dataPage.js"
 import { getAllImages } from "../db/model/Image.js"
 import { parseAndMigrateChartConfig } from "../db/model/ChartConfigs.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
@@ -268,6 +269,47 @@ async function loadIndicatorPanes(
     )
 }
 
+/**
+ * The page's Research & Writing: articles that embed a chart of its primary
+ * indicator, narrowed by `processRelatedResearch` as on any data page, then
+ * articles that embed a chart of one of its other Y indicators, but only those
+ * that share a topic tag with the page. A scatter's X, size and colour
+ * indicators are left out: they set the chart's axes and scales rather than
+ * its subject, and one X like GDP per capita sits under dozens of unrelated
+ * articles.
+ */
+async function getRelatedResearch(
+    knex: db.KnexReadonlyTransaction,
+    grapher: GrapherInterface,
+    primaryVariableId: number,
+    topicTags: string[]
+): Promise<DataPageRelatedResearch[]> {
+    const primaryResearch = processRelatedResearch(
+        await getRelatedResearchAndWritingForVariables(knex, [
+            primaryVariableId,
+        ]),
+        topicTags
+    )
+    const otherYVariableIds = _.uniq(
+        _.compact(
+            (grapher.dimensions ?? [])
+                .filter((dim) => dim.property === DimensionProperty.y)
+                .map((dim) => dim.variableId)
+        )
+    ).filter((id) => id !== primaryVariableId)
+    if (!otherYVariableIds.length || !topicTags.length) return primaryResearch
+
+    const primaryUrls = new Set(primaryResearch.map((research) => research.url))
+    const otherResearch = (
+        await getRelatedResearchAndWritingForVariables(knex, otherYVariableIds)
+    ).filter(
+        (research) =>
+            !primaryUrls.has(research.url) &&
+            _.intersection(research.tags, topicTags).length > 0
+    )
+    return [...primaryResearch, ...otherResearch]
+}
+
 export async function renderDataPageV2(
     {
         variableId,
@@ -383,8 +425,12 @@ export async function renderDataPageV2(
             }))
         }
 
-        datapageData.relatedResearch =
-            await getRelatedResearchAndWritingForVariables(knex, [variableId])
+        datapageData.relatedResearch = await getRelatedResearch(
+            knex,
+            grapher,
+            variableId,
+            datapageData.topicTagsLinks ?? []
+        )
 
         const relatedResearchFilenames = datapageData.relatedResearch
             .map((r) => r.imageUrl)
