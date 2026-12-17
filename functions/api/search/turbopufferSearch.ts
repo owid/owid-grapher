@@ -517,6 +517,8 @@ const AUTOCOMPLETE_PAGES = 2
 // its multi-dim view often share a title, and the suggestions show each title
 // once: the 10 most popular "life expectancy" matches hold only 2 titles
 const AUTOCOMPLETE_CHARTS_FETCHED = 20
+// The most popular chart titles a typo is corrected against
+const AUTOCOMPLETE_TYPO_CANDIDATES = 200
 
 // Profiles and featured viz each have their own suggestion
 const AUTOCOMPLETE_EXCLUDED_PAGE_TYPES = [
@@ -575,6 +577,8 @@ type TitleMatches = {
     charts: Row[]
     pages: Row[]
     featuredViz: Row[]
+    /** No chart title had every typed word, so the charts have all but one */
+    chartsMissWord: boolean
 }
 
 /** The title matches that don't depend on the reader */
@@ -589,23 +593,24 @@ async function titleMatches(
     const titlesWithWords = async (
         index: TurbopufferIndex,
         params: Omit<TurbopufferQuery, "query">
-    ): Promise<TurbopufferResult> => {
+    ): Promise<TurbopufferResult & { missWord: boolean }> => {
         const all = await queryIndex(request, index, {
             ...AUTOCOMPLETE_TUNING,
             ...params,
             query,
         })
-        return all.rows.length > 0 || !query.includes(" ")
-            ? all
-            : queryIndex(request, index, {
-                  ...AUTOCOMPLETE_TUNING,
-                  ...params,
-                  query,
-                  requireWords: "allButOne",
-                  // BM25 puts the rarer word's matches first: "Literacy"
-                  // for "literacy rate"
-                  textScore: "bm25",
-              })
+        if (all.rows.length > 0 || !query.includes(" "))
+            return { ...all, missWord: false }
+        const allButOne = await queryIndex(request, index, {
+            ...AUTOCOMPLETE_TUNING,
+            ...params,
+            query,
+            requireWords: "allButOne",
+            // BM25 puts the rarer word's matches first: "Literacy"
+            // for "literacy rate"
+            textScore: "bm25",
+        })
+        return { ...allButOne, missWord: true }
     }
     const [charts, pages, featuredViz] = await Promise.all([
         titlesWithWords(AUTOCOMPLETE_CHARTS_INDEX, {
@@ -633,7 +638,57 @@ async function titleMatches(
         charts: charts.rows,
         pages: pages.rows,
         featuredViz: featuredViz?.rows ?? [],
+        chartsMissWord: charts.missWord,
     }
+}
+
+/** A title's words, lowercased */
+const titleWords = (rows: Row[]): string[] =>
+    rows.flatMap((row) =>
+        String(row.title)
+            .toLowerCase()
+            .split(/[^\p{L}\p{N}]+/u)
+            .filter(Boolean)
+    )
+
+/**
+ * The query with a typo in a word no title has corrected ("enrgy
+ * consumption" → "energy consumption"), or undefined. The other words found
+ * the all-but-one matches, so a word none of their titles has is the likely
+ * typo; it's corrected against the titles with a word starting with its
+ * first two letters, a text query as cheap as a suggestion's, so a typo in
+ * those two letters stays uncorrected.
+ */
+async function correctMissingWord(
+    request: TurbopufferRequest,
+    query: string,
+    found: TitleMatches
+): Promise<string | undefined> {
+    const foundWords = titleWords([...found.charts, ...found.pages])
+    const missing = query
+        .split(/\s+/)
+        .filter(
+            (word) =>
+                word.length >= 4 &&
+                !foundWords.some((titleWord) => titleWord.startsWith(word))
+        )
+    if (missing.length === 0) return undefined
+    const candidates = await Promise.all(
+        R.unique(missing.map((word) => word.slice(0, 2))).map((start) =>
+            queryIndex(request, AUTOCOMPLETE_CHARTS_INDEX, {
+                ...AUTOCOMPLETE_TUNING,
+                query: start,
+                filters: chartFilters({ query: start }),
+                limit: AUTOCOMPLETE_TYPO_CANDIDATES,
+            })
+        )
+    )
+    return correctTypos(query, [
+        ...[...found.charts, ...found.pages].map((row) => String(row.title)),
+        ...candidates.flatMap((result) =>
+            result.rows.map((row) => String(row.title))
+        ),
+    ])
 }
 
 /** Whether a profile's title matches, whatever the reader's country */
@@ -683,6 +738,16 @@ async function autocompleteSuggestions(
 ): Promise<AutocompleteSuggestions> {
     let found = await titleMatches(request, query)
     let correctedQuery: string | undefined
+    if (found.chartsMissWord) {
+        const corrected = await correctMissingWord(request, query, found)
+        if (corrected) {
+            const refound = await titleMatches(request, corrected)
+            if (!refound.chartsMissWord && refound.charts.length > 0) {
+                found = refound
+                correctedQuery = corrected
+            }
+        }
+    }
     if (!hasTitleMatch(found) && !(await matchesProfileTitle(request, query))) {
         const searched = await rankedRows(
             request,
