@@ -8,6 +8,7 @@
 @import "../../../components/src/styles/mixins.scss";
 
 @import "../../../components/src/CodeSnippet/code-snippet.scss";
+@import "../../../components/src/CitationOptions/CitationOptions.scss";
 @import "../../../components/src/DownloadButton/DownloadButton.scss";
 @import "../../../components/src/DownloadApiOptions/DownloadApiOptions.scss";
 @import "../../../components/src/ExpandableToggle/ExpandableToggle.scss";
@@ -47,6 +48,7 @@
     @import "../controls/ActionButtons.scss";
     @import "../controls/ShareMenu.scss";
     @import "../controls/ScreenshotMenu.scss";
+    @import "../controls/CiteMenu.scss";
     @import "../modal/Modal.scss";
     @import "../modal/EmbedModal.scss";
     @import "../modal/DownloadModal.scss";

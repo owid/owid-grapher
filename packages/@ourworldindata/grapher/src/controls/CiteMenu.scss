@@ -1,0 +1,62 @@
+.cite-menu {
+    background: #fff;
+    padding: 8px;
+    border-radius: 4px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    max-width: 320px;
+
+    .cite-menu__dialog {
+        &:focus:not(:focus-visible) {
+            outline: none;
+        }
+    }
+
+    .cite-menu__panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .cite-menu__citation {
+        margin: 0;
+        padding: 8px;
+        border-radius: 3px;
+        background: $gray-10;
+        color: $dark-text;
+        font-size: 13px;
+        line-height: 1.4;
+        user-select: text;
+    }
+
+    .cite-menu__more {
+        align-self: center;
+        padding: 2px 4px;
+        border: none;
+        background: none;
+        color: $dark-text;
+        font-size: 13px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+
+        &:hover {
+            color: #000;
+        }
+    }
+
+    div.ActionButton.cite-menu__button {
+        --text-color: #5b5b5b;
+
+        flex: 0 0 auto;
+        width: 100%;
+        height: 32px;
+
+        button {
+            justify-content: center;
+            gap: 6px;
+            padding: 0 12px 0 8px;
+            font-weight: 400;
+            white-space: nowrap;
+        }
+    }
+}

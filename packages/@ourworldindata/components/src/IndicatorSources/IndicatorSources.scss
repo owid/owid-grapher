@@ -46,16 +46,9 @@
         }
 
         .source-key-data-blocks {
-            --code-snippet-text: #{$blue-50};
-
             display: grid;
             grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
             gap: 16px;
-
-            .wp-code-snippet {
-                margin-top: 16px;
-                margin-bottom: 0;
-            }
         }
 
         .source-key-data--span-2 {
