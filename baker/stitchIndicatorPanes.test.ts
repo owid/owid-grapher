@@ -8,6 +8,7 @@ import {
 import {
     StitchBlocker,
     getStitchBlocker,
+    pickDistinctLabels,
     stitchIndicatorPanes,
 } from "./stitchIndicatorPanes.js"
 
@@ -389,5 +390,19 @@ describe(stitchIndicatorPanes, () => {
             lastUpdated: "2025-01-01",
             nextUpdate: "2026-01-01",
         })
+    })
+})
+
+describe(pickDistinctLabels, () => {
+    it("tells indicators apart by the earliest candidates no other indicator takes", () => {
+        expect(
+            pickDistinctLabels([
+                ["X", "Y"],
+                ["X", "Q"],
+                // "Y" is these two's first candidate, but neither keeps it
+                ["Y", "R"],
+                ["Y", "S"],
+            ])
+        ).toEqual(["Y", "Q", "R", "S"])
     })
 })

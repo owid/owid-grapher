@@ -673,6 +673,7 @@ function IndicatorPane({
               ]
             : [])
 
+    const titleVariant = metadata.titleVariant?.trim()
     return (
         <div className="indicator-metadata-box__pane" hidden={!isActive}>
             <div className="indicator-metadata-box__header">
@@ -681,9 +682,9 @@ function IndicatorPane({
                         {stitched ? "About this data" : metadata.title.title}
                         {/* A stitched pane keeps a title variant only if all
                             of its indicators share it */}
-                        {metadata.titleVariant && (
+                        {titleVariant && (
                             <span className="indicator-metadata-box__title-variant">
-                                {metadata.titleVariant}
+                                {titleVariant}
                             </span>
                         )}
                     </h2>

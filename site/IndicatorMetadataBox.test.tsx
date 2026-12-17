@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { renderToStaticMarkup } from "react-dom/server"
-import { fireEvent, render } from "@testing-library/react"
+import { cleanup, fireEvent, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import * as _ from "lodash-es"
 import type {
@@ -204,6 +204,25 @@ describe("a chart with several indicators", () => {
         expect(
             view.getByText("Deaths from conflict. Spread evenly across years.")
         ).toBeTruthy()
+    })
+
+    it("shows a title variant that all of a stitched pane's indicators share in its heading", () => {
+        const titleVariants = (titleVariant: string): string[] =>
+            Array.from(
+                render(
+                    multiIndicatorBox({
+                        datapageData: { ...datapageData, titleVariant },
+                        multiIndicatorMetadata: stitched(),
+                    })
+                ).container.querySelectorAll(
+                    ".indicator-metadata-box__title .indicator-metadata-box__title-variant"
+                ),
+                (element) => element.textContent ?? ""
+            )
+        // Also without a list of indicators to carry it
+        expect(titleVariants("period tables")).toEqual(["period tables"])
+        cleanup()
+        expect(titleVariants("  ")).toEqual([])
     })
 
     it("keeps the bullets of a listed indicator's note, under its description", () => {

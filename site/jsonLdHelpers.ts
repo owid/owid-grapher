@@ -17,8 +17,9 @@ export function makeJsonLdGrapherCreditText(
     grapher: GrapherInterface | undefined,
     datapageData?: DataPageDataV2,
     /**
-     * Every indicator's producers, on a page with several indicators, where
-     * the primary indicator's attribution would credit only its own
+     * Every indicator's producers, on a page where each indicator has a pane
+     * of its own and the primary indicator's attribution would credit only
+     * its own
      */
     pageProducers?: string[]
 ): string {

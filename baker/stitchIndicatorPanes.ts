@@ -128,39 +128,47 @@ export const markProjection = (
  * should have, then the ones to fall back on, the same number for each
  * indicator. Indicators whose first candidates are the same all take their
  * earliest candidates that tell them apart, and keep the first if none do.
+ * A fallback that another indicator's label already is gets passed over.
  */
 export function pickDistinctLabels(
     candidatesByIndicator: string[][]
 ): string[] {
-    const labels: string[] = []
-    const indicesByFirstCandidate = _.groupBy(
-        _.range(candidatesByIndicator.length),
-        (i) => candidatesByIndicator[i][0]
-    )
-    for (const [firstCandidate, indices] of Object.entries(
-        indicesByFirstCandidate
-    )) {
-        // A fallback mustn't take a label that another indicator has first
-        const othersFirstCandidates = new Set(
-            Object.keys(indicesByFirstCandidate).filter(
-                (other) => other !== firstCandidate
-            )
+    const groups = Object.values(
+        _.groupBy(
+            _.range(candidatesByIndicator.length),
+            (i) => candidatesByIndicator[i][0]
         )
-        const candidateCount = candidatesByIndicator[indices[0]].length
-        const firstDistinct = _.range(candidateCount).find((candidate) => {
-            const labels = indices.map(
-                (i) => candidatesByIndicator[i][candidate]
-            )
-            return (
-                !hasRepeatedValues(labels) &&
-                (candidate === 0 ||
-                    !labels.some((label) => othersFirstCandidates.has(label)))
-            )
-        })
-        for (const i of indices)
-            labels[i] = candidatesByIndicator[i][firstDistinct ?? 0]
+    )
+    const pickLabels = (
+        isTakenByOthers: (label: string, group: number[]) => boolean
+    ): string[] => {
+        const labels: string[] = []
+        for (const group of groups) {
+            const candidateCount = candidatesByIndicator[group[0]].length
+            const firstDistinct = _.range(candidateCount).find((candidate) => {
+                const groupLabels = group.map(
+                    (i) => candidatesByIndicator[i][candidate]
+                )
+                return (
+                    !hasRepeatedValues(groupLabels) &&
+                    (candidate === 0 ||
+                        !groupLabels.some((label) =>
+                            isTakenByOthers(label, group)
+                        ))
+                )
+            })
+            for (const i of group)
+                labels[i] = candidatesByIndicator[i][firstDistinct ?? 0]
+        }
+        return labels
     }
-    return labels
+    // First each group on its own, then again passing over the labels the
+    // other indicators took ("Rate (projection)" as one indicator's name and
+    // another's fallback)
+    const ownLabels = pickLabels(() => false)
+    return pickLabels((label, group) =>
+        ownLabels.some((other, i) => other === label && !group.includes(i))
+    )
 }
 
 const hasRepeatedValues = (values: string[]): boolean =>

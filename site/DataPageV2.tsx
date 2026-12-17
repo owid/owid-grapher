@@ -126,8 +126,12 @@ export const DataPageV2 = (props: {
                         datapageData={datapageData}
                         canonicalUrl={canonicalUrlForHead}
                         imageUrl={mainImageUrl}
+                        // A stitched pane's sources and attribution are already
+                        // every indicator's: they must match to be stitched
                         pageProducers={
-                            multiIndicatorMetadata?.citedPage.producers
+                            multiIndicatorMetadata?.type === "switcher"
+                                ? multiIndicatorMetadata.citedPage.producers
+                                : undefined
                         }
                     />
                 )}
