@@ -84,10 +84,16 @@ describe(turbopufferRegionsForReader, () => {
             )
         ).toEqual(oregonFirst)
         expect(
-            turbopufferRegionsForReader({ colo: "SIN", continent: "AS" }, both)
+            turbopufferRegionsForReader(
+                { colo: "SIN", country: "JP", continent: "AS" },
+                both
+            )
         ).toEqual(both)
         expect(
-            turbopufferRegionsForReader({ colo: "GRU", continent: "SA" }, both)
+            turbopufferRegionsForReader(
+                { colo: "GRU", country: "PT", continent: "EU" },
+                both
+            )
         ).toEqual(oregonFirst)
     })
 
