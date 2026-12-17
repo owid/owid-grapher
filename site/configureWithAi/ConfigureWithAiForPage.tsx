@@ -95,6 +95,13 @@ export function createMdimSidePanel(page: MdimPage): SidePanel {
                 switchView(view.options, viewToGrapherQueryParams(view))
             },
             onViewLoaded: () => {
+                // When the tab changes, the page adjusts the time for the new
+                // tab once the data is in (a table gets a single year), which
+                // undoes a view's range, and with it a sort by change. So the
+                // view's time and sort go back on now that it has loaded.
+                if (pending?.time)
+                    grapherState.populateFromQueryParams({ time: pending.time })
+                if (pending) applyTableSortToGrapherState(grapherState, pending)
                 pending = null
             },
             restoreStart: () => {
