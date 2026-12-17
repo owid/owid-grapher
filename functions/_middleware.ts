@@ -18,9 +18,12 @@ export const onRequest = [
         // /api/search is traced more, to break down turbopuffer's latency
         // by region and cache (see recordSearchTiming); ~10k requests a day.
         // A request from a traced page keeps the page's decision, so its
-        // trace stays whole.
-        tracesSampler: ({ name, inheritOrSampleWith }) =>
-            inheritOrSampleWith(name.endsWith(" /api/search") ? 0.1 : 0.01),
+        // trace stays whole. Match on url.path: the SDK streams spans, so the
+        // root span is named only "GET" when the sampler runs.
+        tracesSampler: ({ attributes, inheritOrSampleWith }) =>
+            inheritOrSampleWith(
+                attributes?.["url.path"] === "/api/search" ? 0.1 : 0.01
+            ),
     })),
     // Inside Sentry, so that the errors it reports carry the request context
     errorResponseMiddleware,
