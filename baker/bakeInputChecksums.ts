@@ -354,19 +354,24 @@ export const getChartPageInputChecksums = async (
     const dimensionsByChartId = _.groupBy(dimensions, (d) => d.chartId)
     const listingsByChartId = _.groupBy(chartListings, (l) => l.chartId)
     // Every coview, in ranking order, not just the few a page shows: one
-    // dropping out of the top brings the next one in
+    // dropping out of the top brings the next one in. Whether a learned
+    // ranking placed them counts (pages switch to sending a version), but not
+    // which version: a page whose order didn't change keeps the version it was
+    // baked with, and clicks on it still name an order it showed
     const coviews = await db.knexRaw<{
         chartId: number
         relatedChartId: number
+        isRanked: number
     }>(
         knex,
         `-- sql
-            SELECT chartId, relatedChartId
+            SELECT chartId, relatedChartId, rankingVersion IS NOT NULL AS isRanked
             FROM related_charts
             WHERE reviewer = 'production'
                 AND label = 'good'
                 AND relatedChartId != chartId
-            ORDER BY chartId, score DESC, relatedChartId`
+            -- Same order as RELATED_CHARTS_ORDER in db/model/Chart.ts
+            ORDER BY chartId, rankingScore IS NULL, rankingScore DESC, score DESC, relatedChartId`
     )
     const coviewsByChartId = _.groupBy(coviews, (r) => r.chartId)
 
@@ -387,9 +392,13 @@ export const getChartPageInputChecksums = async (
                         dims.map((d) => d.variableId),
                         variableVersions
                     ),
-                    (coviewsByChartId[chart.id] ?? []).map(
-                        (r) => listingsByChartId[r.relatedChartId] ?? []
-                    ),
+                    (coviewsByChartId[chart.id] ?? []).map((r) => {
+                        const listings =
+                            listingsByChartId[r.relatedChartId] ?? []
+                        // Unranked rows hash as before, so deploying this
+                        // doesn't re-render every chart page
+                        return r.isRanked ? [listings, "ranked"] : listings
+                    }),
                     (originPostSlug
                         ? (tagIdsByPostSlug[originPostSlug] ?? [])
                         : []

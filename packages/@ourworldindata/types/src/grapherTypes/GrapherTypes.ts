@@ -104,6 +104,8 @@ export interface RelatedChart extends BasicChartInformation {
     archiveContext?: ArchiveContext | undefined
     /** Which fallback tier supplied the chart on a data page */
     tier?: RelatedChartTier
+    /** Version of the stored ranking that placed the chart, if it has one */
+    rankingVersion?: string | null
 }
 
 export type RelatedChartTier =
