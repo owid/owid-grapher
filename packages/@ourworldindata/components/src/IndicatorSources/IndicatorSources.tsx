@@ -76,7 +76,7 @@ export const IndicatorSources = (props: IndicatorSourcesProps) => {
                     <NonExpandable
                         key={source.label}
                         label={source.label}
-                        content={content}
+                        content={hasKeyInfo(source) ? content : undefined}
                     />
                 )
             })}
@@ -84,14 +84,35 @@ export const IndicatorSources = (props: IndicatorSourcesProps) => {
     )
 }
 
-const NonExpandable = (props: { label: string; content: React.ReactNode }) => {
+/** A source with too little to say to be worth folding away */
+const NonExpandable = (props: {
+    label: string
+    /** Left out for a source that has only a name */
+    content?: React.ReactNode
+}) => {
     return (
-        <div className="NonExpandable">
+        <div
+            className={cx("NonExpandable", {
+                "NonExpandable--title-only": !props.content,
+            })}
+        >
             <h4 className="NonExpandable__title">{props.label}</h4>
-            <div className="NonExpandable__content">{props.content}</div>
+            {props.content && (
+                <div className="NonExpandable__content">{props.content}</div>
+            )}
         </div>
     )
 }
+
+/** Whether a source has anything to show besides its name and description */
+const hasKeyInfo = (source: DisplaySource): boolean =>
+    !!(
+        source.dataPublishedBy ||
+        formatSourceDate(source.retrievedOn, "MMMM D, YYYY") ||
+        source.retrievedFrom ||
+        source.citation ||
+        source.indicatorReferences
+    )
 
 const SourceContent = (props: {
     source: DisplaySource
@@ -105,12 +126,7 @@ const SourceContent = (props: {
     const { source } = props
     const retrievedOn = formatSourceDate(source.retrievedOn, "MMMM D, YYYY")
     const { retrievedFrom, citation, indicatorReferences } = source
-    const showKeyInfo =
-        source.dataPublishedBy ||
-        retrievedOn ||
-        retrievedFrom ||
-        citation ||
-        indicatorReferences
+    const showKeyInfo = hasKeyInfo(source)
     return (
         <div className="source">
             {source.description && (

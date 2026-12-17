@@ -371,12 +371,20 @@ html.js-disabled .indicator-metadata-box__pane[hidden] {
     margin-bottom: 24px;
 }
 
+// A source with nothing to fold away is laid out as an open row
 .indicator-metadata-box .indicator-sources div.NonExpandable {
     padding: 16px;
 
     .NonExpandable__title {
         margin-bottom: 21px;
+        // A toggle's, so that a row is the same height either way
+        line-height: calc(22 / 16);
         text-wrap: balance;
+    }
+
+    // Only a name: a closed row
+    &.NonExpandable--title-only .NonExpandable__title {
+        margin-bottom: 0;
     }
 }
 
