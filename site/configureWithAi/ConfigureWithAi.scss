@@ -376,17 +376,12 @@ $drawer-radius: 12px;
 }
 
 .viewfinder__elsewhere-heading {
-    margin: 0;
+    margin: 0 0 6px;
     color: $gray-70;
     font-size: 12px;
     font-weight: 900;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-}
-
-.viewfinder .viewfinder__elsewhere-note {
-    margin: 2px 0 6px;
-    color: $gray-70;
 }
 
 .viewfinder__elsewhere-link {

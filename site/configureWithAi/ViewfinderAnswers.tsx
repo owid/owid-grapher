@@ -225,7 +225,10 @@ function NoMatch({
     const otherCharts = useOtherCharts(searchQuery, slug)
     return (
         <div className="viewfinder__message">
-            <p>{reason || "This chart can't show that."}</p>
+            <p>
+                No view of this chart matches.
+                {reason && ` ${reason}`}
+            </p>
             {otherCharts === undefined ? (
                 <div className="viewfinder__placeholders viewfinder__placeholders--short">
                     <span />
@@ -234,11 +237,8 @@ function NoMatch({
                 otherCharts.length > 0 && (
                     <div className="viewfinder__elsewhere">
                         <h4 className="viewfinder__elsewhere-heading">
-                            On other pages
+                            Related charts
                         </h4>
-                        <p className="viewfinder__elsewhere-note">
-                            These take you away from this page.
-                        </p>
                         <ul className="viewfinder__views">
                             {otherCharts.map((chart) => (
                                 <li key={chart.url}>
