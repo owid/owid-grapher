@@ -499,18 +499,12 @@ describe("/api/search on turbopuffer", () => {
             await searchJson<Autocomplete>("type=autocomplete&q=CO2%20emis")
 
             const charts = sentFor("charts")
-            const [sum, [everyWord, exactWords, wholeLastWord, popularity]] =
-                charts.rank_by
+            const [sum, [everyWord, wholeLastWord, popularity]] = charts.rank_by
             expect(sum).toBe("Sum")
             // Every title with the words scores alike, through a synonym too
             // ("CO₂ emissions" and "Carbon dioxide emissions" for "co2")
             expect(everyWord.slice(0, 2)).toEqual(["Product", 1])
             expect(JSON.stringify(everyWord)).toContain('"carbon dioxide"')
-            // Words and one-word synonyms score above longer synonyms, as
-            // Algolia's "exact" criterion does
-            expect(exactWords.slice(0, 2)).toEqual(["Product", 1])
-            expect(JSON.stringify(exactWords)).toContain('"co₂"')
-            expect(JSON.stringify(exactWords)).not.toContain('"carbon dioxide"')
             // A whole last word scores above a prefix
             expect(wholeLastWord).toEqual([
                 "Product",
