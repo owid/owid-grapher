@@ -27,7 +27,7 @@ import {
 type AuxiliaryIndicatorRole = "size" | "color"
 
 /** An indicator that gets a pane in the metadata box, as its chart uses it */
-export interface PlannedIndicatorPane {
+export interface ChartIndicator {
     variableId: number
     /**
      * The chart author's name for the indicator's dimension, which is what
@@ -43,9 +43,12 @@ export interface PlannedIndicatorPane {
     auxiliaryRole?: AuxiliaryIndicatorRole
 }
 
-/** A planned pane with its indicator's metadata and FAQs loaded */
-export interface LoadedIndicatorPane {
-    plan: PlannedIndicatorPane
+/**
+ * A chart's indicator with its metadata and FAQs loaded: everything its pane
+ * in the metadata box is made from
+ */
+export interface ChartIndicatorWithMetadata {
+    chartIndicator: ChartIndicator
     datapageData: DataPageDataV2
     faqEntries: FaqEntryData
     /** Whether the chart draws the indicator as a projection */
@@ -83,9 +86,9 @@ const SCATTER_PLOT_PANE_PROPERTIES = [
  *
  * Another chart type's X-indicator (a Marimekko's width) gets no pane.
  */
-export function planIndicatorPanes(
+export function getChartIndicators(
     grapher: GrapherInterface
-): PlannedIndicatorPane[] {
+): ChartIndicator[] {
     const properties =
         grapher.chartTypes?.[0] === GRAPHER_CHART_TYPES.ScatterPlot
             ? SCATTER_PLOT_PANE_PROPERTIES
@@ -99,7 +102,7 @@ export function planIndicatorPanes(
         .flatMap((paneProperty) =>
             dimensions.filter(({ property }) => property === paneProperty)
         )
-        .map(({ variableId, display, property }): PlannedIndicatorPane => ({
+        .map(({ variableId, display, property }): ChartIndicator => ({
             variableId,
             // The chart editor saves "" when the name or the unit is cleared
             chartDimensionName: display?.name?.trim() || undefined,
@@ -138,7 +141,7 @@ const withoutEnclosingParentheses = (
 export function getUnitAsCharted(
     /** The indicator's own unit, and the factor it is already shown by */
     indicator: Pick<DataPageDataV2, "unit" | "unitConversionFactor">,
-    { chartUnit, chartConversionFactor }: PlannedIndicatorPane
+    { chartUnit, chartConversionFactor }: ChartIndicator
 ): string | undefined {
     const indicatorUnit = withoutEnclosingParentheses(indicator.unit)
     const unit = withoutEnclosingParentheses(chartUnit) ?? indicatorUnit
@@ -161,11 +164,11 @@ export function getUnitAsCharted(
  * pane comes first. It gets a pane even if the chart wouldn't give it one.
  */
 export function putPrimaryIndicatorFirst(
-    plannedPanes: PlannedIndicatorPane[],
+    chartIndicators: ChartIndicator[],
     primaryVariableId: number
-): PlannedIndicatorPane[] {
+): ChartIndicator[] {
     const [primaryPanes, otherPanes] = _.partition(
-        plannedPanes,
+        chartIndicators,
         (pane) => pane.variableId === primaryVariableId
     )
     return [primaryPanes[0] ?? { variableId: primaryVariableId }, ...otherPanes]
@@ -182,34 +185,38 @@ export function putPrimaryIndicatorFirst(
  * them is a projection, their own titles, their names in the catalog.
  */
 export function getIndicatorSwitcherOptions(
-    panes: LoadedIndicatorPane[]
+    panes: ChartIndicatorWithMetadata[]
 ): IndicatorSwitcherOption[] {
     const labels = pickDistinctLabels(
-        panes.map(({ plan, datapageData, isProjection, variableName }) => {
-            const { title } = datapageData.title
-            const { titleVariant } = datapageData
-            const name = plan.chartDimensionName ?? title
-            return [
-                name,
-                appendTitleVariant(name, titleVariant),
-                markProjection(name, isProjection),
-                appendTitleVariant(title, titleVariant),
-                variableName ?? name,
-            ].map((label) =>
-                plan.auxiliaryRole ? `${label} (${plan.auxiliaryRole})` : label
-            )
-        })
+        panes.map(
+            ({ chartIndicator, datapageData, isProjection, variableName }) => {
+                const { title } = datapageData.title
+                const { titleVariant } = datapageData
+                const name = chartIndicator.chartDimensionName ?? title
+                return [
+                    name,
+                    appendTitleVariant(name, titleVariant),
+                    markProjection(name, isProjection),
+                    appendTitleVariant(title, titleVariant),
+                    variableName ?? name,
+                ].map((label) =>
+                    chartIndicator.auxiliaryRole
+                        ? `${label} (${chartIndicator.auxiliaryRole})`
+                        : label
+                )
+            }
+        )
     )
     return panes.map((pane, i) => ({
         label: labels[i],
-        isAuxiliary: pane.plan.auxiliaryRole !== undefined,
+        isAuxiliary: pane.chartIndicator.auxiliaryRole !== undefined,
     }))
 }
 
 const toPaneData = ({
     datapageData,
     faqEntries,
-}: LoadedIndicatorPane): IndicatorPaneData => ({
+}: ChartIndicatorWithMetadata): IndicatorPaneData => ({
     metadata: _.omit(datapageData, DATAPAGE_PAGE_LEVEL_FIELDS),
     faqEntries,
 })
@@ -221,7 +228,7 @@ const toPaneData = ({
  * switcher where they don't.
  */
 export function arrangeIndicatorPanes(
-    panes: LoadedIndicatorPane[],
+    panes: ChartIndicatorWithMetadata[],
     { chartTitle }: { chartTitle: string | undefined }
 ): Pick<
     DataPageV2ContentFields,
@@ -246,7 +253,7 @@ export function arrangeIndicatorPanes(
     const stitchedPane = stitchIndicatorPanes(
         panes.map((pane) => ({
             ...toPaneData(pane),
-            chartDimensionName: pane.plan.chartDimensionName,
+            chartDimensionName: pane.chartIndicator.chartDimensionName,
             isProjection: pane.isProjection,
             variableName: pane.variableName,
         }))

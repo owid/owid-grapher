@@ -5,12 +5,12 @@ import {
     GrapherInterface,
 } from "@ourworldindata/types"
 import {
-    LoadedIndicatorPane,
-    PlannedIndicatorPane,
+    ChartIndicatorWithMetadata,
+    ChartIndicator,
     arrangeIndicatorPanes,
     getIndicatorSwitcherOptions,
     getUnitAsCharted,
-    planIndicatorPanes,
+    getChartIndicators,
     putPrimaryIndicatorFirst,
 } from "./indicatorPanes.js"
 
@@ -29,9 +29,9 @@ const scatterPlot: GrapherInterface = {
     ],
 }
 
-describe(planIndicatorPanes, () => {
+describe(getChartIndicators, () => {
     it("gives every y-indicator of a chart a pane, in the chart's order", () => {
-        const panes = planIndicatorPanes({
+        const panes = getChartIndicators({
             chartTypes: ["LineChart"],
             dimensions: [
                 { property: DimensionProperty.y, variableId: GDP },
@@ -44,7 +44,7 @@ describe(planIndicatorPanes, () => {
     })
 
     it("orders a scatter plot's panes y, x, size, colour", () => {
-        expect(planIndicatorPanes(scatterPlot)).toEqual([
+        expect(getChartIndicators(scatterPlot)).toEqual([
             { variableId: LIFE_EXPECTANCY },
             { variableId: GDP },
             { variableId: POPULATION, auxiliaryRole: "size" },
@@ -53,7 +53,7 @@ describe(planIndicatorPanes, () => {
     })
 
     it("gives the x-indicator of a chart that isn't a scatter plot no pane", () => {
-        const panes = planIndicatorPanes({
+        const panes = getChartIndicators({
             chartTypes: ["Marimekko"],
             dimensions: [
                 { property: DimensionProperty.y, variableId: LIFE_EXPECTANCY },
@@ -64,7 +64,7 @@ describe(planIndicatorPanes, () => {
     })
 
     it("takes the chart's name and unit for an indicator, unless they are blank", () => {
-        const panes = planIndicatorPanes({
+        const panes = getChartIndicators({
             chartTypes: ["LineChart"],
             dimensions: [
                 {
@@ -99,7 +99,7 @@ describe(getUnitAsCharted, () => {
     const energy = { unit: "kg of oil equivalent" }
     type Indicator = Parameters<typeof getUnitAsCharted>[0]
 
-    it.each<[string, Indicator, Partial<PlannedIndicatorPane>, string]>([
+    it.each<[string, Indicator, Partial<ChartIndicator>, string]>([
         ["the indicator's unit", energy, {}, "kg of oil equivalent"],
         [
             "the chart's unit where it has one",
@@ -141,7 +141,7 @@ describe(getUnitAsCharted, () => {
 describe(putPrimaryIndicatorFirst, () => {
     it("moves the primary indicator's pane to the front, or gives it one", () => {
         expect(
-            putPrimaryIndicatorFirst(planIndicatorPanes(scatterPlot), GDP)
+            putPrimaryIndicatorFirst(getChartIndicators(scatterPlot), GDP)
         ).toEqual([
             { variableId: GDP },
             { variableId: LIFE_EXPECTANCY },
@@ -157,13 +157,16 @@ describe(putPrimaryIndicatorFirst, () => {
 
 const loadedPane = (
     datapageData: Partial<DataPageDataV2> = {},
-    plan: Partial<PlannedIndicatorPane> = {},
-    naming: Pick<LoadedIndicatorPane, "isProjection" | "variableName"> = {
+    chartIndicator: Partial<ChartIndicator> = {},
+    naming: Pick<
+        ChartIndicatorWithMetadata,
+        "isProjection" | "variableName"
+    > = {
         isProjection: false,
     }
-): LoadedIndicatorPane => ({
+): ChartIndicatorWithMetadata => ({
     ...naming,
-    plan: { variableId: POPULATION, ...plan },
+    chartIndicator: { variableId: POPULATION, ...chartIndicator },
     datapageData: {
         status: "draft",
         title: { title: "Population" },
@@ -181,7 +184,7 @@ const loadedPane = (
 })
 
 describe(getIndicatorSwitcherOptions, () => {
-    const getLabels = (panes: LoadedIndicatorPane[]): string[] =>
+    const getLabels = (panes: ChartIndicatorWithMetadata[]): string[] =>
         getIndicatorSwitcherOptions(panes).map((option) => option.label)
 
     it("leaves out title variants when the names differ", () => {

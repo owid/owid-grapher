@@ -64,10 +64,10 @@ import pMap from "p-map"
 import { stringify } from "safe-stable-stringify"
 import { GrapherArchivalManifest } from "../serverUtils/archivalUtils.js"
 import {
-    LoadedIndicatorPane,
+    ChartIndicatorWithMetadata,
     arrangeIndicatorPanes,
     getUnitAsCharted,
-    planIndicatorPanes,
+    getChartIndicators,
     putPrimaryIndicatorFirst,
 } from "./indicatorPanes.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
@@ -197,20 +197,20 @@ async function loadIndicatorPanes(
         variableMetadata: OwidVariableWithSource
     },
     { isPreviewing }: { isPreviewing: boolean }
-): Promise<LoadedIndicatorPane[]> {
-    const plannedPanes = putPrimaryIndicatorFirst(
-        planIndicatorPanes(grapher),
+): Promise<ChartIndicatorWithMetadata[]> {
+    const chartIndicators = putPrimaryIndicatorFirst(
+        getChartIndicators(grapher),
         primaryIndicator.variableId
     )
     const indicators = await pMap(
-        plannedPanes,
-        async (plan) => ({
-            plan,
+        chartIndicators,
+        async (chartIndicator) => ({
+            chartIndicator,
             variableMetadata:
-                plan.variableId === primaryIndicator.variableId
+                chartIndicator.variableId === primaryIndicator.variableId
                     ? primaryIndicator.variableMetadata
                     : // Not cached, like the primary indicator's
-                      await getVariableMetadata(plan.variableId, {
+                      await getVariableMetadata(chartIndicator.variableId, {
                           noCache: true,
                       }),
         }),
@@ -228,7 +228,7 @@ async function loadIndicatorPanes(
     )
     const datasetOwners = await getOwnersForVariables(
         knex,
-        plannedPanes.map((plan) => plan.variableId)
+        chartIndicators.map((chartIndicator) => chartIndicator.variableId)
     )
     // A lone indicator is described by the chart, and so titled by it. One of
     // several is titled as the chart names it or, failing that, by its own
@@ -237,29 +237,34 @@ async function loadIndicatorPanes(
 
     return pMap(
         indicators,
-        async ({ plan, variableMetadata }) => {
+        async ({ chartIndicator, variableMetadata }) => {
             const datapageData = getDatapageDataV2(
                 variableMetadata,
                 grapher,
                 isOneOfSeveral
-                    ? (plan.chartDimensionName ??
+                    ? (chartIndicator.chartDimensionName ??
                           (variableMetadata.display?.name?.trim() ||
                               variableMetadata.name))
                     : undefined
             )
+            // An indicator that is described only the old way is described by
+            // that, as in the chart's Sources tab. Multi-dimensional data
+            // pages keep master's behaviour: their views add key information
+            // in place of a short description.
+            datapageData.descriptionShort ||= variableMetadata.description
             // The box gives the unit the chart shows
-            datapageData.unit = getUnitAsCharted(datapageData, plan)
+            datapageData.unit = getUnitAsCharted(datapageData, chartIndicator)
             // Each pane shows who manages its own indicator's dataset
             datapageData.owners = datasetOwners.filter(
                 ({ datasetId }) => datasetId === variableMetadata.datasetId
             )
             return {
-                plan,
+                chartIndicator,
                 datapageData,
                 faqEntries: await getFaqEntries(faqGdocs, variableMetadata),
                 // The chart's word on it outranks the indicator's own
                 isProjection:
-                    plan.chartIsProjection ??
+                    chartIndicator.chartIsProjection ??
                     variableMetadata.display?.isProjection ??
                     false,
                 variableName: variableMetadata.name,
