@@ -214,9 +214,9 @@ const GAP_MS = 500
 /**
  * After a few seconds, types the suggestions into the empty box one after
  * another, as if someone were typing them, holds each for a good while, then
- * clears it almost at once to make way for the next. A single
- * suggestion is typed once and stays. When not running (the reader is in the
- * box, or prefers less motion) the current suggestion shows in full.
+ * clears it almost at once to make way for the next. When not running (the
+ * reader is in the box, or prefers less motion, or there is only a follow-up
+ * to suggest) the current suggestion shows in full.
  */
 function useTypedSuggestion(
     suggestions: string[],
@@ -295,7 +295,13 @@ function AskBox({
     const [isFocused, setIsFocused] = useState(false)
     const [isReducedMotion] = useState(prefersReducedMotion)
     const inputRef = useRef<HTMLTextAreaElement>(null)
-    const isTyping = !text && !isFocused && !disabled && !isReducedMotion
+    // Only examples type themselves: a follow-up shows in full at once
+    const isTyping =
+        suggestions.length > 1 &&
+        !text &&
+        !isFocused &&
+        !disabled &&
+        !isReducedMotion
     const { suggestion, typed, phase } = useTypedSuggestion(
         suggestions,
         isTyping
