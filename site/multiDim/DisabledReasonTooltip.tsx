@@ -2,13 +2,17 @@ import { ReactElement } from "react"
 
 import { Tippy } from "@ourworldindata/utils"
 
-// Controls and options are only ever disabled because there's no view for
-// them with the other current selections, so a generic reason covers all
-// cases.
+// Controls and options are disabled either because there's no view for them
+// with the other current selections, so a generic reason covers all those
+// cases, or because the dimension doesn't apply to the current view.
 export const UNAVAILABLE_OPTION_REASON =
     "This option isn't available for the currently selected chart view, and therefore can't be selected."
 export const DISABLED_CONTROL_REASON =
     "These options aren't available for the currently selected chart view, and therefore can't be changed."
+
+// A dimension's presentation.notApplicableDescription takes precedence.
+export const NOT_APPLICABLE_REASON =
+    "This setting doesn't apply to the selected chart view."
 
 // Explains on hover why a control or option can't be used. Without a
 // `reason` (i.e. while it's usable) the tooltip is switched off, but the
