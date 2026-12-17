@@ -92,7 +92,11 @@ export function FindAViewPanel({
             : examples
 
     return (
-        <div className={cx("viewfinder", `viewfinder--${layout}`)}>
+        <div
+            className={cx("viewfinder", `viewfinder--${layout}`, {
+                "viewfinder--no-selector": !entitySelector,
+            })}
+        >
             <div
                 className="viewfinder__selector"
                 // Picking countries by hand puts the card out of the way
@@ -100,11 +104,7 @@ export function FindAViewPanel({
                     if (layout === "card") store.close()
                 }}
             >
-                {entitySelector ?? (
-                    <p className="viewfinder__muted viewfinder__padded">
-                        Countries can't be changed on this tab.
-                    </p>
-                )}
+                {entitySelector}
             </div>
 
             {layout === "bar" ? (

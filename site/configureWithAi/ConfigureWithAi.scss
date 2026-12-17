@@ -38,19 +38,15 @@ $drawer-radius: 12px;
     overflow: hidden;
 }
 
+// Tabs without a country list (e.g. the table) leave the panel empty, so it
+// loses its outline too and only the drawer shows
+.side-panel:has(> .viewfinder--no-selector) {
+    border-left-color: transparent;
+}
+
 // Room for the bar, so the end of the country list can still be reached
 .viewfinder--bar .viewfinder__selector {
     height: calc(100% - #{$bar-height});
-}
-
-.viewfinder__muted {
-    margin: 0;
-    color: $blue-60;
-    font-size: 0.8125rem;
-}
-
-.viewfinder__padded {
-    padding: 16px;
 }
 
 // The card, in the entity selector's own type and colours
