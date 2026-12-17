@@ -339,7 +339,8 @@ export const DataPageV2Content = ({
                         className={cx(
                             "span-cols-14 grid grid-cols-12-full-width full-width--border",
                             hasChartViews &&
-                                `data-page-chart-views-layout--${layoutBase}`
+                                `data-page-chart-views-layout--${layoutBase}`,
+                            hasTabs && "data-page-chart-views-layout--modes"
                         )}
                     >
                         <div

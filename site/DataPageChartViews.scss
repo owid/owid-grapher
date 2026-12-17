@@ -819,6 +819,17 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     }
 }
 
+// Versions 2 and 3: the chart takes 3/4 of the width, next to the views or
+// the country selector, so the boxes below end where it does
+.data-page-chart-views-layout--modes {
+    .indicator-metadata-box,
+    .topic-newsletter-card--below-metadata {
+        @include md-up {
+            margin-right: 25%;
+        }
+    }
+}
+
 .topic-newsletter-card--below-metadata {
     margin-top: -30px;
     margin-bottom: 48px;
