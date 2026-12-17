@@ -5,6 +5,7 @@ import {
     queryTurbopuffer,
     rerankQuery,
     TURBOPUFFER_CHARTS_INDEX,
+    TURBOPUFFER_REGION_TIMEOUT_MS,
     turbopufferRegionsForReader,
 } from "./turbopuffer.js"
 
@@ -65,6 +66,78 @@ describe(turbopufferRegionsForReader, () => {
             )
         ).toEqual(both)
         expect(turbopufferRegionsForReader(undefined, both)).toEqual(both)
+    })
+
+    // Cloudflare sends coordinates as strings
+    const at = (
+        latitude: number,
+        longitude: number,
+        country?: string
+    ): { latitude: string; longitude: string; country?: string } => ({
+        latitude: String(latitude),
+        longitude: String(longitude),
+        country,
+    })
+
+    it("goes by the reader's coordinates over their country", () => {
+        // Placed in Portugal by country, but the coordinates are in Brazil
+        expect(
+            turbopufferRegionsForReader(at(-23.5, -46.6, "PT"), both)
+        ).toEqual(oregonFirst)
+        // Placed in Japan by country, but the coordinates are in Germany
+        expect(turbopufferRegionsForReader(at(52.5, 13.4, "JP"), both)).toEqual(
+            both
+        )
+    })
+
+    it.each([
+        ["New York", 40.7, -74],
+        ["Halifax", 44.6, -63.6],
+        ["Lima", -12, -77],
+        ["Tokyo", 35.7, 139.7],
+        ["Sydney", -33.9, 151.2],
+        // Nearer Frankfurt by distance alone, Oregon with the Pacific head start
+        ["Seoul", 37.6, 127],
+        ["Hong Kong", 22.3, 114.2],
+        ["Shanghai", 31.2, 121.5],
+        ["Taipei", 25, 121.5],
+        ["Manila", 14.6, 121],
+    ])("puts Oregon first for a reader in %s", (_, lat, lon) => {
+        expect(turbopufferRegionsForReader(at(lat, lon), both)).toEqual(
+            oregonFirst
+        )
+    })
+
+    it.each([
+        ["Reykjavik", 64.1, -21.9],
+        ["Lagos", 6.5, 3.4],
+        ["Mumbai", 19, 72.8],
+        ["Singapore", 1.35, 103.8],
+        ["Bangkok", 13.7, 100.5],
+        ["Jakarta", -6.2, 106.8],
+    ])("puts Frankfurt first for a reader in %s", (_, lat, lon) => {
+        expect(turbopufferRegionsForReader(at(lat, lon), both)).toEqual(both)
+    })
+
+    it("goes by the reader's country when the coordinates are missing or bad", () => {
+        expect(
+            turbopufferRegionsForReader(
+                { latitude: "", longitude: "", country: "JP" },
+                both
+            )
+        ).toEqual(oregonFirst)
+        expect(
+            turbopufferRegionsForReader(
+                { latitude: "abc", longitude: "10", country: "JP" },
+                both
+            )
+        ).toEqual(oregonFirst)
+        expect(
+            turbopufferRegionsForReader(
+                { latitude: "35.7", country: "DE" },
+                both
+            )
+        ).toEqual(both)
     })
 
     it("queries only the configured regions", () => {
@@ -152,6 +225,11 @@ describe("region failover", () => {
     })
 
     it("goes to the next region when the first doesn't answer in time", async () => {
+        // Shortens the region timeout, so the test needn't wait it out
+        const timeout = AbortSignal.timeout.bind(AbortSignal)
+        const timeoutSpy = vi
+            .spyOn(AbortSignal, "timeout")
+            .mockImplementation(() => timeout(10))
         const asked = stubFetch({
             // Hangs until the timeout aborts it
             "aws-us-west-2": (init) =>
@@ -166,6 +244,7 @@ describe("region failover", () => {
             count(["aws-us-west-2", "aws-eu-central-1"])
         ).resolves.toBe(7)
         expect(asked).toEqual(["aws-us-west-2", "aws-eu-central-1"])
+        expect(timeoutSpy).toHaveBeenCalledWith(TURBOPUFFER_REGION_TIMEOUT_MS)
     })
 
     it("doesn't retry a query turbopuffer rejected, which every region would reject", async () => {
