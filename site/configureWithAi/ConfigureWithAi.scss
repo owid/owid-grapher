@@ -142,7 +142,7 @@ $drawer-radius: 12px;
     align-items: center;
     gap: 8px;
     height: $bar-height;
-    padding: 0 10px 0 16px;
+    padding: 0 12px 0 16px;
     box-sizing: border-box;
     border: 1px solid $gray-20;
     border-bottom: 0;
@@ -159,10 +159,18 @@ $drawer-radius: 12px;
         outline: 2px solid $blue-60;
         outline-offset: -2px;
     }
+}
 
-    .viewfinder__round {
-        margin-left: auto;
-    }
+// Lines up with the card's collapse chevron when the drawer is open
+.viewfinder__chevron {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    color: $gray-70;
+    font-size: 14px;
 }
 
 // Scoped, to win over Grapher's `.GrapherComponent button { background: none }`

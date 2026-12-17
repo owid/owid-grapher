@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faArrowUp, faXmark } from "@fortawesome/free-solid-svg-icons"
+import {
+    faArrowUp,
+    faChevronDown,
+    faChevronUp,
+} from "@fortawesome/free-solid-svg-icons"
 import type {
     FindAViewPrompts,
     PanelState,
@@ -107,8 +111,8 @@ export function FindAViewPanel({
                     data-labs-feature="7480"
                 >
                     <span className="viewfinder__heading">Find a view</span>
-                    <span className="viewfinder__round" aria-hidden>
-                        <FontAwesomeIcon icon={faArrowUp} />
+                    <span className="viewfinder__chevron" aria-hidden>
+                        <FontAwesomeIcon icon={faChevronUp} />
                     </span>
                 </button>
             ) : (
@@ -125,7 +129,7 @@ export function FindAViewPanel({
                             aria-label="Close Find a view"
                             onClick={() => store.close()}
                         >
-                            <FontAwesomeIcon icon={faXmark} />
+                            <FontAwesomeIcon icon={faChevronDown} />
                         </button>
                     </header>
 
