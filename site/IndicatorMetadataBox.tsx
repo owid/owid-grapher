@@ -18,8 +18,6 @@ import {
     MetadataBoxSection,
     MetadataBoxKeyData,
     MetadataBoxKeyDataRow,
-    MetadataBoxReuseNotice,
-    ChartLicenseNotice,
     makeDateRange,
     makeDateRangeLabel,
     makeLastUpdated,
@@ -27,6 +25,8 @@ import {
     getHeadingId,
 } from "@ourworldindata/components"
 import {
+    CHART_LICENSES,
+    DEFAULT_CHART_LICENSE,
     DataPageDataV2,
     FaqEntryData,
     LicenseOption,
@@ -148,12 +148,13 @@ function IndicatorDataDetails({
 function IndicatorFaqs({
     descriptionProcessing,
     faqEntries,
+    license,
 }: {
     descriptionProcessing: string | undefined
     faqEntries: FaqEntryData | undefined
-}): React.ReactElement | null {
+    license?: LicenseOption
+}): React.ReactElement {
     const faqQuestions = groupFaqsByQuestion(faqEntries?.faqs ?? [])
-    if (!descriptionProcessing && faqQuestions.length === 0) return null
 
     return (
         <MetadataBoxSection
@@ -202,6 +203,7 @@ function IndicatorFaqs({
                     }
                 />
             ))}
+            <IndicatorReuseQuestion license={license} />
         </MetadataBoxSection>
     )
 }
@@ -327,32 +329,45 @@ function IndicatorCiteButton({
     )
 }
 
-function IndicatorFinePrint({
+function IndicatorReuseQuestion({
     license,
 }: {
     license?: LicenseOption
 }): React.ReactElement {
+    const ccBy = CHART_LICENSES[DEFAULT_CHART_LICENSE]
+    const chartLicense =
+        license && license !== DEFAULT_CHART_LICENSE
+            ? CHART_LICENSES[license]
+            : undefined
     return (
-        <MetadataBoxSection className="indicator-metadata-box__reuse-notice">
-            <p>
-                All data and visualizations on Our World in Data rely on
-                original data providers. We process this data, for example by
-                standardizing country names and world region definitions,
-                converting units, calculating derived indicators such as per
-                capita measures, as well as adding or adapting indicator
-                metadata. You can{" "}
-                <a
-                    href="https://docs.owid.io/projects/etl/"
-                    data-track-note="data_pipeline_link"
-                >
-                    read about our data pipeline
-                </a>
-                , which includes all the code we use to process the data.
-            </p>
-            <MetadataBoxReuseNotice>
-                <ChartLicenseNotice license={license} />
-            </MetadataBoxReuseNotice>
-        </MetadataBoxSection>
+        <ExpandableToggle
+            label="Can I reuse the content on this page?"
+            content={
+                <p>
+                    {chartLicense && (
+                        <>
+                            The chart on this page is an exception: it is
+                            licensed under{" "}
+                            <a href={chartLicense.url}>
+                                {chartLicense.name} 4.0
+                            </a>
+                            , as its data producer requires.{" "}
+                        </>
+                    )}
+                    Unless otherwise stated, the charts, text, and data produced
+                    by Our World in Data are licensed under{" "}
+                    <a href={ccBy.url}>CC BY 4.0</a>. You may reuse them for any
+                    purpose, provided that you give appropriate credit and
+                    comply with the license terms. Data from third-party
+                    producers remains subject to their own license terms, which
+                    may be more restrictive. Please check and follow those
+                    terms, and cite the producers appropriately.
+                </p>
+            }
+            onToggle={(isOpen) =>
+                analytics.logExpandableToggle("reuse_content", isOpen)
+            }
+        />
     )
 }
 
@@ -506,10 +521,10 @@ export default function IndicatorMetadataBox({
                 <IndicatorFaqs
                     descriptionProcessing={descriptionProcessing}
                     faqEntries={faqEntries}
+                    license={datapageData.license}
                 />
                 <IndicatorProducerDocs datapageData={datapageData} />
                 <IndicatorDataSources datapageData={datapageData} />
-                <IndicatorFinePrint license={datapageData.license} />
             </MetadataBoxExpander>
         </div>
     )

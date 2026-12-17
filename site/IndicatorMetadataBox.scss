@@ -262,22 +262,6 @@
     }
 }
 
-.indicator-metadata-box .indicator-metadata-box__reuse-notice {
-    margin-top: 32px;
-    margin-bottom: 0;
-    @include note-13-medium;
-    color: $blue-60;
-    a {
-        @include owid-link-60;
-    }
-    > p {
-        margin: 16px 0 0;
-    }
-    > p:first-child {
-        margin-top: 0;
-    }
-}
-
 .indicator-metadata-box details.ExpandableToggle {
     > .ExpandableToggle__container .ExpandableToggle__button {
         --button: #{$blue-60};
