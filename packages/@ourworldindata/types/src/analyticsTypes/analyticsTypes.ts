@@ -246,13 +246,19 @@ export interface SiteSearchResultClickParams {
  * @change 2026-10 `gdoc-header-browse-versions` split into `gdoc-header-date-versions` and `gdoc-past-versions-section-open`
  * @change 2026-12 Newsletter sign-up actions added, such as `header_open_newsletter`, `newsletter_latest_edition` and `topic_newsletter_subscribe_*`
  * @change 2026-12 Data page redesign: `metadata_box_top_toggle` and `data_pipeline_link` added, and `related-data-charts` also sends `eventContext`
+ * @change 2026-12 `related-data-charts` appends the ranking version to `eventContext` (`coviews:shuffle-20261216`) when the cards' order is a stored ranking
+ * @change 2026-12 `related-data-charts` also lists the ids of all shown cards in `eventContext`, in display order (`coviews:shuffle-20261216:5321,88,7012`; empty version slot when there is none)
  */
 export interface SiteClickParams {
     /** The clicked element's track note, or an action logged from code */
     eventAction: TrackNote | SiteClickAction
     /** Target element or label */
     eventTarget?: string
-    /** Optional short qualifier, e.g. which tier supplied a related-chart card */
+    /**
+     * Optional short qualifier, e.g. which tier supplied a related-chart card,
+     * followed by `:<ranking version>` (empty when no stored ranking placed
+     * it) and `:<ids of all shown cards, comma-separated, in display order>`
+     */
     eventContext?: string
 }
 
