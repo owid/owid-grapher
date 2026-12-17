@@ -221,7 +221,7 @@ type TypingPhase = "waiting" | "typing" | "holding" | "deleting"
 
 // Before the first example the box shows its placeholder for a while
 const START_MS = 4000
-const TYPE_MS = 18
+const TYPE_MS = 8
 const DELETE_MS = 3
 const HOLD_MS = 12000
 const GAP_MS = 500
@@ -253,7 +253,7 @@ function useTypedSuggestion(
         if (phase === "waiting") return next(START_MS, () => setPhase("typing"))
         if (phase === "typing")
             return length < full
-                ? next(TYPE_MS + Math.random() * 25, () =>
+                ? next(TYPE_MS + Math.random() * 10, () =>
                       setLength(length + 1)
                   )
                 : next(0, () => setPhase("holding"))
