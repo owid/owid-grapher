@@ -272,32 +272,11 @@ interface CitationLongArgs {
     archivalDate?: string
 }
 
-// The pieces shared by the full citation and its BibTeX version
-const getCitationLongParts = ({
-    indicatorTitle,
-    origins,
-    source,
-    attributions,
-    attributionShort,
-    titleVariant,
-    owidProcessingLevel,
-}: CitationLongArgs): {
-    attributionWithProcessing: string
-    titleWithFragments: string
-    originalData?: string
-} => {
-    const citationTitleFragments =
-        attributionShort && titleVariant
-            ? `${attributionShort} – ${titleVariant}`
-            : attributionShort || titleVariant
-    const attributionWithProcessing = getAttributionWithProcessing(
-        formatAttributions(attributions),
-        owidProcessingLevel
-    )
-    const titleWithFragments = excludeUndefined([
-        indicatorTitle.title,
-        citationTitleFragments,
-    ]).join(" – ")
+// The producers' own dataset names, e.g. 'Global Carbon Project, “Global Carbon Budget v11”'
+const getOriginalDataText = (
+    origins: OwidOrigin[],
+    sourceNames: string[] = []
+): string | undefined => {
     const originCitations = _.uniq(
         origins.map((origin) => {
             const title = origin.title ?? origin.titleSnapshot
@@ -309,23 +288,32 @@ const getCitationLongParts = ({
                 title ? `“${title}${versionProducer}”` : undefined,
             ]).join(", ")
         })
-    ).join("; ")
-    return {
-        attributionWithProcessing,
-        titleWithFragments,
-        originalData: originCitations || source?.name || undefined,
-    }
+    )
+        .filter((text) => text)
+        .join("; ")
+    return originCitations || _.uniq(sourceNames).join("; ") || undefined
 }
 
-const getCitationLong = (args: CitationLongArgs): string => {
-    const { attributionWithProcessing, titleWithFragments, originalData } =
-        getCitationLongParts(args)
-    const { citationUrl, archivalDate } = args
+interface CitationPieces {
+    attributionWithProcessing: string
+    title: string
+    originalData?: string
+    citationUrl?: string
+    archivalDate?: string
+}
+
+const formatCitationLong = ({
+    attributionWithProcessing,
+    title,
+    originalData,
+    citationUrl,
+    archivalDate,
+}: CitationPieces): string => {
     const today = formatDateForCitation(dayjs())
     const archivalPhrase = getPhraseForArchivalDate(archivalDate)
     return excludeUndefined([
         `${attributionWithProcessing}.`,
-        `“${titleWithFragments}” [dataset].`,
+        `“${title}” [dataset].`,
         originalData ? `${originalData} [original data].` : undefined,
         citationUrl
             ? `Retrieved ${today} from ${citationUrl}${archivalPhrase ? ` ${archivalPhrase}` : ""}`
@@ -337,21 +325,23 @@ const escapeBibtex = (text: string): string =>
     text.replace(/([&%$#_{}])/g, "\\$1")
 
 /** The full citation as a BibTeX entry, for reference managers */
-const getCitationBibtex = (args: CitationLongArgs): string => {
-    const { attributionWithProcessing, titleWithFragments, originalData } =
-        getCitationLongParts(args)
-    const { citationUrl } = args
+const formatCitationBibtex = ({
+    attributionWithProcessing,
+    title,
+    originalData,
+    citationUrl,
+}: CitationPieces): string => {
     const today = dayjs()
     const key =
         "owid_" +
-        titleWithFragments
+        title
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, "_")
             .replace(/^_+|_+$/g, "")
     const fields = excludeUndefined([
         // Double braces keep a group or organization as one author
         `author = {{${escapeBibtex(attributionWithProcessing)}}}`,
-        `title = {${escapeBibtex(titleWithFragments)} [dataset]}`,
+        `title = {${escapeBibtex(title)} [dataset]}`,
         `year = {${today.year()}}`,
         `publisher = {Our World in Data}`,
         originalData
@@ -361,6 +351,74 @@ const getCitationBibtex = (args: CitationLongArgs): string => {
         citationUrl ? `urldate = {${today.format("YYYY-MM-DD")}}` : undefined,
     ])
     return `@misc{${key},\n${fields.map((field) => `  ${field}`).join(",\n")}\n}`
+}
+
+const getIndicatorCitationPieces = ({
+    indicatorTitle,
+    origins,
+    source,
+    attributions,
+    attributionShort,
+    titleVariant,
+    owidProcessingLevel,
+    citationUrl,
+    archivalDate,
+}: CitationLongArgs): CitationPieces => {
+    const citationTitleFragments =
+        attributionShort && titleVariant
+            ? `${attributionShort} – ${titleVariant}`
+            : attributionShort || titleVariant
+    return {
+        attributionWithProcessing: getAttributionWithProcessing(
+            formatAttributions(attributions),
+            owidProcessingLevel
+        ),
+        title: excludeUndefined([
+            indicatorTitle.title,
+            citationTitleFragments,
+        ]).join(" – "),
+        originalData: getOriginalDataText(
+            origins,
+            source?.name ? [source.name] : []
+        ),
+        citationUrl,
+        archivalDate,
+    }
+}
+
+const getCitationLong = (args: CitationLongArgs): string =>
+    formatCitationLong(getIndicatorCitationPieces(args))
+
+const getCitationBibtex = (args: CitationLongArgs): string =>
+    formatCitationBibtex(getIndicatorCitationPieces(args))
+
+/**
+ * The full and BibTeX citations of a whole chart: its short citation, its
+ * title, and the original data of all its indicators
+ */
+export const getChartCitations = ({
+    citationShort,
+    chartTitle,
+    origins,
+    sourceNames,
+    citationUrl,
+}: {
+    citationShort: string
+    chartTitle: string
+    origins: OwidOrigin[]
+    sourceNames: string[]
+    citationUrl?: string
+}): { full: string; bibtex: string } => {
+    const pieces: CitationPieces = {
+        attributionWithProcessing: citationShort,
+        title: chartTitle,
+        originalData: getOriginalDataText(origins, sourceNames),
+        citationUrl,
+    }
+    return {
+        full: formatCitationLong(pieces),
+        bibtex: formatCitationBibtex(pieces),
+    }
 }
 
 const getCitationDatapage = ({

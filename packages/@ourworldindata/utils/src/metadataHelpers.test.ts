@@ -4,6 +4,7 @@ import {
     formatSourceDate,
     getAttributionFragmentsFromVariable,
     getAttributionShortFromVariable,
+    getChartCitations,
     getIndicatorCitations,
     getDateRange,
     getDateRangeLabel,
@@ -565,6 +566,54 @@ describe(prepareSourcesForDisplay, () => {
                 },
             },
         ])
+    })
+})
+
+describe(getChartCitations, () => {
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it("cites the chart with the original data of all its indicators", () => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date("2026-12-17T12:00:00Z"))
+        const { full, bibtex } = getChartCitations({
+            citationShort:
+                "HMD (2025); Bolt and van Zanden (2023) – with major processing by Our World in Data",
+            chartTitle: "Life expectancy vs. GDP per capita",
+            origins: [
+                { producer: "Human Mortality Database", title: "HMD" },
+                { producer: "Gapminder", title: "Population v7" },
+                { producer: "Gapminder", title: "Population v7" },
+            ],
+            sourceNames: [],
+            citationUrl: "https://ourworldindata.org/grapher/chart",
+        })
+        expect(full).toEqual(
+            "HMD (2025); Bolt and van Zanden (2023) – with major processing by Our World in Data. " +
+                "“Life expectancy vs. GDP per capita” [dataset]. " +
+                "Human Mortality Database, “HMD”; Gapminder, “Population v7” [original data]. " +
+                "Retrieved December 17, 2026 from https://ourworldindata.org/grapher/chart"
+        )
+        expect(bibtex).toContain(
+            "@misc{owid_life_expectancy_vs_gdp_per_capita,"
+        )
+        expect(bibtex).toContain(
+            "note = {Original data: Human Mortality Database, “HMD”; Gapminder, “Population v7”}"
+        )
+    })
+
+    it("falls back to the source names without origins", () => {
+        expect(
+            getChartCitations({
+                citationShort: "A – processed by Our World in Data",
+                chartTitle: "Chart",
+                origins: [],
+                sourceNames: ["Source A", "Source B", "Source A"],
+            }).full
+        ).toEqual(
+            "A – processed by Our World in Data. “Chart” [dataset]. Source A; Source B [original data]."
+        )
     })
 })
 

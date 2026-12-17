@@ -107,6 +107,7 @@ import {
     getAttributionFragmentsFromVariable,
     getAttributionWithProcessing,
     getCitationShort,
+    getChartCitations,
 } from "@ourworldindata/utils"
 import * as _ from "lodash-es"
 import {
@@ -226,6 +227,7 @@ import {
     STATIC_EXPORT_DETAIL_SPACING,
     DEFAULT_GRAPHER_BOUNDS_SQUARE,
     CHART_TYPES_THAT_SHOW_ALL_ENTITIES,
+    isContinentsVariableId,
 } from "./GrapherConstants.js"
 import { grapherObjectToQueryParams } from "./GrapherUrl.js"
 import {
@@ -2958,6 +2960,41 @@ export class GrapherState
                 this.inputMapColumnSlug,
             ])
         )
+    }
+
+    /**
+     * The whole chart's citation in all formats, for the Sources tab of a
+     * chart with several indicators. The short one is the Cite button's.
+     */
+    @computed get chartCitations():
+        | { short: string; full: string; bibtex: string }
+        | undefined {
+        const { citationShort, canonicalUrl } = this
+        if (!citationShort) return undefined
+        // The curated "Continent" indicator has no useful source information
+        const columns = this.inputColumnsWithSources.filter((column) => {
+            const { owidVariableId } = column.def as OwidColumnDef
+            return !owidVariableId || !isContinentsVariableId(owidVariableId)
+        })
+        return {
+            short: citationShort,
+            ...getChartCitations({
+                citationShort,
+                chartTitle: this.mainTitle,
+                origins: columns.flatMap(
+                    (column) => (column.def as OwidColumnDef).origins ?? []
+                ),
+                sourceNames: excludeUndefined(
+                    columns.map((column) => column.source.name)
+                ),
+                // The chart's link, without the query parameter of an open modal
+                citationUrl: canonicalUrl
+                    ? Url.fromURL(canonicalUrl).updateQueryParams({
+                          overlay: undefined,
+                      }).fullUrl
+                    : undefined,
+            }),
+        }
     }
 
     /** Short citation offered by the Cite button */

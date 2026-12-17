@@ -71,6 +71,7 @@ export interface SourcesModalManager {
     isNarrow?: boolean
     fontSize?: number
     canonicalUrl?: string
+    chartCitations?: { short: string; full: string; bibtex: string }
 }
 
 interface SourcesModalProps {
@@ -259,6 +260,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
     }
 
     private renderSource({
+        showCitation = true,
         column,
         title,
         attribution,
@@ -268,6 +270,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
         title?: string
         attribution?: string
         timespan?: string
+        showCitation?: boolean
     }): React.ReactElement {
         return (
             <Source
@@ -281,6 +284,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
                 }
                 openLinksInNewTab={this.manager.isInIFrame}
                 citationUrl={this.citationUrl}
+                showCitation={showCitation}
             />
         )
     }
@@ -372,14 +376,33 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
             (tab) => tab.label.key === this.activeTabKey
         )
 
+        const { chartCitations } = this.manager
         return (
             <>
+                {chartCitations && (
+                    <div className="sources-modal__cite sources-modal__cite--chart">
+                        <h3 className="heading heading--tight">
+                            Cite this chart
+                        </h3>
+                        <CitationOptions
+                            citations={{
+                                short: chartCitations.short,
+                                full: chartCitations.full,
+                                bibtex: chartCitations.bibtex,
+                            }}
+                        />
+                    </div>
+                )}
                 <p className="note-multiple-indicators">
                     This chart is composed of multiple indicators. Select an
                     indicator for more information.
                 </p>
                 {this.renderTabs()}
-                {activeTab && this.renderSource(activeTab)}
+                {activeTab &&
+                    this.renderSource({
+                        ...activeTab,
+                        showCitation: !chartCitations,
+                    })}
             </>
         )
     }
@@ -478,6 +501,7 @@ interface SourceProps {
     isEmbeddedInADataPage?: boolean
     openLinksInNewTab?: boolean
     citationUrl?: string
+    showCitation?: boolean
 }
 
 @observer
@@ -587,18 +611,19 @@ export class Source extends React.Component<SourceProps> {
                     isEmbeddedInADataPage={this.props.isEmbeddedInADataPage}
                     openLinksInNewTab={this.props.openLinksInNewTab}
                 />
-                {this.content.citations.short && (
-                    <div className="sources-modal__cite">
-                        <h3 className="heading heading--tight">Cite</h3>
-                        <CitationOptions
-                            citations={{
-                                short: this.content.citations.short,
-                                full: this.content.citations.long,
-                                bibtex: this.content.citations.bibtex,
-                            }}
-                        />
-                    </div>
-                )}
+                {this.props.showCitation !== false &&
+                    this.content.citations.short && (
+                        <div className="sources-modal__cite">
+                            <h3 className="heading heading--tight">Cite</h3>
+                            <CitationOptions
+                                citations={{
+                                    short: this.content.citations.short,
+                                    full: this.content.citations.long,
+                                    bibtex: this.content.citations.bibtex,
+                                }}
+                            />
+                        </div>
+                    )}
                 {this.showDescriptions && (
                     <SourcesDescriptions
                         descriptionShort={this.content.descriptionShort}
