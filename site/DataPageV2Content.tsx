@@ -160,6 +160,8 @@ export const DataPageV2Content = ({
     // don't touch it), so remounting it from the current URL restores any
     // changes made before opening a view.
     const backToMainChart = useCallback(() => {
+        // Only "Edit view" opens the country selector, not closing a view
+        setOpenEntitySelectorOnLoad(false)
         setMainQueryStr(window.location.search)
         setActiveViewName(undefined)
     }, [])
