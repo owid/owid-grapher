@@ -134,6 +134,11 @@ const COUNTRIES_NEARER_OREGON = new Set([
  * head start for the Pacific (`OREGON_HEAD_START_KM`). Without coordinates it
  * goes by continent and country: Oregon for the Americas, Oceania and East
  * Asia, Frankfurt for everyone else.
+ *
+ * This isn't a nice solution, just a stopgap: a static guess from where
+ * Cloudflare places the reader, with a hand-tuned fudge for East Asia. A
+ * cleaner one would pick by measured latency, e.g. a running average of each
+ * region's response time per Cloudflare data center.
  */
 export function turbopufferRegionsForReader(
     location: ReaderLocation | undefined,
