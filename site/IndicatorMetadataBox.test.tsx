@@ -246,8 +246,13 @@ describe("a chart with several indicators", () => {
         expect(isListed("Indicator 3")).toBe(true)
         expect(isListed("Indicator 4")).toBe(false)
 
-        fireEvent.click(view.getByRole("button", { name: /more indicators/ }))
+        fireEvent.click(view.getByRole("button", { name: "3 more indicators" }))
         expect(isListed("Indicator 6")).toBe(true)
+
+        fireEvent.click(
+            view.getByRole("button", { name: "Show fewer indicators" })
+        )
+        expect(isListed("Indicator 4")).toBe(false)
     })
 
     it("shows each indicator's producer documentation and source link on a stitched pane", () => {
