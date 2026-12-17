@@ -185,3 +185,129 @@ cases:
     head: 428005f23b70fe6b7953064e2244421b4328cbae
     expected_findings: []
     source: "healthy, control for pr-5770"
+
+  - name: pr-6958
+    base: 8fe7dfafb453000fb54bc8edfa8d71c524dc5017
+    head: 791980a9ebcf624a487c242682b21d0060cc3c93
+    expected_findings:
+      - file: baker/MultiDimBaker.tsx
+        line: 151
+        severity: important
+        summary: "getMultiDimViewTitle checks the indicator's presentation.titlePublic before the view's chartConfig.title, and the new getMultiDimPageCompanion uses it for the per-view titles that rewriteMetaTags serves to search engines. In the browser, document.title and the chart heading come from GrapherState's effectiveTitle, which prefers the authored config title. So any view with its own config title gets one title from the server and a different one on the page."
+        failure_scenario: 'A view''s chart config title is "Expected years of schooling among children in pre-primary education" and its indicator''s titlePublic is "School life expectancy in pre-primary education". The CF Function serves the titlePublic text as the page <title>, while the chart and the client-side document.title show the config title.'
+    source: "fixed in #7452"
+  - name: pr-6495
+    base: e90332ce6fe7b3fd6e37f4e1b3b5fee905013e48
+    head: c1e6691f0854cae6ee320c382fe17f10006d4da9
+    expected_findings:
+      - file: bespoke/projects/demography/src/helpers/urlState.ts
+        line: 179
+        severity: important
+        summary: "When any control point of an assumption differs from baseline, simulationStateToQueryParams writes all three points, rounded with toFixed (1 decimal for fertility and migration, 0 for life expectancy). After a reload the rounded URL values replace the baseline for points the user never touched, and the modified checks compare with Math.abs(user - baseline) >= 0.01, so the rounding counts as a user change and every point of that assumption is flagged as modified. Unchanged points should stay out of the URL, or the checks should compare at the URL's precision."
+        failure_scenario: "Baseline fertility is 1.26, 1.38 and 1.48 for 2030, 2050 and 2100. The user drags only 2050 to 2.0, the URL becomes demographyFertility=1.3,2.0,1.5, and after a reload the summary table marks all three years as changed instead of just 2050."
+    source: "fixed in #6546"
+  - name: pr-6664
+    base: 54f53eeb1dce253c383037c56f2a30922ccdb4a3
+    head: d7f0cf3874fb8322ed4de0c348961f0e0255a8e2
+    expected_findings:
+      - file: site/useWideBlockInView.ts
+        line: 22
+        severity: important
+        summary: 'WIDE_BLOCK_SELECTORS decides which blocks collapse the sidebar by column span (span-cols-12 / span-cols-14), but what matters is the left edge: the expanded sidebar spills from the outer track into the start of the inner columns, so every block starting at col-start-2 overlaps it. Left-aligned blocks (recirc, aside and subscribe-banner "--left" layouts, "col-start-2 span-cols-3") are never observed, so the sidebar stays expanded over them and hides their left part.'
+        failure_scenario: "A topic page with the sidebar ToC has a left-aligned recirc block halfway down. At a 1440px window the outer track is about 80px but the expanded panel is 273px wide; the hook reports no wide block, and roughly the first 190px of the recirc box sit under the ToC links."
+    source: "fixed in #6859"
+  - name: pr-6579
+    base: 2d03430da26b3469315e90851d2164c71897c7ca
+    head: 716703e53fe2c6953c12cdb5896d3d33e858f145
+    expected_findings:
+      - file: site/DataPageV2Content.tsx
+        line: 212
+        severity: important
+        summary: 'The "Related research and writing" block (DataPageResearchAndWriting) used to render on every data page; it now renders only under `useNewDatapageDesign`, and the `!useNewDatapageDesign` branch that rebuilds the old layout leaves it out. `useNewDatapageDesign` is true only for the slugs in the experiment, so every other data page, the control layout the experiment should leave unchanged, loses its related research section.'
+        failure_scenario: '/grapher/child-mortality is not in the experiment and has 3 related articles. Before this change it showed the research cards above "Explore charts that include this data"; after it, the cards are gone.'
+    source: "fixed in #6757"
+  - name: pr-6285
+    base: 4808280688dc52f10358f8a25c96adfe32a2c57d
+    head: 6938501e6b39117b88cede520f85e6b30e96949e
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/GrapherState.tsx
+        line: 1949
+        severity: important
+        summary: "The new early return `if (this.validChartTypes.length < 2) return` in ensureEntitySelectionIsSensibleForTab skips all entity-selection fixing for any Grapher with a single chart type. Multi-dim and explorer pages call onChartSwitching after loading a view whose config has one chart type; previously that re-applied the authored selection when switching to a type that needs entities, such as a line chart. Now the empty selection left by a Marimekko or scatter view stays and the new chart shows nothing."
+        failure_scenario: 'An mdim view shows a Marimekko with an empty selection. The user picks a view whose config is a LineChart only; onChartSwitching returns early because validChartTypes is ["LineChart"], and the line chart renders with no entities instead of the author''s default countries.'
+    source: "fixed in #6319"
+  - name: pr-6046
+    base: d8009214b2af15c702daf20d79d498d4dbb85f70
+    head: 514e1faed1fa421bed8dc4bd8a979245d452dc9c
+    expected_findings:
+      - file: packages/@ourworldindata/grapher/src/core/GrapherState.tsx
+        line: 1893
+        severity: important
+        summary: "checkSingleTimeSelectionPreferred returns true for every ScatterPlot tab, so ensureTimeHandlesAreSensibleForTab collapses the time handles to a single point whenever it runs for a scatter. That is meant for scatter as a secondary tab, but it also fires when the scatter is the chart's main type with an authored time range, such as a connected scatter, silently turning the range into one year. The code just above notes that scatters were excluded because a range is possible."
+        failure_scenario: 'A connected scatter is authored from 1976 to 2023. Search builds its preview via configureGrapherStateTab, which calls ensureTimeHandlesAreSensibleForTab("ScatterPlot"); the handles become [2023, 2023] and the thumbnail shows one dot per entity instead of the connected line.'
+    source: "fixed in #6285"
+  - name: pr-7789
+    base: 9590390ec6928997e74a769a21f9f76c6612ebad
+    head: 3fd26f38005958982932df3c3a3e9c0b75b666b4
+    expected_findings:
+      - file: db/model/Gdoc/GdocBase.ts
+        line: 1605
+        severity: important
+        summary: 'makeMultiDimLinkedChart now always sets thumbnail to `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${slug}.png` for data-explorer multi-dims. In archive builds GRAPHER_DYNAMIC_THUMBNAIL_URL is the empty string, so the thumbnail becomes "/<slug>.png", which Thumbnail treats as an uploaded-image filename; Image finds no such image and renders nothing. The card loses the default thumbnail it showed before, when thumbnail was undefined. The thumbnail should only be set when the base URL is non-empty.'
+        failure_scenario: 'A gdoc links to /grapher/energy-mix, a data-explorer multi-dim. In the archive bake the thumbnail is "/energy-mix.png", no image with that filename exists, and the archived page''s card shows an empty thumbnail slot instead of the default thumbnail.'
+    source: "fixed in #7797"
+  - name: pr-5799
+    base: f345ffc3bdcd0e3171a6291990aaf010d4b54be0
+    head: 980caa2b0ba7d705c58eb57fe323ea4bc6ab8ba6
+    expected_findings:
+      - file: site/multiDim/MultiDim.tsx
+        line: 178
+        severity: important
+        summary: "Guided chart links for multi-dims no longer clear the grapher's query params; GuidedChart passes the link's params to MultiDim as additionalQueryParams. MultiDim still builds newGrapherParams from grapherState.changedParams, the previous view's state, and only overlays the link's params, so any param the guided link omits, such as country, carries over from whatever was shown before."
+        failure_scenario: 'An article has guided links A (?metric=deaths&country=USA~CHN) and B (?metric=cases). The reader clicks A, then B; B''s params become {country: "USA~CHN", metric: "cases"}, so view B shows USA and China instead of its authored default selection.'
+      - file: site/multiDim/MultiDim.tsx
+        line: 93
+        severity: important
+        summary: "The tab logic moved under shouldPreserveTab, which is initialised to false. Before, the first effect run always set the tab, falling back to the URL's tab param; now the first load skips that branch, so a tab given in the embed's URL isn't applied to the initial view. The initial value should be true, so only guided link clicks skip preserving the tab."
+        failure_scenario: "A multi-dim is embedded with ?tab=map&metric=deaths. On mount shouldPreserveTab is false, newGrapherParams gets no tab, and the first view opens on its default chart tab instead of the map."
+    source: "fixed in #6540 and 3e578965"
+  - name: pr-7695
+    base: 69e4d54dae600a0d9e5773f7f46a1105f7100f6a
+    head: 33d8651de8e01f66c4aa049b7eebea81e8a79b1a
+    expected_findings: []
+    source: "healthy, control for pr-6958"
+  - name: pr-7291
+    base: 1c7d1337a80d5132b7a88efc8b97e9ec0af2ccca
+    head: 82e2554594136b20368dba02537eea8d55cd240a
+    expected_findings: []
+    source: "healthy, control for pr-6495"
+  - name: pr-6985
+    base: d64d5662a5470dcbf80a5179536f7dd6ee56b3f2
+    head: 75e629c04de6cc4293b59197b19816f7d10467f0
+    expected_findings: []
+    source: "healthy, control for pr-6664"
+  - name: pr-6559
+    base: c3e71f6362a3d6e66a89b25c1ea926693d591ace
+    head: b216f783d88ecdd52bd009a75921184ac35316e8
+    expected_findings: []
+    source: "healthy, control for pr-6579"
+  - name: pr-6380
+    base: fb6cd78b236897abb1d7d5c85968984d0842b0a3
+    head: db0bb5f3b95aa6d1e57fb579f4c5e007b6a8b402
+    expected_findings: []
+    source: "healthy, control for pr-6285"
+  - name: pr-6060
+    base: ae45db1bb6c98acbeac2318e815ff03328b5f098
+    head: e18007cf790bee0ff28a592813da8b31cfb9640e
+    expected_findings: []
+    source: "healthy, control for pr-6046"
+  - name: pr-6611
+    base: 19186d353b561c6b07ac95ce90d1df962aa7e1b8
+    head: 3c4f9d3d266be8b59ff601427ea1c324ee8ccc2e
+    expected_findings: []
+    source: "healthy, control for pr-7789"
+  - name: pr-6524
+    base: 59057cab2b32dec93ca3f4f89f8e0597d9b7abb5
+    head: 9521100cb4ae0a3f0a279e5f2dc32b42dc9f3ce4
+    expected_findings: []
+    source: "healthy, control for pr-5799"
