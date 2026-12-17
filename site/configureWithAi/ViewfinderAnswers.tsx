@@ -92,34 +92,39 @@ const yearsOf = (time: string | null): string | null => {
     return start === end ? start : `${start}–${end}`
 }
 
-const countriesOf = (n: number): string =>
-    `${n} ${n === 1 ? "country" : "countries"}`
+/** Names this many countries or fewer; more are counted */
+const MAX_NAMED = 3
 
-/**
- * What kind of view it is, in short lines under its preview: the chart type
- * and years, then the countries it shows. Read off the view, so the
- * label can say what the view shows instead.
- */
-function viewFacts(view: ConfigureWithAiView): string[] {
+const listOf = (names: string[]): string =>
+    names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+
+/** The chart type and years, in short lines under the preview */
+function viewKind(view: ConfigureWithAiView): string[] {
     const type = TAB_NAMES[view.tab] ?? view.tab
     const years = yearsOf(view.time)
     // A range of years doesn't fit next to the type, so it gets its own line
-    const kind = !years
+    return !years
         ? [type]
         : years.includes("–")
           ? [type, years]
           : [`${type} · ${years}`]
-    const where =
-        view.tab === "map"
-            ? view.mapRegion
-                ? view.mapRegion.replace(/([a-z])([A-Z])/g, "$1 $2")
-                : "World"
-            : view.tab === "table" && view.tableFilter !== "selection"
-              ? "All countries"
-              : view.entities.length
-                ? countriesOf(view.entities.length)
-                : null
-    return [...kind, where].filter((line): line is string => !!line)
+}
+
+/** Which countries the view shows, for the line under its label */
+function viewPlaces(view: ConfigureWithAiView): string | null {
+    if (view.tab === "map")
+        return view.mapRegion
+            ? view.mapRegion.replace(/([a-z])([A-Z])/g, "$1 $2")
+            : "World"
+    if (view.tab === "table" && view.tableFilter !== "selection")
+        return "All countries and regions"
+    const { entities } = view
+    if (!entities.length) return null
+    return entities.length <= MAX_NAMED
+        ? listOf(entities)
+        : `${entities.length} countries`
 }
 
 const iconForTab = (tab: string): IconDefinition =>
@@ -245,6 +250,7 @@ function ViewPreview({
 }) {
     const src = viewThumbnailUrl(GRAPHER_DYNAMIC_THUMBNAIL_URL, slug, view)
     const [hasFailed, setHasFailed] = useState(false)
+    const places = viewPlaces(view)
     const description = [view.note, view.facts && `${view.facts}.`]
         .filter(Boolean)
         .join(" ")
@@ -273,13 +279,16 @@ function ViewPreview({
                     </span>
                 )}
                 <span className="viewfinder__view-facts">
-                    {viewFacts(view).map((line) => (
+                    {viewKind(view).map((line) => (
                         <span key={line}>{line}</span>
                     ))}
                 </span>
             </span>
             <span className="viewfinder__view-text">
                 <span className="viewfinder__view-label">{view.label}</span>
+                {places && (
+                    <span className="viewfinder__view-places">{places}</span>
+                )}
                 {description && (
                     <span className="viewfinder__view-description">
                         {description}

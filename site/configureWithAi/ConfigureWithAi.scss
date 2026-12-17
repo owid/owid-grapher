@@ -455,6 +455,14 @@ $drawer-radius: 12px;
     line-height: 1.3;
 }
 
+// The countries shown, as a subtitle to the label
+.viewfinder__view-places {
+    color: $gray-80;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
 .viewfinder__view-description {
     color: $blue-60;
     font-size: 0.75rem;
