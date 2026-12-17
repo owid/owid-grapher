@@ -120,6 +120,12 @@ describe(getUnitAsCharted, () => {
             "kg of oil equivalent (original data ×1,000,000)",
         ],
         [
+            "a unit written in parentheses without them",
+            { unit: "(1970 = 1)" },
+            { chartConversionFactor: 100 },
+            "1970 = 1 (original data ×100)",
+        ],
+        [
             "no conversion the indicator's own unit already accounts for",
             { unit: "%", unitConversionFactor: 100 },
             { chartConversionFactor: 100 },

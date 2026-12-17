@@ -100,6 +100,18 @@ export function planIndicatorPanes(
 }
 
 /**
+ * A unit without the parentheses some are written in, "(1970 = 100)", which
+ * are there to set it off from the value it follows on a chart
+ */
+const withoutEnclosingParentheses = (
+    unit: string | undefined
+): string | undefined => {
+    const trimmed = unit?.trim()
+    const enclosed = trimmed?.match(/^\(([^()]*)\)$/)?.[1].trim()
+    return enclosed || trimmed || undefined
+}
+
+/**
  * The unit the box gives for an indicator: the one its chart shows, so that
  * the two never disagree.
  *
@@ -116,8 +128,8 @@ export function getUnitAsCharted(
     indicator: Pick<DataPageDataV2, "unit" | "unitConversionFactor">,
     { chartUnit, chartConversionFactor }: PlannedIndicatorPane
 ): string | undefined {
-    const indicatorUnit = indicator.unit?.trim() || undefined
-    const unit = chartUnit ?? indicatorUnit
+    const indicatorUnit = withoutEnclosingParentheses(indicator.unit)
+    const unit = withoutEnclosingParentheses(chartUnit) ?? indicatorUnit
     if (!unit) return undefined
 
     const indicatorFactor = indicator.unitConversionFactor ?? 1
