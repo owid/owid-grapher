@@ -5,6 +5,7 @@ import {
     queryTurbopuffer,
     rerankQuery,
     TURBOPUFFER_CHARTS_INDEX,
+    TURBOPUFFER_REGION_TIMEOUT_MS,
     turbopufferRegionsForReader,
 } from "./turbopuffer.js"
 
@@ -65,6 +66,44 @@ describe(turbopufferRegionsForReader, () => {
             )
         ).toEqual(both)
         expect(turbopufferRegionsForReader(undefined, both)).toEqual(both)
+    })
+
+    it("goes by the data center running the request, not where the reader is placed", () => {
+        // A reader placed in the US, reaching Cloudflare in Frankfurt
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "FRA", country: "US", continent: "NA" },
+                both
+            )
+        ).toEqual(both)
+        // A reader placed in Europe, reaching Cloudflare in Hong Kong
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "HKG", country: "GB", continent: "EU" },
+                both
+            )
+        ).toEqual(oregonFirst)
+        expect(
+            turbopufferRegionsForReader({ colo: "SIN", continent: "AS" }, both)
+        ).toEqual(both)
+        expect(
+            turbopufferRegionsForReader({ colo: "GRU", continent: "SA" }, both)
+        ).toEqual(oregonFirst)
+    })
+
+    it("goes by the reader's country for a data center it doesn't know", () => {
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "XXX", country: "JP", continent: "AS" },
+                both
+            )
+        ).toEqual(oregonFirst)
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "XXX", country: "DE", continent: "EU" },
+                both
+            )
+        ).toEqual(both)
     })
 
     it("queries only the configured regions", () => {
@@ -152,6 +191,11 @@ describe("region failover", () => {
     })
 
     it("goes to the next region when the first doesn't answer in time", async () => {
+        // Shortens the region timeout, so the test needn't wait it out
+        const timeout = AbortSignal.timeout.bind(AbortSignal)
+        const timeoutSpy = vi
+            .spyOn(AbortSignal, "timeout")
+            .mockImplementation(() => timeout(10))
         const asked = stubFetch({
             // Hangs until the timeout aborts it
             "aws-us-west-2": (init) =>
@@ -166,6 +210,7 @@ describe("region failover", () => {
             count(["aws-us-west-2", "aws-eu-central-1"])
         ).resolves.toBe(7)
         expect(asked).toEqual(["aws-us-west-2", "aws-eu-central-1"])
+        expect(timeoutSpy).toHaveBeenCalledWith(TURBOPUFFER_REGION_TIMEOUT_MS)
     })
 
     it("doesn't retry a query turbopuffer rejected, which every region would reject", async () => {

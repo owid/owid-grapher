@@ -11,6 +11,10 @@ import type {
     Row,
 } from "@turbopuffer/turbopuffer"
 import * as R from "remeda"
+import {
+    CLOUDFLARE_COLOS_NEARER_FRANKFURT,
+    CLOUDFLARE_COLOS_NEARER_OREGON,
+} from "./cloudflareColos.js"
 import { findQuerySynonyms, getSynonymMap } from "./synonyms.js"
 
 /**
@@ -59,8 +63,10 @@ export function parseTurbopufferRegions(
     return [...new Set(names as TurbopufferRegion[])]
 }
 
-/** Cloudflare's guess at where a reader is (`request.cf`) */
+/** Where Cloudflare runs a request, and where it places the reader (`request.cf`) */
 export interface ReaderLocation {
+    /** The data center running the function, as an IATA code such as "FRA" */
+    colo?: string
     /** ISO 3166-1 alpha-2 code */
     country?: string
     /** NA, SA, EU, AF, AS, OC or AN */
@@ -82,17 +88,25 @@ const COUNTRIES_NEARER_OREGON = new Set([
 ])
 
 /**
- * The configured regions in the order a reader there should try them: Oregon
- * first for the Americas, Oceania and East Asia, Frankfurt first for everyone
- * else, then the others as fallbacks
+ * The configured regions in the order a request should try them: Oregon first
+ * from the Americas, Oceania and East Asia, Frankfurt first from everywhere
+ * else, then the others as fallbacks. The query leaves from the data center
+ * running the function, so that decides; the reader's own country only stands
+ * in for a data center missing from the list. They differ for readers behind
+ * a VPN or a cloud host, whose address Cloudflare can place on another
+ * continent than the data center they reach it through.
  */
 export function turbopufferRegionsForReader(
     location: ReaderLocation | undefined,
     regions: readonly TurbopufferRegion[]
 ): TurbopufferRegion[] {
-    const nearOregon =
+    const colo = location?.colo?.toUpperCase() ?? ""
+    const readerNearOregon =
         CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
         COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
+    const nearOregon =
+        CLOUDFLARE_COLOS_NEARER_OREGON.has(colo) ||
+        (!CLOUDFLARE_COLOS_NEARER_FRANKFURT.has(colo) && readerNearOregon)
     const nearer: TurbopufferRegion = nearOregon
         ? "aws-us-west-2"
         : DEFAULT_TURBOPUFFER_REGION
@@ -548,11 +562,14 @@ export interface TurbopufferResult {
 }
 
 /**
- * How long a query waits for a region before trying the next one. In-region
- * searches take 100–250 ms on turbopuffer's side, so this only cuts off a
- * region that's down or stuck; the last region gets no limit.
+ * How long a query waits for a region before trying the next one; the last
+ * region gets no limit. A region that's down usually fails at once (no
+ * connection, a 5xx), so this is for one that takes the query and hangs. It
+ * sits well above the slowest healthy searches (long multi-word queries took
+ * up to ~2.5 s on turbopuffer's side, December 2026): cutting one of those off
+ * doesn't make it faster, it reruns the same slow query in the farther region.
  */
-export const TURBOPUFFER_REGION_TIMEOUT_MS = 2000
+export const TURBOPUFFER_REGION_TIMEOUT_MS = 10_000
 
 /**
  * Failures another region could answer: no response, a timeout, a missing
