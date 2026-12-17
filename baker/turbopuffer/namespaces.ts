@@ -31,6 +31,8 @@ export type ChartRow = {
     slug: string
     queryParams: string
     title: string
+    /** The title again, unstemmed, for the search bar's prefix match (see `UNSTEMMED`) */
+    title_raw: string
     subtitle: string
     /** The chart's sources line, shown under its title */
     source: string
@@ -74,6 +76,10 @@ type RowSchema<Row> = Record<
 
 // Plurals and other word forms match, like Algolia's `ignorePlurals`
 const STEMMED = { stemming: true }
+// Titles are also stored as typed, because a stemmed title only matches a
+// prefix of its stem: "population" is stored as "popul", so "populat", typed
+// on the way to it, would start no word
+const UNSTEMMED = { stemming: false }
 
 /** Attributes that move on most runs: patched, not re-upserted (see `incremental.ts`) */
 export const CHARTS_VOLATILE_ATTRIBUTES = [
@@ -87,6 +93,7 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     slug: { type: "string", filterable: false },
     queryParams: { type: "string", filterable: false },
     title: { type: "string", full_text_search: STEMMED },
+    title_raw: { type: "string", full_text_search: UNSTEMMED },
     subtitle: { type: "string", full_text_search: STEMMED },
     source: { type: "string", filterable: false },
     variantName: { type: "string", full_text_search: STEMMED },
@@ -207,6 +214,7 @@ export function toChartRow(
         slug: record.slug,
         queryParams: record.queryParams ?? "",
         title: record.title,
+        title_raw: record.title,
         subtitle: record.subtitle ?? "",
         source: record.source ?? "",
         variantName: record.variantName ?? "",
@@ -250,6 +258,8 @@ export type PageRow = {
     type: string
     slug: string
     title: string
+    /** The title again, unstemmed, for the search bar's prefix match (see `UNSTEMMED`) */
+    title_raw: string
     excerpt: string
     /** One chunk of the page's text, up to 1,000 characters */
     content: string
@@ -280,6 +290,7 @@ export const PAGES_SCHEMA: RowSchema<PageRow> = {
     type: "string",
     slug: { type: "string", filterable: false },
     title: { type: "string", full_text_search: STEMMED },
+    title_raw: { type: "string", full_text_search: UNSTEMMED },
     excerpt: { type: "string", full_text_search: STEMMED },
     content: { type: "string", full_text_search: STEMMED },
     tags: { type: "[]string", full_text_search: STEMMED, filterable: true },
@@ -319,6 +330,7 @@ export function toPageRow(
         type: record.type,
         slug: record.slug,
         title: record.title,
+        title_raw: record.title,
         excerpt,
         content: record.content,
         tags: record.tags ?? [],

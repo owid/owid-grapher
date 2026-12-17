@@ -116,6 +116,12 @@ export interface TurbopufferIndex {
     /** Rows sharing this attribute are one result, like Algolia's `distinct` */
     distinctBy: string
     /**
+     * Unstemmed copies of text fields, by field, that the last word also
+     * matches as a prefix where a query needs every word (`requireWords`,
+     * `textScore: "allWords"`)
+     */
+    unstemmedFields?: Readonly<Record<string, string>>
+    /**
      * The order of rows without a query. It ends in `id`: turbopuffer orders
      * ties differently from one query to the next, and every page is cut from
      * its own query, so pages would otherwise repeat or skip rows.
@@ -413,19 +419,31 @@ function textClauses(
  * `splitLastWord`.
  */
 function wordMatches(
+    index: TurbopufferIndex,
     field: string,
     query: string,
     synonymsOf: "anyLength" | "oneWord" = "anyLength"
 ): Filter[] {
     const words = findWordSynonyms(query, getSynonymMap())
+    // A prefix matches only the start of a stemmed word's stem, so the last
+    // word also matches the field as typed: "populat" starts no word of
+    // "popul" ("population" stemmed) but starts "population"
+    const prefixFields = [field, index.unstemmedFields?.[field]].filter(
+        (name): name is string => name !== undefined
+    )
     return words.map(({ word, synonyms }, i): Filter => [
         "Or",
         [
-            i === words.length - 1
-                ? [field, "ContainsAnyToken", word, { last_as_prefix: true }]
+            ...(i === words.length - 1
+                ? prefixFields.map((name): Filter => [
+                      name,
+                      "ContainsAnyToken",
+                      word,
+                      { last_as_prefix: true },
+                  ])
                 : // A token sequence, since a token filter can match as a
                   // prefix (see `synonymFilters`): "per" finding "Peru"
-                  [field, "ContainsTokenSequence", word],
+                  [[field, "ContainsTokenSequence", word] as Filter]),
             ...synonyms
                 .filter((s) => synonymsOf === "anyLength" || !s.includes(" "))
                 .map((synonym): Filter => [
@@ -446,7 +464,7 @@ const exactWordsFilter = (index: TurbopufferIndex, query: string): Filter => [
     "Or",
     index.textFields.map(([field]): Filter => [
         "And",
-        wordMatches(field, query, "oneWord"),
+        wordMatches(index, field, query, "oneWord"),
     ]),
 ]
 
@@ -458,7 +476,7 @@ const wordsFilter = (
 ): Filter => [
     "Or",
     index.textFields.flatMap(([field]): Filter[] => {
-        const matches = wordMatches(field, query)
+        const matches = wordMatches(index, field, query)
         if (words === "all" || matches.length < 2) return [["And", matches]]
         return matches.map((_, skipped): Filter => [
             "And",
