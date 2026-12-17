@@ -59,6 +59,8 @@ export default function KeyIndicator({
                     size: BlockSize.Wide,
                     parseErrors: [],
                 }}
+                // A multi-dim's controls don't fit in the fixed chart height
+                hideControls
             />
             <Button
                 className="datapage-link datapage-link-mobile col-start-1 span-cols-12"
