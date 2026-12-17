@@ -41,6 +41,7 @@ export const RelatedDataCharts = ({
     id?: string
 }) => {
     if (charts.length === 0) return null
+    const shownChartIds = charts.map((chart) => chart.chartId)
 
     return (
         <SiteQueryClientProvider>
@@ -67,7 +68,10 @@ export const RelatedDataCharts = ({
                                                 chart.slug,
                                                 ...(vizType ? [vizType] : []),
                                             ].join(":"),
-                                            relatedChartClickContext(chart)
+                                            relatedChartClickContext(
+                                                chart,
+                                                shownChartIds
+                                            )
                                         )
                                     }
                                 />

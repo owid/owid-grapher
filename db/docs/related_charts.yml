@@ -40,7 +40,7 @@ fields:
     description: |
       Version of the stored order that wrote the row, e.g. `shuffle-20261216`. Data pages bake it
       in and send it with every click on a related-chart card (`eventContext`
-      `<tier>:<rankingVersion>`), so clicks can be matched to the cards shown together. NULL
-      for rows without a stored order.
+      `<tier>:<rankingVersion>:<shown chart ids>`), so clicks can be matched to the cards shown
+      together. NULL for rows without a stored order.
   updatedAt:
     description: Timestamp when the row was inserted or last updated (maintained automatically by MySQL).
