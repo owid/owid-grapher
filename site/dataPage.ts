@@ -14,19 +14,37 @@ import {
 export const DEFAULT_PAGE_DESCRIPTION =
     "An interactive visualization from Our World in Data."
 
+// Fewer articles than this are shown as they are; more are narrowed to the
+// ones that share a topic tag with the page, topped up to this many if too few
+// do
+const MIN_RELATED_RESEARCH = 3
+
+/**
+ * The articles a data page lists under Research & Writing, from candidates
+ * ordered by page views. Past three candidates, only those that share a topic
+ * tag with the page are kept, but never fewer than three: if too few share
+ * one, the most viewed of the rest fill the gap, in their original order.
+ */
 export function processRelatedResearch(
     candidates: DataPageRelatedResearch[],
     topicTags: string[]
-) {
-    let relatedResearch
-    if (candidates.length > 3 && topicTags.length > 0) {
-        relatedResearch = candidates.filter((research) => {
-            const shared = intersection(research.tags, topicTags)
-            return shared.length > 0
-        })
-    } else relatedResearch = [...candidates]
+): DataPageRelatedResearch[] {
+    if (candidates.length <= MIN_RELATED_RESEARCH || topicTags.length === 0)
+        return [...candidates]
 
-    return relatedResearch
+    const onTopic = candidates.filter(
+        (research) => intersection(research.tags, topicTags).length > 0
+    )
+    if (onTopic.length >= MIN_RELATED_RESEARCH) return onTopic
+
+    const topUp = new Set(
+        candidates
+            .filter((research) => !onTopic.includes(research))
+            .slice(0, MIN_RELATED_RESEARCH - onTopic.length)
+    )
+    return candidates.filter(
+        (research) => onTopic.includes(research) || topUp.has(research)
+    )
 }
 export function getDatapageDataV2(
     variableMetadata: OwidVariableWithSource,
