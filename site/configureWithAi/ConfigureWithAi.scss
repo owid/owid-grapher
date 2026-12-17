@@ -370,6 +370,40 @@ $drawer-radius: 12px;
     gap: 6px;
 }
 
+// Charts on other pages, when this one can't answer
+.viewfinder__elsewhere {
+    margin: 6px 0 0;
+}
+
+.viewfinder__elsewhere-heading {
+    margin: 0;
+    color: $gray-70;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.viewfinder .viewfinder__elsewhere-note {
+    margin: 2px 0 6px;
+    color: $gray-70;
+}
+
+.viewfinder__elsewhere-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.viewfinder__elsewhere-arrow {
+    margin-left: 6px;
+    color: $blue-60;
+    font-size: 0.75em;
+}
+
+.viewfinder__placeholders--short span {
+    height: 48px;
+}
+
 // One view per row: a small preview, then what it shows
 .viewfinder__views {
     display: flex;

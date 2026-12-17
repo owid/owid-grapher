@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
+    faArrowRight,
     faChartColumn,
     faMagnifyingGlass,
     faChartLine,
@@ -18,6 +19,7 @@ import type {
     PanelState,
     PanelStore,
 } from "./configureWithAiStore.js"
+import { useOtherCharts } from "./otherCharts.js"
 
 const SLOW_AFTER_SECONDS = 10
 
@@ -148,9 +150,11 @@ const iconForTab = (tab: string): IconDefinition =>
 /** While the model works, and when it fails or finds nothing */
 export function RequestStatus({
     state,
+    slug,
     ask,
 }: {
     state: PanelState
+    slug: string
     ask: (query: string) => void
 }) {
     const { request } = state
@@ -195,21 +199,90 @@ export function RequestStatus({
                 </div>
             )}
             {request.status === "empty" && (
-                <div className="viewfinder__message">
-                    <p>
-                        No view of this chart matches.
-                        {request.interpretation && ` ${request.interpretation}`}
-                    </p>
-                    <a
-                        className="viewfinder__search-link"
-                        href={searchUrl(request.searchQuery ?? request.query)}
-                    >
-                        <FontAwesomeIcon icon={faMagnifyingGlass} />
-                        Search for “{request.searchQuery ?? request.query}”
-                    </a>
-                </div>
+                <NoMatch
+                    reason={request.interpretation}
+                    searchQuery={request.searchQuery ?? request.query}
+                    slug={slug}
+                />
             )}
         </>
+    )
+}
+
+/**
+ * When this chart can't answer: why, then up to three charts on other pages
+ * that might (found with the site's search), then a search link
+ */
+function NoMatch({
+    reason,
+    searchQuery,
+    slug,
+}: {
+    reason?: string | null
+    searchQuery: string
+    slug: string
+}) {
+    const otherCharts = useOtherCharts(searchQuery, slug)
+    return (
+        <div className="viewfinder__message">
+            <p>{reason || "This chart can't show that."}</p>
+            {otherCharts === undefined ? (
+                <div className="viewfinder__placeholders viewfinder__placeholders--short">
+                    <span />
+                </div>
+            ) : (
+                otherCharts.length > 0 && (
+                    <div className="viewfinder__elsewhere">
+                        <h4 className="viewfinder__elsewhere-heading">
+                            On other pages
+                        </h4>
+                        <p className="viewfinder__elsewhere-note">
+                            These take you away from this page.
+                        </p>
+                        <ul className="viewfinder__views">
+                            {otherCharts.map((chart) => (
+                                <li key={chart.url}>
+                                    <a
+                                        className="viewfinder__view viewfinder__elsewhere-link"
+                                        href={chart.url}
+                                    >
+                                        <span className="viewfinder__view-visual">
+                                            <img
+                                                className="viewfinder__view-image"
+                                                src={chart.thumbnailUrl}
+                                                alt=""
+                                                loading="lazy"
+                                            />
+                                        </span>
+                                        <span className="viewfinder__view-text">
+                                            <span className="viewfinder__view-label">
+                                                {chart.title}
+                                                <FontAwesomeIcon
+                                                    className="viewfinder__elsewhere-arrow"
+                                                    icon={faArrowRight}
+                                                />
+                                            </span>
+                                            {chart.subtitle && (
+                                                <span className="viewfinder__view-description">
+                                                    {chart.subtitle}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )
+            )}
+            <a
+                className="viewfinder__search-link"
+                href={searchUrl(searchQuery)}
+            >
+                <FontAwesomeIcon icon={faMagnifyingGlass} />
+                Search all our charts for “{searchQuery}”
+            </a>
+        </div>
     )
 }
 

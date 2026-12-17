@@ -201,7 +201,7 @@ function Answers({
                     “{asked}”
                 </p>
             )}
-            <RequestStatus state={state} ask={ask} />
+            <RequestStatus state={state} slug={store.slug} ask={ask} />
             {current && isIdle && (
                 <ViewChoices store={store} entry={current} isBusy={isBusy} />
             )}
