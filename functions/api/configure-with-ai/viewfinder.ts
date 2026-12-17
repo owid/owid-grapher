@@ -18,7 +18,7 @@ export const requestSchema = z.object({
     query: z.string().trim().min(1).max(100),
     // The current view, i.e. grapherState.queryStr plus MDim choices
     queryStr: z.string().max(4000).default(""),
-    model: z.enum(MODELS).default("claude-sonnet-5-5"),
+    model: z.enum(MODELS).default("claude-opus-5-5"),
     /** The table's current sort, which isn't part of the query string */
     tableSort: z
         .object({
@@ -256,6 +256,8 @@ export interface SanitizedReply {
     interpretation: string
     /** What to search other charts for when this one can't answer */
     searchQuery: string | null
+    /** A next request that builds on this one, suggested in the request box */
+    followUp: string | null
     views: ViewfinderView[]
     dropped: string[]
 }
@@ -486,7 +488,7 @@ Countries with a value in each year${md ? " (this combination)" : ""}: ${coverag
 
 ## Reply format
 Reply with ONLY a JSON object, no other text:
-{"interpretation": string, "searchQuery": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange", "from": number|null, "n": number, "year": number, "continent": string|null}|null}]}
+{"interpretation": string, "searchQuery": string|null, "followUp": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange", "from": number|null, "n": number, "year": number, "continent": string|null}|null}]}
 
 Rules:
 - 2 to 4 views, best first. Vary them across tabs${md ? " and options" : ""} where that helps (e.g. a line chart, a bar chart, a map). Offer a table only when it adds what a chart can't: a ranking of more countries than a chart shows well (about 15), exact values to look up, or the change between two years; not as a copy of a chart view.
@@ -494,6 +496,7 @@ Rules:
 - "note": explains how THIS view was worked out, but only where that helps the reader trust or read it: the assumption or rule behind the choice of ${md ? "measure, " : ""}countries, years or sort. E.g. "Ranked by the poverty rate in 2025, the latest year with data for most countries." or "Large = more than 50 million people in 2025." Max 30 words, plain and factual, no reference to the reader's request ("You asked…") or to yourself. Don't describe what the chart then shows (trends, dips, which countries lack data): the reader sees it, and you can't check it. Use null when the label already says everything.
 - "closestMatch": true when the view stands in for something this data doesn't have (e.g. high-income countries for an "OECD average", or a threshold income for an average income); the note then says what it stands in for and how it differs. Otherwise false.
 - "interpretation": one short sentence (max 20 words) on how you understood the request. Only shown when no views are returned: then say what's missing or why it can't be shown, not just what was asked.
+- "followUp": a natural next request that builds on this one, as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map". It must be answerable with this chart. null when no views are returned.
 - "searchQuery": when this chart can't answer but another of our charts might, a short search for that data in plain words (e.g. "cumulative CO2 emissions" for "show cumulative emissions"), else null.
 ${md ? `- "options": one combination from the list above, as an object with exactly its keys, e.g. ${optStr(md.views[0].dims)}. Read the options' descriptions and pick the measure that matches what was asked.\n- "tab" must be one of that combination's tabs.` : `- "tab" must be one of: ${tabs.join(", ")}.`}
 - "rank": for any view that ranks or picks the top or bottom countries ("highest", "10 lowest", "worst in Europe", "fallen most since 1990"). "by" is "value" (the value in "year"), "change" or "relativeChange" (from "from" to "year"; "lowest" = the largest falls, "highest" = the largest rises). A ranking of change shows best as a slope chart, a line chart or a table. Code then picks the countries from the full data, so don't name them in the label; "entities" lists only countries to show next to them, such as one the request compares against (else []). "n" is at most ${MAX_RANKED}; for more, rank in a table without "rank" instead, and don't quote counts of countries in the note (code adds them). "year" must be one most of them have data for (see the coverage line); "continent" one of ${CONTINENTS.join(", ")}, or null for the world. The table and bar chart show that year; a table shows only the ranked countries, sorted. Code adds a line saying how the countries were picked, so the note only gives the reason for the choice.${md ? " It works on any combination: code ranks with that combination's own data." : ""} Otherwise null.
@@ -687,6 +690,12 @@ export function sanitizeViews(
         searchQuery:
             typeof reply.searchQuery === "string" && reply.searchQuery.trim()
                 ? reply.searchQuery.trim().slice(0, 80)
+                : null,
+        followUp:
+            views.length &&
+            typeof reply.followUp === "string" &&
+            reply.followUp.trim()
+                ? reply.followUp.trim().slice(0, 70)
                 : null,
         views,
         dropped,

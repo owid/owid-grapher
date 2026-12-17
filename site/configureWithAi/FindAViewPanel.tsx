@@ -13,12 +13,13 @@ import type {
     PanelState,
     PanelStore,
 } from "./configureWithAiStore.js"
-import { RequestStatus, StaffStrip, ViewChoices } from "./ViewfinderAnswers.js"
-import { MAX_QUERY_LENGTH, useModel } from "./viewfinderModel.js"
+import { RequestStatus, ViewChoices } from "./ViewfinderAnswers.js"
+import { MAX_QUERY_LENGTH, MODEL } from "./viewfinderModel.js"
 import "./ConfigureWithAi.scss"
 
 // Quick links written by hand for the charts the prototype was tested on.
 // Other charts get theirs from the model when the panel opens.
+const MAX_LINKS = 3
 const HAND_WRITTEN_PROMPTS: Record<string, FindAViewPrompts> = {
     "share-of-population-in-extreme-poverty": {
         links: [
@@ -84,9 +85,9 @@ function useReaderCountry(): string | undefined {
 
 /**
  * Grapher's side panel: the entity selector as usual, with "Find a view"
- * over it. "Find a view" opens as a card over the lower part of the
- * selector, closes to a bar along the bottom, and takes the panel's full
- * height once the reader asks, to show the views.
+ * as a drawer along its bottom. The drawer opens over the lower part of the
+ * selector, closes to a bar (forgetting what was asked), and takes the
+ * panel's full height once the reader asks, to show the views.
  */
 export function FindAViewPanel({
     store,
@@ -96,7 +97,6 @@ export function FindAViewPanel({
     entitySelector: React.ReactElement | null
 }) {
     const state = useSyncExternalStore(store.subscribe, store.getState)
-    const { isStaff, model, changeModel } = useModel()
     const readerCountry = useReaderCountry()
     const available = useAvailableEntityNames(store)
     const handWritten = HAND_WRITTEN_PROMPTS[store.slug]
@@ -107,7 +107,7 @@ export function FindAViewPanel({
     }, [store, handWritten])
 
     const ask = (query: string): void => {
-        void store.ask(query, model)
+        void store.ask(query, MODEL)
     }
     const generated =
         state.prompts.status === "done" ? state.prompts.prompts : null
@@ -116,7 +116,8 @@ export function FindAViewPanel({
             ? [`Show me data for ${readerCountry}`]
             : []),
         ...((handWritten ?? generated)?.links ?? []),
-    ]
+    ].slice(0, MAX_LINKS)
+    const current = state.history.find((e) => e.id === state.currentId)
     const isLoadingLinks =
         !handWritten &&
         (state.prompts.status === "idle" || state.prompts.status === "loading")
@@ -127,7 +128,7 @@ export function FindAViewPanel({
                 className="viewfinder__selector"
                 // Picking countries by hand puts the card out of the way
                 onPointerDownCapture={() => {
-                    if (layout === "card") store.collapse()
+                    if (layout === "card") store.close()
                 }}
             >
                 {entitySelector ?? (
@@ -164,7 +165,7 @@ export function FindAViewPanel({
                             className="viewfinder__close"
                             type="button"
                             aria-label="Close Find a view"
-                            onClick={() => store.collapse()}
+                            onClick={() => store.close()}
                         >
                             <FontAwesomeIcon icon={faXmark} />
                         </button>
@@ -184,21 +185,21 @@ export function FindAViewPanel({
                     <AskBox
                         // A new question clears the box
                         key={state.currentId ?? "start"}
+                        suggestion={
+                            layout === "expanded"
+                                ? (current?.followUp ?? undefined)
+                                : undefined
+                        }
                         placeholder={
                             layout === "card"
                                 ? "Describe the view of this chart you want"
-                                : links[1]
-                                  ? `Try: “${links[1]}”`
-                                  : "Describe another view"
+                                : "Describe another view"
                         }
                         isThinking={state.request.status === "thinking"}
                         disabled={state.isBusy}
                         ask={ask}
                         stop={() => store.stop()}
                     />
-                    {isStaff && (
-                        <StaffStrip model={model} changeModel={changeModel} />
-                    )}
                 </section>
             )}
         </div>
@@ -289,14 +290,19 @@ function Answers({
     )
 }
 
-/** The request box: a few lines of text and a round submit button */
+/**
+ * The request box: a few lines of text and a round submit button. A
+ * suggested next request shows in the empty box; Tab takes it as the text.
+ */
 function AskBox({
+    suggestion,
     placeholder,
     isThinking,
     disabled,
     ask,
     stop,
 }: {
+    suggestion?: string
     placeholder: string
     isThinking: boolean
     disabled: boolean
@@ -309,7 +315,9 @@ function AskBox({
     }
     return (
         <form
-            className="viewfinder__ask"
+            className={cx("viewfinder__ask", {
+                "viewfinder__ask--suggesting": suggestion && !text,
+            })}
             autoComplete="off"
             onSubmit={(e) => {
                 e.preventDefault()
@@ -321,7 +329,7 @@ function AskBox({
                 rows={2}
                 enterKeyHint="go"
                 maxLength={MAX_QUERY_LENGTH}
-                placeholder={placeholder}
+                placeholder={suggestion ?? placeholder}
                 aria-label="Describe the view of this chart you want"
                 value={text}
                 readOnly={isThinking || disabled}
@@ -330,6 +338,11 @@ function AskBox({
                     setText(e.target.value.replace(/\s*\n\s*/g, " "))
                 }
                 onKeyDown={(e) => {
+                    if (e.key === "Tab" && !e.shiftKey && suggestion && !text) {
+                        e.preventDefault()
+                        setText(suggestion)
+                        return
+                    }
                     if (e.key !== "Enter") return
                     e.preventDefault()
                     submit()

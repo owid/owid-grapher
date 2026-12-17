@@ -57,6 +57,8 @@ export interface HistoryEntry {
     query: string
     interpretation: string
     views: ConfigureWithAiView[]
+    /** A next request the request box suggests */
+    followUp: string | null
     active: number
     runId: string
     usage: Usage
@@ -80,8 +82,6 @@ export type Request =
 
 export interface PanelState {
     layout: PanelLayout
-    /** What the bar opens again: the card or the views it was closed from */
-    reopenLayout: Exclude<PanelLayout, "bar">
     request: Request
     /** Newest first */
     history: HistoryEntry[]
@@ -106,7 +106,6 @@ const errorMessage = (error: unknown): string =>
 export class PanelStore {
     private state: PanelState = {
         layout: "card",
-        reopenLayout: "card",
         request: { status: "idle" },
         history: [],
         currentId: null,
@@ -147,16 +146,25 @@ export class PanelStore {
         return this.adapter.getAvailableEntityNames()
     }
 
-    /** Closes "Find a view" to the bar, remembering what to open again */
-    collapse(): void {
-        const { layout } = this.state
-        if (layout !== "bar")
-            this.update({ layout: "bar", reopenLayout: layout })
+    /**
+     * Closes "Find a view" to the bar and forgets what was asked, so it
+     * opens again as new. The chart keeps the view it shows.
+     */
+    close(): void {
+        if (this.state.layout === "bar") return
+        const pending = this.abortController
+        this.abortController = null
+        pending?.abort()
+        this.update({
+            layout: "bar",
+            request: { status: "idle" },
+            history: [],
+            currentId: null,
+        })
     }
 
     reopen(): void {
-        if (this.state.layout === "bar")
-            this.update({ layout: this.state.reopenLayout })
+        if (this.state.layout === "bar") this.update({ layout: "card" })
     }
 
     setBusy(isBusy: boolean): void {
@@ -221,6 +229,7 @@ export class PanelStore {
                 query,
                 interpretation: body.interpretation,
                 views: body.views,
+                followUp: body.followUp ?? null,
                 active: 0,
                 runId: body.runId,
                 usage: body.usage,

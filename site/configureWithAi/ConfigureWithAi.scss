@@ -3,12 +3,12 @@
 // itself.
 @use "../../packages/@ourworldindata/components/src/styles/colors.scss" as *;
 
-// The card sits over the lower part of the entity selector (--card), closes
-// to a bar along the bottom (--bar), and takes the panel's full height once
-// the reader asks (--expanded).
+// A drawer along the bottom of the entity selector, flush with its edges:
+// open over the lower part of the selector (--card), closed to a bar
+// (--bar), or the panel's full height once the reader asks (--expanded).
 
-$inset: 8px;
-$bar-height: 52px;
+$bar-height: 48px;
+$drawer-radius: 8px;
 
 .viewfinder {
     position: relative;
@@ -40,7 +40,7 @@ $bar-height: 52px;
 
 // Room for the bar, so the end of the country list can still be reached
 .viewfinder--bar .viewfinder__selector {
-    height: calc(100% - #{$bar-height + $inset});
+    height: calc(100% - #{$bar-height});
 }
 
 .viewfinder__muted {
@@ -57,25 +57,26 @@ $bar-height: 52px;
 
 .viewfinder__card {
     position: absolute;
-    left: $inset;
-    right: $inset;
-    bottom: $inset;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-height: calc(100% - #{2 * $inset});
-    padding: 16px 16px 12px;
+    max-height: 100%;
+    padding: 14px 16px 16px;
     box-sizing: border-box;
-    border: 1px solid $blue-20;
-    border-radius: 12px;
+    border-top: 1px solid $blue-20;
+    border-radius: $drawer-radius $drawer-radius 0 0;
     background: #fff;
-    box-shadow:
-        0 -4px 16px rgba(0, 33, 71, 0.06),
-        0 8px 24px rgba(0, 33, 71, 0.1);
+    box-shadow: 0 -6px 16px rgba(0, 33, 71, 0.08);
 }
 
 .viewfinder--expanded .viewfinder__card {
-    top: $inset;
+    top: 0;
+    border-top: 0;
+    border-radius: 0;
+    box-shadow: none;
 }
 
 .viewfinder__card-header {
@@ -129,28 +130,29 @@ $bar-height: 52px;
 
 .viewfinder__bar {
     position: absolute;
-    left: $inset;
-    right: $inset;
-    bottom: $inset;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     align-items: center;
     gap: 10px;
     height: $bar-height;
     padding: 0 12px 0 16px;
     box-sizing: border-box;
-    border: 1px solid $blue-20;
-    border-radius: 12px;
+    border: 0;
+    border-top: 1px solid $blue-20;
+    border-radius: $drawer-radius $drawer-radius 0 0;
     background: #fff;
-    box-shadow: 0 4px 16px rgba(0, 33, 71, 0.08);
+    box-shadow: 0 -4px 12px rgba(0, 33, 71, 0.06);
     text-align: left;
 
     &:hover {
-        border-color: $blue-60;
+        background: $blue-5;
     }
 
     &:focus-visible {
         outline: 2px solid $blue-60;
-        outline-offset: 2px;
+        outline-offset: -2px;
     }
 
     .viewfinder__round {
@@ -259,6 +261,12 @@ $bar-height: 52px;
     }
 }
 
+// A suggested next request: quieter than a placeholder, and Tab takes it
+.viewfinder__ask--suggesting .viewfinder__ask-input::placeholder {
+    color: $blue-40;
+    font-style: italic;
+}
+
 .viewfinder__submit {
     position: absolute;
     right: 10px;
@@ -315,12 +323,13 @@ $bar-height: 52px;
 .viewfinder__placeholders {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 8px;
     margin-top: 12px;
 
     span {
         display: block;
-        aspect-ratio: 17 / 12;
+        height: 64px;
+        border-radius: 4px;
         background: $blue-10;
         animation: viewfinder-pulse 1.4s ease-in-out infinite;
     }
@@ -355,12 +364,11 @@ $bar-height: 52px;
     gap: 6px;
 }
 
-// Two columns, so every view of an answer is in sight at once
+// One view per row: a small preview, then what it shows
 .viewfinder__views {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     margin: 0;
     padding: 0 0 8px;
     list-style: none;
@@ -368,18 +376,22 @@ $bar-height: 52px;
 
 .viewfinder__view {
     display: flex;
-    flex-direction: column;
-    gap: 5px;
+    align-items: flex-start;
+    gap: 12px;
     width: 100%;
-    padding: 0;
-    border: 0;
+    padding: 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
     background: none;
-    color: $blue-60;
     text-align: left;
 
-    &:hover:not(:disabled) .viewfinder__view-label {
-        text-decoration: underline;
-        text-underline-offset: 3px;
+    &:hover:not(:disabled) {
+        background: $blue-5;
+    }
+
+    &[aria-pressed="true"] {
+        border-color: $blue-90;
+        box-shadow: inset 0 0 0 1px $blue-90;
     }
 
     &:focus-visible {
@@ -388,15 +400,16 @@ $bar-height: 52px;
     }
 }
 
-// Previews are 850×600: the chart alone, without title or footer
+// The simplified thumbnails search and the all-charts block show: 300×160
 .viewfinder__view-image,
 .viewfinder__view-icon {
     display: block;
-    width: 100%;
-    aspect-ratio: 17 / 12;
+    flex-shrink: 0;
+    width: 96px;
+    aspect-ratio: 15 / 8;
     border: 1px solid $blue-10;
     box-sizing: border-box;
-    background: $beige;
+    background: #fff;
 }
 
 .viewfinder__view-image {
@@ -407,60 +420,28 @@ $bar-height: 52px;
     display: flex;
     align-items: center;
     justify-content: center;
+    background: $blue-5;
     color: $blue-40;
-    font-size: 1.125rem;
+    font-size: 1rem;
 }
 
-.viewfinder__view[aria-pressed="true"] .viewfinder__view-image,
-.viewfinder__view[aria-pressed="true"] .viewfinder__view-icon {
-    border: 2px solid $blue-90;
+.viewfinder__view-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
 }
 
 .viewfinder__view-label {
-    color: $blue-60;
-    font-size: 0.8125rem;
+    color: $blue-90;
+    font-size: 0.875rem;
     line-height: 1.3;
 }
 
-.viewfinder__view-meta {
-    margin-top: -2px;
-    color: $vermillion;
-    font-size: 0.6875rem;
-    line-height: 1.4;
-}
-
-// Staff-only tools: a dashed edge and a grey ground set them apart from
-// what readers see
-.configure-with-ai__staff {
-    margin: 0 -16px -12px;
-    padding: 4px 16px;
-    border-top: 1px dashed $blue-30;
-    border-radius: 0 0 12px 12px;
-    background: $gray-5;
-}
-
-.configure-with-ai__staff-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.configure-with-ai__staff-label {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex: 1;
-    min-width: 0;
-    color: $gray-80;
-    font-size: 0.6875rem;
-}
-
-.configure-with-ai__model select {
-    padding: 2px;
-    border: 1px solid $blue-20;
-    background: #fff;
-    color: $blue-90;
-    font-size: 0.6875rem;
+.viewfinder__view-description {
+    color: $blue-60;
+    font-size: 0.75rem;
+    line-height: 1.35;
 }
 
 @media (prefers-reduced-motion: reduce) {

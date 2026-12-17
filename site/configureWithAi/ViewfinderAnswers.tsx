@@ -2,14 +2,12 @@ import { useEffect, useState } from "react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faChartColumn,
-    faEyeSlash,
     faMagnifyingGlass,
     faChartLine,
     faEarthAmericas,
     faTable,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons"
-import { MODELS, type ModelId } from "./viewfinderModel.js"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
 import {
     viewThumbnailUrl,
@@ -42,45 +40,6 @@ const iconForTab = (tab: string): IconDefinition =>
           : BAR_TABS.includes(tab)
             ? faChartColumn
             : faChartLine
-
-/** Staff only: the model to ask */
-export function StaffStrip({
-    model,
-    changeModel,
-}: {
-    model: ModelId
-    changeModel: (id: ModelId) => void
-}) {
-    return (
-        <div className="configure-with-ai__staff">
-            <div className="configure-with-ai__staff-row">
-                <span
-                    className="configure-with-ai__staff-label"
-                    title="Only visible to OWID staff"
-                >
-                    <FontAwesomeIcon
-                        icon={faEyeSlash}
-                        aria-label="Only visible to OWID staff"
-                    />
-                    Model
-                </span>
-                <label className="configure-with-ai__model">
-                    <span className="sr-only">Model</span>
-                    <select
-                        value={model}
-                        onChange={(e) => changeModel(e.target.value as ModelId)}
-                    >
-                        {MODELS.map((m) => (
-                            <option key={m.id} value={m.id}>
-                                {m.label}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            </div>
-        </div>
-    )
-}
 
 /** While the model works, and when it fails or finds nothing */
 export function RequestStatus({
@@ -151,8 +110,9 @@ export function RequestStatus({
 }
 
 /**
- * The answer's views as large previews, each with a line saying what it
- * shows. The one on the chart is marked quietly; any other is one click away.
+ * The answer's views, one per row: a small preview, what it shows and how
+ * it was worked out. The one on the chart is outlined; any other is one
+ * click away.
  */
 export function ViewChoices({
     store,
@@ -193,22 +153,16 @@ function ViewPreview({
     disabled: boolean
     onClick: () => void
 }) {
-    const src = viewThumbnailUrl(
-        GRAPHER_DYNAMIC_THUMBNAIL_URL,
-        slug,
-        view,
-        "uncaptioned"
-    )
+    const src = viewThumbnailUrl(GRAPHER_DYNAMIC_THUMBNAIL_URL, slug, view)
     const [hasFailed, setHasFailed] = useState(false)
+    const description = [view.note, view.facts && `${view.facts}.`]
+        .filter(Boolean)
+        .join(" ")
     return (
         <button
             className="viewfinder__view"
             type="button"
             aria-pressed={isActive}
-            // How the view was worked out, on hover
-            title={
-                [view.facts, view.note].filter(Boolean).join(". ") || undefined
-            }
             disabled={disabled}
             onClick={onClick}
         >
@@ -225,13 +179,14 @@ function ViewPreview({
                     <FontAwesomeIcon icon={iconForTab(view.tab)} />
                 </span>
             )}
-            <span className="viewfinder__view-label">{view.label}</span>
-            {isActive && (
-                <span className="viewfinder__view-meta">
-                    Showing
-                    {view.closestMatch && " · closest match"}
-                </span>
-            )}
+            <span className="viewfinder__view-text">
+                <span className="viewfinder__view-label">{view.label}</span>
+                {description && (
+                    <span className="viewfinder__view-description">
+                        {description}
+                    </span>
+                )}
+            </span>
         </button>
     )
 }

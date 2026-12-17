@@ -125,7 +125,7 @@ describe("request validation", () => {
             slug: "life-expectancy",
             query: "add Canada",
             queryStr: "",
-            model: "claude-sonnet-5-5",
+            model: "claude-opus-5-5",
             tableSort: null,
         })
         expect(
@@ -211,9 +211,24 @@ describe(sanitizeViews, () => {
         expect(sanitizeViews("nonsense", singleChart)).toEqual({
             interpretation: "",
             searchQuery: null,
+            followUp: null,
             views: [],
             dropped: [],
         })
+    })
+
+    it("keeps a follow-up only alongside views", () => {
+        const view = { label: "Line chart", tab: "line", entities: [] }
+        expect(
+            sanitizeViews(
+                { views: [view], followUp: "  Only since 2000 " },
+                singleChart
+            ).followUp
+        ).toBe("Only since 2000")
+        expect(
+            sanitizeViews({ views: [], followUp: "Add Ghana" }, singleChart)
+                .followUp
+        ).toBeNull()
     })
 
     it("keeps a short search query for data this chart doesn't have", () => {
