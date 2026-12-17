@@ -180,6 +180,7 @@ export {
     formatSourceDate,
     parseTimespan,
     parseYears,
+    isOfCalendarYears,
     getDateRange,
     getDateRangeLabel,
     getIndicatorCitations,

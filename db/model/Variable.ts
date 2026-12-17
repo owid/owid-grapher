@@ -29,6 +29,7 @@ import {
     OwidVariableMixedData,
     OwidVariableWithSourceAndDimension,
     OwidVariableDisplayConfigInterface,
+    isIndicatorDimension,
     OwidVariableId,
     DimensionProperty,
     GrapherInterface,
@@ -813,8 +814,12 @@ export async function getVariableOfDatapageIfApplicable(
 ): Promise<
     { id: number; metadata: OwidVariableWithSourceAndDimension } | undefined
 > {
+    // A stored config can hold a dimension whose variableId is null
     const indicatorId = grapher.dimensions?.find(
-        (dimension) => dimension.property === DimensionProperty.y
+        (dimension) =>
+            dimension.property === DimensionProperty.y &&
+            isIndicatorDimension(dimension) &&
+            !!dimension.variableId
     )?.variableId
     if (indicatorId) {
         const fullMetadata = await getVariableMetadata(indicatorId, {

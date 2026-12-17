@@ -266,7 +266,7 @@ describe(stitchIndicatorPanes, () => {
         expect(stitched?.indicatorList).toBeUndefined()
     })
 
-    it.each(["since 1950", ""])(
+    it.each(["since 1950", "", "1-12"])(
         "does not stitch when a differing date range is '%s'",
         (dateRange) => {
             const panes = [pane(), deaths({ dateRange })]
@@ -315,6 +315,23 @@ describe(stitchIndicatorPanes, () => {
         expect(getCitations([snapshots[0]])).toEqual({
             0: ["Snapshot A.", "Snapshot B.", "Snapshot A."],
         })
+    })
+
+    it("leaves out a later entry of a source whose first entry lists every indicator's references", () => {
+        const snapshots = [
+            origin({ citationFull: "Snapshot A." }),
+            origin({ citationFull: "Snapshot B." }),
+        ]
+        const unrelated = origin({ producer: "Other producer" })
+        const stitched = stitchIndicatorPanes([
+            pane({ origins: [...snapshots, unrelated] }),
+            deaths({ origins: [snapshots[0], unrelated] }),
+        ])
+        // Snapshot B's own citation would read as true of both indicators
+        expect(stitched?.metadata.origins).toEqual([snapshots[0], unrelated])
+        expect(
+            Object.keys(stitched?.indicatorReferencesByOriginIndex ?? {})
+        ).toEqual(["0"])
     })
 
     it("shows the highest processing level when the levels differ", () => {

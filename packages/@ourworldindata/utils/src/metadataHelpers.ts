@@ -526,7 +526,7 @@ const formatYear = (year: number, withEra = false): string =>
  */
 const EARLIEST_LAST_YEAR_READ_AS_A_YEAR = 1000
 
-const isOfCalendarYears = (years: { lastYear: number }): boolean =>
+export const isOfCalendarYears = (years: { lastYear: number }): boolean =>
     years.lastYear < 0 || years.lastYear >= EARLIEST_LAST_YEAR_READ_AS_A_YEAR
 
 /** Null for a timespan that can't be read, or that isn't of calendar years. */

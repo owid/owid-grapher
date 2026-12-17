@@ -1,5 +1,5 @@
 import * as _ from "lodash-es"
-import { parseYears } from "@ourworldindata/utils"
+import { isOfCalendarYears, parseYears } from "@ourworldindata/utils"
 import {
     IndicatorListEntry,
     IndicatorPaneData,
@@ -213,12 +213,14 @@ function getDifferingTexts<Field extends TextField>(
 /**
  * The date range of the indicators together: the one they share, or the span
  * from the earliest year to the latest. Undefined if they differ and one is
- * missing or can't be read.
+ * missing or can't be read, or if some are of calendar years and others of
+ * months or ages ("1-12"), which can't be spanned together.
  */
 function combineDateRanges(dateRanges: string[]): string | undefined {
     if (!hasDistinctValues(dateRanges.map(normalizeText))) return dateRanges[0]
     const timespans = _.compact(dateRanges.map(parseYears))
     if (timespans.length < dateRanges.length) return undefined
+    if (hasDistinctValues(timespans.map(isOfCalendarYears))) return undefined
     const firstYear = Math.min(...timespans.map((span) => span.firstYear))
     const lastYear = Math.max(...timespans.map((span) => span.lastYear))
     return `${firstYear}-${lastYear}`
@@ -345,6 +347,44 @@ function getIndicatorReferencesByOriginIndex(
     return referencesByOriginIndex
 }
 
+/**
+ * The stitched pane's sources: the primary indicator's, with each indicator's
+ * own references for those they link or cite differently. A source listed
+ * twice (two snapshots) has all of its references in its first entry, so a
+ * later entry of it is left out: its link and citation are one indicator's,
+ * and would read as true of all of them.
+ */
+function getStitchedOrigins(
+    indicators: IndicatorPaneMetadata[],
+    labels: string[]
+): {
+    origins: OwidOrigin[]
+    indicatorReferencesByOriginIndex: Record<number, IndicatorSourceReference[]>
+} {
+    const { origins } = indicators[0]
+    const referencesByOriginIndex = getIndicatorReferencesByOriginIndex(
+        indicators,
+        labels
+    )
+    const sourceKeys = origins.map(getOriginIdentityKey)
+    const keptIndices = origins
+        .map((_origin, i) => i)
+        .filter((i) => {
+            const firstIndex = sourceKeys.indexOf(sourceKeys[i])
+            return firstIndex === i || !(firstIndex in referencesByOriginIndex)
+        })
+    return {
+        origins: keptIndices.map((i) => origins[i]),
+        indicatorReferencesByOriginIndex: Object.fromEntries(
+            keptIndices.flatMap((i, newIndex) =>
+                i in referencesByOriginIndex
+                    ? [[newIndex, referencesByOriginIndex[i]]]
+                    : []
+            )
+        ),
+    }
+}
+
 /** The field that keeps panes from being stitched */
 export type StitchBlocker =
     | FieldWithRule<"must match">
@@ -427,6 +467,10 @@ export function stitchIndicatorPanes(
         (text, i): IndicatorProducerDocs[] =>
             text ? [{ label: labels[i], text }] : []
     )
+    const { origins, indicatorReferencesByOriginIndex } = getStitchedOrigins(
+        indicators,
+        labels
+    )
 
     return {
         metadata: {
@@ -441,12 +485,10 @@ export function stitchIndicatorPanes(
                 ? undefined
                 : primary.descriptionFromProducer,
             ...combineFields(indicators),
+            origins,
         },
         indicatorList,
         producerDocs,
-        indicatorReferencesByOriginIndex: getIndicatorReferencesByOriginIndex(
-            indicators,
-            labels
-        ),
+        indicatorReferencesByOriginIndex,
     }
 }
