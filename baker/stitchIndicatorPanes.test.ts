@@ -173,6 +173,19 @@ describe(stitchIndicatorPanes, () => {
         ])
     })
 
+    it("marks the projection among indicators that share a title and a chart name", () => {
+        const married = (unit: string): IndicatorPaneData =>
+            pane({ title: { title: "Share of women who are married" }, unit })
+        const stitched = stitchIndicatorPanes([
+            { ...married("% (estimate)"), isProjection: false },
+            { ...married("% (projection)"), isProjection: true },
+        ])
+        expect(stitched?.indicatorList?.map(({ label }) => label)).toEqual([
+            "Share of women who are married",
+            "Share of women who are married (projection)",
+        ])
+    })
+
     it("gives each indicator's producer documentation where they differ", () => {
         const stitched = stitchIndicatorPanes([
             pane({ descriptionFromProducer: "Births docs." }),

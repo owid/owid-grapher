@@ -15,6 +15,8 @@ import {
 import { getDistinctProducers } from "@ourworldindata/utils"
 import {
     appendTitleVariant,
+    markProjection,
+    pickDistinctLabels,
     stitchIndicatorPanes,
 } from "./stitchIndicatorPanes.js"
 
@@ -36,6 +38,8 @@ export interface PlannedIndicatorPane {
     chartUnit?: string
     /** What the chart multiplies the indicator's values by, if it does */
     chartConversionFactor?: number
+    /** Whether the chart's author marked the indicator as a projection or not */
+    chartIsProjection?: boolean
     auxiliaryRole?: AuxiliaryIndicatorRole
 }
 
@@ -44,6 +48,13 @@ export interface LoadedIndicatorPane {
     plan: PlannedIndicatorPane
     datapageData: DataPageDataV2
     faqEntries: FaqEntryData
+    /** Whether the chart draws the indicator as a projection */
+    isProjection: boolean
+    /**
+     * The indicator's name in the catalog. It isn't written for readers, but
+     * indicators that share every other name rarely share it.
+     */
+    variableName?: string
 }
 
 const AUXILIARY_ROLE_BY_PROPERTY: Partial<
@@ -94,6 +105,7 @@ export function planIndicatorPanes(
             chartDimensionName: display?.name?.trim() || undefined,
             chartUnit: display?.unit?.trim() || undefined,
             chartConversionFactor: display?.conversionFactor ?? undefined,
+            chartIsProjection: display?.isProjection,
             auxiliaryRole: AUXILIARY_ROLE_BY_PROPERTY[property],
         }))
     return _.uniqBy(panes, (pane) => pane.variableId)
@@ -162,32 +174,34 @@ export function putPrimaryIndicatorFirst(
 /**
  * The menu's entry for each pane. It names an indicator as the chart does
  * where the chart has a name for it, so that the menu matches the chart's
- * legend, and says what a scatter plot uses it for: "Population (size)". A
- * title variant is added only to tell apart indicators that would otherwise
- * share a label, such as estimates next to projections.
+ * legend, and says what a scatter plot uses it for: "Population (size)".
+ *
+ * A chart can give two indicators one name, to draw an estimate and its
+ * projection as one line, say. Indicators that would share an entry are told
+ * apart by the first of these that does it: their title variants, which of
+ * them is a projection, their own titles, their names in the catalog.
  */
 export function getIndicatorSwitcherOptions(
     panes: LoadedIndicatorPane[]
 ): IndicatorSwitcherOption[] {
-    const withRole = (name: string, { plan }: LoadedIndicatorPane): string =>
-        plan.auxiliaryRole ? `${name} (${plan.auxiliaryRole})` : name
-    const names = panes.map(
-        ({ plan, datapageData }) =>
-            plan.chartDimensionName ?? datapageData.title.title
+    const labels = pickDistinctLabels(
+        panes.map(({ plan, datapageData, isProjection, variableName }) => {
+            const { title } = datapageData.title
+            const { titleVariant } = datapageData
+            const name = plan.chartDimensionName ?? title
+            return [
+                name,
+                appendTitleVariant(name, titleVariant),
+                markProjection(name, isProjection),
+                appendTitleVariant(title, titleVariant),
+                variableName ?? name,
+            ].map((label) =>
+                plan.auxiliaryRole ? `${label} (${plan.auxiliaryRole})` : label
+            )
+        })
     )
-    const labels = panes.map((pane, i) => withRole(names[i], pane))
-    const labelCounts = _.countBy(labels)
     return panes.map((pane, i) => ({
-        label:
-            labelCounts[labels[i]] > 1
-                ? withRole(
-                      appendTitleVariant(
-                          names[i],
-                          pane.datapageData.titleVariant
-                      ),
-                      pane
-                  )
-                : labels[i],
+        label: labels[i],
         isAuxiliary: pane.plan.auxiliaryRole !== undefined,
     }))
 }
@@ -227,6 +241,8 @@ export function arrangeIndicatorPanes(
         panes.map((pane) => ({
             ...toPaneData(pane),
             chartDimensionName: pane.plan.chartDimensionName,
+            isProjection: pane.isProjection,
+            variableName: pane.variableName,
         }))
     )
     if (!stitchedPane)

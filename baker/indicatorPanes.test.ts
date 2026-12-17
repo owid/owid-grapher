@@ -157,8 +157,12 @@ describe(putPrimaryIndicatorFirst, () => {
 
 const loadedPane = (
     datapageData: Partial<DataPageDataV2> = {},
-    plan: Partial<PlannedIndicatorPane> = {}
+    plan: Partial<PlannedIndicatorPane> = {},
+    naming: Pick<LoadedIndicatorPane, "isProjection" | "variableName"> = {
+        isProjection: false,
+    }
 ): LoadedIndicatorPane => ({
+    ...naming,
     plan: { variableId: POPULATION, ...plan },
     datapageData: {
         status: "draft",
@@ -220,6 +224,63 @@ describe(getIndicatorSwitcherOptions, () => {
                 loadedPane({}, { chartDimensionName: "Men" }),
             ])
         ).toEqual(["Women", "Men"])
+    })
+
+    it("marks the projection where a chart names it as its estimate", () => {
+        const degurba = { titleVariant: "DEGURBA" }
+        const cities = { chartDimensionName: "Cities" }
+        expect(
+            getLabels([
+                loadedPane(degurba, cities),
+                loadedPane(degurba, cities, { isProjection: true }),
+                loadedPane(degurba, { chartDimensionName: "Towns" }),
+            ])
+        ).toEqual(["Cities", "Cities (projection)", "Towns"])
+    })
+
+    it("falls back on the indicators' own titles, then on their catalog names", () => {
+        const netMigration = { chartDimensionName: "Net migration" }
+        expect(
+            getLabels([
+                loadedPane(
+                    { title: { title: "Net migration to England" } },
+                    netMigration
+                ),
+                loadedPane(
+                    { title: { title: "Net migration to the UK" } },
+                    netMigration
+                ),
+            ])
+        ).toEqual(["Net migration to England", "Net migration to the UK"])
+
+        const mean = { title: { title: "Mean" } }
+        expect(
+            getLabels([
+                loadedPane(
+                    mean,
+                    {},
+                    {
+                        isProjection: false,
+                        variableName: "Mean (2021 prices)",
+                    }
+                ),
+                loadedPane(
+                    mean,
+                    {},
+                    {
+                        isProjection: false,
+                        variableName: "Mean (2017 prices)",
+                    }
+                ),
+            ])
+        ).toEqual(["Mean (2021 prices)", "Mean (2017 prices)"])
+    })
+
+    it("leaves entries alike when nothing tells them apart", () => {
+        expect(getLabels([loadedPane(), loadedPane()])).toEqual([
+            "Population",
+            "Population",
+        ])
     })
 })
 

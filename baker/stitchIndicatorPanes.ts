@@ -79,9 +79,17 @@ const getFieldsWithRule = <Rule extends StitchRule>(
 // own pane
 const MAX_STITCHABLE_DESCRIPTION_KEY_LENGTH = 250
 
-/** A pane, with the chart's own name for its indicator where it has one */
+/**
+ * A pane, with what else can name its indicator when its title is another
+ * indicator's too
+ */
 export interface IndicatorPaneToStitch extends IndicatorPaneData {
+    /** The chart's own name for the indicator, where it has one */
     chartDimensionName?: string
+    /** Whether the chart draws the indicator as a projection */
+    isProjection?: boolean
+    /** The indicator's name in the catalog */
+    variableName?: string
 }
 
 /** The stitched pane, and what the box shows of each of its indicators */
@@ -104,6 +112,43 @@ export function appendTitleVariant(
     const variant = titleVariant?.trim()
     return variant && !title.includes(variant) ? `${title} – ${variant}` : title
 }
+
+/** "Name (projection)", for an indicator its chart draws as a projection */
+export const markProjection = (
+    label: string,
+    isProjection: boolean | undefined
+): string => (isProjection ? `${label} (projection)` : label)
+
+/**
+ * One label for each indicator, picked from its candidates: the label it
+ * should have, then the ones to fall back on, the same number for each
+ * indicator. Indicators whose first candidates are the same all take their
+ * earliest candidates that tell them apart, and keep the first if none do.
+ */
+export function pickDistinctLabels(
+    candidatesByIndicator: string[][]
+): string[] {
+    const labels: string[] = []
+    const indicesByFirstCandidate = _.groupBy(
+        _.range(candidatesByIndicator.length),
+        (i) => candidatesByIndicator[i][0]
+    )
+    for (const indices of Object.values(indicesByFirstCandidate)) {
+        const candidateCount = candidatesByIndicator[indices[0]].length
+        const firstDistinct = _.range(candidateCount).find(
+            (candidate) =>
+                !hasRepeatedValues(
+                    indices.map((i) => candidatesByIndicator[i][candidate])
+                )
+        )
+        for (const i of indices)
+            labels[i] = candidatesByIndicator[i][firstDistinct ?? 0]
+    }
+    return labels
+}
+
+const hasRepeatedValues = (values: string[]): boolean =>
+    new Set(values).size < values.length
 
 const hasDistinctValues = (values: unknown[]): boolean =>
     _.uniqWith(values, _.isEqual).length > 1
@@ -224,14 +269,23 @@ function getIndicatorLabels(
     /** Each indicator's, if they differ */
     titleVariants: (string | undefined)[] | undefined
 ): string[] {
-    const titles = panes.map(({ metadata }, i) =>
-        appendTitleVariant(metadata.title.title, titleVariants?.[i])
-    )
-    // Indicators that share a title (a rate for girls and for boys, say) go
-    // by the chart's names for them, which tell them apart in its legend
-    const titleCounts = _.countBy(titles)
-    return titles.map((title, i) =>
-        titleCounts[title] > 1 ? (panes[i].chartDimensionName ?? title) : title
+    return pickDistinctLabels(
+        panes.map((pane, i) => {
+            const title = appendTitleVariant(
+                pane.metadata.title.title,
+                titleVariants?.[i]
+            )
+            return [
+                title,
+                // Indicators that share a title (a rate for girls and for
+                // boys, say) go by the chart's names for them, which tell
+                // them apart in its legend
+                pane.chartDimensionName ?? title,
+                // An estimate and its projection can share both
+                markProjection(title, pane.isProjection),
+                pane.variableName ?? title,
+            ]
+        })
     )
 }
 

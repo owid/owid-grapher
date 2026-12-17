@@ -256,6 +256,12 @@ async function loadIndicatorPanes(
                 plan,
                 datapageData,
                 faqEntries: await getFaqEntries(faqGdocs, variableMetadata),
+                // The chart's word on it outranks the indicator's own
+                isProjection:
+                    plan.chartIsProjection ??
+                    variableMetadata.display?.isProjection ??
+                    false,
+                variableName: variableMetadata.name,
             }
         },
         { concurrency: 5 }
