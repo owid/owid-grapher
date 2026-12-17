@@ -9,13 +9,39 @@ import type { DataPageChartView } from "@ourworldindata/types"
  * - "integrated": a list attached to the chart card, captions to the right
  * - "perspectives": the sidebar layout, headed "Learn about this data",
  *   with wider view headers (data perspectives)
+ * - "perspectivesTabs": the perspectives layout with "Chart views" and
+ *   "Edit chart" tabs over the list. "Edit chart" shows the interactive
+ *   chart with its entity selector as a side panel.
+ * - "perspectivesToggle": like "perspectivesTabs", but a floating button
+ *   switches between the interactive chart and the chart views
  */
-export type ChartViewsLayout = "sidebar" | "integrated" | "perspectives"
+export type ChartViewsLayout =
+    | "sidebar"
+    | "integrated"
+    | "perspectives"
+    | "perspectivesTabs"
+    | "perspectivesToggle"
 
 export const LAYOUT_URL_VALUES: Record<ChartViewsLayout, string> = {
     sidebar: "1",
     integrated: "2",
     perspectives: "3",
+    perspectivesTabs: "4",
+    perspectivesToggle: "5",
+}
+
+/** Layouts that share the data perspectives styles */
+export function isPerspectivesLayout(layout: ChartViewsLayout): boolean {
+    return (
+        layout === "perspectives" ||
+        layout === "perspectivesTabs" ||
+        layout === "perspectivesToggle"
+    )
+}
+
+/** Layouts that open on the interactive chart and switch to the views */
+export function hasChartViewsModes(layout: ChartViewsLayout): boolean {
+    return layout === "perspectivesTabs" || layout === "perspectivesToggle"
 }
 
 export function parseChartViewsLayout(
@@ -45,6 +71,8 @@ export const PAGE_PATH_BY_LAYOUT: Record<ChartViewsLayout, string> = {
     sidebar: "/grapher/population-density",
     integrated: "/grapher/population-density",
     perspectives: "/grapher/children-born-per-woman",
+    perspectivesTabs: "/grapher/children-born-per-woman",
+    perspectivesToggle: "/grapher/children-born-per-woman",
 }
 
 export const PROTOTYPE_PAGE_PATHS = new Set(Object.values(PAGE_PATH_BY_LAYOUT))

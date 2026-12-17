@@ -1,7 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import cx from "clsx"
-import { useMediaQuery } from "usehooks-ts"
-import { MEDIUM_BREAKPOINT_MEDIA_QUERY } from "./SiteConstants.js"
 import { GrapherProgrammaticInterface } from "@ourworldindata/grapher"
 import type { DataPageChartView } from "@ourworldindata/types"
 import { DATAPAGE_ABOUT_THIS_DATA_SECTION_ID } from "@ourworldindata/components"
@@ -28,12 +26,15 @@ import TopicNewsletterCard from "./TopicNewsletterCard.js"
 import DataPageResearchAndWriting from "./DataPageResearchAndWriting.js"
 import {
     ChartViewCarouselArrows,
+    ChartViewsLayoutSwitcher,
     DataPageChartViewHeader,
     DataPageChartViews,
 } from "./DataPageChartViews.js"
 import {
     getChartViewGoDeeperLink,
     getChartViewsLayoutBase,
+    hasChartViewsModes,
+    isPerspectivesLayout,
     useChartViewsLayout,
     useOpenPageForLayout,
 } from "./dataPageChartViewsState.js"
@@ -106,7 +107,11 @@ export const DataPageV2Content = ({
     const layoutBase = getChartViewsLayoutBase(layout)
     useOpenPageForLayout(hasChartViews)
     // The perspectives designs keep Grapher's screenshot button
-    const hideScreenshotButton = layout !== "perspectives"
+    const hideScreenshotButton = !isPerspectivesLayout(layout)
+    // Version 4: "Chart views" and "Edit chart" tabs over the list
+    // Versions 2 and 3: open on the interactive chart, and switch to the
+    // views with tabs (2) or a button (3)
+    const hasTabs = hasChartViews && hasChartViewsModes(layout)
 
     // Initialize the grapher for client-side rendering
     const mergedGrapherConfig: GrapherProgrammaticInterface = useMemo(
@@ -146,6 +151,9 @@ export const DataPageV2Content = ({
     // chart), so the reader can change it from there. Remounting the chart
     // makes it read the new URL.
     const [mainChartKey, setMainChartKey] = useState(0)
+    // ...and opens its country selector, where it has one
+    const [openEntitySelectorOnLoad, setOpenEntitySelectorOnLoad] =
+        useState(false)
     const [mainQueryStr, setMainQueryStr] = useState(queryStr)
     // Back from a view: show the page's interactive chart again, as the
     // reader left it. It stays bound to the URL while views are open (they
@@ -156,7 +164,7 @@ export const DataPageV2Content = ({
         setActiveViewName(undefined)
     }, [])
 
-    const editView = useCallback((view: DataPageChartView) => {
+    const showViewInMainChart = useCallback((view: DataPageChartView) => {
         const url = new URL(window.location.href)
         const params = new URLSearchParams(view.queryParamsForParentChart)
         const layoutParam = url.searchParams.get("layout")
@@ -168,14 +176,62 @@ export const DataPageV2Content = ({
         setActiveViewName(undefined)
     }, [])
 
+    const editView = useCallback(
+        (view: DataPageChartView) => {
+            showViewInMainChart(view)
+            setOpenEntitySelectorOnLoad(true)
+        },
+        [showViewInMainChart]
+    )
+
+    // Version 4's "Edit chart" tab: the interactive chart, set up as the open
+    // view if there is one, with its entity selector as a side panel.
+    // "Chart views" goes back to the list, keeping the reader's changes.
+    // The page opens on "Edit chart". "Chart views" always shows a view:
+    // the one the reader last looked at, else the first.
+    const [isEditing, setIsEditing] = useState(true)
+    const lastViewNameRef = useRef<string | undefined>(undefined)
+    useEffect(() => {
+        if (activeViewName) lastViewNameRef.current = activeViewName
+    }, [activeViewName])
+    const setEditing = useCallback(
+        (editing: boolean) => {
+            if (editing === isEditing) return
+            setOpenEntitySelectorOnLoad(false)
+            setIsEditing(editing)
+            if (editing) {
+                // From an open view, the chart remounts set up as the view
+                if (activeView) showViewInMainChart(activeView)
+            } else {
+                selectView(lastViewNameRef.current ?? chartViews[0]?.name)
+            }
+        },
+        [isEditing, activeView, showViewInMainChart, selectView, chartViews]
+    )
+    const isEditingInTabs = hasTabs && isEditing
+
+    // Picking a view from the list or the preview card leaves "Edit chart"
+    const selectViewFromList = useCallback(
+        (name: string | undefined) => {
+            setIsEditing(false)
+            selectView(name)
+        },
+        [selectView]
+    )
+
+    // Version 2's close button on an open view: the "Edit chart" tab, with
+    // the chart set up as the view so the reader can carry on from it
+    const closeView = useCallback(() => {
+        if (hasTabs) setEditing(true)
+        else backToMainChart()
+    }, [backToMainChart, hasTabs, setEditing])
+
     const relatedResearch = processRelatedResearch(
         datapageData.relatedResearch,
         datapageData.topicTagsLinks ?? []
     )
 
-    // Under the active view in the list on larger screens. On small screens
-    // (where the list is a row of pills) it goes in the chart's footer,
-    // between the data source and the URL, in place of the note.
+    // Under the active view in the list, on larger screens only
     const activeGoDeeper = activeView
         ? getChartViewGoDeeperLink(
               activeView,
@@ -185,9 +241,6 @@ export const DataPageV2Content = ({
               }
           )
         : undefined
-
-    const isMediumScreen = useMediaQuery(MEDIUM_BREAKPOINT_MEDIA_QUERY)
-    const goDeeperInFooter = isMediumScreen && !!activeGoDeeper
 
     const activeViewConfig: GrapherProgrammaticInterface | undefined = useMemo(
         () =>
@@ -210,10 +263,6 @@ export const DataPageV2Content = ({
                           ...activeView.config.map,
                           hideTimeline: true,
                       },
-                      ...(goDeeperInFooter && {
-                          note: `[${activeGoDeeper.title} →](${activeGoDeeper.url})`,
-                          noteLabel: "Go deeper",
-                      }),
                       narrativeChartInfo: {
                           name: activeView.name,
                           parentChartSlug: slug ?? "",
@@ -222,14 +271,7 @@ export const DataPageV2Content = ({
                       },
                   }
                 : undefined,
-        [
-            activeView,
-            archiveContext,
-            slug,
-            hideScreenshotButton,
-            goDeeperInFooter,
-            activeGoDeeper,
-        ]
+        [activeView, archiveContext, slug, hideScreenshotButton]
     )
 
     // Note: yColumns is not passed here, which means the short column names
@@ -272,6 +314,9 @@ export const DataPageV2Content = ({
                         isPreviewing={isPreviewing}
                     />
                 </div>
+                {hasChartViews && isPerspectivesLayout(layout) && (
+                    <ChartViewsLayoutSwitcher layout={layout} />
+                )}
                 <div className="DataPageContent grid grid-cols-12-full-width">
                     <div
                         className={cx(
@@ -289,6 +334,11 @@ export const DataPageV2Content = ({
                                         hasChartViews,
                                     [`data-page-chart-area--${layout}`]:
                                         hasChartViews,
+                                    "data-page-chart-area--perspectives":
+                                        hasChartViews &&
+                                        isPerspectivesLayout(layout),
+                                    "data-page-chart-area--editing":
+                                        isEditingInTabs,
                                 }
                             )}
                             data-dod-track-note="grapher"
@@ -307,15 +357,16 @@ export const DataPageV2Content = ({
                                             grapherConfig.title ??
                                             datapageData.title.title
                                         }
-                                        onBack={backToMainChart}
+                                        onBack={closeView}
                                         onEdit={() => editView(activeView)}
+                                        showChartViewsInEyebrow={!hasTabs}
                                     />
                                 )}
                                 {grapherConfig.slug &&
                                     (activeView && activeViewConfig ? (
                                         <div className="data-page-chart-area__view-chart">
                                             <GrapherWithFallback
-                                                key={`${activeView.name}-${layout}-${goDeeperInFooter}`}
+                                                key={`${activeView.name}-${layout}`}
                                                 slug={grapherConfig.slug}
                                                 config={activeViewConfig}
                                                 useProvidedConfigOnly
@@ -335,7 +386,19 @@ export const DataPageV2Content = ({
                                         <GrapherWithFallback
                                             key={`main-${layout}-${mainChartKey}`}
                                             slug={grapherConfig.slug}
-                                            config={mergedGrapherConfig}
+                                            config={
+                                                isEditingInTabs
+                                                    ? {
+                                                          ...mergedGrapherConfig,
+                                                          disableEntitySelectorPanel: false,
+                                                      }
+                                                    : openEntitySelectorOnLoad
+                                                      ? {
+                                                            ...mergedGrapherConfig,
+                                                            openEntitySelectorOnLoad,
+                                                        }
+                                                      : mergedGrapherConfig
+                                            }
                                             useProvidedConfigOnly
                                             id="explore-the-data"
                                             queryStr={mainQueryStr}
@@ -351,10 +414,12 @@ export const DataPageV2Content = ({
                                     views={chartViews}
                                     parentSlug={slug}
                                     activeViewName={activeViewName}
-                                    onSelect={selectView}
-                                    onEdit={editView}
+                                    onSelect={selectViewFromList}
+                                    onClose={backToMainChart}
                                     activeGoDeeper={activeGoDeeper}
                                     layout={layout}
+                                    isEditing={isEditingInTabs}
+                                    onEditingChange={setEditing}
                                 />
                             )}
                         </div>

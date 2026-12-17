@@ -191,48 +191,65 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     max-width: 690px;
 }
 
-// Small screens put an "Edit view" button to the right of the subtitle;
-// larger ones have "Edit chart" on the active view in the list
+// An "Edit view" button to the right of the subtitle
 .data-page-chart-view-header__subtitle-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+
     @include md-down {
-        display: flex;
-        align-items: flex-end;
-        gap: 12px;
         // Out to the close button's right edge
         margin-right: -40px;
     }
 }
 
 .data-page-chart-view-header__edit {
-    display: none;
+    // Looks like Grapher's "Edit countries" button
+    // (button.menu-toggle in grapher's Controls.scss)
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 32px;
+    margin-left: auto;
+    padding: 7px;
+    border: 1px solid $gray-20;
+    border-radius: 4px;
+    background: #fff;
+    color: $gray-80;
+    font: 400 13px/16px $sans-serif-font-stack;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: $gray-10;
+    }
+
+    &:active {
+        color: $blue-90;
+        background: $blue-20;
+        border-color: $blue-20;
+    }
 
     @include md-down {
-        // Looks like Grapher's "Edit countries" button
-        // (button.menu-toggle in grapher's Controls.scss)
-        display: inline-flex;
-        flex: 0 0 auto;
-        align-items: center;
-        height: 32px;
-        margin-left: auto;
-        padding: 7px;
-        border: 1px solid $gray-20;
-        border-radius: 4px;
-        background: #fff;
-        color: $gray-80;
-        font: 400 13px/16px $sans-serif-font-stack;
-        letter-spacing: 0.01em;
-        white-space: nowrap;
-        cursor: pointer;
+        // Rises above a one-line subtitle instead of pushing it away from
+        // the title
+        margin-top: -10px;
+    }
+}
 
-        &:hover {
-            background: $gray-10;
-        }
+// Larger screens: next to the subtitle's last line and under the close
+// button. Pulling the button 8px below the subtitle keeps it 8px clear of
+// the close button when the title and subtitle are one line each.
+@include md-up {
+    .data-page-chart-view-header__subtitle-row {
+        // Out to the close button's right edge
+        margin-right: -56px;
+    }
 
-        &:active {
-            color: $blue-90;
-            background: $blue-20;
-            border-color: $blue-20;
-        }
+    .data-page-chart-view-header__edit {
+        margin-top: -10px;
+        margin-bottom: -8px;
     }
 }
 
@@ -308,8 +325,15 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
         margin-right: 56px;
     }
 
+    @include md-up {
+        .data-page-chart-view-header__subtitle-row {
+            margin-right: 0;
+        }
+    }
+
     .data-page-chart-view-header__subtitle {
         max-width: none;
+        margin-top: 2px;
     }
 }
 
@@ -318,7 +342,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
 // The active view's "go deeper" link, under its title (larger screens only)
 .data-page-chart-views__go-deeper {
     font-family: $sans-serif-font-stack;
-    font-size: 0.875rem;
+    font-size: 0.75rem; // 12px
     line-height: 1.4;
     color: $blue-50;
     margin: 8px 0 0;
@@ -517,7 +541,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     z-index: 1;
 }
 
-.data-page-chart-views__edit {
+.data-page-chart-views__close {
     position: absolute;
     top: 50%;
     left: 50%;
@@ -531,17 +555,17 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     border-radius: 4px;
     background: $blue-60;
     color: #fff;
-    font-size: 0.875rem;
+    font-size: 0.8125rem; // 13px
     line-height: 1;
     white-space: nowrap;
 }
 
-.data-page-chart-views__edit-icon {
+.data-page-chart-views__close-icon {
     width: 12px;
     height: 12px;
 }
 
-.data-page-chart-views__item--active:hover .data-page-chart-views__edit {
+.data-page-chart-views__item--active:hover .data-page-chart-views__close {
     background: $blue-90;
 }
 
@@ -692,7 +716,7 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
         // The pill's fill marks the active view; no overlay or pill on top
         .data-page-chart-views__item--active
             .data-page-chart-views__thumbnail-wrapper::before,
-        .data-page-chart-views__edit {
+        .data-page-chart-views__close {
             display: none;
         }
 
@@ -838,4 +862,268 @@ $chart-views-integrated-width: 25.5%; // 327px of 1280px
     border-radius: 4px;
     background: #fff;
     cursor: pointer;
+}
+
+// Layout 3 on larger screens: each view's title above its thumbnail
+@include md-up {
+    .data-page-chart-views--perspectives {
+        .data-page-chart-views__body {
+            order: -1;
+        }
+
+        .data-page-chart-views__title {
+            font-size: 0.75rem; // 12px
+            line-height: 1.3;
+        }
+    }
+}
+
+// ---------- Version 4: "Chart views" and "Edit chart" tabs ----------
+
+$chart-views-tabs-height: 48px;
+
+.data-page-chart-views__tabs {
+    display: none;
+}
+
+@include md-up {
+    .data-page-chart-views__tabs {
+        display: flex;
+        flex: 0 0 auto;
+        height: $chart-views-tabs-height;
+        // Flush with the edges of the sidebar, over its padding
+        margin: -16px -12px 16px;
+    }
+
+    .data-page-chart-views__tab {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 8px;
+        border: none;
+        border-bottom: 1px solid $chart-views-frame-color;
+        background: $gray-5;
+        color: $blue-60;
+        font: 400 0.6875rem/1 $sans-serif-font-stack; // 11px
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover {
+            color: $blue-90;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $blue-30;
+            outline-offset: -2px;
+        }
+    }
+
+    .data-page-chart-views__tab--active {
+        background: #fff;
+        border-bottom: 2px solid $vermillion;
+        color: $blue-90;
+        font-weight: 700;
+        cursor: default;
+    }
+
+    // The tabs say what the list is
+    .data-page-chart-views--perspectivesTabs .data-page-chart-views__heading {
+        display: none;
+    }
+
+    // Versions 2 and 3: the tabs or the switch button replace the "Close
+    // view" button and the "Edit view" button next to the subtitle, and the
+    // selected view does nothing when clicked
+    .data-page-chart-views--perspectivesTabs,
+    .data-page-chart-views--perspectivesToggle {
+        .data-page-chart-views__close {
+            display: none;
+        }
+
+        .data-page-chart-views__item--active {
+            cursor: default;
+        }
+
+        // A lighter tint on the active thumbnail, so its chart stays visible
+        .data-page-chart-views__item--active
+            .data-page-chart-views__thumbnail-wrapper::before {
+            background: rgba(178, 198, 220, 0.4);
+        }
+    }
+
+    .data-page-chart-area--perspectivesTabs .data-page-chart-view-header__edit,
+    .data-page-chart-area--perspectivesToggle
+        .data-page-chart-view-header__edit {
+        display: none;
+    }
+
+    // As wide as Grapher's entity selector side panel in edit mode, which
+    // takes 3 of the chart's 12 columns
+    .DataPage
+        .DataPageContent
+        .chart-key-info.data-page-chart-area.data-page-chart-area--perspectivesTabs,
+    .DataPage
+        .DataPageContent
+        .chart-key-info.data-page-chart-area.data-page-chart-area--perspectivesToggle {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    }
+
+    // Edit mode: the chart takes the full width, with Grapher's entity
+    // selector side panel where the list was. The tabs sit on top of the
+    // side panel, which leaves room for them.
+    .DataPage
+        .DataPageContent
+        .chart-key-info.data-page-chart-area.data-page-chart-area--editing {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .data-page-chart-views--editing {
+        position: absolute;
+        // Inside the chart's frame, below the chart area's top padding
+        top: calc(24px + 1px);
+        right: 1px;
+        // Grapher's side panel takes 3 of its 12 columns
+        width: calc(25% - 1px);
+        height: auto;
+        min-height: 0;
+        padding: 0;
+        border: none;
+        background: none;
+        z-index: 2;
+
+        &::after {
+            display: none;
+        }
+
+        .data-page-chart-views__tabs {
+            margin: 0;
+        }
+
+        .data-page-chart-views__heading,
+        .data-page-chart-views__list {
+            display: none;
+        }
+    }
+
+    // While the chart loads, Grapher leaves out the side panel, which would
+    // briefly put its logo in the top-right corner, under the tabs
+    .data-page-chart-area--editing
+        .GrapherComponent:not(:has(.side-panel))
+        .logo {
+        visibility: hidden;
+    }
+
+    .data-page-chart-area--editing.data-page-chart-area--perspectivesTabs
+        .GrapherComponent
+        .side-panel {
+        box-sizing: border-box;
+        padding-top: $chart-views-tabs-height;
+    }
+}
+
+// Versions 2 and 3 (?layout=4, ?layout=5): in their wider sidebar, each
+// thumbnail sits to the left of its title
+@include md-up {
+    .data-page-chart-views--perspectivesTabs,
+    .data-page-chart-views--perspectivesToggle {
+        .data-page-chart-views__list > li + li {
+            margin-top: 16px;
+        }
+
+        .data-page-chart-views__item {
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .data-page-chart-views__thumbnail-wrapper {
+            width: 45%;
+        }
+
+        .data-page-chart-views__body {
+            order: 0;
+            flex: 1 1 0;
+        }
+
+        .data-page-chart-views__title {
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+    }
+}
+
+// Version 2: the number of views on the "Chart views" tab
+@include md-up {
+    .data-page-chart-views__tab-count {
+        display: inline-block;
+        margin-left: 2px;
+        padding: 2px 6px;
+        border-radius: 10px;
+        background: $blue-20;
+        color: $blue-90;
+        font-size: 0.625rem; // 10px
+        font-weight: 700;
+        letter-spacing: 0;
+    }
+}
+
+// ---------- Version 3: a floating button switches modes ----------
+
+.data-page-chart-views__mode-switch {
+    display: none;
+}
+
+@include md-up {
+    // At the bottom of the list, or of the entity selector side panel,
+    // over the fade
+    .data-page-chart-views__mode-switch {
+        position: absolute;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        padding: 0 12px;
+        border: none;
+        border-radius: 4px;
+        background: $blue-60;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+        color: #fff;
+        font: 400 0.8125rem/1 $sans-serif-font-stack; // 13px
+        white-space: nowrap;
+        cursor: pointer;
+        pointer-events: auto;
+
+        &:hover {
+            background: $blue-90;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $blue-30;
+            outline-offset: 2px;
+        }
+    }
+
+    .data-page-chart-views__mode-switch-icon {
+        width: 12px;
+        height: 12px;
+    }
+
+    // Edit mode: over the side panel's full height, letting clicks through
+    // to the entity selector, with a fade behind the button
+    .data-page-chart-views--perspectivesToggle.data-page-chart-views--editing {
+        bottom: 1px;
+        pointer-events: none;
+
+        &::after {
+            display: block;
+        }
+    }
 }

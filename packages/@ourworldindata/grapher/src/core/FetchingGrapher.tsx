@@ -9,6 +9,7 @@ import { migrateGrapherConfigToLatestVersion } from "../schema/migrations/migrat
 import { useMaybeGlobalGrapherStateRef } from "../chart/guidedChartUtils.js"
 import { loadCatalogData } from "./loadCatalogData.js"
 import { useIsomorphicLayoutEffect } from "usehooks-ts"
+import { runInAction } from "mobx"
 
 export interface FetchingGrapherProps {
     config?: GrapherProgrammaticInterface
@@ -58,6 +59,17 @@ export function FetchingGrapher(
         if (props.config?.bounds)
             grapherStateRef.current.externalBounds = props.config.bounds
     }, [props.config?.bounds, grapherStateRef])
+
+    // Let the page turn the entity selector side panel on and off without
+    // remounting the chart
+    const disableEntitySelectorPanel =
+        props.config?.disableEntitySelectorPanel ?? false
+    useIsomorphicLayoutEffect(() => {
+        runInAction(() => {
+            grapherStateRef.current.disableEntitySelectorPanel =
+                disableEntitySelectorPanel
+        })
+    }, [disableEntitySelectorPanel, grapherStateRef])
 
     React.useEffect(() => {
         const abortController = new AbortController()

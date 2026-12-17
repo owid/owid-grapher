@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faPen } from "@fortawesome/free-solid-svg-icons"
+import { faPen, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons"
 import {
     ChartLabelMode,
     DataPageChartView,
@@ -17,6 +17,8 @@ import {
     type ChartViewGoDeeperLink,
     type ChartViewsLayout,
     getChartViewsLayoutBase,
+    hasChartViewsModes,
+    isPerspectivesLayout,
     openChartViewsLayout,
     parseChartViewsLayout,
     useOpenPageForLayout,
@@ -45,14 +47,14 @@ export function ChartViewsLayoutSwitcher({
                         )
                     }
                 >
-                    <option value="sidebar">
-                        Version 1 – Sidebar (population density)
+                    {/* The older population density designs stay reachable
+                        with ?layout=1 and ?layout=2 */}
+                    <option value="perspectives">V1 – Chart views</option>
+                    <option value="perspectivesTabs">
+                        V2 – Chart views and Edit chart tabs
                     </option>
-                    <option value="integrated">
-                        Version 2 – Integrated (population density)
-                    </option>
-                    <option value="perspectives">
-                        Version 3 – Learn about this data (fertility rate)
+                    <option value="perspectivesToggle">
+                        V3 – Switch with a button
                     </option>
                 </select>
             </label>
@@ -183,20 +185,29 @@ export function DataPageChartViews({
     parentSlug,
     activeViewName,
     onSelect,
-    onEdit,
+    onClose,
     activeGoDeeper,
     layout,
+    isEditing = false,
+    onEditingChange,
 }: {
     views: DataPageChartView[]
     parentSlug: string
     activeViewName?: string
     onSelect: (name: string | undefined) => void
-    /** Open the interactive chart, set up as the given view */
-    onEdit: (view: DataPageChartView) => void
+    /** Close the open view and go back to the interactive chart */
+    onClose: () => void
     /** Shown under the active view on larger screens */
     activeGoDeeper?: ChartViewGoDeeperLink
     layout: ChartViewsLayout
+    /** Tabs layout: whether the "Edit chart" tab is selected */
+    isEditing?: boolean
+    onEditingChange?: (isEditing: boolean) => void
 }) {
+    const hasTabs = layout === "perspectivesTabs"
+    const hasToggle = layout === "perspectivesToggle"
+    // Versions 2 and 3 switch between the interactive chart and the views
+    const hasModes = hasChartViewsModes(layout)
     const listRef = useRef<HTMLUListElement>(null)
     useScrollActiveItemIntoRow(listRef, activeViewName)
 
@@ -205,11 +216,45 @@ export function DataPageChartViews({
             className={cx(
                 "data-page-chart-views",
                 `data-page-chart-views--${getChartViewsLayoutBase(layout)}`,
-                `data-page-chart-views--${layout}`
+                `data-page-chart-views--${layout}`,
+                {
+                    "data-page-chart-views--perspectives":
+                        isPerspectivesLayout(layout),
+                    "data-page-chart-views--editing": hasModes && isEditing,
+                }
             )}
         >
+            {hasTabs && (
+                <div className="data-page-chart-views__tabs" role="tablist">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={isEditing}
+                        className={cx("data-page-chart-views__tab", {
+                            "data-page-chart-views__tab--active": isEditing,
+                        })}
+                        onClick={() => onEditingChange?.(true)}
+                    >
+                        Edit chart
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={!isEditing}
+                        className={cx("data-page-chart-views__tab", {
+                            "data-page-chart-views__tab--active": !isEditing,
+                        })}
+                        onClick={() => onEditingChange?.(false)}
+                    >
+                        Chart views{" "}
+                        <span className="data-page-chart-views__tab-count">
+                            {views.length}
+                        </span>
+                    </button>
+                </div>
+            )}
             <h2 className="data-page-chart-views__heading">
-                Try these chart views
+                {hasToggle ? "Learn about this data" : "Try these chart views"}
             </h2>
             <ul ref={listRef} className="data-page-chart-views__list">
                 {views.map((view) => {
@@ -224,15 +269,17 @@ export function DataPageChartViews({
                                 })}
                                 aria-pressed={isActive}
                                 aria-label={
-                                    isActive
-                                        ? `Edit chart: ${view.title}`
+                                    isActive && !hasModes
+                                        ? `Close view: ${view.title}`
                                         : undefined
                                 }
-                                onClick={() =>
-                                    isActive
-                                        ? onEdit(view)
-                                        : onSelect(view.name)
-                                }
+                                // Version 2: the selected view does nothing
+                                // when clicked; the tabs and close button
+                                // lead away from it
+                                onClick={() => {
+                                    if (!isActive) onSelect(view.name)
+                                    else if (!hasModes) onClose()
+                                }}
                             >
                                 <span className="data-page-chart-views__thumbnail-wrapper">
                                     <ChartViewThumbnail
@@ -241,12 +288,9 @@ export function DataPageChartViews({
                                         layout={layout}
                                     />
                                     {isActive && (
-                                        <span className="data-page-chart-views__edit">
-                                            <FontAwesomeIcon
-                                                icon={faPen}
-                                                className="data-page-chart-views__edit-icon"
-                                            />
-                                            Edit chart
+                                        <span className="data-page-chart-views__close">
+                                            <ThinXmarkIcon className="data-page-chart-views__close-icon" />
+                                            Close view
                                         </span>
                                     )}
                                 </span>
@@ -274,6 +318,19 @@ export function DataPageChartViews({
                     )
                 })}
             </ul>
+            {hasToggle && (
+                <button
+                    type="button"
+                    className="data-page-chart-views__mode-switch"
+                    onClick={() => onEditingChange?.(!isEditing)}
+                >
+                    <FontAwesomeIcon
+                        icon={isEditing ? faWandMagicSparkles : faPen}
+                        className="data-page-chart-views__mode-switch-icon"
+                    />
+                    {isEditing ? "Chart views" : "Explore the data"}
+                </button>
+            )}
         </aside>
     )
 }
@@ -342,12 +399,15 @@ export function DataPageChartViewHeader({
     eyebrow,
     onBack,
     onEdit,
+    showChartViewsInEyebrow = true,
 }: {
     view: DataPageChartView
     eyebrow: string
+    /** Start the eyebrow with "Chart views ·" */
+    showChartViewsInEyebrow?: boolean
     /** Back to the page's interactive chart, as the reader left it */
     onBack: () => void
-    /** Open the interactive chart, set up as this view (small screens) */
+    /** Open the interactive chart, set up as this view */
     onEdit: () => void
 }) {
     return (
@@ -363,7 +423,8 @@ export function DataPageChartViewHeader({
             </button>
             <div className="data-page-chart-view-header__text">
                 <div className="data-page-chart-view-header__eyebrow">
-                    Chart views · {eyebrow}
+                    {showChartViewsInEyebrow && "Chart views · "}
+                    {eyebrow}
                 </div>
                 <h2 className="data-page-chart-view-header__title">
                     {view.title}

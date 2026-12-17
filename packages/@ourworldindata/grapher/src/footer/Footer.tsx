@@ -134,16 +134,12 @@ abstract class AbstractFooter<
 
     @computed protected get noteText(): string {
         const note = this.manager.effectiveNote
-        return note ? `${this.noteLabel}: ${note}` : ""
+        return note ? `Note: ${note}` : ""
     }
 
     @computed protected get markdownNoteText(): string {
         const note = this.manager.effectiveNote
-        return note ? `**${this.noteLabel}:** ${note}` : ""
-    }
-
-    @computed protected get noteLabel(): string {
-        return this.manager.noteLabel ?? "Note"
+        return note ? `**Note:** ${note}` : ""
     }
 
     @computed protected get license(): LicenseOption {

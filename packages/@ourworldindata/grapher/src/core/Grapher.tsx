@@ -44,6 +44,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faExclamationTriangle } from "@fortawesome/free-solid-svg-icons"
 import { TooltipContainer } from "../tooltip/Tooltip"
 import { EntitySelectorModal } from "../modal/EntitySelectorModal"
+import { EntitySelectionToggle } from "../controls/EntitySelectionToggle"
 import { DownloadModal } from "../modal/DownloadModal"
 import { observer } from "mobx-react"
 import { SourcesModal } from "../modal/SourcesModal"
@@ -131,8 +132,9 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     /** Never show the entity selector as a side panel on wide charts;
      *  use the modal instead. */
     disableEntitySelectorPanel?: boolean
-    /** Label in front of the note in the footer (default "Note") */
-    noteLabel?: string
+    /** Open the entity selector once the chart is ready, if it shows as a
+     *  modal or drawer that the reader can use on this chart. */
+    openEntitySelectorOnLoad?: boolean
     /** Leave out the entity, time or "change in" annotations that are
      *  otherwise added to the title. */
     forceHideAnnotationFieldsInTitle?: AnnotationFieldsInTitle
@@ -775,6 +777,21 @@ export class Grapher extends React.Component<GrapherProps> {
         )
     }
 
+    private openEntitySelectorOnLoad(): void {
+        if (!this.grapherState.initialOptions.openEntitySelectorOnLoad) return
+
+        this.grapherState.disposers.push(
+            when(
+                () => this.grapherState.isReady,
+                action(() => {
+                    // Only where the chart offers its "Edit countries" button
+                    if (EntitySelectionToggle.shouldShow(this.grapherState))
+                        this.grapherState.isEntitySelectorModalOrDrawerOpen = true
+                })
+            )
+        )
+    }
+
     override componentDidMount(): void {
         exposeInstanceOnWindow(this, "grapher")
 
@@ -786,6 +803,7 @@ export class Grapher extends React.Component<GrapherProps> {
 
         this.clearFocusMode()
         this.freezeToleranceNoticeWhileTimelineMoves()
+        this.openEntitySelectorOnLoad()
     }
 
     private unbindKeyboardShortcutsFn?: () => void
