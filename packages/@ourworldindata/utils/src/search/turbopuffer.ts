@@ -11,10 +11,6 @@ import type {
     Row,
 } from "@turbopuffer/turbopuffer"
 import * as R from "remeda"
-import {
-    CLOUDFLARE_COLOS_NEARER_FRANKFURT,
-    CLOUDFLARE_COLOS_NEARER_OREGON,
-} from "./cloudflareColos.js"
 import { findQuerySynonyms, getSynonymMap } from "./synonyms.js"
 
 /**
@@ -63,14 +59,58 @@ export function parseTurbopufferRegions(
     return [...new Set(names as TurbopufferRegion[])]
 }
 
-/** Where Cloudflare runs a request, and where it places the reader (`request.cf`) */
+/** Cloudflare's guess at where a reader is (`request.cf`) */
 export interface ReaderLocation {
-    /** The data center running the function, as an IATA code such as "FRA" */
-    colo?: string
+    /** Decimal degrees; Cloudflare sends them as strings such as "50.11" */
+    latitude?: string | number
+    longitude?: string | number
     /** ISO 3166-1 alpha-2 code */
     country?: string
     /** NA, SA, EU, AF, AS, OC or AN */
     continent?: string
+}
+
+/** Where each region's data centers are, as [latitude, longitude] */
+const REGION_COORDINATES: Record<TurbopufferRegion, readonly [number, number]> =
+    {
+        "aws-eu-central-1": [50.11, 8.68], // Frankfurt
+        "aws-us-west-2": [45.84, -119.7], // Boardman, Oregon
+    }
+
+/**
+ * Head start Oregon gets over Frankfurt when comparing distances. The cables
+ * across the Pacific run nearly straight, while traffic from East Asia to
+ * Europe goes the long way round, so by distance alone Hong Kong, Shanghai,
+ * Taipei, Seoul and Manila would pick Frankfurt even though Oregon answers
+ * them ~100 ms sooner (~100–130 ms against 200+). 2,000 km flips those and
+ * leaves Singapore, India and the rest of Southeast Asia with Frankfurt.
+ */
+const OREGON_HEAD_START_KM = 2000
+
+const EARTH_RADIUS_KM = 6371
+
+/** Great-circle distance in km (haversine) */
+function distanceKm(
+    [lat1, lon1]: readonly [number, number],
+    [lat2, lon2]: readonly [number, number]
+): number {
+    const rad = Math.PI / 180
+    const dLat = (lat2 - lat1) * rad
+    const dLon = (lon2 - lon1) * rad
+    const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a))
+}
+
+function readerCoordinates(
+    location: ReaderLocation | undefined
+): [number, number] | undefined {
+    const lat = Number.parseFloat(String(location?.latitude))
+    const lon = Number.parseFloat(String(location?.longitude))
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return
+    return [lat, lon]
 }
 
 const CONTINENTS_NEARER_OREGON = new Set(["NA", "SA", "OC"])
@@ -88,25 +128,24 @@ const COUNTRIES_NEARER_OREGON = new Set([
 ])
 
 /**
- * The configured regions in the order a request should try them: Oregon first
- * from the Americas, Oceania and East Asia, Frankfurt first from everywhere
- * else, then the others as fallbacks. The query leaves from the data center
- * running the function, so that decides; the reader's own country only stands
- * in for a data center missing from the list. They differ for readers behind
- * a VPN or a cloud host, whose address Cloudflare can place on another
- * continent than the data center they reach it through.
+ * The configured regions in the order a reader there should try them: the
+ * nearer of Frankfurt and Oregon first, then the others as fallbacks. Nearer
+ * is by great-circle distance from the reader's coordinates, with Oregon's
+ * head start for the Pacific (`OREGON_HEAD_START_KM`). Without coordinates it
+ * goes by continent and country: Oregon for the Americas, Oceania and East
+ * Asia, Frankfurt for everyone else.
  */
 export function turbopufferRegionsForReader(
     location: ReaderLocation | undefined,
     regions: readonly TurbopufferRegion[]
 ): TurbopufferRegion[] {
-    const colo = location?.colo?.toUpperCase() ?? ""
-    const readerNearOregon =
-        CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
-        COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
-    const nearOregon =
-        CLOUDFLARE_COLOS_NEARER_OREGON.has(colo) ||
-        (!CLOUDFLARE_COLOS_NEARER_FRANKFURT.has(colo) && readerNearOregon)
+    const coordinates = readerCoordinates(location)
+    const nearOregon = coordinates
+        ? distanceKm(coordinates, REGION_COORDINATES["aws-us-west-2"]) -
+              OREGON_HEAD_START_KM <
+          distanceKm(coordinates, REGION_COORDINATES["aws-eu-central-1"])
+        : CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
+          COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
     const nearer: TurbopufferRegion = nearOregon
         ? "aws-us-west-2"
         : DEFAULT_TURBOPUFFER_REGION

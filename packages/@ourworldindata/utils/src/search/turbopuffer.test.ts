@@ -68,45 +68,73 @@ describe(turbopufferRegionsForReader, () => {
         expect(turbopufferRegionsForReader(undefined, both)).toEqual(both)
     })
 
-    it("goes by the data center running the request, not where the reader is placed", () => {
-        // A reader placed in the US, reaching Cloudflare in Frankfurt
-        expect(
-            turbopufferRegionsForReader(
-                { colo: "FRA", country: "US", continent: "NA" },
-                both
-            )
-        ).toEqual(both)
-        // A reader placed in Europe, reaching Cloudflare in Hong Kong
-        expect(
-            turbopufferRegionsForReader(
-                { colo: "HKG", country: "GB", continent: "EU" },
-                both
-            )
-        ).toEqual(oregonFirst)
-        expect(
-            turbopufferRegionsForReader(
-                { colo: "SIN", country: "JP", continent: "AS" },
-                both
-            )
-        ).toEqual(both)
-        expect(
-            turbopufferRegionsForReader(
-                { colo: "GRU", country: "PT", continent: "EU" },
-                both
-            )
-        ).toEqual(oregonFirst)
+    // Cloudflare sends coordinates as strings
+    const at = (
+        latitude: number,
+        longitude: number,
+        country?: string
+    ): { latitude: string; longitude: string; country?: string } => ({
+        latitude: String(latitude),
+        longitude: String(longitude),
+        country,
     })
 
-    it("goes by the reader's country for a data center it doesn't know", () => {
+    it("goes by the reader's coordinates over their country", () => {
+        // Placed in Portugal by country, but the coordinates are in Brazil
+        expect(
+            turbopufferRegionsForReader(at(-23.5, -46.6, "PT"), both)
+        ).toEqual(oregonFirst)
+        // Placed in Japan by country, but the coordinates are in Germany
+        expect(turbopufferRegionsForReader(at(52.5, 13.4, "JP"), both)).toEqual(
+            both
+        )
+    })
+
+    it.each([
+        ["New York", 40.7, -74],
+        ["Halifax", 44.6, -63.6],
+        ["Lima", -12, -77],
+        ["Tokyo", 35.7, 139.7],
+        ["Sydney", -33.9, 151.2],
+        // Nearer Frankfurt by distance alone, Oregon with the Pacific head start
+        ["Seoul", 37.6, 127],
+        ["Hong Kong", 22.3, 114.2],
+        ["Shanghai", 31.2, 121.5],
+        ["Taipei", 25, 121.5],
+        ["Manila", 14.6, 121],
+    ])("puts Oregon first for a reader in %s", (_, lat, lon) => {
+        expect(turbopufferRegionsForReader(at(lat, lon), both)).toEqual(
+            oregonFirst
+        )
+    })
+
+    it.each([
+        ["Reykjavik", 64.1, -21.9],
+        ["Lagos", 6.5, 3.4],
+        ["Mumbai", 19, 72.8],
+        ["Singapore", 1.35, 103.8],
+        ["Bangkok", 13.7, 100.5],
+        ["Jakarta", -6.2, 106.8],
+    ])("puts Frankfurt first for a reader in %s", (_, lat, lon) => {
+        expect(turbopufferRegionsForReader(at(lat, lon), both)).toEqual(both)
+    })
+
+    it("goes by the reader's country when the coordinates are missing or bad", () => {
         expect(
             turbopufferRegionsForReader(
-                { colo: "XXX", country: "JP", continent: "AS" },
+                { latitude: "", longitude: "", country: "JP" },
                 both
             )
         ).toEqual(oregonFirst)
         expect(
             turbopufferRegionsForReader(
-                { colo: "XXX", country: "DE", continent: "EU" },
+                { latitude: "abc", longitude: "10", country: "JP" },
+                both
+            )
+        ).toEqual(oregonFirst)
+        expect(
+            turbopufferRegionsForReader(
+                { latitude: "35.7", country: "DE" },
                 both
             )
         ).toEqual(both)
