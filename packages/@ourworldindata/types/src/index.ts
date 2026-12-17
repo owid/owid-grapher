@@ -107,6 +107,7 @@ export {
     type RelatedChart,
     type RelatedChartTier,
     ToleranceStrategy,
+    ToleranceRowMode,
     ScaleType,
     type Time,
     type TimeBound,
@@ -173,6 +174,7 @@ export {
     ChartLabelMode,
     type ChartErrorInfo,
     type ToleranceOptions,
+    type ColumnToleranceConfig,
 } from "./grapherTypes/GrapherTypes.js"
 
 export {

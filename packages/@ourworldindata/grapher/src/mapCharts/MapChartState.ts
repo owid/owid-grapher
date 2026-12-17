@@ -94,16 +94,14 @@ export class MapChartState implements ChartState, ColorScaleManager {
     ): OwidTable {
         const { historicalSlug, projectedSlug, combinedSlug } = mapColumnInfo
 
-        // Interpolate both columns separately
-        table = table
-            .interpolateColumnWithTolerance(projectedSlug, {
+        // Interpolate both columns separately in a single pass
+        table = table.interpolateColumnsWithTolerance(
+            [{ columnSlug: projectedSlug }, { columnSlug: historicalSlug }],
+            {
                 toleranceOverride: this.mapConfig.timeTolerance,
                 toleranceStrategyOverride: this.mapConfig.toleranceStrategy,
-            })
-            .interpolateColumnWithTolerance(historicalSlug, {
-                toleranceOverride: this.mapConfig.timeTolerance,
-                toleranceStrategyOverride: this.mapConfig.toleranceStrategy,
-            })
+            }
+        )
 
         // Combine the projection column with its historical stem into one column
         table = combineHistoricalAndProjectionColumns(table, mapColumnInfo, {

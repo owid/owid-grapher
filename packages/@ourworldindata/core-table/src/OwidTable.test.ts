@@ -12,6 +12,8 @@ import {
     CoreMatrix,
     OwidColumnDef,
     OwidTableSlugs,
+    ToleranceRowMode,
+    ToleranceStrategy,
 } from "@ourworldindata/types"
 import { ErrorValueTypes } from "./ErrorValues.js"
 
@@ -711,6 +713,197 @@ describe("tolerance", () => {
             3,
             3,
         ])
+    })
+
+    it("skips tolerance === 0 columns and returns this when all columns have zero tolerance", () => {
+        const result = table.interpolateColumnsWithTolerance([
+            { columnSlug: "gdp", toleranceOverride: 0 },
+        ])
+        expect(result).toBe(table)
+        expect(result.has("gdp-originalTime")).toBe(false)
+    })
+
+    it("interpolates multiple columns in parallel with mixed tolerances and strategies", () => {
+        const multiTable = new OwidTable(
+            [
+                ["entityName", "year", "a", "b", "c"],
+                ["USA", 2000, 10, null, 100],
+                ["USA", 2002, null, 20, null],
+                ["UK", 2001, 5, null, null],
+            ],
+            [
+                { slug: "a", type: ColumnTypeNames.Numeric },
+                { slug: "b", type: ColumnTypeNames.Numeric },
+                { slug: "c", type: ColumnTypeNames.Numeric },
+                yearDef(),
+            ]
+        )
+
+        const result = multiTable.interpolateColumnsWithTolerance([
+            {
+                columnSlug: "a",
+                toleranceOverride: 2,
+                toleranceStrategyOverride: ToleranceStrategy.backwards,
+            },
+            {
+                columnSlug: "b",
+                toleranceOverride: 2,
+                toleranceStrategyOverride: ToleranceStrategy.forwards,
+            },
+            { columnSlug: "c", toleranceOverride: 0 },
+        ])
+
+        // 2 entities × 3 years = 6 rows (completed once)
+        expect(result.numRows).toBe(6)
+        expect(result.has("a-originalTime")).toBe(true)
+        expect(result.has("b-originalTime")).toBe(true)
+        expect(result.has("c-originalTime")).toBe(false)
+
+        const usaA = result.get("a").owidRowByEntityNameAndTime.get("USA")
+        expect(usaA?.get(2001)).toMatchObject({ value: 10, originalTime: 2000 })
+        expect(usaA?.get(2002)).toMatchObject({ value: 10, originalTime: 2000 })
+
+        const usaB = result.get("b").owidRowByEntityNameAndTime.get("USA")
+        expect(usaB?.get(2000)).toMatchObject({ value: 20, originalTime: 2002 })
+        expect(usaB?.get(2001)).toMatchObject({ value: 20, originalTime: 2002 })
+
+        // UK has a=5 in 2001 only; backwards strategy fills 2002, not 2000
+        const ukA = result.get("a").owidRowByEntityNameAndTime.get("UK")
+        expect(ukA?.get(2000)).toBeUndefined()
+        expect(ukA?.get(2002)).toMatchObject({ value: 5, originalTime: 2001 })
+    })
+
+    it("ExistingRowsOnly fills gaps without creating new rows (single-value Infinity fast path)", () => {
+        const sparseTable = new OwidTable(
+            [
+                ["entityName", "year", "gdp", "continent"],
+                ["USA", 2000, 100, null],
+                ["USA", 2015, null, "North America"],
+                ["UK", 2005, 50, null],
+                ["UK", 2015, null, "Europe"],
+                ["Antarctica", 2015, null, null],
+            ],
+            [
+                { slug: "gdp", type: ColumnTypeNames.Numeric },
+                { slug: "continent", type: ColumnTypeNames.String },
+                yearDef(),
+            ]
+        )
+
+        const result = sparseTable.interpolateColumnsWithTolerance([
+            {
+                columnSlug: "continent",
+                toleranceOverride: Infinity,
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            },
+        ])
+
+        // Must NOT create (USA, 2005), (UK, 2000), (Antarctica, 2000), (Antarctica, 2005)
+        expect(result.numRows).toBe(sparseTable.numRows)
+        const continentByEntity =
+            result.get("continent").owidRowByEntityNameAndTime
+        expect(continentByEntity.get("USA")?.get(2000)).toMatchObject({
+            value: "North America",
+            originalTime: 2015,
+        })
+        expect(continentByEntity.get("USA")?.get(2005)).toBeUndefined()
+        expect(continentByEntity.get("UK")?.get(2005)).toMatchObject({
+            value: "Europe",
+            originalTime: 2015,
+        })
+        expect(continentByEntity.get("Antarctica")?.size ?? 0).toBe(0)
+    })
+
+    it("ExistingRowsOnly fills multi-value Infinity and finite tolerance without creating new rows", () => {
+        const sparseTable = new OwidTable(
+            [
+                ["entityName", "year", "pop", "metric"],
+                ["USA", 2000, 280, 1],
+                ["USA", 2002, null, 2],
+                ["USA", 2004, 300, 3],
+                ["UK", 2001, 60, 4],
+                ["UK", 2005, null, 5],
+            ],
+            [
+                { slug: "pop", type: ColumnTypeNames.Numeric },
+                { slug: "metric", type: ColumnTypeNames.Numeric },
+                yearDef(),
+            ]
+        )
+
+        const result = sparseTable.interpolateColumnsWithTolerance([
+            {
+                columnSlug: "pop",
+                toleranceOverride: Infinity,
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            },
+        ])
+
+        expect(result.numRows).toBe(sparseTable.numRows)
+        const popByEntity = result.get("pop").owidRowByEntityNameAndTime
+        // Tie between 2000 and 2004 goes to later (2004)
+        expect(popByEntity.get("USA")?.get(2002)).toMatchObject({
+            value: 300,
+            originalTime: 2004,
+        })
+        expect(popByEntity.get("UK")?.get(2005)).toMatchObject({
+            value: 60,
+            originalTime: 2001,
+        })
+        // No new rows created for USA in 2001/2005 or UK in 2000/2002/2004
+        expect(popByEntity.get("USA")?.get(2001)).toBeUndefined()
+    })
+
+    it("handles two-stage flow (ExistingRowsOnly -> complete -> re-fill) without losing originalTime or double-applying tolerance", () => {
+        const sparseTable = new OwidTable(
+            [
+                ["entityName", "year", "y", "size"],
+                ["USA", 2000, 10, 100],
+                ["USA", 2002, null, null],
+                ["UK", 2001, 20, 50],
+                ["UK", 2003, null, null],
+            ],
+            [
+                {
+                    slug: "y",
+                    type: ColumnTypeNames.Numeric,
+                    display: { tolerance: 2 },
+                },
+                {
+                    slug: "size",
+                    type: ColumnTypeNames.Numeric,
+                    display: { tolerance: 2 },
+                },
+                yearDef(),
+            ]
+        )
+
+        // Stage 1: ExistingRowsOnly on size (no new rows created)
+        const stage1 = sparseTable.interpolateColumnsWithTolerance([
+            {
+                columnSlug: "size",
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            },
+        ])
+        expect(stage1.numRows).toBe(4)
+
+        // Stage 2: ExpandRows on y + ExistingRowsOnly re-fill on size
+        const stage2 = stage1.interpolateColumnsWithTolerance([
+            { columnSlug: "y" },
+            {
+                columnSlug: "size",
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            },
+        ])
+
+        // Newly completed row (USA, 2001) gets size=100 (orig 2000, dist=1 <= 2)
+        const usaSize = stage2.get("size").owidRowByEntityNameAndTime.get("USA")
+        expect(usaSize?.get(2001)).toMatchObject({
+            value: 100,
+            originalTime: 2000,
+        })
+        // Newly completed row (USA, 2003) has dist=3 from orig 2000 -> must NOT double-apply tolerance from 2002!
+        expect(usaSize?.get(2003)).toBeUndefined()
     })
 })
 
