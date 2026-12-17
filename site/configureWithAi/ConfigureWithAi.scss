@@ -229,9 +229,43 @@ $drawer-radius: 12px;
     }
 }
 
-// A suggested request: italic, and Tab takes it
+// A suggested request types itself over the box (the placeholder holds the
+// same text for screen readers, hidden); Tab takes it
 .viewfinder__ask--suggesting .viewfinder__ask-input::placeholder {
+    color: transparent;
+}
+
+.viewfinder__ask-ghost {
+    position: absolute;
+    inset: 0;
+    // The input's padding plus its border
+    padding: 12px 47px 12px 13px;
+    overflow: hidden;
+    color: $gray-60;
+    font-size: 14px;
     font-style: italic;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    pointer-events: none;
+}
+
+.viewfinder__ask-caret {
+    display: inline-block;
+    width: 1.5px;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    background: $blue-60;
+}
+
+.viewfinder__ask-caret--blinking {
+    animation: viewfinder-blink 1.1s steps(1) infinite;
+}
+
+@keyframes viewfinder-blink {
+    50% {
+        opacity: 0;
+    }
 }
 
 .viewfinder__submit {

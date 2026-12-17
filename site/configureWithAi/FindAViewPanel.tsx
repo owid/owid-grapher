@@ -17,7 +17,7 @@ import { MAX_QUERY_LENGTH, MODEL } from "./viewfinderModel.js"
 import "./ConfigureWithAi.scss"
 
 // Example requests written by hand for the charts the prototype was tested
-// on; the first is the box's suggestion. Other charts get theirs from the
+// on; the box types the first three in turn. Other charts get theirs from the
 // model when the panel opens.
 const HAND_WRITTEN_PROMPTS: Record<string, FindAViewPrompts> = {
     "share-of-population-in-extreme-poverty": {
@@ -81,11 +81,15 @@ export function FindAViewPanel({
     }
     const generated =
         state.prompts.status === "done" ? state.prompts.prompts : null
-    const example = (handWritten ?? generated)?.links[0]
+    const examples = (handWritten ?? generated)?.links.slice(0, 3) ?? []
     const current = state.history.find((e) => e.id === state.currentId)
-    // Before asking, an example request for this chart; after, a follow-up
-    const suggestion =
-        layout === "expanded" ? (current?.followUp ?? undefined) : example
+    // Before asking, example requests for this chart; after, a follow-up
+    const suggestions =
+        layout === "expanded"
+            ? current?.followUp
+                ? [current.followUp]
+                : []
+            : examples
 
     return (
         <div className={cx("viewfinder", `viewfinder--${layout}`)}>
@@ -154,7 +158,7 @@ export function FindAViewPanel({
                     <AskBox
                         // A new question clears the box
                         key={state.currentId ?? "start"}
-                        suggestion={suggestion}
+                        suggestions={suggestions}
                         placeholder="Describe another view"
                         isThinking={state.request.status === "thinking"}
                         disabled={state.isBusy}
@@ -194,20 +198,82 @@ function Answers({
     )
 }
 
+type TypingPhase = "typing" | "holding" | "deleting"
+
+const TYPE_MS = 45
+const DELETE_MS = 18
+const HOLD_MS = 2800
+const GAP_MS = 400
+
+/**
+ * Types the suggestions into the empty box one after another, as if someone
+ * were typing them, then deletes each to make way for the next. A single
+ * suggestion is typed once and stays. When not running (the reader is in the
+ * box, or prefers less motion) the current suggestion shows in full.
+ */
+function useTypedSuggestion(
+    suggestions: string[],
+    isRunning: boolean
+): { suggestion?: string; typed: string; phase: TypingPhase } {
+    const [index, setIndex] = useState(0)
+    const [length, setLength] = useState(0)
+    const [phase, setPhase] = useState<TypingPhase>("typing")
+    const count = suggestions.length
+    const suggestion = count ? suggestions[index % count] : undefined
+    const full = suggestion?.length ?? 0
+
+    useEffect(() => {
+        if (!isRunning || !full) return
+        const next = (ms: number, step: () => void): (() => void) => {
+            const timer = setTimeout(step, ms)
+            return () => clearTimeout(timer)
+        }
+        if (phase === "typing")
+            return length < full
+                ? next(TYPE_MS + Math.random() * 40, () =>
+                      setLength(length + 1)
+                  )
+                : next(0, () => setPhase("holding"))
+        if (phase === "holding")
+            return count > 1
+                ? next(HOLD_MS, () => setPhase("deleting"))
+                : undefined
+        return length > 0
+            ? next(DELETE_MS, () => setLength(length - 1))
+            : next(GAP_MS, () => {
+                  setIndex((index + 1) % count)
+                  setPhase("typing")
+              })
+    }, [isRunning, full, count, phase, length, index])
+
+    return {
+        suggestion,
+        typed: isRunning
+            ? (suggestion ?? "").slice(0, length)
+            : (suggestion ?? ""),
+        phase: isRunning ? phase : "holding",
+    }
+}
+
+const prefersReducedMotion = (): boolean =>
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+
 /**
  * The request box: a line of text that grows as needed, and a round submit
- * button. A suggested request shows in the empty box; Tab takes it as the
- * text, and the button sends it as it is.
+ * button. Suggested requests type themselves into the empty box, with a
+ * cursor; Tab takes the current one as the text, and the button sends it as
+ * it is.
  */
 function AskBox({
-    suggestion,
+    suggestions,
     placeholder,
     isThinking,
     disabled,
     ask,
     stop,
 }: {
-    suggestion?: string
+    suggestions: string[]
     placeholder: string
     isThinking: boolean
     disabled: boolean
@@ -215,23 +281,34 @@ function AskBox({
     stop: () => void
 }) {
     const [text, setText] = useState("")
+    const [isFocused, setIsFocused] = useState(false)
+    const [isReducedMotion] = useState(prefersReducedMotion)
     const inputRef = useRef<HTMLTextAreaElement>(null)
+    const isTyping = !text && !isFocused && !disabled && !isReducedMotion
+    const { suggestion, typed, phase } = useTypedSuggestion(
+        suggestions,
+        isTyping
+    )
     const query = text.trim() || suggestion || ""
     const submit = (): void => {
         if (query && !isThinking) ask(query)
     }
 
-    // Grow with the text, or with the suggestion while the box is empty
+    // Grow with the text or, while the box is empty, with the longest
+    // suggestion, so the box doesn't jump as they're typed
+    const longest = suggestions.reduce(
+        (a, b) => (b.length > a.length ? b : a),
+        ""
+    )
     useEffect(() => {
         const input = inputRef.current
         if (!input) return
-        const measured = text || suggestion || ""
         // A placeholder doesn't count towards scrollHeight, so measure it as text
-        input.value = measured
+        input.value = text || longest
         input.style.height = "auto"
         input.style.height = `${input.scrollHeight}px`
         input.value = text
-    }, [text, suggestion])
+    }, [text, longest])
 
     return (
         <form
@@ -254,6 +331,8 @@ function AskBox({
                 aria-label="Describe the view of this chart you want"
                 value={text}
                 readOnly={isThinking || disabled}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
                 // One line of text: pasted line breaks become spaces
                 onChange={(e) =>
                     setText(e.target.value.replace(/\s*\n\s*/g, " "))
@@ -270,6 +349,19 @@ function AskBox({
                     if (text.trim() && !isThinking) ask(text)
                 }}
             />
+            {suggestion && !text && (
+                <span className="viewfinder__ask-ghost" aria-hidden>
+                    {typed}
+                    {isTyping && (
+                        <span
+                            className={cx("viewfinder__ask-caret", {
+                                "viewfinder__ask-caret--blinking":
+                                    phase === "holding",
+                            })}
+                        />
+                    )}
+                </span>
+            )}
             {isThinking ? (
                 <button
                     key="stop"
