@@ -226,9 +226,18 @@ describe("fuzzy matching", () => {
         return init.body as string
     }
 
-    it("matches a Latin-script query fuzzily, accents included", async () => {
-        expect(await sentBody("poulation growth")).toContain('"Fuzzy"')
-        expect(await sentBody("Bevölkerung 2024")).toContain('"Fuzzy"')
+    it("matches a one-word Latin-script query fuzzily, accents included", async () => {
+        expect(await sentBody("poulation")).toContain('"Fuzzy"')
+        expect(await sentBody(" Bevölkerung ")).toContain('"Fuzzy"')
+    })
+
+    // A fuzzy match on a longer query costs up to seconds and found nothing more
+    it("leaves the fuzzy match out for a query of several words", async () => {
+        expect(await sentBody("poulation growth")).not.toContain('"Fuzzy"')
+        expect(await sentBody("life-expectancy")).not.toContain('"Fuzzy"')
+        expect(
+            await sentBody("monthly_co2_emissions_from_flights")
+        ).not.toContain('"Fuzzy"')
     })
 
     // turbopuffer took seconds on a fuzzy Cyrillic or Greek query

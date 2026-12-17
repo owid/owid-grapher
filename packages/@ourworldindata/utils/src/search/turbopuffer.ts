@@ -224,7 +224,7 @@ export interface TurbopufferQuery {
     /** Filters every row must pass, e.g. from `chartFilters` */
     filters?: Filter[]
     limit?: number
-    /** Also match the whole query within one typo */
+    /** Also match a one-word query within one typo */
     fuzzy?: boolean
     /** Score the text match's and a vector search's candidates with the rerank model */
     rerank?: boolean
@@ -363,6 +363,18 @@ function textClauses(
 const isLatinScript = (query: string): boolean =>
     /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u.test(query)
 
+/**
+ * Whether the query is a single word, the only kind a fuzzy match helps.
+ * turbopuffer matches the whole query as one string, so its cost grows with
+ * the query's length: 0.15 s for one word, 0.6–1.6 s for four words or a long
+ * slug (production, December 2026). A query of several words found the same
+ * top 10 charts without it, typos included ("life expectncy", "obeisty
+ * rate"), since its other words and the vector half find them. Hyphens and
+ * underscores split words too, so a pasted slug counts as several.
+ */
+const isOneWord = (query: string): boolean =>
+    query.trim().split(/[\s_-]+/).length === 1
+
 /** Matches `search_text` within one edit for queries of 6+ characters; the whole query is one string */
 const fuzzyMatch = (query: string): Filter => [
     "search_text",
@@ -469,7 +481,7 @@ function buildTextQuery(
         matchFilters.push(...synonymFilters(index, synonyms))
     }
     terms.push(["Product", POPULARITY_WEIGHT, POPULARITY])
-    if (params.fuzzy && isLatinScript(query)) {
+    if (params.fuzzy && isOneWord(query) && isLatinScript(query)) {
         terms.push(fuzzyMatch(query))
         matchFilters.push(fuzzyMatch(query))
     }
