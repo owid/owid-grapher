@@ -906,13 +906,14 @@ describe(getIndicatorCitations, () => {
             ).toContain("Data adapted from A, B.")
         })
 
-        it("lists producers that an origin names together one by one", () => {
+        // As on master: only a page of several indicators splits them
+        it("keeps producers that an origin names together as written", () => {
             expect(
                 citations({
                     origins: [{ producer: "A; B" }, { producer: "B" }],
                     citationUrl,
                 }).datapage
-            ).toContain("Data adapted from A, B.")
+            ).toContain("Data adapted from A; B, B.")
         })
 
         it("cites a page of several indicators by its title and all their producers", () => {

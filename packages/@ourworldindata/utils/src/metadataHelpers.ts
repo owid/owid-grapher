@@ -443,7 +443,10 @@ export const getIndicatorCitations = ({
     datapage: citationUrl
         ? getCitationDatapage({
               title: citedPage?.title ?? indicatorTitle.title,
-              producers: citedPage?.producers ?? getDistinctProducers(origins),
+              // A single-indicator page keeps master's producer list
+              producers:
+                  citedPage?.producers ??
+                  _.uniq(origins.map((origin) => `${origin.producer}`)),
               source,
               primaryTopic,
               citationUrl,
