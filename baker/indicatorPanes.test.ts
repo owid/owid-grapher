@@ -201,6 +201,26 @@ describe(getIndicatorSwitcherOptions, () => {
         ])
     })
 
+    it("doesn't tell two indicators apart with a third one's name", () => {
+        expect(
+            getLabels([
+                loadedPane(
+                    { title: { title: "Births, estimates" } },
+                    { chartDimensionName: "Rate" }
+                ),
+                loadedPane(
+                    { title: { title: "Births, projections" } },
+                    { chartDimensionName: "Rate", chartIsProjection: true },
+                    { isProjection: true }
+                ),
+                loadedPane(
+                    { title: { title: "Deaths" } },
+                    { chartDimensionName: "Rate (projection)" }
+                ),
+            ])
+        ).toEqual(["Births, estimates", "Births, projections", "Rate (projection)"])
+    })
+
     it("adds the title variant to names that would otherwise repeat", () => {
         expect(
             getLabels([
@@ -360,6 +380,18 @@ describe(arrangeIndicatorPanes, () => {
         // The page is part of one publication, its primary indicator's
         expect(additionalPane.metadata).not.toHaveProperty("primaryTopic")
         expect(datapageData.primaryTopic?.topicTag).toBe("Population Growth")
+    })
+
+    it("credits an indicator with no origins by its legacy source", () => {
+        const census = loadedPane({
+            title: { title: "Births" },
+            origins: [],
+            source: { id: 1, name: "US Census Bureau" },
+        })
+        expect(
+            arrangeIndicatorPanes([population, census], { chartTitle })
+                .multiIndicatorMetadata?.citedPage.producers
+        ).toEqual(["UN", "US Census Bureau"])
     })
 
     it("cites the page by the chart's title and every indicator's producers", () => {

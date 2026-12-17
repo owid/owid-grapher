@@ -126,6 +126,9 @@ export const DataPageV2 = (props: {
                         datapageData={datapageData}
                         canonicalUrl={canonicalUrlForHead}
                         imageUrl={mainImageUrl}
+                        pageProducers={
+                            multiIndicatorMetadata?.citedPage.producers
+                        }
                     />
                 )}
                 <IFrameDetector />

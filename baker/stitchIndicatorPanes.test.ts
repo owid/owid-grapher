@@ -221,6 +221,34 @@ describe(stitchIndicatorPanes, () => {
         ).toBeUndefined()
     })
 
+    it("tells sources apart by the snapshot's title when they have no title of their own", () => {
+        const register = (titleSnapshot: string): OwidOrigin =>
+            origin({ title: undefined, titleSnapshot })
+        expect(
+            getStitchBlocker([
+                pane({ origins: [register("Birth register")] }),
+                deaths({ origins: [register("Mortality register")] }),
+            ])
+        ).toBe("origins")
+    })
+
+    it("keeps apart many attributions in another order, whose short citations name different firsts", () => {
+        const attributions = ["A", "B", "C", "D"]
+        expect(
+            getStitchBlocker([
+                pane({ attributions }),
+                deaths({ attributions: [...attributions].reverse() }),
+            ])
+        ).toBe("attributions")
+        // A few in another order are all named either way
+        expect(
+            getStitchBlocker([
+                pane({ attributions: ["A", "B"] }),
+                deaths({ attributions: ["B", "A"] }),
+            ])
+        ).toBeUndefined()
+    })
+
     it("ignores the order of the sources and the fields readers don't see", () => {
         const un = origin()
         const energyInstitute = origin({

@@ -187,10 +187,7 @@ function IndicatorDataDetails({
                 )}
             </MetadataBoxKeyData>
             {indicatorList.length > 0 && (
-                <StitchedIndicatorList
-                    indicators={indicatorList}
-                    sharedTitleVariant={metadata.titleVariant?.trim()}
-                />
+                <StitchedIndicatorList indicators={indicatorList} />
             )}
         </MetadataBoxSection>
     )
@@ -199,10 +196,8 @@ function IndicatorDataDetails({
 /** What differs between a stitched pane's indicators, one entry for each. */
 function StitchedIndicatorList({
     indicators,
-    sharedTitleVariant,
 }: {
     indicators: IndicatorListEntry[]
-    sharedTitleVariant?: string
 }): React.ReactElement {
     const [isExpanded, setIsExpanded] = useState(false)
     const isCollapsible = indicators.length > MAX_INDICATORS_LISTED_IN_FULL
@@ -223,7 +218,6 @@ function StitchedIndicatorList({
         <div className="indicator-metadata-box__indicator-list" ref={listRef}>
             <h3 className="indicator-metadata-box__indicator-list-heading">
                 {indicators.length} indicators
-                {sharedTitleVariant && ` (${sharedTitleVariant})`}
             </h3>
             <ul>
                 {indicators.map((indicator, i) => (
@@ -684,17 +678,13 @@ function IndicatorPane({
             <div className="indicator-metadata-box__header">
                 <div className="indicator-metadata-box__heading">
                     <h2 className="indicator-metadata-box__title">
-                        {stitched ? (
-                            "About this data"
-                        ) : (
-                            <>
-                                {metadata.title.title}
-                                {metadata.titleVariant && (
-                                    <span className="indicator-metadata-box__title-variant">
-                                        {metadata.titleVariant}
-                                    </span>
-                                )}
-                            </>
+                        {stitched ? "About this data" : metadata.title.title}
+                        {/* A stitched pane keeps a title variant only if all
+                            of its indicators share it */}
+                        {metadata.titleVariant && (
+                            <span className="indicator-metadata-box__title-variant">
+                                {metadata.titleVariant}
+                            </span>
                         )}
                     </h2>
                     {switcher && (

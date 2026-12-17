@@ -75,6 +75,10 @@ const getFieldsWithRule = <Rule extends StitchRule>(
             STITCH_RULE_BY_FIELD[field] === rule
     )
 
+// A short citation with more attributions than this names only the first
+// (formatAttributionsShortened)
+const MAX_ATTRIBUTIONS_NAMED = 3
+
 // A longer "What you should know" is an indicator's own story and keeps its
 // own pane
 const MAX_STITCHABLE_DESCRIPTION_KEY_LENGTH = 250
@@ -133,14 +137,24 @@ export function pickDistinctLabels(
         _.range(candidatesByIndicator.length),
         (i) => candidatesByIndicator[i][0]
     )
-    for (const indices of Object.values(indicesByFirstCandidate)) {
-        const candidateCount = candidatesByIndicator[indices[0]].length
-        const firstDistinct = _.range(candidateCount).find(
-            (candidate) =>
-                !hasRepeatedValues(
-                    indices.map((i) => candidatesByIndicator[i][candidate])
-                )
+    for (const [firstCandidate, indices] of Object.entries(
+        indicesByFirstCandidate
+    )) {
+        // A fallback mustn't take a label that another indicator has first
+        const othersFirstCandidates = new Set(
+            Object.keys(indicesByFirstCandidate).filter(
+                (other) => other !== firstCandidate
+            )
         )
+        const candidateCount = candidatesByIndicator[indices[0]].length
+        const firstDistinct = _.range(candidateCount).find((candidate) => {
+            const labels = indices.map((i) => candidatesByIndicator[i][candidate])
+            return (
+                !hasRepeatedValues(labels) &&
+                (candidate === 0 ||
+                    !labels.some((label) => othersFirstCandidates.has(label)))
+            )
+        })
         for (const i of indices)
             labels[i] = candidatesByIndicator[i][firstDistinct ?? 0]
     }
@@ -166,7 +180,8 @@ const normalizeText = (text: string | undefined): string | undefined =>
 const getOriginIdentityKey = (origin: OwidOrigin): string =>
     JSON.stringify([
         origin.producer,
-        origin.title,
+        // The title the citation gives, which falls back on the snapshot's
+        origin.title ?? origin.titleSnapshot,
         origin.versionProducer,
         origin.attribution,
         origin.description,
@@ -181,7 +196,12 @@ const MUST_MATCH_VALUE_GETTERS: Record<
     descriptionProcessing: (metadata) =>
         normalizeText(metadata.descriptionProcessing),
     attributionShort: (metadata) => normalizeText(metadata.attributionShort),
-    attributions: (metadata) => [...metadata.attributions].sort(),
+    // The same in any order, unless there are so many that the short
+    // citation names only the first ("A and other sources")
+    attributions: ({ attributions }) => [
+        [...attributions].sort(),
+        attributions.length > MAX_ATTRIBUTIONS_NAMED ? attributions[0] : null,
+    ],
     // The legacy source
     source: (metadata) => metadata.source,
     // The same sources in any order, each counted once. Their links and

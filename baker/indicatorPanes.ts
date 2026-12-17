@@ -233,8 +233,14 @@ export function arrangeIndicatorPanes(
 
     const citedPage = {
         title: chartTitle ?? datapageData.title.title,
-        producers: getDistinctProducers(
-            panes.flatMap((pane) => pane.datapageData.origins)
+        // An indicator with no origins is credited by its legacy source
+        producers: _.uniq(
+            panes.flatMap(({ datapageData: { origins, source } }) => {
+                const producers = getDistinctProducers(origins)
+                return producers.length || !source?.name
+                    ? producers
+                    : [source.name]
+            })
         ),
     }
     const stitchedPane = stitchIndicatorPanes(

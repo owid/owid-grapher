@@ -15,7 +15,12 @@ export function makeJsonLdOwidOrganization(baseUrl: string): Organization {
 
 export function makeJsonLdGrapherCreditText(
     grapher: GrapherInterface | undefined,
-    datapageData?: DataPageDataV2
+    datapageData?: DataPageDataV2,
+    /**
+     * Every indicator's producers, on a page with several indicators, where
+     * the primary indicator's attribution would credit only its own
+     */
+    pageProducers?: string[]
 ): string {
     const dataSource = grapher?.sourceDesc?.trim()
     if (dataSource) {
@@ -23,7 +28,9 @@ export function makeJsonLdGrapherCreditText(
     }
 
     let fallbackDataSource: string | undefined
-    if (datapageData) {
+    if (pageProducers?.length) {
+        fallbackDataSource = pageProducers.join(", ")
+    } else if (datapageData) {
         const producers = _.uniq(
             datapageData.origins.map((origin) => origin.producer)
         )
