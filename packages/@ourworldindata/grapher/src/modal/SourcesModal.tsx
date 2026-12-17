@@ -595,9 +595,6 @@ export class Source extends React.Component<SourceProps> {
                         </h3>
                         <IndicatorSources
                             sources={this.content.sourcesForDisplay}
-                            isEmbeddedInADataPage={
-                                this.props.isEmbeddedInADataPage
-                            }
                             openLinksInNewTab={this.props.openLinksInNewTab}
                         />
                     </>

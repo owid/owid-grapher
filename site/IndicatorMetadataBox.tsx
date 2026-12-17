@@ -257,7 +257,6 @@ function IndicatorDataSources({
                 retrievedFromTrackNote="retrieved_from"
                 descriptionTrackNote="source_link"
                 dodTrackNote="data_sources"
-                hideReuseThisWorkText
                 hideTeasers
                 onSourceToggle={(_source, index, isOpen) =>
                     analytics.logExpandableToggle(
