@@ -198,7 +198,7 @@ export const DataPageV2Content = ({
     }, [activeViewName])
     const setEditing = useCallback(
         (editing: boolean) => {
-            if (editing === isEditing) return
+            if (editing === (isEditing || !activeView)) return
             setOpenEntitySelectorOnLoad(false)
             setIsEditing(editing)
             if (editing) {
@@ -210,7 +210,21 @@ export const DataPageV2Content = ({
         },
         [isEditing, activeView, showViewInMainChart, selectView, chartViews]
     )
-    const isEditingInTabs = hasTabs && isEditing
+    // "Chart views" always shows a view, so without one the reader is on
+    // "Edit chart" (e.g. after closing a view in V1 and switching to V2)
+    const isEditingInTabs = hasTabs && (isEditing || !activeView)
+
+    // Switching versions starts the new one afresh: on "Edit chart" in V2
+    // and V3, with no view open and the country selector closed
+    const previousLayoutRef = useRef(layout)
+    useEffect(() => {
+        if (previousLayoutRef.current === layout) return
+        previousLayoutRef.current = layout
+        setIsEditing(true)
+        setOpenEntitySelectorOnLoad(false)
+        setMainQueryStr(window.location.search)
+        setActiveViewName(undefined)
+    }, [layout])
 
     // Picking a view from the list or the preview card leaves "Edit chart"
     const selectViewFromList = useCallback(
