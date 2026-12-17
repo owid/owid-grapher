@@ -33,7 +33,7 @@ const COPY_ICONS = {
 /** One citation in several formats, with a copy button */
 export function CitationOptions({
     citations,
-    defaultFormat = "full",
+    defaultFormat = "short",
     onCopy,
 }: {
     citations: Partial<Record<CitationFormat, string>>

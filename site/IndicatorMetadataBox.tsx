@@ -271,7 +271,7 @@ function IndicatorDataSources({
     )
 }
 
-// The citation in several formats; the short one is the "Data source" row
+// The citation in several formats, opening on the short one
 function IndicatorCiteButton({
     citations,
 }: {
