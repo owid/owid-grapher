@@ -380,11 +380,9 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
         return (
             <>
                 {chartCitations && (
-                    <div className="sources-modal__cite sources-modal__cite--chart">
-                        <h3 className="heading heading--tight">
-                            Cite this chart
-                        </h3>
+                    <div className="sources-modal__cite">
                         <CitationOptions
+                            label="Cite this chart"
                             citations={{
                                 short: chartCitations.short,
                                 full: chartCitations.full,
@@ -588,6 +586,10 @@ export class Source extends React.Component<SourceProps> {
     }
 
     override render(): React.ReactElement {
+        // The Cite panel takes the place of the "Source" row, which shows the
+        // same text
+        const showCitation =
+            this.props.showCitation !== false && !!this.content.citations.short
         return (
             <div className="source">
                 {this.renderTitle()}
@@ -599,7 +601,19 @@ export class Source extends React.Component<SourceProps> {
                         />
                     </div>
                 )}
+                {showCitation && (
+                    <div className="sources-modal__cite">
+                        <CitationOptions
+                            citations={{
+                                short: this.content.citations.short,
+                                full: this.content.citations.long,
+                                bibtex: this.content.citations.bibtex,
+                            }}
+                        />
+                    </div>
+                )}
                 <SourcesKeyDataTable
+                    showSource={!showCitation}
                     attribution={this.content.attribution}
                     owidProcessingLevel={this.content.owidProcessingLevel}
                     dateRange={this.timespan}
@@ -611,19 +625,6 @@ export class Source extends React.Component<SourceProps> {
                     isEmbeddedInADataPage={this.props.isEmbeddedInADataPage}
                     openLinksInNewTab={this.props.openLinksInNewTab}
                 />
-                {this.props.showCitation !== false &&
-                    this.content.citations.short && (
-                        <div className="sources-modal__cite">
-                            <h3 className="heading heading--tight">Cite</h3>
-                            <CitationOptions
-                                citations={{
-                                    short: this.content.citations.short,
-                                    full: this.content.citations.long,
-                                    bibtex: this.content.citations.bibtex,
-                                }}
-                            />
-                        </div>
-                    )}
                 {this.showDescriptions && (
                     <SourcesDescriptions
                         descriptionShort={this.content.descriptionShort}

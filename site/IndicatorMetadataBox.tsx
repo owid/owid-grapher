@@ -1,9 +1,4 @@
-import {
-    faCaretDown,
-    faCaretUp,
-    faQuoteRight,
-} from "@fortawesome/free-solid-svg-icons"
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faCaretDown, faCaretUp } from "@fortawesome/free-solid-svg-icons"
 import {
     DATAPAGE_SOURCES_AND_PROCESSING_SECTION_ID,
     SimpleMarkdownText,
@@ -11,7 +6,6 @@ import {
     ExpandableToggle,
     CitationOptions,
     type CitationFormat,
-    makeSource,
     INDICATOR_PROCESSING_SECTION_ID,
     REUSE_THIS_WORK_SECTION_ID,
     MetadataBoxExpander,
@@ -35,9 +29,8 @@ import {
     OwidEnrichedGdocBlock,
 } from "@ourworldindata/types"
 import cx from "clsx"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import {
-    formatAttributions,
     prepareSourcesForDisplay,
     getIndicatorCitations,
     spansToUnformattedPlainText,
@@ -271,48 +264,27 @@ function IndicatorDataSources({
     )
 }
 
-// The citation in several formats, opening on the short one
-function IndicatorCiteButton({
+// The citation in several formats, opening on the short one. Old links to the
+// removed "How to cite" section (#reuse-this-work) land here.
+function IndicatorCitation({
     citations,
 }: {
     citations: Partial<Record<CitationFormat, string>>
 }): React.ReactElement {
-    const [isOpen, setIsOpen] = useState(false)
-    // Old links to the removed "How to cite" section land here, with the citation shown
-    useEffect(() => {
-        const openForHash = (): void => {
-            if (window.location.hash === `#${REUSE_THIS_WORK_SECTION_ID}`)
-                setIsOpen(true)
-        }
-        openForHash()
-        window.addEventListener("hashchange", openForHash)
-        return () => window.removeEventListener("hashchange", openForHash)
-    }, [])
     return (
         <div
             className="indicator-metadata-box__cite"
             id={REUSE_THIS_WORK_SECTION_ID}
         >
-            <button
-                type="button"
-                className="indicator-metadata-box__cite-button"
-                aria-expanded={isOpen}
-                onClick={() => setIsOpen(!isOpen)}
-            >
-                <FontAwesomeIcon icon={faQuoteRight} />
-                Cite
-            </button>
-            {isOpen && (
-                <CitationOptions
-                    citations={citations}
-                    onCopy={(format) =>
-                        analytics.logSiteClick(
-                            "copy_citation",
-                            `citation_cite_button_${format}`
-                        )
-                    }
-                />
-            )}
+            <CitationOptions
+                citations={citations}
+                onCopy={(format) =>
+                    analytics.logSiteClick(
+                        "copy_citation",
+                        `citation_cite_button_${format}`
+                    )
+                }
+            />
         </div>
     )
 }
@@ -378,14 +350,6 @@ export default function IndicatorMetadataBox({
     const owners = datapageData.owners?.[0]?.owners ?? []
 
     const descriptionProcessing = datapageData.descriptionProcessing?.trim()
-    const attribution = formatAttributions(datapageData.attributions ?? [])
-    const sourceString = makeSource({
-        attribution,
-        owidProcessingLevel: datapageData.owidProcessingLevel,
-        processingId: descriptionProcessing
-            ? INDICATOR_PROCESSING_SECTION_ID
-            : null,
-    })
 
     const citations = getIndicatorCitations({
         indicatorTitle: datapageData.title,
@@ -468,17 +432,9 @@ export default function IndicatorMetadataBox({
                         />
                     </MetadataBoxKeyDataRow>
                 )}
-                {sourceString && (
-                    <MetadataBoxKeyDataRow
-                        label="Data source"
-                        labelClassName="metadata-box-key-data__key--source"
-                    >
-                        {sourceString}
-                    </MetadataBoxKeyDataRow>
-                )}
             </MetadataBoxKeyData>
             {citations.short && (
-                <IndicatorCiteButton
+                <IndicatorCitation
                     citations={{
                         short: citations.short,
                         full: citations.long,

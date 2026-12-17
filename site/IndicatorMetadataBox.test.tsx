@@ -102,13 +102,13 @@ describe("FAQ fragment compatibility", () => {
         ).toBe(false)
     })
 
-    it("shows the citation for the old layout's #reuse-this-work links", () => {
+    it("scrolls the old layout's #reuse-this-work links to the citation", () => {
         window.history.replaceState(null, "", "#reuse-this-work")
         const view = render(box)
-        const button = view.getByRole("button", { name: "Cite" })
+        const shortButton = view.getByRole("button", { name: "Short" })
         const target = document.getElementById("reuse-this-work")
-        expect(target).toBe(button.parentElement)
-        expect(button.getAttribute("aria-expanded")).toBe("true")
+        expect(target?.contains(shortButton)).toBe(true)
+        expect(shortButton.getAttribute("aria-pressed")).toBe("true")
         expect(
             vi.mocked(HTMLElement.prototype.scrollIntoView).mock.contexts
         ).toContain(target)

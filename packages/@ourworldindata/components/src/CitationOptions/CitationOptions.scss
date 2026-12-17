@@ -1,10 +1,20 @@
 .citation-options {
     .citation-options__bar {
         display: flex;
-        justify-content: space-between;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         margin-bottom: 8px;
+    }
+
+    .citation-options__label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-right: 4px;
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: $blue-90;
     }
 
     .citation-options__formats {
@@ -34,6 +44,7 @@
     }
 
     .citation-options__copy {
+        margin-left: auto;
         display: inline-flex;
         align-items: center;
         gap: 6px;

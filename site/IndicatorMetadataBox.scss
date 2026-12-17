@@ -387,27 +387,4 @@
 
 .indicator-metadata-box .indicator-metadata-box__cite {
     margin-top: 16px;
-
-    .wp-code-snippet {
-        margin-top: 8px;
-    }
-}
-
-.indicator-metadata-box .indicator-metadata-box__cite-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border: 1px solid $blue-20;
-    border-radius: 4px;
-    background: #fff;
-    cursor: pointer;
-    @include body-3-medium;
-    color: $blue-50;
-
-    &:hover,
-    &[aria-expanded="true"] {
-        color: $blue-90;
-        border-color: $blue-50;
-    }
 }
