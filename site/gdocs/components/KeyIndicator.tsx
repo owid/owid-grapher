@@ -1,4 +1,3 @@
-import * as _ from "lodash-es"
 import cx from "clsx"
 
 import {
@@ -20,14 +19,12 @@ export default function KeyIndicator({
     className?: string
 }) {
     const { linkedChart } = useLinkedChart(d.datapageUrl)
-    const { linkedIndicator } = useLinkedIndicator(
-        linkedChart?.indicatorId ?? 0
-    )
+    const { linkedIndicator } = useLinkedIndicator(d.datapageUrl)
 
     if (!linkedChart) return null
     if (!linkedIndicator) return null
 
-    const source = _.capitalize(d.source || linkedIndicator.attributionShort)
+    const source = d.source || linkedIndicator.attributionShort
 
     return (
         <div className={cx("key-indicator grid grid-cols-12", className)}>
@@ -59,7 +56,6 @@ export default function KeyIndicator({
                     size: BlockSize.Wide,
                     parseErrors: [],
                 }}
-                // A multi-dim's controls don't fit in the fixed chart height
                 hideControls
             />
             <Button

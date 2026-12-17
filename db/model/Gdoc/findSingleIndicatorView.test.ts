@@ -3,9 +3,10 @@ import {
     MultiDimDataPageConfigEnriched,
     ViewEnriched,
 } from "@ourworldindata/types"
-// Load db.ts first: it and GdocBase.ts import each other.
-import "../../db.js"
-import { findSingleIndicatorView } from "./GdocBase.js"
+import {
+    findSingleIndicatorView,
+    SingleIndicatorViewResult,
+} from "./findSingleIndicatorView.js"
 
 const makeView = (
     povertyLine: string,
@@ -37,24 +38,29 @@ const config: MultiDimDataPageConfigEnriched = {
 }
 
 describe(findSingleIndicatorView, () => {
-    const findViewId = (queryStr: string): string | undefined =>
+    const find = (queryStr: string): SingleIndicatorViewResult =>
         findSingleIndicatorView(config, new URLSearchParams(queryStr))
-            ?.fullConfigId
 
-    it("finds the view that the query params select", () => {
-        expect(findViewId("?poverty_line=10&tab=map")).toBe("view-10")
+    it("returns the matching single-indicator view", () => {
+        expect(find("?poverty_line=10&tab=map")).toMatchObject({
+            status: "ok",
+            view: { fullConfigId: "view-10" },
+        })
     })
 
     it("uses the default view when no dimensions are given", () => {
-        expect(findViewId("")).toBe("view-3")
-        expect(findViewId("?tab=map")).toBe("view-3")
+        const expected = { status: "ok", view: { fullConfigId: "view-3" } }
+        expect(find("")).toMatchObject(expected)
+        expect(find("?tab=map")).toMatchObject(expected)
     })
 
-    it("finds nothing when the view has several indicators", () => {
-        expect(findViewId("?poverty_line=several")).toBeUndefined()
+    it("rejects views without a single y-indicator", () => {
+        expect(find("?poverty_line=several")).toEqual({
+            status: "multiple-indicators",
+        })
     })
 
-    it("finds nothing when the view doesn't exist", () => {
-        expect(findViewId("?poverty_line=99")).toBeUndefined()
+    it("reports not-found when no view matches the query params", () => {
+        expect(find("?poverty_line=99")).toEqual({ status: "not-found" })
     })
 })

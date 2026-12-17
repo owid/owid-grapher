@@ -16,7 +16,6 @@ import {
     OwidGdocPublicationContext,
     BreadcrumbItem,
     OwidGdocMinimalPostInterface,
-    GRAPHER_TAB_CONFIG_OPTIONS,
     GRAPHER_QUERY_PARAM_KEYS,
     DbInsertPostGdocLink,
     DbPlainTag,
@@ -24,8 +23,6 @@ import {
     Url,
     getRegionByNameOrVariantName,
     isMultiDimDataExplorer,
-    MultiDimViewNotFoundError,
-    searchParamsToMultiDimView,
 } from "@ourworldindata/utils"
 import { docs as googleDocs, type docs_v1 } from "@googleapis/docs"
 import {
@@ -50,13 +47,8 @@ import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import { match, P } from "ts-pattern"
 import { OwidGoogleAuth } from "../../OwidGoogleAuth.js"
 import { acceptAllGdocSuggestions } from "./acceptAllGdocSuggestions.js"
-import { getDatapageIndicatorId } from "../Variable.js"
 import { createLinkForNarrativeChart, createLinkFromUrl } from "../Link.js"
-import { getChartConfigByUuid } from "../ChartConfigs.js"
-import {
-    getMultiDimDataPageBySlug,
-    multiDimDataPageExists,
-} from "../MultiDimDataPage.js"
+import { multiDimDataPageExists } from "../MultiDimDataPage.js"
 import {
     getMultiDimRedirectSourcesWithMultipleTargets,
     getMultiDimRedirectTargets,
@@ -66,25 +58,20 @@ import {
     type GdocLinkTarget,
     resolveGdocLinkTargets,
 } from "./gdocLinkTargets.js"
+import { loadKeyIndicators } from "./keyIndicators.js"
 import {
     ARCHIVED_THUMBNAIL_FILENAME,
     ChartConfigType,
     NarrativeChartInfo,
     ContentGraphLinkType,
     GrapherInterface,
-    GrapherTabConfigOption,
     LatestAnnouncement,
     LatestDataInsight,
     LinkedAuthor,
     MultiDimDataPageConfigEnriched,
-    ViewEnriched,
     OwidGdoc,
     OwidGdocContent,
     OwidGdocType,
-    DbRawVariable,
-    VariablesTableName,
-    parseVariableDisplayConfig,
-    joinTitleFragments,
     ArchivedPageVersion,
     DbRawPostGdoc,
     PostsGdocsTableName,
@@ -112,39 +99,6 @@ import { getLatestArchivedMultiDimPageVersionsIfEnabled } from "../ArchivedMulti
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../ArchivedChartVersion.js"
 
 const BASE_URL = IS_ARCHIVE ? PROD_URL : BAKED_BASE_URL
-
-export async function getLinkedIndicatorsForCharts(
-    knex: db.KnexReadonlyTransaction,
-    indicatorsWithTitles: Array<{ indicatorId: number; chartTitle: string }>
-): Promise<LinkedIndicator[]> {
-    if (indicatorsWithTitles.length === 0) return []
-    const indicatorIds = indicatorsWithTitles.map((item) => item.indicatorId)
-    const rows = await knex<DbRawVariable>(VariablesTableName)
-        .select(
-            "id",
-            "name",
-            "display",
-            "titlePublic",
-            "attributionShort",
-            "titleVariant"
-        )
-        .whereIn("id", indicatorIds)
-    const metadataById = new Map(rows.map((row) => [row.id, row]))
-    return indicatorsWithTitles.map(({ indicatorId, chartTitle }) => {
-        const row = metadataById.get(indicatorId)
-        if (!row) {
-            throw new Error(`Variable with id ${indicatorId} not found`)
-        }
-        const display = parseVariableDisplayConfig(row.display)
-        const title =
-            row.titlePublic || chartTitle || display?.name || row.name || ""
-        const attributionShort = joinTitleFragments(
-            row.attributionShort ?? undefined,
-            row.titleVariant ?? undefined
-        )
-        return { id: indicatorId, title, attributionShort }
-    })
-}
 
 /**
  * Helper function to load linked charts for given grapher and explorer slugs.
@@ -202,15 +156,10 @@ Explorer '/explorers/${sourceSlug}' is linked from a gdoc, but it redirects to s
             case "chart": {
                 const chart = await getChartConfigById(knex, target.chartId)
                 if (!chart) return
-                return makeGrapherLinkedChart(
-                    knex,
-                    chart.config,
-                    originalSlug,
-                    {
-                        archivedPageVersion:
-                            archivedChartVersions[target.chartId] || undefined,
-                    }
-                )
+                return makeGrapherLinkedChart(chart.config, originalSlug, {
+                    archivedPageVersion:
+                        archivedChartVersions[target.chartId] || undefined,
+                })
             }
             case "multiDim": {
                 const { multiDim, redirect } = target
@@ -267,7 +216,8 @@ export class GdocBase implements OwidGdocBaseInterface {
     imageMetadata: Record<string, ImageMetadata> = {}
     linkedAuthors: LinkedAuthor[] = []
     linkedCharts: Record<string, LinkedChart> = {}
-    linkedIndicators: Record<number, LinkedIndicator> = {}
+    linkedIndicators: Record<string, LinkedIndicator> = {}
+    #linkedIndicatorErrors: OwidGdocErrorMessage[] = []
     linkedDocuments: Record<string, OwidGdocMinimalPostInterface> = {}
     latestDataInsights: LatestDataInsight[] = []
     latestAnnouncements: LatestAnnouncement[] = []
@@ -453,27 +403,18 @@ export class GdocBase implements OwidGdocBaseInterface {
         return [...this.filenames, ...featuredImages, ...featuredAuthorImages]
     }
 
-    /**
-     * The links in key-indicator blocks, by slug. A page is expected to have at
-     * most one key-indicator block per slug.
-     */
-    private get linkedKeyIndicatorUrls(): Map<string, Url> {
-        const urls = new Map<string, Url>()
+    get linkedKeyIndicatorUrls(): string[] {
+        const urls = new Set<string>()
         for (const enrichedBlockSource of this.enrichedBlockSources) {
             for (const block of enrichedBlockSource) {
                 traverseEnrichedBlock(block, (block) => {
-                    if (block.type === "key-indicator") {
-                        const url = Url.fromURL(block.datapageUrl)
-                        urls.set(url.slug ?? "", url)
+                    if (block.type === "key-indicator" && block.datapageUrl) {
+                        urls.add(block.datapageUrl)
                     }
                 })
             }
         }
-        return urls
-    }
-
-    get linkedKeyIndicatorSlugs(): string[] {
-        return [...this.linkedKeyIndicatorUrls.keys()]
+        return [...urls]
     }
 
     get linkedChartSlugs(): { grapher: string[]; explorer: string[] } {
@@ -489,8 +430,6 @@ export class GdocBase implements OwidGdocBaseInterface {
                 explorer: new Set<string>(),
             }
         )
-
-        this.linkedKeyIndicatorSlugs.forEach((slug) => grapher.add(slug))
 
         return { grapher: [...grapher], explorer: [...explorer] }
     }
@@ -970,39 +909,13 @@ export class GdocBase implements OwidGdocBaseInterface {
     async loadLinkedIndicators(
         knex: db.KnexReadonlyTransaction
     ): Promise<void> {
-        const indicatorsWithTitles = []
-        for (const [originalSlug, url] of this.linkedKeyIndicatorUrls) {
-            const linkedChart = this.linkedCharts[originalSlug]
-            if (linkedChart?.configType === ChartConfigType.MultiDim) {
-                const view = await loadKeyIndicatorMultiDimView(
-                    knex,
-                    linkedChart,
-                    url
-                )
-                if (!view) continue
-                const { indicatorId, tab, title } = view
-                // A new object, since the baker shares linked charts between pages
-                this.linkedCharts[originalSlug] = {
-                    ...linkedChart,
-                    indicatorId,
-                    tab,
-                }
-                indicatorsWithTitles.push({ indicatorId, chartTitle: title })
-                continue
-            }
-            if (!linkedChart?.indicatorId) continue
-            indicatorsWithTitles.push({
-                indicatorId: linkedChart.indicatorId,
-                chartTitle: linkedChart.title,
-            })
-        }
-
-        const linkedIndicators = await getLinkedIndicatorsForCharts(
+        const { indicators, errors } = await loadKeyIndicators(
             knex,
-            indicatorsWithTitles
+            this.linkedKeyIndicatorUrls,
+            this.linkedCharts
         )
-
-        this.linkedIndicators = _.keyBy(linkedIndicators, "id")
+        this.linkedIndicators = indicators
+        this.#linkedIndicatorErrors = errors
     }
 
     async loadLinkedDocuments(knex: db.KnexReadonlyTransaction): Promise<void> {
@@ -1383,40 +1296,6 @@ export class GdocBase implements OwidGdocBaseInterface {
                 .exhaustive()
         }
 
-        // Validate that key-indicator blocks link to a datapage, or to a
-        // multi-dim view with a single indicator
-        const contentErrors: OwidGdocErrorMessage[] = []
-        for (const enrichedBlockSource of this.enrichedBlockSources) {
-            enrichedBlockSource.forEach((block) =>
-                traverseEnrichedBlock(block, (block) => {
-                    if (block.type === "key-indicator" && block.datapageUrl) {
-                        const slug = Url.fromURL(block.datapageUrl).slug
-                        if (!slug) {
-                            contentErrors.push({
-                                property: "body",
-                                type: OwidGdocErrorMessageType.Error,
-                                message: `Key indicator's dataPageUrl is not valid: ${block.datapageUrl}`,
-                            })
-                            return
-                        }
-
-                        const linkedChart = this.linkedCharts?.[slug]
-                        if (linkedChart && !linkedChart.indicatorId) {
-                            contentErrors.push({
-                                property: "body",
-                                type: OwidGdocErrorMessageType.Error,
-                                message:
-                                    linkedChart.configType ===
-                                    ChartConfigType.MultiDim
-                                        ? `Key indicator's datapageUrl must open a multi-dim view with a single indicator: ${block.datapageUrl}`
-                                        : `Grapher chart with slug ${slug} is not a datapage`,
-                            })
-                        }
-                    }
-                })
-            )
-        }
-
         const subclassErrors = await this._validateSubclass(knex, this)
         this.errors = [
             ...whitespaceErrors,
@@ -1424,7 +1303,7 @@ export class GdocBase implements OwidGdocBaseInterface {
             ...authorErrors,
             ...filenameErrors,
             ...linkErrors,
-            ...contentErrors,
+            ...this.#linkedIndicatorErrors,
             ...subclassErrors,
         ]
     }
@@ -1589,29 +1468,24 @@ export async function getTeamPagePhotos(
     return photos
 }
 
-export async function makeGrapherLinkedChart(
-    knex: db.KnexReadonlyTransaction,
+export function makeGrapherLinkedChart(
     config: GrapherInterface,
     originalSlug: string,
     { archivedPageVersion }: { archivedPageVersion?: ArchivedPageVersion } = {}
-): Promise<LinkedChart> {
+): LinkedChart {
     const resolvedSlug = config.slug ?? ""
     const resolvedTitle = config.title ?? ""
     const subtitle = toPlaintext(config.subtitle ?? "")
     const resolvedUrl = `${BASE_URL}/grapher/${resolvedSlug}`
-    const tab = config.tab ?? GRAPHER_TAB_CONFIG_OPTIONS.chart
-    const indicatorId = await getDatapageIndicatorId(knex, config)
 
     return {
         configType: ChartConfigType.Grapher,
         originalSlug,
         title: resolvedTitle,
         subtitle,
-        tab,
         resolvedUrl,
         thumbnail: `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${resolvedSlug}.png`,
         tags: [],
-        indicatorId,
         archivedPageVersion,
     }
 }
@@ -1638,57 +1512,6 @@ export function makeExplorerLinkedChart(
         thumbnail: `${EXPLORER_DYNAMIC_THUMBNAIL_URL}/${originalSlug}.png`,
         tags: explorer.tags ?? [],
         archivedPageVersion: options?.archivedPageVersion,
-    }
-}
-
-/**
- * The multi-dim view that the query params select, if a key-indicator block can
- * show it: like charts, which are only datapages if they plot one indicator,
- * views with several y-indicators don't qualify.
- */
-export function findSingleIndicatorView(
-    config: MultiDimDataPageConfigEnriched,
-    queryParams: URLSearchParams
-): ViewEnriched | undefined {
-    try {
-        const view = searchParamsToMultiDimView(config, queryParams)
-        return view.indicators.y.length === 1 ? view : undefined
-    } catch (error) {
-        if (error instanceof MultiDimViewNotFoundError) return undefined
-        throw error
-    }
-}
-
-/**
- * What a key-indicator block shows about the multi-dim view it links to: the
- * same as for a chart, taken from the view's own chart config.
- */
-async function loadKeyIndicatorMultiDimView(
-    knex: db.KnexReadonlyTransaction,
-    linkedChart: LinkedChart,
-    url: Url
-): Promise<
-    | { indicatorId: number; title: string; tab: GrapherTabConfigOption }
-    | undefined
-> {
-    // Merged as in useLinkedChart: an old chart slug redirects to a view, whose
-    // dimensions the link's own params can override
-    const resolvedUrl = Url.fromURL(linkedChart.resolvedUrl)
-    const { slug, queryStr } = resolvedUrl.updateQueryParams(url.queryParams)
-    const multiDim = slug && (await getMultiDimDataPageBySlug(knex, slug))
-    if (!multiDim) return undefined
-
-    const view = findSingleIndicatorView(
-        multiDim.config,
-        new URLSearchParams(queryStr)
-    )
-    if (!view) return undefined
-
-    const chartConfig = await getChartConfigByUuid(knex, view.fullConfigId)
-    return {
-        indicatorId: view.indicators.y[0].id,
-        title: chartConfig?.title ?? linkedChart.title,
-        tab: chartConfig?.tab ?? GRAPHER_TAB_CONFIG_OPTIONS.chart,
     }
 }
 

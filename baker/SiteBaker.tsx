@@ -37,13 +37,11 @@ import {
     deriveAnnouncementLatestType,
     LinkedAuthor,
     LinkedChart,
-    LinkedIndicator,
     extractDetailsFromSyntax,
     OwidGdocErrorMessageType,
     ImageMetadata,
     OwidGdoc,
     OwidGdocMinimalPostInterface,
-    excludeUndefined,
     TombstonePageData,
     gdocUrlRegex,
     NarrativeChartInfo,
@@ -97,7 +95,6 @@ import {
     makeExplorerLinkedChart,
     makeGrapherLinkedChart,
     makeMultiDimLinkedChart,
-    getLinkedIndicatorsForCharts,
 } from "../db/model/Gdoc/GdocBase.js"
 import { DATA_INSIGHTS_ATOM_FEED_NAME } from "../site/SiteConstants.js"
 import { getTombstones } from "../db/model/GdocTombstone.js"
@@ -153,7 +150,6 @@ type PrefetchedAttachments = {
         graphers: Record<string, LinkedChart>
         explorers: Record<string, LinkedChart>
     }
-    linkedIndicators: Record<number, LinkedIndicator>
     linkedNarrativeCharts: Record<string, NarrativeChartInfo>
     linkedStaticViz: Record<string, LinkedStaticViz>
     // For the carousel at the bottom of announcement pages
@@ -393,8 +389,7 @@ export class SiteBaker {
                         ...attachments.linkedCharts.graphers,
                         ...attachments.linkedCharts.explorers,
                     }
-                    profileTemplate.linkedIndicators =
-                        attachments.linkedIndicators
+                    await profileTemplate.loadLinkedIndicators(knex)
                     profileTemplate.linkedNarrativeCharts =
                         attachments.linkedNarrativeCharts
                     profileTemplate.linkedStaticViz =
@@ -490,6 +485,7 @@ export class SiteBaker {
         const html = renderGdocTombstone(tombstone, {
             ...attachments,
             linkedCharts: {},
+            linkedIndicators: {},
             tags: [],
         })
         const outPath = path.join(
@@ -538,10 +534,10 @@ export class SiteBaker {
     }
 
     // Prefetches all linkedAuthors, linkedDocuments, imageMetadata,
-    // linkedCharts, and linkedIndicators instead of having to fetch them for
+    // and linkedCharts instead of having to fetch them for
     // each individual gdoc. Optionally takes a tuple of string arrays to pick
     // from the prefetched dictionaries.
-    // Doesn't prefetch data for callouts.
+    // Doesn't prefetch linkedIndicators or data for callouts.
     _prefetchedAttachmentsCache: PrefetchedAttachments | undefined = undefined
     private async getPrefetchedGdocAttachments(
         knex: db.KnexReadonlyTransaction,
@@ -637,30 +633,14 @@ export class SiteBaker {
                             grapherLinks.has(config.slug)
                         )
                     })
-                    const publishedCharts: LinkedChart[] = []
-
-                    for (const publishedChartsRawChunk of R.chunk(
-                        publishedChartsRaw,
-                        20
-                    )) {
-                        await Promise.all(
-                            publishedChartsRawChunk.map(async (chart) => {
-                                publishedCharts.push(
-                                    await makeGrapherLinkedChart(
-                                        knex,
-                                        chart.config,
-                                        chart.slug,
-                                        {
-                                            archivedPageVersion:
-                                                archivedVersions.charts[
-                                                    chart.id
-                                                ] || undefined,
-                                        }
-                                    )
-                                )
+                    const publishedCharts: LinkedChart[] =
+                        publishedChartsRaw.map((chart) =>
+                            makeGrapherLinkedChart(chart.config, chart.slug, {
+                                archivedPageVersion:
+                                    archivedVersions.charts[chart.id] ||
+                                    undefined,
                             })
                         )
-                    }
 
                     const multiDims =
                         await getAllLinkedPublishedMultiDimDataPages(knex)
@@ -688,37 +668,6 @@ export class SiteBaker {
                     )
                     console.log(
                         `✅ Prefetched ${publishedCharts.length} charts`
-                    )
-
-                    // The only reason we need linkedIndicators is for the KeyIndicator+KeyIndicatorCollection components.
-                    // The homepage is currently the only place that uses them (and it handles its data fetching separately)
-                    // so all of this is kind of redundant, but it's here for completeness if we start using them elsewhere
-                    const allLinkedIndicatorSlugs =
-                        await db.getLinkedIndicatorSlugs({
-                            knex,
-                            excludeHomepage: true,
-                        })
-
-                    console.log("Prefetching linked indicators")
-                    const linkedIndicatorCharts = publishedCharts.filter(
-                        (chart) =>
-                            allLinkedIndicatorSlugs.has(chart.originalSlug) &&
-                            chart.indicatorId
-                    )
-                    const linkedIndicators: LinkedIndicator[] =
-                        await getLinkedIndicatorsForCharts(
-                            knex,
-                            linkedIndicatorCharts.map((linkedChart) => ({
-                                indicatorId: linkedChart.indicatorId as number,
-                                chartTitle: linkedChart.title,
-                            }))
-                        )
-                    const datapageIndicatorsById = _.keyBy(
-                        linkedIndicators,
-                        "id"
-                    )
-                    console.log(
-                        `✅ Prefetched ${linkedIndicators.length} indicators`
                     )
 
                     console.log("Prefetching authors")
@@ -769,7 +718,6 @@ export class SiteBaker {
                             explorers: publishedExplorersBySlug,
                             graphers: publishedChartsBySlug,
                         },
-                        linkedIndicators: datapageIndicatorsById,
                         linkedNarrativeCharts: narrativeChartsInfoByName,
                         linkedStaticViz: staticVizByName,
                         latestAnnouncementsByType,
@@ -802,11 +750,6 @@ export class SiteBaker {
                 this._prefetchedAttachmentsCache.linkedCharts.graphers,
                 linkedGrapherSlugs
             )
-            const linkedIndicatorIds = excludeUndefined(
-                Object.values(linkedGrapherCharts).map(
-                    (chart) => chart.indicatorId
-                )
-            )
 
             return {
                 donors: this._prefetchedAttachmentsCache.donors,
@@ -832,10 +775,6 @@ export class SiteBaker {
                         ),
                     },
                 },
-                linkedIndicators: _.pick(
-                    this._prefetchedAttachmentsCache.linkedIndicators,
-                    linkedIndicatorIds
-                ),
                 linkedAuthors:
                     this._prefetchedAttachmentsCache.linkedAuthors.filter(
                         (author) => authorNames.includes(author.name)
@@ -951,12 +890,7 @@ export class SiteBaker {
                         ...attachments.linkedCharts.graphers,
                         ...attachments.linkedCharts.explorers,
                     }
-                    publishedGdoc.linkedIndicators =
-                        attachments.linkedIndicators
-                    // The prefetched multi-dims don't have the indicator of the
-                    // view that each key-indicator block shows
-                    if (publishedGdoc.linkedKeyIndicatorSlugs.length > 0)
-                        await publishedGdoc.loadLinkedIndicators(knex)
+                    await publishedGdoc.loadLinkedIndicators(knex)
                     publishedGdoc.linkedNarrativeCharts =
                         attachments.linkedNarrativeCharts
                     publishedGdoc.linkedStaticViz = attachments.linkedStaticViz

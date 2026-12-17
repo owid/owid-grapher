@@ -20,7 +20,6 @@ import {
 import {
     EnrichedBlockKeyIndicatorCollection,
     EnrichedBlockKeyIndicator,
-    GRAPHER_TAB_CONFIG_OPTIONS,
 } from "@ourworldindata/types"
 import { Url, commafyNumber } from "@ourworldindata/utils"
 import { isValidTabQueryParam } from "@ourworldindata/grapher"
@@ -45,8 +44,8 @@ export default function KeyIndicatorCollection({
     className?: string
 }) {
     const disclosureIds = d.blocks.map(
-        (block: EnrichedBlockKeyIndicator) =>
-            `key-indicator-collection_${Url.fromURL(block.datapageUrl).slug ?? ""}`
+        (block: EnrichedBlockKeyIndicator, index: number) =>
+            `key-indicator-collection_${Url.fromURL(block.datapageUrl).slug ?? ""}_${index}`
     )
 
     const { homepageMetadata } = useContext(AttachmentsContext)
@@ -84,7 +83,6 @@ export default function KeyIndicatorCollection({
 
                         return (
                             <AccordionItem
-                                // assumes a key indicator doesn't appear twice on a page
                                 id={disclosureId}
                                 key={disclosureId}
                                 block={block}
@@ -158,9 +156,7 @@ function KeyIndicatorHeader({
     isContentVisible?: boolean
 }) {
     const { linkedChart } = useLinkedChart(block.datapageUrl)
-    const { linkedIndicator } = useLinkedIndicator(
-        linkedChart?.indicatorId ?? 0
-    )
+    const { linkedIndicator } = useLinkedIndicator(block.datapageUrl)
 
     if (!linkedChart) return null
     if (!linkedIndicator) return null
@@ -170,10 +166,7 @@ function KeyIndicatorHeader({
         queryParams.tab && isValidTabQueryParam(queryParams.tab)
             ? queryParams.tab
             : undefined
-    const activeTab =
-        tabFromQueryParams ||
-        linkedChart.tab ||
-        GRAPHER_TAB_CONFIG_OPTIONS.chart
+    const activeTab = tabFromQueryParams || linkedIndicator.tab
     const activeTabType =
         activeTab === "table" || activeTab === "map" ? activeTab : "chart"
 
@@ -226,9 +219,7 @@ function KeyIndicatorLink({
     children: React.ReactNode
 }) {
     const { linkedChart } = useLinkedChart(block.datapageUrl)
-    const { linkedIndicator } = useLinkedIndicator(
-        linkedChart?.indicatorId ?? 0
-    )
+    const { linkedIndicator } = useLinkedIndicator(block.datapageUrl)
 
     if (!linkedChart) return null
     if (!linkedIndicator) return null
