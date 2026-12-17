@@ -159,7 +159,11 @@ export function FindAViewPanel({
                         // A new question clears the box
                         key={state.currentId ?? "start"}
                         suggestions={suggestions}
-                        placeholder="Describe another view"
+                        placeholder={
+                            layout === "expanded"
+                                ? "Describe another view"
+                                : "Describe a view…"
+                        }
                         isThinking={state.request.status === "thinking"}
                         disabled={state.isBusy}
                         ask={ask}
@@ -198,16 +202,19 @@ function Answers({
     )
 }
 
-type TypingPhase = "typing" | "holding" | "deleting"
+type TypingPhase = "waiting" | "typing" | "holding" | "deleting"
 
-const TYPE_MS = 45
-const DELETE_MS = 18
-const HOLD_MS = 2800
-const GAP_MS = 400
+// Before the first example the box shows its placeholder for a while
+const START_MS = 4000
+const TYPE_MS = 18
+const DELETE_MS = 3
+const HOLD_MS = 12000
+const GAP_MS = 500
 
 /**
- * Types the suggestions into the empty box one after another, as if someone
- * were typing them, then deletes each to make way for the next. A single
+ * After a few seconds, types the suggestions into the empty box one after
+ * another, as if someone were typing them, holds each for a good while, then
+ * clears it almost at once to make way for the next. A single
  * suggestion is typed once and stays. When not running (the reader is in the
  * box, or prefers less motion) the current suggestion shows in full.
  */
@@ -217,7 +224,7 @@ function useTypedSuggestion(
 ): { suggestion?: string; typed: string; phase: TypingPhase } {
     const [index, setIndex] = useState(0)
     const [length, setLength] = useState(0)
-    const [phase, setPhase] = useState<TypingPhase>("typing")
+    const [phase, setPhase] = useState<TypingPhase>("waiting")
     const count = suggestions.length
     const suggestion = count ? suggestions[index % count] : undefined
     const full = suggestion?.length ?? 0
@@ -228,9 +235,10 @@ function useTypedSuggestion(
             const timer = setTimeout(step, ms)
             return () => clearTimeout(timer)
         }
+        if (phase === "waiting") return next(START_MS, () => setPhase("typing"))
         if (phase === "typing")
             return length < full
-                ? next(TYPE_MS + Math.random() * 40, () =>
+                ? next(TYPE_MS + Math.random() * 25, () =>
                       setLength(length + 1)
                   )
                 : next(0, () => setPhase("holding"))
@@ -246,6 +254,9 @@ function useTypedSuggestion(
               })
     }, [isRunning, full, count, phase, length, index])
 
+    // While waiting, the box shows its placeholder and nothing is suggested
+    if (isRunning && phase === "waiting")
+        return { suggestion: undefined, typed: "", phase }
     return {
         suggestion,
         typed: isRunning
