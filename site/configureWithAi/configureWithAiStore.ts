@@ -1,5 +1,8 @@
 import { CONFIGURE_WITH_AI_API_URL } from "../../settings/clientSettings.mjs"
-import type { ConfigureWithAiView } from "./configureWithAiView.js"
+import {
+    checkTableView,
+    type ConfigureWithAiView,
+} from "./configureWithAiView.js"
 
 // State of the "Configure with AI" side panel. Grapher unmounts the panel on
 // every resize between panel and modal, so the state lives here, one store
@@ -94,6 +97,8 @@ export interface PanelState {
     prompts: PromptsState
     /** An answer whose views are still arriving; the chart waits for them */
     arrival: { id: number; started: number } | null
+    /** The view, by index, whose check table is on the chart instead of the view itself */
+    checkTableFor: number | null
 }
 
 const MAX_HISTORY = 10
@@ -149,6 +154,7 @@ export class PanelStore {
         isBusy: false,
         prompts: { status: "idle" },
         arrival: null,
+        checkTableFor: null,
     }
     private readonly listeners = new Set<() => void>()
     private abortController: AbortController | null = null
@@ -163,7 +169,8 @@ export class PanelStore {
     /** Puts the current entry's chosen view on the chart, ending any arrival */
     private applyCurrent(): void {
         this.clearViewTimer()
-        if (this.state.arrival) this.update({ arrival: null })
+        if (this.state.arrival || this.state.checkTableFor !== null)
+            this.update({ arrival: null, checkTableFor: null })
         const entry = this.current
         if (entry) this.adapter.applyView(entry.views[entry.active])
     }
@@ -215,6 +222,7 @@ export class PanelStore {
             request: { status: "idle" },
             history: [],
             currentId: null,
+            checkTableFor: null,
         })
     }
 
@@ -300,6 +308,7 @@ export class PanelStore {
                 history: [entry, ...this.state.history].slice(0, MAX_HISTORY),
                 currentId: entry.id,
                 arrival: animate ? { id: entry.id, started: Date.now() } : null,
+                checkTableFor: null,
             })
             if (animate)
                 this.viewTimer = setTimeout(
@@ -368,7 +377,12 @@ export class PanelStore {
     selectView(index: number): void {
         const entry = this.current
         if (!entry || this.state.isBusy || this.state.arrival) return
-        if (index === entry.active && !this.viewTimer) return
+        if (
+            index === entry.active &&
+            !this.viewTimer &&
+            this.state.checkTableFor === null
+        )
+            return
         this.replaceEntry({ ...entry, active: index })
         this.clearViewTimer()
         if (prefersReducedMotion()) this.applyCurrent()
@@ -377,6 +391,22 @@ export class PanelStore {
                 () => this.applyCurrent(),
                 SELECT_DELAY_MS
             )
+    }
+
+    /** Shows the table that lays out how a view's ranking was done, or the view again */
+    toggleCheckTable(index: number): void {
+        const entry = this.current
+        if (!entry || this.state.isBusy || this.state.arrival) return
+        if (this.state.checkTableFor === index) {
+            this.applyCurrent()
+            return
+        }
+        const table = checkTableView(entry.views[index])
+        if (!table) return
+        this.clearViewTimer()
+        this.replaceEntry({ ...entry, active: index })
+        this.update({ checkTableFor: index })
+        this.adapter.applyView(table)
     }
 
     goBackTo(id: number | null): void {
@@ -389,6 +419,7 @@ export class PanelStore {
             currentId: id,
             request: { status: "idle" },
             arrival: null,
+            checkTableFor: null,
         })
         pending?.abort()
         const entry = this.current

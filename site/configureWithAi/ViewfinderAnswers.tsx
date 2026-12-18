@@ -8,6 +8,8 @@ import {
     faChartLine,
     faEarthAmericas,
     faTable,
+    faPlus,
+    faMinus,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
@@ -76,69 +78,6 @@ function TablePreview({ view }: { view: ConfigureWithAiView }) {
             ))}
         </span>
     )
-}
-
-const TAB_NAMES: Record<string, string> = {
-    table: "Table",
-    map: "Map",
-    line: "Line chart",
-    slope: "Slope chart",
-    scatter: "Scatter plot",
-    marimekko: "Marimekko",
-    "discrete-bar": "Bar chart",
-    "stacked-discrete-bar": "Stacked bar chart",
-    "stacked-bar": "Stacked bar chart",
-    "stacked-area": "Stacked area chart",
-}
-
-const yearsOf = (time: string | null): string | null => {
-    if (!time) return null
-    const [start, end = start] = time.split("..")
-    return start === end ? start : `${start}–${end}`
-}
-
-/** Names this many countries or fewer; more are counted */
-const MAX_NAMED = 3
-
-const listOf = (names: string[]): string =>
-    names.length === 1
-        ? names[0]
-        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-
-/** The chart type and years, in short lines under the preview */
-function viewKind(view: ConfigureWithAiView): string[] {
-    const type = TAB_NAMES[view.tab] ?? view.tab
-    const years = yearsOf(view.time)
-    // A range of years doesn't fit next to the type, so it gets its own line
-    return !years
-        ? [type]
-        : years.includes("–")
-          ? [type, years]
-          : [`${type} · ${years}`]
-}
-
-/**
- * Which countries the view shows, for the line under its label. Left out
- * where it adds nothing: on maps, whose thumbnail shows the region, and
- * when the label already names the places.
- */
-function viewPlaces(view: ConfigureWithAiView): string | null {
-    if (view.tab === "map") return null
-    const places =
-        view.tab === "table" && view.tableFilter !== "selection"
-            ? "All countries and regions"
-            : !view.entities.length
-              ? null
-              : view.entities.length <= MAX_NAMED
-                ? listOf(view.entities)
-                : `${view.entities.length} countries`
-    if (!places) return null
-    const label = view.label.toLowerCase()
-    const isInLabel =
-        view.entities.length > 0 &&
-        view.entities.length <= MAX_NAMED &&
-        view.entities.every((e) => label.includes(e.toLowerCase()))
-    return isInLabel ? null : places
 }
 
 const iconForTab = (tab: string): IconDefinition =>
@@ -308,7 +247,7 @@ function NoMatch({
     )
 }
 
-type ArrivalPhase = "revealing" | "closing" | "moving" | "drawing" | "done"
+type ArrivalPhase = "revealing" | "closing" | "moving" | "settling" | "done"
 
 /**
  * Where an answer's arrival is, from when it started; re-renders at each
@@ -340,46 +279,46 @@ function useArrivalPhase(
           : elapsed < times.draw
             ? "moving"
             : elapsed < times.done
-              ? "drawing"
+              ? "settling"
               : "done"
 }
 
 /** Space above the views for "Thinking" and then the heading */
 const HEADER_HEIGHT = 20
 const ICON_SIZE = 14
+/** Where the icon sits in a view: level with the first line of its title */
+const ICON_OFFSET = 11
 
 /**
- * The answer's views, one per row: a small preview, what it shows and how
- * it was worked out. They arrive one after another while "Thinking" carries
- * on; then "Thinking" folds into its icon, the icon moves to the first view
- * and a line draws down its side to mark it as the one on the chart.
- * Choosing another view moves the icon and line to it.
+ * The answer's views, one under another: a title and a picture of the view,
+ * with how it was picked folded away under "Selection & reasoning". They
+ * arrive one after another while "Thinking" carries on; then "Thinking"
+ * folds into its icon and the icon moves next to the first view's title to
+ * mark it as the one on the chart. Choosing another view moves the icon.
  */
 export function ViewChoices({
     store,
     entry,
     isBusy,
     arrival,
+    checkTableFor,
 }: {
     store: PanelStore
     entry: HistoryEntry
     isBusy: boolean
     arrival: PanelState["arrival"]
+    checkTableFor: number | null
 }) {
     const phase = useArrivalPhase(arrival, entry)
     const isArriving = phase !== "done"
     const rowRefs = useRef<(HTMLLIElement | null)[]>([])
-    const [target, setTarget] = useState({ top: 0, height: 0 })
+    const [targetTop, setTargetTop] = useState(0)
 
-    // Measures the chosen view so the marker can sit along its side
+    // Measures the chosen view so the icon can sit next to its title
     useLayoutEffect(() => {
         const measure = (): void => {
             const row = rowRefs.current[entry.active]
-            if (row)
-                setTarget({
-                    top: row.offsetTop,
-                    height: row.offsetHeight,
-                })
+            if (row) setTargetTop(row.offsetTop)
         }
         measure()
         const list = rowRefs.current[0]?.parentElement
@@ -390,24 +329,20 @@ export function ViewChoices({
     }, [entry.active])
 
     const isAtHeader = phase === "revealing" || phase === "closing"
-    const isLineDrawn = phase === "drawing" || phase === "done"
+    const isMarked = phase === "settling" || phase === "done"
     const markerTop = isAtHeader
         ? (HEADER_HEIGHT - ICON_SIZE) / 2
-        : target.top + 8
-    const lineHeight = isLineDrawn ? Math.max(0, target.height - 16 - 18) : 0
+        : targetTop + ICON_OFFSET
 
     return (
         <div
-            className={cx("viewfinder__matches", {
-                "viewfinder__matches--arriving": isArriving,
-            })}
+            className="viewfinder__matches"
             style={
                 {
-                    "--viewfinder-step": `${ARRIVAL.stepMs}ms`,
                     "--viewfinder-fade": `${ARRIVAL.fadeMs}ms`,
                     "--viewfinder-close": `${ARRIVAL.closeMs}ms`,
                     "--viewfinder-move": `${ARRIVAL.moveMs}ms`,
-                    "--viewfinder-draw": `${ARRIVAL.drawMs}ms`,
+                    "--viewfinder-settle": `${ARRIVAL.drawMs}ms`,
                 } as React.CSSProperties
             }
         >
@@ -435,10 +370,6 @@ export function ViewChoices({
                 aria-hidden
             >
                 <ThinkingIcon />
-                <span
-                    className="viewfinder__marker-line"
-                    style={{ height: lineHeight }}
-                />
             </span>
             <ul className="viewfinder__views">
                 {entry.views.map((view, index) => (
@@ -447,8 +378,10 @@ export function ViewChoices({
                         ref={(el) => {
                             rowRefs.current[index] = el
                         }}
-                        className={cx({
-                            "viewfinder__view-row--arriving": isArriving,
+                        className={cx("viewfinder__result", {
+                            "viewfinder__result--arriving": isArriving,
+                            "viewfinder__result--marked":
+                                isMarked && index === entry.active,
                         })}
                         style={
                             isArriving
@@ -465,12 +398,22 @@ export function ViewChoices({
                             disabled={isBusy || isArriving}
                             onClick={() => store.selectView(index)}
                         />
+                        <Reasoning
+                            view={view}
+                            isCheckTableShown={checkTableFor === index}
+                            disabled={isBusy || isArriving}
+                            onToggleCheckTable={() =>
+                                store.toggleCheckTable(index)
+                            }
+                        />
                     </li>
                 ))}
             </ul>
         </div>
     )
 }
+
+const PREVIEW_SIZE = { width: 600, height: 400 }
 
 function ViewPreview({
     slug,
@@ -485,12 +428,14 @@ function ViewPreview({
     disabled: boolean
     onClick: () => void
 }) {
-    const src = viewThumbnailUrl(GRAPHER_DYNAMIC_THUMBNAIL_URL, slug, view)
+    const src = viewThumbnailUrl(
+        GRAPHER_DYNAMIC_THUMBNAIL_URL,
+        slug,
+        view,
+        "uncaptioned",
+        PREVIEW_SIZE
+    )
     const [hasFailed, setHasFailed] = useState(false)
-    const places = viewPlaces(view)
-    const description = [view.note, view.facts && `${view.facts}.`]
-        .filter(Boolean)
-        .join(" ")
     return (
         <button
             className="viewfinder__view"
@@ -499,6 +444,7 @@ function ViewPreview({
             disabled={disabled}
             onClick={onClick}
         >
+            <span className="viewfinder__view-label">{view.label}</span>
             <span className="viewfinder__view-visual">
                 {view.tablePreview ? (
                     <TablePreview view={view} />
@@ -515,23 +461,82 @@ function ViewPreview({
                         <FontAwesomeIcon icon={iconForTab(view.tab)} />
                     </span>
                 )}
-                <span className="viewfinder__view-facts">
-                    {viewKind(view).map((line) => (
-                        <span key={line}>{line}</span>
-                    ))}
-                </span>
-            </span>
-            <span className="viewfinder__view-text">
-                <span className="viewfinder__view-label">{view.label}</span>
-                {places && (
-                    <span className="viewfinder__view-places">{places}</span>
-                )}
-                {description && (
-                    <span className="viewfinder__view-description">
-                        {description}
-                    </span>
-                )}
             </span>
         </button>
+    )
+}
+
+/**
+ * How the view was picked, folded away under the picture: the model's reason
+ * for its choices, then the mechanical steps code took, and for a ranking a
+ * link to the table that shows them row by row
+ */
+function Reasoning({
+    view,
+    isCheckTableShown,
+    disabled,
+    onToggleCheckTable,
+}: {
+    view: ConfigureWithAiView
+    isCheckTableShown: boolean
+    disabled: boolean
+    onToggleCheckTable: () => void
+}) {
+    const [isOpen, setIsOpen] = useState(false)
+    const steps = view.steps ?? (view.facts ? [`${view.facts}.`] : [])
+    const items = [view.note, ...steps].filter((s): s is string => !!s)
+    const check = view.checkTable
+    if (!items.length && !check) return null
+    return (
+        <div className="viewfinder__reasoning">
+            <button
+                className="viewfinder__reasoning-toggle"
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setIsOpen(!isOpen)}
+            >
+                <span>Selection &amp; reasoning</span>
+                <FontAwesomeIcon icon={isOpen ? faMinus : faPlus} />
+            </button>
+            {isOpen && (
+                <div className="viewfinder__reasoning-body">
+                    {items.length > 0 && (
+                        <ul className="viewfinder__reasoning-list">
+                            {items.map((item) => (
+                                <li key={item}>{item}</li>
+                            ))}
+                        </ul>
+                    )}
+                    {check && (
+                        <p className="viewfinder__reasoning-check">
+                            <button
+                                className="viewfinder__text-button"
+                                type="button"
+                                disabled={disabled}
+                                onClick={onToggleCheckTable}
+                            >
+                                <FontAwesomeIcon
+                                    icon={
+                                        isCheckTableShown
+                                            ? faChartLine
+                                            : faTable
+                                    }
+                                />
+                                {isCheckTableShown
+                                    ? "Back to this view"
+                                    : "See the filtered table"}
+                            </button>
+                            {!isCheckTableShown && (
+                                <span className="viewfinder__reasoning-check-note">
+                                    Every country, filtered and sorted the same
+                                    way: the first {check.n} rows are the
+                                    countries shown.
+                                </span>
+                            )}
+                        </p>
+                    )}
+                </div>
+            )}
+        </div>
     )
 }

@@ -374,7 +374,7 @@ $drawer-radius: 12px;
 }
 
 // The views, with a column on the left for the marker: the icon that was
-// thinking, and a line down the side of the view on the chart
+// thinking, which then sits next to the title of the view on the chart
 .viewfinder__matches {
     position: relative;
     padding-left: 22px;
@@ -420,18 +420,8 @@ $drawer-radius: 12px;
     animation: viewfinder-spin 4s linear infinite;
 }
 
-.viewfinder__marker-line {
-    position: absolute;
-    top: 18px;
-    left: 6px;
-    width: 2px;
-    border-radius: 1px;
-    background: $blue-90;
-    transition: height var(--viewfinder-draw, 400ms) ease-out;
-}
-
 // Each view fades in after the one before
-.viewfinder__view-row--arriving {
+.viewfinder__result--arriving {
     animation: viewfinder-rise var(--viewfinder-fade) ease-out both;
 }
 
@@ -680,17 +670,163 @@ $drawer-radius: 12px;
     line-height: 1.35;
 }
 
+// The answer's views, one under another: a title, a large picture, and how
+// it was picked folded away underneath
+.viewfinder__result {
+    padding-bottom: 8px;
+    border-bottom: 1px solid $blue-10;
+
+    &:last-child {
+        border-bottom: 0;
+    }
+}
+
+.viewfinder__result .viewfinder__view {
+    flex-direction: column;
+    gap: 8px;
+
+    &:hover:not(:disabled) {
+        background: none;
+
+        .viewfinder__view-visual {
+            border-color: $blue-30;
+        }
+
+        .viewfinder__view-label {
+            color: $blue-90;
+        }
+    }
+}
+
+.viewfinder__result .viewfinder__view-label {
+    color: $blue-60;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    transition: color var(--viewfinder-settle, 300ms) ease-out;
+}
+
+.viewfinder__result .viewfinder__view-visual {
+    width: 100%;
+    padding: 4px;
+    box-sizing: border-box;
+    border: 1px solid $blue-10;
+    background: #fff;
+    transition:
+        border-color var(--viewfinder-settle, 300ms) ease-out,
+        box-shadow var(--viewfinder-settle, 300ms) ease-out;
+}
+
+.viewfinder__result .viewfinder__view-image,
+.viewfinder__result .viewfinder__view-icon,
+.viewfinder__result .viewfinder__table-preview {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border: 0;
+}
+
+.viewfinder__result .viewfinder__table-preview {
+    justify-content: center;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+// The view on the chart: its title darker and its picture framed
+.viewfinder__result--marked .viewfinder__view-label {
+    color: $blue-90;
+}
+
+.viewfinder__result--marked .viewfinder__view-visual {
+    border-color: $blue-90;
+    box-shadow: inset 0 0 0 1px $blue-90;
+}
+
+.viewfinder__result--marked
+    .viewfinder__view:hover:not(:disabled)
+    .viewfinder__view-visual {
+    border-color: $blue-90;
+}
+
+// "Selection & reasoning"
+.viewfinder__reasoning {
+    margin: 0 8px;
+}
+
+.viewfinder__result .viewfinder__reasoning-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    font-size: 0.875rem;
+    text-align: left;
+
+    span {
+        text-decoration: underline;
+        text-decoration-color: $blue-30;
+        text-underline-offset: 3px;
+    }
+
+    svg {
+        color: $blue-30;
+        font-size: 0.75rem;
+    }
+
+    &:hover {
+        color: $blue-90;
+    }
+}
+
+.viewfinder__reasoning-body {
+    padding: 4px 0 8px;
+    color: $blue-90;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.viewfinder__reasoning-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding-left: 16px;
+}
+
+.viewfinder__reasoning-check-note {
+    display: block;
+    margin-top: 2px;
+}
+
+.viewfinder__reasoning-check {
+    margin: 10px 0 0;
+    color: $gray-70;
+    font-size: 0.75rem;
+
+    .viewfinder__text-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-right: 4px;
+        font-size: 0.8125rem;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .viewfinder__placeholders span,
     .viewfinder__thinking-icon,
     .viewfinder__marker--thinking .viewfinder__thinking-icon,
-    .viewfinder__view-row--arriving,
+    .viewfinder__result--arriving,
     .viewfinder__matches-heading {
         animation: none;
     }
 
     .viewfinder__marker,
-    .viewfinder__marker-line {
+    .viewfinder__result .viewfinder__view-label,
+    .viewfinder__result .viewfinder__view-visual {
         transition: none;
     }
 

@@ -225,6 +225,7 @@ describe(sanitizeViews, () => {
                 tableFilter: "selection",
                 closestMatch: true,
                 facts: null,
+                checkTable: null,
                 // India has no value in 1990, so no change to sort by
                 tablePreview: {
                     year: 2022,
@@ -416,7 +417,7 @@ describe(rankEntities, () => {
                 },
                 0
             )
-        ).toEqual({
+        ).toMatchObject({
             entities: ["India", "Canada"],
             facts: "Picked from the 2 countries with data",
         })
@@ -436,7 +437,7 @@ describe(rankEntities, () => {
                 },
                 1
             )
-        ).toEqual({
+        ).toMatchObject({
             entities: ["India"],
             facts: "Picked from the 1 country in Asia with data",
         })
@@ -458,10 +459,43 @@ describe("ranked changes", () => {
                 },
                 1
             )
-        ).toEqual({
+        ).toMatchObject({
             // Canada rose (0.2 to 0.3), so it isn't among the falls
             entities: ["India"],
             facts: "Picked from the 2 countries with data for both years",
+        })
+    })
+
+    it("lists the steps it took and the table that shows them", () => {
+        const ranked = rankEntities(
+            data,
+            {
+                order: "lowest",
+                by: "change",
+                from: 1990,
+                n: 10,
+                year: 2022,
+                continent: "Asia",
+            },
+            1
+        )
+        expect(ranked.steps).toEqual([
+            "Only countries in Asia: 1 in all.",
+            "1 country has data for 1990 and 2022. Where a year is missing, the nearest year within 1 year is used.",
+            "Of those, it fell in 1.",
+            "Ranked by the absolute change from 1990 to 2022. The 1 largest falls are shown.",
+        ])
+        // Every country in the table, filtered and sorted as the ranking
+        // was, so its first rows are the ones the view shows
+        expect(ranked.checkTable).toEqual({
+            time: "1990..2022",
+            tableSort: { column: "change", order: "asc" },
+            tableFilter: "countries",
+            columnFilters: [
+                { kind: "continent", continent: "Asia" },
+                { kind: "threshold", column: "change", op: "lt", value: 0 },
+            ],
+            n: 1,
         })
     })
 

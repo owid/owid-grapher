@@ -119,6 +119,35 @@ export interface ViewfinderView {
     tableFilter: "selection" | null
     /** A table view's first rows, for its preview; null for other tabs */
     tablePreview?: TablePreview | null
+    /** Written by code: the mechanical steps that picked a ranked view's countries */
+    steps?: string[]
+    /** The table that shows how a ranking was done, for the reader to check */
+    checkTable?: CheckTable | null
+}
+
+/** A column filter on the data table, mirroring Grapher's DataTableColumnFilter */
+export type CheckTableFilter =
+    | { kind: "continent"; continent: string }
+    | {
+          kind: "threshold"
+          column: "value" | "change" | "relativeChange"
+          op: "gt" | "lt"
+          value: number
+      }
+
+/**
+ * Every country in the table, filtered and sorted as the ranking was, so
+ * the first `n` rows are the countries the view shows
+ */
+export interface CheckTable {
+    time: string
+    tableSort: {
+        column: "value" | "change" | "relativeChange"
+        order: "asc" | "desc"
+    }
+    tableFilter: "countries"
+    columnFilters: CheckTableFilter[]
+    n: number
 }
 
 export interface TablePreview {
@@ -252,12 +281,25 @@ export function parseRankRule(raw: unknown): RankRule | undefined {
     }
 }
 
+const listNames = (names: string[]): string =>
+    names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+
+const plural = (n: number, one: string, many: string): string =>
+    `${n} ${n === 1 ? one : many}`
+
 /** Picks the countries a ranking asks for from the full data */
 export function rankEntities(
     data: IndicatorSummary,
     rule: RankRule,
     tolerance: number
-): { entities: string[]; facts: string } {
+): {
+    entities: string[]
+    facts: string
+    steps: string[]
+    checkTable: CheckTable
+} {
     const candidates = data.entities.filter(
         (e) =>
             e.type === "country" &&
@@ -292,9 +334,74 @@ export function rankEntities(
     // countries, so this only says what they were picked from
     const where = rule.continent ? ` in ${rule.continent}` : ""
     const both = rule.by === "value" ? "" : " for both years"
+
+    const years =
+        rule.by === "value" ? `${rule.year}` : `${rule.from} and ${rule.year}`
+    const nearest = tolerance
+        ? ` Where a year is missing, the nearest year within ${plural(tolerance, "year", "years")} is used.`
+        : ""
+    const direction =
+        rule.by === "value"
+            ? rule.order === "highest"
+                ? "highest"
+                : "lowest"
+            : rule.order === "highest"
+              ? "largest rises"
+              : "largest falls"
+    const measure =
+        rule.by === "value"
+            ? `the value in ${rule.year}`
+            : rule.by === "change"
+              ? `the absolute change from ${rule.from} to ${rule.year}`
+              : `the change in percent from ${rule.from} to ${rule.year}`
+    const steps = [
+        rule.continent
+            ? `Only countries in ${rule.continent}: ${candidates.length} in all.`
+            : `Only countries: continents, income groups and other regions are left out.`,
+        `${plural(withData.length, "country has", "countries have")} data for ${years}.${nearest}`,
+        ...(rule.by === "value"
+            ? []
+            : [
+                  `Of those, ${rule.order === "highest" ? "it rose" : "it fell"} in ${ranked.length}.`,
+              ]),
+        `Ranked by ${measure}. The ${entities.length} ${direction} are shown.`,
+    ]
+
+    const columnFilters: CheckTableFilter[] = [
+        ...(rule.continent
+            ? [{ kind: "continent" as const, continent: rule.continent }]
+            : []),
+        ...(rule.by === "value"
+            ? []
+            : [
+                  {
+                      kind: "threshold" as const,
+                      column: rule.by,
+                      op:
+                          rule.order === "highest"
+                              ? ("gt" as const)
+                              : ("lt" as const),
+                      value: 0,
+                  },
+              ]),
+    ]
     return {
         entities,
         facts: `Picked from the ${withData.length} ${withData.length === 1 ? "country" : "countries"}${where} with data${both}`,
+        steps,
+        checkTable: {
+            time:
+                rule.by === "value"
+                    ? `${rule.year}`
+                    : `${rule.from}..${rule.year}`,
+            tableSort: {
+                column: rule.by,
+                order: rule.order === "highest" ? "desc" : "asc",
+            },
+            tableFilter: "countries",
+            columnFilters,
+            n: entities.length,
+        },
     }
 }
 
@@ -559,8 +666,8 @@ Reply with ONLY a JSON object, no other text:
 
 Rules:
 - 2 to 4 views, best first. Vary them across tabs${md ? " and options" : ""} where that helps (e.g. a line chart, a bar chart, a map). Offer a table only when it adds what a chart can't: a ranking of more countries than a chart shows well (about 15), exact values to look up, or the change between two years; not as a copy of a chart view.
-- "label": at most 45 characters, sentence case: what the view shows, in the reader's terms. Don't name the chart type or the years, and don't list or count the countries shown: the panel shows those next to the label (it names up to three countries). E.g. "Latin America's largest economies", "Every country, lowest ${sortedBy} first", "How Africa compares", "Where the fall was largest".${md ? ` Name the measure in plain words when it differs from the first view's, e.g. "Median income, Latin America" or "Average income of the poorest 10%".` : ""}
-- "note": explains the choices you made to turn the request into THIS view, where the reader might not follow the leap from what they asked to what they see: why this year, why these countries, why this measure or sort${md ? ", why this option" : ""}. E.g. "2022 is the latest year with good data availability." or "Large = more than 50 million people." or "Measured as the fall in tonnes per person, not in percent." Only explain the selection: never interpret or comment on the data (what it shows, means or implies, who dominates, trends, which countries lack data). The card already shows the label, the chart type, the years, which countries (or how many) and, for rankings, how many countries they were picked from, so never just restate those. Max 15 words, plain and factual, no reference to the reader's request ("You asked…"), to other views ("as in the previous view") or to yourself. null when there is no leap to explain.
+- "label": at most 50 characters, sentence case: the view's title, in the reader's terms, ending with its year or years after a comma, e.g. "Map of South America, 2022", "Largest falls in Africa, 2000–2024", "Every country, lowest ${sortedBy} first, 2023". The panel shows only this title and a picture of the view, so the title must say what it shows; name up to three countries when that's what it shows, but don't count or list more.${md ? ` Name the measure in plain words when it differs from the first view's, e.g. "Median income, Latin America, 2022" or "Average income of the poorest 10%, 2022".` : ""}
+- "note": explains the choices you made to turn the request into THIS view, where the reader might not follow the leap from what they asked to what they see: why this year, why these countries, why this measure or sort${md ? ", why this option" : ""}. E.g. "2022 is the latest year with good data availability." or "Large = more than 50 million people." or "Measured as the fall in tonnes per person, not in percent." Only explain the selection: never interpret or comment on the data (what it shows, means or implies, who dominates, trends, which countries lack data). It appears under "Selection & reasoning", below the title and picture; for rankings, code adds the mechanical steps after it (which countries were considered, how many have data, what they were ranked by), so never restate those or the title. Max 15 words, plain and factual, no reference to the reader's request ("You asked…"), to other views ("as in the previous view") or to yourself. null when there is no leap to explain.
 - "closestMatch": true when the view stands in for something this data doesn't have (e.g. high-income countries for an "OECD average", or a threshold income for an average income); the note then says what it stands in for and how it differs. Otherwise false.
 - "interpretation": only shown when no views are returned. Then it tells the reader plainly why this chart can't show what they asked for: one or two short, complete sentences (max 30 words) about what this chart has and lacks, e.g. "This chart only has emissions per person, not total emissions." or "This chart's data starts in 1990, so it can't go back to 1950." Don't describe the reader ("Wants…", "You asked…"); don't suggest other charts (the panel does that). When views are returned, a short sentence on how you understood the request.
 - "followUp": a natural next request that builds on this one, as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map". It must be answerable with this chart. null when no views are returned.
@@ -675,6 +782,8 @@ export function sanitizeViews(
         let tableFilter =
             v.tableFilter === "selection" ? ("selection" as const) : null
         let facts: string | null = null
+        let steps: string[] | undefined
+        let checkTable: CheckTable | null = null
         const rule = ctx.canSelectEntities ? parseRankRule(v.rank) : undefined
         // The ranking uses the data of the view's own combination
         const rankData: CombinationData | undefined =
@@ -710,6 +819,14 @@ export function sanitizeViews(
             facts = named.length
                 ? `${ranked.facts}, plus ${named.join(" and ")}`
                 : ranked.facts
+            steps = named.length
+                ? [
+                      ...ranked.steps,
+                      `${listNames(named)} ${named.length === 1 ? "is" : "are"} added for comparison.`,
+                  ]
+                : ranked.steps
+            // Only a table can show the ranking row by row
+            if (tabs.includes("table")) checkTable = ranked.checkTable
             const range =
                 rule.from !== null ? `${rule.from}..${rule.year}` : null
             if (range && tab !== "map" && tab !== "discrete-bar") time = range
@@ -746,6 +863,8 @@ export function sanitizeViews(
             tableFilter,
             closestMatch: v.closestMatch === true,
             facts,
+            ...(steps ? { steps } : {}),
+            checkTable,
             tablePreview:
                 tab === "table" && rankData
                     ? tablePreview(

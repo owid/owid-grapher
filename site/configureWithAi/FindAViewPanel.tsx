@@ -210,6 +210,7 @@ function Answers({
                     entry={current}
                     isBusy={isBusy}
                     arrival={state.arrival}
+                    checkTableFor={state.checkTableFor}
                 />
             )}
         </div>
