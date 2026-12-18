@@ -12,5 +12,6 @@ export interface DbInsertUser {
     githubUsername?: string | null
     slackId?: string | null
     dataInsightFolderId?: string | null
+    photo?: string | null
 }
 export type DbPlainUser = Required<DbInsertUser>

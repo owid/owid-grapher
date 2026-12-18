@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { LinkedAuthor } from "@ourworldindata/types"
-import { fillInFromTeamPage } from "./DatapageHelpers.js"
+import { fillInFromUserPhotos } from "./DatapageHelpers.js"
 
 const updatedAt = new Date("2026-10-01")
 
@@ -10,41 +10,41 @@ const author = (
     featuredImage: string | null
 ): LinkedAuthor => ({ name, slug, featuredImage, updatedAt })
 
-const teamPagePhotos = [
-    { name: "Mojmír Vinkler", image: "MojmirVinkler.jpg", updatedAt },
-    { name: "Dr. Bastian Herre", image: "BastianHerre.jpg", updatedAt },
+const userPhotos = [
+    { fullName: "Mojmir Vinkler", photo: "MojmirVinkler.jpg", updatedAt },
+    { fullName: "Bastian Herre", photo: "BastianHerre.jpg", updatedAt },
 ]
 
-describe(fillInFromTeamPage, () => {
+describe(fillInFromUserPhotos, () => {
     it("keeps author page photos as they are", () => {
         const authors = [author("Fiona Spooner", "fiona-spooner", "fiona.jpg")]
 
         expect(
-            fillInFromTeamPage(authors, ["Fiona Spooner"], teamPagePhotos)
+            fillInFromUserPhotos(authors, ["Fiona Spooner"], userPhotos)
         ).toEqual(authors)
     })
 
-    it("adds the team page photo for someone with no author page, linking them to the team page", () => {
+    it("adds the user's photo for someone with no author page, matching across accents and linking them to the team page", () => {
         expect(
-            fillInFromTeamPage([], ["Mojmír Vinkler"], teamPagePhotos)
+            fillInFromUserPhotos([], ["Mojmír Vinkler"], userPhotos)
         ).toEqual([author("Mojmír Vinkler", "", "MojmirVinkler.jpg")])
     })
 
-    it("fills a photo-less author page from the team page, matching across titles", () => {
+    it("fills a photo-less author page from the user's photo, matching across titles", () => {
         expect(
-            fillInFromTeamPage(
-                [author("Bastian Herre", "bastian-herre", null)],
-                ["Bastian Herre"],
-                teamPagePhotos
+            fillInFromUserPhotos(
+                [author("Dr. Bastian Herre", "bastian-herre", null)],
+                ["Dr. Bastian Herre"],
+                userPhotos
             )
         ).toEqual([
-            author("Bastian Herre", "bastian-herre", "BastianHerre.jpg"),
+            author("Dr. Bastian Herre", "bastian-herre", "BastianHerre.jpg"),
         ])
     })
 
     it("leaves out people with neither, so they show initials", () => {
-        expect(
-            fillInFromTeamPage([], ["Lars Yencken"], teamPagePhotos)
-        ).toEqual([])
+        expect(fillInFromUserPhotos([], ["Lars Yencken"], userPhotos)).toEqual(
+            []
+        )
     })
 })

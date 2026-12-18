@@ -14,6 +14,7 @@ export class UserEditPage extends Component<{ userId: number }> {
 
     user: UserIndexMeta | undefined = undefined
     isSaved: boolean = false
+    photoError: string | undefined = undefined
 
     constructor(props: { userId: number }) {
         super(props)
@@ -21,6 +22,7 @@ export class UserEditPage extends Component<{ userId: number }> {
         makeObservable(this, {
             user: observable,
             isSaved: observable,
+            photoError: observable,
         })
     }
 
@@ -36,6 +38,14 @@ export class UserEditPage extends Component<{ userId: number }> {
                         label="Full Name"
                         field="fullName"
                         store={user}
+                    />
+                    <BindString
+                        label="Photo"
+                        field="photo"
+                        store={user}
+                        placeholder="e.g. firstname-lastname.jpg"
+                        helpText="The filename of an image on the Images page. Data pages show it beside the datasets this person manages when their author page has no photo, or they have no author page."
+                        errorMessage={this.photoError}
                     />
                     <Toggle
                         label="User has access"
@@ -55,12 +65,14 @@ export class UserEditPage extends Component<{ userId: number }> {
 
     async save() {
         if (this.user) {
-            await this.context.admin.requestJSON(
-                `/api/users/${this.props.userId}`,
-                this.user,
-                "PUT"
-            )
-            this.isSaved = true
+            const json = await this.context.admin.requestJSON<{
+                success: boolean
+                errorMessage?: string
+            }>(`/api/users/${this.props.userId}`, this.user, "PUT")
+            runInAction(() => {
+                this.isSaved = json.success
+                this.photoError = json.errorMessage
+            })
         }
     }
 

@@ -50,3 +50,5 @@ fields:
     description: Slack member ID (e.g. U01THNNPDCG) for integration with Slack notifications
   dataInsightFolderId:
     description: Folder ID for organizing data insights content
+  photo:
+    description: Filename of the user's photo among the uploaded images (the images table). Data pages show it beside the datasets the user manages when the user has no author page photo; NULL shows their initials

@@ -2,6 +2,7 @@ import * as _ from "lodash-es"
 import { DbPlainUser, UsersTableName, JsonError } from "@ourworldindata/types"
 import { parseIntOrUndefined } from "@ourworldindata/utils"
 import { getUserById, updateUser, insertUser } from "../../db/model/User.js"
+import { getImagesByFilenames } from "../../db/model/Image.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import * as db from "../../db/db.js"
 import { Request } from "../authentication.js"
@@ -22,7 +23,8 @@ export async function getUsers(
                 "createdAt" satisfies keyof DbPlainUser,
                 "updatedAt" satisfies keyof DbPlainUser,
                 "lastLogin" satisfies keyof DbPlainUser,
-                "lastSeen" satisfies keyof DbPlainUser
+                "lastSeen" satisfies keyof DbPlainUser,
+                "photo" satisfies keyof DbPlainUser
             )
             .from<DbPlainUser>(UsersTableName)
             .orderBy("lastSeen", "desc"),
@@ -68,8 +70,23 @@ export async function updateUserHandler(
 
     user.fullName = req.body.fullName
     user.isActive = req.body.isActive
+    if (req.body.photo !== undefined) {
+        user.photo = req.body.photo?.trim() || null
+        if (
+            user.photo &&
+            (await getImagesByFilenames(trx, [user.photo])).length === 0
+        )
+            return {
+                success: false,
+                errorMessage: `There is no image named "${user.photo}" on the Images page`,
+            }
+    }
 
-    await updateUser(trx, userId, _.pick(user, ["fullName", "isActive"]))
+    await updateUser(
+        trx,
+        userId,
+        _.pick(user, ["fullName", "isActive", "photo"])
+    )
 
     return { success: true }
 }
