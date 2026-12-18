@@ -20,7 +20,6 @@ import {
     TagGraphRootName,
     DbPlainPostGdocLink,
     ContentGraphLinkType,
-    OwidGdoc,
     DbPlainTag,
     MinimalExplorerInfo,
     DbEnrichedImage,
@@ -43,7 +42,6 @@ import {
     DbRawPostGdoc,
     UNLISTED_TAG_NAME,
 } from "@ourworldindata/types"
-import { gdocFromJSON } from "./model/Gdoc/GdocFactory.js"
 import { getCanonicalUrl } from "@ourworldindata/components"
 import { rawGdocToMinimalPost } from "./model/Gdoc/GdocBase.js"
 import {
@@ -731,29 +729,6 @@ export async function getStaticVizLinkTargets(
         WHERE linkType = '${ContentGraphLinkType.StaticViz}'
         `
     )
-}
-
-/**
- * Get the slugs of all datapages that are linked to in KeyIndicator blocks
- * Optionally exclude homepage KeyIndicator blocks, because for prefetching (the one current usecase for this function)
- * the SiteBaker fetches the indicator metadata separately
- */
-export async function getLinkedIndicatorSlugs({
-    knex,
-    excludeHomepage = false,
-}: {
-    knex: KnexReadonlyTransaction
-    excludeHomepage: boolean
-}): Promise<Set<string>> {
-    let rawQuery = `-- sql
-        SELECT * FROM posts_gdocs WHERE published = TRUE`
-    if (excludeHomepage) {
-        rawQuery += ` AND type != '${OwidGdocType.Homepage}'`
-    }
-    return knexRaw<OwidGdoc>(knex, rawQuery)
-        .then((gdocs) => gdocs.map((gdoc) => gdocFromJSON(gdoc)))
-        .then((gdocs) => gdocs.flatMap((gdoc) => gdoc.linkedKeyIndicatorSlugs))
-        .then((slugs) => new Set(slugs))
 }
 
 export async function selectReplacementChainForImage(

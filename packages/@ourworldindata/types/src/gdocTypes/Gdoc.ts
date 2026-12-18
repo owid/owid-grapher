@@ -65,8 +65,6 @@ export interface LinkedChart {
     subtitle?: string
     thumbnail?: string
     tags: string[]
-    tab?: GrapherTabConfigOption
-    indicatorId?: number // in case of a datapage
     archivedPageVersion?: ArchivedPageVersion | undefined
     dimensionSlugs?: string[] // for validating mdim links, to make sure the query params are correct
 }
@@ -92,15 +90,16 @@ export interface LinkedStaticViz {
 }
 
 /**
- * A linked indicator is derived from a linked grapher's config (see: getVariableOfDatapageIfApplicable)
- * e.g. https://ourworldindata.org/grapher/tomato-production -> config for grapher with { slug: "tomato-production" } -> indicator metadata
- * currently we only attach a small amount of metadata that we need for key-indicator blocks.
- * In the future we might want to attach more metadata, e.g. the indicator's description, source, etc
+ * A linked indicator is keyed by a key-indicator block's `datapageUrl` and
+ * derived from a linked grapher's config or multi-dim view (see: loadKeyIndicators).
+ * e.g. https://ourworldindata.org/grapher/tomato-production -> indicator metadata
+ * Currently we only attach the metadata needed for key-indicator blocks.
  */
 export interface LinkedIndicator {
     id: number
     title: string
     attributionShort?: string
+    tab: GrapherTabConfigOption
 }
 
 /**
@@ -149,7 +148,7 @@ export interface OwidGdocBaseInterface {
     linkedCharts?: Record<string, LinkedChart>
     linkedNarrativeCharts?: Record<string, NarrativeChartInfo>
     linkedStaticViz?: Record<string, LinkedStaticViz>
-    linkedIndicators?: Record<number, LinkedIndicator>
+    linkedIndicators?: Record<string, LinkedIndicator>
     linkedCallouts?: LinkedCallouts
     imageMetadata?: Record<string, ImageMetadata>
     tags?: MinimalTag[] | null

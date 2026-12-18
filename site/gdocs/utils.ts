@@ -257,15 +257,15 @@ export const useLinkedChart = (
 }
 
 export const useLinkedIndicator = (
-    id: number
+    url: string
 ): { linkedIndicator?: LinkedIndicator; errorMessage?: string } => {
     const { linkedIndicators } = useContext(AttachmentsContext)
 
-    const linkedIndicator = linkedIndicators?.[id]
+    const linkedIndicator = linkedIndicators?.[url]
 
     if (!linkedIndicator) {
         return {
-            errorMessage: `Indicator with id ${id} not found`,
+            errorMessage: `Indicator for URL ${url} not found`,
         }
     }
 

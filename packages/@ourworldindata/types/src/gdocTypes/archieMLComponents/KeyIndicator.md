@@ -32,10 +32,12 @@ This visualization shows long-run estimates of life expectancy brought together 
 
 - `datapageUrl`: The grapher URL of the datapage to feature; the
   embedded chart, the indicator name and the "Explore the data" button
-  all come from it. It must link to a grapher that is a datapage, and
-  can include query parameters like `?time=earliest..latest` to control
-  the default view. Required; without it the block is dropped and
-  reported as a parse error.
+  all come from it. It must link to a grapher that is a datapage, or to
+  a multi-dim view with a single indicator. Give the view's dimensions
+  in the URL; without them the default view is used. It can include
+  query parameters like `?time=earliest..latest` to control the default
+  view. Required; without it the block is dropped and reported as a
+  parse error.
 - `title`: The card's narrative headline, phrased as the question the
   indicator answers. Required; without it the block is dropped and
   reported as a parse error.

@@ -444,16 +444,32 @@ export async function getVariableTitleMetadataByIds(
         {
             name?: string
             display?: OwidVariableDisplayConfigInterface
-            presentation?: { titlePublic?: string }
+            presentation?: {
+                titlePublic?: string
+                attributionShort?: string
+                titleVariant?: string
+            }
         }
     >
 > {
     if (variableIds.length === 0) return new Map()
     const rows: Pick<
         DbRawVariable,
-        "id" | "name" | "titlePublic" | "display"
+        | "id"
+        | "name"
+        | "titlePublic"
+        | "attributionShort"
+        | "titleVariant"
+        | "display"
     >[] = await knex(VariablesTableName)
-        .select("id", "name", "titlePublic", "display")
+        .select(
+            "id",
+            "name",
+            "titlePublic",
+            "attributionShort",
+            "titleVariant",
+            "display"
+        )
         .whereIn("id", variableIds)
     return new Map(
         rows.map((row) => {
@@ -469,14 +485,20 @@ export async function getVariableTitleMetadataByIds(
                     e
                 )
             }
+            const presentation = omitUndefinedValues({
+                titlePublic: row.titlePublic || undefined,
+                attributionShort: row.attributionShort || undefined,
+                titleVariant: row.titleVariant || undefined,
+            })
             return [
                 row.id,
                 {
                     name: row.name ?? undefined,
                     display,
-                    presentation: row.titlePublic
-                        ? { titlePublic: row.titlePublic }
-                        : undefined,
+                    presentation:
+                        Object.keys(presentation).length > 0
+                            ? presentation
+                            : undefined,
                 },
             ]
         })

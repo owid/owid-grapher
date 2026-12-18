@@ -21,7 +21,7 @@ export type Attachments = {
     donors?: string[]
     linkedAuthors?: LinkedAuthor[]
     linkedCharts: Record<string, LinkedChart>
-    linkedIndicators: Record<number, LinkedIndicator>
+    linkedIndicators: Record<string, LinkedIndicator>
     linkedDocuments: Record<string, OwidGdocMinimalPostInterface>
     imageMetadata: Record<string, ImageMetadata>
     latestDataInsights?: LatestDataInsight[]

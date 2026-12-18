@@ -1398,7 +1398,7 @@
           "name": "datapageUrl",
           "type": "string",
           "optional": false,
-          "description": "The grapher URL of the datapage to feature; the embedded chart, the indicator name and the \"Explore the data\" button all come from it. It must link to a grapher that is a datapage, and can include query parameters like `?time=earliest..latest` to control the default view. Required; without it the block is dropped and reported as a parse error."
+          "description": "The grapher URL of the datapage to feature; the embedded chart, the indicator name and the \"Explore the data\" button all come from it. It must link to a grapher that is a datapage, or to a multi-dim view with a single indicator. Give the view's dimensions in the URL; without them the default view is used. It can include query parameters like `?time=earliest..latest` to control the default view. Required; without it the block is dropped and reported as a parse error."
         },
         {
           "name": "title",
@@ -1482,7 +1482,7 @@
           "name": "blocks",
           "type": "EnrichedBlockKeyIndicator[]",
           "optional": false,
-          "description": "The accordion entries, authored as an `[.+indicators]` section containing `{.key-indicator}` blocks (each needing a `datapageUrl` that links to a grapher backed by a datapage). Anything that isn't a key indicator is ignored with a warning, and the whole collection is dropped with a parse error unless it contains at least two valid key indicators."
+          "description": "The accordion entries, authored as an `[.+indicators]` section containing `{.key-indicator}` blocks (each needing a `datapageUrl` that links to a grapher backed by a datapage, or to a multi-dim view with a single indicator). Anything that isn't a key indicator is ignored with a warning, and the whole collection is dropped with a parse error unless it contains at least two valid key indicators."
         }
       ],
       "valueProps": [],
