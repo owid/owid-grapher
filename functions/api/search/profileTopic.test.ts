@@ -32,6 +32,8 @@ describe(profileTopicQuery, () => {
         expect(profileTopicQuery("electricity mix")).toBe("energy")
         expect(profileTopicQuery("oil consumption")).toBe("energy")
         expect(profileTopicQuery("renewable energy share")).toBe("energy")
+        expect(profileTopicQuery("share of electricity")).toBe("energy")
+        expect(profileTopicQuery("birth rates per country")).toBe("population")
         expect(profileTopicQuery("gdp per capita")).toBeUndefined()
     })
 

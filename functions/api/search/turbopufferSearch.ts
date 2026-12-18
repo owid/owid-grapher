@@ -874,6 +874,12 @@ const PROFILE_MEASURE_WORDS = new Set([
     "rates",
     "total",
     "annual",
+    // Filler that other profiles' titles have ("Isle of Man", "Micronesia
+    // (country)"), which would otherwise pick their profile
+    "of",
+    "the",
+    "country",
+    "countries",
 ])
 
 /** Words of the profiles' titles that a query can name a topic with */
