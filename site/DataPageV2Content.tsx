@@ -168,6 +168,7 @@ export const DataPageV2Content = ({
                         {relatedResearch.length > 0 && (
                             <div className="datapage-research-and-writing-v2 col-start-2 span-cols-12">
                                 <DataPageResearchAndWriting
+                                    className="section-wrapper"
                                     relatedResearch={relatedResearch}
                                     showExcerpt
                                 />

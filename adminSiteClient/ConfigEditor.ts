@@ -14,6 +14,7 @@ import {
     GrapherInterface,
     OwidChartDimensionInterface,
     SeriesName,
+    PRODUCTION_CATALOG_URL,
 } from "@ourworldindata/types"
 import { diffGrapherConfigs, mergeGrapherConfigs } from "@ourworldindata/utils"
 import {
@@ -23,8 +24,6 @@ import {
 } from "@ourworldindata/grapher"
 import { EditorFeatures } from "./EditorFeatures.js"
 import { IndicatorStore } from "./indicatorStores.js"
-
-const PUBLIC_CATALOG_URL = "https://catalog.ourworldindata.org"
 
 const EDITOR_TAB_NAMES = [
     "basic",
@@ -128,7 +127,7 @@ export class ConfigEditor {
             adminBaseUrl: this.manager.adminBaseUrl,
             additionalDataLoaderFn: (catalogKey) =>
                 loadCatalogData(catalogKey, {
-                    baseUrl: this.manager.catalogUrl ?? PUBLIC_CATALOG_URL,
+                    baseUrl: this.manager.catalogUrl ?? PRODUCTION_CATALOG_URL,
                 }),
         })
         this.baseConfig = nonEmptyConfig(this.manager.baseConfig)

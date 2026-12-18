@@ -175,55 +175,8 @@
         }
     }
 
-    .related-research__title {
+    .data-page-research-and-writing__title {
         @include datapage-section-title;
-        @include lg-up {
-            margin-bottom: 0px;
-        }
-    }
-
-    .related-research__items {
-        row-gap: 24px;
-    }
-
-    .related-research__item {
-        > .image {
-            min-width: 0;
-        }
-
-        img {
-            display: block;
-            overflow: hidden;
-            width: 100%;
-            height: auto;
-            aspect-ratio: $featured-image-aspect-ratio;
-            object-fit: cover;
-        }
-
-        &:hover h3 {
-            text-decoration: underline;
-        }
-    }
-
-    .related-article__title {
-        @include h3-bold;
-        margin: 0;
-        color: $blue-90;
-    }
-
-    .related-article__excerpt {
-        @include body-3-medium;
-        color: $blue-90;
-        margin: 4px 0 0;
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 3;
-        line-clamp: 3;
-        overflow: hidden;
-    }
-
-    .related-article__authors {
-        color: $blue-50;
     }
 
     .wp-code-snippet {
