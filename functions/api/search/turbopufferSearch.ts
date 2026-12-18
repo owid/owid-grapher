@@ -793,6 +793,167 @@ async function autocompleteSuggestions(
 }
 
 /**
+ * Topics that country profiles cover under a broader title word: "solar"
+ * finds "Energy in <country>" through "energy". Each key is a word of the
+ * profiles' titles, each value the phrases that stand for it.
+ */
+const PROFILE_TOPIC_KEYWORDS: Record<string, string[]> = {
+    energy: [
+        "electricity",
+        "solar",
+        "wind",
+        "nuclear",
+        "renewable",
+        "renewables",
+        "fossil fuel",
+        "fossil fuels",
+        "coal",
+        "oil",
+        "natural gas",
+        "hydropower",
+    ],
+    co2: [
+        "climate",
+        "climate change",
+        "global warming",
+        "carbon",
+        "methane",
+        "ghg",
+    ],
+    health: [
+        "life expectancy",
+        "mortality",
+        "child mortality",
+        "infant mortality",
+        "maternal mortality",
+        "death",
+        "deaths",
+        "causes of death",
+        "death rate",
+        "disease",
+        "diseases",
+        "cancer",
+        "malaria",
+        "hiv",
+        "tuberculosis",
+        "vaccination",
+        "vaccinations",
+        "vaccine",
+        "vaccines",
+        "obesity",
+        "smoking",
+        "healthcare",
+        "suicide",
+    ],
+    population: [
+        "fertility",
+        "fertility rate",
+        "birth rate",
+        "births",
+        "migration",
+        "immigration",
+        "emigration",
+        "demographics",
+        "age structure",
+        "median age",
+        "ageing",
+        "aging",
+    ],
+}
+
+/**
+ * Words that narrow a topic down to a measure of it ("co2 emissions per
+ * capita", "oil consumption", "electricity mix"). A profile covers these, so
+ * they don't stop a query from finding one.
+ */
+const PROFILE_MEASURE_WORDS = new Set([
+    "per",
+    "capita",
+    "share",
+    "consumption",
+    "production",
+    "generation",
+    "mix",
+    "by",
+    "fuel",
+    "source",
+    "sector",
+    "rate",
+    "rates",
+    "total",
+    "annual",
+    // Filler that other profiles' titles have ("Isle of Man", "Micronesia
+    // (country)"), which would otherwise pick their profile
+    "of",
+    "the",
+    "country",
+    "countries",
+])
+
+/** Words of the profiles' titles that a query can name a topic with */
+const PROFILE_TITLE_WORDS = new Set([
+    ...Object.keys(PROFILE_TOPIC_KEYWORDS),
+    "co₂",
+    "emissions",
+    "greenhouse",
+    "demography",
+])
+
+/**
+ * The query to find a profile with when the typed words aren't all in a
+ * profile's title, or undefined when there is none. Its longest topic phrase
+ * becomes the profiles' title word ("solar uk" → "energy uk"), and measure
+ * words go ("co2 emissions per capita" → "co2 emissions") as long as a title
+ * word is left. A phrase word also matches its plural ("birth rates"), and
+ * the last word the start of a phrase's last word, from 4 letters ("sola"
+ * finds "solar", "dea" nothing). The profile query still needs every other
+ * word in the title, so a phrase within a longer query ("palm oil") finds no
+ * profile.
+ */
+export function profileTopicQuery(query: string): string | undefined {
+    const words = query.split(/\s+/).filter(Boolean)
+    let best: { start: number; length: number; titleWord: string } | undefined
+    for (const [titleWord, phrases] of Object.entries(PROFILE_TOPIC_KEYWORDS))
+        for (const phrase of phrases) {
+            const phraseWords = phrase.split(" ")
+            for (
+                let start = 0;
+                start + phraseWords.length <= words.length;
+                start++
+            ) {
+                const matches = phraseWords.every((word, i) => {
+                    const typed = words[start + i]
+                    const isLastTyped = start + i === words.length - 1
+                    if (typed === word || typed === `${word}s`) return true
+                    return isLastTyped && typed.length >= 4
+                        ? word.startsWith(typed)
+                        : false
+                })
+                if (matches && phraseWords.length > (best?.length ?? 0))
+                    best = { start, length: phraseWords.length, titleWord }
+            }
+        }
+    const topicWords = best
+        ? [
+              ...words.slice(0, best.start),
+              best.titleWord,
+              ...words.slice(best.start + best.length),
+          ]
+        : words
+    const withoutMeasures = [
+        ...new Set(
+            topicWords.filter((word) => !PROFILE_MEASURE_WORDS.has(word))
+        ),
+    ]
+    const result =
+        withoutMeasures.length < topicWords.length &&
+        withoutMeasures.some((word) => PROFILE_TITLE_WORDS.has(word))
+            ? withoutMeasures
+            : topicWords
+    return best || result !== topicWords ? result.join(" ") : undefined
+}
+
+/**
  * Answers a type=autocomplete search: a few hits per kind of suggestion the
  * search bar shows, for a query that may end mid-word. What doesn't depend on
  * the reader is cached by query alone, so readers in every country share it.
@@ -830,6 +991,16 @@ export async function autocompleteTurbopuffer(
             }),
             limit: 1,
         })
+    // A profile whose title has the typed words, else one whose topic the
+    // query names ("solar" → "Energy in <country>")
+    const profileFor = async (profileQuery: string): Promise<Row[]> => {
+        const topicQuery = profileTopicQuery(profileQuery)
+        const [byTitle, byTopic] = await Promise.all([
+            profile(profileQuery),
+            topicQuery ? profile(topicQuery) : undefined,
+        ])
+        return byTitle.rows.length > 0 ? byTitle.rows : (byTopic?.rows ?? [])
+    }
     const [{ correctedQuery, ...suggestions }, profiles] = await Promise.all([
         cachedJson(
             request.cache.origin,
@@ -842,12 +1013,12 @@ export async function autocompleteTurbopuffer(
             () => autocompleteSuggestions(request, normalizedQuery, baseUrl),
             request.cache.waitUntil
         ),
-        profile(normalizedQuery),
+        profileFor(normalizedQuery),
     ])
     // A typo matched no profile; the corrected query may
     const profileRows = correctedQuery
-        ? (await profile(correctedQuery)).rows
-        : profiles.rows
+        ? await profileFor(correctedQuery)
+        : profiles
     return {
         query,
         profiles: toAutocompletePageHits(profileRows, baseUrl),
