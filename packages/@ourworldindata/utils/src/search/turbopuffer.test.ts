@@ -79,6 +79,51 @@ describe(turbopufferRegionsForReader, () => {
         country,
     })
 
+    it("goes by the data center running the request over where the reader is", () => {
+        // A bot placed in the US, served from Frankfurt
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "FRA", ...at(37.75, -97.82, "US") },
+                both
+            )
+        ).toEqual(both)
+        // A reader placed in Germany, served from Hong Kong
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "HKG", ...at(52.5, 13.4, "DE") },
+                both
+            )
+        ).toEqual(oregonFirst)
+        // Singapore and São Paulo, with readers placed the other way
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "SIN", country: "JP", continent: "AS" },
+                both
+            )
+        ).toEqual(both)
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "gru", country: "PT", continent: "EU" },
+                both
+            )
+        ).toEqual(oregonFirst)
+    })
+
+    it("goes by where the reader is for a data center it doesn't know", () => {
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "XXX", ...at(-23.5, -46.6, "PT") },
+                both
+            )
+        ).toEqual(oregonFirst)
+        expect(
+            turbopufferRegionsForReader(
+                { colo: "XXX", country: "DE", continent: "EU" },
+                both
+            )
+        ).toEqual(both)
+    })
+
     it("goes by the reader's coordinates over their country", () => {
         // Placed in Portugal by country, but the coordinates are in Brazil
         expect(
