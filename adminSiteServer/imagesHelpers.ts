@@ -2,7 +2,7 @@ import crypto from "crypto"
 import { JsonError, type LiteralsOnly } from "@ourworldindata/types"
 import sharp from "sharp"
 import {
-    CLOUDFLARE_IMAGES_ACCOUNT_ID,
+    CLOUDFLARE_ACCOUNT_ID,
     CLOUDFLARE_IMAGES_API_KEY,
 } from "../settings/serverSettings.js"
 import type Anthropic from "@anthropic-ai/sdk"
@@ -21,6 +21,7 @@ const ALT_TEXT_PROMPT = `Generate alt text for this image, describing it for a v
 - When describing a number range, write "X to Y" not "X-Y".
 - If the image is a generic thumbnail or decorative, describe it in one short sentence.
 - Describe data sources and licenses (if specified)
+- Reply with the alt text only: no label such as "Alt text:", no introduction, no surrounding quotation marks, no markdown.
 Example 1: "Line chart of cumulative burnt area in Europe where the 2022 area is more than double the 2006 to 2021 average, and well above the range for the same period. Source: Global Wildfire Information System (2025). License: CC BY to Our World in Data."
 Example 2: "Changes in forest area by world region since 1990 is a set of bar charts overlaid on a world map to compare forest cover between 1990 and 2025 across different continents. The visualization highlights that while forest area has expanded in regions like Europe and North and Central America, it has significantly declined in South America and parts of Asia. Oceania is shown to have had no change in its total forest area over this period. Data source: Food and Agriculture Organization of the United Nations, Global Forest Resources Assessment (2025). License: CC BY to Our World in Data."`
 
@@ -89,7 +90,7 @@ export async function uploadToCloudflare(filename: string, blob: Blob) {
 
     console.log("Uploading image:", filename)
     const response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_IMAGES_ACCOUNT_ID}/images/v1`,
+        `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/images/v1`,
         {
             method: "POST",
             headers: {
@@ -114,7 +115,7 @@ export async function uploadToCloudflare(filename: string, blob: Blob) {
 
 export async function deleteFromCloudflare(cloudflareId: string) {
     const response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_IMAGES_ACCOUNT_ID}/images/v1/${
+        `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/images/v1/${
             cloudflareId
         }`,
         {

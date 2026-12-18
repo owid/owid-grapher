@@ -8,7 +8,7 @@ export interface FooterManager extends TooltipManager, ActionButtonsManager {
     effectiveNote?: string
     hasOWIDLogo?: boolean
     license?: LicenseOption
-    originUrlWithProtocol?: string
+    originUrl?: string
     detailsOrderedByReference?: string[]
     shouldIncludeDetailsInStaticExport?: boolean
     activeModal?: GrapherModal
@@ -19,9 +19,9 @@ export interface FooterManager extends TooltipManager, ActionButtonsManager {
     isInFullScreenMode?: boolean
     isEmbeddedInAnOwidPage?: boolean
     isEmbeddedInADataPage?: boolean
-    useNewDatapageMetadataLayout?: boolean
     hideNote?: boolean
     hideOriginUrl?: boolean
     isStaticAndSmall?: boolean
+    isLayoutFixed?: boolean
     detailsMarkerInSvg?: DetailsMarker
 }

@@ -9,6 +9,7 @@ import {
     reaction,
     makeObservable,
     comparer,
+    when,
 } from "mobx"
 import {
     bind,
@@ -16,23 +17,22 @@ import {
     sampleFrom,
     exposeInstanceOnWindow,
     QueryParams,
-    MultipleOwidVariableDataDimensionsMap,
     Bounds,
     strToQueryParams,
     queryParamsToStr,
     setWindowQueryStr,
+    registerKeyboardShortcuts,
 } from "@ourworldindata/utils"
 import { BodyPortal } from "@ourworldindata/components"
 import {
     ScaleType,
     AnnotationFieldsInTitle,
     GrapherInterface,
-    LegacyGrapherInterface,
     GrapherTooltipAnchor,
-    NarrativeChartInfo,
     ArchiveContext,
     AdditionalGrapherDataFetchFn,
     GrapherVariant,
+    ChartLabelMode,
     Time,
 } from "@ourworldindata/types"
 import { OwidTable } from "@ourworldindata/core-table"
@@ -48,9 +48,7 @@ import { observer } from "mobx-react"
 import { SourcesModal } from "../modal/SourcesModal"
 import { Command, CommandPalette } from "../controls/CommandPalette"
 import { EmbedModal } from "../modal/EmbedModal"
-import { tinykeys } from "tinykeys"
 import { SelectionArray } from "../selection/SelectionArray"
-import { legacyToOwidTableAndDimensions } from "./LegacyToOwidTable"
 import classnames from "clsx"
 import { SidePanel } from "../sidePanel/SidePanel"
 import { EntitySelector } from "../entitySelector/EntitySelector"
@@ -75,17 +73,15 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     bounds?: Bounds
     /** @internal */
     table?: OwidTable
-    /** @internal */
-    baseUrl?: string
-    /** Base URL that chart page links are derived from: published charts link
-     *  to `<bakedGrapherURL>/<slug>`. Defaults to `"/grapher"`. */
-    bakedGrapherURL?: string
-    /** The URL of the chart's own page, which the title and the "Explore the
-     *  data" button link to and the share menu shares. Overrides the URL
-     *  derived from `bakedGrapherURL` and `slug`. `null` means the chart has
-     *  no such page: the title is plain text, and the "Explore the data"
-     *  button and share menu are not shown. */
-    canonicalUrl?: string | null
+    /** The URL of the chart's own page, without a query string. Without it
+     *  the chart has no page: its title is plain text, and it has no
+     *  "Explore the data" button, share menu, embed code or server-side
+     *  downloads. */
+    chartPageUrl?: string
+    /** Whether `<chartPageUrl>.zip`, `.csv`, `.metadata.json` and `.png` exist */
+    enableServerSideDownloads?: boolean
+    /** URL of the font stylesheet that SVG exports import, `/fonts.css` by default */
+    fontsCssUrl?: string
     /** @internal */
     adminBaseUrl?: string
     /** @internal */
@@ -97,9 +93,11 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     /** @internal */
     staticBounds?: Bounds
     /** @internal */
+    isStaticLayoutResponsive?: boolean
+    /** @internal */
     variant?: GrapherVariant
     /** @internal */
-    useMinimalLabeling?: boolean
+    labelMode?: ChartLabelMode
 
     /** Hide the title. */
     hideTitle?: boolean
@@ -113,6 +111,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hideFullscreenButton?: boolean
     /** Hide the download button. */
     hideDownloadButton?: boolean
+    /** Hide the screenshot button. */
+    hideScreenshotButton?: boolean
     /** Hide the share button. */
     hideShareButton?: boolean
     /** Hide the "Donate" button, which is shown when the chart is rendered
@@ -132,7 +132,8 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     hasTableTab?: boolean
     /** Whether to hide the "Explore the data" button, which links to the
      *  chart's own page. Defaults to `true`, except inside an iframe, where
-     *  the button is always shown. Never shown without a `canonicalUrl`. */
+     *  the button is always shown. Without a `chartPageUrl` it is never
+     *  shown. */
     hideExploreTheDataButton?: boolean
     /** Hide the related question link below the chart. */
     hideRelatedQuestion?: boolean
@@ -150,8 +151,6 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     /** @internal */
     isEmbeddedInADataPage?: boolean
     /** @internal */
-    useNewDatapageMetadataLayout?: boolean
-    /** @internal */
     isConfigReady?: boolean
     /** @internal */
     isDataReady?: boolean
@@ -161,7 +160,7 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     recommendedIframeEmbedHeight?: number
 
     /** @internal */
-    narrativeChartInfo?: MinimalNarrativeChartInfo
+    narrativeChartContext?: NarrativeChartContext
     /** @internal */
     archiveContext?: ArchiveContext
 
@@ -171,10 +170,12 @@ export interface GrapherProgrammaticInterface extends GrapherInterface {
     additionalDataLoaderFn?: AdditionalGrapherDataFetchFn
 }
 
-export type MinimalNarrativeChartInfo = Pick<
-    NarrativeChartInfo,
-    "name" | "parentChartSlug" | "queryParamsForParentChart"
->
+export interface NarrativeChartContext {
+    name: string
+    parentChartSlug: string
+    parentChartPageUrl: string
+    parentChartQueryParams: QueryParams
+}
 
 interface AnalyticsContext {
     slug?: string
@@ -182,7 +183,6 @@ interface AnalyticsContext {
 }
 
 export interface GrapherManager {
-    baseUrl?: string
     queryStr?: string
     selection?: SelectionArray
     focusArray?: FocusArray
@@ -204,9 +204,6 @@ export class Grapher extends React.Component<GrapherProps> {
 
     // stored on Grapher so state is preserved when switching to full-screen mode
 
-    private readonly legacyVariableDataJson:
-        | MultipleOwidVariableDataDimensionsMap
-        | undefined = undefined
     private hasLoggedGAViewEvent = false
     private hasBeenVisible = false
     private uncaughtError: Error | undefined = undefined
@@ -214,11 +211,7 @@ export class Grapher extends React.Component<GrapherProps> {
     constructor(props: { grapherState: GrapherState }) {
         super(props)
 
-        makeObservable<
-            Grapher,
-            "legacyVariableDataJson" | "hasBeenVisible" | "uncaughtError"
-        >(this, {
-            legacyVariableDataJson: observable,
+        makeObservable<Grapher, "hasBeenVisible" | "uncaughtError">(this, {
             hasBeenVisible: observable,
             uncaughtError: observable,
         })
@@ -227,35 +220,6 @@ export class Grapher extends React.Component<GrapherProps> {
     // Convenience method for debugging
     windowQueryParams(str = location.search): QueryParams {
         return strToQueryParams(str)
-    }
-
-    @action.bound private _setInputTable(
-        json: MultipleOwidVariableDataDimensionsMap,
-        legacyConfig: Partial<LegacyGrapherInterface>
-    ): void {
-        // TODO grapher model: switch this to downloading multiple data and metadata files
-
-        const startMark = performance.now()
-        const tableWithColors = legacyToOwidTableAndDimensions(
-            json,
-            legacyConfig.dimensions ?? [],
-            legacyConfig.selectedEntityColors
-        )
-        this.grapherState.createPerformanceMeasurement(
-            "legacyToOwidTableAndDimensions",
-            startMark
-        )
-
-        this.grapherState.inputTable = tableWithColors
-    }
-
-    @action rebuildInputOwidTable(): void {
-        // TODO grapher model: switch this to downloading multiple data and metadata files
-        if (!this.legacyVariableDataJson) return
-        this._setInputTable(
-            this.legacyVariableDataJson,
-            this.grapherState.legacyConfigAsAuthored
-        )
     }
 
     // Keeps a running cache of series colors at the Grapher level.
@@ -333,7 +297,7 @@ export class Grapher extends React.Component<GrapherProps> {
                 fn: (): void => this.randomSelection(num),
             }
         })
-        const shortcuts = [
+        const shortcuts: Command[] = [
             ...temporaryFacetTestCommands,
             {
                 combo: "t",
@@ -470,11 +434,11 @@ export class Grapher extends React.Component<GrapherProps> {
         // if a modal is open, dismiss it instead of exiting full-screen mode
         if (
             this.grapherState.isModalOpen ||
-            this.grapherState.isShareMenuActive
+            this.grapherState.activeActionMenu !== undefined
         ) {
             this.grapherState.isEntitySelectorModalOrDrawerOpen = false
             this.grapherState.activeModal = undefined
-            this.grapherState.isShareMenuActive = false
+            this.grapherState.activeActionMenu = undefined
         } else {
             this.grapherState.isInFullScreenMode = false
         }
@@ -548,7 +512,7 @@ export class Grapher extends React.Component<GrapherProps> {
                 data-grapher-url={JSON.stringify({
                     grapherUrl: this.grapherState.canonicalUrl,
                     narrativeChartName:
-                        this.grapherState.narrativeChartInfo?.name,
+                        this.grapherState.narrativeChartContext?.name,
                     viewConfigId:
                         this.grapherState.analyticsContext.viewConfigId,
                 })}
@@ -560,8 +524,14 @@ export class Grapher extends React.Component<GrapherProps> {
     }
 
     override render(): React.ReactElement | undefined {
-        // Used in the admin to render a static preview of the chart
-        if (this.grapherState.isExportingToSvgOrPng)
+        // Used in the admin to render a static preview of the chart. Guarding
+        // against isRenderingStaticSvg ensures that an unrelated React flush
+        // during a transient SVG export (which uses flushSync) cannot unmount
+        // interactive overlays like DownloadModal or ScreenshotMenu.
+        if (
+            this.grapherState.isExportingToSvgOrPng &&
+            !this.grapherState.isRenderingStaticSvg
+        )
             return <Chart manager={this.grapherState} />
 
         if (this.grapherState.isInFullScreenMode) {
@@ -681,14 +651,14 @@ export class Grapher extends React.Component<GrapherProps> {
                             if (!this.hasLoggedGAViewEvent) {
                                 this.hasLoggedGAViewEvent = true
 
-                                if (this.grapherState.narrativeChartInfo) {
+                                const { narrativeChartContext } =
+                                    this.grapherState
+                                if (narrativeChartContext) {
                                     this.grapherState.analytics.logGrapherView(
-                                        this.grapherState.narrativeChartInfo
-                                            .parentChartSlug,
+                                        narrativeChartContext.parentChartSlug,
                                         {
                                             narrativeChartName:
-                                                this.grapherState
-                                                    .narrativeChartInfo.name,
+                                                narrativeChartContext.name,
                                         }
                                     )
                                     this.hasLoggedGAViewEvent = true
@@ -781,24 +751,31 @@ export class Grapher extends React.Component<GrapherProps> {
     }
 
     private clearFocusMode(): void {
-        // Make it easy to exit focus mode by clearing it when the selection
-        // or view changes. This is disabled in the admin to avoid clearing
-        // focus when authors are editing the chart
-        if (!this.grapherState.isAdmin) {
-            this.grapherState.disposers.push(
-                reaction(
-                    () => [
-                        this.grapherState.facetStrategy,
-                        this.grapherState.selection.selectedEntityNames,
-                        this.grapherState.activeTab,
-                    ],
-                    () => this.grapherState.focusArray.clear(),
-                    // Use structural comparison to detect changes in array
-                    // contents, not just reference
-                    { equals: comparer.structural }
-                )
+        if (this.grapherState.isAdmin) return
+
+        this.grapherState.disposers.push(
+            when(
+                () =>
+                    this.grapherState.isReady &&
+                    !this.grapherState.shouldApplyPeerCountries,
+                () => {
+                    this.grapherState.removeInvalidFocusedSeriesNames()
+                    this.grapherState.disposers.push(
+                        reaction(
+                            () => [
+                                this.grapherState.facetStrategy,
+                                this.grapherState.selection.selectedEntityNames,
+                                this.grapherState.activeTab,
+                            ],
+                            () => this.grapherState.focusArray.clear(),
+                            // Use structural comparison to detect changes in array
+                            // contents, not just reference
+                            { equals: comparer.structural }
+                        )
+                    )
+                }
             )
-        }
+        )
     }
 
     override componentDidMount(): void {
@@ -835,7 +812,10 @@ export class Grapher extends React.Component<GrapherProps> {
                 },
             ])
         )
-        this.unbindKeyboardShortcutsFn = tinykeys(window, keybindings)
+        this.unbindKeyboardShortcutsFn = registerKeyboardShortcuts(
+            window,
+            keybindings
+        )
     }
 
     private unbindKeyboardShortcuts(): void {

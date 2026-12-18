@@ -1,9 +1,7 @@
 import * as _ from "lodash-es"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { unstable_batchedUpdates } from "react-dom"
-import { useSearchParams } from "react-router-dom-v5-compat"
 import * as Sentry from "@sentry/react"
-import { useIsClient } from "usehooks-ts"
 import {
     Grapher,
     GrapherState,
@@ -18,6 +16,9 @@ import {
     MultiDimDataPageConfig,
     extractMultiDimChoicesFromSearchParams,
     isInIFrame,
+    isInSameOriginIFrame,
+    isMultiDimDataExplorer,
+    omitUndefinedValues,
 } from "@ourworldindata/utils"
 import {
     ArchiveContext,
@@ -34,11 +35,11 @@ import {
     PrimaryTopic,
 } from "@ourworldindata/types"
 import AboutThisData from "../AboutThisData.js"
-import TopicTags from "../TopicTags.js"
 import MetadataSection from "../MetadataSection.js"
 import DownloadSection from "../DownloadSection.js"
 import GrapherImage from "../GrapherImage.js"
 import { useMobxStateToReactState } from "../hooks.js"
+import { useSearchParams } from "../useSearchParams.js"
 import { useConfigureWithAiOnMdim } from "../configureWithAi/useSidePanel.js"
 import { MultiDimSettingsPanel } from "./MultiDimDataPageSettingsPanel.js"
 import { getDatapageDataV2, processRelatedResearch } from "../dataPage.js"
@@ -54,11 +55,13 @@ import {
     DATA_API_URL,
     BAKED_GRAPHER_URL,
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     CATALOG_URL,
 } from "../../settings/clientSettings.mjs"
 
 export const OWID_DATAPAGE_CONTENT_ROOT_ID = "owid-datapageJson-root"
 const isIframe = isInIFrame()
+const isInOwnPage = isInSameOriginIFrame()
 
 const useTitleFragments = (config: MultiDimDataPageConfig) => {
     const title = config.config.title
@@ -72,12 +75,13 @@ export type MultiDimDataPageContentProps = {
     canonicalUrl: string
     slug: string | null
     config: MultiDimDataPageConfig
-    tagToSlugMap?: Record<string, string>
     faqEntries?: FaqEntryKeyedByGdocIdAndFragmentId
     primaryTopic?: PrimaryTopic
+    topicArea?: string
     relatedResearchCandidates: DataPageRelatedResearch[]
     imageMetadata: Record<string, ImageMetadata>
     isPreviewing?: boolean
+    isPublished: boolean
     archiveContext?: ArchiveContext
     initialViewData?: MultiDimDataPageInitialViewData
     initialViewDimensions?: MultiDimDimensionChoices
@@ -101,10 +105,11 @@ export function DataPageContent({
     canonicalUrl,
     config,
     isPreviewing,
+    isPublished,
     faqEntries,
     primaryTopic,
+    topicArea,
     relatedResearchCandidates,
-    tagToSlugMap,
     imageMetadata,
     archiveContext,
     initialViewData,
@@ -127,6 +132,12 @@ export function DataPageContent({
                 }),
             manager: managerRef.current,
             archiveContext,
+            chartPageUrl:
+                slug && isPublished
+                    ? `${BAKED_GRAPHER_URL}/${slug}`
+                    : undefined,
+            adminBaseUrl: ADMIN_BASE_URL,
+            fontsCssUrl: FONTS_CSS_URL,
             isConfigReady: false,
         })
     )
@@ -136,7 +147,18 @@ export function DataPageContent({
         useState<MultiDimDataPageInitialViewData | null>(
             initialViewData ?? null
         )
-    const isClient = useIsClient()
+    // The view that varDatapageData belongs to. Used as a `key` to remount
+    // the view-specific sections instead of patching their text in place:
+    // browser translation (e.g. Chrome's) replaces React's text nodes with its
+    // own <font> elements, so in-place updates would leave the old, translated
+    // text behind and the descriptions would pile up. Set together with the
+    // data, not derived from the current settings, because the data arrives
+    // asynchronously after the settings change.
+    const [datapageViewId, setDatapageViewId] = useState<string | undefined>(
+        () =>
+            initialViewDimensions &&
+            config.findViewByDimensions(initialViewDimensions)?.fullConfigId
+    )
 
     // Workaround to prevent a race condition when switching between views.
     // https://github.com/owid/owid-grapher/issues/5727
@@ -144,12 +166,13 @@ export function DataPageContent({
 
     const inputTableFetcher = useMemo(
         () =>
-            getCachingInputTableFetcher(
-                DATA_API_URL,
+            getCachingInputTableFetcher({
+                dataApiUrl: DATA_API_URL,
                 archiveContext,
-                isPreviewing
-            ),
-        [archiveContext, isPreviewing]
+                noCache: isPreviewing,
+                slug: slug ?? undefined,
+            }),
+        [archiveContext, isPreviewing, slug]
     )
 
     const titleFragments = useTitleFragments(config)
@@ -160,6 +183,7 @@ export function DataPageContent({
     const baseGrapherConfig = useBaseGrapherConfig(additionalConfig)
 
     const settings = useMemo(() => {
+        if (!searchParams) return null
         const choices = extractMultiDimChoicesFromSearchParams(
             searchParams,
             config
@@ -167,12 +191,17 @@ export function DataPageContent({
         return config.filterToAvailableChoices(choices).selectedChoices
     }, [searchParams, config])
 
-    const displayedSettings = isClient
-        ? settings
-        : (initialViewDimensions ?? settings)
-    const displayedSearchParams = isClient
-        ? searchParams
-        : new URLSearchParams(initialViewDimensions)
+    const displayedSettings = useMemo(
+        () =>
+            settings ??
+            initialViewDimensions ??
+            config.filterToAvailableChoices({}).selectedChoices,
+        [settings, initialViewDimensions, config]
+    )
+    const displayedSearchParams = useMemo(
+        () => searchParams ?? new URLSearchParams(initialViewDimensions),
+        [searchParams, initialViewDimensions]
+    )
     const fallbackQueryString = initialViewDimensions
         ? `?${new URLSearchParams(initialViewDimensions).toString()}`
         : ""
@@ -209,7 +238,8 @@ export function DataPageContent({
                 viewConfigId: grapherConfigUuid,
             }
             managerRef.current.analyticsContext = analyticsContext
-            managerRef.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${grapherConfigUuid}`
+            if (isPublished)
+                managerRef.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${grapherConfigUuid}`
 
             void Promise.all([variableMetadataPromise, grapherConfigPromise])
                 .then(async ([variableMetadata, grapherConfig]) => {
@@ -221,6 +251,7 @@ export function DataPageContent({
                         ...getDatapageDataV2(mergedMetadata, grapherConfig),
                         faqs: mergedMetadata.presentation?.faqs ?? [],
                     })
+                    setDatapageViewId(grapherConfigUuid)
 
                     const grapherConfigWithBase = {
                         ...grapherConfig,
@@ -233,9 +264,7 @@ export function DataPageContent({
                         if (inputTable) grapherState.inputTable = inputTable
                     })
 
-                    if (slug) {
-                        grapherConfigWithBase.slug = slug // Needed for the URL used for sharing.
-                    }
+                    if (slug) grapherConfigWithBase.slug = slug
                     // Batch the grapher updates to avoid getting intermediate
                     // grapherChangedParams values, which make the URL update
                     // multiple times while flashing.
@@ -278,6 +307,7 @@ export function DataPageContent({
             config,
             inputTableFetcher,
             isPreviewing,
+            isPublished,
             slug,
             baseGrapherConfig,
         ]
@@ -308,7 +338,10 @@ export function DataPageContent({
                 newGrapherParams.mapSelect = ""
             }
 
-            setSearchParams(newSearchParams, { replace: true })
+            setSearchParams(
+                new URLSearchParams(omitUndefinedValues(newSearchParams)),
+                { replace: true }
+            )
             updateGrapher(grapher, selectedChoices, newGrapherParams)
         },
         [config, setSearchParams, updateGrapher]
@@ -323,7 +356,9 @@ export function DataPageContent({
             const grapher = grapherStateRef.current
             if (!grapher) return
             const { selectedChoices } = config.filterToAvailableChoices(choices)
-            setSearchParams(selectedChoices, { replace: true })
+            setSearchParams(new URLSearchParams(selectedChoices), {
+                replace: true,
+            })
             updateGrapher(grapher, selectedChoices, grapherQueryParams)
         },
         [config, setSearchParams, updateGrapher]
@@ -332,15 +367,18 @@ export function DataPageContent({
     useConfigureWithAiOnMdim({
         slug: slug ?? "",
         grapherState: slug ? grapherStateRef.current : null,
-        getChoices: () => settings,
+        getChoices: () => displayedSettings,
         switchView,
         isBusy: isLoadingView,
     })
 
-    useMultiDimAnalytics(slug, config, settings)
+    useMultiDimAnalytics(settings ? slug : null, config, displayedSettings)
 
-    // Set state from query params on page load.
+    // Set state from query params on page load once `useSearchParams` has
+    // hydrated and read `window.location.search`.
+    const hasSearchParams = searchParams !== null
     useEffect(() => {
+        if (!searchParams || !settings) return
         const grapher = grapherStateRef.current
         if (!grapher) return
         const queryParams = {
@@ -352,30 +390,37 @@ export function DataPageContent({
         }
         // this is not taking into account what used to be passed as "manager"
         grapher.externalBounds = bounds
-        grapher.bakedGrapherURL = BAKED_GRAPHER_URL
-        grapher.adminBaseUrl = ADMIN_BASE_URL
         updateGrapher(grapher, settings, queryParams)
         // NOTE (Martin): This is the only way I was able to set the initial
         // state on page load. Reconsider after the Grapher state refactor, i.e.
         // when we decouple Grapher state from the Grapher components. Adding
         // deps properly to the dep array leads to an infinite loop.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
+    }, [hasSearchParams])
 
     // De-mobx grapher.changedParams by transforming it into React state
     const grapherChangedParams = useMobxStateToReactState(
         useCallback(() => grapherStateRef.current?.changedParams, []),
         !!grapherStateRef.current
     )
+    const isGrapherConfigReady = useMobxStateToReactState(
+        useCallback(() => grapherStateRef.current?.isConfigReady, []),
+        !!grapherStateRef.current
+    )
 
     useEffect(() => {
-        if (grapherChangedParams) {
+        if (settings && isGrapherConfigReady && grapherChangedParams) {
             setSearchParams(
-                { ...grapherChangedParams, ...settings },
+                new URLSearchParams(
+                    omitUndefinedValues({
+                        ...grapherChangedParams,
+                        ...settings,
+                    })
+                ),
                 { replace: true }
             )
         }
-    }, [grapherChangedParams, settings, setSearchParams])
+    }, [isGrapherConfigReady, grapherChangedParams, settings, setSearchParams])
 
     const grapherCurrentTitle = useMobxStateToReactState(
         useCallback(() => grapherStateRef.current?.fullTitle, []),
@@ -402,8 +447,6 @@ export function DataPageContent({
             grapherStateRef.current.externalBounds = bounds
         }
     }, [bounds])
-
-    const hasTopicTags = !!config.config.topicTags?.length
 
     const relatedResearch = useMemo(
         () =>
@@ -450,7 +493,7 @@ export function DataPageContent({
             tableForDownload={tableForDownload}
             filteredTableForDownload={filteredTableForDownload}
             yColumns={yColumns}
-            hideRowCounts={!isClient}
+            hideRowCounts={!searchParams}
             archivedChartInfo={archiveContext}
         />
     ) : undefined
@@ -462,15 +505,18 @@ export function DataPageContent({
                 imageMetadata,
                 linkedCharts: {},
                 linkedIndicators: {},
-                relatedCharts: [],
                 tags: [],
             }}
         >
             <div className="DataPageContent MultiDimDataPageContent grid grid-cols-12-full-width">
                 <div className="bg-blue-10 span-cols-14">
                     <div className="header__wrapper grid grid-cols-12-full-width">
-                        <div className="header__left col-start-2 span-cols-8 col-sm-start-2 span-sm-cols-12">
-                            <div className="header__supertitle">Data</div>
+                        <div className="header__left col-start-2 span-cols-12 col-sm-start-2 span-sm-cols-12">
+                            <div className="header__supertitle">
+                                {isMultiDimDataExplorer(config.config)
+                                    ? "Data explorer"
+                                    : "Data"}
+                            </div>
                             <h1 className="header__title">
                                 {config.config.title.title}
                             </h1>
@@ -478,19 +524,12 @@ export function DataPageContent({
                                 {titleFragments}
                             </div>
                         </div>
-                        {hasTopicTags && tagToSlugMap && (
-                            <TopicTags
-                                className="header__right col-start-10 span-cols-4 col-sm-start-2 span-sm-cols-12"
-                                topicTagsLinks={config.config.topicTags ?? []}
-                                tagToSlugMap={tagToSlugMap}
-                            />
-                        )}
                         <div className="settings-row__wrapper col-start-2 span-cols-12 col-sm-start-2 span-sm-cols-12">
                             <MultiDimSettingsPanel
                                 config={config}
                                 settings={displayedSettings}
                                 onChange={handleSettingsChange}
-                                disabled={isLoadingView}
+                                readOnly={isLoadingView}
                             />
                         </div>
                     </div>
@@ -530,8 +569,10 @@ export function DataPageContent({
                         </div>
                         {varDatapageData && (
                             <AboutThisData
+                                key={datapageViewId}
                                 datapageData={varDatapageData}
                                 hasFaq={!!faqEntriesForView?.length}
+                                topicArea={topicArea}
                             />
                         )}
                     </div>
@@ -539,12 +580,14 @@ export function DataPageContent({
                 <div className="col-start-2 span-cols-12">
                     {relatedResearch && relatedResearch.length > 0 && (
                         <DataPageResearchAndWriting
+                            className="section-wrapper"
                             relatedResearch={relatedResearch}
                         />
                     )}
                 </div>
                 {varDatapageData && (
                     <MetadataSection
+                        key={datapageViewId}
                         attributionShort={varDatapageData.attributionShort}
                         attributions={varDatapageData.attributions}
                         canonicalUrl={canonicalUrl}
@@ -575,10 +618,11 @@ export function MultiDimDataPageContent({
     canonicalUrl,
     config,
     isPreviewing,
+    isPublished,
     faqEntries,
     primaryTopic,
+    topicArea,
     relatedResearchCandidates,
-    tagToSlugMap,
     imageMetadata,
     archiveContext,
     initialViewData,
@@ -591,6 +635,16 @@ export function MultiDimDataPageContent({
             queryStr={location.search}
             archiveContext={archiveContext}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
+            // Only on other sites, where nothing around the embed says which
+            // explorer it is. Our own pages either render MultiDim directly
+            // (live articles) or iframe it from the same origin (archived
+            // articles embedding archived pages).
+            explorerTitle={
+                isMultiDimDataExplorer(config.config) && !isInOwnPage
+                    ? config.config.title.title
+                    : undefined
+            }
         />
     ) : (
         <DataPageContent
@@ -598,10 +652,11 @@ export function MultiDimDataPageContent({
             canonicalUrl={canonicalUrl}
             config={config}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             faqEntries={faqEntries}
             primaryTopic={primaryTopic}
+            topicArea={topicArea}
             relatedResearchCandidates={relatedResearchCandidates}
-            tagToSlugMap={tagToSlugMap}
             imageMetadata={imageMetadata}
             archiveContext={archiveContext}
             initialViewData={initialViewData}

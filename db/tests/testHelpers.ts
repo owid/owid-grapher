@@ -1,9 +1,11 @@
 import {
+    AnalyticsGrapherViewsTableName,
     ChartConfigsTableName,
     ChartDimensionsTableName,
     ChartRevisionsTableName,
     ChartSlugRedirectsTableName,
     ChartsTableName,
+    ChartTagsTableName,
     DatasetsTableName,
     AdminApiKeysTableName,
     DbInsertChart,
@@ -14,6 +16,7 @@ import {
     ExplorerViewsTableName,
     ExplorersTableName,
     GrapherInterface,
+    ImagesTableName,
     JobsTableName,
     MultiDimDataPagesTableName,
     MultiDimRedirectsTableName,
@@ -24,8 +27,11 @@ import {
     OriginsVariablesTableName,
     PostsGdocsComponentsTableName,
     PostsGdocsLinksTableName,
+    PostsGdocsMigrationTargetsTableName,
     PostsGdocsTableName,
+    RelatedChartsTableName,
     SourcesTableName,
+    StaticVizTableName,
     TagGraphTableName,
     TagsTableName,
     UsersTableName,
@@ -50,6 +56,8 @@ export const TABLES_IN_USE = [
     ExplorerVariablesTableName,
     ExplorersTableName,
     JobsTableName,
+    RelatedChartsTableName, // Must come before ChartsTableName due to foreign keys
+    ChartTagsTableName, // Must come before ChartsTableName and TagsTableName due to foreign keys
     ChartsTableName,
     OriginsVariablesTableName, // Must come before VariablesTableName and OriginsTableName due to foreign keys
     VariablesTableName, // Must come before SourcesTableName due to foreign key
@@ -59,7 +67,11 @@ export const TABLES_IN_USE = [
     DatasetsTableName,
     PostsGdocsComponentsTableName, // Must come before PostsGdocsTableName due to foreign key
     PostsGdocsLinksTableName, // Must come before PostsGdocsTableName due to foreign key
+    PostsGdocsMigrationTargetsTableName, // Must come before PostsGdocsTableName due to foreign key
     PostsGdocsTableName,
+    StaticVizTableName, // Must come before ImagesTableName due to foreign key
+    ImagesTableName,
+    AnalyticsGrapherViewsTableName,
     AdminApiKeysTableName,
     UsersTableName,
     TagGraphTableName,
@@ -94,7 +106,12 @@ export async function insertTestChart(
     {
         config,
         lastEditedByUserId,
-    }: { config?: GrapherInterface; lastEditedByUserId: number }
+        published = false,
+    }: {
+        config?: GrapherInterface
+        lastEditedByUserId: number
+        published?: boolean
+    }
 ): Promise<{ chartId: number; configId: string; patchConfigId: string }> {
     const configId = await insertTestChartConfig(knexInstance, config)
     const patchConfigId = await insertTestChartConfig(knexInstance, config)
@@ -103,6 +120,7 @@ export async function insertTestChart(
         patchConfigId,
         lastEditedAt: new Date(),
         lastEditedByUserId,
+        published,
     }
     const [chartId] = await knexInstance(ChartsTableName).insert(row)
     return { chartId, configId, patchConfigId }

@@ -1,13 +1,15 @@
+import { reaction } from "mobx"
 import type { GrapherState, SidePanelRenderer } from "@ourworldindata/grapher"
 import type {
     GrapherQueryParams,
     MultiDimDimensionChoices,
 } from "@ourworldindata/types"
-import { SidePanelTabs } from "./SidePanelTabs.js"
+import { FindAViewPanel } from "./FindAViewPanel.js"
 import { PanelStore } from "./configureWithAiStore.js"
 import {
     applyTableSortToGrapherState,
     applyViewToGrapherState,
+    type ConfigureWithAiView,
     dataTableSortToViewSort,
     restoreGrapherState,
     snapshotGrapherState,
@@ -25,7 +27,7 @@ export interface SidePanel {
 const sidePanelFor = (store: PanelStore): SidePanel => ({
     store,
     renderer: ({ entitySelector }) => (
-        <SidePanelTabs store={store} entitySelector={entitySelector} />
+        <FindAViewPanel store={store} entitySelector={entitySelector} />
     ),
 })
 
@@ -42,6 +44,7 @@ export function createGrapherSidePanel(
                 dataTableSortToViewSort(grapherState.dataTableSort),
             applyView: (view) => applyViewToGrapherState(grapherState, view),
             restoreStart: () => restoreGrapherState(grapherState, start),
+            getAvailableEntityNames: () => grapherState.availableEntityNames,
         })
     )
 }
@@ -62,6 +65,16 @@ export function createMdimSidePanel(page: MdimPage): SidePanel {
     const { slug, grapherState, getChoices, switchView } = page
     const startChoices = getChoices()
     const start = snapshotGrapherState(grapherState)
+    // Loading another combination resets Grapher, which clears the table's
+    // sort, so the view's sort goes back on once the reset has cleared it
+    let pending: ConfigureWithAiView | null = null
+    reaction(
+        () => grapherState.dataTableSort,
+        (sort) => {
+            if (pending && sort === undefined)
+                applyTableSortToGrapherState(grapherState, pending)
+        }
+    )
     return sidePanelFor(
         new PanelStore({
             slug,
@@ -77,13 +90,28 @@ export function createMdimSidePanel(page: MdimPage): SidePanel {
                 dataTableSortToViewSort(grapherState.dataTableSort),
             applyView: (view) => {
                 if (!view.options) return
+                pending = view
                 applyTableSortToGrapherState(grapherState, view)
                 switchView(view.options, viewToGrapherQueryParams(view))
             },
+            onViewLoaded: () => {
+                // When the tab changes, the page adjusts the time for the new
+                // tab once the data is in (a table gets a single year), which
+                // undoes a view's range, and with it a sort by change. So the
+                // view's time and sort go back on now that it has loaded.
+                if (pending?.time)
+                    grapherState.populateFromQueryParams({ time: pending.time })
+                if (pending) applyTableSortToGrapherState(grapherState, pending)
+                pending = null
+            },
             restoreStart: () => {
+                pending = null
                 grapherState.dataTableSort = start.dataTableSort
+                grapherState.dataTableColumnFilters =
+                    start.dataTableColumnFilters
                 switchView(startChoices, start.params)
             },
+            getAvailableEntityNames: () => grapherState.availableEntityNames,
         })
     )
 }

@@ -9,8 +9,10 @@ import {
     MdimContext,
     parseJsonReply,
     rankEntities,
+    sanitizePrompts,
     sanitizeSuggestions,
     sanitizeViews,
+    tablePreview,
 } from "./viewfinder.js"
 
 const data = {
@@ -124,7 +126,7 @@ describe("request validation", () => {
             slug: "life-expectancy",
             query: "add Canada",
             queryStr: "",
-            model: "claude-sonnet-5-5",
+            model: "claude-opus-5-5",
             tableSort: null,
         })
         expect(
@@ -146,6 +148,46 @@ describe("request validation", () => {
         expect(
             requestSchema.safeParse({ slug: "../config", query: "q" }).success
         ).toBe(false)
+    })
+})
+
+describe(tablePreview, () => {
+    it("shows every row by value, highest first, like the table's default", () => {
+        expect(
+            tablePreview(
+                data,
+                {
+                    entities: [],
+                    time: null,
+                    tableSort: null,
+                    tableFilter: null,
+                },
+                0
+            )
+        ).toEqual({
+            year: 2022,
+            total: 3,
+            rows: [
+                { entity: "India", value: 12 },
+                { entity: "World", value: 9 },
+                { entity: "Canada", value: 0.3 },
+            ],
+        })
+    })
+
+    it("keeps to the selection and its sort, and finds values within the tolerance", () => {
+        const preview = tablePreview(
+            data,
+            {
+                entities: ["India", "Canada"],
+                time: "1990..2022",
+                tableSort: { column: "relativeChange", order: "asc" },
+                tableFilter: "selection",
+            },
+            1
+        )
+        expect(preview.rows.map((r) => r.entity)).toEqual(["India", "Canada"])
+        expect(preview.rows[0].value).toBeCloseTo(-76.06)
     })
 })
 
@@ -183,6 +225,16 @@ describe(sanitizeViews, () => {
                 tableFilter: "selection",
                 closestMatch: true,
                 facts: null,
+                checkTable: null,
+                // India has no value in 1990, so no change to sort by
+                tablePreview: {
+                    year: 2022,
+                    total: 2,
+                    rows: [
+                        { entity: "Canada", value: expect.closeTo(0.1) },
+                        { entity: "India", value: null },
+                    ],
+                },
             },
         ])
         expect(result.dropped).toEqual(['entity "Atlantis"', 'tab "scatter"'])
@@ -210,9 +262,24 @@ describe(sanitizeViews, () => {
         expect(sanitizeViews("nonsense", singleChart)).toEqual({
             interpretation: "",
             searchQuery: null,
+            followUp: null,
             views: [],
             dropped: [],
         })
+    })
+
+    it("keeps a follow-up only alongside views", () => {
+        const view = { label: "Line chart", tab: "line", entities: [] }
+        expect(
+            sanitizeViews(
+                { views: [view], followUp: "  Only since 2000 " },
+                singleChart
+            ).followUp
+        ).toBe("Only since 2000")
+        expect(
+            sanitizeViews({ views: [], followUp: "Add Ghana" }, singleChart)
+                .followUp
+        ).toBeNull()
     })
 
     it("keeps a short search query for data this chart doesn't have", () => {
@@ -350,9 +417,9 @@ describe(rankEntities, () => {
                 },
                 0
             )
-        ).toEqual({
+        ).toMatchObject({
             entities: ["India", "Canada"],
-            facts: "Highest 2 of the 2 countries with data for 2022",
+            facts: "Picked from the 2 countries with data",
         })
     })
 
@@ -370,9 +437,9 @@ describe(rankEntities, () => {
                 },
                 1
             )
-        ).toEqual({
+        ).toMatchObject({
             entities: ["India"],
-            facts: "Lowest 1 of the 1 countries in Asia with data for 1990 (or the closest year within 1)",
+            facts: "Picked from the 1 country in Asia with data",
         })
     })
 })
@@ -392,10 +459,43 @@ describe("ranked changes", () => {
                 },
                 1
             )
-        ).toEqual({
+        ).toMatchObject({
             // Canada rose (0.2 to 0.3), so it isn't among the falls
             entities: ["India"],
-            facts: "Largest 1 falls from 1990 to 2022, of the 2 countries with data for both years (or the closest year within 1)",
+            facts: "Picked from the 2 countries with data for both years",
+        })
+    })
+
+    it("lists the steps it took and the table that shows them", () => {
+        const ranked = rankEntities(
+            data,
+            {
+                order: "lowest",
+                by: "change",
+                from: 1990,
+                n: 10,
+                year: 2022,
+                continent: "Asia",
+            },
+            1
+        )
+        expect(ranked.steps).toEqual([
+            "Only countries in Asia: 1 in all.",
+            "1 country has data for 1990 and 2022. Where a year is missing, the nearest year within 1 year is used.",
+            "Of those, it fell in 1.",
+            "Ranked by the absolute change from 1990 to 2022. The 1 largest falls are shown.",
+        ])
+        // Every country in the table, filtered and sorted as the ranking
+        // was, so its first rows are the ones the view shows
+        expect(ranked.checkTable).toEqual({
+            time: "1990..2022",
+            tableSort: { column: "change", order: "asc" },
+            tableFilter: "countries",
+            columnFilters: [
+                { kind: "continent", continent: "Asia" },
+                { kind: "threshold", column: "change", op: "lt", value: 0 },
+            ],
+            n: 1,
         })
     })
 
@@ -453,7 +553,7 @@ describe("ranked views", () => {
             time: "2022",
             tableFilter: "selection",
             tableSort: { column: "value", order: "asc" },
-            facts: "Lowest 2 of the 2 countries with data for 2022",
+            facts: "Picked from the 2 countries with data",
         })
     })
 
@@ -470,7 +570,7 @@ describe("ranked views", () => {
             },
             singleChart
         )
-        expect(views[0].facts).toBe("1 of 2 have data for 2000")
+        expect(views[0].facts).toBe("1 of 2 have no data for this year")
     })
 })
 
@@ -515,7 +615,7 @@ describe("ranked views on another MDim combination", () => {
         expect(dropped).toEqual([])
         expect(views[0]).toMatchObject({
             entities: ["India", "World"],
-            facts: "Highest 1 of the 2 countries with data for 2022, plus World",
+            facts: "Picked from the 2 countries with data, plus World",
         })
     })
 
@@ -565,5 +665,37 @@ describe("charts whose countries are fixed", () => {
         expect(dropped).toEqual([
             "view selecting countries on a fixed chart (table)",
         ])
+    })
+})
+
+describe(sanitizePrompts, () => {
+    it("keeps up to four distinct, short links", () => {
+        expect(
+            sanitizePrompts({
+                links: [
+                    "Show data for countries in Africa",
+                    "Show data for countries in Africa",
+                    "",
+                    42,
+                    "x".repeat(71),
+                    "The 10 highest rates today",
+                    "Where has extreme poverty fallen fastest since 2000?",
+                    "How does India compare with its neighbours?",
+                    "A fifth link",
+                ],
+            })
+        ).toEqual({
+            links: [
+                "Show data for countries in Africa",
+                "The 10 highest rates today",
+                "Where has extreme poverty fallen fastest since 2000?",
+                "How does India compare with its neighbours?",
+            ],
+        })
+    })
+
+    it("gives null when no link is usable", () => {
+        expect(sanitizePrompts({ links: [] })).toBeNull()
+        expect(sanitizePrompts("not an object")).toBeNull()
     })
 })

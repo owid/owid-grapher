@@ -16,7 +16,8 @@ const env = getAdminTestEnv()
 describe(validateChartSlug, { timeout: 10000 }, () => {
     it("returns true for a valid grapher URL", async () => {
         await insertTestChart(env.testKnex, {
-            config: { isPublished: true, slug: "life-expectancy" },
+            config: { slug: "life-expectancy" },
+            published: true,
             lastEditedByUserId: env.userId,
         })
 

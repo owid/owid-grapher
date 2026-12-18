@@ -123,6 +123,7 @@ export class TooltipCard extends React.Component<
             titleAnnotation,
             subtitle,
             subtitleFormat,
+            headerAside,
             footer,
             dissolve,
             children,
@@ -167,6 +168,11 @@ export class TooltipCard extends React.Component<
                     >
                         {hasHeader && (
                             <div className="frontmatter">
+                                {headerAside && (
+                                    <div className="frontmatter-aside">
+                                        {headerAside}
+                                    </div>
+                                )}
                                 {title && (
                                     <div className="title">
                                         {title}{" "}
@@ -197,9 +203,9 @@ export class TooltipCard extends React.Component<
                                         "multiple-lines": footer.length > 1,
                                     })}
                                 >
-                                    {footer?.map(({ icon, text }) => (
+                                    {footer?.map(({ icon, text }, index) => (
                                         <div
-                                            key={text}
+                                            key={index}
                                             className={classnames("line", {
                                                 "icon-sig":
                                                     icon ===

@@ -16,7 +16,10 @@
         &.fixed-bottom {
             position: fixed;
             left: 50%;
-            bottom: 4px;
+            // Above Android's gesture bar, which Chrome lets the page reach
+            // once its bottom bar ("the chin") slides away on scroll; the
+            // inset follows it
+            bottom: calc(4px + env(safe-area-inset-bottom, 0px));
             width: calc(100% - 8px);
             z-index: 1070;
             max-width: $max-tooltip-width;
@@ -58,6 +61,12 @@
                 color: black;
                 padding: 8px 12px;
                 border-radius: 3px 3px 0 0;
+                display: flow-root; // contain the floated aside
+
+                .frontmatter-aside {
+                    float: right;
+                    margin-left: 8px;
+                }
 
                 .title,
                 .subtitle {

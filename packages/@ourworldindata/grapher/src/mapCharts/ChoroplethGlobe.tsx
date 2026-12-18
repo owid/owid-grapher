@@ -1,4 +1,5 @@
 import * as _ from "lodash-es"
+import { getVisibleLabels } from "../chart/VisibleChartLabels"
 import React from "react"
 import { computed, action, observable, makeObservable } from "mobx"
 import { observer } from "mobx-react"
@@ -12,7 +13,6 @@ import {
 import { Quadtree, quadtree } from "d3-quadtree"
 import { select } from "d3-selection"
 import { zoom } from "d3-zoom"
-// @ts-expect-error no types available
 import versor from "versor"
 import {
     Bounds,
@@ -316,6 +316,7 @@ export class ChoroplethGlobe extends React.Component<{
 
     @computed private get shouldShowAnnotations(): boolean {
         return !!(
+            getVisibleLabels(this.manager.labelMode).values &&
             this.manager.mapColumn.hasNumberFormatting &&
             !this.mapConfig.tooltipUseCustomLabels
         )

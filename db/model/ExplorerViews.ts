@@ -25,7 +25,6 @@ import { logErrorAndMaybeCaptureInSentry } from "../../serverUtils/errorLog.js"
 import {
     ADMIN_BASE_URL,
     BAKED_BASE_URL,
-    BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
 } from "../../settings/clientSettings.mjs"
@@ -112,8 +111,6 @@ async function fetchExplorerDataForViews(
             row.config
         )
         config.id = row.id // Ensure each grapher has an id
-        config.adminBaseUrl = ADMIN_BASE_URL
-        config.bakedGrapherURL = BAKED_GRAPHER_URL
         return config
     }
     const grapherConfigs = grapherConfigRows.map(parseGrapherConfigFromRow)
@@ -149,7 +146,6 @@ function createExplorerForViews(
         isInStandalonePage: false,
         adminBaseUrl: ADMIN_BASE_URL,
         bakedBaseUrl: BAKED_BASE_URL,
-        bakedGrapherUrl: BAKED_GRAPHER_URL,
         dataApiUrl: DATA_API_URL,
         catalogUrl: CATALOG_URL,
         loadMetadataOnly,

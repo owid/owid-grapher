@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCaretDown, faFilter } from "@fortawesome/free-solid-svg-icons"
-import { TagGraphRoot } from "@ourworldindata/types"
+import { PublicTagGraphArea } from "@ourworldindata/types"
 import { LatestPageHeader } from "./LatestPageHeader.js"
 import { LatestSearchSkeleton } from "./LatestSearchSkeleton.js"
 import { LATEST_TOPIC_FACETS_LABEL } from "./LatestTopicFacets.js"
@@ -20,10 +20,10 @@ import {
 export const LatestPageSkeleton = ({
     topicTagGraph,
 }: {
-    topicTagGraph: TagGraphRoot
+    topicTagGraph: PublicTagGraphArea[]
 }) => {
     const areas = sortTopicAreasByPopularity(
-        topicTagGraph.children.map((child) => child.name)
+        topicTagGraph.map((area) => area.name)
     )
 
     return (

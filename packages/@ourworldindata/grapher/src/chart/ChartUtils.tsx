@@ -53,7 +53,9 @@ import * as R from "remeda"
 export const autoDetectYColumnSlugs = (manager: ChartManager): string[] => {
     if (manager.yColumnSlugs?.length) return manager.yColumnSlugs
     if (manager.yColumnSlug) return [manager.yColumnSlug]
-    return manager.table.numericColumnSlugs
+    return manager.table.numericColumnSlugs.filter(
+        (slug) => slug !== manager.mapColumnSlug
+    )
 }
 
 export const getDefaultFailMessage = (manager: ChartManager): string => {
@@ -195,8 +197,8 @@ export function byHoverThenFocusState(series: {
 
 /**
  * Given a URL for a CF function grapher thumbnail, generate a srcSet for the image at different widths
- * @param defaultSrc - `https://ourworldindata.org/grapher/thumbnail/life-expectancy.png?tab=chart`
- * @returns srcSet - `https://ourworldindata.org/grapher/thumbnail/life-expectancy.png?tab=chart&imWidth=850 850w, https://ourworldindata.org/grapher/thumbnail/life-expectancy.png?tab=chart&imWidth=1700 1700w`
+ * @param defaultSrc - `https://ourworldindata.org/grapher/life-expectancy.png?tab=chart`
+ * @returns srcSet - `https://ourworldindata.org/grapher/life-expectancy.png?tab=chart&imWidth=850 850w, https://ourworldindata.org/grapher/life-expectancy.png?tab=chart&imWidth=1700 1700w`
  */
 export function generateGrapherImageSrcSet(defaultSrc: string): string {
     const url = Url.fromURL(defaultSrc)

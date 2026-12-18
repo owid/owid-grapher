@@ -18,12 +18,12 @@ export interface HeaderManager {
     isSmall?: boolean
     isMedium?: boolean
     isSemiNarrow?: boolean
-    isOnCanonicalUrl?: boolean
     isInIFrame?: boolean
     useBaseFontSize?: boolean
     fontSize?: number
     hideTitle?: boolean
     hideSubtitle?: boolean
     isStaticAndSmall?: boolean
+    isLayoutFixed?: boolean
     detailsMarkerInSvg?: DetailsMarker
 }

@@ -26,7 +26,7 @@ The package has two entry points sharing the same API and type declarations: the
 Two things to include on any page that shows a chart:
 
 - **Styles**: import `@ourworldindata/grapher/grapher.css` (or link it as a stylesheet).
-- **Fonts** (optional but recommended): charts are designed for **Lato** and **Playfair Display** and fall back to system fonts if they're absent. Load them yourself, or include OWID's font stylesheet like the demo pages do: `<link rel="stylesheet" href="https://ourworldindata.org/fonts.css" />`.
+- **Fonts** (optional but recommended): charts are designed for **Lato** and **Playfair Display** and fall back to system fonts if they're absent. Load them yourself, or include OWID's font stylesheet like the demo pages do: `<link rel="stylesheet" href="https://ourworldindata.org/fonts.css" />`. Downloaded SVGs import their fonts from the `fontsCssUrl` config option, `/fonts.css` by default.
 
 ### Quick start
 
@@ -44,7 +44,7 @@ function LifeExpectancyChart() {
         const loader = GrapherLoader.fromApi({
             config: {
                 $schema:
-                    "https://files.ourworldindata.org/schemas/grapher-schema.012.json",
+                    "https://files.ourworldindata.org/schemas/grapher-schema.013.json",
                 title: "Life expectancy",
                 selectedEntityNames: ["World", "Africa", "Europe"],
                 dimensions: [
@@ -87,8 +87,9 @@ yarn build
 
 Two tools help verify the built package (both expect `yarn build` to have run first):
 
-- `yarn testPackage` verifies the package as it would be published. It first packs it to `dist-package/grapher.tgz` (`yarn testPackage:pack` — a `yarn pack`, which applies `publishConfig`, then runs two checks over that tarball, each of which can also run individually after a pack:
-    - `yarn testPackage:vitest` runs the smoke tests in `packageTest/`: they import both JS builds, mount a chart from the built code into a DOM, typecheck a simulated external consumer against the tarball's bundled type declarations — with `moduleResolution: bundler` and `nodenext`, plus a full check of the declaration bundle itself — and run a [publint](https://publint.dev) pass over the tarball's packaging metadata (with one known publint false positive excepted, documented in `packageTest/publint.packagetest.ts`). These tests are intentionally not part of the repo-wide `yarn test` since they depend on `dist/` and the packed tarball.
+- `yarn testPackage` verifies the package as it would be published. It first packs it to `dist-package/grapher.tgz` (`yarn testPackage:pack` — a `yarn pack`, which applies `publishConfig`, then runs three checks over that tarball, each of which can also run individually after a pack:
+    - `yarn testPackage:vitest` runs the smoke tests in `packageTest/`: they import both JS builds, mount a chart from the built code into a DOM, typecheck a simulated external consumer against the tarball's bundled type declarations — with `moduleResolution: bundler` and `nodenext`, plus a full check of the declaration bundle itself These tests are intentionally not part of the repo-wide `yarn test` since they depend on `dist/` and the packed tarball.
+    - `yarn testPackage:publint` runs the [publint](https://publint.dev) CLI over the tarball's packaging metadata (`exports`/`files` consistency, missing entry points, module format). `--strict` makes warnings fail as well as errors; suggestions are printed but don't fail.
     - `yarn testPackage:attw` runs an [`@arethetypeswrong/cli`](https://github.com/arethetypeswrong/arethetypeswrong.github.io) pass over the tarball's types/exports wiring. It checks the `esm-only` profile since the package ships no CJS, and excludes the `./grapher.css` entrypoint, which isn't a resolvable module.
 - `yarn startDemoServer` serves this directory on http://localhost:8433 via `http-server` and opens `/demo.html`, which shows the three `GrapherLoader` variants. `/demo-iframe.html` mounts charts inside `srcdoc` iframes, as some host sites do, to check grapher's iframe-specific behaviour (links, donate button) and the options that turn it off. It's a plain static server, so the demo page loads `dist/` exactly like a CDN consumer would.
 
@@ -98,10 +99,8 @@ The public docs site at [docs.owid.io/projects/grapher](https://docs.owid.io/pro
 
 ### Publishing a release
 
-Releases go to OWID's private registry at `https://packages.owid.io` (set as `publishConfig.registry`). From this directory, with the build verified (`yarn build` + `yarn testPackage`):
+Releases go to OWID's private registry at `https://packages.owid.io` (set as `publishConfig.registry`). A release is a PR that bumps the package version; the `/release-grapher-package` agent skill ([`.claude/skills/release-grapher-package`](../../../.claude/skills/release-grapher-package/SKILL.md)) prepares it: it collects the changes to Grapher and the packages bundled into it since the last release, flags breaking changes and outdated docs, bumps the version, and opens a draft PR with the changelog.
 
-```bash
-yarn bumpp
-```
+To do it by hand: on a `release/grapher-<version>` branch off an up-to-date `master`, change `version` in this package's `package.json`, commit only that file as `chore: release grapher@<version>`, push the branch and open a PR with that same title.
 
-Once that commit & tag are pushed to `master`, a Buildkite pipeline runs a publish and will put the package release both onto our private npm registry, and will make the built files available on our Tailnet.
+Merge the PR as a squash or rebase, so the commit on `master` reads `chore: release grapher@<version>` (the PR title): the Buildkite pipeline publishes the package when it sees that commit message. `.github/workflows/tag-package-releases.yml` also tags the merge commit `grapher@<version>`.

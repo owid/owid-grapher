@@ -1,7 +1,7 @@
 import { Component } from "react"
 import { observer } from "mobx-react"
 import { observable, computed, runInAction, makeObservable } from "mobx"
-import { Prompt } from "react-router-dom"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 
 import { AdminAppContext, AdminAppContextType } from "./AdminAppContext.js"
 import { AdminLayout } from "./AdminLayout.js"
@@ -100,10 +100,7 @@ class SourceEditor extends Component<{ source: SourcePageData }> {
 
         return (
             <main className="SourceEditPage">
-                <Prompt
-                    when={this.isModified}
-                    message="Are you sure you want to leave? Unsaved changes will be lost."
-                />
+                <UnsavedChangesPrompt when={this.isModified} />
                 <section>
                     <h1>Source: {source.name}</h1>
                     <p>

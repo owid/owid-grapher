@@ -10,6 +10,10 @@ import {
     type DataDownloadContextBase,
     type DataDownloadContextServerSide,
 } from "./download.js"
+import {
+    GrapherExport,
+    GrapherRasterizeFn,
+} from "./captionedChart/rasterizeSvg.js"
 import { useIsomorphicLayoutEffect } from "usehooks-ts"
 
 /**
@@ -228,4 +232,130 @@ export function useDismissOnOutsidePointerDownOrUnmount(
             onDismiss()
         }
     }, [onDismiss])
+}
+
+export function useObjectUrl(blob: Blob | undefined): string | undefined {
+    const [entry, setEntry] = useState<{ blob: Blob; url: string } | undefined>(
+        undefined
+    )
+
+    useEffect(() => {
+        if (!blob) return
+        const url = URL.createObjectURL(blob)
+        // Object URLs are external browser resources that must be created and
+        // revoked in an effect to remain safe under React Strict Mode.
+        /* oxlint-disable-next-line react/set-state-in-effect */
+        setEntry({ blob, url })
+        return (): void => URL.revokeObjectURL(url)
+    }, [blob])
+
+    return blob && entry?.blob === blob ? entry.url : undefined
+}
+
+export type RasterizedExportState =
+    | { status: "loading" }
+    | { status: "ready"; result: GrapherExport }
+    | { status: "error" }
+
+export function useRasterizedExport({
+    rasterize,
+    bounds,
+    includeDetails,
+    isWikimediaExport,
+    initialExport,
+    enabled = true,
+}: {
+    rasterize: GrapherRasterizeFn
+    bounds?: Bounds
+    includeDetails: boolean
+    isWikimediaExport?: boolean
+    initialExport?: GrapherExport
+    enabled?: boolean
+}): {
+    state: RasterizedExportState
+    getPromise: () => Promise<GrapherExport> | undefined
+    retry: () => void
+} {
+    const [retryCount, setRetryCount] = useState(0)
+    const boundsWidth = bounds?.width
+    const boundsHeight = bounds?.height
+    const requestKey = `${boundsWidth ?? ""}x${boundsHeight ?? ""}|${includeDetails}|${isWikimediaExport ?? ""}|${retryCount}`
+
+    const [resolved, setResolved] = useState<
+        { key: string; state: RasterizedExportState } | undefined
+    >(() =>
+        initialExport
+            ? {
+                  key: requestKey,
+                  state: { status: "ready", result: initialExport },
+              }
+            : undefined
+    )
+
+    const promiseRef = useRef<Promise<GrapherExport> | undefined>(
+        initialExport ? Promise.resolve(initialExport) : undefined
+    )
+
+    const isAlreadyResolved = resolved?.key === requestKey
+
+    useEffect(() => {
+        if (!enabled || isAlreadyResolved) return
+
+        let cancelled = false
+        const promise = rasterize({
+            includeDetails,
+            bounds:
+                boundsWidth !== undefined && boundsHeight !== undefined
+                    ? new Bounds(0, 0, boundsWidth, boundsHeight)
+                    : undefined,
+            isWikimediaExport,
+        })
+        promiseRef.current = promise
+
+        promise.then(
+            (result) => {
+                if (!cancelled) {
+                    setResolved({
+                        key: requestKey,
+                        state: { status: "ready", result },
+                    })
+                }
+            },
+            (err) => {
+                if (cancelled) return
+                console.error("couldn't render the chart export", err)
+                setResolved({
+                    key: requestKey,
+                    state: { status: "error" },
+                })
+            }
+        )
+
+        return (): void => {
+            cancelled = true
+        }
+    }, [
+        enabled,
+        isAlreadyResolved,
+        rasterize,
+        includeDetails,
+        boundsWidth,
+        boundsHeight,
+        isWikimediaExport,
+        requestKey,
+    ])
+
+    const state: RasterizedExportState =
+        resolved?.key === requestKey ? resolved.state : { status: "loading" }
+
+    const getPromise = useCallback(
+        (): Promise<GrapherExport> | undefined => promiseRef.current,
+        []
+    )
+
+    const retry = useCallback((): void => {
+        setRetryCount((count) => count + 1)
+    }, [])
+
+    return { state, getPromise, retry }
 }

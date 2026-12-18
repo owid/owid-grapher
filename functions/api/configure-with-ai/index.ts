@@ -99,8 +99,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
             )
             return json({ error: "invalid_json", runId, usage }, 502)
         }
-        // A ranking on a combination that isn't shown needs that combination's
-        // data; if it doesn't load, sanitizeViews falls back to sorting
+        // A ranking or a table preview on a combination that isn't shown needs
+        // that combination's data; if it doesn't load, sanitizeViews falls
+        // back to sorting, and the table has no preview
         const rankStarted = Date.now()
         const combinations = new Map<string, CombinationData>()
         await Promise.all(

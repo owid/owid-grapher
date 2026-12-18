@@ -146,21 +146,19 @@ describe(makeRestoredPatchConfig, () => {
         expect(restored.map).toEqual({ region: "Europe" })
     })
 
-    it("keeps the current id, version, slug and publishing state", () => {
+    it("keeps the current id, version and slug", () => {
         const restored = makeRestoredPatchConfig(
             {
                 $schema: latestGrapherConfigSchema,
                 id: 1,
                 version: 5,
                 slug: "old-slug",
-                isPublished: false,
                 title: "Old title",
             },
             {
                 id: 2,
                 version: 9,
                 slug: "current-slug",
-                isPublished: true,
                 title: "Current title",
             }
         )
@@ -170,7 +168,6 @@ describe(makeRestoredPatchConfig, () => {
             id: 2,
             version: 9,
             slug: "current-slug",
-            isPublished: true,
             title: "Old title",
         })
     })
@@ -180,7 +177,6 @@ describe(makeRestoredPatchConfig, () => {
             {
                 $schema: latestGrapherConfigSchema,
                 slug: "old-slug",
-                isPublished: true,
                 title: "Old title",
             },
             { title: "Current title" }

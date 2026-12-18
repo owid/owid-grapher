@@ -7,10 +7,12 @@ import {
     MapRegionName,
     TimeBound,
 } from "@ourworldindata/utils"
+import type { TrackNote } from "@ourworldindata/types"
 import { GlobeController } from "../mapCharts/GlobeController"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faRotateLeft } from "@fortawesome/free-solid-svg-icons"
 import { match } from "ts-pattern"
+import { measureMenuToggleWidth } from "./controlsRow/ControlsRowHelpers"
 
 interface MapResetButtonProps {
     manager: MapResetButtonManager
@@ -43,6 +45,15 @@ export class MapResetButton extends React.Component<{
     ): boolean {
         const menu = new MapResetButton({ manager, action })
         return menu.showMenu
+    }
+
+    static measureWidth(
+        manager: MapResetButtonManager,
+        action: "resetView" | "resetZoom"
+    ): number | undefined {
+        const button = new MapResetButton({ manager, action })
+        if (!button.showMenu) return undefined
+        return measureMenuToggleWidth(button.label)
     }
 
     @computed private get showMenu(): boolean {
@@ -82,8 +93,9 @@ export class MapResetButton extends React.Component<{
             .exhaustive()
     }
 
-    @computed private get trackNote(): string {
+    @computed private get trackNote(): TrackNote {
         return match(this.props.action)
+            .returnType<TrackNote>()
             .with("resetView", () => "map_reset_view")
             .with("resetZoom", () => "map_reset_zoom")
             .exhaustive()

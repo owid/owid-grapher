@@ -1,6 +1,7 @@
 import React, { useMemo } from "react"
 import cx from "clsx"
 import { SimpleMarkdownText } from "@ourworldindata/components"
+import { MapRegionName } from "@ourworldindata/utils"
 import { InteractionState } from "../interaction/InteractionState.js"
 import { RegionMap } from "./RegionMap"
 import { buildCountryMap, TooltipRegion } from "./RegionTooltipData.js"
@@ -9,11 +10,13 @@ import { useStateWithDebouncedClear } from "../hooks.js"
 export function RegionTooltip({
     description,
     regions,
+    mapRegion,
     initiallyHighlightedRegion,
 }: {
     description: string
     regions: readonly TooltipRegion[]
-    initiallyHighlightedRegion: string
+    mapRegion: MapRegionName
+    initiallyHighlightedRegion?: string
 }): React.ReactElement {
     const [activeRegion, setActiveRegion, clearActiveRegion] =
         useStateWithDebouncedClear(initiallyHighlightedRegion)
@@ -35,6 +38,7 @@ export function RegionTooltip({
             <div className="map-container">
                 <RegionMap
                     countries={countries}
+                    mapRegion={mapRegion}
                     highlightedRegion={activeRegion}
                     onRegionHover={setActiveRegion}
                     onRegionLeave={clearActiveRegion}

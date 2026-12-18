@@ -54,6 +54,8 @@ export const regionGroupLabels: Record<RegionGroupKey, string> = {
     fao: "Food and Agriculture Organization regions",
     ihme_gbd: "IHME Global Burden of Disease regions",
     ucdp: "Uppsala Conflict Data Program regions",
+    oecd: "OECD regions", // Organisation for Economic Co-operation and Development
+    eu: "European Union regions",
 
     // Publishers with no region definitions in regions.ts
     unsd: "UN Statistics Division regions",
@@ -63,7 +65,6 @@ export const regionGroupLabels: Record<RegionGroupKey, string> = {
     unicef: "UNICEF regions",
     unaids: "UNAIDS regions", // Joint United Nations Programme on HIV and AIDS
     undp: "UN Development Programme regions",
-    oecd: "OECD regions", // Organisation for Economic Co-operation and Development
 }
 
 const regionGroupKeySet = new Set<string>(Object.keys(regionGroupLabels))

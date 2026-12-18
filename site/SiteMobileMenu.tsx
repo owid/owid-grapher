@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { TagGraphRoot } from "@ourworldindata/utils"
+import { PublicTagGraphArea } from "@ourworldindata/types"
 import classnames from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCaretDown, faTimes } from "@fortawesome/free-solid-svg-icons"
@@ -18,7 +18,7 @@ export const SiteMobileMenu = ({
     tagGraph,
     className,
 }: {
-    tagGraph?: TagGraphRoot
+    tagGraph?: PublicTagGraphArea[]
     className?: string
 }) => {
     const [isFeedbackOpen, setIsFeedbackOpen] = useState(false)
@@ -53,7 +53,7 @@ export const SiteMobileMenu = ({
                 <li>
                     <span className="section__header">Browse by topic</span>
                     <ul className="section__dropdown--topics">
-                        {tagGraph?.children.map((area) => (
+                        {tagGraph?.map((area) => (
                             <SiteMobileArea key={area.id} area={area} />
                         ))}
                     </ul>

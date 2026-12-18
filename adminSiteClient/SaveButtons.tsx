@@ -17,16 +17,15 @@ interface SaveButtonsProps {
 
 @observer
 export class SaveButtons extends Component<SaveButtonsProps> {
-    @action.bound onSave() {
-        void this.props.editor.saveGrapher({
-            onError: () =>
-                notification.error({
-                    title: "Saving failed",
-                    description:
-                        "The host rejected the config; your edits are still here.",
-                    placement: "bottomRight",
-                }),
-        })
+    @action.bound async onSave(): Promise<void> {
+        const isSaved = await this.props.editor.saveGrapher()
+        if (!isSaved)
+            notification.error({
+                title: "Saving failed",
+                description:
+                    "The host rejected the config; your edits are still here.",
+                placement: "bottomRight",
+            })
     }
 
     @computed get editingErrors(): string[] {

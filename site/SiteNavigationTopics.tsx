@@ -1,9 +1,5 @@
 import React, { useState } from "react"
-import {
-    TagGraphNode,
-    TagGraphRoot,
-    getAllChildrenOfArea,
-} from "@ourworldindata/utils"
+import { PublicTagGraphArea } from "@ourworldindata/types"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons"
 import classnames from "clsx"
@@ -14,27 +10,26 @@ export const SiteNavigationTopics = ({
     onClose,
     className,
 }: {
-    tagGraph?: TagGraphRoot
+    tagGraph?: PublicTagGraphArea[]
     onClose: () => void
     className?: string
 }) => {
-    const [activeArea, setActiveArea] = useState<TagGraphNode | null>(
-        tagGraph?.children[0] || null
+    const [activeArea, setActiveArea] = useState<PublicTagGraphArea | null>(
+        tagGraph?.[0] || null
     )
 
+    const activeTopics = activeArea
+        ? activeArea.topics.filter((topic) => topic.slug !== null)
+        : []
+
     // calculate the number of 10 topic columns we need based on the number of topics
-    const numTopicColumns = activeArea
-        ? Math.ceil(
-              getAllChildrenOfArea(activeArea).filter((topic) => topic.slug)
-                  .length / 10
-          )
-        : 1
+    const numTopicColumns = activeArea ? Math.ceil(activeTopics.length / 10) : 1
 
     const stopPropagation = (e: React.MouseEvent) => {
         e.stopPropagation()
     }
 
-    return tagGraph?.children ? (
+    return tagGraph ? (
         <div
             className={classnames("SiteNavigationTopics", className)}
             // hack: this is to make sure the overlay is closed when clicking
@@ -49,7 +44,7 @@ export const SiteNavigationTopics = ({
             <div className="categories" onClick={stopPropagation}>
                 <div className="heading">Browse by topic</div>
                 <ul>
-                    {tagGraph.children.map((area) => (
+                    {tagGraph.map((area) => (
                         <li key={area.id}>
                             <button
                                 aria-label={`Toggle ${area.name} sub-menu`}
@@ -75,11 +70,9 @@ export const SiteNavigationTopics = ({
                     })}
                     onClick={stopPropagation}
                 >
-                    {getAllChildrenOfArea(activeArea)
-                        .filter((topic) => topic.slug)
-                        .map((topic) => (
-                            <SiteNavigationTopic key={topic.id} topic={topic} />
-                        ))}
+                    {activeTopics.map((topic) => (
+                        <SiteNavigationTopic key={topic.id} topic={topic} />
+                    ))}
                 </ul>
             )}
         </div>

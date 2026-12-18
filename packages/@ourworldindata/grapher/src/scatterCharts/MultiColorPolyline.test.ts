@@ -53,3 +53,75 @@ it("merges segments of same color", () => {
     expect(segments[1].points.length).toEqual(3)
     expect(segments[2].points.length).toEqual(2)
 })
+
+it("drops consecutive duplicate points of the same color", () => {
+    const points = [
+        { x: 0, y: 0, color: "#000" },
+        { x: 0, y: 0, color: "#000" },
+        { x: 1, y: 0, color: "#000" },
+        { x: 1, y: 0, color: "#000" },
+        { x: 1.001, y: 0.002, color: "#000" },
+        { x: 2, y: 0, color: "#000" },
+    ]
+    const segments = getSegmentsFromPoints(points)
+
+    expect(segments).toEqual([
+        {
+            color: "#000",
+            points: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 2, y: 0 },
+            ],
+        },
+    ])
+})
+
+it("preserves non-consecutive duplicate points that backtrack", () => {
+    const points = [
+        { x: 0, y: 0, color: "#000" },
+        { x: 1, y: 0, color: "#000" },
+        { x: 0, y: 0, color: "#000" },
+    ]
+    const segments = getSegmentsFromPoints(points)
+
+    expect(segments).toEqual([
+        {
+            color: "#000",
+            points: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 0, y: 0 },
+            ],
+        },
+    ])
+})
+
+it("appends normally when a duplicate coordinate starts a new segment", () => {
+    const points = [
+        { x: 0, y: 0, color: "#000" },
+        { x: 1, y: 0, color: "#000" },
+        { x: 1, y: 0, color: "#111" },
+        { x: 2, y: 0, color: "#111" },
+    ]
+    const segments = getSegmentsFromPoints(points)
+
+    expect(segments).toEqual([
+        {
+            color: "#000",
+            points: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 1, y: 0 },
+            ],
+        },
+        {
+            color: "#111",
+            points: [
+                { x: 1, y: 0 },
+                { x: 1, y: 0 },
+                { x: 2, y: 0 },
+            ],
+        },
+    ])
+})

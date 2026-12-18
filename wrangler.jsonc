@@ -30,6 +30,16 @@
             "binding": "USER_SURVEYS_R2"
         }
     ],
+    "d1_databases": [
+        {
+            "binding": "EMAIL_NOTIFICATIONS_DB",
+            "database_name": "owid-email-notifications-staging",
+            // Local dev (`wrangler pages dev`) uses a local SQLite database
+            // and doesn't care about the id.
+            "database_id": "64184c60-9759-4795-80b0-23fe6385e91b",
+            "migrations_dir": "d1/email-notifications/migrations"
+        }
+    ],
     "vars": {
         "ENV": "development",
         "GRAPHER_CONFIG_R2_BUCKET_FALLBACK_PATH": "v1",
@@ -54,6 +64,14 @@
                     "binding": "USER_SURVEYS_R2"
                 }
             ],
+            "d1_databases": [
+                {
+                    "binding": "EMAIL_NOTIFICATIONS_DB",
+                    "database_name": "owid-email-notifications-staging",
+                    "database_id": "64184c60-9759-4795-80b0-23fe6385e91b",
+                    "migrations_dir": "d1/email-notifications/migrations"
+                }
+            ],
             "vars": {
                 // Overrides for CF preview deployments
                 "MAILGUN_DOMAIN": "mg.ourworldindata.org",
@@ -69,7 +87,10 @@
                 // any raw event count. "0" passes env validation but shouldSample
                 // (Math.random() < 0) is always false, so no events are sent.
                 "CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE": "0",
-                "CATALOG_URL": "https://catalog.ourworldindata.org"
+                "CATALOG_URL": "https://catalog.ourworldindata.org",
+                // The turbopuffer regions /api/search queries, nearest to the
+                // reader first (parseTurbopufferRegions); unset is Frankfurt alone
+                "TURBOPUFFER_REGIONS": "aws-eu-central-1,aws-us-west-2"
             }
         },
         "production": {
@@ -86,6 +107,14 @@
                     "binding": "USER_SURVEYS_R2"
                 }
             ],
+            "d1_databases": [
+                {
+                    "binding": "EMAIL_NOTIFICATIONS_DB",
+                    "database_name": "owid-email-notifications",
+                    "database_id": "e96738dd-27f5-4a8a-825d-1194b8633caf",
+                    "migrations_dir": "d1/email-notifications/migrations"
+                }
+            ],
             "vars": {
                 "ENV": "production",
                 "BAKED_BASE_URL": "https://ourworldindata.org",
@@ -95,7 +124,10 @@
                 "GRAPHER_CONFIG_R2_BUCKET_PATH": "v1",
                 "DATA_API_URL_COMPLETE": "https://api.ourworldindata.org/v1/indicators/",
                 "CLOUDFLARE_GOOGLE_ANALYTICS_SAMPLING_RATE": "0.01",
-                "CATALOG_URL": "https://catalog.ourworldindata.org"
+                "CATALOG_URL": "https://catalog.ourworldindata.org",
+                // The turbopuffer regions /api/search queries, nearest to the
+                // reader first (parseTurbopufferRegions); unset is Frankfurt alone
+                "TURBOPUFFER_REGIONS": "aws-eu-central-1,aws-us-west-2"
             }
         }
     }

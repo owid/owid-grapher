@@ -74,9 +74,11 @@ $lato: $sans-serif-font-stack;
         }
     }
 
-    &:hover {
-        .outer .inner {
-            background: $gray-80;
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            .outer .inner {
+                background: $gray-80;
+            }
         }
     }
 
@@ -91,8 +93,10 @@ $lato: $sans-serif-font-stack;
             transform: translate(13px, 0);
         }
     }
-    &:hover input:checked + .outer .inner {
-        background: color.adjust($active-switch, $lightness: -13%);
+    @media (hover: hover) and (pointer: fine) {
+        &:hover input:checked + .outer .inner {
+            background: color.adjust($active-switch, $lightness: -13%);
+        }
     }
 
     &.labeled-switch--disabled {

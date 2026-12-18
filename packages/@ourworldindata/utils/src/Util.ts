@@ -2,6 +2,7 @@ import * as _ from "lodash-es"
 import * as R from "remeda"
 import { extent } from "d3-array"
 import dayjs from "./dayjs.js"
+import { binarySearchSortedIndex } from "./TypedArrayUtils.js"
 import { formatLocale, FormatLocaleObject } from "d3-format"
 import striptags from "striptags"
 import {
@@ -36,13 +37,9 @@ import {
     UserCountryInformation,
     Time,
     TimeBound,
-    TagGraphRoot,
-    TagGraphRootName,
-    TagGraphNode,
     GrapherInterface,
     DimensionProperty,
     GRAPHER_CHART_TYPES,
-    DbPlainTag,
     AssetMap,
     OwidGdocAnnouncementInterface,
     OwidGdocAboutInterface,
@@ -132,16 +129,37 @@ export type Pair<T> = [T, T]
 // nicer but can cause issues when copy-pasting values into a spreadsheet or script.
 // For that reason we change that back to a plain old hyphen.
 // See https://observablehq.com/@d3/d3v6-migration-guide#minus
+//
+// Building a locale and parsing a specifier is expensive relative to formatting
+// a number, and formatValue asks for a formatter on every call, so both the
+// locale (per currency) and the compiled formatter (per specifier) are cached.
+const formattersByCurrency = new Map<string, FormatLocaleObject["format"]>()
 export const createFormatter = (
-    currency: string = "$"
-): FormatLocaleObject["format"] =>
-    formatLocale({
+    currency: string = ""
+): FormatLocaleObject["format"] => {
+    const cached = formattersByCurrency.get(currency)
+    if (cached) return cached
+
+    const { format } = formatLocale({
         decimal: ".",
         thousands: ",",
         grouping: [3],
         minus: "-",
         currency: [currency, ""],
-    }).format
+    })
+    type NumberFormatter = ReturnType<FormatLocaleObject["format"]>
+    const formatsBySpecifier = new Map<string, NumberFormatter>()
+    const memoizedFormat = (specifier: string): NumberFormatter => {
+        let formatNumber = formatsBySpecifier.get(specifier)
+        if (!formatNumber) {
+            formatNumber = format(specifier)
+            formatsBySpecifier.set(specifier, formatNumber)
+        }
+        return formatNumber
+    }
+    formattersByCurrency.set(currency, memoizedFormat)
+    return memoizedFormat
+}
 
 const getRootSVG = (
     element: Element | SVGGraphicsElement | SVGSVGElement
@@ -246,6 +264,16 @@ export const toStartOfDayUtc = (date: dayjs.Dayjs): dayjs.Dayjs =>
 export function convertDaysSinceEpochToDate(dayAsYear: number): dayjs.Dayjs {
     // Same as epochDate().add(dayAsYear, "days"), but faster!
     return dayjs.utc(epochTimestamp() + Math.round(dayAsYear) * MS_PER_DAY)
+}
+
+/**
+ * The UTC year of a day given as days since the epoch. Same as
+ * convertDaysSinceEpochToDate(day).year(), without creating a dayjs object
+ */
+export function getYearFromDaysSinceEpoch(daysSinceEpoch: number): number {
+    return new Date(
+        epochTimestamp() + Math.round(daysSinceEpoch) * MS_PER_DAY
+    ).getUTCFullYear()
 }
 
 // Inverse of convertDaysSinceEpochToDate.
@@ -548,17 +576,26 @@ export const TESTING_ONLY_disable_guid = (): boolean =>
 /** Decimal places a number keeps when it is written into an SVG attribute */
 export const SVG_PRECISION = 2
 
+const SVG_PRECISION_FACTOR = 10 ** SVG_PRECISION
+
+/**
+ * Note: Decimal ties round by their binary representation
+ * (1.005 is stored as 1.00499…, so it rounds to 1), which is invisible at
+ * SVG precision.
+ */
 export function roundForSvg(value: number): number {
-    return _.round(value, SVG_PRECISION)
+    // Many coordinates are already whole pixels
+    if (Number.isInteger(value)) return value
+    return Math.round(value * SVG_PRECISION_FACTOR) / SVG_PRECISION_FACTOR
 }
 
 /** Create an SVG path from an array of points */
 export const pointsToPath = (points: Point[]): string => {
-    let path = ""
-    for (let i = 0; i < points.length; i++) {
-        const x = roundForSvg(points[i].x)
-        const y = roundForSvg(points[i].y)
-        path += i === 0 ? `M${x} ${y}` : `L${x} ${y}`
+    if (points.length === 0) return ""
+    let path = `M${roundForSvg(points[0].x)} ${roundForSvg(points[0].y)}`
+    for (let i = 1; i < points.length; i++) {
+        const point = points[i]
+        path += `L${roundForSvg(point.x)} ${roundForSvg(point.y)}`
     }
     return path
 }
@@ -619,14 +656,6 @@ export const isTouchDevice = (): boolean =>
 // General type representing arbitrary json data; basically a non-nullable 'any'
 export interface Json {
     [x: string]: any
-}
-
-// Escape a function for storage in a csv cell
-export const csvEscape = (value: unknown): string => {
-    const valueStr = _.toString(value)
-    return valueStr.includes(",")
-        ? `"${valueStr.replace(/"/g, '""')}"`
-        : valueStr
 }
 
 // Removes all undefineds from an object.
@@ -769,14 +798,14 @@ export const getIdealGridParams = ({
 }
 
 export const findClosestTimeIndex = (
-    timesAsc: Time[],
+    timesAsc: ArrayLike<number>,
     targetTime: Time,
     tolerance?: number // When not specified, the tolerance is infinite
 ): Time | undefined => {
-    const closestIndex = R.sortedIndex(timesAsc, targetTime)
+    const closestIndex = binarySearchSortedIndex(timesAsc, targetTime)
 
     // This value is >= targetTime, or undefined in case there is no such value in the arr
-    const higherOrEqualVal = timesAsc.at(closestIndex)
+    const higherOrEqualVal = timesAsc[closestIndex] as Time | undefined
     if (higherOrEqualVal === targetTime) return closestIndex
 
     // if tolerance is set to 0, and no exact match was found, return undefined
@@ -811,12 +840,12 @@ export const isPositiveInfinity = (
 ): timeBound is TimeBoundValue => timeBound === TimeBoundValue.positiveInfinity
 
 export const findClosestTime = (
-    timesAsc: Time[],
+    timesAsc: ArrayLike<number>,
     targetTime: Time,
     tolerance?: number
 ): Time | undefined => {
-    if (isNegativeInfinity(targetTime)) return timesAsc.at(0)
-    if (isPositiveInfinity(targetTime)) return timesAsc.at(-1)
+    if (isNegativeInfinity(targetTime)) return timesAsc[0]
+    if (isPositiveInfinity(targetTime)) return timesAsc[timesAsc.length - 1]
     const index = findClosestTimeIndex(timesAsc, targetTime, tolerance)
     return index !== undefined ? timesAsc[index] : undefined
 }
@@ -837,43 +866,10 @@ export interface DataValue {
     value: number | string | undefined
 }
 
-const valuesAtTimes = (
-    valueByTime: Map<number, string | number>,
-    targetTimes: Time[],
-    tolerance = 0
-): { time: number | undefined; value: string | number | undefined }[] => {
-    const timesAsc = sortNumeric(Array.from(valueByTime.keys()))
-    return targetTimes.map((targetTime) => {
-        const time = findClosestTime(timesAsc, targetTime, tolerance)
-        const value = time === undefined ? undefined : valueByTime.get(time)
-        return {
-            time,
-            value,
-        }
-    })
-}
-
-export const valuesByEntityAtTimes = (
-    valueByEntityAndTime: Map<string, Map<number, string | number>>,
-    targetTimes: Time[],
-    tolerance = 0
-): Map<string, DataValue[]> =>
-    es6mapValues(valueByEntityAndTime, (valueByTime) =>
-        valuesAtTimes(valueByTime, targetTimes, tolerance)
-    )
-
 export const diffDatesInDays = (a: dayjs.Dayjs, b: dayjs.Dayjs): number => {
     const aUtc = toStartOfDayUtc(a)
     const bUtc = toStartOfDayUtc(b)
     return Math.trunc((aUtc.valueOf() - bUtc.valueOf()) / MS_PER_DAY)
-}
-
-export const getYearFromISOStringAndDayOffset = (
-    epoch: string,
-    daysOffset: number
-): number => {
-    const date = dayjs.utc(epoch).add(daysOffset, "day")
-    return date.year()
 }
 
 export const sleep = (ms: number): Promise<void> =>
@@ -1008,7 +1004,10 @@ export function scrollIntoViewIfNeeded(
     }
 }
 
-export function rollingMap<T, U>(array: T[], mapper: (a: T, b: T) => U): U[] {
+export function rollingMap<T, U>(
+    array: ArrayLike<T>,
+    mapper: (a: T, b: T) => U
+): U[] {
     const result: U[] = []
     if (array.length <= 1) return result
     for (let i = 0; i < array.length - 1; i++) {
@@ -1227,6 +1226,25 @@ export const isInIFrame = (): boolean => {
 }
 
 /**
+ * Whether the page is in an iframe whose parent page is on the same origin,
+ * i.e. embedded in one of our own pages (such as an archived article
+ * embedding an archived chart) rather than on another site.
+ *
+ * Browsers only let a frame read its parent's location when both share an
+ * origin; for a cross-origin parent the access throws.
+ */
+export const isInSameOriginIFrame = (): boolean => {
+    try {
+        return (
+            window.self !== window.parent &&
+            window.parent.location.origin === window.location.origin
+        )
+    } catch {
+        return false
+    }
+}
+
+/**
  * Attributes that make a link open in a new tab, to spread onto an `<a>`.
  * Only puts them when `openInNewTab` is truthy.
  *
@@ -1404,6 +1422,7 @@ export function extractGdocPageData(gdoc: OwidGdoc) {
         "breadcrumbs",
         "manualBreadcrumbs",
         "tags",
+        "topicArea",
     ])
 
     // Also generic properties. A separate function call because R.pick can only take so many arguments before TS complains
@@ -1416,7 +1435,6 @@ export function extractGdocPageData(gdoc: OwidGdoc) {
         "linkedIndicators",
         "linkedCallouts",
         "imageMetadata",
-        "relatedCharts",
     ])
 
     const commonProps = {
@@ -1464,6 +1482,12 @@ export function extractGdocPageData(gdoc: OwidGdoc) {
                 ...R.pick(featuredVizGdoc, ["bespokeMetadata"]),
             }
         })
+        .when(checkIsGdocPost, (postGdoc) => {
+            return {
+                ...commonProps,
+                ...R.pick(postGdoc, ["allChartsBlockResults"]),
+            }
+        })
         .otherwise(() => commonProps)
 }
 
@@ -1495,6 +1519,17 @@ export function deserializeOwidGdocPageData(
         updatedAt: json.updatedAt ? new Date(json.updatedAt) : null,
     } as OwidGdocPageProps
 }
+
+// Synchronous feature check for writing rich items (e.g. PNG images) to the
+// clipboard. Notably, `ClipboardItem` only landed in Firefox 127+, while we
+// still support older Firefox versions (see docs/browser-support.md).
+// Follow up with `canWriteToClipboard()` when you also need to detect denied
+// permissions (such as iframes without `allow="clipboard-write"`).
+export const hasClipboardWriteApi = (): boolean =>
+    typeof navigator !== "undefined" &&
+    "clipboard" in navigator &&
+    typeof navigator.clipboard?.write === "function" &&
+    typeof ClipboardItem !== "undefined"
 
 // Checking whether we have clipboard write access is surprisingly complicated.
 // For example, if a chart is embedded in an iframe, then Chrome will prevent the
@@ -1560,19 +1595,29 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 // Memoization for immutable getters. Run the function once for this instance and cache the result.
+// The result is stored as an own data property under the getter's name, shadowing the prototype
+// getter, so later reads are plain property reads that never call back into this function.
+//
+// Because of that shadowing, never read an @imemo getter through `super` from an override
+// that isn't @imemo itself: the first `super.x` read pins the base value onto the instance,
+// and the overriding getter is never called again for that instance. Likewise, a test spy
+// on an @imemo getter only sees the first read of each instance.
+//
+// Private getters (`get #x()`) aren't supported: a public property can't shadow a private name,
+// so the getter would run again on every read and fail to redefine the cached property.
 export const imemo = <Type, This extends Record<string, any>>(
     target: () => Type,
     context: ClassGetterDecoratorContext<This, Type>
 ) => {
     const { name } = context
-    const propName = `${String(name)}_memoized`
+    if (context.private)
+        throw new TypeError(
+            `@imemo can't decorate the private getter ${String(name)}`
+        )
 
     return function (this: This): Type {
-        if (propName in this) {
-            return this[propName]
-        }
         const value = target.call(this)
-        Object.defineProperty(this, propName, {
+        Object.defineProperty(this, name, {
             configurable: false,
             enumerable: false,
             writable: false,
@@ -1744,257 +1789,150 @@ export function traverseEnrichedBlock(
     callback: (x: OwidEnrichedGdocBlock) => void,
     spanCallback?: (x: Span) => void
 ): void {
-    match(node)
-        .with(
-            { type: P.union("sticky-right", "sticky-left", "side-by-side") },
-            (container) => {
-                callback(container)
-                container.left.forEach((leftNode) =>
-                    traverseEnrichedBlock(leftNode, callback, spanCallback)
-                )
-                container.right.forEach((rightNode) =>
-                    traverseEnrichedBlock(rightNode, callback, spanCallback)
-                )
-            }
-        )
-        .with({ type: "gray-section" }, (graySection) => {
-            callback(graySection)
-            graySection.items.forEach((node) =>
-                traverseEnrichedBlock(node, callback, spanCallback)
+    // A plain switch rather than ts-pattern's `match`: this runs for every
+    // block of every gdoc, several times per bake, and `match` builds all of
+    // its branch patterns and closures on each call.
+    const recurse = (child: OwidEnrichedGdocBlock): void =>
+        traverseEnrichedBlock(child, callback, spanCallback)
+    // Without a span callback there's nothing to do for spans, so skip
+    // walking them altogether.
+    const traverseSpan = spanCallback
+        ? (span: Span): void => traverseEnrichedSpan(span, spanCallback)
+        : (): void => undefined
+
+    switch (node.type) {
+        case "sticky-right":
+        case "sticky-left":
+        case "side-by-side":
+            callback(node)
+            node.left.forEach(recurse)
+            node.right.forEach(recurse)
+            return
+        case "gray-section":
+            callback(node)
+            node.items.forEach(recurse)
+            return
+        case "explore-data-section":
+        case "conditional-section":
+        case "expander":
+        case "guided-chart":
+        case "align":
+        case "data-callout":
+        case "data-callout-group":
+        case "pull-chart":
+            callback(node)
+            node.content.forEach(recurse)
+            return
+        case "key-insights":
+            callback(node)
+            node.insights.forEach((insight) => {
+                insight.asset?.forEach(recurse)
+                insight.content.forEach(recurse)
+            })
+            return
+        case "callout":
+            callback(node)
+            if (spanCallback) node.text.forEach(recurse)
+            return
+        case "aside":
+            callback(node)
+            node.caption.forEach(traverseSpan)
+            return
+        case "list":
+        case "numbered-list":
+            callback(node)
+            if (spanCallback) node.items.forEach(recurse)
+            return
+        case "text":
+            callback(node)
+            node.value.forEach(traverseSpan)
+            return
+        case "simple-text":
+            if (spanCallback) spanCallback(node.value)
+            return
+        case "additional-charts":
+            callback(node)
+            node.items.forEach((spans) => spans.forEach(traverseSpan))
+            return
+        case "heading":
+            callback(node)
+            node.text.forEach(traverseSpan)
+            return
+        case "expandable-paragraph":
+            callback(node)
+            node.items.forEach(recurse)
+            return
+        case "table":
+            callback(node)
+            node.rows.forEach((row) =>
+                row.cells.forEach((cell) => cell.content.forEach(recurse))
             )
-        })
-        .with({ type: "explore-data-section" }, (exploreDataSection) => {
-            callback(exploreDataSection)
-            exploreDataSection.content.forEach((node) =>
-                traverseEnrichedBlock(node, callback, spanCallback)
-            )
-        })
-        .with({ type: "conditional-section" }, (conditional) => {
-            callback(conditional)
-            conditional.content.forEach((node) =>
-                traverseEnrichedBlock(node, callback, spanCallback)
-            )
-        })
-        .with({ type: "key-insights" }, (keyInsights) => {
-            callback(keyInsights)
-            keyInsights.insights.forEach((insight) => {
-                insight.asset?.forEach((node) =>
-                    traverseEnrichedBlock(node, callback, spanCallback)
-                )
-                insight.content.forEach((node) =>
-                    traverseEnrichedBlock(node, callback, spanCallback)
-                )
-            })
-        })
-        .with({ type: "expander" }, (expander) => {
-            callback(expander)
-            expander.content.forEach((block) =>
-                traverseEnrichedBlock(block, callback, spanCallback)
-            )
-        })
-        .with({ type: "callout" }, (callout) => {
-            callback(callout)
-            if (spanCallback) {
-                callout.text.forEach((textBlock) =>
-                    traverseEnrichedBlock(textBlock, callback, spanCallback)
-                )
-            }
-        })
-        .with({ type: "aside" }, (aside) => {
-            callback(aside)
-            if (spanCallback) {
-                aside.caption.forEach((span) =>
-                    traverseEnrichedSpan(span, spanCallback)
-                )
-            }
-        })
-        .with({ type: "list" }, (list) => {
-            callback(list)
-            if (spanCallback) {
-                list.items.forEach((textBlock) =>
-                    traverseEnrichedBlock(textBlock, callback, spanCallback)
-                )
-            }
-        })
-        .with({ type: "numbered-list" }, (numberedList) => {
-            callback(numberedList)
-            if (spanCallback) {
-                numberedList.items.forEach((textBlock) =>
-                    traverseEnrichedBlock(textBlock, callback, spanCallback)
-                )
-            }
-        })
-        .with({ type: "text" }, (textNode) => {
-            callback(textNode)
-            if (spanCallback) {
-                textNode.value.forEach((span) => {
-                    traverseEnrichedSpan(span, spanCallback)
-                })
-            }
-        })
-        .with({ type: "simple-text" }, (simpleTextNode) => {
-            if (spanCallback) {
-                spanCallback(simpleTextNode.value)
-            }
-        })
-        .with({ type: "additional-charts" }, (additionalCharts) => {
-            callback(additionalCharts)
-            if (spanCallback) {
-                additionalCharts.items.forEach((spans) => {
-                    spans.forEach((span) =>
-                        traverseEnrichedSpan(span, spanCallback)
-                    )
-                })
-            }
-        })
-        .with({ type: "heading" }, (heading) => {
-            callback(heading)
-            if (spanCallback) {
-                heading.text.forEach((span) => {
-                    traverseEnrichedSpan(span, spanCallback)
-                })
-            }
-        })
-        .with({ type: "expandable-paragraph" }, (expandableParagraph) => {
-            callback(expandableParagraph)
-            expandableParagraph.items.forEach((textBlock) => {
-                traverseEnrichedBlock(textBlock, callback, spanCallback)
-            })
-        })
-        .with({ type: "guided-chart" }, (guidedChart) => {
-            callback(guidedChart)
-            guidedChart.content.forEach((block) => {
-                traverseEnrichedBlock(block, callback, spanCallback)
-            })
-        })
-        .with({ type: "align" }, (align) => {
-            callback(align)
-            align.content.forEach((node) => {
-                traverseEnrichedBlock(node, callback, spanCallback)
-            })
-        })
-        .with({ type: "table" }, (table) => {
-            callback(table)
-            table.rows.forEach((row) => {
-                row.cells.forEach((cell) => {
-                    cell.content.forEach((node) => {
-                        traverseEnrichedBlock(node, callback, spanCallback)
-                    })
-                })
-            })
-        })
-        .with({ type: "blockquote" }, (blockquote) => {
-            callback(blockquote)
-            blockquote.text.forEach((node) => {
-                traverseEnrichedBlock(node, callback, spanCallback)
-            })
-        })
-        .with(
-            {
-                type: "key-indicator",
-            },
-            (keyIndicator) => {
-                callback(keyIndicator)
-                keyIndicator.text.forEach((node) => {
-                    traverseEnrichedBlock(node, callback, spanCallback)
-                })
-            }
-        )
-        .with(
-            { type: "key-indicator-collection" },
-            (keyIndicatorCollection) => {
-                callback(keyIndicatorCollection)
-                keyIndicatorCollection.blocks.forEach((node) =>
-                    traverseEnrichedBlock(node, callback, spanCallback)
-                )
-            }
-        )
-        .with({ type: "people" }, (people) => {
-            callback(people)
-            for (const item of people.items) {
-                traverseEnrichedBlock(item, callback, spanCallback)
-            }
-        })
-        .with({ type: "people-rows" }, (peopleRows) => {
-            callback(peopleRows)
-            for (const person of peopleRows.people) {
-                traverseEnrichedBlock(person, callback, spanCallback)
-            }
-        })
-        .with({ type: "person" }, (person) => {
-            callback(person)
-            for (const node of person.text) {
-                traverseEnrichedBlock(node, callback, spanCallback)
-            }
-        })
-        .with({ type: "data-callout" }, (dataCallout) => {
-            callback(dataCallout)
-            for (const node of dataCallout.content) {
-                traverseEnrichedBlock(node, callback, spanCallback)
-            }
-        })
-        .with({ type: "data-callout-group" }, (dataCalloutGroup) => {
-            callback(dataCalloutGroup)
-            for (const node of dataCalloutGroup.content) {
-                traverseEnrichedBlock(node, callback, spanCallback)
-            }
-        })
-        .with({ type: "chart-rows" }, (block) => {
-            callback(block)
-            for (const row of block.rows) {
-                for (const node of row.content) {
-                    traverseEnrichedBlock(node, callback, spanCallback)
-                }
-            }
-        })
-        .with({ type: "pull-chart" }, (block) => {
-            callback(block)
-            for (const node of block.content) {
-                traverseEnrichedBlock(node, callback, spanCallback)
-            }
-        })
-        .with(
-            {
-                type: P.union(
-                    "chart-story",
-                    "chart",
-                    "narrative-chart",
-                    "code",
-                    "cookie-notice",
-                    "cta",
-                    "donors",
-                    "horizontal-rule",
-                    "html",
-                    "image",
-                    "video",
-                    "missing-data",
-                    "prominent-link",
-                    "pull-quote",
-                    "recirc",
-                    "subscribe-banner",
-                    "resource-panel",
-                    "research-and-writing",
-                    "sdg-grid",
-                    "sdg-toc",
-                    "ltp-toc",
-                    "topic-page-intro",
-                    "all-charts",
-                    "explorer-tiles",
-                    "pill-row",
-                    "homepage-search",
-                    "homepage-intro",
-                    "featured-metrics",
-                    "featured-data-insights",
-                    "latest-data-insights",
-                    "socials",
-                    "static-viz",
-                    "country-profile-selector",
-                    "bespoke-component"
-                ),
-            },
-            callback
-        )
-        .exhaustive()
+            return
+        case "blockquote":
+        case "key-indicator":
+        case "person":
+            callback(node)
+            node.text.forEach(recurse)
+            return
+        case "key-indicator-collection":
+            callback(node)
+            node.blocks.forEach(recurse)
+            return
+        case "people":
+            callback(node)
+            node.items.forEach(recurse)
+            return
+        case "people-rows":
+            callback(node)
+            node.people.forEach(recurse)
+            return
+        case "chart-rows":
+            callback(node)
+            node.rows.forEach((row) => row.content.forEach(recurse))
+            return
+        case "chart-story":
+        case "chart":
+        case "narrative-chart":
+        case "code":
+        case "cookie-notice":
+        case "cta":
+        case "donors":
+        case "horizontal-rule":
+        case "html":
+        case "image":
+        case "video":
+        case "missing-data":
+        case "prominent-link":
+        case "pull-quote":
+        case "recirc":
+        case "subscribe-banner":
+        case "resource-panel":
+        case "research-and-writing":
+        case "sdg-grid":
+        case "sdg-toc":
+        case "ltp-toc":
+        case "topic-page-intro":
+        case "all-charts":
+        case "explorer-tiles":
+        case "pill-row":
+        case "homepage-search":
+        case "homepage-intro":
+        case "featured-metrics":
+        case "featured-data-insights":
+        case "latest-data-insights":
+        case "socials":
+        case "static-viz":
+        case "country-profile-selector":
+        case "bespoke-component":
+            callback(node)
+            return
+    }
+    // Every case returns, so this is reached only for a block type the switch
+    // doesn't handle: a type error at compile time, a throw at runtime.
+    const unknownBlock: never = node
+    throw new Error(
+        `Unknown enriched block type: ${(unknownBlock as { type?: string }).type}`
+    )
 }
 
 /**
@@ -2137,7 +2075,7 @@ export function sentenceCaseIfNotTopicPage(
 }
 
 const topicPageTitleHeadings = {
-    keyCharts: "Key Charts",
+    allCharts: "All Charts",
     featuredData: "Featured Data",
     dataInsights: "Data Insights",
     researchAndWriting: RESEARCH_AND_WRITING_DEFAULT_HEADING,
@@ -2188,7 +2126,7 @@ export function generateToc(
 
             if (child.type === "all-charts") {
                 toc.push({
-                    title: getTopicPageHeading("keyCharts", gdocType),
+                    title: getTopicPageHeading("allCharts", gdocType),
                     slug: ALL_CHARTS_ID,
                     isSubheading: false,
                 })
@@ -2477,107 +2415,6 @@ export function commafyNumber(value: number): string {
 
 export function isFiniteWithGuard(value: unknown): value is number {
     return isFinite(value as any)
-}
-
-/**
- * Collapse all paths to topic tags into a single array of unique parent tag
- * names, including the original tags if they are topics. This is used across
- * all Algolia indexing utilities to ensure comprehensive search results when
- * faceting by topic.
- *
- * Use with getTagHierarchiesByChildName to get the topic hierarchies
- *
- */
-export const getUniqueNamesFromTagHierarchies = (
-    tagNames: string[],
-    tagHierarchiesByChildName: Record<
-        string,
-        Pick<DbPlainTag, "id" | "name" | "slug">[][]
-    >
-): string[] => {
-    return R.unique(
-        tagNames.flatMap((tagName) =>
-            (tagHierarchiesByChildName[tagName] ?? []) // fallback for non-topic tags
-                .flatMap((tagHierarchy) => tagHierarchy.map((tag) => tag.name))
-        )
-    )
-}
-
-export function createTagGraph(
-    tagGraphByParentId: Record<number, any>,
-    rootId: number
-): TagGraphRoot {
-    const tagGraph: TagGraphRoot = {
-        id: rootId,
-        name: TagGraphRootName,
-        slug: null,
-        isTopic: false,
-        isSearchable: false,
-        path: [rootId],
-        weight: 0,
-        children: [],
-    }
-
-    function recursivelySetChildren(node: TagGraphNode): TagGraphNode {
-        const children = tagGraphByParentId[node.id]
-        if (!children) return node
-
-        for (const child of children) {
-            const childNode: TagGraphNode = {
-                id: child.childId,
-                path: [...node.path, child.childId],
-                name: child.name,
-                slug: child.slug,
-                isTopic: child.isTopic,
-                isSearchable: child.isSearchable,
-                weight: child.weight,
-                children: [],
-            }
-
-            node.children.push(recursivelySetChildren(childNode))
-        }
-        return node
-    }
-
-    return recursivelySetChildren(tagGraph) as TagGraphRoot
-}
-
-export const getAllChildrenOfArea = (area: TagGraphNode): TagGraphNode[] => {
-    const children = []
-    for (const child of area.children) {
-        children.push(child)
-        children.push(...getAllChildrenOfArea(child))
-    }
-    return children
-}
-
-/**
- * topicTagGraph.json includes sub-areas: non-searchable tags that have searchable children
- * e.g. "Health" is an area, "Life & Death" is a sub-area, and "Life Expectancy" is a topic,
- * This function flattens the graph by removing sub-areas and moving their children up to the area level
- * e.g. "Life Expectancy" becomes a child of "Health" instead of "Life & Death"
- * We need this because the all-topics section on the homepage renders sub-areas, but the site nav doesn't
- * Note that topics can have children (e.g. "Air Pollution" is a topic, and "Indoor Air Pollution" is a sub-topic)
- * Such cases are not flattened here, but in the frontend with getAllChildrenOfArea
- * Searchable tags include both topics (tags with a topic page) and tags with searchableInAlgolia set
- */
-export function flattenNonTopicNodes(tagGraph: TagGraphRoot): TagGraphRoot {
-    const flattenNodes = (nodes: TagGraphNode[]): TagGraphNode[] =>
-        nodes.flatMap((node) =>
-            !node.isSearchable && node.children.length
-                ? flattenNodes(node.children)
-                : node.isSearchable
-                  ? [{ ...node, children: flattenNodes(node.children) }]
-                  : []
-        )
-
-    return {
-        ...tagGraph,
-        children: tagGraph.children.map((area) => ({
-            ...area,
-            children: flattenNodes(area.children),
-        })),
-    }
 }
 
 export function formatInlineList(

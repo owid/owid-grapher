@@ -60,17 +60,6 @@
         }
     }
 
-    .header__right {
-        margin-bottom: 16px;
-        padding-left: 24px;
-        border-left: 1px solid $blue-20;
-        align-self: start;
-
-        @include sm-only {
-            display: none;
-        }
-    }
-
     .sticky-nav-container {
         @include sm-only {
             border-top: 1px solid $blue-20;
@@ -85,6 +74,15 @@
         @include sm-up {
             padding-top: 24px;
             padding-bottom: 80px;
+        }
+    }
+
+    // On data pages the metadata box follows the chart directly
+    .chart-key-info--chart-only {
+        padding-bottom: 0;
+
+        .GrapherWithFallback {
+            margin-bottom: 0;
         }
     }
 
@@ -177,54 +175,7 @@
         }
     }
 
-    .related-research__title {
-        @include datapage-section-title;
-        @include lg-up {
-            margin-bottom: 0px;
-        }
-    }
-
-    .related-research__items {
-        row-gap: 24px;
-    }
-
-    .related-research__item {
-        > .image {
-            min-width: 0;
-
-            img {
-                display: block;
-                overflow: hidden;
-            }
-        }
-
-        &:hover h3 {
-            text-decoration: underline;
-        }
-    }
-
-    .related-article__title {
-        @include h3-bold;
-        margin: 0;
-        color: $blue-90;
-    }
-
-    .related-article__authors {
-        color: $blue-50;
-    }
-
-    .section-wrapper__related-charts {
-        .related-charts {
-            margin-bottom: 0;
-        }
-
-        figure[data-grapher-src],
-        figure.grapher-component {
-            height: $grapher-height;
-        }
-    }
-
-    .related-charts__title {
+    .data-page-research-and-writing__title {
         @include datapage-section-title;
     }
 

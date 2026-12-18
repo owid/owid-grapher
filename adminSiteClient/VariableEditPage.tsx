@@ -35,7 +35,11 @@ import {
 } from "@ourworldindata/grapher"
 import { faCircleInfo } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { CATALOG_URL, DATA_API_URL } from "../settings/clientSettings.mjs"
+import {
+    ADMIN_BASE_URL,
+    CATALOG_URL,
+    DATA_API_URL,
+} from "../settings/clientSettings.mjs"
 
 interface VariablePageData extends Omit<
     OwidVariableWithDataAndSource,
@@ -436,6 +440,7 @@ class VariableEditor extends Component<{
     override componentDidMount() {
         this.grapherState = new GrapherState({
             ...this.grapherConfig,
+            adminBaseUrl: ADMIN_BASE_URL,
             additionalDataLoaderFn: (catalogKey) =>
                 loadCatalogData(catalogKey, { baseUrl: CATALOG_URL }),
         })

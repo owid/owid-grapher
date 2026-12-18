@@ -1,5 +1,13 @@
 .data-table-filter-dropdown {
     width: 194px;
+
+    &.data-table-filter-dropdown--compact {
+        width: 130px;
+
+        .label {
+            display: none;
+        }
+    }
 }
 
 .data-table-filter-dropdown-menu {

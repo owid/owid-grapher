@@ -4,9 +4,9 @@ import * as db from "../../../db/db.js"
 import {
     OwidGdocType,
     checkIsChronologicalGdoc,
-    getUniqueNamesFromTagHierarchies,
     deriveAnnouncementLatestType,
 } from "@ourworldindata/utils"
+import { loadTagGraph } from "../../../db/model/TagGraph.js"
 import {
     ChronologicalGdoc,
     ImageMetadata,
@@ -337,13 +337,9 @@ export async function indexIndividualGdocInChronological(
     const cloudflareImagesByFilename =
         await db.getCloudflareImagesByFilename(knex)
 
-    const topicHierarchiesByChildName =
-        await db.getTopicHierarchiesByChildName(knex)
+    const tagGraph = await loadTagGraph(knex)
     const originalTagNames = gdoc.tags?.map((t) => t.name) ?? []
-    const topicTags = getUniqueNamesFromTagHierarchies(
-        originalTagNames,
-        topicHierarchiesByChildName
-    )
+    const topicTags = tagGraph.expandToSearchableTagNames(originalTagNames)
 
     const indexName = getIndexName(SearchIndexName.PagesChronological)
     const record = await buildChronologicalRecord(
@@ -411,8 +407,7 @@ export async function getPagesChronologicalRecords(
     const cloudflareImagesByFilename =
         await db.getCloudflareImagesByFilename(knex)
 
-    const topicHierarchiesByChildName =
-        await db.getTopicHierarchiesByChildName(knex)
+    const tagGraph = await loadTagGraph(knex)
 
     // Populate state on each cold gdoc (from gdocFromJSON) to match what
     // loadState() would have done, then build its record.
@@ -423,10 +418,7 @@ export async function getPagesChronologicalRecords(
         await loadAttachmentsForChronologicalIndexing(gdoc, knex)
 
         const originalTagNames = gdoc.tags?.map((t) => t.name) ?? []
-        const topicTags = getUniqueNamesFromTagHierarchies(
-            originalTagNames,
-            topicHierarchiesByChildName
-        )
+        const topicTags = tagGraph.expandToSearchableTagNames(originalTagNames)
 
         const record = await buildChronologicalRecord(
             gdoc,

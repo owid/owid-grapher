@@ -1,0 +1,63 @@
+// The compare-countries tooltip's rows (IncomeDistributionTooltip.tsx), in
+// the type of Grapher's tooltip table (table.series-list in Tooltip.scss),
+// with a dotted leader from each name to its value, as in the deforestation
+// Sankey's tooltips (.deforestation-sankey__leader)
+.income-distribution-tooltip-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: $dark-text;
+    font-size: 14px;
+    line-height: 22px;
+}
+
+.income-distribution-tooltip-list__row {
+    display: flex;
+    align-items: baseline;
+}
+
+.income-distribution-tooltip-list__swatch {
+    flex-shrink: 0;
+    align-self: center;
+    width: 12px;
+    height: 12px;
+    margin-right: 6px;
+}
+
+.income-distribution-tooltip-list__leader {
+    flex: 1 1 auto;
+    min-width: 8px;
+    height: 1px;
+    margin: 0 4px;
+    background: radial-gradient(circle, #c6c6c6 0.6px, transparent 0.9px) left
+        center / 4px 1px repeat-x;
+}
+
+.income-distribution-tooltip-list__value {
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+// Touch screens: the × in the pinned tooltip's corner, which closes it and the
+// hover line (IncomeDistributionTooltip.tsx); a finger-sized target
+.income-distribution-tooltip__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin: -6px -8px -6px 0;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: $gray-70;
+    font-size: 16px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:active {
+        background: $gray-20;
+    }
+}

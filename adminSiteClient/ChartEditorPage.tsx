@@ -2,7 +2,7 @@ import React from "react"
 import * as _ from "lodash-es"
 import { observer } from "mobx-react"
 import { observable, computed, runInAction, action, makeObservable } from "mobx"
-import { Redirect } from "react-router-dom"
+import { Navigate } from "react-router"
 import {
     getParentIndicatorIdFromChartConfig,
     Json,
@@ -15,7 +15,6 @@ import {
     DbChartTagJoin,
     OwidChartDimensionInterface,
 } from "@ourworldindata/types"
-import { BAKED_GRAPHER_URL } from "../settings/clientSettings.mjs"
 import { ChartSourceBadge, EtlSourceSection } from "./ChartSourceBadge.js"
 import { EtlSource, getOverriddenFields, makeEtlDrift } from "./etlChartSync.js"
 import { Admin } from "./Admin.js"
@@ -41,6 +40,8 @@ import {
     getFullReferencesCount,
     Log,
     makeChartBaseConfig,
+    makePublishConfirmMessage,
+    makeUnpublishConfirmMessage,
     References,
 } from "./adminChartApi.js"
 import {
@@ -87,6 +88,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
     tags: DbChartTagJoin[] | undefined = undefined
     availableTags: MinimalTagWithMetadata[] | undefined = undefined
     forceDatapage = false
+    published = false
 
     variableIdsByCatalogPath: Record<string, number | null> | undefined =
         undefined
@@ -115,6 +117,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             tags: observable,
             availableTags: observable,
             forceDatapage: observable.ref,
+            published: observable.ref,
             variableIdsByCatalogPath: observable.ref,
             newChartId: observable.ref,
         })
@@ -187,6 +190,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                 this.etlConfigCatalogPath = parent?.etlConfigCatalogPath
                 this.isInheritanceEnabled = parent?.isInheritanceEnabled ?? true
                 this.forceDatapage = settings?.forceDatapage ?? false
+                this.published = settings?.published ?? false
             })
         } else if (grapherConfig) {
             const parentIndicatorId =
@@ -348,7 +352,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             !!this.indicatorId && this.isInheritanceEnabled
         return new URLSearchParams({
             inheritance: shouldEnableInheritance ? "enable" : "disable",
-            forceDatapage: String(this.forceDatapage),
         })
     }
 
@@ -362,7 +365,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         const body: GrapherInterface = {
             ...patch,
             title: patch.title || grapherState.effectiveTitle,
-            ...(grapherState.isPublished && !patch.slug
+            ...(this.published && !patch.slug
                 ? { slug: grapherState.displaySlug }
                 : {}),
         }
@@ -393,14 +396,40 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         return json.savedPatch
     }
 
+    private async setPublished(
+        editor: ConfigEditor,
+        published: boolean
+    ): Promise<void> {
+        const { grapherState } = editor
+        try {
+            await this.admin.requestJSON(
+                `/api/charts/${grapherState.id}`,
+                { published },
+                "PATCH"
+            )
+        } catch {
+            return
+        }
+        runInAction(() => {
+            this.published = published
+        })
+    }
+
+    @action.bound async onForceDatapageChange(
+        forceDatapage: boolean
+    ): Promise<void> {
+        await this.admin.requestJSON(
+            `/api/charts/${this.props.grapherId}`,
+            { forceDatapage },
+            "PATCH"
+        )
+        runInAction(() => (this.forceDatapage = forceDatapage))
+    }
+
     private saveActions(editor: ConfigEditor): ChartSaveActions {
         return {
             saveAsNew: async () => {
-                const chartJson = _.omit(editor.fullConfig, [
-                    "id",
-                    "isPublished",
-                    "slug",
-                ])
+                const chartJson = _.omit(editor.fullConfig, ["id", "slug"])
 
                 // Need to open intermediary tab before AJAX to avoid popup blockers
                 const w = window.open("/", "_blank") as Window
@@ -410,32 +439,40 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                     chartJson,
                     "POST"
                 )
-                if (json.success)
+                if (json.success) {
+                    if (this.forceDatapage)
+                        await this.admin.requestJSON(
+                            `/api/charts/${json.chartId}`,
+                            { forceDatapage: true },
+                            "PATCH"
+                        )
                     w.location.assign(
                         this.admin.url(`charts/${json.chartId}/edit`)
                     )
+                }
             },
 
-            togglePublished: () => {
+            togglePublished: async () => {
                 const { grapherState } = editor
-                const wasPublished = grapherState.isPublished
-                const rollBack = action(
-                    () => (grapherState.isPublished = wasPublished)
-                )
+                const wasPublished = this.published
                 if (wasPublished) {
-                    const message =
-                        this.references &&
-                        getFullReferencesCount(this.references) > 0
-                            ? "WARNING: This chart might be referenced from public posts, please double check before unpublishing. Try to remove the chart anyway?"
-                            : "Are you sure you want to unpublish this chart?"
+                    const message = makeUnpublishConfirmMessage(this.references)
                     if (!window.confirm(message)) return
-                    runInAction(() => (grapherState.isPublished = undefined))
-                    void editor.saveGrapher({ onError: rollBack })
+                    await this.setPublished(editor, false)
                 } else {
-                    const url = `${BAKED_GRAPHER_URL}/${grapherState.displaySlug}`
-                    if (!window.confirm(`Publish chart at ${url}?`)) return
-                    runInAction(() => (grapherState.isPublished = true))
-                    void editor.saveGrapher({ onError: rollBack })
+                    const message = makePublishConfirmMessage(
+                        grapherState.displaySlug
+                    )
+                    if (!window.confirm(message)) return
+                    if (!grapherState.slug)
+                        runInAction(
+                            () => (grapherState.slug = grapherState.displaySlug)
+                        )
+                    if (editor.isModified) {
+                        const saved = await editor.saveGrapher()
+                        if (!saved) return
+                    }
+                    await this.setPublished(editor, true)
                 }
             },
 
@@ -527,6 +564,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                         {this.renderEtlSourceSection()}
                         <EditorPublishingTab
                             editor={editor}
+                            isPublished={this.published}
                             indicatorId={this.indicatorId}
                             indicatorConfig={this.indicatorConfig}
                             isInheritanceEnabled={this.isInheritanceEnabled}
@@ -538,10 +576,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                             availableTags={this.availableTags}
                             onSaveTags={this.saveTags}
                             forceDatapage={this.forceDatapage}
-                            onForceDatapageChange={action(
-                                (forceDatapage: boolean) =>
-                                    (this.forceDatapage = forceDatapage)
-                            )}
+                            onForceDatapageChange={this.onForceDatapageChange}
                         />
                     </>
                 ),
@@ -557,6 +592,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             editor={editor}
             editingErrors={editingErrors}
             isNewChart={editor.grapherState.id === undefined}
+            isPublished={this.published}
             actions={this.saveActions(editor)}
         />
     )
@@ -619,6 +655,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                 config={this.patchConfig}
                 baseConfig={this.baseConfig}
                 scatterDefaults={this.scatterDefaults}
+                chartPageBaseUrl={this.published ? "/grapher" : undefined}
                 onSave={this.onSave}
                 onChange={this.syncIndicatorConfig}
                 extraTabs={this.extraTabs}
@@ -635,7 +672,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         return (
             <AdminLayout noSidebar>
                 {this.newChartId && (
-                    <Redirect to={`/charts/${this.newChartId}/edit`} />
+                    <Navigate to={`/charts/${this.newChartId}/edit`} replace />
                 )}
                 {this.isLoaded ? (
                     this.renderEditor()

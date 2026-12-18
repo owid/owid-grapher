@@ -16,8 +16,6 @@ import { OwidGdoc } from "./gdocs/OwidGdoc.js"
 import { MultiEmbedderSingleton } from "./multiembedder/MultiEmbedder.js"
 import SiteTools, { SITE_TOOLS_ROOT_CLASS } from "./SiteTools.js"
 import { runDetailsOnDemand } from "./detailsOnDemand.js"
-import { hydrateCodeSnippets } from "@ourworldindata/components"
-import { hydrateDynamicCollectionPage } from "./collections/DynamicCollectionPageMain.js"
 import { LatestSearchWrapper } from "./latest/LatestSearchWrapper.js"
 import {
     __OWID_EXPLORER_INDEX_PAGE_PROPS,
@@ -33,13 +31,23 @@ import {
     MultiDimDataPageContent,
     MultiDimDataPageData,
 } from "./multiDim/MultiDimDataPageContent.js"
-import { BrowserRouter } from "react-router-dom-v5-compat"
 import { REDUCED_TRACKING } from "../settings/clientSettings.mjs"
 import { SiteHeaderNavigation } from "./SiteHeader.js"
-import { NewsletterSubscriptionForm } from "./NewsletterSubscription.js"
+import {
+    OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID,
+    PREFERENCES_PAGE_ROOT_ID,
+    SUBSCRIBE_PAGE_ROOT_ID,
+} from "@ourworldindata/types"
+import { SubscribeFlow } from "./Newsletter/SubscribeFlow.js"
+import { EmailNotificationsPreferencesForm } from "./Newsletter/EmailNotificationsPreferencesForm.js"
+import { MailchimpSubscriptionForm } from "./NewsletterSubscription.js"
 import { NewsletterSubscriptionContext } from "./newsletter.js"
-import { SUBSCRIBE_PAGE_FORM_CONTAINER_ID } from "@ourworldindata/types"
 import UserSurvey from "./gdocs/components/UserSurvey.js"
+import {
+    DATASET_PAGE_CONTENT_ROOT_ID,
+    DATASET_PAGE_PROPS_KEY,
+    DatasetPageContent,
+} from "./datasetPage/DatasetPageContent.js"
 import {
     SlideshowPresentation,
     _OWID_SLIDESHOW_PROPS,
@@ -49,26 +57,50 @@ function runSearchPage() {
     const root = document.getElementById("search-page-root")
     const topicTagGraph = window._OWID_TOPIC_TAG_GRAPH
     if (root) {
-        createRoot(root).render(
-            <BrowserRouter>
-                <SearchWrapper topicTagGraph={topicTagGraph} />
-            </BrowserRouter>
-        )
+        createRoot(root).render(<SearchWrapper topicTagGraph={topicTagGraph} />)
     }
 }
 
 function hydrateSubscribePage() {
-    const newsletterContainer = document.getElementById(
-        SUBSCRIBE_PAGE_FORM_CONTAINER_ID
-    )
+    // The whole <main> is hydrated, not just the form: submitting it replaces
+    // the hero and aside with the confirmation screen.
+    const root = document.getElementById(SUBSCRIBE_PAGE_ROOT_ID)
+    if (root) {
+        hydrateRoot(root, <SubscribeFlow />)
+    }
+}
 
-    if (newsletterContainer) {
+function renderEmailNotificationsPreferencesPage() {
+    // The page bakes an empty <main>: every screen is client-driven (the mode
+    // depends on the token in the URL fragment), so it is rendered rather than
+    // hydrated.
+    const root = document.getElementById(PREFERENCES_PAGE_ROOT_ID)
+    if (root) {
+        createRoot(root).render(<EmailNotificationsPreferencesForm />)
+    }
+}
+
+// Baked instead of the new form when the EmailNotifications feature flag is
+// off.
+function hydrateOldSubscribePage() {
+    const container = document.getElementById(
+        OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID
+    )
+    if (container) {
         hydrateRoot(
-            newsletterContainer,
-            <NewsletterSubscriptionForm
+            container,
+            <MailchimpSubscriptionForm
                 context={NewsletterSubscriptionContext.SubscribePage}
             />
         )
+    }
+}
+
+function hydrateDatasetPage() {
+    const container = document.getElementById(DATASET_PAGE_CONTENT_ROOT_ID)
+    const props = window[DATASET_PAGE_PROPS_KEY]
+    if (container && props) {
+        hydrateRoot(container, <DatasetPageContent {...props} />)
     }
 }
 
@@ -85,9 +117,7 @@ function runLatestPage() {
     const topicTagGraph = window._OWID_TOPIC_TAG_GRAPH
     if (root) {
         createRoot(root).render(
-            <BrowserRouter>
-                <LatestSearchWrapper topicTagGraph={topicTagGraph} />
-            </BrowserRouter>
+            <LatestSearchWrapper topicTagGraph={topicTagGraph} />
         )
     }
 }
@@ -183,12 +213,18 @@ function runSiteNavigation({
     }
 }
 
-function runSiteTools() {
+function runSiteTools({
+    hideNewsletterSubscription,
+}: { hideNewsletterSubscription?: boolean } = {}) {
     if (isInIFrame()) return
     const siteToolsElem = document.querySelector(`.${SITE_TOOLS_ROOT_CLASS}`)
     if (siteToolsElem) {
         const root = createRoot(siteToolsElem)
-        root.render(<SiteTools />)
+        root.render(
+            <SiteTools
+                hideNewsletterSubscription={hideNewsletterSubscription}
+            />
+        )
     }
 }
 
@@ -220,14 +256,12 @@ const hydrateMultiDimDataPageContent = (isPreviewing?: boolean) => {
     hydrateRoot(
         wrapper,
         <DebugProvider debug={isPreviewing}>
-            <BrowserRouter>
-                <MultiDimDataPageContent
-                    config={MultiDimDataPageConfig.fromObject(configObj)}
-                    {...props}
-                    isPreviewing={isPreviewing}
-                    archiveContext={window._OWID_ARCHIVE_CONTEXT}
-                />
-            </BrowserRouter>
+            <MultiDimDataPageContent
+                config={MultiDimDataPageConfig.fromObject(configObj)}
+                {...props}
+                isPreviewing={isPreviewing}
+                archiveContext={window._OWID_ARCHIVE_CONTEXT}
+            />
         </DebugProvider>
     )
 }
@@ -272,7 +306,14 @@ export const runSiteFooterScriptsForArchive = (args: SiteFooterScriptsArgs) => {
             // runSiteTools()
             // runCookiePreferencesManager()
             break
-        default:
+        case SiteFooterContext.explorerIndexPage:
+        case SiteFooterContext.default:
+        case SiteFooterContext.latestPage:
+        case SiteFooterContext.searchPage:
+        case SiteFooterContext.subscribePage:
+        case SiteFooterContext.slideshowPage:
+        case SiteFooterContext.datasetPage:
+        case undefined:
             console.error(
                 `runSiteFooterScriptsForArchive: context ${context} not supported`
             )
@@ -313,6 +354,13 @@ export const runSiteFooterScripts = async (
             runUserSurveyWidget()
             void runDetailsOnDemand()
             break
+        case SiteFooterContext.datasetPage:
+            hydrateDatasetPage()
+            runSiteNavigation({ hideDonationFlag, isPreviewing })
+            runSiteTools()
+            runCookiePreferencesManager()
+            void runDetailsOnDemand()
+            break
         case SiteFooterContext.explorerIndexPage:
             hydrateExplorerIndex()
             runSiteNavigation({ isPreviewing })
@@ -334,10 +382,6 @@ export const runSiteFooterScripts = async (
             runCookiePreferencesManager()
             void runDetailsOnDemand()
             break
-        case SiteFooterContext.dynamicCollectionPage:
-            // Don't break, run default case too
-            hydrateDynamicCollectionPage()
-        // falls through
         case SiteFooterContext.searchPage:
             runSearchPage()
         // falls through
@@ -346,14 +390,21 @@ export const runSiteFooterScripts = async (
         // falls through
         case SiteFooterContext.subscribePage:
             hydrateSubscribePage()
+            renderEmailNotificationsPreferencesPage()
+            hydrateOldSubscribePage()
         // falls through
-        default:
+        case SiteFooterContext.default:
+        case undefined:
             // Features that were not ported over to gdocs, are only being run on WP pages:
             // - embedding charts through MultiEmbedderSingleton.embedAll()
             runSiteNavigation({ hideDonationFlag, isPreviewing })
-            hydrateCodeSnippets()
             MultiEmbedderSingleton.embedAll(isPreviewing)
-            runSiteTools()
+            // The subscribe and preferences pages are themselves the signup, so
+            // the floating subscribe button would only duplicate them.
+            runSiteTools({
+                hideNewsletterSubscription:
+                    context === SiteFooterContext.subscribePage,
+            })
             runCookiePreferencesManager()
             void runDetailsOnDemand()
             break

@@ -3,7 +3,6 @@ import {
     ColumnSlug,
     EntityName,
     IndicatorTitleWithFragments,
-    OwidVariableRow,
     SortOrder,
     Time,
 } from "@ourworldindata/types"
@@ -30,6 +29,8 @@ export interface DataTableManager {
     dataTableConfig: DataTableConfig
     /** Kept on the manager so the sort survives remounts and can be set programmatically; unset means the default sort by latest value */
     dataTableSort?: DataTableSortState
+    /** Filters on the table's columns, which the reader can remove or add to */
+    dataTableColumnFilters?: DataTableColumnFilter[]
     dataTableSelection?: SelectionArray | EntityName[]
     entitiesByRegionGroup?: EntitiesByRegionGroup
     closestTimelineMinTime?: Time
@@ -125,13 +126,18 @@ export enum RangeColumnKey {
     deltaRatio = "deltaRatio",
 }
 
+export interface SparklineSeries {
+    originalTimes: Time[]
+    values: number[]
+}
+
 /**
  * PointValuesForEntity holds data for a single entity within a data table dimension
  * when TargetTimeMode is set to 'point' (single time selection).
  */
 export type PointValuesForEntity = Partial<
     Record<PointColumnKey, MinimalOwidRow> &
-        Record<SparklineKey, OwidVariableRow<number>[]>
+        Record<SparklineKey, SparklineSeries>
 >
 
 /**
@@ -141,7 +147,7 @@ export type PointValuesForEntity = Partial<
  */
 export type RangeValuesForEntity = Partial<
     Record<RangeColumnKey, MinimalOwidRow> &
-        Record<SparklineKey, OwidVariableRow<number>[]>
+        Record<SparklineKey, SparklineSeries>
 >
 
 export type DataTableValuesForEntity =
@@ -170,6 +176,21 @@ export interface DataTableConfig {
     filter?: DataTableFilter
     search: string
 }
+
+/**
+ * A filter on one of the data table's columns: countries in a continent, or
+ * rows whose value in a column is above or below a threshold. Thresholds on
+ * relative change are in percent, as the table shows them.
+ */
+export type DataTableColumnFilter =
+    | { kind: "continent"; continent: string }
+    | {
+          kind: "threshold"
+          dimIndex: number
+          columnKey: DataTableColumnKey
+          op: "gt" | "lt"
+          value: number
+      }
 
 export interface DataTableSortState {
     dimIndex: DimensionSortIndex

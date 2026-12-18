@@ -9,7 +9,7 @@ import {
     updateSlideshow,
     deleteSlideshow,
 } from "./apiRoutes/slideshows.js"
-import { DeployQueueServer } from "../baker/DeployQueueServer.js"
+import { BuildkiteTrigger } from "../baker/BuildkiteTrigger.js"
 import {
     getChartBulkUpdate,
     updateBulkChartConfigs,
@@ -52,6 +52,10 @@ import {
     getResearchAndWritingOrphans,
 } from "./apiRoutes/gdocs.js"
 import {
+    getEmailNotificationsPreview,
+    getEmailNotificationsPreviewTopics,
+} from "./apiRoutes/emailNotifications.js"
+import {
     createGdocArchieMl,
     getGdocArchieMl,
     putGdocArchieMl,
@@ -80,6 +84,7 @@ import {
     handleGetMultiDim,
     handleGetMultiDims,
     handlePatchMultiDim,
+    handleDeleteMultiDim,
     handleGetMultiDimRedirects,
     handleGetRedirectsToPath,
     handlePostMultiDimRedirect,
@@ -88,11 +93,7 @@ import {
     handleGetAllMultiDimRedirects,
     getMdimRecordsJson,
 } from "./apiRoutes/mdims.js"
-import {
-    fetchAllWork,
-    fetchNamespaces,
-    fetchSourceById,
-} from "./apiRoutes/misc.js"
+import { fetchAllWork, fetchSourceById } from "./apiRoutes/misc.js"
 import {
     handleGetSiteRedirects,
     handlePostNewSiteRedirect,
@@ -101,7 +102,11 @@ import {
     handlePostNewChartRedirect,
     handleDeleteChartRedirect,
 } from "./apiRoutes/redirects.js"
-import { triggerStaticBuild } from "../baker/GrapherBakingUtils.js"
+import { requestManualDeploy } from "../baker/DeployUtils.js"
+import {
+    BAKE_ON_CHANGE,
+    BUILDKITE_API_ACCESS_TOKEN,
+} from "../settings/serverSettings.js"
 import {
     suggestTopics,
     suggestAltTextForCloudflareImage,
@@ -109,7 +114,7 @@ import {
     extractTextFromImage,
 } from "./apiRoutes/suggest.js"
 import {
-    handleGetFlatTagGraph,
+    handleGetTagGraph,
     handleGetTopicTagGraph,
     handlePostTagGraph,
 } from "./apiRoutes/tagGraph.js"
@@ -130,12 +135,10 @@ import {
     removeUserImage,
 } from "./apiRoutes/users.js"
 import {
-    getEditorVariablesJson,
     getVariableDataJson,
     getVariableMetadataJson,
     getVariablesJson,
     getLatestIndicatorIdsByCatalogPathJson,
-    getVariablesUsagesJson,
     getIndicatorChartConfigJson,
     getVariableJson,
     putIndicatorChartConfig,
@@ -165,6 +168,7 @@ import {
     createChart,
     setChartTagsHandler,
     updateChart,
+    patchChart,
     deleteChart,
     getChartTagsJson,
     getChartRecordsJson,
@@ -279,6 +283,7 @@ postRouteWithRWTransaction(
     setChartTagsHandler
 )
 putRouteWithRWTransaction(apiRouter, "/charts/:chartId", updateChart)
+patchRouteWithRWTransaction(apiRouter, "/charts/:chartId", patchChart)
 deleteRouteWithRWTransaction(apiRouter, "/charts/:chartId", deleteChart)
 deleteRouteWithRWTransaction(
     apiRouter,
@@ -438,6 +443,16 @@ getRouteWithROTransaction(
 )
 getRouteWithROTransaction(
     apiRouter,
+    "/email-notifications-preview",
+    getEmailNotificationsPreview
+)
+getRouteWithROTransaction(
+    apiRouter,
+    "/email-notifications-preview/topics",
+    getEmailNotificationsPreviewTopics
+)
+getRouteWithROTransaction(
+    apiRouter,
     "/gdocs/:id/records",
     getPreviewGdocIndexRecords
 )
@@ -489,12 +504,17 @@ getRouteWithROTransaction(
     "/multi-dims/:id/records",
     getMdimRecordsJson
 )
+// Runs at READ COMMITTED so locking a missing catalogPath with SELECT ... FOR
+// UPDATE doesn't take a gap lock and deadlock concurrent creates of new
+// multi-dims.
 putRouteWithRWTransaction(
     apiRouter,
     "/multi-dims/:catalogPath",
-    handlePutMultiDim
+    handlePutMultiDim,
+    { isolationLevel: "read committed" }
 )
 patchRouteWithRWTransaction(apiRouter, "/multi-dims/:id", handlePatchMultiDim)
+deleteRouteWithRWTransaction(apiRouter, "/multi-dims/:id", handleDeleteMultiDim)
 getRouteWithROTransaction(
     apiRouter,
     "/multi-dim-redirects.json",
@@ -569,11 +589,6 @@ deleteRouteWithRWTransaction(
 
 // Misc routes
 getRouteWithROTransaction(apiRouter, "/all-work", fetchAllWork)
-getRouteWithROTransaction(
-    apiRouter,
-    "/editorData/namespaces.json",
-    fetchNamespaces
-)
 getRouteWithROTransaction(apiRouter, "/sources/:sourceId.json", fetchSourceById)
 
 // Redirects routes
@@ -623,11 +638,7 @@ getRouteWithROTransaction(
 )
 
 // Tag graph routes
-getRouteWithROTransaction(
-    apiRouter,
-    "/flatTagGraph.json",
-    handleGetFlatTagGraph
-)
+getRouteWithROTransaction(apiRouter, "/tagGraph.json", handleGetTagGraph)
 getRouteWithROTransaction(
     apiRouter,
     "/topicTagGraph.json",
@@ -660,11 +671,6 @@ deleteRouteWithRWTransaction(
 // Variable routes
 getRouteWithROTransaction(
     apiRouter,
-    "/editorData/variables.json",
-    getEditorVariablesJson
-)
-getRouteWithROTransaction(
-    apiRouter,
     "/data/variables/data/:variableStr.json",
     getVariableDataJson
 )
@@ -675,11 +681,6 @@ getRouteWithROTransaction(
 )
 getRouteWithROTransaction(apiRouter, "/variables.json", getVariablesJson)
 postRouteWithRWTransaction(apiRouter, "/variables/delete", postVariablesDelete)
-getRouteWithROTransaction(
-    apiRouter,
-    "/variables.usages.json",
-    getVariablesUsagesJson
-)
 getRouteWithROTransaction(
     apiRouter,
     "/variables.latestByCatalogPath.json",
@@ -751,11 +752,17 @@ getRouteWithROTransaction(
 
 // Deploy helpers
 apiRouter.get("/deploys.json", async () => ({
-    deploys: await new DeployQueueServer().getDeploys(),
+    // Local dev has no token, and so no deploys to list
+    builds: BUILDKITE_API_ACCESS_TOKEN
+        ? await new BuildkiteTrigger().listRecentBuilds()
+        : [],
 }))
 
 apiRouter.put("/deploy", async (req, res) => {
-    return triggerStaticBuild(res.locals.user, "Manually triggered deploy")
+    // Not `error`: the admin client treats that key as a failed request
+    if (!BAKE_ON_CHANGE) return { success: false, message: "Deploys are off" }
+    const buildNumber = await requestManualDeploy(res.locals.user)
+    return { success: true, buildNumber }
 })
 
 export { apiRouter }

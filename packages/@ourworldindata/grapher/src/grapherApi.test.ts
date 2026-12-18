@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { OwidTable } from "@ourworldindata/core-table"
 import {
     ColumnTypeNames,
@@ -68,47 +68,171 @@ describe("GrapherLoader with a slot naming a host column", () => {
     })
 })
 
-describe("GrapherLoader canonicalUrl", () => {
-    const publishedConfig: GrapherInterface = {
-        ...config,
-        slug: "vacancy-rates",
-        isPublished: true,
-    }
+describe("GrapherLoader chartPageUrl", () => {
+    beforeEach(() => {
+        vi.stubGlobal("window", {})
+    })
 
-    it("derives the chart page from the slug by default", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it("appends the current query string to the chart page URL", () => {
         const { grapherState } = GrapherLoader.fromCsv({
-            config: publishedConfig,
+            config: {
+                ...config,
+                chartPageUrl: "https://example.org/vacancies",
+                queryStr: "?tab=table",
+            },
             csv,
             columnDefs,
         })
-        expect(grapherState.canonicalUrl).toBe("/grapher/vacancy-rates")
+        expect(grapherState.canonicalUrl).toBe(
+            "https://example.org/vacancies?tab=table"
+        )
     })
 
-    it("has no chart page to link to when canonicalUrl is null", () => {
+    it("has no chart page without a chartPageUrl", () => {
         const { grapherState } = GrapherLoader.fromCsv({
-            config: { ...publishedConfig, canonicalUrl: null },
+            config,
             csv,
             columnDefs,
         })
         expect(grapherState.canonicalUrl).toBeUndefined()
         expect(grapherState.embedUrl).toBeUndefined()
+        expect(grapherState.isServerSideDownloadAvailable).toBe(false)
     })
 
-    it("follows canonicalUrl through later config updates", () => {
+    it("prefers the archive URL on an archived chart page", () => {
         const { grapherState } = GrapherLoader.fromCsv({
-            config: { ...publishedConfig, canonicalUrl: null },
+            config: {
+                ...config,
+                chartPageUrl: "https://example.org/vacancies",
+                queryStr: "?tab=table",
+                archiveContext: {
+                    type: "archive-page",
+                    archivalDate: "20250101-000000",
+                    archiveUrl: "https://archive.example.org/vacancies",
+                    archiveNavigation: { contentType: "data" },
+                    assets: { runtime: {} },
+                },
+            },
+            csv,
+            columnDefs,
+        })
+        expect(grapherState.canonicalUrl).toBe(
+            "https://archive.example.org/vacancies?tab=table"
+        )
+        expect(grapherState.isServerSideDownloadAvailable).toBe(false)
+    })
+
+    it("links a narrative chart to its parent chart", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config: {
+                ...config,
+                narrativeChartContext: {
+                    name: "vacancies-in-2020",
+                    parentChartSlug: "vacancy-rates",
+                    parentChartPageUrl:
+                        "https://example.org/grapher/vacancy-rates",
+                    parentChartQueryParams: { tab: "table" },
+                },
+            },
+            csv,
+            columnDefs,
+        })
+        expect(grapherState.canonicalUrl).toBe(
+            "https://example.org/grapher/vacancy-rates?tab=table"
+        )
+        expect(grapherState.embedUrl).toBe(
+            "https://example.org/grapher/vacancy-rates?tab=table"
+        )
+    })
+
+    it("lets the reader's changes override the parent chart's params", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config: {
+                ...config,
+                queryStr: "?tab=table",
+                narrativeChartContext: {
+                    name: "vacancies-in-2020",
+                    parentChartSlug: "vacancy-rates",
+                    parentChartPageUrl:
+                        "https://example.org/grapher/vacancy-rates",
+                    parentChartQueryParams: { tab: "map", time: "2020" },
+                },
+            },
+            csv,
+            columnDefs,
+        })
+        expect(grapherState.canonicalUrl).toBe(
+            "https://example.org/grapher/vacancy-rates?tab=table&time=2020"
+        )
+    })
+
+    it("gives a narrative chart no page of its own, even if the host passes one", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config: {
+                ...config,
+                chartPageUrl: "https://example.org/grapher/vacancies-in-2020",
+                narrativeChartContext: {
+                    name: "vacancies-in-2020",
+                    parentChartSlug: "vacancy-rates",
+                    parentChartPageUrl:
+                        "https://example.org/grapher/vacancy-rates",
+                    parentChartQueryParams: { tab: "table" },
+                },
+            },
+            csv,
+            columnDefs,
+        })
+        expect(grapherState.chartPageUrl).toBeUndefined()
+        expect(grapherState.isServerSideDownloadAvailable).toBe(false)
+    })
+
+    it("takes a chartPageUrl set after construction", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config,
             csv,
             columnDefs,
         })
 
-        grapherState.updateFromObject(publishedConfig)
-        expect(grapherState.canonicalUrl).toBe("/grapher/vacancy-rates")
+        grapherState.chartPageUrl = "https://example.org/vacancies"
+        expect(grapherState.canonicalUrl).toBe("https://example.org/vacancies")
+
+        grapherState.chartPageUrl = undefined
+        expect(grapherState.canonicalUrl).toBeUndefined()
+    })
+
+    it("keeps chartPageUrl through config updates", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config: {
+                ...config,
+                chartPageUrl: "https://example.org/vacancies",
+            },
+            csv,
+            columnDefs,
+        })
+
+        grapherState.updateFromObject({ ...config, title: "Vacancies" })
+        expect(grapherState.canonicalUrl).toBe("https://example.org/vacancies")
+    })
+
+    it("applies a chartPageUrl passed to a config update", () => {
+        const { grapherState } = GrapherLoader.fromCsv({
+            config,
+            csv,
+            columnDefs,
+        })
 
         grapherState.updateFromObject({
-            ...publishedConfig,
-            canonicalUrl: "https://example.org/vacancies",
+            ...config,
+            chartPageUrl: "https://example.org/vacancies",
         })
         expect(grapherState.canonicalUrl).toBe("https://example.org/vacancies")
+
+        grapherState.updateFromObject({ ...config, chartPageUrl: undefined })
+        expect(grapherState.canonicalUrl).toBeUndefined()
     })
 })
 

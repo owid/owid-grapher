@@ -44,7 +44,7 @@ Read `docs/testing-strategy.md` when choosing, writing, or refactoring tests. It
 Dependency layers, enforced via TypeScript project references (diagram: `docs/imports-diagram.md`):
 
 1. **Reusable packages** — `packages/@ourworldindata/*` (yarn workspaces): `types` → `utils` → `core-table` (our custom dataframe classes consumed by charts), `components`, `gdoc-pipeline` (the pure gdocs/ArchieML conversion layer), `grapher` (the charting library itself), `explorer` (wraps Grapher with extra dropdowns for complex datasets).
-2. **Foundation** — `settings/` (env config split into `clientSettings.ts` / `serverSettings.ts`, loaded from `.env`), `serverUtils/`.
+2. **Foundation** — `settings/` (env config split into `clientSettings.mts` / `serverSettings.ts`, loaded from `.env`), `serverUtils/`.
 3. **Core** — `db/` (MySQL access; knex for queries, TypeORM only for migrations in `db/migration/`), `jobQueue/`.
 4. **Applications** — `adminSiteServer/` (Express admin API, entry `adminSiteServer/app.ts`), `adminSiteClient/` (admin React SPA), `baker/` (bakes the static public site), `site/` (React components for public pages, shared by baker and admin previews; uses React hooks, not MobX), `explorerAdminServer/`.
 5. **Edge** — `functions/`: Cloudflare Pages Functions serving dynamic routes (`/grapher/[slug]`, thumbnails, data downloads, `/api`, donations) with file-based routing plus `_routes.json`. Separate workspace with its own `package.json`; local dev via `yarn startLocalCloudflareFunctions` or `make up.full`.
@@ -54,23 +54,23 @@ Other directories: `bespoke/` (self-contained custom data-viz components embedde
 Key facts that span multiple directories:
 
 - **Grapher** is a client-side visualization library: a chart is a JSON config stored in MySQL alongside the data values it renders. Chart components follow a three-layer pattern — layout-independent `*State.ts` class, MobX `@observer` `*Chart.tsx` component, stateless SVG render component — with a `Series → SizedSeries → PlacedSeries → RenderSeries` data chain. Read `docs/agent-guidelines/chart-components.md` before touching chart code.
-- **The public site is statically baked**: `baker/` merges Google-Docs-authored content with chart configs from the admin and writes out a static site. Production bakes go through a deploy queue (`baker/startDeployQueueServer.ts`); `make local-bake` does a full local bake.
+- **The public site is statically baked**: `baker/` merges Google-Docs-authored content with chart configs from the admin and writes out a static site. On prod and staging, admin edits request Buildkite builds that bake the whole site, at most one request per `DEPLOY_REQUEST_WINDOW_MS` (`enqueueDeployChange` in `baker/DeployUtils.ts`, see `baker/readme.md`); `make local-bake` does a full local bake.
 - **Content is authored in Google Docs using ArchieML**. The pure conversion pipeline lives in `packages/@ourworldindata/gdoc-pipeline` (`gdocToArchie` → `archieToEnriched` → enriched JSON blocks, published as a standalone npm package); the db- and Google-API-facing layer in `db/model/Gdoc/` builds on it, with a `GdocBase` class hierarchy (`GdocPost`, `GdocDataInsight`, `GdocHomepage`, …) persisting to `posts_gdocs`. Before working on gdocs-related things, read:
     - `docs/agent-guidelines/gdocs-cms-pipeline.md` — the archieml pipeline from gdocs to the database
     - `docs/agent-guidelines/gdocs-class-hierarchy.md` — the gdoc types and how to create new ones
     - `docs/agent-guidelines/gdocs-attachments.md` — how attachments give rendering components their context
-- **`@ourworldindata/gdoc-pipeline` has an external consumer**: the [owid/gdocs-chrome-extension](https://github.com/owid/gdocs-chrome-extension) installs the published npm package, so it only picks up changes once a new version is released. If you change the package's API — the signature or behaviour of an exported gdoc processing function (`gdocToArchie`, `archieToEnriched`, `rawToEnriched`, `enrichedToRaw`, `rawToArchie`, `enrichedToMarkdown`, …) or the re-exported helpers — or add, change or remove a gdoc component (its raw/enriched types in `types/src/gdocTypes/`, parsing or serialization), tell the user in your final message that a new npm package version needs to be released (`yarn bumpp` in `packages/@ourworldindata/gdoc-pipeline`; see its `readme.md`). Don't bump the version yourself unless asked.
+- **`@ourworldindata/gdoc-pipeline` has an external consumer**: the [owid/gdocs-chrome-extension](https://github.com/owid/gdocs-chrome-extension) installs the published npm package, so it only picks up changes once a new version is released. If you change the package's API — the signature or behaviour of an exported gdoc processing function (`gdocToArchie`, `archieToEnriched`, `rawToEnriched`, `enrichedToRaw`, `rawToArchie`, `enrichedToMarkdown`, …) or the re-exported helpers — or add, change or remove a gdoc component (its raw/enriched types in `types/src/gdocTypes/`, parsing or serialization), tell the user in your final message that a new npm package version needs to be released (`yarn release` in `packages/@ourworldindata/gdoc-pipeline`; see its `readme.md`). Don't bump the version yourself unless asked.
 
 ## Database
 
-- Table documentation lives in `db/docs/` — a `README.md` overview plus one `TABLE-NAME.yml` per table. ALWAYS list `db/docs/` and read the relevant table files before constructing a query or writing a migration.
+- Table documentation lives in `db/docs/` — a `README.md` overview plus one `TABLE-NAME.yml` per table. Before constructing a query or writing a migration, list `db/docs/` and read the relevant table files: they record column meanings and relationships the schema alone doesn't show.
 - `STAGING=1` points any server-side process at the current branch's staging database instead of the local one (`STAGING=<branch>` for another branch's); see the `test-on-staging` skill.
 - `yarn query 'SELECT ...'` — read-only SQL against the local dev DB. `yarn query -s "..."` queries the staging database for the current git branch (e.g. on branch `images-pageviews` it connects to `staging-site-images-pageviews`).
 - DB access convention in code: wrap queries in `knexReadonlyTransaction` / `knexReadWriteTransaction` from `db/db.ts` rather than using a raw knex instance.
 
 ## Testing on staging
 
-Use the `test-on-staging` skill when checking a change on `staging-site-<branch>` — reading or patching a chart's config without a browser, the preview link to share, and Algolia/search caveats.
+Use the `test-on-staging` skill when checking a change on `staging-site-<branch>` or Labs — when a push is live there, reading or patching a chart's config without a browser, the preview link to share, and Algolia/search caveats.
 
 ## Team
 
@@ -130,14 +130,16 @@ When AI-authored text is posted through a **human's account**, it must be clearl
 - CSS: named style classes following BEM in separate `.scss` files; avoid inline styles unless the component already uses them for a similar case. Components usually have a companion scss file with the same name. Entry points: `site/owid.scss` for the site, `packages/@ourworldindata/grapher/src/core/grapher.scss` for grapher.
 - In SCSS, do NOT use the parent selector to concatenate BEM class names (`&__element`, `&--modifier`) — write out full class names (`.block__element`) so it's easy to grep between JSX and SCSS. `&` with pseudo-classes/elements or state attributes (`&:hover`, `&::before`, `&[data-selected]`) is fine.
 - Check [docs/browser-support.md](./docs/browser-support.md) before using modern JS or CSS features in code that reaches the public site (`site/`, `packages/`, `bespoke/`). It lists our supported browsers, the "most breaking" features we rely on, and features we can't yet use. The admin (`adminSiteClient/`) is used only by staff on recent browsers, so it can use modern features freely.
+- Client-side code uses `zod/mini`, not `zod`. Import it as `import * as z from "zod/mini"`, never `import { z }` — esbuild can't tree-shake that and bundles all zod locales (~400 KB).
 - For inline `<script>` JSON, use `escapeJSONStringForInlineScript` from `@ourworldindata/utils` — it also escapes U+2028/U+2029.
 - package.json scripts are camelCase and descriptive: `startXXX` for long-lived processes, `buildXXX` for scripts that write output (`docs/coding-style.md`). Server-side scripts run via `tsx --tsconfig tsconfig.tsx.json`.
 
 ## Other conventions
 
 - `docs/agent-guidelines/` holds in-depth docs written specifically for agents — check there first when working in those areas.
+- Analytics events: read `docs/analytics.md` before adding, changing or removing an event sent to Google Analytics, and before interpreting GA4 event data. It explains how an event reaches GA4 and points to the analytics types, which describe every event.
 - When creating new skills in `.claude/skills/`, include `metadata: { internal: true }` in the SKILL.md frontmatter unless explicitly asked for a public skill — this keeps external skill indexes from listing internal skills.
-- GitHub Actions references must stay pinned to commit SHAs (managed with pinact).
+- GitHub Actions dependencies are locked in `.github/workflows/actions.lock` (workflows reference full version tags, not SHAs). After adding or changing any `uses:` in `.github/workflows/` or `.github/actions/`, run `gh actions-lock` and commit the lockfile; never edit it by hand.
 
 ## Cloud sandbox sessions (claude.ai/code)
 

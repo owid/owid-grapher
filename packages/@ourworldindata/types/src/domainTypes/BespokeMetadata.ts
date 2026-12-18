@@ -1,4 +1,4 @@
-import { z } from "zod/mini"
+import * as z from "zod/mini"
 import { LicenseOption } from "../grapherTypes/GrapherTypes.js"
 import { OwidOriginSchema } from "../OwidOrigin.js"
 
@@ -28,6 +28,7 @@ export const BespokeMetadataSchema = z.object({
     ),
 
     license: z.optional(z.enum(LicenseOption)),
+    nonRedistributable: z.optional(z.boolean()),
 })
 
 export type BespokeMetadata = z.infer<typeof BespokeMetadataSchema>

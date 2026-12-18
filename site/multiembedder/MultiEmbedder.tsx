@@ -23,12 +23,12 @@ import {
 import { GRAPHER_PREVIEW_CLASS } from "@ourworldindata/types"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
     GRAPHER_DYNAMIC_CONFIG_URL,
 } from "../../settings/clientSettings.mjs"
-// import { embedDynamicCollectionGrapher } from "../collections/DynamicCollectionPageMain.js"
 import { match } from "ts-pattern"
 import { createRoot } from "react-dom/client"
 
@@ -131,10 +131,12 @@ class MultiEmbedder {
         {
             configUrl,
             embedUrl,
+            chartPageBaseUrl,
             additionalConfig,
         }: {
             configUrl: string
             embedUrl?: Url
+            chartPageBaseUrl?: string
             additionalConfig?: Partial<GrapherProgrammaticInterface>
         }
     ) {
@@ -145,7 +147,7 @@ class MultiEmbedder {
             isEmbeddedInAnOwidPage: true,
             queryStr,
             adminBaseUrl: ADMIN_BASE_URL,
-            bakedGrapherURL: BAKED_GRAPHER_URL,
+            fontsCssUrl: FONTS_CSS_URL,
         }
 
         const fetchedGrapherPageConfig = await fetchWithRetry(configUrl).then(
@@ -161,6 +163,8 @@ class MultiEmbedder {
             common,
             additionalConfig
         )
+        if (chartPageBaseUrl && config.slug)
+            config.chartPageUrl = `${chartPageBaseUrl}/${config.slug}`
 
         renderGrapherIntoContainer({
             config,
@@ -169,12 +173,6 @@ class MultiEmbedder {
             catalogUrl: CATALOG_URL,
             noCache: this.isPreviewing,
         })
-
-        // Special handling for shared collections
-        // TODO: re-enable this
-        // if (window.location.pathname.startsWith("/collection/custom")) {
-        //     embedDynamicCollectionGrapher(grapherRef, figure)
-        // }
     }
 
     async renderGrapherIntoFigure(figure: Element) {
@@ -187,6 +185,7 @@ class MultiEmbedder {
         await this._renderGrapherComponentIntoFigure(figure, {
             configUrl,
             embedUrl,
+            chartPageBaseUrl: BAKED_GRAPHER_URL,
         })
     }
 
@@ -208,7 +207,13 @@ class MultiEmbedder {
                 hideRelatedQuestion: true,
                 hideShareButton: true,
                 hideExploreTheDataButton: false,
-                narrativeChartInfo,
+                narrativeChartContext: {
+                    name: narrativeChartInfo.name,
+                    parentChartSlug: narrativeChartInfo.parentChartSlug,
+                    parentChartPageUrl: `${BAKED_GRAPHER_URL}/${narrativeChartInfo.parentChartSlug}`,
+                    parentChartQueryParams:
+                        narrativeChartInfo.queryParamsForParentChart,
+                },
             },
         })
     }

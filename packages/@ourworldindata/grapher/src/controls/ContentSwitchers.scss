@@ -44,6 +44,16 @@ $active-icon: $blue-50;
         }
     }
 
+    .Tabs.ContentSwitchers {
+        .Tabs__Tab {
+            --tab-padding: 12px;
+        }
+
+        &.ContentSwitchers--icon-only .ContentSwitchers__TabContent {
+            justify-content: center;
+        }
+    }
+
     .Tabs.ContentSwitchers .Tabs__Tab,
     .ContentSwitchers__OverflowMenuItem {
         $icon-padding: 6px;
@@ -100,8 +110,8 @@ $active-icon: $blue-50;
         }
 
         // Hide the separator line when interacted with
-        &[data-hovered]:not([data-open])::before,
-        &[data-pressed]:not([data-open])::before {
+        &[data-hovered]:not([aria-expanded="true"])::before,
+        &[data-pressed]:not([aria-expanded="true"])::before {
             display: none;
         }
     }

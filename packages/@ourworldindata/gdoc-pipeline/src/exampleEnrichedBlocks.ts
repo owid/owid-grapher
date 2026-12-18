@@ -171,8 +171,6 @@ export const enrichedBlockExamples: Record<
     },
     "all-charts": {
         type: "all-charts",
-        heading: "All our charts on Poverty",
-        top: [{ url: "https://ourworldindata.org/grapher/poverty-over-time" }],
         parseErrors: [],
     },
     aside: {
@@ -863,7 +861,7 @@ export const enrichedBlockExamples: Record<
         subtitle:
             "Our explorers show even more data than our normal visualizations.",
         explorers: [
-            { url: "https://ourworldindata.org/explorers/energy" },
+            { url: "https://ourworldindata.org/grapher/energy-mix" },
             { url: "https://ourworldindata.org/explorers/poverty-explorer" },
         ],
         parseErrors: [],

@@ -4,6 +4,8 @@ import timezoneMock from "timezone-mock"
 import dayjs from "./dayjs.js"
 import {
     deriveAnnouncementLatestType,
+    pointsToPath,
+    roundForSvg,
     findClosestTime,
     formatDay,
     retryPromise,
@@ -33,16 +35,15 @@ import {
     formatInlineList,
     formatAuthors,
     formatAuthorsForBibtex,
-    flattenNonTopicNodes,
     imemo,
     normaliseToSingleDigitNumber,
-    getUniqueNamesFromTagHierarchies,
     stripOuterParentheses,
     groupTocIntoSections,
     snapToIntervalStart,
     positiveModulo,
     findFinestCommonTimeInterval,
     diffDatesInDays,
+    getYearFromDaysSinceEpoch,
     convertDateToDaysSinceEpoch,
     convertDaysSinceEpochToDate,
     plainUtcTimestamp,
@@ -55,7 +56,6 @@ import {
     OwidEnrichedGdocBlock,
     OwidGdocType,
     SortOrder,
-    TagGraphRoot,
     TocHeadingWithSupertitle,
     TimeInterval,
 } from "@ourworldindata/types"
@@ -676,6 +676,35 @@ describe(diffDatesInDays, () => {
     })
 })
 
+describe(getYearFromDaysSinceEpoch, () => {
+    // Day 0 is the epoch, 2020-01-21
+    it.each([
+        { day: 0, year: 2020, date: "2020-01-21" },
+        { day: 345, year: 2020, date: "2020-12-31" },
+        { day: 346, year: 2021, date: "2021-01-01" },
+        { day: -21, year: 2019, date: "2019-12-31" },
+        // Years below 100 must not turn into 19xx
+        { day: -719382, year: 50, date: "0050-06-15" },
+        // Fractional days round to whole days
+        { day: 345.5, year: 2021, date: "2021-01-01" },
+        { day: 345.4, year: 2020, date: "2020-12-31" },
+    ])("is $year on day $day ($date)", ({ day, year }) => {
+        expect(getYearFromDaysSinceEpoch(day)).toEqual(year)
+    })
+
+    it("agrees with convertDaysSinceEpochToDate", () => {
+        for (let day = -800_000; day <= 800_000; day += 97)
+            expect(getYearFromDaysSinceEpoch(day), `day ${day}`).toEqual(
+                convertDaysSinceEpochToDate(day).year()
+            )
+    })
+
+    it("is NaN for days that aren't finite numbers", () => {
+        expect(getYearFromDaysSinceEpoch(NaN)).toBeNaN()
+        expect(getYearFromDaysSinceEpoch(Infinity)).toBeNaN()
+    })
+})
+
 describe(plainUtcTimestamp, () => {
     it.each([
         { year: 2020, monthIndex: 1, day: 29, iso: "2020-02-29" },
@@ -1124,95 +1153,6 @@ describe(cartesian, () => {
     })
 })
 
-describe(flattenNonTopicNodes, () => {
-    it("Removes sub-areas from the TagGraphRoot", () => {
-        const root: TagGraphRoot = {
-            children: [
-                {
-                    children: [
-                        {
-                            children: [
-                                {
-                                    children: [],
-                                    id: 4,
-                                    isTopic: true,
-                                    isSearchable: true,
-                                    name: "Life Expectancy",
-                                    path: [1, 2, 3, 4],
-                                    slug: "life-expectancy",
-                                    weight: 0,
-                                },
-                            ],
-                            id: 3,
-                            isTopic: false,
-                            isSearchable: false,
-                            name: "Life & Death",
-                            path: [1, 2, 3],
-                            slug: null,
-                            weight: 0,
-                        },
-                    ],
-                    id: 2,
-                    isTopic: false,
-                    isSearchable: false,
-                    name: "Health",
-                    path: [1, 2],
-                    slug: null,
-                    weight: 0,
-                },
-            ],
-            id: 1,
-            isTopic: false,
-            isSearchable: false,
-            name: "tag-graph-root",
-            path: [1],
-            slug: null,
-            weight: 0,
-        }
-        const flattened = flattenNonTopicNodes(root)
-        expect(flattened.children[0].children[0].slug).toEqual(
-            "life-expectancy"
-        )
-    })
-
-    it("Removes non-area non-searchable nodes that don't have children", () => {
-        const root: TagGraphRoot = {
-            id: 1,
-            name: "tag-graph-root",
-            slug: null,
-            weight: 0,
-            isTopic: false,
-            isSearchable: false,
-            path: [1],
-            children: [
-                {
-                    id: 2,
-                    name: "Health",
-                    slug: null,
-                    weight: 0,
-                    isTopic: false,
-                    isSearchable: false,
-                    children: [
-                        {
-                            id: 3,
-                            name: "Unused sub-area",
-                            slug: null,
-                            weight: 0,
-                            isTopic: false,
-                            isSearchable: false,
-                            children: [],
-                            path: [1, 2, 3],
-                        },
-                    ],
-                    path: [1, 2],
-                },
-            ],
-        }
-        const flattened = flattenNonTopicNodes(root)
-        expect(flattened.children[0].children.length).toEqual(0)
-    })
-})
-
 describe(formatInlineList, () => {
     it("returns an empty string when no items are given", () => {
         expect(formatInlineList([])).toEqual("")
@@ -1321,101 +1261,20 @@ describe(imemo, () => {
         expect(firstValue).toBeTypeOf("number")
         expect(spy).toHaveBeenCalledOnce()
     })
-})
 
-describe(getUniqueNamesFromTagHierarchies, () => {
-    it("returns empty array when given empty tag names", () => {
-        const topicHierarchiesByChildName = {}
-        expect(
-            getUniqueNamesFromTagHierarchies([], topicHierarchiesByChildName)
-        ).toEqual([])
-    })
-
-    it("returns empty array when tag names have no hierarchies", () => {
-        const tagNames = ["Not A Topic"]
-        const topicHierarchiesByChildName = {}
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual([])
-    })
-
-    it("returns unique names from multiple hierarchies for same tag", () => {
-        const tagNames = ["Child Mortality"]
-        const topicHierarchiesByChildName = {
-            "Child Mortality": [
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    { id: 2, name: "Life Expectancy", slug: "life-expectancy" },
-                    { id: 3, name: "Child Mortality", slug: "child-mortality" },
-                ],
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    {
-                        id: 4,
-                        name: "Infant Mortality",
-                        slug: "infant-mortality",
-                    },
-                    { id: 5, name: "Child Mortality", slug: "child-mortality" },
-                ],
-            ],
-        }
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual([
-            "Health",
-            "Life Expectancy",
-            "Child Mortality",
-            "Infant Mortality",
-        ])
-    })
-
-    it("removes duplicates when multiple tags share hierarchies", () => {
-        const tagNames = ["COVID-19", "Air Pollution"]
-        const topicHierarchiesByChildName = {
-            "COVID-19": [
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    { id: 2, name: "COVID-19", slug: "covid-19" },
-                ],
-            ],
-            "Air Pollution": [
-                [
-                    { id: 1, name: "Health", slug: "health" },
-                    { id: 3, name: "Air Pollution", slug: "air-pollution" },
-                ],
-            ],
-        }
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual(["Health", "COVID-19", "Air Pollution"])
-    })
-
-    it("handles mix of tags with and without hierarchies", () => {
-        const tagNames = ["Water Topic", "Biodiversity"]
-        const topicHierarchiesByChildName = {
-            "Water Topic": [
-                [
-                    { id: 1, name: "Environment", slug: "environment" },
-                    { id: 2, name: "Water Topic", slug: "water-topic" },
-                ],
-            ],
-            // "Biodiversity" intentionally missing
-        }
-        expect(
-            getUniqueNamesFromTagHierarchies(
-                tagNames,
-                topicHierarchiesByChildName
-            )
-        ).toEqual(["Environment", "Water Topic"])
+    it("rejects private getters", () => {
+        // Decorators run when the class is defined, so defining it throws
+        expect(() => {
+            class PrivateIMemoTest {
+                @imemo get #value(): number {
+                    return 1
+                }
+                read(): number {
+                    return this.#value
+                }
+            }
+            return PrivateIMemoTest
+        }).toThrow("@imemo can't decorate the private getter #value")
     })
 })
 
@@ -1564,4 +1423,36 @@ describe(deriveAnnouncementLatestType, () => {
             expect(deriveAnnouncementLatestType(kicker)).toBe("announcement")
         }
     )
+})
+
+describe(roundForSvg, () => {
+    it.each([
+        [123.456, 123.46],
+        [-123.454, -123.45],
+        [0.125, 0.13],
+        [10, 10],
+    ])("rounds %d to %d", (value, expected) => {
+        expect(roundForSvg(value)).toBe(expected)
+    })
+
+    it("passes non-finite values through", () => {
+        expect(roundForSvg(NaN)).toBeNaN()
+        expect(roundForSvg(Infinity)).toBe(Infinity)
+    })
+})
+
+describe(pointsToPath, () => {
+    it("builds a rounded polyline path", () => {
+        expect(
+            pointsToPath([
+                { x: 0, y: 1.004 },
+                { x: 10.123, y: -2 },
+                { x: 20, y: 3.456 },
+            ])
+        ).toBe("M0 1L10.12 -2L20 3.46")
+    })
+
+    it("returns an empty string for no points", () => {
+        expect(pointsToPath([])).toBe("")
+    })
 })
