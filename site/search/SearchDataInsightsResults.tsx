@@ -52,7 +52,10 @@ export function SearchDataInsightsResults() {
                     <SearchDataInsightsResultsSkeleton />
                 ) : (
                     <>
-                        <SearchResultHeader count={totalResults}>
+                        <SearchResultHeader
+                            count={totalResults}
+                            isLowerBound={query.isTotalLowerBound}
+                        >
                             Data Insights
                         </SearchResultHeader>
                         <div

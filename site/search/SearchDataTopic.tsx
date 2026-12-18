@@ -1,11 +1,11 @@
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { commafyNumber } from "@ourworldindata/utils"
 import type { SearchChartHit } from "@ourworldindata/types"
 import type { SearchResults } from "./queries.js"
 import { useSearchContext } from "./SearchContext.js"
 import { useSelectedRegionNames } from "./searchHooks.js"
 import { SearchChartHitComponent } from "./SearchChartHitComponent.js"
+import { formatResultCount } from "./searchUtils.js"
 
 export const SearchDataTopic = ({
     result: { title, charts },
@@ -56,8 +56,11 @@ export const SearchDataTopic = ({
                 <div className="search-data-topic__header">
                     <h2>{titleLabel}</h2>
                     <span className="search-data-topic__hit-count">
-                        {commafyNumber(charts.nbHits ?? 0)}{" "}
-                        {charts.nbHits === 1 ? "chart" : "charts"}
+                        {formatResultCount(
+                            charts.nbHits ?? 0,
+                            !!charts.isLowerBound,
+                            "chart"
+                        )}
                         <FontAwesomeIcon icon={faArrowRight} />
                     </span>
                 </div>

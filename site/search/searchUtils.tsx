@@ -37,6 +37,7 @@ import {
     formatDisjunctiveFacetFilters,
     formatConjunctiveFacetFilters,
     formatFeaturedMetricFacetFilter,
+    commafyNumber,
 } from "@ourworldindata/utils"
 import {
     generateSelectedEntityNamesParam,
@@ -1134,4 +1135,14 @@ const hasLeadingTrailingStopWords = (ngram: Ngram) => {
     const firstWord = ngram[0].word.toLowerCase()
     const lastWord = ngram[ngram.length - 1].word.toLowerCase()
     return STOP_WORDS.has(firstWord) || STOP_WORDS.has(lastWord)
+}
+
+/** "1 chart", "1,234 charts", or "98+ charts" when more likely exist */
+export function formatResultCount(
+    count: number,
+    isLowerBound: boolean,
+    noun: string
+): string {
+    const plural = count === 1 && !isLowerBound ? noun : `${noun}s`
+    return `${commafyNumber(count)}${isLowerBound ? "+" : ""} ${plural}`
 }

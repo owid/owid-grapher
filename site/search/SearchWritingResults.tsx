@@ -205,6 +205,10 @@ export const SearchWritingResults = ({
         articlesQuery.totalResults +
         topicsQuery.totalResults +
         profilesQuery.totalResults
+    const isTotalLowerBound =
+        articlesQuery.isTotalLowerBound ||
+        topicsQuery.isTotalLowerBound ||
+        profilesQuery.isTotalLowerBound
     const hasNextPage =
         articlesQuery.hasNextPage ||
         topicsQuery.hasNextPage ||
@@ -249,7 +253,10 @@ export const SearchWritingResults = ({
                     <SearchWritingResultsSkeleton />
                 ) : (
                     <>
-                        <SearchResultHeader count={totalCount}>
+                        <SearchResultHeader
+                            count={totalCount}
+                            isLowerBound={isTotalLowerBound}
+                        >
                             Research & Writing
                         </SearchResultHeader>
                         {isSmallScreen ? (

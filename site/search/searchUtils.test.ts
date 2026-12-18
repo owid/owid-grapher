@@ -9,6 +9,7 @@ import {
     extractFiltersFromQuery,
     createCountryFilter,
     topicAreasFromSearchParams,
+    formatResultCount,
 } from "./searchUtils"
 
 import { FilterType, SynonymMap } from "@ourworldindata/types"
@@ -855,5 +856,13 @@ describe(topicAreasFromSearchParams, () => {
         expect(
             topicAreasFromSearchParams(new URLSearchParams(), areas)
         ).toEqual([])
+    })
+})
+
+describe(formatResultCount, () => {
+    it("adds a plus to a count that is only a lower bound", () => {
+        expect(formatResultCount(1, false, "chart")).toBe("1 chart")
+        expect(formatResultCount(1234, false, "result")).toBe("1,234 results")
+        expect(formatResultCount(98, true, "chart")).toBe("98+ charts")
     })
 })

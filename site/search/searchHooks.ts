@@ -184,12 +184,14 @@ export function useInfiniteSearchOffset<THit>({
     )
     const hits = pages.flatMap((page) => page.hits)
     const totalResults = query.data?.pages[0]?.nbHits || 0
+    const isTotalLowerBound = !!query.data?.pages[0]?.isLowerBound
 
     return {
         ...query,
         pages,
         hits,
         totalResults,
+        isTotalLowerBound,
     }
 }
 
@@ -223,11 +225,13 @@ export function useInfiniteSearch<THit>({
 
     const hits = query.data?.pages.flatMap((page) => page.hits) || []
     const totalResults = query.data?.pages[0]?.nbHits || 0
+    const isTotalLowerBound = !!query.data?.pages[0]?.isLowerBound
 
     return {
         ...query,
         hits,
         totalResults,
+        isTotalLowerBound,
     }
 }
 
