@@ -59,8 +59,10 @@ export function parseTurbopufferRegions(
     return [...new Set(names as TurbopufferRegion[])]
 }
 
-/** Cloudflare's guess at where a reader is (`request.cf`) */
+/** Where Cloudflare runs a request, and where it places the reader (`request.cf`) */
 export interface ReaderLocation {
+    /** The data center running the function, as an IATA code such as "FRA" */
+    colo?: string
     /** Decimal degrees; Cloudflare sends them as strings such as "50.11" */
     latitude?: string | number
     longitude?: string | number
@@ -113,6 +115,54 @@ function readerCoordinates(
     return [lat, lon]
 }
 
+/**
+ * A set of space-separated data center codes. Marked pure where it's called,
+ * so the site bundle, which imports this module but not the region picker,
+ * leaves the lists out.
+ */
+function coloSet(codes: string): ReadonlySet<string> {
+    return new Set(codes.trim().split(/\s+/))
+}
+
+/**
+ * Cloudflare data centers (`request.cf.colo`) by the turbopuffer region they're
+ * nearer. Oregon: those Cloudflare's status page lists under North America,
+ * Latin America & the Caribbean and Oceania, and East Asia's (China, Hong
+ * Kong, Japan, Macau, Mongolia, the Philippines, South Korea, Taiwan, Guam).
+ * Frankfurt: Europe, Africa, the Middle East and the rest of Asia. Built in
+ * December 2026 from https://www.cloudflarestatus.com/api/v2/components.json;
+ * a data center opened since is in neither list and falls back to where
+ * Cloudflare places the reader.
+ */
+const COLOS_NEARER_OREGON = /* @__PURE__ */ coloSet(
+    `
+    ABQ ACX ADL AKL ANC ARI ARU ASU ATL AUS AVA BAQ BEL BGI BGR BNA BNE BOG
+    BOS BSB CAN CAW CBR CEB CFC CGB CGD CGO CGY CHC CKG CLE CLO CLT CMH CNF
+    COR CRK CSX CTU CVG CWB CZX DEN DFW DLC DTW EWR EZE FLN FOC FOR FSD FUK
+    FUO GDL GEO GIG GND GRU GUA GUM GYE GYN HAK HBA HGH HKG HNL HYN IAD IAH
+    ICN IND JAX JDO JOI JXG KHH KHN KIN KIX KMG KWE LAS LAX LHW LIM LPB LYA
+    MAO MCI MDE MEL MEM MEX MFM MIA MNL MSP MTY NOU NQN NRT NVT OKA OKC OMA
+    ORD ORF PBM PDX PER PHL PHX PIT PKX PMW POA POS PPT PTY QRO QWJ RAO RDU
+    REC RIC SAN SAP SAT SCL SDQ SEA SFO SHA SJC SJK SJO SJP SJU SJW SLC SMF
+    SOD SSA STI STL SUV SYD SZX TAO TEN TGU TLH TNA TPA TPE TYN UDI UIO ULN
+    VCP VIX WLG WUH XAP XFN XIY YHZ YUL YVR YWG YXE YYC YYZ
+`
+)
+const COLOS_NEARER_FRANKFURT = /* @__PURE__ */ coloSet(
+    `
+    AAE ABJ ACC ADB ADD AGR AIP AKX ALA ALG AMD AMM AMS ARN ASK ATH BAH BBI
+    BCN BDQ BEG BEY BGW BKK BLR BOD BOM BRU BSR BTS BUD BWN CAI CCU CDG CGK
+    CGP CJB CMB CNN CNX COK CPH CPT CZL DAC DAD DAR DEL DKR DLA DME DMM DOH
+    DPS DUB DUR DUS DXB DYU EBB EBL EVN FCO FIH FRA FRU GBE GOT GVA GYD HAM
+    HAN HEL HFA HRE HYD ISB IST ISU IXC JAI JED JHB JIB JNB JOG JRG KBP KCH
+    KEF KGL KHI KIV KNU KTM KUL KWI LAD LCA LED LHE LHR LIS LJU LLK LLW LOS
+    LUH LUN LUX LYS MAA MAD MAN MBA MCT MLA MLE MLG MPM MRS MRU MSQ MUC MXP
+    NAG NBO NJF NQZ ORN OSL OTP OUA PAT PBH PMO PNH PNQ PRG PRN RIX RUH RUN
+    SGN SIN SKG SKP SOF STR TBS TEZ TIA TLL TLV TNR TUN TXL UDR URT VIE VNO
+    VTE WAW WDH WRO XNH ZAG ZDM ZRH
+`
+)
+
 const CONTINENTS_NEARER_OREGON = new Set(["NA", "SA", "OC"])
 /** East Asia and the Philippines, ~100–130 ms from Oregon and ~200+ from Frankfurt */
 const COUNTRIES_NEARER_OREGON = new Set([
@@ -127,30 +177,41 @@ const COUNTRIES_NEARER_OREGON = new Set([
     "TW",
 ])
 
+/** Where Cloudflare places the reader: their coordinates, else continent and country */
+function readerNearOregon(location: ReaderLocation | undefined): boolean {
+    const coordinates = readerCoordinates(location)
+    return coordinates
+        ? distanceKm(coordinates, REGION_COORDINATES["aws-us-west-2"]) -
+              OREGON_HEAD_START_KM <
+              distanceKm(coordinates, REGION_COORDINATES["aws-eu-central-1"])
+        : CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
+              COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
+}
+
 /**
- * The configured regions in the order a reader there should try them: the
- * nearer of Frankfurt and Oregon first, then the others as fallbacks. Nearer
- * is by great-circle distance from the reader's coordinates, with Oregon's
- * head start for the Pacific (`OREGON_HEAD_START_KM`). Without coordinates it
- * goes by continent and country: Oregon for the Americas, Oceania and East
- * Asia, Frankfurt for everyone else.
+ * The configured regions in the order a request should try them: the nearer
+ * of Frankfurt and Oregon first, then the others as fallbacks. The query
+ * leaves from the Cloudflare data center running the function, so that
+ * decides (`COLOS_NEARER_OREGON`). It differs from where the reader is for
+ * clients behind a VPN or a cloud host: a bot placed in the US but served
+ * from Frankfurt otherwise crossed the Atlantic on every query. A data center
+ * missing from the lists falls back to the reader's coordinates, by
+ * great-circle distance with Oregon's head start for the Pacific
+ * (`OREGON_HEAD_START_KM`), and without coordinates to continent and country.
  *
- * This isn't a nice solution, just a stopgap: a static guess from where
- * Cloudflare places the reader, with a hand-tuned fudge for East Asia. A
- * cleaner one would pick by measured latency, e.g. a running average of each
- * region's response time per Cloudflare data center.
+ * Still a static guess: a cleaner one would pick by measured latency, e.g. a
+ * running average of each region's response time per data center.
  */
 export function turbopufferRegionsForReader(
     location: ReaderLocation | undefined,
     regions: readonly TurbopufferRegion[]
 ): TurbopufferRegion[] {
-    const coordinates = readerCoordinates(location)
-    const nearOregon = coordinates
-        ? distanceKm(coordinates, REGION_COORDINATES["aws-us-west-2"]) -
-              OREGON_HEAD_START_KM <
-          distanceKm(coordinates, REGION_COORDINATES["aws-eu-central-1"])
-        : CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
-          COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
+    const colo = location?.colo?.trim().toUpperCase() ?? ""
+    const nearOregon = COLOS_NEARER_OREGON.has(colo)
+        ? true
+        : COLOS_NEARER_FRANKFURT.has(colo)
+          ? false
+          : readerNearOregon(location)
     const nearer: TurbopufferRegion = nearOregon
         ? "aws-us-west-2"
         : DEFAULT_TURBOPUFFER_REGION
