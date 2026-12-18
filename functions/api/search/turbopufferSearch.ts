@@ -729,7 +729,8 @@ type AutocompleteSuggestions = Omit<
  * matches a page's title but no chart's (an article's) skips it, so its
  * keystrokes don't each pay for a rerank, and so does one that matches only
  * a profile's title (a country name, "peru", which the correction would turn
- * into "per").
+ * into "per"). A profile's title also stops the correction of one word of a
+ * longer query ("energy peru").
  */
 async function autocompleteSuggestions(
     request: TurbopufferRequest,
@@ -738,9 +739,16 @@ async function autocompleteSuggestions(
 ): Promise<AutocompleteSuggestions> {
     let found = await titleMatches(request, query)
     let correctedQuery: string | undefined
+    let profileMatch: Promise<boolean> | undefined
+    const matchesProfile = (): Promise<boolean> =>
+        (profileMatch ??= matchesProfileTitle(request, query))
     if (found.chartsMissWord) {
-        const corrected = await correctMissingWord(request, query, found)
-        if (corrected) {
+        const [corrected, profile] = await Promise.all([
+            correctMissingWord(request, query, found),
+            matchesProfile(),
+        ])
+        // A profile's title explains the missing word ("energy peru")
+        if (corrected && !profile) {
             const refound = await titleMatches(request, corrected)
             if (!refound.chartsMissWord && refound.charts.length > 0) {
                 found = refound
@@ -748,7 +756,7 @@ async function autocompleteSuggestions(
             }
         }
     }
-    if (!hasTitleMatch(found) && !(await matchesProfileTitle(request, query))) {
+    if (!hasTitleMatch(found) && !(await matchesProfile())) {
         const searched = await rankedRows(
             request,
             TURBOPUFFER_CHARTS_INDEX,
