@@ -95,11 +95,6 @@
         "keyword": "+image"
     },
     {
-        "name": "key-indicator",
-        "text": "{.key-indicator}\ndatapageUrl: \ntitle: \n[.+text]\n\n[]\n{}",
-        "keyword": "+key-indicator"
-    },
-    {
         "name": "key-indicator-collection",
         "text": "{.key-indicator-collection}\n[.+indicators]\n{.key-indicator}\ndatapageUrl: \ntitle: \n[.+text]\n\n[]\n{}\n{.key-indicator}\ndatapageUrl: \ntitle: \n[.+text]\n\n[]\n{}\n[]\n{}",
         "keyword": "+key-indicator-collection"

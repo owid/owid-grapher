@@ -1,5 +1,5 @@
 import { type docs_v1 } from "@googleapis/docs"
-import { type OwidRawGdocBlock } from "@ourworldindata/types"
+import type { OwidRawGdocBlock, RawKeyIndicator } from "@ourworldindata/types"
 import { acceptAllGdocSuggestions } from "../acceptAllGdocSuggestions.js"
 import {
     extractUrl,
@@ -100,8 +100,10 @@ const INSERTED_IMAGE_WIDTH_PT = 468
 // this for its closing `{}` in case it's malformed
 const MAX_COMPONENT_LINES = 40
 
-type RawBlockOfType<T extends OwidRawGdocBlock["type"]> = Extract<
-    OwidRawGdocBlock,
+type PreviewableNode = OwidRawGdocBlock | RawKeyIndicator
+
+type RawBlockOfType<T extends PreviewableNode["type"]> = Extract<
+    PreviewableNode,
     { type: T }
 >
 

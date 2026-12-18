@@ -53,7 +53,6 @@ export const layouts = {
         ["static-viz--wide"]: "col-start-4 span-cols-8 col-md-start-2 span-md-cols-12",
         ["static-viz--widest"]: "col-start-2 span-cols-12 col-md-start-2 span-md-cols-12",
         ["image-caption"]: DEFAULT_COLUMNS,
-        ["key-indicator"]: "col-start-2 span-cols-12",
         ["key-indicator-collection"]: "grid col-start-2 span-cols-12",
         ["key-insights"]: "col-start-2 span-cols-12",
         ["latest-data-insights"]: "grid grid-cols-12-full-width span-cols-14",
