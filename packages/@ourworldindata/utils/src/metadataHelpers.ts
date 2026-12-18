@@ -120,19 +120,27 @@ const isFullDate = (date: string): boolean => {
     return !!date.match(fullDateRegex)
 }
 
+/**
+ * The date an indicator was last updated: the most recent of
+ * - the version in the catalog path (if it is a full date), and
+ * - the latest `dateAccessed` among the indicator's origins.
+ *
+ * The version in the catalog path is not always the date of the latest update
+ * (a step can be re-run with fresh data without bumping its version), so we
+ * also take the origins' access dates into account.
+ */
 export const getLastUpdatedFromVariable = (
     variable: Pick<OwidVariableWithSource, "catalogPath" | "origins">
 ): string | undefined => {
-    // if possible, extract date from the catalog path
     const version = getETLPathComponents(variable.catalogPath ?? "")?.version
-    if (version && isFullDate(version)) return version
+    const versionDate = version && isFullDate(version) ? version : undefined
 
     const { origins = [] } = variable
     const isoDatesAccessed = excludeUndefined(
         origins.map((origin) => origin.dateAccessed)
     )
 
-    return _.max(isoDatesAccessed)
+    return _.max(excludeUndefined([versionDate, ...isoDatesAccessed]))
 }
 
 export const getNextUpdateFromVariable = (
