@@ -20,6 +20,21 @@ describe(profileTopicQuery, () => {
         expect(profileTopicQuery("dea")).toBeUndefined()
     })
 
+    it("matches a phrase word's plural", () => {
+        expect(profileTopicQuery("birth rates")).toBe("population")
+    })
+
+    it("drops measure words when a title word is left", () => {
+        expect(profileTopicQuery("co2 emissions per capita")).toBe(
+            "co2 emissions"
+        )
+        expect(profileTopicQuery("co2 emissions by fuel")).toBe("co2 emissions")
+        expect(profileTopicQuery("electricity mix")).toBe("energy")
+        expect(profileTopicQuery("oil consumption")).toBe("energy")
+        expect(profileTopicQuery("renewable energy share")).toBe("energy")
+        expect(profileTopicQuery("gdp per capita")).toBeUndefined()
+    })
+
     it("leaves other words in place, so the title match can still fail", () => {
         expect(profileTopicQuery("palm oil")).toBe("palm energy")
         expect(profileTopicQuery("gdp")).toBeUndefined()

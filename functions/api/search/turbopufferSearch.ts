@@ -854,12 +854,47 @@ const PROFILE_TOPIC_KEYWORDS: Record<string, string[]> = {
 }
 
 /**
- * The query with its longest profile topic phrase replaced by the profiles'
- * title word ("solar uk" → "energy uk"), or undefined when it has none. The
- * last word also matches as the start of a phrase's last word, from 4
- * letters ("sola" finds "solar", "dea" nothing). The profile query still needs
- * every word in the title, so a phrase within a longer query ("palm oil")
- * finds no profile.
+ * Words that narrow a topic down to a measure of it ("co2 emissions per
+ * capita", "oil consumption", "electricity mix"). A profile covers these, so
+ * they don't stop a query from finding one.
+ */
+const PROFILE_MEASURE_WORDS = new Set([
+    "per",
+    "capita",
+    "share",
+    "consumption",
+    "production",
+    "generation",
+    "mix",
+    "by",
+    "fuel",
+    "source",
+    "sector",
+    "rate",
+    "rates",
+    "total",
+    "annual",
+])
+
+/** Words of the profiles' titles that a query can name a topic with */
+const PROFILE_TITLE_WORDS = new Set([
+    ...Object.keys(PROFILE_TOPIC_KEYWORDS),
+    "co₂",
+    "emissions",
+    "greenhouse",
+    "demography",
+])
+
+/**
+ * The query to find a profile with when the typed words aren't all in a
+ * profile's title, or undefined when there is none. Its longest topic phrase
+ * becomes the profiles' title word ("solar uk" → "energy uk"), and measure
+ * words go ("co2 emissions per capita" → "co2 emissions") as long as a title
+ * word is left. A phrase word also matches its plural ("birth rates"), and
+ * the last word the start of a phrase's last word, from 4 letters ("sola"
+ * finds "solar", "dea" nothing). The profile query still needs every other
+ * word in the title, so a phrase within a longer query ("palm oil") finds no
+ * profile.
  */
 export function profileTopicQuery(query: string): string | undefined {
     const words = query.split(/\s+/).filter(Boolean)
@@ -875,20 +910,33 @@ export function profileTopicQuery(query: string): string | undefined {
                 const matches = phraseWords.every((word, i) => {
                     const typed = words[start + i]
                     const isLastTyped = start + i === words.length - 1
+                    if (typed === word || typed === `${word}s`) return true
                     return isLastTyped && typed.length >= 4
                         ? word.startsWith(typed)
-                        : word === typed
+                        : false
                 })
                 if (matches && phraseWords.length > (best?.length ?? 0))
                     best = { start, length: phraseWords.length, titleWord }
             }
         }
-    if (!best) return undefined
-    return [
-        ...words.slice(0, best.start),
-        best.titleWord,
-        ...words.slice(best.start + best.length),
-    ].join(" ")
+    const topicWords = best
+        ? [
+              ...words.slice(0, best.start),
+              best.titleWord,
+              ...words.slice(best.start + best.length),
+          ]
+        : words
+    const withoutMeasures = [
+        ...new Set(
+            topicWords.filter((word) => !PROFILE_MEASURE_WORDS.has(word))
+        ),
+    ]
+    const result =
+        withoutMeasures.length < topicWords.length &&
+        withoutMeasures.some((word) => PROFILE_TITLE_WORDS.has(word))
+            ? withoutMeasures
+            : topicWords
+    return best || result !== topicWords ? result.join(" ") : undefined
 }
 
 /**
