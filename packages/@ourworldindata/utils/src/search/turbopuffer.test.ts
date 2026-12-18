@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
     countTurbopuffer,
     parseTurbopufferRegions,
     queryTurbopuffer,
     rerankQuery,
     TURBOPUFFER_CHARTS_INDEX,
+    TURBOPUFFER_HEDGE_MS,
     TURBOPUFFER_REGION_TIMEOUT_MS,
     turbopufferRegionsForReader,
 } from "./turbopuffer.js"
@@ -224,27 +225,89 @@ describe("region failover", () => {
         expect(asked).toEqual(["aws-us-west-2", "aws-eu-central-1"])
     })
 
-    it("goes to the next region when the first doesn't answer in time", async () => {
-        // Shortens the region timeout, so the test needn't wait it out
-        const timeout = AbortSignal.timeout.bind(AbortSignal)
-        const timeoutSpy = vi
-            .spyOn(AbortSignal, "timeout")
-            .mockImplementation(() => timeout(10))
-        const asked = stubFetch({
-            // Hangs until the timeout aborts it
-            "aws-us-west-2": (init) =>
-                new Promise((_resolve, reject) =>
+    /** A response that never comes, until the request is aborted */
+    const hang = (init?: RequestInit): Promise<Response> =>
+        new Promise((_resolve, reject) =>
+            init?.signal?.addEventListener("abort", () =>
+                reject(init.signal?.reason)
+            )
+        )
+
+    /** A response that comes after the given delay, unless aborted first */
+    const answerAfter =
+        (ms: number, body: unknown) =>
+        (init?: RequestInit): Promise<Response> =>
+            new Promise((resolve, reject) => {
+                const timer = setTimeout(() => resolve(Response.json(body)), ms)
+                init?.signal?.addEventListener("abort", () => {
+                    clearTimeout(timer)
+                    reject(init.signal?.reason)
+                })
+            })
+
+    describe("with a slow region", () => {
+        beforeEach(() => vi.useFakeTimers())
+        afterEach(() => vi.useRealTimers())
+
+        it("also asks the next region once the first is slow, and takes the first answer", async () => {
+            const aborted: string[] = []
+            const asked = stubFetch({
+                "aws-us-west-2": (init) => {
                     init?.signal?.addEventListener("abort", () =>
-                        reject(init.signal?.reason)
+                        aborted.push("aws-us-west-2")
                     )
-                ),
-            "aws-eu-central-1": async () => Response.json(COUNT_RESPONSE),
+                    return hang(init)
+                },
+                "aws-eu-central-1": answerAfter(200, COUNT_RESPONSE),
+            })
+            const result = count(["aws-us-west-2", "aws-eu-central-1"])
+            await vi.advanceTimersByTimeAsync(TURBOPUFFER_HEDGE_MS - 1)
+            expect(asked).toEqual(["aws-us-west-2"])
+            await vi.advanceTimersByTimeAsync(201)
+            await expect(result).resolves.toBe(7)
+            expect(asked).toEqual(["aws-us-west-2", "aws-eu-central-1"])
+            // The slow query is cancelled once the other region answers
+            expect(aborted).toEqual(["aws-us-west-2"])
         })
-        await expect(
-            count(["aws-us-west-2", "aws-eu-central-1"])
-        ).resolves.toBe(7)
-        expect(asked).toEqual(["aws-us-west-2", "aws-eu-central-1"])
-        expect(timeoutSpy).toHaveBeenCalledWith(TURBOPUFFER_REGION_TIMEOUT_MS)
+
+        it("keeps the first region's answer if it comes before the other region's", async () => {
+            stubFetch({
+                "aws-us-west-2": answerAfter(TURBOPUFFER_HEDGE_MS + 100, {
+                    aggregations: { count: 1 },
+                }),
+                "aws-eu-central-1": answerAfter(500, COUNT_RESPONSE),
+            })
+            const result = count(["aws-us-west-2", "aws-eu-central-1"])
+            await vi.advanceTimersByTimeAsync(TURBOPUFFER_HEDGE_MS + 100)
+            await expect(result).resolves.toBe(1)
+        })
+
+        it("gives up when every region hangs, the last one included", async () => {
+            stubFetch({ "aws-us-west-2": hang, "aws-eu-central-1": hang })
+            const result = count(["aws-us-west-2", "aws-eu-central-1"])
+            const assertion = expect(result).rejects.toThrow(
+                /timed out in aws-eu-central-1/
+            )
+            await vi.advanceTimersByTimeAsync(
+                TURBOPUFFER_HEDGE_MS + TURBOPUFFER_REGION_TIMEOUT_MS
+            )
+            await assertion
+        })
+    })
+
+    it("reports the region that answered", async () => {
+        stubFetch({
+            "aws-us-west-2": async () => new Response("down", { status: 503 }),
+            "aws-eu-central-1": async () =>
+                Response.json({ rows: [], performance: {} }),
+        })
+        const result = await queryTurbopuffer(
+            "key",
+            TURBOPUFFER_CHARTS_INDEX,
+            { query: "" },
+            ["aws-us-west-2", "aws-eu-central-1"]
+        )
+        expect(result.region).toBe("aws-eu-central-1")
     })
 
     it("doesn't retry a query turbopuffer rejected, which every region would reject", async () => {
