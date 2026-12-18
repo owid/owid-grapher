@@ -151,6 +151,7 @@ import { ColorScaleConfig } from "../color/ColorScaleConfig.js"
 import {
     DataTableConfig,
     DataTableSortState,
+    DataTableColumnFilter,
     DataTableFilter,
     DataTableFilterOption,
     DataTableManager,
@@ -585,6 +586,7 @@ export class GrapherState
 
     dataTableConfig: DataTableConfig = { search: "" }
     dataTableSort: DataTableSortState | undefined = undefined
+    dataTableColumnFilters: DataTableColumnFilter[] = []
 
     entitySelectorState: Partial<EntitySelectorState> = {}
 
@@ -752,6 +754,7 @@ export class GrapherState
             relatedQuestions: observable,
             dataTableConfig: observable,
             dataTableSort: observable,
+            dataTableColumnFilters: observable,
             highlightedTimesInLineChart: observable.ref,
             hideFacetControl: observable.ref,
             selectedFacetStrategy: observable,
@@ -4021,6 +4024,7 @@ export class GrapherState
         this.dataTableConfig.filter = authorsVersion.dataTableConfig.filter
         this.dataTableConfig.search = authorsVersion.dataTableConfig.search
         this.dataTableSort = undefined
+        this.dataTableColumnFilters = []
         this.mapConfig.globe.isActive = authorsVersion.mapConfig.globe.isActive
         this.mapConfig.globe.rotation = authorsVersion.mapConfig.globe.rotation
         this.mapConfig.globe.zoom = authorsVersion.mapConfig.globe.zoom
@@ -4051,6 +4055,7 @@ export class GrapherState
         this.sizeSlug = grapherState.sizeSlug
 
         this.dataTableSort = undefined
+        this.dataTableColumnFilters = []
         this.selection.clearSelection()
         this.focusArray.clear()
     }
