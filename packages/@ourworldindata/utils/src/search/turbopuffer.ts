@@ -59,13 +59,109 @@ export function parseTurbopufferRegions(
     return [...new Set(names as TurbopufferRegion[])]
 }
 
-/** Cloudflare's guess at where a reader is (`request.cf`) */
+/** Where Cloudflare runs a request, and where it places the reader (`request.cf`) */
 export interface ReaderLocation {
+    /** The data center running the function, as an IATA code such as "FRA" */
+    colo?: string
+    /** Decimal degrees; Cloudflare sends them as strings such as "50.11" */
+    latitude?: string | number
+    longitude?: string | number
     /** ISO 3166-1 alpha-2 code */
     country?: string
     /** NA, SA, EU, AF, AS, OC or AN */
     continent?: string
 }
+
+/** Where each region's data centers are, as [latitude, longitude] */
+const REGION_COORDINATES: Record<TurbopufferRegion, readonly [number, number]> =
+    {
+        "aws-eu-central-1": [50.11, 8.68], // Frankfurt
+        "aws-us-west-2": [45.84, -119.7], // Boardman, Oregon
+    }
+
+/**
+ * Head start Oregon gets over Frankfurt when comparing distances. The cables
+ * across the Pacific run nearly straight, while traffic from East Asia to
+ * Europe goes the long way round, so by distance alone Hong Kong, Shanghai,
+ * Taipei, Seoul and Manila would pick Frankfurt even though Oregon answers
+ * them ~100 ms sooner (~100–130 ms against 200+). 2,000 km flips those and
+ * leaves Singapore, India and the rest of Southeast Asia with Frankfurt.
+ */
+const OREGON_HEAD_START_KM = 2000
+
+const EARTH_RADIUS_KM = 6371
+
+/** Great-circle distance in km (haversine) */
+function distanceKm(
+    [lat1, lon1]: readonly [number, number],
+    [lat2, lon2]: readonly [number, number]
+): number {
+    const rad = Math.PI / 180
+    const dLat = (lat2 - lat1) * rad
+    const dLon = (lon2 - lon1) * rad
+    const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a))
+}
+
+function readerCoordinates(
+    location: ReaderLocation | undefined
+): [number, number] | undefined {
+    const lat = Number.parseFloat(String(location?.latitude))
+    const lon = Number.parseFloat(String(location?.longitude))
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return
+    return [lat, lon]
+}
+
+/**
+ * A set of space-separated data center codes. Marked pure where it's called,
+ * so the site bundle, which imports this module but not the region picker,
+ * leaves the lists out.
+ */
+function coloSet(codes: string): ReadonlySet<string> {
+    return new Set(codes.trim().split(/\s+/))
+}
+
+/**
+ * Cloudflare data centers (`request.cf.colo`) by the turbopuffer region they're
+ * nearer. Oregon: those Cloudflare's status page lists under North America,
+ * Latin America & the Caribbean and Oceania, and East Asia's (China, Hong
+ * Kong, Japan, Macau, Mongolia, the Philippines, South Korea, Taiwan, Guam).
+ * Frankfurt: Europe, Africa, the Middle East and the rest of Asia. Built in
+ * December 2026 from https://www.cloudflarestatus.com/api/v2/components.json;
+ * a data center opened since is in neither list and falls back to where
+ * Cloudflare places the reader.
+ */
+const COLOS_NEARER_OREGON = /* @__PURE__ */ coloSet(
+    `
+    ABQ ACX ADL AKL ANC ARI ARU ASU ATL AUS AVA BAQ BEL BGI BGR BNA BNE BOG
+    BOS BSB CAN CAW CBR CEB CFC CGB CGD CGO CGY CHC CKG CLE CLO CLT CMH CNF
+    COR CRK CSX CTU CVG CWB CZX DEN DFW DLC DTW EWR EZE FLN FOC FOR FSD FUK
+    FUO GDL GEO GIG GND GRU GUA GUM GYE GYN HAK HBA HGH HKG HNL HYN IAD IAH
+    ICN IND JAX JDO JOI JXG KHH KHN KIN KIX KMG KWE LAS LAX LHW LIM LPB LYA
+    MAO MCI MDE MEL MEM MEX MFM MIA MNL MSP MTY NOU NQN NRT NVT OKA OKC OMA
+    ORD ORF PBM PDX PER PHL PHX PIT PKX PMW POA POS PPT PTY QRO QWJ RAO RDU
+    REC RIC SAN SAP SAT SCL SDQ SEA SFO SHA SJC SJK SJO SJP SJU SJW SLC SMF
+    SOD SSA STI STL SUV SYD SZX TAO TEN TGU TLH TNA TPA TPE TYN UDI UIO ULN
+    VCP VIX WLG WUH XAP XFN XIY YHZ YUL YVR YWG YXE YYC YYZ
+`
+)
+const COLOS_NEARER_FRANKFURT = /* @__PURE__ */ coloSet(
+    `
+    AAE ABJ ACC ADB ADD AGR AIP AKX ALA ALG AMD AMM AMS ARN ASK ATH BAH BBI
+    BCN BDQ BEG BEY BGW BKK BLR BOD BOM BRU BSR BTS BUD BWN CAI CCU CDG CGK
+    CGP CJB CMB CNN CNX COK CPH CPT CZL DAC DAD DAR DEL DKR DLA DME DMM DOH
+    DPS DUB DUR DUS DXB DYU EBB EBL EVN FCO FIH FRA FRU GBE GOT GVA GYD HAM
+    HAN HEL HFA HRE HYD ISB IST ISU IXC JAI JED JHB JIB JNB JOG JRG KBP KCH
+    KEF KGL KHI KIV KNU KTM KUL KWI LAD LCA LED LHE LHR LIS LJU LLK LLW LOS
+    LUH LUN LUX LYS MAA MAD MAN MBA MCT MLA MLE MLG MPM MRS MRU MSQ MUC MXP
+    NAG NBO NJF NQZ ORN OSL OTP OUA PAT PBH PMO PNH PNQ PRG PRN RIX RUH RUN
+    SGN SIN SKG SKP SOF STR TBS TEZ TIA TLL TLV TNR TUN TXL UDR URT VIE VNO
+    VTE WAW WDH WRO XNH ZAG ZDM ZRH
+`
+)
 
 const CONTINENTS_NEARER_OREGON = new Set(["NA", "SA", "OC"])
 /** East Asia and the Philippines, ~100–130 ms from Oregon and ~200+ from Frankfurt */
@@ -81,18 +177,41 @@ const COUNTRIES_NEARER_OREGON = new Set([
     "TW",
 ])
 
+/** Where Cloudflare places the reader: their coordinates, else continent and country */
+function readerNearOregon(location: ReaderLocation | undefined): boolean {
+    const coordinates = readerCoordinates(location)
+    return coordinates
+        ? distanceKm(coordinates, REGION_COORDINATES["aws-us-west-2"]) -
+              OREGON_HEAD_START_KM <
+              distanceKm(coordinates, REGION_COORDINATES["aws-eu-central-1"])
+        : CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
+              COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
+}
+
 /**
- * The configured regions in the order a reader there should try them: Oregon
- * first for the Americas, Oceania and East Asia, Frankfurt first for everyone
- * else, then the others as fallbacks
+ * The configured regions in the order a request should try them: the nearer
+ * of Frankfurt and Oregon first, then the others as fallbacks. The query
+ * leaves from the Cloudflare data center running the function, so that
+ * decides (`COLOS_NEARER_OREGON`). It differs from where the reader is for
+ * clients behind a VPN or a cloud host: a bot placed in the US but served
+ * from Frankfurt otherwise crossed the Atlantic on every query. A data center
+ * missing from the lists falls back to the reader's coordinates, by
+ * great-circle distance with Oregon's head start for the Pacific
+ * (`OREGON_HEAD_START_KM`), and without coordinates to continent and country.
+ *
+ * Still a static guess: a cleaner one would pick by measured latency, e.g. a
+ * running average of each region's response time per data center.
  */
 export function turbopufferRegionsForReader(
     location: ReaderLocation | undefined,
     regions: readonly TurbopufferRegion[]
 ): TurbopufferRegion[] {
-    const nearOregon =
-        CONTINENTS_NEARER_OREGON.has(location?.continent ?? "") ||
-        COUNTRIES_NEARER_OREGON.has(location?.country ?? "")
+    const colo = location?.colo?.trim().toUpperCase() ?? ""
+    const nearOregon = COLOS_NEARER_OREGON.has(colo)
+        ? true
+        : COLOS_NEARER_FRANKFURT.has(colo)
+          ? false
+          : readerNearOregon(location)
     const nearer: TurbopufferRegion = nearOregon
         ? "aws-us-west-2"
         : DEFAULT_TURBOPUFFER_REGION
@@ -224,7 +343,10 @@ export interface TurbopufferQuery {
     /** Filters every row must pass, e.g. from `chartFilters` */
     filters?: Filter[]
     limit?: number
-    /** Also match the whole query within one typo */
+    /**
+     * Also match a one-word query within one typo; a longer query's typos are
+     * left to its other words and, with `rerank`, the vector half
+     */
     fuzzy?: boolean
     /** Score the text match's and a vector search's candidates with the rerank model */
     rerank?: boolean
@@ -353,6 +475,29 @@ function textClauses(
     return { terms, filters }
 }
 
+/**
+ * Whether the query is in Latin script, the only one a fuzzy match is for:
+ * every row's `search_text` is in English, so a query in another script
+ * matches nothing fuzzily, and turbopuffer then spends seconds on it
+ * (Cyrillic and Greek queries of 15–60 characters took 0.9–4.7 s instead of
+ * ~0.15 s, December 2026). The vector half still finds what such a query means.
+ */
+const isLatinScript = (query: string): boolean =>
+    /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]*$/u.test(query)
+
+/**
+ * Whether the query is a single word, the only kind a fuzzy match helps.
+ * turbopuffer matches the whole query as one string, so its cost grows with
+ * the query's length: it added 0.6–1.6 s of server time to a query of several
+ * words or a long slug (production, December 2026). Without it, 16 of 18
+ * queries of several words found the same top 10 charts, typos included
+ * ("life expectncy", "obeisty rate"), since their other words and the vector
+ * half find them. Hyphens and underscores split words too, so a pasted slug
+ * counts as several.
+ */
+const isOneWord = (query: string): boolean =>
+    query.trim().split(/[\s_-]+/).length === 1
+
 /** Matches `search_text` within one edit for queries of 6+ characters; the whole query is one string */
 const fuzzyMatch = (query: string): Filter => [
     "search_text",
@@ -459,9 +604,9 @@ function buildTextQuery(
         matchFilters.push(...synonymFilters(index, synonyms))
     }
     terms.push(["Product", POPULARITY_WEIGHT, POPULARITY])
-    if (params.fuzzy) {
-        terms.push(fuzzyMatch(query))
-        matchFilters.push(fuzzyMatch(query))
+    if (params.fuzzy && isOneWord(query) && isLatinScript(query)) {
+        terms.push(fuzzyMatch(query.trim()))
+        matchFilters.push(fuzzyMatch(query.trim()))
     }
 
     return {
@@ -535,14 +680,25 @@ export interface TurbopufferResult {
     rows: Row[]
     performance: QueryPerformance
     billing: QueryBilling
+    /** The region that answered: the first one, unless it failed or was slow */
+    region: TurbopufferRegion
 }
 
 /**
- * How long a query waits for a region before trying the next one. In-region
- * searches take 100–250 ms on turbopuffer's side, so this only cuts off a
- * region that's down or stuck; the last region gets no limit.
+ * How long a query waits for a region before also asking the next one, and
+ * taking whichever answers first. Healthy searches answer well within it
+ * (p95 ~0.8 s from Oregon, ~0.4 s from Frankfurt, December 2026), but ~0.4%
+ * of queries hung for 3–10 s in one region, while the same query took ~0.2 s
+ * in the other. The cost is a duplicate query for those few.
  */
-export const TURBOPUFFER_REGION_TIMEOUT_MS = 2000
+export const TURBOPUFFER_HEDGE_MS = 1_500
+
+/**
+ * How long any region gets before its query counts as failed, the last one
+ * included. A region that's down usually fails at once (no connection, a
+ * 5xx), so this is for one that takes the query and hangs.
+ */
+export const TURBOPUFFER_REGION_TIMEOUT_MS = 10_000
 
 /**
  * Failures another region could answer: no response, a timeout, a missing
@@ -568,7 +724,7 @@ async function postQueryInRegion<TResponse>(
     namespace: string,
     body: NamespaceQueryParams | NamespaceMultiQueryParams,
     region: TurbopufferRegion,
-    signal: AbortSignal | undefined
+    signal: AbortSignal
 ): Promise<TResponse> {
     const response = await fetch(
         `https://${region}.turbopuffer.com/v2/namespaces/${encodeURIComponent(namespace)}/query`,
@@ -592,41 +748,91 @@ async function postQueryInRegion<TResponse>(
 }
 
 /**
- * One query or multi-query against a namespace, in the first of the regions
- * that answers. turbopuffer doesn't replicate between regions, so each holds
- * its own copy of the namespace (the indexer writes every region), and a
- * region that fails or times out is skipped for the next one.
+ * One query or multi-query against a namespace, answered by the first region
+ * that can. turbopuffer doesn't replicate between regions, so each holds its
+ * own copy of the namespace (the indexer writes every region). The next
+ * region is asked as soon as one fails, or alongside it once it has taken
+ * `TURBOPUFFER_HEDGE_MS`; the first answer wins and the other query is
+ * aborted.
  */
 async function postQuery<TResponse>(
     apiKey: string,
     namespace: string,
     body: NamespaceQueryParams | NamespaceMultiQueryParams,
     regions: readonly TurbopufferRegion[]
-): Promise<TResponse> {
+): Promise<{ json: TResponse; region: TurbopufferRegion }> {
     if (regions.length === 0) throw new Error("No turbopuffer region to query")
-    for (const [i, region] of regions.entries()) {
-        const isLast = i === regions.length - 1
-        try {
-            return await postQueryInRegion<TResponse>(
+    return new Promise((resolve, reject) => {
+        const inFlight = new Set<AbortController>()
+        const timers = new Set<ReturnType<typeof setTimeout>>()
+        let next = 0
+        let settled = false
+        let lastError: unknown
+
+        const settle = (): void => {
+            settled = true
+            for (const timer of timers) clearTimeout(timer)
+            for (const controller of inFlight) controller.abort()
+        }
+
+        const ask = (): void => {
+            if (settled || next >= regions.length) return
+            const region = regions[next++]
+            const controller = new AbortController()
+            inFlight.add(controller)
+            const timeout = setTimeout(
+                () =>
+                    controller.abort(
+                        new Error(
+                            `turbopuffer query timed out in ${region} after ${TURBOPUFFER_REGION_TIMEOUT_MS} ms`
+                        )
+                    ),
+                TURBOPUFFER_REGION_TIMEOUT_MS
+            )
+            const hedge = setTimeout(ask, TURBOPUFFER_HEDGE_MS)
+            timers.add(timeout).add(hedge)
+
+            postQueryInRegion<TResponse>(
                 apiKey,
                 namespace,
                 body,
                 region,
-                isLast
-                    ? undefined
-                    : AbortSignal.timeout(TURBOPUFFER_REGION_TIMEOUT_MS)
-            )
-        } catch (error) {
-            const retryable =
-                !(error instanceof TurbopufferQueryError) ||
-                isRegionFailure(error.status)
-            if (isLast || !retryable) throw error
-            console.warn(
-                `turbopuffer: ${region} failed, trying ${regions[i + 1]}: ${error instanceof Error ? error.message : String(error)}`
+                controller.signal
+            ).then(
+                (json) => {
+                    if (settled) return
+                    settle()
+                    resolve({ json, region })
+                },
+                (error: unknown) => {
+                    clearTimeout(timeout)
+                    clearTimeout(hedge)
+                    inFlight.delete(controller)
+                    if (settled) return
+                    const retryable =
+                        !(error instanceof TurbopufferQueryError) ||
+                        isRegionFailure(error.status)
+                    if (!retryable) {
+                        settle()
+                        reject(error)
+                        return
+                    }
+                    lastError = error
+                    if (next < regions.length) {
+                        console.warn(
+                            `turbopuffer: ${region} failed, trying ${regions[next]}: ${error instanceof Error ? error.message : String(error)}`
+                        )
+                        ask()
+                    } else if (inFlight.size === 0) {
+                        settle()
+                        reject(lastError)
+                    }
+                }
             )
         }
-    }
-    throw new Error("unreachable")
+
+        ask()
+    })
 }
 
 /**
@@ -644,7 +850,7 @@ export async function queryTurbopuffer(
     const body = reranked
         ? buildRerankedQuery(index, params)
         : buildTextQuery(index, params)
-    const json = await postQuery<
+    const { json, region } = await postQuery<
         NamespaceQueryResponse | NamespaceMultiQueryResponse
     >(apiKey, index.namespace, body, regions)
     const rows = ("results" in json ? json.results[0]?.rows : json.rows) ?? []
@@ -657,6 +863,7 @@ export async function queryTurbopuffer(
             : rows,
         performance: json.performance,
         billing: json.billing,
+        region,
     }
 }
 
@@ -680,7 +887,7 @@ export async function countTurbopuffer(
     regions: readonly TurbopufferRegion[],
     { distinct }: { distinct: boolean }
 ): Promise<number> {
-    const json = await postQuery<NamespaceQueryResponse>(
+    const { json } = await postQuery<NamespaceQueryResponse>(
         apiKey,
         index.namespace,
         {

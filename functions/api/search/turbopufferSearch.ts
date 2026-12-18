@@ -72,6 +72,21 @@ const MAX_RANKED_RESULTS = 100
 /** How deep browsing without a query can page */
 const MAX_BROWSED_RESULTS = 1000
 
+/**
+ * What one turbopuffer query of a request took, for its Server-Timing header
+ * and trace: the time the function waited, and turbopuffer's own share of it
+ */
+export interface TurbopufferTiming {
+    namespace: string
+    /** The region that answered (see postQuery) */
+    region: string
+    ms: number
+    serverMs: number
+    rerankMs?: number
+    /** hot, warm or cold: how much of the namespace was in turbopuffer's cache */
+    cacheTemperature: string
+}
+
 /** Where to query: the key, the namespaces, the request's regions, and the cache */
 export interface TurbopufferRequest {
     apiKey: string
@@ -84,20 +99,38 @@ export interface TurbopufferRequest {
         origin: string
         waitUntil: (promise: Promise<unknown>) => void
     }
+    /** Collects the timing of each query the request sends */
+    timings?: TurbopufferTiming[]
 }
 
 /** One query of an index's namespace, under the request's prefix and in its regions */
-const queryIndex = (
+async function queryIndex(
     request: TurbopufferRequest,
     index: TurbopufferIndex,
     params: TurbopufferQuery
-): Promise<TurbopufferResult> =>
-    queryTurbopuffer(
+): Promise<TurbopufferResult> {
+    const prefixed = prefixedIndex(index, request.namespacePrefix)
+    const start = Date.now()
+    const result = await queryTurbopuffer(
         request.apiKey,
-        prefixedIndex(index, request.namespacePrefix),
+        prefixed,
         params,
         request.regions
     )
+    // The rerank's time isn't in the SDK's QueryPerformance type
+    const performance = result.performance as typeof result.performance & {
+        reranking_ms?: number
+    }
+    request.timings?.push({
+        namespace: prefixed.namespace,
+        region: result.region,
+        ms: Date.now() - start,
+        serverMs: performance?.server_total_ms ?? 0,
+        rerankMs: performance?.reranking_ms,
+        cacheTemperature: performance?.cache_temperature ?? "unknown",
+    })
+    return result
+}
 
 /** How many rows of an index's namespace pass the filters (countTurbopuffer) */
 const countIndex = (
