@@ -201,17 +201,17 @@ function Answers({
 
     return (
         <div className="viewfinder__answers">
-            {asked && (
-                <p className="viewfinder__asked">
-                    <span className="viewfinder__asked-intro">
-                        Closest matches for
-                    </span>
-                    “{asked}”
-                </p>
-            )}
+            {asked && <p className="viewfinder__asked">{asked}</p>}
             <RequestStatus state={state} slug={store.slug} ask={ask} />
             {current && isIdle && (
-                <ViewChoices store={store} entry={current} isBusy={isBusy} />
+                <>
+                    <p className="viewfinder__matches-intro">Closest matches</p>
+                    <ViewChoices
+                        store={store}
+                        entry={current}
+                        isBusy={isBusy}
+                    />
+                </>
             )}
         </div>
     )

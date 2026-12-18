@@ -302,18 +302,77 @@ $drawer-radius: 12px;
     padding: 0 4px;
 }
 
+// What was asked, as a bubble on the right
 .viewfinder__asked {
-    margin: 0 0 12px;
-    color: $blue-90;
-    font-style: italic;
+    align-self: flex-end;
+    width: fit-content;
+    max-width: 85%;
+    margin: 0 0 12px auto;
+    padding: 8px 12px;
+    border-radius: 12px 12px 2px 12px;
+    background: $blue-90;
+    color: #fff;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
-.viewfinder__asked-intro {
-    display: block;
-    margin-bottom: 2px;
+.viewfinder__matches-intro {
+    margin: 0 0 4px;
     color: $gray-70;
     font-size: 13px;
-    font-style: normal;
+}
+
+// While the model works: a turning icon and "Thinking", with a sweep of
+// darker colour passing through the word
+.viewfinder__thinking {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 0.8125rem;
+}
+
+.viewfinder__thinking-icon {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: $blue-60;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    animation: viewfinder-spin 4s linear infinite;
+}
+
+.viewfinder__thinking-text {
+    background: linear-gradient(
+        90deg,
+        $gray-60 0%,
+        $gray-60 40%,
+        $blue-90 50%,
+        $gray-60 60%,
+        $gray-60 100%
+    );
+    background-size: 200% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: viewfinder-sweep 2.2s linear infinite;
+}
+
+@keyframes viewfinder-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes viewfinder-sweep {
+    from {
+        background-position: 200% 0;
+    }
+    to {
+        background-position: -200% 0;
+    }
 }
 
 .viewfinder__status {
@@ -545,7 +604,14 @@ $drawer-radius: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .viewfinder__placeholders span {
+    .viewfinder__placeholders span,
+    .viewfinder__thinking-icon {
+        animation: none;
+    }
+
+    .viewfinder__thinking-text {
+        background: none;
+        color: $gray-60;
         animation: none;
     }
 }

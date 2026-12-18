@@ -147,6 +147,20 @@ const iconForTab = (tab: string): IconDefinition =>
             ? faChartColumn
             : faChartLine
 
+/** Eight short rays that turn slowly while the model works */
+function ThinkingIcon() {
+    return (
+        <svg
+            className="viewfinder__thinking-icon"
+            viewBox="0 0 24 24"
+            aria-hidden
+            focusable="false"
+        >
+            <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18" />
+        </svg>
+    )
+}
+
 /** While the model works, and when it fails or finds nothing */
 export function RequestStatus({
     state,
@@ -170,15 +184,20 @@ export function RequestStatus({
 
     return (
         <>
-            <p className="viewfinder__status" role="status">
-                {request.status === "thinking"
-                    ? elapsed >= SLOW_AFTER_SECONDS
-                        ? "Taking longer than usual…"
-                        : "Finding views…"
-                    : state.isBusy
-                      ? "Loading this view…"
-                      : ""}
-            </p>
+            {request.status === "thinking" ? (
+                <p className="viewfinder__thinking" role="status">
+                    <ThinkingIcon />
+                    <span className="viewfinder__thinking-text">
+                        {elapsed >= SLOW_AFTER_SECONDS
+                            ? "Still thinking…"
+                            : "Thinking"}
+                    </span>
+                </p>
+            ) : (
+                <p className="viewfinder__status" role="status">
+                    {state.isBusy ? "Loading this view…" : ""}
+                </p>
+            )}
             {request.status === "thinking" && (
                 <div className="viewfinder__placeholders" aria-hidden>
                     <span />
