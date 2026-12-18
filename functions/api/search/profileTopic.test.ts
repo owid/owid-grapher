@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest"
+import { profileTopicQuery } from "./turbopufferSearch.js"
+
+describe(profileTopicQuery, () => {
+    it("replaces a topic phrase with the profiles' title word", () => {
+        expect(profileTopicQuery("solar")).toBe("energy")
+        expect(profileTopicQuery("solar uk")).toBe("energy uk")
+        expect(profileTopicQuery("child mortality")).toBe("health")
+        expect(profileTopicQuery("climate change")).toBe("co2")
+    })
+
+    it("prefers the longest phrase", () => {
+        expect(profileTopicQuery("causes of death")).toBe("health")
+        expect(profileTopicQuery("fertility rate")).toBe("population")
+    })
+
+    it("matches the last word as a prefix from 4 letters", () => {
+        expect(profileTopicQuery("sola")).toBe("energy")
+        expect(profileTopicQuery("child mort")).toBe("health")
+        expect(profileTopicQuery("dea")).toBeUndefined()
+    })
+
+    it("leaves other words in place, so the title match can still fail", () => {
+        expect(profileTopicQuery("palm oil")).toBe("palm energy")
+        expect(profileTopicQuery("gdp")).toBeUndefined()
+    })
+})
