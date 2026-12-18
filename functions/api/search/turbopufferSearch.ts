@@ -231,6 +231,17 @@ function chartsQuery(state: SearchState): TurbopufferQuery {
     }
 }
 
+/**
+ * Whether a reranked search's count is all there is. The rerank merges the
+ * text and vector pools, so which one filled up can't be seen; but once more
+ * rows pass the cutoff than one pool holds, the pools likely ended the list,
+ * not relevance ("population": 98 of 1,000+ text matches; "tetanus": 32 of 32)
+ */
+const isRankedCountExhaustive = (
+    relevantCount: number,
+    params: TurbopufferQuery
+): boolean => relevantCount < (params.poolSize ?? MAX_RANKED_RESULTS)
+
 /** One page of results from rows ranked by a query, or browsed without one */
 async function searchIndex(
     request: TurbopufferRequest,
@@ -240,13 +251,14 @@ async function searchIndex(
     length: number,
     /** How to count the results when browsing: which rows, and whether by `distinctBy` */
     count: { filters: Filter[]; distinct: boolean }
-): Promise<{ rows: Row[]; nbHits: number }> {
+): Promise<{ rows: Row[]; nbHits: number; exhaustive: boolean }> {
     if (params.query) {
         const result = await rankedRows(request, index, params)
         return {
             rows: result.rows.slice(offset, offset + length),
             // A search with a query has no total beyond the rows it ranks
             nbHits: result.rows.length,
+            exhaustive: isRankedCountExhaustive(result.rows.length, params),
         }
     }
     const limit = Math.min(offset + length, MAX_BROWSED_RESULTS)
@@ -257,8 +269,13 @@ async function searchIndex(
     return {
         rows: result.rows.slice(offset, offset + length),
         nbHits: total,
+        exhaustive: true,
     }
 }
+
+/** Algolia's flag for a count that is only a lower bound, set only then */
+const exhaustiveNbHits = (exhaustive: boolean): { exhaustiveNbHits?: false } =>
+    exhaustive ? {} : { exhaustiveNbHits: false }
 
 const toChartHits = (rows: Row[], baseUrl: string): EnrichedSearchChartHit[] =>
     rows.map((row): EnrichedSearchChartHit => {
@@ -287,7 +304,7 @@ export async function searchChartsTurbopuffer(
     const filters = params.filters ?? []
     const hasTopics =
         getFilterNamesOfType(state.filters, FilterType.TOPIC).size > 0
-    const { rows, nbHits } = await searchIndex(
+    const { rows, nbHits, exhaustive } = await searchIndex(
         request,
         TURBOPUFFER_CHARTS_INDEX,
         params,
@@ -311,6 +328,7 @@ export async function searchChartsTurbopuffer(
         // Browsing pages no further than the 1000th result
         nbPages: Math.ceil(Math.min(nbHits, MAX_BROWSED_RESULTS) / hitsPerPage),
         hitsPerPage,
+        ...exhaustiveNbHits(exhaustive),
     }
 }
 
@@ -351,7 +369,7 @@ export async function searchPagesTurbopuffer(
         filters,
         limit: MAX_RANKED_RESULTS,
     }
-    const { rows, nbHits } = await searchIndex(
+    const { rows, nbHits, exhaustive } = await searchIndex(
         request,
         TURBOPUFFER_PAGES_INDEX,
         params,
@@ -366,6 +384,7 @@ export async function searchPagesTurbopuffer(
         nbHits,
         offset,
         length,
+        ...exhaustiveNbHits(exhaustive),
     }
 }
 
