@@ -1,5 +1,7 @@
 An accordion collection of "key indicators" — datapage-linked charts
-with a title, text summary, and source. Shown on the homepage.
+with a title, text summary, and source. Shown on the homepage. Each
+`key-indicator` is an entry in the `[.+indicators]` section, not a
+standalone component.
 
 ```archie
 {.key-indicator-collection}
@@ -103,9 +105,24 @@ It shows that, especially in several African countries, a large share of the pop
 - `button`: Not authored — the parser ignores it; a fixed "See all our
   data" button linking to the search page is always shown.
 - `blocks`: The accordion entries, authored as an `[.+indicators]`
-  section containing `{.key-indicator}` blocks (each needing a
-  `datapageUrl` that links to a grapher backed by a datapage, or to a
-  multi-dim view with a single indicator). Anything that isn't a key
+  section containing `{.key-indicator}` entries. Anything that isn't a key
   indicator is ignored with a warning, and the whole collection is
   dropped with a parse error unless it contains at least two valid key
   indicators.
+
+## Indicator entries
+
+The accordion header shows the indicator name and source. Expanding it
+reveals the narrative title, text, and embedded chart. Each entry takes:
+
+- `datapageUrl` (required): The Grapher datapage or single-indicator
+  multi-dim view used for the chart, indicator name and “Explore the data”
+  button. Include the view's dimensions in the URL or omit them for the
+  default view. Query parameters such as `?time=earliest..latest` control
+  the initial chart state.
+- `title` (required): The narrative headline, phrased as the question the
+  indicator answers.
+- `[.+text]` (required): The narrative next to the chart, as rich-text
+  paragraphs with links and formatting.
+- `source` (optional): A short attribution after the indicator name.
+  Defaults to the indicator's short attribution.

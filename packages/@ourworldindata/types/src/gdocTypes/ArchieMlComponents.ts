@@ -114,9 +114,7 @@ import type {
     RawBlockImage,
 } from "./archieMLComponents/Image.js"
 import type {
-    EnrichedBlockKeyIndicator,
     EnrichedBlockKeyIndicatorCollection,
-    RawBlockKeyIndicator,
     RawBlockKeyIndicatorCollection,
 } from "./archieMLComponents/KeyIndicators.js"
 import type {
@@ -291,7 +289,6 @@ export type OwidRawGdocBlock =
     | RawBlockAlign
     | RawBlockTable
     | RawBlockBlockquote
-    | RawBlockKeyIndicator
     | RawBlockKeyIndicatorCollection
     | RawBlockPillRow
     | RawBlockHomepageSearch
@@ -357,7 +354,6 @@ export type OwidEnrichedGdocBlock =
     | EnrichedBlockAlign
     | EnrichedBlockTable
     | EnrichedBlockBlockquote
-    | EnrichedBlockKeyIndicator
     | EnrichedBlockKeyIndicatorCollection
     | EnrichedBlockPillRow
     | EnrichedBlockHomepageSearch

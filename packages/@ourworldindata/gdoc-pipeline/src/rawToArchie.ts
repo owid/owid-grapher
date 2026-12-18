@@ -37,7 +37,7 @@ import {
     RawBlockTable,
     RawBlockTableRow,
     RawBlockBlockquote,
-    RawBlockKeyIndicator,
+    RawKeyIndicator,
     RawBlockKeyIndicatorCollection,
     RawBlockExplorerTiles,
     RawBlockPillRow,
@@ -903,8 +903,8 @@ function* rawBlockTableToArchieMLString(
     yield "{}"
 }
 
-function* rawBlockKeyIndicatorToArchieMLString(
-    block: RawBlockKeyIndicator
+function* keyIndicatorToArchieMLString(
+    block: RawKeyIndicator
 ): Generator<string, void, undefined> {
     yield "{.key-indicator}"
     if (typeof block.value !== "string") {
@@ -945,8 +945,8 @@ function* rawBlockKeyIndicatorCollectionToArchieMLString(
     yield "{.key-indicator-collection}"
     if (typeof block.value.indicators !== "string") {
         yield "[.+indicators]"
-        for (const b of block.value.indicators) {
-            yield* OwidRawGdocBlockToArchieMLStringGenerator(b)
+        for (const indicator of block.value.indicators) {
+            yield* keyIndicatorToArchieMLString(indicator)
         }
         yield "[]"
     }
@@ -1172,7 +1172,6 @@ export function* OwidRawGdocBlockToArchieMLStringGenerator(
         .with({ type: "table-row" }, rawBlockRowToArchieMLString)
         .with({ type: "explorer-tiles" }, rawBlockExplorerTilesToArchieMLString)
         .with({ type: "blockquote" }, rawBlockBlockquoteToArchieMLString)
-        .with({ type: "key-indicator" }, rawBlockKeyIndicatorToArchieMLString)
         .with(
             { type: "key-indicator-collection" },
             rawBlockKeyIndicatorCollectionToArchieMLString
