@@ -78,7 +78,7 @@ const MAX_BROWSED_RESULTS = 1000
  */
 export interface TurbopufferTiming {
     namespace: string
-    /** The region tried first; a failover's answer comes from the next */
+    /** The region that answered (see postQuery) */
     region: string
     ms: number
     serverMs: number
@@ -123,7 +123,7 @@ async function queryIndex(
     }
     request.timings?.push({
         namespace: prefixed.namespace,
-        region: request.regions[0] ?? "",
+        region: result.region,
         ms: Date.now() - start,
         serverMs: performance?.server_total_ms ?? 0,
         rerankMs: performance?.reranking_ms,

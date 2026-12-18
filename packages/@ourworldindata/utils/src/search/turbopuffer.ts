@@ -680,15 +680,23 @@ export interface TurbopufferResult {
     rows: Row[]
     performance: QueryPerformance
     billing: QueryBilling
+    /** The region that answered: the first one, unless it failed or was slow */
+    region: TurbopufferRegion
 }
 
 /**
- * How long a query waits for a region before trying the next one; the last
- * region gets no limit. A region that's down usually fails at once (no
- * connection, a 5xx), so this is for one that takes the query and hangs. It
- * sits well above the slowest healthy searches (long multi-word queries took
- * up to ~2.5 s on turbopuffer's side, December 2026): cutting one of those off
- * doesn't make it faster, it reruns the same slow query in the farther region.
+ * How long a query waits for a region before also asking the next one, and
+ * taking whichever answers first. Healthy searches answer well within it
+ * (p95 ~0.8 s from Oregon, ~0.4 s from Frankfurt, December 2026), but ~0.4%
+ * of queries hung for 3–10 s in one region, while the same query took ~0.2 s
+ * in the other. The cost is a duplicate query for those few.
+ */
+export const TURBOPUFFER_HEDGE_MS = 1_500
+
+/**
+ * How long any region gets before its query counts as failed, the last one
+ * included. A region that's down usually fails at once (no connection, a
+ * 5xx), so this is for one that takes the query and hangs.
  */
 export const TURBOPUFFER_REGION_TIMEOUT_MS = 10_000
 
@@ -716,7 +724,7 @@ async function postQueryInRegion<TResponse>(
     namespace: string,
     body: NamespaceQueryParams | NamespaceMultiQueryParams,
     region: TurbopufferRegion,
-    signal: AbortSignal | undefined
+    signal: AbortSignal
 ): Promise<TResponse> {
     const response = await fetch(
         `https://${region}.turbopuffer.com/v2/namespaces/${encodeURIComponent(namespace)}/query`,
@@ -740,41 +748,91 @@ async function postQueryInRegion<TResponse>(
 }
 
 /**
- * One query or multi-query against a namespace, in the first of the regions
- * that answers. turbopuffer doesn't replicate between regions, so each holds
- * its own copy of the namespace (the indexer writes every region), and a
- * region that fails or times out is skipped for the next one.
+ * One query or multi-query against a namespace, answered by the first region
+ * that can. turbopuffer doesn't replicate between regions, so each holds its
+ * own copy of the namespace (the indexer writes every region). The next
+ * region is asked as soon as one fails, or alongside it once it has taken
+ * `TURBOPUFFER_HEDGE_MS`; the first answer wins and the other query is
+ * aborted.
  */
 async function postQuery<TResponse>(
     apiKey: string,
     namespace: string,
     body: NamespaceQueryParams | NamespaceMultiQueryParams,
     regions: readonly TurbopufferRegion[]
-): Promise<TResponse> {
+): Promise<{ json: TResponse; region: TurbopufferRegion }> {
     if (regions.length === 0) throw new Error("No turbopuffer region to query")
-    for (const [i, region] of regions.entries()) {
-        const isLast = i === regions.length - 1
-        try {
-            return await postQueryInRegion<TResponse>(
+    return new Promise((resolve, reject) => {
+        const inFlight = new Set<AbortController>()
+        const timers = new Set<ReturnType<typeof setTimeout>>()
+        let next = 0
+        let settled = false
+        let lastError: unknown
+
+        const settle = (): void => {
+            settled = true
+            for (const timer of timers) clearTimeout(timer)
+            for (const controller of inFlight) controller.abort()
+        }
+
+        const ask = (): void => {
+            if (settled || next >= regions.length) return
+            const region = regions[next++]
+            const controller = new AbortController()
+            inFlight.add(controller)
+            const timeout = setTimeout(
+                () =>
+                    controller.abort(
+                        new Error(
+                            `turbopuffer query timed out in ${region} after ${TURBOPUFFER_REGION_TIMEOUT_MS} ms`
+                        )
+                    ),
+                TURBOPUFFER_REGION_TIMEOUT_MS
+            )
+            const hedge = setTimeout(ask, TURBOPUFFER_HEDGE_MS)
+            timers.add(timeout).add(hedge)
+
+            postQueryInRegion<TResponse>(
                 apiKey,
                 namespace,
                 body,
                 region,
-                isLast
-                    ? undefined
-                    : AbortSignal.timeout(TURBOPUFFER_REGION_TIMEOUT_MS)
-            )
-        } catch (error) {
-            const retryable =
-                !(error instanceof TurbopufferQueryError) ||
-                isRegionFailure(error.status)
-            if (isLast || !retryable) throw error
-            console.warn(
-                `turbopuffer: ${region} failed, trying ${regions[i + 1]}: ${error instanceof Error ? error.message : String(error)}`
+                controller.signal
+            ).then(
+                (json) => {
+                    if (settled) return
+                    settle()
+                    resolve({ json, region })
+                },
+                (error: unknown) => {
+                    clearTimeout(timeout)
+                    clearTimeout(hedge)
+                    inFlight.delete(controller)
+                    if (settled) return
+                    const retryable =
+                        !(error instanceof TurbopufferQueryError) ||
+                        isRegionFailure(error.status)
+                    if (!retryable) {
+                        settle()
+                        reject(error)
+                        return
+                    }
+                    lastError = error
+                    if (next < regions.length) {
+                        console.warn(
+                            `turbopuffer: ${region} failed, trying ${regions[next]}: ${error instanceof Error ? error.message : String(error)}`
+                        )
+                        ask()
+                    } else if (inFlight.size === 0) {
+                        settle()
+                        reject(lastError)
+                    }
+                }
             )
         }
-    }
-    throw new Error("unreachable")
+
+        ask()
+    })
 }
 
 /**
@@ -792,7 +850,7 @@ export async function queryTurbopuffer(
     const body = reranked
         ? buildRerankedQuery(index, params)
         : buildTextQuery(index, params)
-    const json = await postQuery<
+    const { json, region } = await postQuery<
         NamespaceQueryResponse | NamespaceMultiQueryResponse
     >(apiKey, index.namespace, body, regions)
     const rows = ("results" in json ? json.results[0]?.rows : json.rows) ?? []
@@ -805,6 +863,7 @@ export async function queryTurbopuffer(
             : rows,
         performance: json.performance,
         billing: json.billing,
+        region,
     }
 }
 
@@ -828,7 +887,7 @@ export async function countTurbopuffer(
     regions: readonly TurbopufferRegion[],
     { distinct }: { distinct: boolean }
 ): Promise<number> {
-    const json = await postQuery<NamespaceQueryResponse>(
+    const { json } = await postQuery<NamespaceQueryResponse>(
         apiKey,
         index.namespace,
         {
