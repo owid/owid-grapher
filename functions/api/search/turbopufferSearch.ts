@@ -785,6 +785,113 @@ async function autocompleteSuggestions(
 }
 
 /**
+ * Topics that country profiles cover under a broader title word: "solar"
+ * finds "Energy in <country>" through "energy". Each key is a word of the
+ * profiles' titles, each value the phrases that stand for it.
+ */
+const PROFILE_TOPIC_KEYWORDS: Record<string, string[]> = {
+    energy: [
+        "electricity",
+        "solar",
+        "wind",
+        "nuclear",
+        "renewable",
+        "renewables",
+        "fossil fuel",
+        "fossil fuels",
+        "coal",
+        "oil",
+        "natural gas",
+        "hydropower",
+    ],
+    co2: [
+        "climate",
+        "climate change",
+        "global warming",
+        "carbon",
+        "methane",
+        "ghg",
+    ],
+    health: [
+        "life expectancy",
+        "mortality",
+        "child mortality",
+        "infant mortality",
+        "maternal mortality",
+        "death",
+        "deaths",
+        "causes of death",
+        "death rate",
+        "disease",
+        "diseases",
+        "cancer",
+        "malaria",
+        "hiv",
+        "tuberculosis",
+        "vaccination",
+        "vaccinations",
+        "vaccine",
+        "vaccines",
+        "obesity",
+        "smoking",
+        "healthcare",
+        "suicide",
+    ],
+    population: [
+        "fertility",
+        "fertility rate",
+        "birth rate",
+        "births",
+        "migration",
+        "immigration",
+        "emigration",
+        "demographics",
+        "age structure",
+        "median age",
+        "ageing",
+        "aging",
+    ],
+}
+
+/**
+ * The query with its longest profile topic phrase replaced by the profiles'
+ * title word ("solar uk" → "energy uk"), or undefined when it has none. The
+ * last word also matches as the start of a phrase's last word, from 4
+ * letters ("sola" finds "solar", "dea" nothing). The profile query still needs
+ * every word in the title, so a phrase within a longer query ("palm oil")
+ * finds no profile.
+ */
+export function profileTopicQuery(query: string): string | undefined {
+    const words = query.split(/\s+/).filter(Boolean)
+    let best: { start: number; length: number; titleWord: string } | undefined
+    for (const [titleWord, phrases] of Object.entries(PROFILE_TOPIC_KEYWORDS))
+        for (const phrase of phrases) {
+            const phraseWords = phrase.split(" ")
+            for (
+                let start = 0;
+                start + phraseWords.length <= words.length;
+                start++
+            ) {
+                const matches = phraseWords.every((word, i) => {
+                    const typed = words[start + i]
+                    const isLastTyped = start + i === words.length - 1
+                    return isLastTyped && typed.length >= 4
+                        ? word.startsWith(typed)
+                        : word === typed
+                })
+                if (matches && phraseWords.length > (best?.length ?? 0))
+                    best = { start, length: phraseWords.length, titleWord }
+            }
+        }
+    if (!best) return undefined
+    return [
+        ...words.slice(0, best.start),
+        best.titleWord,
+        ...words.slice(best.start + best.length),
+    ].join(" ")
+}
+
+/**
  * Answers a type=autocomplete search: a few hits per kind of suggestion the
  * search bar shows, for a query that may end mid-word. What doesn't depend on
  * the reader is cached by query alone, so readers in every country share it.
@@ -822,6 +929,16 @@ export async function autocompleteTurbopuffer(
             }),
             limit: 1,
         })
+    // A profile whose title has the typed words, else one whose topic the
+    // query names ("solar" → "Energy in <country>")
+    const profileFor = async (profileQuery: string): Promise<Row[]> => {
+        const topicQuery = profileTopicQuery(profileQuery)
+        const [byTitle, byTopic] = await Promise.all([
+            profile(profileQuery),
+            topicQuery ? profile(topicQuery) : undefined,
+        ])
+        return byTitle.rows.length > 0 ? byTitle.rows : (byTopic?.rows ?? [])
+    }
     const [{ correctedQuery, ...suggestions }, profiles] = await Promise.all([
         cachedJson(
             request.cache.origin,
@@ -834,12 +951,12 @@ export async function autocompleteTurbopuffer(
             () => autocompleteSuggestions(request, normalizedQuery, baseUrl),
             request.cache.waitUntil
         ),
-        profile(normalizedQuery),
+        profileFor(normalizedQuery),
     ])
     // A typo matched no profile; the corrected query may
     const profileRows = correctedQuery
-        ? (await profile(correctedQuery)).rows
-        : profiles.rows
+        ? await profileFor(correctedQuery)
+        : profiles
     return {
         query,
         profiles: toAutocompletePageHits(profileRows, baseUrl),
