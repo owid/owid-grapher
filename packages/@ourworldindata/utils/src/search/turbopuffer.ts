@@ -116,6 +116,15 @@ function readerCoordinates(
 }
 
 /**
+ * A set of space-separated data center codes. Marked pure where it's called,
+ * so the site bundle, which imports this module but not the region picker,
+ * leaves the lists out.
+ */
+function coloSet(codes: string): ReadonlySet<string> {
+    return new Set(codes.trim().split(/\s+/))
+}
+
+/**
  * Cloudflare data centers (`request.cf.colo`) by the turbopuffer region they're
  * nearer. Oregon: those Cloudflare's status page lists under North America,
  * Latin America & the Caribbean and Oceania, and East Asia's (China, Hong
@@ -125,7 +134,7 @@ function readerCoordinates(
  * a data center opened since is in neither list and falls back to where
  * Cloudflare places the reader.
  */
-const COLOS_NEARER_OREGON: ReadonlySet<string> = new Set(
+const COLOS_NEARER_OREGON = /* @__PURE__ */ coloSet(
     `
     ABQ ACX ADL AKL ANC ARI ARU ASU ATL AUS AVA BAQ BEL BGI BGR BNA BNE BOG
     BOS BSB CAN CAW CBR CEB CFC CGB CGD CGO CGY CHC CKG CLE CLO CLT CMH CNF
@@ -138,10 +147,8 @@ const COLOS_NEARER_OREGON: ReadonlySet<string> = new Set(
     SOD SSA STI STL SUV SYD SZX TAO TEN TGU TLH TNA TPA TPE TYN UDI UIO ULN
     VCP VIX WLG WUH XAP XFN XIY YHZ YUL YVR YWG YXE YYC YYZ
 `
-        .trim()
-        .split(/\s+/)
 )
-const COLOS_NEARER_FRANKFURT: ReadonlySet<string> = new Set(
+const COLOS_NEARER_FRANKFURT = /* @__PURE__ */ coloSet(
     `
     AAE ABJ ACC ADB ADD AGR AIP AKX ALA ALG AMD AMM AMS ARN ASK ATH BAH BBI
     BCN BDQ BEG BEY BGW BKK BLR BOD BOM BRU BSR BTS BUD BWN CAI CCU CDG CGK
@@ -154,8 +161,6 @@ const COLOS_NEARER_FRANKFURT: ReadonlySet<string> = new Set(
     SGN SIN SKG SKP SOF STR TBS TEZ TIA TLL TLV TNR TUN TXL UDR URT VIE VNO
     VTE WAW WDH WRO XNH ZAG ZDM ZRH
 `
-        .trim()
-        .split(/\s+/)
 )
 
 const CONTINENTS_NEARER_OREGON = new Set(["NA", "SA", "OC"])
