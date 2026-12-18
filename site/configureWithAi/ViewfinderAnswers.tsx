@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faArrowRight,
@@ -14,10 +15,12 @@ import {
     viewThumbnailUrl,
     type ConfigureWithAiView,
 } from "./configureWithAiView.js"
-import type {
-    HistoryEntry,
-    PanelState,
-    PanelStore,
+import {
+    ARRIVAL,
+    arrivalTimes,
+    type HistoryEntry,
+    type PanelState,
+    type PanelStore,
 } from "./configureWithAiStore.js"
 import { useOtherCharts } from "./otherCharts.js"
 
@@ -305,34 +308,167 @@ function NoMatch({
     )
 }
 
+type ArrivalPhase = "revealing" | "closing" | "moving" | "drawing" | "done"
+
+/**
+ * Where an answer's arrival is, from when it started; re-renders at each
+ * step. Done straight away for an answer that has already arrived.
+ */
+function useArrivalPhase(
+    arrival: PanelState["arrival"],
+    entry: HistoryEntry
+): ArrivalPhase {
+    const started = arrival?.id === entry.id ? arrival.started : null
+    const [now, setNow] = useState(Date.now)
+    const times = arrivalTimes(entry.views.length)
+
+    useEffect(() => {
+        if (started === null) return
+        const elapsed = Date.now() - started
+        const timers = [times.close, times.move, times.draw, times.done]
+            .filter((t) => t > elapsed)
+            .map((t) => setTimeout(() => setNow(Date.now()), t - elapsed))
+        return () => timers.forEach(clearTimeout)
+    }, [started, times.close, times.move, times.draw, times.done])
+
+    if (started === null) return "done"
+    const elapsed = now - started
+    return elapsed < times.close
+        ? "revealing"
+        : elapsed < times.move
+          ? "closing"
+          : elapsed < times.draw
+            ? "moving"
+            : elapsed < times.done
+              ? "drawing"
+              : "done"
+}
+
+/** Space above the views for "Thinking" and then the heading */
+const HEADER_HEIGHT = 20
+const ICON_SIZE = 14
+
 /**
  * The answer's views, one per row: a small preview, what it shows and how
- * it was worked out. The one on the chart is outlined; any other is one
- * click away.
+ * it was worked out. They arrive one after another while "Thinking" carries
+ * on; then "Thinking" folds into its icon, the icon moves to the first view
+ * and a line draws down its side to mark it as the one on the chart.
+ * Choosing another view moves the icon and line to it.
  */
 export function ViewChoices({
     store,
     entry,
     isBusy,
+    arrival,
 }: {
     store: PanelStore
     entry: HistoryEntry
     isBusy: boolean
+    arrival: PanelState["arrival"]
 }) {
+    const phase = useArrivalPhase(arrival, entry)
+    const isArriving = phase !== "done"
+    const rowRefs = useRef<(HTMLLIElement | null)[]>([])
+    const [target, setTarget] = useState({ top: 0, height: 0 })
+
+    // Measures the chosen view so the marker can sit along its side
+    useLayoutEffect(() => {
+        const measure = (): void => {
+            const row = rowRefs.current[entry.active]
+            if (row)
+                setTarget({
+                    top: row.offsetTop,
+                    height: row.offsetHeight,
+                })
+        }
+        measure()
+        const list = rowRefs.current[0]?.parentElement
+        if (!list || typeof ResizeObserver === "undefined") return
+        const observer = new ResizeObserver(measure)
+        observer.observe(list)
+        return () => observer.disconnect()
+    }, [entry.active])
+
+    const isAtHeader = phase === "revealing" || phase === "closing"
+    const isLineDrawn = phase === "drawing" || phase === "done"
+    const markerTop = isAtHeader
+        ? (HEADER_HEIGHT - ICON_SIZE) / 2
+        : target.top + 8
+    const lineHeight = isLineDrawn ? Math.max(0, target.height - 16 - 18) : 0
+
     return (
-        <ul className="viewfinder__views">
-            {entry.views.map((view, index) => (
-                <li key={index}>
-                    <ViewPreview
-                        slug={store.slug}
-                        view={view}
-                        isActive={index === entry.active}
-                        disabled={isBusy}
-                        onClick={() => store.selectView(index)}
-                    />
-                </li>
-            ))}
-        </ul>
+        <div
+            className={cx("viewfinder__matches", {
+                "viewfinder__matches--arriving": isArriving,
+            })}
+            style={
+                {
+                    "--viewfinder-step": `${ARRIVAL.stepMs}ms`,
+                    "--viewfinder-fade": `${ARRIVAL.fadeMs}ms`,
+                    "--viewfinder-close": `${ARRIVAL.closeMs}ms`,
+                    "--viewfinder-move": `${ARRIVAL.moveMs}ms`,
+                    "--viewfinder-draw": `${ARRIVAL.drawMs}ms`,
+                } as React.CSSProperties
+            }
+        >
+            <div className="viewfinder__matches-header">
+                {isAtHeader ? (
+                    <span
+                        className={cx("viewfinder__thinking-text", {
+                            "viewfinder__thinking-text--closing":
+                                phase === "closing",
+                        })}
+                    >
+                        Thinking
+                    </span>
+                ) : (
+                    <span className="viewfinder__matches-heading">
+                        Matched chart views
+                    </span>
+                )}
+            </div>
+            <span
+                className={cx("viewfinder__marker", {
+                    "viewfinder__marker--thinking": phase === "revealing",
+                })}
+                style={{ transform: `translateY(${markerTop}px)` }}
+                aria-hidden
+            >
+                <ThinkingIcon />
+                <span
+                    className="viewfinder__marker-line"
+                    style={{ height: lineHeight }}
+                />
+            </span>
+            <ul className="viewfinder__views">
+                {entry.views.map((view, index) => (
+                    <li
+                        key={index}
+                        ref={(el) => {
+                            rowRefs.current[index] = el
+                        }}
+                        className={cx({
+                            "viewfinder__view-row--arriving": isArriving,
+                        })}
+                        style={
+                            isArriving
+                                ? {
+                                      animationDelay: `${index * ARRIVAL.stepMs}ms`,
+                                  }
+                                : undefined
+                        }
+                    >
+                        <ViewPreview
+                            slug={store.slug}
+                            view={view}
+                            isActive={index === entry.active}
+                            disabled={isBusy || isArriving}
+                            onClick={() => store.selectView(index)}
+                        />
+                    </li>
+                ))}
+            </ul>
+        </div>
     )
 }
 

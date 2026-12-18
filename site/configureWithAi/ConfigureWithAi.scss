@@ -317,18 +317,13 @@ $drawer-radius: 12px;
     overflow-wrap: anywhere;
 }
 
-.viewfinder__matches-intro {
-    margin: 0 0 4px;
-    color: $gray-70;
-    font-size: 13px;
-}
-
 // While the model works: a turning icon and "Thinking", with a sweep of
 // darker colour passing through the word
 .viewfinder__thinking {
     display: flex;
     align-items: center;
     gap: 8px;
+    height: 20px;
     margin: 0;
     font-size: 0.8125rem;
 }
@@ -345,6 +340,9 @@ $drawer-radius: 12px;
 }
 
 .viewfinder__thinking-text {
+    display: inline-block;
+    white-space: nowrap;
+    transform-origin: left center;
     background: linear-gradient(
         90deg,
         $gray-60 0%,
@@ -375,6 +373,85 @@ $drawer-radius: 12px;
     }
 }
 
+// The views, with a column on the left for the marker: the icon that was
+// thinking, and a line down the side of the view on the chart
+.viewfinder__matches {
+    position: relative;
+    padding-left: 22px;
+}
+
+.viewfinder__matches-header {
+    display: flex;
+    align-items: center;
+    height: 20px;
+    font-size: 0.8125rem;
+}
+
+.viewfinder__matches-heading {
+    color: $gray-70;
+    font-size: 13px;
+    animation: viewfinder-fade-in var(--viewfinder-fade) ease-out both;
+}
+
+// "Thinking" folds into its icon
+.viewfinder__thinking-text--closing {
+    opacity: 0;
+    transform: translateX(-22px) scaleX(0.2);
+    transition:
+        opacity var(--viewfinder-close) ease-in,
+        transform var(--viewfinder-close) ease-in;
+}
+
+.viewfinder__marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 14px;
+    pointer-events: none;
+    transition: transform var(--viewfinder-move, 500ms) ease-in-out;
+
+    .viewfinder__thinking-icon {
+        display: block;
+        animation: none;
+    }
+}
+
+.viewfinder__marker--thinking .viewfinder__thinking-icon {
+    animation: viewfinder-spin 4s linear infinite;
+}
+
+.viewfinder__marker-line {
+    position: absolute;
+    top: 18px;
+    left: 6px;
+    width: 2px;
+    border-radius: 1px;
+    background: $blue-90;
+    transition: height var(--viewfinder-draw, 400ms) ease-out;
+}
+
+// Each view fades in after the one before
+.viewfinder__view-row--arriving {
+    animation: viewfinder-rise var(--viewfinder-fade) ease-out both;
+}
+
+@keyframes viewfinder-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes viewfinder-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
 .viewfinder__status {
     margin: 0;
     color: $blue-60;
@@ -390,6 +467,7 @@ $drawer-radius: 12px;
     flex-direction: column;
     gap: 8px;
     margin-top: 12px;
+    margin-left: 22px;
 
     span {
         display: block;
@@ -454,6 +532,10 @@ $drawer-radius: 12px;
     font-size: 0.75em;
 }
 
+.viewfinder__placeholders--short {
+    margin-left: 0;
+}
+
 .viewfinder__placeholders--short span {
     height: 48px;
 }
@@ -481,11 +563,6 @@ $drawer-radius: 12px;
 
     &:hover:not(:disabled) {
         background: $blue-5;
-    }
-
-    &[aria-pressed="true"] {
-        border-color: $blue-90;
-        box-shadow: inset 0 0 0 1px $blue-90;
     }
 
     &:focus-visible {
@@ -605,8 +682,16 @@ $drawer-radius: 12px;
 
 @media (prefers-reduced-motion: reduce) {
     .viewfinder__placeholders span,
-    .viewfinder__thinking-icon {
+    .viewfinder__thinking-icon,
+    .viewfinder__marker--thinking .viewfinder__thinking-icon,
+    .viewfinder__view-row--arriving,
+    .viewfinder__matches-heading {
         animation: none;
+    }
+
+    .viewfinder__marker,
+    .viewfinder__marker-line {
+        transition: none;
     }
 
     .viewfinder__thinking-text {

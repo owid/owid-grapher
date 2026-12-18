@@ -204,14 +204,13 @@ function Answers({
             {asked && <p className="viewfinder__asked">{asked}</p>}
             <RequestStatus state={state} slug={store.slug} ask={ask} />
             {current && isIdle && (
-                <>
-                    <p className="viewfinder__matches-intro">Closest matches</p>
-                    <ViewChoices
-                        store={store}
-                        entry={current}
-                        isBusy={isBusy}
-                    />
-                </>
+                <ViewChoices
+                    key={current.id}
+                    store={store}
+                    entry={current}
+                    isBusy={isBusy}
+                    arrival={state.arrival}
+                />
             )}
         </div>
     )
