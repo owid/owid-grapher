@@ -740,6 +740,43 @@ describe("/api/search on turbopuffer", () => {
                 ])
             })
 
+            it("doesn't correct a word a profile's title has", async () => {
+                const energyUse = chartTitled(
+                    "energy-use",
+                    "Energy use per person"
+                )
+                const peru = page("profile", "energy/peru", "Energy in Peru")
+                fetchMock.mockImplementation(
+                    async (url: string, init: RequestInit) => {
+                        const body = JSON.parse(init.body as string)
+                        const kind = kindOf(url, body)
+                        const text = JSON.stringify([
+                            body.filters,
+                            body.rank_by,
+                        ])
+                        if (kind === "profiles")
+                            return respond(
+                                body,
+                                text.includes('"peru"') ? [peru] : [],
+                                count
+                            )
+                        // "energy" alone, or the titles with a word starting "pe"
+                        if (kind === "charts" && !text.includes('"peru"'))
+                            return respond(body, [energyUse], count)
+                        if (kind === "charts" && text.includes("BM25"))
+                            return respond(body, [energyUse], count)
+                        return respond(body, [], count)
+                    }
+                )
+                const json = await searchJson<Autocomplete>(
+                    "type=autocomplete&q=energy%20peru&userCountry=Peru"
+                )
+                expect(json).not.toHaveProperty("correctedQuery")
+                expect(json).toMatchObject({
+                    profiles: [{ slug: "energy/peru" }],
+                })
+            })
+
             it("finds a last word typed past its stem in the unstemmed title, without the chart search", async () => {
                 // "population" is stored stemmed as "popul", which "populat"
                 // doesn't start; the unstemmed copy's "population" does
