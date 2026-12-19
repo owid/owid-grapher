@@ -682,6 +682,11 @@ export interface TurbopufferResult {
     billing: QueryBilling
     /** The region that answered: the first one, unless it failed or was slow */
     region: TurbopufferRegion
+    /**
+     * How many regions the query was sent to: 1, or more when the first
+     * failed or was slow and another was asked too (see postQuery)
+     */
+    regionsAsked: number
 }
 
 /**
@@ -689,7 +694,10 @@ export interface TurbopufferResult {
  * taking whichever answers first. Healthy searches answer well within it
  * (p95 ~0.8 s from Oregon, ~0.4 s from Frankfurt, December 2026), but ~0.4%
  * of queries hung for 3–10 s in one region, while the same query took ~0.2 s
- * in the other. The cost is a duplicate query for those few.
+ * in the other. The cost is a duplicate query for those few. On 18 December
+ * 2026 it fired far more often: ~9% of queries that started in Frankfurt
+ * (turbopuffer's own time 1–2.3 s on a hot cache), ~6% of all; the trace's
+ * search.tpuf_hedged and its time breakdown track it.
  */
 export const TURBOPUFFER_HEDGE_MS = 1_500
 
@@ -760,7 +768,11 @@ async function postQuery<TResponse>(
     namespace: string,
     body: NamespaceQueryParams | NamespaceMultiQueryParams,
     regions: readonly TurbopufferRegion[]
-): Promise<{ json: TResponse; region: TurbopufferRegion }> {
+): Promise<{
+    json: TResponse
+    region: TurbopufferRegion
+    regionsAsked: number
+}> {
     if (regions.length === 0) throw new Error("No turbopuffer region to query")
     return new Promise((resolve, reject) => {
         const inFlight = new Set<AbortController>()
@@ -802,7 +814,7 @@ async function postQuery<TResponse>(
                 (json) => {
                     if (settled) return
                     settle()
-                    resolve({ json, region })
+                    resolve({ json, region, regionsAsked: next })
                 },
                 (error: unknown) => {
                     clearTimeout(timeout)
@@ -850,7 +862,7 @@ export async function queryTurbopuffer(
     const body = reranked
         ? buildRerankedQuery(index, params)
         : buildTextQuery(index, params)
-    const { json, region } = await postQuery<
+    const { json, region, regionsAsked } = await postQuery<
         NamespaceQueryResponse | NamespaceMultiQueryResponse
     >(apiKey, index.namespace, body, regions)
     const rows = ("results" in json ? json.results[0]?.rows : json.rows) ?? []
@@ -864,6 +876,7 @@ export async function queryTurbopuffer(
         performance: json.performance,
         billing: json.billing,
         region,
+        regionsAsked,
     }
 }
 

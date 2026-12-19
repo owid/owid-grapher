@@ -327,6 +327,27 @@ describe("region failover", () => {
             await expect(result).resolves.toBe(1)
         })
 
+        it("counts both regions as asked when the first was slow, even if it answers first", async () => {
+            stubFetch({
+                "aws-us-west-2": answerAfter(TURBOPUFFER_HEDGE_MS + 100, {
+                    rows: [],
+                    performance: {},
+                }),
+                "aws-eu-central-1": hang,
+            })
+            const result = queryTurbopuffer(
+                "key",
+                TURBOPUFFER_CHARTS_INDEX,
+                { query: "" },
+                ["aws-us-west-2", "aws-eu-central-1"]
+            )
+            await vi.advanceTimersByTimeAsync(TURBOPUFFER_HEDGE_MS + 100)
+            await expect(result).resolves.toMatchObject({
+                region: "aws-us-west-2",
+                regionsAsked: 2,
+            })
+        })
+
         it("gives up when every region hangs, the last one included", async () => {
             stubFetch({ "aws-us-west-2": hang, "aws-eu-central-1": hang })
             const result = count(["aws-us-west-2", "aws-eu-central-1"])
@@ -352,7 +373,27 @@ describe("region failover", () => {
             { query: "" },
             ["aws-us-west-2", "aws-eu-central-1"]
         )
-        expect(result.region).toBe("aws-eu-central-1")
+        expect(result).toMatchObject({
+            region: "aws-eu-central-1",
+            regionsAsked: 2,
+        })
+    })
+
+    it("reports one region asked when the first answers in time", async () => {
+        stubFetch({
+            "aws-us-west-2": async () =>
+                Response.json({ rows: [], performance: {} }),
+        })
+        const result = await queryTurbopuffer(
+            "key",
+            TURBOPUFFER_CHARTS_INDEX,
+            { query: "" },
+            ["aws-us-west-2", "aws-eu-central-1"]
+        )
+        expect(result).toMatchObject({
+            region: "aws-us-west-2",
+            regionsAsked: 1,
+        })
     })
 
     it("doesn't retry a query turbopuffer rejected, which every region would reject", async () => {

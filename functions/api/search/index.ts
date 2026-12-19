@@ -131,12 +131,19 @@ async function fetchTagGraph(
  * Which kind of search the request is, on its trace, so the Sentry dashboard
  * can chart each type and engine apart (all share the /api/search route)
  */
-function recordSearchKind(searchType: string, engine: string): void {
+function recordSearchKind(
+    searchType: string,
+    engine: string,
+    colo: string | undefined
+): void {
     const span = Sentry.getActiveSpan()
     const rootSpan = span && Sentry.getRootSpan(span)
     rootSpan?.setAttributes({
         "search.type": searchType,
         "search.engine": engine,
+        // The Cloudflare data center running the function, which picks the
+        // turbopuffer region and sets the network distance to it
+        ...(colo && { "search.colo": colo }),
     })
 }
 
@@ -146,6 +153,13 @@ function recordSearchKind(searchType: string, engine: string): void {
  * cache was. It goes on the request's trace, so the Sentry dashboard can tell
  * a slow region or a cold namespace from the network, and into a
  * Server-Timing header for anyone timing the API from outside.
+ *
+ * The per-query tags describe the slowest query, so they all belong to the
+ * one that set the request's time: `tpuf_region` is the region that answered
+ * it, `tpuf_first_region` the one asked first, and `tpuf_hedged` whether
+ * another region was asked too (see postQuery), so a slow first region isn't
+ * charged to the one that rescued it. Fields turbopuffer didn't report are
+ * left unset.
  */
 function recordSearchTiming(
     computed: boolean,
@@ -153,26 +167,47 @@ function recordSearchTiming(
 ): string {
     const span = Sentry.getActiveSpan()
     const rootSpan = span && Sentry.getRootSpan(span)
+    const slowest = timings.reduce<TurbopufferTiming | undefined>(
+        (max, t) => (max === undefined || t.ms > max.ms ? t : max),
+        undefined
+    )
     rootSpan?.setAttributes({
         "search.edge_cache": computed ? "miss" : "hit",
         "search.tpuf_queries": timings.length,
-        ...(timings.length > 0 && {
-            "search.tpuf_region": timings[0].region,
-            "search.tpuf_ms": Math.max(...timings.map((t) => t.ms)),
+        ...(slowest && {
+            "search.tpuf_region": slowest.region,
+            "search.tpuf_first_region": slowest.firstRegion,
+            // A string, so the dashboard can filter and group by it like the
+            // other search.* tags (Sentry types a boolean attribute apart)
+            "search.tpuf_hedged": String(slowest.regionsAsked > 1),
+            "search.tpuf_ms": slowest.ms,
             "search.tpuf_server_ms": Math.max(
                 ...timings.map((t) => t.serverMs)
             ),
             "search.tpuf_cache_temperature": timings
                 .map((t) => t.cacheTemperature)
                 .join(","),
+            "search.tpuf_embedding_ms": slowest.embeddingMs,
+            "search.tpuf_rerank_ms": slowest.rerankMs,
+            "search.tpuf_execution_ms": slowest.executionMs,
+            "search.tpuf_exhaustive_search_count":
+                slowest.exhaustiveSearchCount,
         }),
     })
     return [
         `edge-cache;desc=${computed ? "miss" : "hit"}`,
-        ...timings.map(
-            (t, i) =>
-                `tpuf-${i};dur=${t.ms};desc="${t.namespace} ${t.region} ${t.cacheTemperature} server=${t.serverMs}ms${t.rerankMs !== undefined ? ` rerank=${t.rerankMs}ms` : ""}"`
-        ),
+        ...timings.map((t, i) => {
+            const parts = [
+                t.namespace,
+                t.region,
+                t.cacheTemperature,
+                `server=${t.serverMs}ms`,
+                t.embeddingMs !== undefined && `embed=${t.embeddingMs}ms`,
+                t.rerankMs !== undefined && `rerank=${t.rerankMs}ms`,
+                t.regionsAsked > 1 && `first=${t.firstRegion}`,
+            ].filter(Boolean)
+            return `tpuf-${i};dur=${t.ms};desc="${parts.join(" ")}"`
+        }),
     ].join(", ")
 }
 
@@ -204,7 +239,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             throw new SearchValidationError(
                 `Invalid engine parameter: "${engine}". Engine must be one of: ${SEARCH_ENGINES.join(", ")}`
             )
-        recordSearchKind(searchType, engine)
+        recordSearchKind(searchType, engine, request.cf?.colo)
 
         // utm_* tags are expected noise, not mistakes worth a warning
         const sentParams = [...new Set(url.searchParams.keys())]
