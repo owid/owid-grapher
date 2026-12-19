@@ -80,9 +80,18 @@ export interface TurbopufferTiming {
     namespace: string
     /** The region that answered (see postQuery) */
     region: string
+    /** The region asked first, the nearest to the data center */
+    firstRegion: string
+    /** More than 1 when the first region failed or was slow and another was asked too */
+    regionsAsked: number
     ms: number
     serverMs: number
+    /** Parts of serverMs: embedding the query, reranking, and the whole query execution */
+    embeddingMs?: number
     rerankMs?: number
+    executionMs?: number
+    /** How many unindexed segments turbopuffer had to scan exhaustively */
+    exhaustiveSearchCount?: number
     /** hot, warm or cold: how much of the namespace was in turbopuffer's cache */
     cacheTemperature: string
 }
@@ -124,9 +133,14 @@ async function queryIndex(
     request.timings?.push({
         namespace: prefixed.namespace,
         region: result.region,
+        firstRegion: request.regions[0],
+        regionsAsked: result.regionsAsked,
         ms: Date.now() - start,
         serverMs: performance?.server_total_ms ?? 0,
+        embeddingMs: performance?.embedding_ms,
         rerankMs: performance?.reranking_ms,
+        executionMs: performance?.query_execution_ms,
+        exhaustiveSearchCount: performance?.exhaustive_search_count,
         cacheTemperature: performance?.cache_temperature ?? "unknown",
     })
     return result

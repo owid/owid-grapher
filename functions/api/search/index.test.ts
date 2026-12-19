@@ -656,9 +656,14 @@ describe("Search API endpoint", () => {
                 tpuf.timings?.push({
                     namespace: "owid-charts-v1",
                     region: "aws-eu-central-1",
+                    firstRegion: "aws-us-west-2",
+                    regionsAsked: 2,
                     ms: 160,
                     serverMs: 150,
+                    embeddingMs: 12,
                     rerankMs: 110,
+                    executionMs: 149,
+                    exhaustiveSearchCount: 0,
                     cacheTemperature: "hot",
                 })
                 return { ...emptyCharts, nbHits: 1 }
@@ -669,7 +674,7 @@ describe("Search API endpoint", () => {
             } as any)
 
             expect(response.headers.get("Server-Timing")).toBe(
-                'edge-cache;desc=miss, tpuf-0;dur=160;desc="owid-charts-v1 aws-eu-central-1 hot server=150ms rerank=110ms"'
+                'edge-cache;desc=miss, tpuf-0;dur=160;desc="owid-charts-v1 aws-eu-central-1 hot server=150ms embed=12ms rerank=110ms first=aws-us-west-2"'
             )
         })
 
