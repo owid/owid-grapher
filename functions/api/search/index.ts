@@ -175,7 +175,11 @@ function recordSearchTiming(
         ...(slowest && {
             "search.tpuf_region": timings[0].region,
             "search.tpuf_first_region": timings[0].firstRegion,
-            "search.tpuf_hedged": timings.some((t) => t.regionsAsked > 1),
+            // A string, so the dashboard can filter and group by it like the
+            // other search.* tags (Sentry types a boolean attribute apart)
+            "search.tpuf_hedged": String(
+                timings.some((t) => t.regionsAsked > 1)
+            ),
             "search.tpuf_ms": slowest.ms,
             "search.tpuf_server_ms": Math.max(
                 ...timings.map((t) => t.serverMs)
