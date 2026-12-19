@@ -22,7 +22,7 @@ import {
 } from "./DataTable.sample"
 import { LifeExpectancyGrapher } from "../testData/OwidTestData.sample.js"
 import { DataTable } from "./DataTable.js"
-import { PointColumnKey } from "./DataTableConstants.js"
+import { PointColumnKey, RangeColumnKey } from "./DataTableConstants.js"
 import { GrapherState } from "../core/GrapherState"
 
 const findRow = (
@@ -632,5 +632,59 @@ describe("when the table is sorted by an ordinal column", () => {
             "Chad",
             "Fiji",
         ])
+    })
+})
+
+describe("when the table has column filters", () => {
+    // Afghanistan falls from 22.45% to 21.56% (−4%), Iceland from 33.37%
+    // to 22.61% (−32%)
+    const rangeGrapher = (): GrapherState => {
+        const grapher = childMortalityGrapher({
+            chartTypes: [GRAPHER_CHART_TYPES.LineChart],
+            tab: GRAPHER_TAB_CONFIG_OPTIONS.table,
+        })
+        grapher.timelineHandleTimeBounds = [1950, 2019]
+        return grapher
+    }
+    const rowNames = (container: HTMLElement): (string | null)[] =>
+        Array.from(
+            container.querySelectorAll("tbody td.entity"),
+            (td) => td.textContent
+        )
+
+    it("keeps only the rows past a threshold, in the units the table shows", () => {
+        const grapher = rangeGrapher()
+        grapher.dataTableColumnFilters = [
+            {
+                kind: "threshold",
+                dimIndex: 0,
+                columnKey: RangeColumnKey.deltaRatio,
+                op: "lt",
+                value: -10,
+            },
+        ]
+        const { container } = render(<DataTable manager={grapher} />)
+        expect(rowNames(container)).toEqual(["Iceland"])
+    })
+
+    it("keeps only the countries in a continent", () => {
+        const grapher = rangeGrapher()
+        grapher.dataTableColumnFilters = [
+            { kind: "continent", continent: "Asia" },
+        ]
+        const { container } = render(<DataTable manager={grapher} />)
+        expect(rowNames(container)).toEqual(["Afghanistan"])
+    })
+
+    it("shows each filter as a chip the reader can remove", () => {
+        const grapher = rangeGrapher()
+        grapher.dataTableColumnFilters = [
+            { kind: "continent", continent: "Asia" },
+        ]
+        const { container } = render(<DataTable manager={grapher} />)
+        const chip = container.querySelector(".data-table-filters__chip")
+        expect(chip?.textContent).toBe("In Asia")
+        chip?.querySelector("button")?.click()
+        expect(grapher.dataTableColumnFilters).toEqual([])
     })
 })
