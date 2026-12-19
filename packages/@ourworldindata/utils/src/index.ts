@@ -485,6 +485,7 @@ export {
     prefixedIndex,
     type TurbopufferQuery,
     type TurbopufferResult,
+    type TurbopufferHighlight,
     chartFilters,
     pageFilters,
     queryTurbopuffer,
