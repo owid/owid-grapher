@@ -52,7 +52,9 @@ export const IndicatorSources = (props: IndicatorSourcesProps) => {
                     />
                 )
                 const useExpandableToggle =
-                    source.description || source.citation
+                    source.description ||
+                    source.citation ||
+                    source.indicatorReferences
                 return useExpandableToggle ? (
                     <ExpandableToggle
                         key={source.label}
@@ -74,7 +76,7 @@ export const IndicatorSources = (props: IndicatorSourcesProps) => {
                     <NonExpandable
                         key={source.label}
                         label={source.label}
-                        content={content}
+                        content={hasKeyInfo(source) ? content : undefined}
                     />
                 )
             })}
@@ -82,14 +84,35 @@ export const IndicatorSources = (props: IndicatorSourcesProps) => {
     )
 }
 
-const NonExpandable = (props: { label: string; content: React.ReactNode }) => {
+/** A source with too little to say to be worth folding away */
+const NonExpandable = (props: {
+    label: string
+    /** Left out for a source that has only a name */
+    content?: React.ReactNode
+}) => {
     return (
-        <div className="NonExpandable">
+        <div
+            className={cx("NonExpandable", {
+                "NonExpandable--title-only": !props.content,
+            })}
+        >
             <h4 className="NonExpandable__title">{props.label}</h4>
-            <div className="NonExpandable__content">{props.content}</div>
+            {props.content && (
+                <div className="NonExpandable__content">{props.content}</div>
+            )}
         </div>
     )
 }
+
+/** Whether a source has anything to show besides its name and description */
+const hasKeyInfo = (source: DisplaySource): boolean =>
+    !!(
+        source.dataPublishedBy ||
+        formatSourceDate(source.retrievedOn, "MMMM D, YYYY") ||
+        source.retrievedFrom ||
+        source.citation ||
+        source.indicatorReferences
+    )
 
 const SourceContent = (props: {
     source: DisplaySource
@@ -102,11 +125,8 @@ const SourceContent = (props: {
 }) => {
     const { source } = props
     const retrievedOn = formatSourceDate(source.retrievedOn, "MMMM D, YYYY")
-    const showKeyInfo =
-        source.dataPublishedBy ||
-        retrievedOn ||
-        (source.retrievedFrom && source.retrievedFrom.length > 0) ||
-        source.citation
+    const { retrievedFrom, citation, indicatorReferences } = source
+    const showKeyInfo = hasKeyInfo(source)
     return (
         <div className="source">
             {source.description && (
@@ -139,9 +159,7 @@ const SourceContent = (props: {
                     {retrievedOn && (
                         <div
                             className={cx("source-key-data", {
-                                "source-key-data--span-2":
-                                    !source.retrievedFrom ||
-                                    source.retrievedFrom.length === 0,
+                                "source-key-data--span-2": !retrievedFrom,
                             })}
                         >
                             <div className="source-key-data__title">
@@ -152,27 +170,56 @@ const SourceContent = (props: {
                             </div>
                         </div>
                     )}
-                    {source.retrievedFrom &&
-                        source.retrievedFrom.length > 0 && (
-                            <div
-                                className={cx("source-key-data", {
-                                    "source-key-data--span-2": !retrievedOn,
-                                })}
-                            >
-                                <div className="source-key-data__title">
-                                    Retrieved from
-                                </div>
-                                <div className="source-key-data__content">
-                                    {makeLinks({
-                                        link: source.retrievedFrom,
-                                        trackNote: props.retrievedFromTrackNote,
-                                        openLinksInNewTab:
-                                            props.openLinksInNewTab,
-                                    })}
-                                </div>
+                    {indicatorReferences?.map((reference, i) => (
+                        <div
+                            key={i}
+                            className="source-key-data source-key-data--span-2"
+                        >
+                            <div className="source-key-data__title">
+                                {reference.label}
                             </div>
-                        )}
-                    {source.citation && (
+                            <div className="source-key-data__content">
+                                {reference.retrievedFrom && (
+                                    <div>
+                                        Retrieved from{" "}
+                                        {makeLinks({
+                                            link: reference.retrievedFrom,
+                                            trackNote:
+                                                props.retrievedFromTrackNote,
+                                            openLinksInNewTab:
+                                                props.openLinksInNewTab,
+                                        })}
+                                    </div>
+                                )}
+                                {reference.citation && (
+                                    <CodeSnippet
+                                        code={reference.citation.trim()}
+                                        theme="light"
+                                        useMarkdown={true}
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    ))}
+                    {retrievedFrom && (
+                        <div
+                            className={cx("source-key-data", {
+                                "source-key-data--span-2": !retrievedOn,
+                            })}
+                        >
+                            <div className="source-key-data__title">
+                                Retrieved from
+                            </div>
+                            <div className="source-key-data__content">
+                                {makeLinks({
+                                    link: retrievedFrom,
+                                    trackNote: props.retrievedFromTrackNote,
+                                    openLinksInNewTab: props.openLinksInNewTab,
+                                })}
+                            </div>
+                        </div>
+                    )}
+                    {citation && (
                         <div className="source-key-data source-key-data-citation source-key-data--span-2">
                             <div className="source-key-data__title">
                                 Citation
@@ -196,7 +243,7 @@ const SourceContent = (props: {
                                         </>
                                     )}
                                 <CodeSnippet
-                                    code={source.citation.trim()}
+                                    code={citation.trim()}
                                     theme="light"
                                     useMarkdown={true}
                                 />

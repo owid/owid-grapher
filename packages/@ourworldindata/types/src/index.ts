@@ -347,6 +347,17 @@ export type {
 } from "./gdocTypes/ComponentPreviews.js"
 
 export {
+    DATAPAGE_PAGE_LEVEL_FIELDS,
+    type IndicatorPaneMetadata,
+    type IndicatorPaneData,
+    type IndicatorSwitcherOption,
+    type IndicatorListEntry,
+    type IndicatorProducerDocs,
+    type IndicatorSourceReference,
+    type CitedPage,
+    type SwitcherIndicatorMetadata,
+    type StitchedIndicatorMetadata,
+    type MultiIndicatorMetadata,
     type Distribution,
     type DataPageV2ContentFields,
     type DataPageDataV2,

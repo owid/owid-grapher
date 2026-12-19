@@ -248,6 +248,7 @@ export interface SiteSearchResultClickParams {
  * @change 2026-12 Data page redesign: `metadata_box_top_toggle` and `data_pipeline_link` added, and `related-data-charts` also sends `eventContext`
  * @change 2026-12 `related-data-charts` appends the ranking version to `eventContext` (`coviews:shuffle-20261216`) when the cards' order is a stored ranking
  * @change 2026-12 `related-data-charts` also lists the ids of all shown cards in `eventContext`, in display order (`coviews:shuffle-20261216:5321,88,7012`; empty version slot when there is none)
+ * @change 2026-12 Multi-indicator data pages: `metadata_box_indicator_switch` (target: the chosen indicator's label) and `metadata_box_indicator_list_toggle` added
  */
 export interface SiteClickParams {
     /** The clicked element's track note, or an action logged from code */
@@ -952,6 +953,7 @@ export type TrackNote =
     | "source_link"
     | "data_pipeline_link"
     | "metadata_box_top_toggle"
+    | "metadata_box_indicator_list_toggle"
     // Data page: downloads
     | "datapage_download_api_docs"
     | "datapage_download_vis_link"
@@ -1070,6 +1072,7 @@ export type SiteClickAction =
     | "copy_citation"
     | "expand_metadata_box"
     | "collapse_metadata_box"
+    | "metadata_box_indicator_switch"
     | "expand_expandable_toggle"
     | "collapse_expandable_toggle"
 

@@ -176,10 +176,13 @@ export {
     getAttributionWithProcessing,
     getProcessingPhraseForAttribution,
     prepareSourcesForDisplay,
+    getDistinctProducers,
     formatSourceDate,
+    parseTimespan,
+    parseYears,
+    isOfCalendarYears,
     getDateRange,
     getDateRangeLabel,
-    parseTimespan,
     getIndicatorCitations,
 } from "./metadataHelpers.js"
 

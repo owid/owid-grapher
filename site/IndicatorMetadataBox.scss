@@ -24,6 +24,39 @@
     }
 }
 
+// Beside a taller newsletter card, the grid row stretches the box to the
+// card's height. The spare height then goes above the bottom "Show more",
+// which stays at the box's bottom edge
+@include md-up {
+    .indicator-metadata-box {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .indicator-metadata-box__pane:not([hidden]) {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .indicator-metadata-box__pane
+        > .metadata-box-expander:not(
+            .indicator-metadata-box__expander--has-preview
+        ) {
+        margin-top: auto;
+    }
+}
+
+// A box with an indicator switcher has a pane for each indicator and shows
+// the active one. Without JavaScript there is no switcher, so it shows them
+// all.
+html.js-disabled .indicator-metadata-box__pane[hidden] {
+    display: block;
+    // Clear of the expander strip of the pane above, which extends into the
+    // box's padding
+    margin-top: calc(2 * var(--indicator-metadata-box-padding));
+}
+
 .indicator-metadata-box .indicator-metadata-box__expander--has-preview {
     border-top: 1px solid $blue-20;
     margin-top: 16px;
@@ -109,6 +142,16 @@
     gap: 16px;
 }
 
+// The title and the indicator switcher, which moves under the title whole
+// when both don't fit on a line, so the title is never cut short.
+.indicator-metadata-box__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
 .indicator-metadata-box__title {
     @include h3-bold;
     margin: 0;
@@ -143,6 +186,12 @@
     position: absolute;
     inset: calc(-1 * var(--indicator-metadata-box-padding))
         calc(-1 * var(--indicator-metadata-box-padding)) 0;
+}
+
+// What else in the row can be clicked sits above the hit area
+.indicator-metadata-box__switcher {
+    position: relative;
+    z-index: 1;
 }
 
 // On phones the label is for screen readers only (as .sr-only)
@@ -322,12 +371,21 @@
     margin-bottom: 24px;
 }
 
+// A source with nothing to fold away is laid out as an open row
 .indicator-metadata-box .indicator-sources div.NonExpandable {
     padding: 16px;
 
     .NonExpandable__title {
         margin-bottom: 21px;
+        // A toggle's, so that a row is the same height either way
+        line-height: calc(22 / 16);
         text-wrap: balance;
+    }
+
+    // Only a name: a closed row, in a closed row's colour
+    &.NonExpandable--title-only .NonExpandable__title {
+        margin-bottom: 0;
+        color: $blue-60;
     }
 }
 
@@ -399,4 +457,96 @@
     li > p {
         margin: 0;
     }
+}
+
+// What differs between the indicators of a stitched pane
+.indicator-metadata-box__indicator-list {
+    margin-top: 16px;
+
+    ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        @include body-3-regular;
+        margin-bottom: 12px;
+        color: $blue-90;
+    }
+
+    a {
+        @include owid-link-90;
+    }
+}
+
+// Without JavaScript the list can't be expanded, so it shows every indicator
+html.js-disabled .indicator-metadata-box__indicator-list li[hidden] {
+    display: list-item;
+}
+
+.indicator-metadata-box__indicator-list-heading {
+    @include body-2-regular;
+    margin: 0 0 12px;
+    color: $blue-60;
+    line-height: 21px;
+}
+
+.indicator-metadata-box__indicator-list-title {
+    @include body-3-bold;
+    display: block;
+    line-height: normal;
+}
+
+.indicator-metadata-box__indicator-list-text {
+    display: block;
+    margin-top: 4px;
+}
+
+// A note of several points, under the indicator's description
+.indicator-metadata-box__indicator-list-note {
+    margin-top: 4px;
+
+    p {
+        @include body-3-regular;
+        margin: 0;
+    }
+
+    ul,
+    ol {
+        padding-left: 1.5em;
+    }
+
+    ul {
+        list-style: disc;
+    }
+
+    li {
+        margin-bottom: 0;
+    }
+}
+
+.indicator-metadata-box__indicator-list-key-data {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    margin-top: 4px;
+}
+
+.indicator-metadata-box__indicator-list-key {
+    color: $blue-50;
+}
+
+.indicator-metadata-box__indicator-list-toggle {
+    @include body-3-bold;
+    // A block, so the list's line height doesn't add to the 12px above it
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-90;
+    line-height: normal;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }

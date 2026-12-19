@@ -45,7 +45,7 @@ fields:
   isInheritanceEnabled:
     description: When true, chart inherits configuration from parent variable's patchConfigIdETL. This allows variables to define default chart settings that are automatically applied to all inheriting charts.
   forceDatapage:
-    description: When true, force rendering this chart as a data page using metadata from the first Y indicator.
+    description: No longer has any effect on the site, where every chart with a Y indicator renders as a data page. It still puts a chart in the `datapages` view, and stays until that view is redefined.
   createdAt:
     description: Timestamp when the chart was created
   updatedAt:
