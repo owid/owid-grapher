@@ -34,7 +34,10 @@ import {
     EXPLORER_DYNAMIC_THUMBNAIL_URL,
     BAKED_GRAPHER_URL,
 } from "../settings/clientSettings.mjs"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
+import {
+    EXPLORERS_PREVIEW_ROUTE,
+    EXPLORERS_ROUTE_FOLDER,
+} from "@ourworldindata/explorer"
 import {
     SearchWord,
     buildSearchWordsFromSearchString,
@@ -201,7 +204,7 @@ class ExplorerList extends Component<ExplorerListProps> {
                             <td>
                                 <Link
                                     native
-                                    to={`/${EXPLORERS_ROUTE_FOLDER}/${explorer.slug}`}
+                                    to={`/${EXPLORERS_PREVIEW_ROUTE}/${explorer.slug}`}
                                 >
                                     {explorer.slug}
                                 </Link>

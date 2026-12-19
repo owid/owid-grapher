@@ -21,41 +21,6 @@ function validateExplorerSlug(slug: string): void {
     }
 }
 
-export async function addExplorerTags(
-    req: Request,
-    _res: HandlerResponse,
-    trx: db.KnexReadonlyTransaction
-) {
-    const { slug } = req.params
-    const { tagIds } = req.body
-
-    validateExplorerSlug(slug)
-
-    const explorer = await trx.table("explorers").where({ slug }).first()
-    if (!explorer)
-        throw new JsonError(`No explorer found for slug ${slug}`, 404)
-
-    await trx.table("explorer_tags").where({ explorerSlug: slug }).delete()
-    for (const tagId of tagIds) {
-        await trx.table("explorer_tags").insert({ explorerSlug: slug, tagId })
-    }
-
-    return { success: true }
-}
-
-export async function deleteExplorerTags(
-    req: Request,
-    _res: HandlerResponse,
-    trx: db.KnexReadonlyTransaction
-) {
-    const { slug } = req.params
-    if (!isValidSlug(slug)) {
-        throw new JsonError(`Invalid explorer slug ${slug}`)
-    }
-    await trx.table("explorer_tags").where({ explorerSlug: slug }).delete()
-    return { success: true }
-}
-
 export async function handleGetExplorer(
     req: Request,
     res: HandlerResponse,

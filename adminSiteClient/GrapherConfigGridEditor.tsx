@@ -44,6 +44,7 @@ import {
 import { AdminAppContext, AdminAppContextType } from "./AdminAppContext.js"
 
 import Handsontable from "handsontable"
+import { registerAllModules } from "handsontable/registry"
 import { classicTheme } from "handsontable/themes"
 import { GRAPHER_CHART_TYPES, GRAPHER_MAP_TYPE } from "@ourworldindata/types"
 import {
@@ -114,6 +115,8 @@ import {
 } from "../settings/clientSettings.mjs"
 import { SortableList } from "./SortableList.js"
 import "react-querybuilder/dist/query-builder.css"
+
+registerAllModules()
 
 type Disposer = () => void
 

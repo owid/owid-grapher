@@ -31,8 +31,6 @@ import {
     republishCharts,
 } from "./apiRoutes/datasets.js"
 import {
-    addExplorerTags,
-    deleteExplorerTags,
     handleGetExplorer,
     handlePutExplorer,
     handleDeleteExplorer,
@@ -381,14 +379,6 @@ deleteRouteWithRWTransaction(
     apiRouter,
     "/static-viz/:staticVizId",
     deleteStaticViz
-)
-
-// explorer routes
-postRouteWithRWTransaction(apiRouter, "/explorer/:slug/tags", addExplorerTags)
-deleteRouteWithRWTransaction(
-    apiRouter,
-    "/explorer/:slug/tags",
-    deleteExplorerTags
 )
 
 // File routes
