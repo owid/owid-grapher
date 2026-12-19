@@ -154,10 +154,12 @@ function recordSearchKind(
  * a slow region or a cold namespace from the network, and into a
  * Server-Timing header for anyone timing the API from outside.
  *
- * `tpuf_region` is the region that answered; `tpuf_first_region` the one
- * asked first, and `tpuf_hedged` whether another region was asked too (see
- * postQuery), so a slow first region isn't charged to the one that rescued
- * it. The breakdown of turbopuffer's time is the slowest query's.
+ * The per-query tags describe the slowest query, so they all belong to the
+ * one that set the request's time: `tpuf_region` is the region that answered
+ * it, `tpuf_first_region` the one asked first, and `tpuf_hedged` whether
+ * another region was asked too (see postQuery), so a slow first region isn't
+ * charged to the one that rescued it. Fields turbopuffer didn't report are
+ * left unset.
  */
 function recordSearchTiming(
     computed: boolean,
@@ -173,13 +175,11 @@ function recordSearchTiming(
         "search.edge_cache": computed ? "miss" : "hit",
         "search.tpuf_queries": timings.length,
         ...(slowest && {
-            "search.tpuf_region": timings[0].region,
-            "search.tpuf_first_region": timings[0].firstRegion,
+            "search.tpuf_region": slowest.region,
+            "search.tpuf_first_region": slowest.firstRegion,
             // A string, so the dashboard can filter and group by it like the
             // other search.* tags (Sentry types a boolean attribute apart)
-            "search.tpuf_hedged": String(
-                timings.some((t) => t.regionsAsked > 1)
-            ),
+            "search.tpuf_hedged": String(slowest.regionsAsked > 1),
             "search.tpuf_ms": slowest.ms,
             "search.tpuf_server_ms": Math.max(
                 ...timings.map((t) => t.serverMs)
@@ -187,13 +187,11 @@ function recordSearchTiming(
             "search.tpuf_cache_temperature": timings
                 .map((t) => t.cacheTemperature)
                 .join(","),
-            ...definedAttributes({
-                "search.tpuf_embedding_ms": slowest.embeddingMs,
-                "search.tpuf_rerank_ms": slowest.rerankMs,
-                "search.tpuf_execution_ms": slowest.executionMs,
-                "search.tpuf_exhaustive_search_count":
-                    slowest.exhaustiveSearchCount,
-            }),
+            "search.tpuf_embedding_ms": slowest.embeddingMs,
+            "search.tpuf_rerank_ms": slowest.rerankMs,
+            "search.tpuf_execution_ms": slowest.executionMs,
+            "search.tpuf_exhaustive_search_count":
+                slowest.exhaustiveSearchCount,
         }),
     })
     return [
@@ -211,17 +209,6 @@ function recordSearchTiming(
             return `tpuf-${i};dur=${t.ms};desc="${parts.join(" ")}"`
         }),
     ].join(", ")
-}
-
-/** The entries whose value is set, since an attribute can't be undefined */
-function definedAttributes(
-    attributes: Record<string, number | undefined>
-): Record<string, number> {
-    return Object.fromEntries(
-        Object.entries(attributes).filter(
-            (entry): entry is [string, number] => entry[1] !== undefined
-        )
-    )
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {

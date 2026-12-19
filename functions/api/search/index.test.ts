@@ -15,6 +15,13 @@ vi.mock(import("./turbopufferSearch.js"), async (importOriginal) => {
         recommendTopicPagesTurbopuffer: vi.fn(),
     }
 })
+// The request's root span, to read the search.* tags off
+const rootSpan = vi.hoisted(() => ({ setAttributes: vi.fn() }))
+vi.mock(import("@sentry/cloudflare"), async (importOriginal) => ({
+    ...(await importOriginal()),
+    getActiveSpan: vi.fn(() => rootSpan as any),
+    getRootSpan: vi.fn(() => rootSpan as any),
+}))
 vi.mock(import("./searchApi.js"), async (importOriginal) => {
     const actual = await importOriginal()
     return {
@@ -676,6 +683,60 @@ describe("Search API endpoint", () => {
             expect(response.headers.get("Server-Timing")).toBe(
                 'edge-cache;desc=miss, tpuf-0;dur=160;desc="owid-charts-v1 aws-eu-central-1 hot server=150ms embed=12ms rerank=110ms first=aws-us-west-2"'
             )
+        })
+
+        it("tags the trace with the slowest query, so a rescued query isn't charged to another's region", async () => {
+            vi.spyOn(
+                turbopufferSearch,
+                "searchChartsTurbopuffer"
+            ).mockImplementation(async (tpuf) => {
+                // Pushed as each query finishes: the fast one first
+                tpuf.timings?.push(
+                    {
+                        namespace: "owid-charts-v1",
+                        region: "aws-eu-central-1",
+                        firstRegion: "aws-eu-central-1",
+                        regionsAsked: 1,
+                        ms: 300,
+                        serverMs: 280,
+                        embeddingMs: 10,
+                        cacheTemperature: "hot",
+                    },
+                    {
+                        namespace: "owid-pages-v1",
+                        region: "aws-us-west-2",
+                        firstRegion: "aws-eu-central-1",
+                        regionsAsked: 2,
+                        ms: 1800,
+                        serverMs: 200,
+                        rerankMs: 120,
+                        executionMs: 190,
+                        exhaustiveSearchCount: 0,
+                        cacheTemperature: "warm",
+                    }
+                )
+                return { ...emptyCharts, nbHits: 1 }
+            })
+            await onRequestGet({
+                request: new Request("http://localhost/api/search?q=test"),
+                env: mockEnv,
+            } as any)
+
+            expect(rootSpan.setAttributes).toHaveBeenCalledWith({
+                "search.edge_cache": "miss",
+                "search.tpuf_queries": 2,
+                "search.tpuf_region": "aws-us-west-2",
+                "search.tpuf_first_region": "aws-eu-central-1",
+                "search.tpuf_hedged": "true",
+                "search.tpuf_ms": 1800,
+                "search.tpuf_server_ms": 280,
+                "search.tpuf_cache_temperature": "hot,warm",
+                // The slow query didn't report its embedding time
+                "search.tpuf_embedding_ms": undefined,
+                "search.tpuf_rerank_ms": 120,
+                "search.tpuf_execution_ms": 190,
+                "search.tpuf_exhaustive_search_count": 0,
+            })
         })
 
         it("rejects an unknown engine", async () => {
