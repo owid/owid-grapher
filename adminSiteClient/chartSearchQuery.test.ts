@@ -7,8 +7,10 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
+    getDateFilter,
     getFacetValues,
     hasChartFilters,
+    setDateFilter,
     setFacetValues,
     splitOffCurrentTerm,
     suggestChartSearchTerms,
@@ -129,6 +131,21 @@ describe(chartSearchFilter, () => {
         const withUrl = [chart(5, { internalNotes: "see https://x.org" })]
         expect(ids("https://x.org", withUrl)).toEqual([5])
     })
+
+    it("filters by when charts were last updated or published", () => {
+        expect(ids("updated:2026-01-01..")).toEqual([1, 2, 3])
+        expect(ids("updated:..2025-12-31")).toEqual([4])
+        expect(ids("energy updated:2026-01-01..2026-12-31")).toEqual([1, 2])
+    })
+
+    it("leaves out charts never published when filtering by publish date", () => {
+        expect(ids("published:..2030-12-31")).toEqual([1, 2, 3])
+    })
+
+    it("searches a malformed date as text", () => {
+        const noted = [chart(5, { internalNotes: "updated:soon" })]
+        expect(ids("updated:soon", noted)).toEqual([5])
+    })
 })
 
 describe("the filter controls' rewrites", () => {
@@ -182,13 +199,34 @@ describe("the filter controls' rewrites", () => {
         expect(hasChartFilters("energy use")).toBe(false)
         expect(hasChartFilters("energy tag:")).toBe(false)
         expect(hasChartFilters("energy tag:Energy")).toBe(true)
+        expect(hasChartFilters("energy updated:soon")).toBe(false)
+        expect(hasChartFilters("energy updated:4m")).toBe(true)
+    })
+
+    it("read and replace a date column's filter, keeping the rest", () => {
+        const dated = 'energy updated:4m tag:"Energy Mix" published:7d'
+        expect(getDateFilter(dated, "updated")).toEqual({
+            kind: "last",
+            amount: 4,
+            unit: "m",
+        })
+        expect(getDateFilter("energy", "updated")).toBeUndefined()
+        expect(
+            setDateFilter(dated, "updated", {
+                kind: "between",
+                from: "2026-01-01",
+            })
+        ).toBe('energy tag:"Energy Mix" published:7d updated:2026-01-01..')
+        expect(setDateFilter(dated, "published", undefined)).toBe(
+            'energy updated:4m tag:"Energy Mix"'
+        )
     })
 })
 
 describe(chartSearchWordsToHighlight, () => {
     it("highlights plain words, and named authors only among authors", () => {
         const { inText, inAuthors } = chartSearchWordsToHighlight(
-            'solar -wind tag:Energy author:"Ada Lovelace"'
+            'solar -wind tag:Energy author:"Ada Lovelace" updated:4m'
         )
         const pairs = (words: typeof inText): [string, boolean][] =>
             words.map(({ word, exclude }) => [word, exclude])

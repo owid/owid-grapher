@@ -6,44 +6,94 @@
     margin-bottom: 16px;
 }
 
-.chart-search__box {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
 .chart-search__input {
     width: 500px;
 }
 
+// The search, then the filters, on one line. Those that don't fit go into
+// "More" (see `countFittingFilters`, which counts with these gaps).
+.chart-search__bar {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+// Grows up to the width the search had on a line of its own
+.chart-search__box {
+    display: flex;
+    flex: 0 1 540px;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+
+    .chart-search__input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+}
+
 .chart-search__filters {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
     align-items: center;
     gap: 8px;
 }
 
-.chart-search__filter {
-    width: 120px;
+// Filled grey, without the search's border, so they read as less important
+// than it. Their names are darker than a placeholder usually is, as they
+// label the filter rather than hint at what to type.
+.chart-search__filter .ant-select-placeholder,
+.chart-search__more-button {
+    color: #555;
 }
 
-.chart-search__filter--wide {
-    width: 150px;
+// A filter that is set is tinted, so it shows among the unset ones
+.chart-search__filter--set.ant-select,
+.chart-search__more-button.chart-search__filter--set {
+    background: #e6f4ff;
+    color: #0958d9;
+}
+
+.chart-search__more-button {
+    gap: 6px;
+}
+
+.chart-search__more {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 240px;
+
+    .chart-search__filter {
+        width: 100%;
+    }
 }
 
 // How many rows the search found, on a line of its own under the search, in
 // small grey text: it describes the list rather than being one of the controls
 .chart-search__summary {
+    display: flex;
     flex-basis: 100%;
+    align-items: baseline;
+    gap: 8px;
     margin-top: -4px;
     color: #888;
     font-size: 0.85em;
     white-space: nowrap;
 }
 
-.chart-search__filter--names {
-    width: 200px;
+// Here rather than among the filters, where showing up would push one of
+// them into "More"
+.chart-search__summary .chart-search__clear {
+    height: auto;
+    padding: 0;
+    font-size: inherit;
+}
 
+.chart-search__filter--names {
     .ant-select-content {
         flex-wrap: nowrap;
         min-width: 0;

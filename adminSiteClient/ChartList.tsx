@@ -41,8 +41,11 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
+    ChartDateField,
     describeResults,
+    getDateFilter,
     NameCount,
+    setDateFilter,
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
@@ -67,6 +70,8 @@ import {
     References,
 } from "./adminChartApi.js"
 import { getChartListItemEtlSource } from "./etlChartSync.js"
+import { DateFilter, formatDateFilter } from "./dateFilter.js"
+import { DateFilterDropdown } from "./DateFilterDropdown.js"
 import {
     DEFAULT_PAGE_SIZE,
     listPagination,
@@ -468,6 +473,7 @@ export function HeaderWithHelp({
 }
 
 function createColumns({
+    query,
     highlight,
     highlightAuthor,
     availableTags,
@@ -476,7 +482,9 @@ function createColumns({
     onDelete,
     onAuthorClick,
     onTogglePublished,
+    onDateFilterChange,
 }: {
+    query: string
     highlight: Highlighter
     highlightAuthor: Highlighter
     availableTags: MinimalTagWithMetadata[]
@@ -485,9 +493,27 @@ function createColumns({
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
+    onDateFilterChange: (
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) => void
 }): TableColumnsType<ChartListItem> {
     // Counts are most useful largest first
     const descendFirst: ("descend" | "ascend")[] = ["descend", "ascend"]
+    // Kept in the search, as the datasets list keeps its date filters
+    const dateFilterOf = (field: ChartDateField) => {
+        const filter = getDateFilter(query, field)
+        return {
+            filteredValue: filter ? [formatDateFilter(filter)] : null,
+            filterDropdown: ({ close }: { close: () => void }) => (
+                <DateFilterDropdown
+                    value={filter}
+                    onChange={(next) => onDateFilterChange(field, next)}
+                    close={close}
+                />
+            ),
+        }
+    }
 
     return excludeUndefined([
         {
@@ -534,6 +560,7 @@ function createColumns({
             sortDirections: descendFirst,
             // the API lists charts most recently edited first
             defaultSortOrder: "descend",
+            ...dateFilterOf("updated"),
             render: (_, chart) => (
                 <AuthoredTimestampCell
                     time={chart.lastEditedAt}
@@ -548,6 +575,7 @@ function createColumns({
             key: "publishedAt",
             sorter: (a, b) => compareTimes(a.publishedAt, b.publishedAt),
             sortDirections: descendFirst,
+            ...dateFilterOf("published"),
             render: (_, chart) => (
                 <div className="chart-list__published">
                     <PublishedSwitch
@@ -805,6 +833,13 @@ export class ChartList extends React.Component<ChartListProps> {
         this.onSearchInput(toggleAuthorFacet(this.searchInput, author))
     }
 
+    @action.bound onDateFilterChange(
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) {
+        this.onSearchInput(setDateFilter(this.searchInput, field, filter))
+    }
+
     private readonly listRef = React.createRef<HTMLDivElement>()
 
     @action.bound onPageChange(page: number, pageSize: number) {
@@ -853,6 +888,7 @@ export class ChartList extends React.Component<ChartListProps> {
                     onDelete={this.onDeleteChart}
                     onAuthorClick={this.onAuthorClick}
                     onTogglePublished={this.onTogglePublished}
+                    onDateFilterChange={this.onDateFilterChange}
                 />
             </div>
         )
@@ -892,6 +928,10 @@ interface ChartTableProps {
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
+    onDateFilterChange: (
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) => void
 }
 
 function DeferredChartTable(props: ChartTableProps): React.ReactElement {
@@ -911,6 +951,7 @@ class ChartTable extends React.Component<ChartTableProps> {
 
         const wordsToHighlight = chartSearchWordsToHighlight(query)
         const columns = createColumns({
+            query,
             highlight: highlightFunctionForSearchWords(wordsToHighlight.inText),
             highlightAuthor: highlightFunctionForSearchWords(
                 wordsToHighlight.inAuthors
@@ -921,6 +962,7 @@ class ChartTable extends React.Component<ChartTableProps> {
             onDelete: this.props.onDelete,
             onAuthorClick: this.props.onAuthorClick,
             onTogglePublished: this.props.onTogglePublished,
+            onDateFilterChange: this.props.onDateFilterChange,
         })
 
         return (
