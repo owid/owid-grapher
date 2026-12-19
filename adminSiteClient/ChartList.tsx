@@ -16,7 +16,6 @@ import {
     dayjs,
     DbChartTagJoin,
     TaggableType,
-    copyToClipboard,
     excludeUndefined,
     getWindowUrl,
     setWindowUrl,
@@ -26,9 +25,12 @@ import { AdminAppContext, AdminAppContextType } from "./AdminAppContext.js"
 import {
     GRAPHER_CHART_TYPES,
     GRAPHER_TAB_CONFIG_OPTIONS,
+    GRAPHER_TAB_NAMES,
     GrapherChartType,
     GrapherInterface,
+    GrapherTabName,
 } from "@ourworldindata/types"
+import { GrapherTabIcon } from "@ourworldindata/components"
 import {
     getTagGraphRolesById,
     MinimalTagWithMetadata,
@@ -39,26 +41,22 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
+    describeResults,
     NameCount,
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
-import {
-    Button,
-    Dropdown,
-    Switch,
-    Table,
-    TableColumnsType,
-    Tooltip,
-    message,
-} from "antd"
+import { Button, Switch, Table, TableColumnsType, Tooltip } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faCopy, faPen, faTrashCan } from "@fortawesome/free-solid-svg-icons"
+import {
+    faNoteSticky,
+    faPen,
+    faTrashCan,
+} from "@fortawesome/free-solid-svg-icons"
 import { Link } from "./Link.js"
 import { EditableTags } from "./EditableTags.js"
 import { ChartSourceBadge } from "./ChartSourceBadge.js"
 import {
-    ADMIN_BASE_URL,
     BAKED_GRAPHER_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../settings/clientSettings.mjs"
@@ -69,6 +67,11 @@ import {
     References,
 } from "./adminChartApi.js"
 import { getChartListItemEtlSource } from "./etlChartSync.js"
+import {
+    DEFAULT_PAGE_SIZE,
+    listPagination,
+    scrollToTopOf,
+} from "./listPagination.js"
 
 // These properties are coming from OldChart.ts
 export interface ChartListItem {
@@ -107,28 +110,40 @@ export interface ChartListItem {
     etlSlug: string | null
 }
 
-const DEFAULT_PAGE_SIZE = 50
-
 export type Highlighter = (
     text: string | null | undefined
 ) => string | React.ReactElement
 
-function showChartType(chart: ChartListItem): string {
-    const chartType = chart.type
+/** The chart's map and chart tabs, the one it opens on first */
+function chartTabs(chart: ChartListItem): GrapherTabName[] {
+    const { type } = chart
+    const map = GRAPHER_TAB_NAMES.WorldMap
+    if (!type) return [map]
+    if (chart.tab === GRAPHER_TAB_CONFIG_OPTIONS.map)
+        return chart.hasChartTab ? [map, type] : [map]
+    return chart.hasMapTab ? [type, map] : [type]
+}
 
-    if (!chartType) return "Map"
-
-    const displayType = GRAPHER_CHART_TYPES[chartType]
-        ? lodash.startCase(GRAPHER_CHART_TYPES[chartType])
+function tabLabel(tab: GrapherTabName): string {
+    if (tab === GRAPHER_TAB_NAMES.WorldMap) return "Map"
+    return GRAPHER_CHART_TYPES[tab as GrapherChartType]
+        ? lodash.startCase(tab)
         : "Unknown"
+}
 
-    if (chart.tab === GRAPHER_TAB_CONFIG_OPTIONS.map) {
-        if (chart.hasChartTab) return `Map + ${displayType}`
-        else return "Map"
-    } else {
-        if (chart.hasMapTab) return `${displayType} + Map`
-        else return displayType
-    }
+/** The chart's tabs as icons, named on hover */
+function ChartTypes({ chart }: { chart: ChartListItem }): React.ReactElement {
+    const tabs = chartTabs(chart)
+    const label = tabs.map(tabLabel).join(" + ")
+    return (
+        <Tooltip title={label}>
+            <span className="chart-list__types" aria-label={label}>
+                {tabs.map((tab) => (
+                    <GrapherTabIcon key={tab} tab={tab} />
+                ))}
+            </span>
+        </Tooltip>
+    )
 }
 
 function compareTimes(a: string | undefined, b: string | undefined): number {
@@ -136,17 +151,21 @@ function compareTimes(a: string | undefined, b: string | undefined): number {
 }
 
 /**
- * Title with the draft flag, then id, ETL badge and type, notes and tags. The
- * slug isn't shown, to save room, but is there on hovering the title.
+ * Title with the draft flag and a note icon, and Edit and Delete at its
+ * right. Below, the chart's types as icons, its tags, and an ETL tag at the
+ * end of their row. The slug and the note aren't shown, to save room, but are
+ * there on hovering the title and the icon.
  * Drafts are greyed out, so the eye goes to the published charts first.
  */
 function ChartCell({
     chart,
     highlight,
+    actions,
     tags,
 }: {
     chart: ChartListItem
     highlight: Highlighter
+    actions: React.ReactNode
     tags: React.ReactNode
 }): React.ReactElement {
     const etlSource = getChartListItemEtlSource(chart)
@@ -157,57 +176,73 @@ function ChartCell({
                 "chart-list__chart--draft": !chart.isPublished,
             })}
         >
-            <div className="chart-list__title">
-                {!chart.isPublished && (
-                    <span className="chart-list__draft-label">Draft</span>
-                )}
-                {chart.isPublished ? (
-                    <a
-                        href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
-                        title={chart.slug}
-                    >
-                        {title}
-                    </a>
-                ) : (
-                    <span title={chart.slug}>{title}</span>
-                )}
-                {chart.variantName && (
-                    <span className="chart-list__variant">
-                        {" "}
-                        ({highlight(chart.variantName)})
-                    </span>
-                )}
+            <div className="chart-list__head">
+                <div className="chart-list__title">
+                    {!chart.isPublished && (
+                        <span className="chart-list__draft-label">Draft</span>
+                    )}
+                    {chart.isPublished ? (
+                        <a
+                            href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
+                            title={chart.slug}
+                        >
+                            {title}
+                        </a>
+                    ) : (
+                        <span title={chart.slug}>{title}</span>
+                    )}
+                    {chart.variantName && (
+                        <span className="chart-list__variant">
+                            {" "}
+                            ({highlight(chart.variantName)})
+                        </span>
+                    )}
+                    {chart.internalNotes && (
+                        <Tooltip
+                            styles={{ root: { maxWidth: 360 } }}
+                            title={
+                                <span className="chart-list__note-text">
+                                    {highlight(chart.internalNotes)}
+                                </span>
+                            }
+                        >
+                            <span className="chart-list__note">
+                                <FontAwesomeIcon icon={faNoteSticky} />
+                            </span>
+                        </Tooltip>
+                    )}
+                </div>
+                {actions}
             </div>
-            <div className="chart-list__meta">
-                <span>#{highlight(`${chart.id}`)}</span>
+            <div className="chart-list__tags-row">
+                <ChartTypes chart={chart} />
+                <div className="chart-list__tags">{tags}</div>
                 {/* Admin is the default, so only ETL charts are flagged */}
                 {etlSource && (
-                    <span className="chart-list__source">
-                        <ChartSourceBadge etl={etlSource} />
-                    </span>
+                    <ChartSourceBadge
+                        etl={etlSource}
+                        className="chart-list__etl-tag"
+                    />
                 )}
-                <span className="chart-list__meta-separator">·</span>
-                <span>{showChartType(chart)}</span>
             </div>
-            {chart.internalNotes && (
-                <div className="chart-list__notes">
-                    {highlight(chart.internalNotes)}
-                </div>
-            )}
-            <div className="chart-list__tags">{tags}</div>
         </div>
     )
 }
 
 /**
- * A published chart's thumbnail comes by slug, as on the public site. A draft
- * has no public slug, but every saved config is in R2 by its uuid, so its
- * thumbnail comes from there.
+ * A published chart's thumbnail comes by slug, as on the public site, and
+ * opens the live chart. A draft has no public slug, but every saved config is
+ * in R2 by its uuid, so its thumbnail comes from there; it has no live chart
+ * to open.
  */
 function PreviewCell({ chart }: { chart: ChartListItem }): React.ReactElement {
     if (chart.isPublished)
         return (
-            <a href={`${BAKED_GRAPHER_URL}/${chart.slug}`}>
+            <a
+                href={`${BAKED_GRAPHER_URL}/${chart.slug}`}
+                className="chart-list__preview-link"
+                data-label="Live chart ↗"
+            >
                 <img
                     src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${chart.slug}.png`}
                     height={600}
@@ -218,15 +253,13 @@ function PreviewCell({ chart }: { chart: ChartListItem }): React.ReactElement {
             </a>
         )
     return (
-        <Link to={`/charts/${chart.id}/edit`}>
-            <img
-                src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/by-uuid/${chart.configId}.png`}
-                height={600}
-                width={850}
-                loading="lazy"
-                className="chart-list__preview chart-list__preview--draft"
-            />
-        </Link>
+        <img
+            src={`${GRAPHER_DYNAMIC_THUMBNAIL_URL}/by-uuid/${chart.configId}.png`}
+            height={600}
+            width={850}
+            loading="lazy"
+            className="chart-list__preview chart-list__preview--draft"
+        />
     )
 }
 
@@ -329,22 +362,7 @@ class TagsCell extends React.Component<{
     }
 }
 
-type CopyOptionKey = "admin-url" | "grapher-url"
-
-function makeMarkdownLink(chart: ChartListItem, key: CopyOptionKey): string {
-    switch (key) {
-        case "admin-url":
-            return `[${chart.title}](${ADMIN_BASE_URL}/admin/charts/${chart.id}/edit)`
-        case "grapher-url":
-            return `[${chart.title}](${BAKED_GRAPHER_URL}/${chart.slug})`
-    }
-}
-
-async function copyText(text: string, what: string): Promise<void> {
-    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
-    else void message.error("Couldn't copy to the clipboard")
-}
-
+/** Delete is always there, so that a published chart says how to delete it */
 function ActionsCell({
     chart,
     onDelete,
@@ -352,88 +370,31 @@ function ActionsCell({
     chart: ChartListItem
     onDelete: (chart: ChartListItem) => void
 }): React.ReactElement {
-    const copyOptions: { key: CopyOptionKey; label: string }[] =
-        excludeUndefined([
-            { key: "admin-url", label: "Admin URL" },
-            chart.isPublished
-                ? { key: "grapher-url", label: "Grapher URL" }
-                : undefined,
-        ])
-
     return (
         <div className="chart-list__actions">
             <Link to={`/charts/${chart.id}/edit`}>
                 <Button
                     type="primary"
                     size="small"
-                    block
                     icon={<FontAwesomeIcon icon={faPen} />}
                 >
                     Edit
                 </Button>
             </Link>
-            {/* The rarer actions, as icons, so they don't crowd every row */}
-            <div className="chart-list__secondary-actions">
-                <Dropdown
-                    trigger={["click"]}
-                    menu={{
-                        items: [
-                            {
-                                type: "group",
-                                label: "Copy as Markdown link",
-                                children: copyOptions,
-                            },
-                            // Charts authored in the ETL have one, like multi-dims
-                            ...(chart.etlConfigCatalogPath
-                                ? [
-                                      { type: "divider" as const },
-                                      {
-                                          key: "catalog-path",
-                                          label: "Catalog path",
-                                      },
-                                  ]
-                                : []),
-                        ],
-                        onClick: (e) => {
-                            if (e.key === "catalog-path") {
-                                void copyText(
-                                    chart.etlConfigCatalogPath ?? "",
-                                    "catalog path"
-                                )
-                                return
-                            }
-                            void copyText(
-                                makeMarkdownLink(chart, e.key as CopyOptionKey),
-                                "Markdown link"
-                            )
-                        },
-                    }}
-                >
-                    <Tooltip title="Copy">
-                        <Button
-                            size="small"
-                            aria-label="Copy"
-                            icon={<FontAwesomeIcon icon={faCopy} />}
-                        />
-                    </Tooltip>
-                </Dropdown>
-                <Tooltip
-                    title={
-                        chart.isPublished
-                            ? "Unpublish it to delete it"
-                            : "Delete"
-                    }
-                >
-                    <Button
-                        size="small"
-                        danger
-                        disabled={chart.isPublished}
-                        aria-label="Delete"
-                        icon={<FontAwesomeIcon icon={faTrashCan} />}
-                        onClick={() => onDelete(chart)}
-                    />
-                </Tooltip>
-            </div>
+            <Tooltip
+                title={
+                    chart.isPublished ? "Unpublish it to delete it" : "Delete"
+                }
+            >
+                <Button
+                    size="small"
+                    danger
+                    disabled={chart.isPublished}
+                    aria-label="Delete"
+                    icon={<FontAwesomeIcon icon={faTrashCan} />}
+                    onClick={() => onDelete(chart)}
+                />
+            </Tooltip>
         </div>
     )
 }
@@ -530,17 +491,24 @@ function createColumns({
 
     return excludeUndefined([
         {
+            // The thumbnail and the title read as one cell, so the header
+            // starts above the thumbnail. antd centres a header over two
+            // columns unless told otherwise.
+            title: "Chart",
+            colSpan: 2,
+            align: "left",
             key: "preview",
             width: 112,
             render: (_, chart) => <PreviewCell chart={chart} />,
         },
         {
-            title: "Chart",
+            colSpan: 0,
             key: "chart",
             render: (_, chart) => (
                 <ChartCell
                     chart={chart}
                     highlight={highlight}
+                    actions={<ActionsCell chart={chart} onDelete={onDelete} />}
                     tags={
                         <TagsCell
                             chart={chart}
@@ -549,15 +517,6 @@ function createColumns({
                         />
                     }
                 />
-            ),
-        },
-        // Next to the chart rather than at the far right: Edit is what most
-        // visits to this list end in
-        {
-            key: "actions",
-            width: 100,
-            render: (_, chart) => (
-                <ActionsCell chart={chart} onDelete={onDelete} />
             ),
         },
         showInheritanceColumn
@@ -569,7 +528,7 @@ function createColumns({
               }
             : undefined,
         {
-            title: "Last updated",
+            title: "Updated",
             key: "lastEditedAt",
             sorter: (a, b) => compareTimes(a.lastEditedAt, b.lastEditedAt),
             sortDirections: descendFirst,
@@ -666,6 +625,12 @@ export class ChartList extends React.Component<ChartListProps> {
     pageSize = DEFAULT_PAGE_SIZE
     availableTags: MinimalTagWithMetadata[] | undefined = undefined
 
+    private foundCache?: {
+        query: string
+        charts: ChartListItem[]
+        result: IComputedValue<ChartListItem[]>
+    }
+
     constructor(props: ChartListProps) {
         super(props)
 
@@ -675,6 +640,30 @@ export class ChartList extends React.Component<ChartListProps> {
             pageSize: observable,
             availableTags: observable,
         })
+    }
+
+    /**
+     * The charts the search finds. Kept for the last query, as both the table
+     * and the count under the search ask for them.
+     */
+    @bind findCharts(query: string): ChartListItem[] {
+        const { charts } = this.props
+        if (
+            this.foundCache?.query !== query ||
+            this.foundCache.charts !== charts
+        )
+            this.foundCache = {
+                query,
+                charts,
+                result: computed(() =>
+                    query.trim()
+                        ? charts.filter(
+                              chartSearchFilter(query, charts, searchableChart)
+                          )
+                        : [...charts]
+                ),
+            }
+        return this.foundCache.result.get()
     }
 
     async fetchRefs(grapherId: number | undefined): Promise<References> {
@@ -816,31 +805,51 @@ export class ChartList extends React.Component<ChartListProps> {
         this.onSearchInput(toggleAuthorFacet(this.searchInput, author))
     }
 
+    private readonly listRef = React.createRef<HTMLDivElement>()
+
     @action.bound onPageChange(page: number, pageSize: number) {
+        // The pager is under the table, so a new page starts at its top
+        if (page !== this.currentPage) scrollToTopOf(this.listRef)
         this.currentPage = page
         this.pageSize = pageSize
     }
 
+    @action.bound onSortChange() {
+        this.currentPage = 1
+    }
+
     override render() {
         const { searchInput, availableTags } = this
+        const loading = this.props.loading || !availableTags
 
         return (
-            <div className="chart-list">
+            <div className="chart-list" ref={this.listRef}>
                 <ChartSearchToolbar
                     query={searchInput}
                     onQueryChange={this.onSearchInput}
                     tags={this.tagCounts}
                     authors={this.authorCounts}
                     autoFocus={this.props.autofocusSearchInput}
+                    summary={
+                        !loading && (
+                            <DeferredChartCount
+                                query={searchInput}
+                                total={this.props.charts.length}
+                                findCharts={this.findCharts}
+                            />
+                        )
+                    }
                 />
                 <DeferredChartTable
                     query={searchInput}
                     charts={this.props.charts}
                     availableTags={availableTags}
-                    loading={this.props.loading}
+                    loading={loading}
                     currentPage={this.currentPage}
                     pageSize={this.pageSize}
+                    findCharts={this.findCharts}
                     onPageChange={this.onPageChange}
+                    onSortChange={this.onSortChange}
                     onDelete={this.onDeleteChart}
                     onAuthorClick={this.onAuthorClick}
                     onTogglePublished={this.onTogglePublished}
@@ -850,14 +859,36 @@ export class ChartList extends React.Component<ChartListProps> {
     }
 }
 
+interface ChartCountProps {
+    query: string
+    total: number
+    findCharts: (query: string) => ChartListItem[]
+}
+
+function DeferredChartCount(props: ChartCountProps): React.ReactElement {
+    const query = useDeferredValue(props.query)
+    return <ChartCount {...props} query={query} />
+}
+
+/** How many charts the search found, for under the search */
+@observer
+class ChartCount extends React.Component<ChartCountProps> {
+    override render(): React.ReactNode {
+        const { query, total, findCharts } = this.props
+        return describeResults(findCharts(query).length, total, "chart")
+    }
+}
+
 interface ChartTableProps {
     query: string
     charts: ChartListItem[]
     availableTags: MinimalTagWithMetadata[] | undefined
-    loading?: boolean
+    loading: boolean
     currentPage: number
     pageSize: number
+    findCharts: (query: string) => ChartListItem[]
     onPageChange: (page: number, pageSize: number) => void
+    onSortChange: () => void
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
@@ -870,35 +901,10 @@ function DeferredChartTable(props: ChartTableProps): React.ReactElement {
 
 @observer
 class ChartTable extends React.Component<ChartTableProps> {
-    private filterCache?: {
-        query: string
-        charts: ChartListItem[]
-        result: IComputedValue<ChartListItem[]>
-    }
-
-    private chartsFiltered(): ChartListItem[] {
-        const { query, charts } = this.props
-        if (
-            this.filterCache?.query !== query ||
-            this.filterCache.charts !== charts
-        )
-            this.filterCache = {
-                query,
-                charts,
-                result: computed(() =>
-                    query.trim()
-                        ? charts.filter(
-                              chartSearchFilter(query, charts, searchableChart)
-                          )
-                        : [...charts]
-                ),
-            }
-        return this.filterCache.result.get()
-    }
-
     override render() {
-        const { query, charts, availableTags } = this.props
-        const chartsFiltered = this.chartsFiltered()
+        const { query, charts, availableTags, loading } = this.props
+        const { currentPage, pageSize, onPageChange, onSortChange } = this.props
+        const found = this.props.findCharts(query)
 
         const showInheritanceColumn =
             charts[0]?.isInheritanceEnabled !== undefined
@@ -919,25 +925,20 @@ class ChartTable extends React.Component<ChartTableProps> {
 
         return (
             <Table<ChartListItem>
+                className="chart-list__table"
                 size="small"
                 tableLayout="auto"
                 scroll={{ x: true }}
                 rowKey="id"
                 columns={columns}
-                dataSource={availableTags ? chartsFiltered : []}
-                loading={this.props.loading || !availableTags}
+                dataSource={loading ? [] : found}
+                loading={loading}
                 pagination={{
-                    current: this.props.currentPage,
-                    pageSize: this.props.pageSize,
-                    onChange: this.props.onPageChange,
-                    showSizeChanger: true,
-                    pageSizeOptions: [25, 50, 100, 200],
-                    placement: ["topStart", "bottomEnd"],
-                    showTotal: (total, [from, to]) =>
-                        `${from}–${to} of ${total.toLocaleString()} ${total === 1 ? "chart" : "charts"}` +
-                        (query.trim()
-                            ? ` (${charts.length.toLocaleString()} total)`
-                            : ""),
+                    ...listPagination({ currentPage, pageSize, noun: "chart" }),
+                    onChange: onPageChange,
+                }}
+                onChange={(_pagination, _filters, _sorter, { action }) => {
+                    if (action === "sort") onSortChange()
                 }}
             />
         )
