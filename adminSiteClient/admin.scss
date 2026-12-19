@@ -585,6 +585,10 @@ $nav-height: 45px;
     > div:first-child > * {
         margin-right: 12px;
     }
+
+    &.invalid {
+        background: #fce9e6;
+    }
 }
 
 .ColorSchemeEditor {
@@ -717,6 +721,19 @@ $nav-height: 45px;
                 font-size: 0.85rem;
                 padding: 0.25rem 0.5rem;
             }
+        }
+    }
+
+    .InvalidSelectionWarning {
+        margin-top: 0.75rem;
+
+        .InvalidSelectionWarning__remove {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            text-decoration: underline;
+            cursor: pointer;
         }
     }
 

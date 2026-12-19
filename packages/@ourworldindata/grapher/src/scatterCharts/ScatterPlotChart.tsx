@@ -235,15 +235,8 @@ export class ScatterPlotChart
         // If all matching entities are selected, deselect them;
         // Otherwise select them
         if (allColorMatchingSeriesAreSelected)
-            selectionArray.setSelectedEntities(
-                _.without(this.selectedEntityNames, ...colorMatchingSeriesNames)
-            )
-        else
-            selectionArray.setSelectedEntities(
-                _.uniq(
-                    this.selectedEntityNames.concat(colorMatchingSeriesNames)
-                )
-            )
+            selectionArray.deselectEntities(colorMatchingSeriesNames)
+        else selectionArray.selectEntities(colorMatchingSeriesNames)
     }
 
     @computed private get hoveredSeriesNames(): string[] {
