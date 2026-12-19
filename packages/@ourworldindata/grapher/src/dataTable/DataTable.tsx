@@ -1,5 +1,6 @@
 import * as _ from "lodash-es"
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { computed, action } from "mobx"
 import { observer } from "mobx-react"
 import classnames from "clsx"
@@ -7,7 +8,9 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faArrowDownLong,
     faArrowUpLong,
+    faFilter,
     faInfoCircle,
+    faXmark,
 } from "@fortawesome/free-solid-svg-icons"
 
 import {
@@ -33,6 +36,8 @@ import {
     FuzzySearch,
     getUserNavigatorLanguagesNonEnglish,
     getRegionAlternativeNames,
+    getContinents,
+    getCountryNamesForRegion,
 } from "@ourworldindata/utils"
 import {
     DEFAULT_GRAPHER_BOUNDS,
@@ -66,6 +71,7 @@ import {
     SparklineKey,
     ENTITY_SORT_INDEX,
     ENTITY_DATA_TABLE_SORT,
+    DataTableColumnFilter,
 } from "./DataTableConstants"
 import { Sparkline } from "../sparkline/Sparkline"
 
@@ -266,6 +272,12 @@ export class DataTable extends React.Component<DataTableProps> {
                 onClick={(): void => this.updateSort(ENTITY_SORT_INDEX)}
                 headerText={this.entityHeaderText}
                 colType="entity"
+                filter={
+                    <ContinentFilterButton
+                        active={this.continentFilter?.continent}
+                        onChoose={this.setContinentFilter}
+                    />
+                }
             />
         )
     }
@@ -326,7 +338,28 @@ export class DataTable extends React.Component<DataTableProps> {
                 colType: "dimension" as const,
             }
 
-            return <ColumnHeader key={coreTableColumn.slug} {...props} />
+            const filter = !this.hasSubheaders && singleColumn && (
+                <ThresholdFilterButton
+                    label={title}
+                    onAdd={(op, value): void =>
+                        this.addThresholdFilter({
+                            kind: "threshold",
+                            dimIndex,
+                            columnKey: PointColumnKey.single,
+                            op,
+                            value,
+                        })
+                    }
+                />
+            )
+
+            return (
+                <ColumnHeader
+                    key={coreTableColumn.slug}
+                    {...props}
+                    filter={filter}
+                />
+            )
         })
     }
 
@@ -362,6 +395,27 @@ export class DataTable extends React.Component<DataTableProps> {
                         onClick={onClick}
                         headerText={headerText}
                         colType="subdimension"
+                        filter={
+                            column.key !== SparklineKey.sparkline && (
+                                <ThresholdFilterButton
+                                    label={headerText}
+                                    unit={
+                                        column.key === RangeColumnKey.deltaRatio
+                                            ? "%"
+                                            : undefined
+                                    }
+                                    onAdd={(op, value): void =>
+                                        this.addThresholdFilter({
+                                            kind: "threshold",
+                                            dimIndex,
+                                            columnKey: column.key,
+                                            op,
+                                            value,
+                                        })
+                                    }
+                                />
+                            )
+                        }
                         classNames={classnames({
                             "subdimension-first": colIndex === 0,
                         })}
@@ -552,12 +606,13 @@ export class DataTable extends React.Component<DataTableProps> {
     }
 
     override render(): React.ReactElement | null {
-        if (this.sortedDisplayRows.length === 0)
+        if (this.sortedDisplayRows.length === 0 && !this.columnFilters.length)
             return this.renderNoDataMessage()
 
         return (
             <div className="DataTable">
                 {this.tableCaption}
+                {this.filterChips}
                 <div className="table-wrapper">
                     <table>
                         <thead>{this.headerRow}</thead>
@@ -950,6 +1005,128 @@ export class DataTable extends React.Component<DataTableProps> {
         })
     }
 
+    @computed private get columnFilters(): DataTableColumnFilter[] {
+        return this.manager.dataTableColumnFilters ?? []
+    }
+
+    @computed private get continentFilter():
+        | Extract<DataTableColumnFilter, { kind: "continent" }>
+        | undefined {
+        return this.columnFilters.find(
+            (f): f is Extract<DataTableColumnFilter, { kind: "continent" }> =>
+                f.kind === "continent"
+        )
+    }
+
+    @computed private get continentMembers(): Set<EntityName> | undefined {
+        const name = this.continentFilter?.continent
+        if (!name) return undefined
+        const continent = getContinents().find((c) => c.name === name)
+        return new Set(continent ? getCountryNamesForRegion(continent) : [])
+    }
+
+    @action.bound private setColumnFilters(
+        filters: DataTableColumnFilter[]
+    ): void {
+        this.manager.dataTableColumnFilters = filters
+    }
+
+    @action.bound private setContinentFilter(continent: string | null): void {
+        const others = this.columnFilters.filter((f) => f.kind !== "continent")
+        this.setColumnFilters(
+            continent ? [{ kind: "continent", continent }, ...others] : others
+        )
+    }
+
+    @action.bound private addThresholdFilter(
+        filter: Extract<DataTableColumnFilter, { kind: "threshold" }>
+    ): void {
+        // One filter per column and direction; a new one replaces the old
+        const others = this.columnFilters.filter(
+            (f) =>
+                f.kind !== "threshold" ||
+                f.dimIndex !== filter.dimIndex ||
+                f.columnKey !== filter.columnKey ||
+                f.op !== filter.op
+        )
+        this.setColumnFilters([...others, filter])
+    }
+
+    private filterLabel(filter: DataTableColumnFilter): string {
+        if (filter.kind === "continent") return `In ${filter.continent}`
+        const dim = this.displayDimensions[filter.dimIndex]
+        const column = dim?.columnDefinitions.find(
+            (c) => c.key === filter.columnKey
+        )
+        const columnName =
+            !column || column.key === PointColumnKey.single
+                ? this.hasDimensionHeaders
+                    ? _.upperFirst(dim?.display.columnName.title ?? "Value")
+                    : "Value"
+                : this.subheaderText(column, dim)
+        const unit = filter.columnKey === RangeColumnKey.deltaRatio ? "%" : ""
+        return `${columnName} ${filter.op === "gt" ? ">" : "<"} ${filter.value}${unit}`
+    }
+
+    private get filterChips(): React.ReactElement | null {
+        if (!this.columnFilters.length) return null
+        return (
+            <div className="data-table-filters">
+                <span className="data-table-filters__label">Filtered:</span>
+                {this.columnFilters.map((filter, index) => (
+                    <span className="data-table-filters__chip" key={index}>
+                        {this.filterLabel(filter)}
+                        <button
+                            type="button"
+                            aria-label={`Remove filter: ${this.filterLabel(filter)}`}
+                            onClick={(): void =>
+                                this.setColumnFilters(
+                                    this.columnFilters.filter(
+                                        (_f, i) => i !== index
+                                    )
+                                )
+                            }
+                        >
+                            <FontAwesomeIcon icon={faXmark} />
+                        </button>
+                    </span>
+                ))}
+                <button
+                    type="button"
+                    className="data-table-filters__clear"
+                    onClick={(): void => this.setColumnFilters([])}
+                >
+                    Clear all
+                </button>
+                <span className="data-table-filters__count">
+                    {this.filteredDisplayRows.length} of{" "}
+                    {this.displayRows.length} rows
+                </span>
+            </div>
+        )
+    }
+
+    @computed private get filteredDisplayRows(): DataTableRow[] {
+        const members = this.continentMembers
+        const thresholds = this.columnFilters.filter(
+            (f): f is Extract<DataTableColumnFilter, { kind: "threshold" }> =>
+                f.kind === "threshold"
+        )
+        if (!members && !thresholds.length) return this.displayRows
+        return this.displayRows.filter((row) => {
+            if (members && !members.has(row.entityName)) return false
+            return thresholds.every((f) => {
+                const value = numericValueOf(row, f.dimIndex, f.columnKey)
+                if (value === undefined) return false
+                const shown =
+                    f.columnKey === RangeColumnKey.deltaRatio
+                        ? value * 100
+                        : value
+                return f.op === "gt" ? shown > f.value : shown < f.value
+            })
+        })
+    }
+
     @computed private get displayRows(): DataTableRow[] {
         return this.entityNames.map((entityName) => {
             return {
@@ -963,7 +1140,7 @@ export class DataTable extends React.Component<DataTableProps> {
 
     @computed private get sortedDisplayRows(): DataTableRow[] {
         const { order } = this.sortState
-        return _.orderBy(this.displayRows, this.sortValueMapper, order)
+        return _.orderBy(this.filteredDisplayRows, this.sortValueMapper, order)
     }
 }
 
@@ -977,6 +1154,7 @@ function ColumnHeader(props: {
     colSpan?: number
     headerText: React.ReactNode
     colType: "entity" | "dimension" | "subdimension"
+    filter?: React.ReactNode
 }): React.ReactElement {
     const { sortable, sortedCol, colType } = props
     const isEntityColumn = colType === "entity"
@@ -1004,6 +1182,7 @@ function ColumnHeader(props: {
                 {!isEntityColumn && sortIcon}
                 <span>{props.headerText}</span>
                 {isEntityColumn && sortIcon}
+                {props.filter}
             </div>
         </th>
     )
@@ -1171,5 +1350,235 @@ export function isValidDataTableFilter(
 ): candidate is DataTableFilter {
     return (
         isCommonDataTableFilter(candidate) || isEntityRegionGroupKey(candidate)
+    )
+}
+
+/** A row's number in one column, for filtering; relative change as a ratio */
+function numericValueOf(
+    row: DataTableRow,
+    dimIndex: number,
+    columnKey: DataTableColumnKey
+): number | undefined {
+    const dv = row.values[dimIndex]
+    if (!dv) return undefined
+    let value: number | string | undefined
+    if (isSingleValue(dv)) value = dv.single?.value
+    else if (isRangeValue(dv)) {
+        const key =
+            columnKey === PointColumnKey.single
+                ? RangeColumnKey.end
+                : isRangeColumnKey(columnKey)
+                  ? columnKey
+                  : undefined
+        value = key ? dv[key]?.value : undefined
+    }
+    return typeof value === "number" && isFinite(value) ? value : undefined
+}
+
+/** Stops a click inside a column header from also sorting the column */
+const stopClick = (event: React.SyntheticEvent): void => event.stopPropagation()
+
+/**
+ * A column filter's menu, drawn over the page rather than inside the table
+ * so the table's scrolling area doesn't cut it off. Closes on a click
+ * elsewhere, on Escape, or when the page scrolls.
+ */
+function FilterMenu({
+    anchor,
+    align,
+    onClose,
+    children,
+}: {
+    anchor: HTMLElement | null
+    align: "left" | "right"
+    onClose: () => void
+    children: React.ReactNode
+}): React.ReactElement | null {
+    const menuRef = React.useRef<HTMLDivElement>(null)
+    React.useEffect(() => {
+        const onPointerDown = (event: Event): void => {
+            const target = event.target as Node
+            if (menuRef.current?.contains(target) || anchor?.contains(target))
+                return
+            onClose()
+        }
+        const onKeyDown = (event: KeyboardEvent): void => {
+            if (event.key === "Escape") onClose()
+        }
+        const onScroll = (event: Event): void => {
+            if (!menuRef.current?.contains(event.target as Node)) onClose()
+        }
+        document.addEventListener("mousedown", onPointerDown)
+        document.addEventListener("keydown", onKeyDown)
+        window.addEventListener("scroll", onScroll, true)
+        return (): void => {
+            document.removeEventListener("mousedown", onPointerDown)
+            document.removeEventListener("keydown", onKeyDown)
+            window.removeEventListener("scroll", onScroll, true)
+        }
+    }, [anchor, onClose])
+    if (!anchor || typeof document === "undefined") return null
+    // Grapher's styles apply only inside its frame, and the frame's size
+    // containment makes it the box the menu is positioned in
+    const frame = anchor.closest<HTMLElement>(".GrapherComponent")
+    if (!frame) return null
+    const rect = anchor.getBoundingClientRect()
+    const box = frame.getBoundingClientRect()
+    const style: React.CSSProperties = {
+        top: rect.bottom - box.top + 4,
+        ...(align === "left"
+            ? { left: rect.left - box.left }
+            : { right: box.right - rect.right }),
+    }
+    return createPortal(
+        <div
+            ref={menuRef}
+            className="data-table-filter-menu"
+            style={style}
+            onClick={stopClick}
+        >
+            {children}
+        </div>,
+        frame
+    )
+}
+
+function ContinentFilterButton({
+    active,
+    onChoose,
+}: {
+    active?: string
+    onChoose: (continent: string | null) => void
+}): React.ReactElement {
+    // The button the menu opened from, while it's open
+    const [anchor, setAnchor] = React.useState<HTMLElement | null>(null)
+    const isOpen = anchor !== null
+    const setIsOpen = (open: boolean, button?: HTMLElement): void =>
+        setAnchor(open ? (button ?? null) : null)
+    const close = React.useCallback((): void => setAnchor(null), [])
+    const continents = getContinents().map((c) => c.name)
+    return (
+        <span className="column-filter" onClick={stopClick}>
+            <button
+                type="button"
+                className={classnames("column-filter__button", {
+                    "column-filter__button--active": !!active,
+                })}
+                aria-label="Filter by continent"
+                aria-expanded={isOpen}
+                onClick={(e): void => setIsOpen(!isOpen, e.currentTarget)}
+            >
+                <FontAwesomeIcon icon={faFilter} />
+            </button>
+            {isOpen && (
+                <FilterMenu anchor={anchor} align="left" onClose={close}>
+                    <span className="column-filter__menu" role="menu">
+                        {continents.map((name) => (
+                            <button
+                                key={name}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={name === active}
+                                onClick={(): void => {
+                                    onChoose(name === active ? null : name)
+                                    setIsOpen(false)
+                                }}
+                            >
+                                {name}
+                            </button>
+                        ))}
+                        {active && (
+                            <button
+                                type="button"
+                                className="column-filter__reset"
+                                onClick={(): void => {
+                                    onChoose(null)
+                                    setIsOpen(false)
+                                }}
+                            >
+                                All countries and regions
+                            </button>
+                        )}
+                    </span>
+                </FilterMenu>
+            )}
+        </span>
+    )
+}
+
+function ThresholdFilterButton({
+    label,
+    unit,
+    onAdd,
+}: {
+    label: string
+    unit?: string
+    onAdd: (op: "gt" | "lt", value: number) => void
+}): React.ReactElement {
+    // The button the menu opened from, while it's open
+    const [anchor, setAnchor] = React.useState<HTMLElement | null>(null)
+    const isOpen = anchor !== null
+    const setIsOpen = (open: boolean, button?: HTMLElement): void =>
+        setAnchor(open ? (button ?? null) : null)
+    const close = React.useCallback((): void => setAnchor(null), [])
+    const [op, setOp] = React.useState<"gt" | "lt">("gt")
+    const [text, setText] = React.useState("")
+    const value = Number(text)
+    const isValid = text.trim() !== "" && isFinite(value)
+    const submit = (event: React.SyntheticEvent): void => {
+        event.preventDefault()
+        if (!isValid) return
+        onAdd(op, value)
+        setIsOpen(false)
+        setText("")
+    }
+    return (
+        <span className="column-filter" onClick={stopClick}>
+            <button
+                type="button"
+                className="column-filter__button"
+                aria-label={`Filter ${label}`}
+                aria-expanded={isOpen}
+                onClick={(e): void => setIsOpen(!isOpen, e.currentTarget)}
+            >
+                <FontAwesomeIcon icon={faFilter} />
+            </button>
+            {isOpen && (
+                <FilterMenu anchor={anchor} align="right" onClose={close}>
+                    <form className="column-filter__menu" onSubmit={submit}>
+                        <span className="column-filter__title">
+                            Show rows where {label} is
+                        </span>
+                        <span className="column-filter__row">
+                            <select
+                                value={op}
+                                onChange={(e): void =>
+                                    setOp(e.target.value as "gt" | "lt")
+                                }
+                            >
+                                <option value="gt">more than</option>
+                                <option value="lt">less than</option>
+                            </select>
+                            <input
+                                type="number"
+                                step="any"
+                                value={text}
+                                onChange={(e): void => setText(e.target.value)}
+                                aria-label="Threshold"
+                                autoFocus
+                            />
+                            {unit && <span>{unit}</span>}
+                        </span>
+                        <button
+                            type="submit"
+                            className="column-filter__apply"
+                            disabled={!isValid}
+                        >
+                            Apply
+                        </button>
+                    </form>
+                </FilterMenu>
+            )}
+        </span>
     )
 }

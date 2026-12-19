@@ -1,0 +1,251 @@
+import { runInAction } from "mobx"
+import {
+    generateSelectedEntityNamesParam,
+    GrapherState,
+    type DataTableColumnFilter,
+} from "@ourworldindata/grapher"
+import {
+    GrapherQueryParams,
+    MultiDimDimensionChoices,
+    SortOrder,
+} from "@ourworldindata/types"
+
+/** Mirrors ViewfinderView in functions/api/configure-with-ai/viewfinder.ts */
+export interface ConfigureWithAiView {
+    label: string
+    note: string | null
+    /** The view stands in for something the data doesn't have */
+    closestMatch: boolean
+    /** Written by code: how a ranked view's countries were picked, or how many shown have data */
+    facts: string | null
+    options?: MultiDimDimensionChoices
+    tab: string
+    entities: string[]
+    time: string | null
+    mapRegion: string | null
+    tableSort: {
+        column: "value" | "change" | "relativeChange" | "entity"
+        order: "asc" | "desc"
+    } | null
+    /** "countries" only for the table that checks a ranking */
+    tableFilter: "selection" | "countries" | null
+    /** Filters on the table's columns; set only on the table that checks a ranking */
+    columnFilters?: CheckTableFilter[]
+    /** Written by code: the mechanical steps that picked a ranked view's countries */
+    steps?: string[]
+    /** The table that shows how a ranking was done */
+    checkTable?: CheckTable | null
+    /** A table view's first rows, for its preview */
+    tablePreview?: {
+        year: number
+        rows: { entity: string; value: number | null }[]
+        total: number
+    } | null
+}
+
+/** Mirrors CheckTableFilter in functions/api/configure-with-ai/viewfinder.ts */
+export type CheckTableFilter =
+    | { kind: "continent"; continent: string }
+    | {
+          kind: "threshold"
+          column: "value" | "change" | "relativeChange"
+          op: "gt" | "lt"
+          value: number
+      }
+
+/** Mirrors CheckTable in functions/api/configure-with-ai/viewfinder.ts */
+export interface CheckTable {
+    time: string
+    tableSort: {
+        column: "value" | "change" | "relativeChange"
+        order: "asc" | "desc"
+    }
+    tableFilter: "countries"
+    columnFilters: CheckTableFilter[]
+    /** The first this many rows are the countries the view shows */
+    n: number
+}
+
+/** The view that checks a ranking: every country in the table, filtered and sorted as the ranking was */
+export function checkTableView(
+    view: ConfigureWithAiView
+): ConfigureWithAiView | null {
+    const check = view.checkTable
+    if (!check) return null
+    return {
+        ...view,
+        tab: "table",
+        time: check.time,
+        mapRegion: null,
+        tableSort: check.tableSort,
+        tableFilter: check.tableFilter,
+        columnFilters: check.columnFilters,
+        checkTable: null,
+    }
+}
+
+const isTimeRange = (time: string | null): boolean =>
+    !!time?.includes("..") && !/^(\S+)\.\.\1$/.test(time)
+
+/** A view's column filters in the data table's terms */
+export function viewToColumnFilters(
+    view: ConfigureWithAiView
+): DataTableColumnFilter[] {
+    if (view.tab !== "table") return []
+    const isRange = isTimeRange(view.time)
+    return (view.columnFilters ?? []).map((filter) =>
+        filter.kind === "continent"
+            ? filter
+            : {
+                  kind: "threshold" as const,
+                  dimIndex: 0,
+                  columnKey: (filter.column === "change"
+                      ? "delta"
+                      : filter.column === "relativeChange"
+                        ? "deltaRatio"
+                        : isRange
+                          ? "end"
+                          : "single") as NonNullable<DataTableColumnKey>,
+                  op: filter.op,
+                  value: filter.value,
+              }
+    )
+}
+
+export function viewToGrapherQueryParams(
+    view: ConfigureWithAiView
+): GrapherQueryParams {
+    const params: GrapherQueryParams = { tab: view.tab }
+    if (view.time) params.time = view.time
+    if (view.mapRegion) params.region = view.mapRegion
+    // Always set, so an MDim view switch doesn't keep the previous filter
+    params.tableFilter = view.tableFilter ?? "all"
+    if (view.entities.length)
+        params.country = generateSelectedEntityNamesParam(view.entities)
+    return params
+}
+
+type DataTableColumnKey = NonNullable<
+    GrapherState["dataTableSort"]
+>["columnKey"]
+
+export function viewToDataTableSort(
+    view: ConfigureWithAiView
+): GrapherState["dataTableSort"] {
+    if (view.tab !== "table" || !view.tableSort) return undefined
+    const { column, order } = view.tableSort
+    const isRange = isTimeRange(view.time)
+    const columnKey =
+        column === "entity"
+            ? undefined
+            : column === "change"
+              ? "delta"
+              : column === "relativeChange"
+                ? "deltaRatio"
+                : isRange
+                  ? "end"
+                  : "single"
+    return {
+        dimIndex: column === "entity" ? -1 : 0,
+        // The string enums PointColumnKey/RangeColumnKey aren't exported
+        columnKey: columnKey as DataTableColumnKey,
+        order: order === "asc" ? SortOrder.asc : SortOrder.desc,
+    }
+}
+
+/** Applies a view to a single-chart Grapher (MDim pages switch the view first) */
+export function applyViewToGrapherState(
+    grapherState: GrapherState,
+    view: ConfigureWithAiView
+): void {
+    runInAction(() => {
+        grapherState.clearQueryParams()
+        grapherState.populateFromQueryParams(viewToGrapherQueryParams(view))
+        grapherState.dataTableSort = viewToDataTableSort(view)
+        grapherState.dataTableColumnFilters = viewToColumnFilters(view)
+    })
+}
+
+/** Sets the table sort and filters an MDim view asks for, before the page switches to its combination */
+export function applyTableSortToGrapherState(
+    grapherState: GrapherState,
+    view: ConfigureWithAiView
+): void {
+    runInAction(() => {
+        grapherState.dataTableSort = viewToDataTableSort(view)
+        grapherState.dataTableColumnFilters = viewToColumnFilters(view)
+    })
+}
+
+export interface GrapherSnapshot {
+    params: Partial<GrapherQueryParams>
+    dataTableSort: GrapherState["dataTableSort"]
+    dataTableColumnFilters: DataTableColumnFilter[]
+}
+
+/** The parts of a Grapher's view that a reader or a view can change */
+export function snapshotGrapherState(
+    grapherState: GrapherState
+): GrapherSnapshot {
+    return {
+        params: { ...grapherState.changedParams },
+        dataTableSort: grapherState.dataTableSort,
+        dataTableColumnFilters: grapherState.dataTableColumnFilters,
+    }
+}
+
+export function restoreGrapherState(
+    grapherState: GrapherState,
+    snapshot: GrapherSnapshot
+): void {
+    runInAction(() => {
+        grapherState.clearQueryParams()
+        grapherState.populateFromQueryParams(snapshot.params)
+        grapherState.dataTableSort = snapshot.dataTableSort
+        grapherState.dataTableColumnFilters = snapshot.dataTableColumnFilters
+    })
+}
+
+/** The table's sort in a view's terms, for the model to keep on follow-ups */
+export function dataTableSortToViewSort(
+    sort: GrapherState["dataTableSort"]
+): ConfigureWithAiView["tableSort"] {
+    if (!sort) return null
+    const order = sort.order === SortOrder.asc ? "asc" : "desc"
+    if (sort.dimIndex < 0 || !sort.columnKey) return { column: "entity", order }
+    const column =
+        sort.columnKey === "delta"
+            ? "change"
+            : sort.columnKey === "deltaRatio"
+              ? "relativeChange"
+              : "value"
+    return { column, order }
+}
+
+/**
+ * A thumbnail of the view from the chart thumbnail service, or null for a
+ * table, which the service draws as a single-year chart instead
+ */
+export function viewThumbnailUrl(
+    grapherBaseUrl: string,
+    slug: string,
+    view: ConfigureWithAiView,
+    /** "uncaptioned": the chart alone, without title and footer, for a large preview */
+    imType: "thumbnail" | "uncaptioned" = "thumbnail",
+    /** Pixel size to draw at; a smaller size makes the text relatively larger */
+    size?: { width: number; height: number }
+): string | null {
+    if (view.tab === "table") return null
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(view.options ?? {}))
+        params.set(key, value)
+    for (const [key, value] of Object.entries(viewToGrapherQueryParams(view)))
+        if (value !== undefined && key !== "tableFilter")
+            params.set(key, String(value))
+    params.set("imType", imType)
+    if (size) {
+        params.set("imWidth", String(size.width))
+        params.set("imHeight", String(size.height))
+    }
+    return `${grapherBaseUrl}/${slug}.png?${params.toString()}`
+}
