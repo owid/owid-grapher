@@ -5,6 +5,7 @@ import { VariantName } from "./core/constants.js"
 import { Chart } from "./components/Chart"
 import { Picker } from "./components/Picker"
 import { Display } from "./components/Display"
+import { WorldMapDemo } from "./components/WorldMapDemo"
 
 import type {
     BespokeComponentMountFn,
@@ -40,6 +41,11 @@ export const VARIANTS = [
         description:
             "Placeholder chart with no data that shows the layout bounds",
         component: Chart,
+    },
+    {
+        name: "map",
+        description: "Shared WorldMap with a few cities projected on top",
+        component: WorldMapDemo,
     },
 ] satisfies BespokeComponentVariantsList<VariantName>
 

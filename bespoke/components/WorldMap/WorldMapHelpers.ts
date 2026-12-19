@@ -1,0 +1,61 @@
+import { MapRegionName } from "@ourworldindata/types"
+import { Bounds } from "@ourworldindata/utils"
+import { getGeoFeaturesForMap } from "@ourworldindata/grapher/src/mapCharts/GeoFeatures.js"
+import { MAP_PROJECTIONS } from "@ourworldindata/grapher/src/mapCharts/MapProjections.js"
+import {
+    MAP_VIEWPORTS,
+    MapRenderFeature,
+    MapViewportTransform,
+} from "@ourworldindata/grapher/src/mapCharts/MapChartConstants.js"
+import { fitMapViewportToBounds } from "@ourworldindata/grapher/src/mapCharts/MapHelpers.js"
+
+export const WORLD_MAP_ASPECT_RATIO = MAP_VIEWPORTS.World.ratio
+
+export interface WorldMapLayout {
+    width: number
+    height: number
+    features: MapRenderFeature[]
+    transform: MapViewportTransform
+    projectToContainer: (
+        longitude: number,
+        latitude: number
+    ) => [x: number, y: number]
+}
+
+const WORLD_FEATURES = getGeoFeaturesForMap(MapRegionName.World)
+
+const WORLD_MAP_BOUNDS = Bounds.merge(
+    WORLD_FEATURES.map((feature) => feature.projBounds)
+)
+
+export function fitWorldMap(width: number, height: number): WorldMapLayout {
+    const transform = fitMapViewportToBounds({
+        bounds: new Bounds(0, 0, width, height),
+        mapBounds: WORLD_MAP_BOUNDS,
+        viewport: MAP_VIEWPORTS.World,
+    })
+    const { scale, translateX, translateY } = transform
+
+    function projectToContainer(
+        longitude: number,
+        latitude: number
+    ): [x: number, y: number] {
+        const projected = MAP_PROJECTIONS.World([longitude, latitude])
+        if (!projected)
+            throw new Error(
+                `Cannot project longitude ${longitude}, latitude ${latitude}`
+            )
+        return [
+            projected[0] * scale + translateX,
+            projected[1] * scale + translateY,
+        ]
+    }
+
+    return {
+        width,
+        height,
+        features: WORLD_FEATURES,
+        transform,
+        projectToContainer,
+    }
+}
