@@ -123,6 +123,8 @@ The search bar's suggestions (`Autocomplete.tsx`) come from `/api/search?type=au
 
 The Research & Writing column requests its profiles, articles and topic pages at once (`firstPageFetchSize` in `useInfiniteSearchOffset`): its first page's six slots go to profiles, then articles, then topic pages, so each section is requested at its largest first-page size and cut down once all three have answered.
 
+Sections that need the same rerank share it (`sharingRerank` in `queries.ts`): charts and topic pages rank the same charts, and data insights, articles and profiles are ranked together in one pages rerank. The first request for a rerank goes out alone and the others follow once it has answered, so they find its ranked rows in `/api/search`'s cache instead of each paying for the rerank.
+
 #### Topic page recommendations
 
 The "Topic page" cards in the Research & Writing section are not a text search over topic pages. Topic pages consist mostly of charts and key indicators, whose text isn't indexed, so their records rarely contain the words a user searches for ("gdp" appears nowhere in the Economic Growth page's records) while long-form pages match on passing mentions. Instead, `/api/search?type=topics` looks at the best-ranked charts matching the query and shows the topic pages of their tags, weighted by chart rank (`rankTopicsOfChartHits` in `@ourworldindata/utils`), so a topic with hundreds of poorly-ranked matching explorer views can't outvote the charts at the top. Text search over topic pages is the fallback for empty queries and queries no chart matches.

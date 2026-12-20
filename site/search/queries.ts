@@ -158,6 +158,47 @@ async function searchApi<THit>(
     }
 }
 
+/**
+ * Requests that ask /api/search for the same rerank, keyed by what it ranks:
+ * the first to start is in flight here until it answers
+ */
+const rerankLeaders = new Map<string, Promise<unknown>>()
+
+/**
+ * Sends `request` so that the search page's sections that need one rerank
+ * share it. The charts and topic pages sections both rank the same charts,
+ * and the data insights, articles and profiles sections one set of pages,
+ * and /api/search caches the ranked rows (see turbopufferSearch.ts). But the
+ * sections mount together, and requests sent at the same moment all miss the
+ * cache and all pay for the rerank. So the first request for a rerank goes
+ * out alone and the others wait for its answer, then find the rows cached.
+ * Only searches with a query rerank.
+ */
+async function sharingRerank<T>(
+    state: SearchState,
+    rerank: string,
+    request: () => Promise<T>
+): Promise<T> {
+    if (!state.query.trim()) return request()
+    const key = JSON.stringify([rerank, makeStateForKey(state)])
+    // Let the other sections rendered with this one send theirs first
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const leader = rerankLeaders.get(key)
+    if (leader) {
+        // Its failure is reported by its own section; this one tries anyway
+        await leader.catch(() => undefined)
+        return request()
+    }
+    const response = request()
+    rerankLeaders.set(key, response)
+    void response
+        .catch(() => undefined)
+        .finally(() => {
+            if (rerankLeaders.get(key) === response) rerankLeaders.delete(key)
+        })
+    return response
+}
+
 const joinNames = (state: SearchState, type: FilterType): string | undefined =>
     serializeSet(getFilterNamesOfType(state.filters, type))
 
@@ -219,13 +260,16 @@ export async function queryCharts(
     state: SearchState,
     page: number = 0
 ): Promise<SearchResults<SearchChartHit>> {
-    return searchApi<SearchChartHit>({
-        type: "charts",
-        ...stateParams(state),
-        ...datasetParams(state),
-        page,
-        hitsPerPage: 9,
-    })
+    const request = (): Promise<SearchResults<SearchChartHit>> =>
+        searchApi<SearchChartHit>({
+            type: "charts",
+            ...stateParams(state),
+            ...datasetParams(state),
+            page,
+            hitsPerPage: 9,
+        })
+    // Later pages reuse the first page's ranked rows
+    return page === 0 ? sharingRerank(state, "charts", request) : request()
 }
 
 /**
@@ -239,13 +283,17 @@ function queryPages<THit>(
     offset: number,
     length: number
 ): Promise<SearchResults<THit>> {
-    return searchApi<THit>({
-        type: "pages",
-        ...stateParams(state),
-        pageTypes: pageTypes.join(","),
-        offset,
-        hitsPerPage: length,
-    })
+    const request = (): Promise<SearchResults<THit>> =>
+        searchApi<THit>({
+            type: "pages",
+            ...stateParams(state),
+            pageTypes: pageTypes.join(","),
+            offset,
+            hitsPerPage: length,
+        })
+    // Data insights, articles and profiles share one rerank
+    // (SHARED_RERANK_PAGE_TYPES in turbopufferSearch.ts); later pages reuse it
+    return offset === 0 ? sharingRerank(state, "pages", request) : request()
 }
 
 export async function queryDataInsights(
@@ -288,12 +336,17 @@ export async function queryTopicPages(
     offset: number,
     length: number
 ): Promise<SearchResults<TopicPageHit>> {
-    return searchApi<TopicPageHit>({
-        type: "topics",
-        ...stateParams(state),
-        offset,
-        hitsPerPage: length,
-    })
+    const request = (): Promise<SearchResults<TopicPageHit>> =>
+        searchApi<TopicPageHit>({
+            type: "topics",
+            ...stateParams(state),
+            // As the charts section sends them, so the topics are voted by
+            // the same ranked charts, and find them cached
+            ...datasetParams(state),
+            offset,
+            hitsPerPage: length,
+        })
+    return offset === 0 ? sharingRerank(state, "charts", request) : request()
 }
 
 export async function queryProfiles(

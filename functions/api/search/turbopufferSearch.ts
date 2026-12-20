@@ -74,7 +74,28 @@ const SEARCH_TUNING = {
     // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
     // and the vector half already finds typos
     pages: { rerank: true, poolSize: 20 },
+    // The search page's data insights, articles and profiles share one
+    // rerank (see SHARED_RERANK_PAGE_TYPES), over a pool half again as deep
+    // as one type's, since the types now compete for it
+    sharedPages: { rerank: true, poolSize: 30 },
 } as const satisfies Record<string, Partial<TurbopufferQuery>>
+
+/**
+ * Page types whose searches are ranked together. The search page asks for
+ * data insights, articles (with about pages) and profiles in three requests
+ * with the same query; each used to pay for its own rerank of the same kind
+ * of chunks, two thirds of what a search cost. A search for any of these
+ * types now ranks all of them in one rerank, cached as one set of rows, and
+ * keeps its own types' rows, so the other two requests find it cached.
+ * Whether three separate reranks rank each section better is still to be
+ * evaluated.
+ */
+const SHARED_RERANK_PAGE_TYPES: readonly string[] = [
+    OwidGdocType.DataInsight,
+    OwidGdocType.Article,
+    OwidGdocType.AboutPage,
+    OwidGdocType.Profile,
+]
 
 /**
  * How many results a search with a query ranks at most; the rerank's pool (a
@@ -210,7 +231,9 @@ function relevantRows(rows: Row[]): Row[] {
 async function rankedRows(
     request: TurbopufferRequest,
     index: TurbopufferIndex,
-    params: TurbopufferQuery
+    params: TurbopufferQuery,
+    /** The rows to keep, before the relevance cut, so it's relative to their own best */
+    keep: (row: Row) => boolean = () => true
 ): Promise<TurbopufferResult> {
     const result = await cachedJson(
         request.cache.origin,
@@ -223,9 +246,13 @@ async function rankedRows(
         }),
         ROWS_CACHE_SECONDS,
         () => queryIndex(request, index, params),
-        request.cache.waitUntil
+        request.cache.waitUntil,
+        // The search page asks for what these rows answer next (topic pages
+        // after charts, more page types after the first), so they're cached
+        // before the answer goes out
+        { awaitPut: true }
     )
-    return { ...result, rows: relevantRows(result.rows) }
+    return { ...result, rows: relevantRows(result.rows.filter(keep)) }
 }
 
 /**
@@ -268,10 +295,12 @@ async function searchIndex(
     offset: number,
     length: number,
     /** How to count the results when browsing: which rows, and whether by `distinctBy` */
-    count: { filters: Filter[]; distinct: boolean }
+    count: { filters: Filter[]; distinct: boolean },
+    /** The ranked rows to keep (see `rankedRows`) */
+    keep?: (row: Row) => boolean
 ): Promise<{ rows: Row[]; nbHits: number }> {
     if (params.query) {
-        const result = await rankedRows(request, index, params)
+        const result = await rankedRows(request, index, params, keep)
         return {
             rows: result.rows.slice(offset, offset + length),
             // A search with a query has no total beyond the rows it ranks
@@ -468,19 +497,35 @@ export async function searchPagesTurbopuffer(
     baseUrl: string
 ): Promise<SearchPagesApiResponse> {
     const query = search.query.trim() ? search.query : ""
-    const filters = pageFilters({
-        pageTypes: search.pageTypes,
-        countries: search.countries,
-        requireAllCountries: search.requireAllCountries,
-        topic: search.topic,
-    })
-    const params: TurbopufferQuery = {
-        ...SEARCH_TUNING.pages,
-        query,
-        filters,
-        limit: MAX_RANKED_RESULTS,
-        highlight: { content: "none" },
-    }
+    const pageFiltersFor = (pageTypes: readonly string[]): Filter[] =>
+        pageFilters({
+            pageTypes,
+            countries: search.countries,
+            requireAllCountries: search.requireAllCountries,
+            topic: search.topic,
+        })
+    const filters = pageFiltersFor(search.pageTypes)
+    const sharesRerank =
+        query !== "" &&
+        search.pageTypes.length > 0 &&
+        search.pageTypes.every((type) =>
+            SHARED_RERANK_PAGE_TYPES.includes(type)
+        )
+    const params: TurbopufferQuery = sharesRerank
+        ? {
+              ...SEARCH_TUNING.sharedPages,
+              query,
+              filters: pageFiltersFor(SHARED_RERANK_PAGE_TYPES),
+              limit: MAX_RANKED_RESULTS,
+              highlight: { content: "none" },
+          }
+        : {
+              ...SEARCH_TUNING.pages,
+              query,
+              filters,
+              limit: MAX_RANKED_RESULTS,
+              highlight: { content: "none" },
+          }
     const { rows, nbHits } = await searchIndex(
         request,
         TURBOPUFFER_PAGES_INDEX,
@@ -488,7 +533,10 @@ export async function searchPagesTurbopuffer(
         offset,
         length,
         // A page is one result however many chunks it has
-        { filters, distinct: true }
+        { filters, distinct: true },
+        sharesRerank
+            ? (row) => search.pageTypes.includes(String(row.type))
+            : undefined
     )
     return {
         query: search.query,

@@ -359,7 +359,7 @@ describe("/api/search on turbopuffer", () => {
             popularity: 0.4,
         }
 
-        it("searches the requested page types without fuzzy matching, one hit per page", async () => {
+        it("searches the page types without fuzzy matching, one hit per page", async () => {
             pageRows = [
                 {
                     ...chunk,
@@ -373,9 +373,14 @@ describe("/api/search on turbopuffer", () => {
 
             const [{ url, body }] = sent()
             expect(url).toContain("/v2/namespaces/owid-pages-v1/query")
-            expect(body.queries[1].filters).toEqual(["type", "In", ["article"]])
+            // Articles share their rerank with data insights and profiles
+            expect(body.queries[1].filters).toEqual([
+                "type",
+                "In",
+                ["data-insight", "article", "about-page", "profile"],
+            ])
             expect(body.queries[1].limit.per.attributes).toEqual(["path"])
-            expect(body.queries[0].limit.total).toBe(20)
+            expect(body.queries[0].limit.total).toBe(30)
             expect(JSON.stringify(body.queries[0].rank_by)).not.toContain(
                 "Fuzzy"
             )
@@ -394,6 +399,53 @@ describe("/api/search on turbopuffer", () => {
                     url: "http://localhost/vaccines",
                 },
             ])
+        })
+
+        it("ranks data insights, articles and profiles in one rerank, each search keeping its own types", async () => {
+            pageRows = [
+                { ...chunk, id: "a-c0", content: "Vaccines." },
+                // Far below the article, but the best data insight
+                {
+                    ...chunk,
+                    $dist: 0.05,
+                    id: "di-c0",
+                    type: "data-insight",
+                    slug: "measles",
+                    path: "/data-insights/measles",
+                    title: "Measles cases fell",
+                    content: "Vaccines.",
+                },
+            ]
+            const insights = await searchJson<SearchPagesApiResponse>(
+                "type=pages&q=vaccines&pageTypes=data-insight"
+            )
+            const articles = await searchJson<SearchPagesApiResponse>(
+                "type=pages&q=vaccines&pageTypes=article"
+            )
+
+            // The same ranking request, so the second finds it cached
+            const [first, second] = sent()
+            expect(second.body).toEqual(first.body)
+            // The relevance cut is relative to the best row of the kept types
+            expect(insights.results.map((hit) => hit.slug)).toEqual(["measles"])
+            expect(articles.results.map((hit) => hit.slug)).toEqual([
+                "vaccines",
+            ])
+        })
+
+        it("ranks other page types on their own", async () => {
+            pageRows = [{ ...chunk, id: "a-c0", content: "Vaccines." }]
+            await searchJson<SearchPagesApiResponse>(
+                "type=pages&q=vaccines&pageTypes=article,topic-page"
+            )
+
+            const [{ body }] = sent()
+            expect(body.queries[1].filters).toEqual([
+                "type",
+                "In",
+                ["article", "topic-page"],
+            ])
+            expect(body.queries[0].limit.total).toBe(20)
         })
 
         it("cuts a 20-word snippet around the first match with its words highlighted, as Algolia did", async () => {
