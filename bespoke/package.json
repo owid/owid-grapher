@@ -16,7 +16,7 @@
         "@rollup/plugin-swc": "^0.4.1",
         "@swc/helpers": "^0.5.23",
         "@vitejs/plugin-react": "^6.1.2",
-        "vite": "^8.3.4",
+        "vite": "^8.3.7",
         "vitest": "^5.0.3"
     }
 }
