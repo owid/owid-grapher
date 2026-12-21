@@ -7,8 +7,10 @@ html.js-disabled figure.chart.GrapherWithFallback__fallback {
 }
 
 .owid-chart-frame {
+    --chart-height: #{$grapher-height};
+    display: block;
     width: 100%;
-    height: $grapher-height;
+    height: var(--chart-height);
 
     figure,
     .GrapherWithFallback,
@@ -40,8 +42,15 @@ html.js-disabled figure.chart.GrapherWithFallback__fallback {
     }
 }
 
+// A widest chart in a split layout only spans its own column.
+.article-block__chart--widest.span-cols-12 > .owid-chart-frame {
+    @include lg-up {
+        --chart-height: #{$widest-grapher-height};
+    }
+}
+
 .owid-chart-frame--explorer-with-controls {
-    height: 700px;
+    --chart-height: 700px;
 }
 
 .owid-chart-frame--multi-dim-with-controls {
@@ -51,7 +60,7 @@ html.js-disabled figure.chart.GrapherWithFallback__fallback {
     // shifts. The 74px matches the extra controls height used for
     // recommendedIframeEmbedHeight in site/multiDim/hooks.ts.
     height: auto;
-    min-height: calc($grapher-height + 74px);
+    min-height: calc(var(--chart-height) + 74px);
 
     .multi-dim-embed,
     .multi-dim-container {
@@ -60,7 +69,7 @@ html.js-disabled figure.chart.GrapherWithFallback__fallback {
 
     .multi-dim-grapher-container {
         flex: 0 0 auto;
-        height: $grapher-height;
+        height: var(--chart-height);
     }
 }
 

@@ -1,8 +1,7 @@
-import * as _ from "lodash-es"
 import { useRef, useMemo, useContext, useEffect } from "react"
 import { GuidedChartContext } from "@ourworldindata/grapher"
 import { EnrichedBlockChart, Url } from "@ourworldindata/utils"
-import { ChartConfigType, GRAPHER_PREVIEW_CLASS } from "@ourworldindata/types"
+import { ChartConfigType } from "@ourworldindata/types"
 import { useLinkedChart } from "../utils.js"
 import SpanElements from "./SpanElements.js"
 import cx from "clsx"
@@ -10,9 +9,6 @@ import { GrapherWithFallback } from "../../GrapherWithFallback.js"
 import { MultiDimEmbed } from "../../MultiDimEmbed.js"
 import { useEmbedChart } from "../../hooks.js"
 import { useDocumentContext } from "../DocumentContext.js"
-
-const DEFAULT_CHART_HEIGHT = "575px"
-const CHART_WITH_EXTERNAL_CONTROLS_HEIGHT = "700px"
 
 export default function Chart({
     d,
@@ -80,7 +76,6 @@ export default function Chart({
         resolvedUrlParsed.queryParams.hideControls !== "true"
     const isExplorerWithControls = isExplorer && controlsAreVisible
     const isMultiDimWithControls = isMultiDim && controlsAreVisible
-    const hasExternalControls = isExplorerWithControls || isMultiDimWithControls
 
     const archivedChartVersion = linkedChart?.archivedPageVersion
     const shouldRenderArchiveEmbed =
@@ -123,42 +118,11 @@ export default function Chart({
 
     if (!linkedChart || !slug) return null
 
-    if (shouldRenderArchiveEmbed && archiveUrl) {
-        const defaultHeight =
-            isExplorerWithControls || isMultiDimWithControls
-                ? CHART_WITH_EXTERNAL_CONTROLS_HEIGHT
-                : DEFAULT_CHART_HEIGHT
-        return (
-            <div
-                className={cx(className, {
-                    "full-width-on-mobile":
-                        !isExplorerWithControls && fullWidthOnMobile,
-                })}
-                ref={refChartContainer}
-            >
-                <iframe
-                    ref={archiveIframeRef}
-                    src={archiveUrl.fullUrl}
-                    width="100%"
-                    height={d.height || defaultHeight}
-                    style={{
-                        border: "0px none",
-                        display: "block",
-                    }}
-                    loading="lazy"
-                    title={linkedChart.title}
-                />
-                {d.caption ? (
-                    <figcaption>
-                        <SpanElements
-                            spans={d.caption}
-                            shouldRenderLinks={shouldRenderLinks}
-                        />
-                    </figcaption>
-                ) : null}
-            </div>
-        )
-    }
+    const frameClassName = cx("owid-chart-frame", {
+        "owid-chart-frame--explorer-with-controls": isExplorerWithControls,
+        "owid-chart-frame--multi-dim-with-controls": isMultiDimWithControls,
+    })
+    const frameStyle = d.height ? { height: d.height } : undefined
 
     return (
         <div
@@ -168,50 +132,46 @@ export default function Chart({
             })}
             ref={refChartContainer}
         >
-            <div
-                className={cx("owid-chart-frame", {
-                    "owid-chart-frame--explorer-with-controls":
-                        isExplorerWithControls,
-                    "owid-chart-frame--multi-dim-with-controls":
-                        isMultiDimWithControls,
-                })}
-                style={d.height ? { height: d.height } : undefined}
-            >
-                {isExplorer ? (
-                    <figure
-                        // Use unique `key` to force React to re-render tree
-                        key={resolvedUrl}
-                        className={cx({
-                            [GRAPHER_PREVIEW_CLASS]: !isExplorer,
-                            chart: !hasExternalControls,
-                            explorer: isExplorerWithControls,
-                            "multi-dim": isMultiDimWithControls,
-                        })}
-                        data-grapher-src={isExplorer ? undefined : resolvedUrl}
-                        data-explorer-src={
-                            isExplorer ? resolvedUrlParsed.fullUrl : undefined
-                        }
-                    >
-                        <div className="js--show-warning-block-if-js-disabled" />
-                    </figure>
-                ) : isMultiDim ? (
-                    <MultiDimEmbed
-                        url={resolvedUrlParsed.fullUrl}
-                        chartConfig={chartConfig}
-                        isPreviewing={isPreviewing}
-                    />
-                ) : (
-                    <GrapherWithFallback
-                        slug={slug}
-                        config={chartConfig}
-                        queryStr={queryStr}
-                        isEmbeddedInAnOwidPage={true}
-                        isEmbeddedInADataPage={false}
-                        isPreviewing={isPreviewing}
-                        isPublished={true}
-                    />
-                )}
-            </div>
+            {archiveUrl ? (
+                <iframe
+                    ref={archiveIframeRef}
+                    src={archiveUrl.fullUrl}
+                    className={frameClassName}
+                    style={frameStyle}
+                    loading="lazy"
+                    title={linkedChart.title}
+                />
+            ) : (
+                <div className={frameClassName} style={frameStyle}>
+                    {isExplorer ? (
+                        <figure
+                            key={resolvedUrl}
+                            className={
+                                isExplorerWithControls ? "explorer" : "chart"
+                            }
+                            data-explorer-src={resolvedUrlParsed.fullUrl}
+                        >
+                            <div className="js--show-warning-block-if-js-disabled" />
+                        </figure>
+                    ) : isMultiDim ? (
+                        <MultiDimEmbed
+                            url={resolvedUrlParsed.fullUrl}
+                            chartConfig={chartConfig}
+                            isPreviewing={isPreviewing}
+                        />
+                    ) : (
+                        <GrapherWithFallback
+                            slug={slug}
+                            config={chartConfig}
+                            queryStr={queryStr}
+                            isEmbeddedInAnOwidPage={true}
+                            isEmbeddedInADataPage={false}
+                            isPreviewing={isPreviewing}
+                            isPublished={true}
+                        />
+                    )}
+                </div>
+            )}
             {d.caption ? (
                 <figcaption>
                     <SpanElements

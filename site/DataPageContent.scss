@@ -132,8 +132,8 @@
 
             // on large viewports, use a fixed height
             @include lg-up {
-                height: 680px;
-                max-height: 680px;
+                height: $widest-grapher-height;
+                max-height: $widest-grapher-height;
             }
         }
 
