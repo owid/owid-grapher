@@ -1,6 +1,12 @@
 // The indicator switcher of a data page whose metadata box has a pane for
 // each indicator (IndicatorSwitcher.tsx). The menu follows the multi-dim
-// dimension dropdown's (site/multiDim/DimensionDropdown.scss).
+// dimension dropdown's (site/multiDim/DimensionDropdown.scss): the same
+// states, and nothing animates. The trigger keeps the blue of Marwa's design.
+
+// The multi-dim dropdown's light blue for the open-state stroke and the
+// selected option's hover fill, which isn't in the palette
+$open-stroke: #bed2e7;
+$selected-hover-fill: #bed2e7;
 
 .indicator-switcher__trigger {
     @include body-3-medium;
@@ -18,12 +24,20 @@
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
-    transition: border-color 120ms ease;
 
-    &:hover,
-    &[aria-expanded="true"] {
+    // Hover takes precedence over focus, so the fill only shows while the
+    // pointer is over the button. Focus returns to the button after picking
+    // an option, and keeps the open-state stroke.
+    &:hover:not([aria-expanded="true"]) {
+        background: $blue-10;
         border-color: $blue-30;
         color: $blue-90;
+    }
+
+    &:focus,
+    &[aria-expanded="true"] {
+        background: $white;
+        border-color: $open-stroke;
     }
 }
 
@@ -47,11 +61,11 @@ button.indicator-switcher__trigger {
 .indicator-switcher__caret {
     margin-left: auto;
     font-size: 0.875rem;
-    transition: transform 160ms ease;
 }
 
+// The caret points up while the menu is open
 .indicator-switcher__trigger[aria-expanded="true"] .indicator-switcher__caret {
-    transform: rotate(180deg);
+    transform: scaleY(-1);
 }
 
 .indicator-switcher__popover {
@@ -94,8 +108,7 @@ button.indicator-switcher__trigger {
 
     &[data-hovered],
     &[data-focused] {
-        background: $blue-10;
-        color: $blue-90;
+        background: $gray-10;
     }
 
     // Keyboard focus only, which react-aria tracks. The ring is inset, as
@@ -109,6 +122,11 @@ button.indicator-switcher__trigger {
         background: $blue-20;
         color: $blue-90;
         cursor: default;
+
+        &[data-hovered],
+        &[data-focus-visible] {
+            background: $selected-hover-fill;
+        }
     }
 }
 

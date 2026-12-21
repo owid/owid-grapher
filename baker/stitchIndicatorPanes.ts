@@ -15,7 +15,7 @@ type StitchRule =
     | "must match"
     | "listed"
     | "shown for each"
-    | "combined"
+    | "summarized"
     | "primary's"
 
 /**
@@ -42,12 +42,15 @@ const STITCH_RULE_BY_FIELD = {
     // Where they differ in this, its section shows each indicator's
     descriptionFromProducer: "shown for each",
 
-    // The pane shows these for all of its indicators at once
-    dateRange: "combined",
-    lastUpdated: "combined",
-    nextUpdate: "combined",
-    owners: "combined",
-    owidProcessingLevel: "combined",
+    // The pane shows one value of these for all of its indicators
+    // (summarizeFields): the span of their date ranges, the latest update,
+    // the soonest next one, every dataset's managers and the highest
+    // processing level
+    dateRange: "summarized",
+    lastUpdated: "summarized",
+    nextUpdate: "summarized",
+    owners: "summarized",
+    owidProcessingLevel: "summarized",
 
     // The primary indicator's are kept. A stitched pane is headed "About
     // this data", not by a title, and the page's topics are its primary
@@ -103,7 +106,7 @@ type StitchedPane = Pick<
 > & {
     /**
      * What the indicators share, with their date ranges, update dates and
-     * owners combined
+     * owners summarized
      */
     metadata: IndicatorPaneMetadata
 }
@@ -265,9 +268,9 @@ function getHighestProcessingLevel(
     return undefined
 }
 
-function combineFields(
+function summarizeFields(
     indicators: IndicatorPaneMetadata[]
-): Pick<IndicatorPaneMetadata, FieldWithRule<"combined">> {
+): Pick<IndicatorPaneMetadata, FieldWithRule<"summarized">> {
     const [primary] = indicators
     return {
         // Readable, or getStitchBlocker would have kept the panes apart
@@ -514,7 +517,7 @@ export function stitchIndicatorPanes(
             descriptionFromProducer: producerDescriptions
                 ? undefined
                 : primary.descriptionFromProducer,
-            ...combineFields(indicators),
+            ...summarizeFields(indicators),
             origins,
         },
         indicatorList,
