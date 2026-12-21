@@ -285,11 +285,6 @@ export const GdocsPreviewPage = ({ id }: { id: string }) => {
         }))
     }
 
-    const toggleMobilePreview = () =>
-        setIsMobilePreviewActive(
-            (isMobilePreviewActive) => !isMobilePreviewActive
-        )
-
     const handleToggleAcceptSuggestions = (checked: boolean) => {
         setAcceptSuggestions(checked)
     }
@@ -412,16 +407,20 @@ export const GdocsPreviewPage = ({ id }: { id: string }) => {
                                     }
                                     placement="bottom"
                                 >
-                                    <label
-                                        htmlFor="preview-suggestions"
-                                        style={{
-                                            marginBottom: 0,
-                                            cursor: "pointer",
-                                        }}
-                                    >
+                                    <label htmlFor="preview-suggestions">
                                         Preview suggestions
                                     </label>
                                 </Tippy>
+                            </Space>
+                            <Space>
+                                <Switch
+                                    id="mobile-preview"
+                                    checked={isMobilePreviewActive}
+                                    onChange={setIsMobilePreviewActive}
+                                />
+                                <label htmlFor="mobile-preview">
+                                    Mobile preview
+                                </label>
                             </Space>
                             <IconBadge
                                 status={
@@ -441,8 +440,6 @@ export const GdocsPreviewPage = ({ id }: { id: string }) => {
                                 onDebug={() => setDiffOpen(true)}
                                 onUnpublish={doUnpublish}
                                 onDelete={handleDelete}
-                                isMobilePreviewActive={isMobilePreviewActive}
-                                toggleMobilePreview={toggleMobilePreview}
                                 onOpenRecords={() => setRecordsOpen(true)}
                                 onOpenComponentPreviews={() =>
                                     setComponentPreviewsOpen(true)
@@ -656,11 +653,8 @@ export const GdocsPreviewPage = ({ id }: { id: string }) => {
                     <iframe
                         ref={iframeRef}
                         src={iframeSrc.fullUrl}
-                        style={{
-                            width: "100%",
-                            border: "none",
-                            maxWidth: isMobilePreviewActive ? 375 : undefined,
-                        }}
+                        title="Article preview"
+                        data-mobile={isMobilePreviewActive}
                         // use `updatedAt` as a proxy for when database-level settings such as breadcrumbs have changed
                         // For profiles, also include selectedEntity so iframe reloads when entity changes
                         key={

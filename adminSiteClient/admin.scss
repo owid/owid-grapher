@@ -1309,6 +1309,9 @@ main:not(.ChartEditorPage):not(.GdocsEditPage):not(.MultiDimDetailPage) {
 }
 
 .GdocsEditPage {
+    display: flex;
+    flex-direction: column;
+
     .anticon svg {
         vertical-align: unset; // undo reboot.css
     }
@@ -1330,11 +1333,29 @@ main:not(.ChartEditorPage):not(.GdocsEditPage):not(.MultiDimDetailPage) {
         }
     }
 
+    .admin-bar label {
+        margin-bottom: 0;
+        cursor: pointer;
+    }
+
     .iframe-container {
-        height: calc(100% - 65px);
+        flex: 1;
+        min-height: 0;
         display: flex;
         justify-content: center;
         background: #f2f2f2;
+    }
+
+    .iframe-container iframe {
+        border: none;
+        width: 100%;
+        height: 100%;
+
+        &[data-mobile="true"] {
+            max-width: 375px;
+            max-height: 812px;
+            align-self: center;
+        }
     }
 
     .GdocsEditPage__error-container {

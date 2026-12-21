@@ -6,8 +6,6 @@ import {
     faTrash,
     faXmark,
     faBug,
-    faMobileScreen,
-    faDesktop,
     faList,
     faImage,
 } from "@fortawesome/free-solid-svg-icons"
@@ -27,7 +25,6 @@ enum GdocsMoreMenuAction {
     Debug = "debug",
     Unpublish = "unpublish",
     Delete = "delete",
-    Mobile = "mobile",
     Records = "records",
     ComponentPreviews = "componentPreviews",
 }
@@ -37,8 +34,6 @@ export const GdocsMoreMenu = ({
     onDebug,
     onUnpublish,
     onDelete,
-    isMobilePreviewActive,
-    toggleMobilePreview,
     onOpenRecords,
     onOpenComponentPreviews,
 }: {
@@ -46,8 +41,6 @@ export const GdocsMoreMenu = ({
     onDebug: VoidFunction
     onUnpublish: VoidFunction
     onDelete: (tombstone?: CreateTombstoneData) => Promise<void>
-    isMobilePreviewActive: boolean
-    toggleMobilePreview: () => void
     onOpenRecords: VoidFunction
     onOpenComponentPreviews: VoidFunction
 }) => {
@@ -83,9 +76,6 @@ export const GdocsMoreMenu = ({
                             case GdocsMoreMenuAction.Delete:
                                 setIsDeleteModalOpen(true)
                                 break
-                            case GdocsMoreMenuAction.Mobile:
-                                toggleMobilePreview()
-                                break
                             case GdocsMoreMenuAction.Records:
                                 onOpenRecords()
                                 break
@@ -99,21 +89,6 @@ export const GdocsMoreMenu = ({
                             key: GdocsMoreMenuAction.Debug,
                             label: "Debug",
                             icon: <FontAwesomeIcon icon={faBug} />,
-                        },
-                        {
-                            key: GdocsMoreMenuAction.Mobile,
-                            label: isMobilePreviewActive
-                                ? "Desktop preview"
-                                : "Mobile preview",
-                            icon: (
-                                <FontAwesomeIcon
-                                    icon={
-                                        isMobilePreviewActive
-                                            ? faDesktop
-                                            : faMobileScreen
-                                    }
-                                />
-                            ),
                         },
                         {
                             key: GdocsMoreMenuAction.Records,
