@@ -2,6 +2,7 @@ import * as _ from "lodash-es"
 import { RefObject, useEffect, useMemo, useRef, useState } from "react"
 
 import {
+    DEFAULT_GRAPHER_HEIGHT,
     GrapherAnalytics,
     GrapherProgrammaticInterface,
 } from "@ourworldindata/grapher"
@@ -24,10 +25,9 @@ export const useBaseGrapherConfig = (
         return {
             dataApiUrl: DATA_API_URL,
             canHideExternalControlsInEmbed: true,
-            // Iframe embeds are 600px tall when external controls are hidden.
-            // Multi-dim controls need another 74px, so the embed code we
-            // recommend for multi-dims with controls is 674px tall.
-            recommendedIframeEmbedHeight: 674,
+            // Add one row of controls ($multi-dim-controls-height, rounded up)
+            // to the default iframe height used by EmbedModal.
+            recommendedIframeEmbedHeight: DEFAULT_GRAPHER_HEIGHT + 95,
             ...additionalConfig,
         }
     }, [additionalConfig])
