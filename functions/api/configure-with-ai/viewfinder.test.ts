@@ -129,6 +129,7 @@ describe("request validation", () => {
             queryStr: "",
             model: "claude-opus-5-5",
             tableSort: null,
+            thread: [],
         })
         expect(
             requestSchema.safeParse({
@@ -361,6 +362,23 @@ describe(buildPrompt, () => {
             "time: the chart's default, table sort: none"
         )
         expect(b.request).toContain("<request>add Canada</request>")
+    })
+
+    it("gives the earlier requests in the thread, outside the cached prefix", () => {
+        const plain = buildPrompt(singleChart, "add China")
+        const withThread = buildPrompt(singleChart, "add China", [
+            {
+                query: "fallen fastest since 2000",
+                view: "Largest falls, 2000–2022",
+                control: null,
+            },
+            { query: "add India", view: null, control: "Added India" },
+        ])
+        expect(withThread.cached).toBe(plain.cached)
+        expect(withThread.request).toContain(
+            '- "fallen fastest since 2000" → "Largest falls, 2000–2022"\n- "add India" → Added India'
+        )
+        expect(plain.request).not.toContain("Earlier in this thread")
     })
 
     it("inlines the data as CSV with values near the decade marks", () => {

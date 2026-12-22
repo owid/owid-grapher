@@ -216,8 +216,8 @@ export class PanelStore {
     }
 
     /**
-     * Closes "Find a view" to the bar and forgets what was asked, so it
-     * opens again as new. The chart keeps the view it shows.
+     * Folds "Find a view" down to the bar. The thread is kept, so it opens
+     * again as it was; the chart keeps the view it shows.
      */
     close(): void {
         if (this.state.layout === "bar") return
@@ -226,14 +226,31 @@ export class PanelStore {
         const pending = this.abortController
         this.abortController = null
         pending?.abort()
+        const { request } = this.state
         this.update({
             layout: "bar",
-            request: { status: "idle" },
-            history: [],
-            currentId: null,
-            cleared: null,
-            checkTableFor: null,
+            // A request still running is dropped; its answer won't come
+            request:
+                request.status === "thinking" ? { status: "idle" } : request,
         })
+    }
+
+    /** The requests up to the one on the chart, oldest first, for the model */
+    private threadForModel(): {
+        query: string
+        view: string | null
+        control: string | null
+    }[] {
+        const { currentId } = this.state
+        if (currentId === null) return []
+        return this.state.history
+            .filter((e) => e.id <= currentId)
+            .reverse()
+            .map((e) => ({
+                query: e.query,
+                view: e.views[e.active]?.label ?? null,
+                control: e.control,
+            }))
     }
 
     /**
@@ -277,8 +294,13 @@ export class PanelStore {
         this.goBackTo(previous?.id ?? null)
     }
 
+    /** Opens "Find a view" again as it was when it was folded down */
     reopen(): void {
-        if (this.state.layout === "bar") this.update({ layout: "card" })
+        if (this.state.layout !== "bar") return
+        const { history, request, cleared } = this.state
+        const hasThread =
+            history.length > 0 || request.status !== "idle" || !!cleared
+        this.update({ layout: hasThread ? "expanded" : "card" })
     }
 
     setBusy(isBusy: boolean): void {
@@ -314,6 +336,7 @@ export class PanelStore {
                     query,
                     queryStr: this.adapter.getQueryStr(),
                     tableSort: this.adapter.getTableSort(),
+                    thread: this.threadForModel(),
                     model,
                 }),
                 signal: controller.signal,

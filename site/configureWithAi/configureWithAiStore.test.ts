@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { PanelStore, type ChartAdapter } from "./configureWithAiStore.js"
 
-vi.mock("../../settings/clientSettings.mjs", () => ({
+vi.mock(import("../../settings/clientSettings.mjs"), () => ({
     CONFIGURE_WITH_AI_API_URL: "/api/configure-with-ai",
 }))
 
@@ -36,8 +36,7 @@ function answer(views: string[], control: string | null = null): void {
 describe(PanelStore, () => {
     let adapter: ChartAdapter
     let store: PanelStore
-    const queries = (): string[] =>
-        store.getState().history.map((e) => e.query)
+    const queries = (): string[] => store.getState().history.map((e) => e.query)
 
     beforeEach(() => {
         vi.stubGlobal("fetch", vi.fn())
@@ -95,5 +94,50 @@ describe(PanelStore, () => {
         store.restoreCleared()
         expect(queries()).toEqual(["fallen fastest"])
         expect(store.current?.query).toBe("fallen fastest")
+    })
+})
+
+describe("folding the panel down", () => {
+    it("keeps the thread, and opens again as it was", async () => {
+        vi.stubGlobal("fetch", vi.fn())
+        vi.stubGlobal("matchMedia", () => ({ matches: true }))
+        const store = new PanelStore({
+            slug: "chart",
+            getQueryStr: () => "",
+            getTableSort: () => null,
+            applyView: vi.fn(),
+            getAvailableEntityNames: () => [],
+            restoreStart: vi.fn(),
+        })
+        answer(["Largest falls"])
+        await store.ask("fallen fastest", "model")
+
+        store.close()
+        store.reopen()
+
+        expect(store.getState().layout).toBe("expanded")
+        expect(store.current?.query).toBe("fallen fastest")
+    })
+
+    it("sends the requests so far with a follow-up", async () => {
+        vi.stubGlobal("fetch", vi.fn())
+        vi.stubGlobal("matchMedia", () => ({ matches: true }))
+        const store = new PanelStore({
+            slug: "chart",
+            getQueryStr: () => "",
+            getTableSort: () => null,
+            applyView: vi.fn(),
+            getAvailableEntityNames: () => [],
+            restoreStart: vi.fn(),
+        })
+        answer(["Largest falls"])
+        await store.ask("fallen fastest", "model")
+        answer(["Largest falls, plus China"], "Added China")
+        await store.ask("add China", "model")
+
+        const body = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body))
+        expect(body.thread).toEqual([
+            { query: "fallen fastest", view: "Largest falls", control: null },
+        ])
     })
 })

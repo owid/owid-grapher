@@ -14,7 +14,6 @@ import {
     faChevronUp,
     faClockRotateLeft,
     faRotateLeft,
-    faXmark,
 } from "@fortawesome/free-solid-svg-icons"
 import type {
     FindAViewPrompts,
@@ -162,18 +161,10 @@ export function FindAViewPanel({
                         <button
                             className="viewfinder__close"
                             type="button"
-                            aria-label={
-                                layout === "card"
-                                    ? "Collapse Find a view"
-                                    : "Close Find a view"
-                            }
+                            aria-label="Collapse Find a view"
                             onClick={() => store.close()}
                         >
-                            <FontAwesomeIcon
-                                icon={
-                                    layout === "card" ? faChevronDown : faXmark
-                                }
-                            />
+                            <FontAwesomeIcon icon={faChevronDown} />
                         </button>
                     </header>
 
