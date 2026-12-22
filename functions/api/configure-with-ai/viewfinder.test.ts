@@ -11,6 +11,7 @@ import {
     rankEntities,
     sourceRow,
     isNamedInRequest,
+    extraKeysFor,
     sanitizePrompts,
     sanitizeSuggestions,
     sanitizeViews,
@@ -484,6 +485,7 @@ describe(rankEntities, () => {
                     n: 5,
                     year: 2022,
                     continent: null,
+                    filters: [],
                 },
                 0
             )
@@ -504,6 +506,7 @@ describe(rankEntities, () => {
                     n: 1,
                     year: 1990,
                     continent: "Asia",
+                    filters: [],
                 },
                 1
             )
@@ -526,6 +529,7 @@ describe("ranked changes", () => {
                     n: 10,
                     year: 2022,
                     continent: null,
+                    filters: [],
                 },
                 1
             )
@@ -546,6 +550,7 @@ describe("ranked changes", () => {
                 n: 10,
                 year: 2022,
                 continent: "Asia",
+                filters: [],
             },
             1
         )
@@ -564,6 +569,7 @@ describe("ranked changes", () => {
         expect(ranked.checkTable).toEqual({
             time: "1990..2022",
             tableSort: { column: "change", order: "asc" },
+            extraColumns: [],
             tableFilter: "countries",
             columnFilters: [
                 { kind: "continent", continent: "Asia" },
@@ -604,6 +610,76 @@ describe("ranked changes", () => {
                 rows: [{ entity: "India" }],
             },
         })
+    })
+})
+
+describe("rankings on population and GDP", () => {
+    // Canada: 38m people, $50k per person; India: 1.4bn people, $8k
+    const extras = {
+        population: new Map([
+            ["Canada", [[2020, 38e6]] as [number, number][]],
+            ["India", [[2020, 1.4e9]] as [number, number][]],
+        ]),
+        gdpPerCapita: new Map([
+            ["Canada", [[2021, 50000]] as [number, number][]],
+            ["India", [[2021, 8000]] as [number, number][]],
+        ]),
+    }
+    const rule = {
+        order: "highest" as const,
+        by: "gdp" as const,
+        from: null,
+        n: 10,
+        year: 2022,
+        continent: null,
+        filters: [
+            {
+                column: "gdpPerCapita" as const,
+                op: "gt" as const,
+                value: 30000,
+            },
+        ],
+    }
+
+    it("filters and ranks on them, using the nearest year the catalog has", () => {
+        const ranked = rankEntities(data, rule, 0, extras)
+        expect(ranked.entities).toEqual(["Canada"])
+        // The table behind the view: sorted by GDP, filtered on GDP per
+        // capita, with both columns shown
+        expect(ranked.checkTable).toMatchObject({
+            time: "2022",
+            tableSort: { column: "gdp", order: "desc" },
+            extraColumns: ["region", "gdp", "gdpPerCapita"],
+            columnFilters: [
+                {
+                    kind: "extra",
+                    column: "gdpPerCapita",
+                    op: "gt",
+                    value: 30000,
+                },
+            ],
+            rows: [{ entity: "Canada", value: 38e6 * 50000 }],
+            column: "GDP, 2022",
+        })
+    })
+
+    it("names the catalog data a ranking needs", () => {
+        expect(extraKeysFor(rule)).toEqual(["population", "gdpPerCapita"])
+        expect(
+            extraKeysFor({ ...rule, by: "population", filters: [] })
+        ).toEqual(["population"])
+        expect(extraKeysFor({ ...rule, by: "value", filters: [] })).toEqual([])
+    })
+
+    it("drops a ranking on them when that data didn't load", () => {
+        const { views, dropped } = sanitizeViews(
+            { views: [{ tab: "line", entities: [], rank: rule }] },
+            singleChart
+        )
+        expect(views).toEqual([])
+        expect(dropped).toEqual([
+            "rank on population and gdpPerCapita without that data",
+        ])
     })
 })
 

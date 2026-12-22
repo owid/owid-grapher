@@ -52,7 +52,8 @@ function formatPreviewValue(
     if (value === null) return "–"
     const sign = column === "change" && value > 0 ? "+" : ""
     const unit = column === "relativeChange" ? "%" : ""
-    return `${sign}${compact.format(value)}${unit}`
+    const currency = column === "gdp" || column === "gdpPerCapita" ? "$" : ""
+    return `${sign}${currency}${compact.format(value)}${unit}`
 }
 
 /**

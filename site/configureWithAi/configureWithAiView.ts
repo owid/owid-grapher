@@ -1,5 +1,6 @@
 import { runInAction } from "mobx"
 import {
+    EXTRA_SORT_INDEX,
     generateSelectedEntityNamesParam,
     GrapherState,
     type DataTableColumnFilter,
@@ -25,9 +26,18 @@ export interface ConfigureWithAiView {
     time: string | null
     mapRegion: string | null
     tableSort: {
-        column: "value" | "change" | "relativeChange" | "entity"
+        column:
+            | "value"
+            | "change"
+            | "relativeChange"
+            | "entity"
+            | "population"
+            | "gdpPerCapita"
+            | "gdp"
         order: "asc" | "desc"
     } | null
+    /** The table's extra columns; set only on the table that checks a ranking */
+    extraColumns?: DataTableExtraColumn[]
     /** "countries" only for the table that checks a ranking */
     tableFilter: "selection" | "countries" | null
     /** Filters on the table's columns; set only on the table that checks a ranking */
@@ -65,9 +75,17 @@ export type CheckTableFilter =
 export interface CheckTable {
     time: string
     tableSort: {
-        column: "value" | "change" | "relativeChange"
+        column:
+            | "value"
+            | "change"
+            | "relativeChange"
+            | "population"
+            | "gdpPerCapita"
+            | "gdp"
         order: "asc" | "desc"
     }
+    /** The extra columns the table shows: the one sorted by and any filtered on */
+    extraColumns?: DataTableExtraColumn[]
     tableFilter: "countries"
     columnFilters: CheckTableFilter[]
     /** The first this many rows are the countries the view shows */
@@ -92,6 +110,7 @@ export function checkTableView(
         tableSort: check.tableSort,
         tableFilter: check.tableFilter,
         columnFilters: check.columnFilters,
+        extraColumns: check.extraColumns,
         checkTable: null,
     }
 }
@@ -146,6 +165,18 @@ export function viewToDataTableSort(
 ): GrapherState["dataTableSort"] {
     if (view.tab !== "table" || !view.tableSort) return undefined
     const { column, order } = view.tableSort
+    // Sorted by one of the extra columns, such as population
+    if (
+        column === "population" ||
+        column === "gdpPerCapita" ||
+        column === "gdp"
+    )
+        return {
+            dimIndex: EXTRA_SORT_INDEX,
+            columnKey: undefined,
+            order: order === "asc" ? SortOrder.asc : SortOrder.desc,
+            extraColumn: column,
+        }
     const isRange = isTimeRange(view.time)
     const columnKey =
         column === "entity"
@@ -175,8 +206,12 @@ export function viewToExtraColumns(
     const filtered = (view.columnFilters ?? []).flatMap((filter) =>
         filter.kind === "extra" ? [filter.column] : []
     )
-    if (view.tab !== "table" || !filtered.length) return undefined
-    return ["region", ...new Set(filtered)]
+    const wanted = [
+        ...(view.extraColumns ?? []).filter((c) => c !== "region"),
+        ...filtered,
+    ]
+    if (view.tab !== "table" || !wanted.length) return undefined
+    return ["region", ...new Set(wanted)]
 }
 
 /** Applies a view to a single-chart Grapher (MDim pages switch the view first) */

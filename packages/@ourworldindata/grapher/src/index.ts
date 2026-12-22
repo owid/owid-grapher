@@ -106,6 +106,7 @@ export type {
     DataTableColumnFilter,
     DataTableExtraColumn,
 } from "./dataTable/DataTableConstants"
+export { EXTRA_SORT_INDEX } from "./dataTable/DataTableConstants"
 export {
     MAP_REGION_LABELS,
     type GeoFeature,

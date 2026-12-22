@@ -3,6 +3,7 @@ import { StatusError } from "itty-router"
 import * as z from "zod"
 import { Env } from "../../_common/env.js"
 import { loadChartContext, loadCombinationData } from "./chartContext.js"
+import { loadCatalogData } from "@ourworldindata/grapher"
 import { callClaude } from "./claude.js"
 import { costOf, costsByModel } from "./cost.js"
 import {
@@ -13,6 +14,9 @@ import {
     parseJsonReply,
     requestSchema,
     sanitizeViews,
+    extraKeysToLoad,
+    type ExtraData,
+    type SeriesPoint,
 } from "./viewfinder.js"
 
 // Prototype endpoint for "Configure with AI" on staging data pages. The prompt
@@ -117,12 +121,41 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
                 }
             })
         )
+        // A ranking on population or GDP needs the catalog data the data
+        // table's extra columns use; without it sanitizeViews drops that view
+        const extras: ExtraData = {}
+        await Promise.all(
+            extraKeysToLoad(reply).map(async (key) => {
+                try {
+                    // The catalog's "gdp" is GDP per capita
+                    const rows = await loadCatalogData(
+                        key === "population" ? "population" : "gdp",
+                        { baseUrl: env.CATALOG_URL }
+                    )
+                    const byEntity = new Map<string, SeriesPoint[]>()
+                    for (const row of rows) {
+                        const points = byEntity.get(row.entity) ?? []
+                        points.push([row.year, row.value])
+                        byEntity.set(row.entity, points)
+                    }
+                    extras[key] = byEntity
+                } catch (error) {
+                    console.error(error)
+                    Sentry.captureException(error)
+                }
+            })
+        )
         const fullUsage = {
             ...usage,
             /** Time spent loading other combinations' data */
             combinationsMs: Date.now() - rankStarted,
         }
-        const clean = sanitizeViews(reply, ctx, combinations, query)
+        const clean = sanitizeViews(
+            reply,
+            { ...ctx, extras },
+            combinations,
+            query
+        )
         // One JSON line per run; read them back with `pm2 logs site` on staging
         console.log(
             JSON.stringify({

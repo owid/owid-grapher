@@ -113,6 +113,8 @@ export interface ChartContext {
     canSelectEntities: boolean
     data: IndicatorSummary
     mdim?: MdimContext
+    /** Population and GDP, loaded when a ranking uses them */
+    extras?: ExtraData
 }
 
 /** An MDim combination's data, so code can rank countries on a combination that isn't shown */
@@ -171,9 +173,11 @@ export type CheckTableFilter =
 export interface CheckTable {
     time: string
     tableSort: {
-        column: "value" | "change" | "relativeChange"
+        column: "value" | "change" | "relativeChange" | ExtraMetric
         order: "asc" | "desc"
     }
+    /** The extra columns the table shows: the one sorted by and any filtered on */
+    extraColumns: ("region" | ExtraMetric)[]
     tableFilter: "countries"
     columnFilters: CheckTableFilter[]
     n: number
@@ -205,14 +209,126 @@ export const CONTINENTS = [
     "Oceania",
 ]
 
+/** The metrics the data table can add after the chart's data */
+export const EXTRA_METRICS = ["population", "gdpPerCapita", "gdp"] as const
+export type ExtraMetric = (typeof EXTRA_METRICS)[number]
+
+const EXTRA_LABELS: Record<ExtraMetric, string> = {
+    population: "Population",
+    gdpPerCapita: "GDP per capita",
+    gdp: "GDP",
+}
+
+/** A filter on one of those metrics, e.g. population above 50 million */
+export interface ExtraFilter {
+    column: ExtraMetric
+    op: "gt" | "lt"
+    value: number
+}
+
+/**
+ * Population and GDP per capita by country, from the same catalog the data
+ * table's extra columns use; GDP is their product
+ */
+export interface ExtraData {
+    population?: ReadonlyMap<string, SeriesPoint[]>
+    gdpPerCapita?: ReadonlyMap<string, SeriesPoint[]>
+}
+
 export interface RankRule {
     order: "highest" | "lowest"
-    /** Rank by the value in `year`, or by its change since `from` */
-    by: "value" | "change" | "relativeChange"
+    /**
+     * Rank by the value in `year`, by its change since `from`, or by one of
+     * the table's extra metrics in `year` (e.g. the most populous)
+     */
+    by: "value" | "change" | "relativeChange" | ExtraMetric
     from: number | null
     n: number
     year: number
     continent: string | null
+    /** Filters on the extra metrics, e.g. GDP per capita above $30,000 */
+    filters: ExtraFilter[]
+}
+
+const isExtraMetric = (x: unknown): x is ExtraMetric =>
+    EXTRA_METRICS.some((m) => m === x)
+
+/** The catalog data a ranking needs: population and/or GDP per capita */
+export function extraKeysFor(
+    rule: RankRule
+): ("population" | "gdpPerCapita")[] {
+    const metrics = new Set<ExtraMetric>(rule.filters.map((f) => f.column))
+    if (isExtraMetric(rule.by)) metrics.add(rule.by)
+    const keys = new Set<"population" | "gdpPerCapita">()
+    for (const m of metrics) {
+        if (m === "population" || m === "gdp") keys.add("population")
+        if (m === "gdpPerCapita" || m === "gdp") keys.add("gdpPerCapita")
+    }
+    return (["population", "gdpPerCapita"] as const).filter((k) => keys.has(k))
+}
+
+/** The catalog data the reply's rankings need, for its views and its suggestion */
+export function extraKeysToLoad(
+    raw: unknown
+): ("population" | "gdpPerCapita")[] {
+    const reply = (raw && typeof raw === "object" ? raw : {}) as Record<
+        string,
+        unknown
+    >
+    const followUp = (
+        reply.followUp && typeof reply.followUp === "object"
+            ? reply.followUp
+            : {}
+    ) as Record<string, unknown>
+    const keys = new Set<"population" | "gdpPerCapita">()
+    for (const item of [
+        ...(Array.isArray(reply.views) ? reply.views.slice(0, 4) : []),
+        followUp.view,
+    ]) {
+        const v = (item && typeof item === "object" ? item : {}) as Record<
+            string,
+            unknown
+        >
+        const rule = parseRankRule(v.rank)
+        if (rule) for (const key of extraKeysFor(rule)) keys.add(key)
+    }
+    return (["population", "gdpPerCapita"] as const).filter((k) => keys.has(k))
+}
+
+/** A catalog value nearest to `year`, the earlier one on a tie, as the table picks it */
+function catalogNear(
+    series: SeriesPoint[] | undefined,
+    year: number
+): number | undefined {
+    let best: SeriesPoint | undefined
+    for (const point of series ?? []) {
+        const d = Math.abs(point[0] - year)
+        if (
+            !best ||
+            d < Math.abs(best[0] - year) ||
+            (d === Math.abs(best[0] - year) && point[0] < best[0])
+        )
+            best = point
+    }
+    return best?.[1]
+}
+
+/** A country's value of an extra metric around `year` */
+export function extraValue(
+    extras: ExtraData,
+    metric: ExtraMetric,
+    entity: string,
+    year: number
+): number | undefined {
+    const pop = (): number | undefined =>
+        catalogNear(extras.population?.get(entity), year)
+    const gdppc = (): number | undefined =>
+        catalogNear(extras.gdpPerCapita?.get(entity), year)
+    if (metric === "population") return pop()
+    if (metric === "gdpPerCapita") return gdppc()
+    const p = pop()
+    const g = gdppc()
+    return p === undefined || g === undefined ? undefined : p * g
 }
 
 export const MAX_RANKED = 30
@@ -302,18 +418,36 @@ export function parseRankRule(raw: unknown): RankRule | undefined {
         typeof r.continent === "string" && CONTINENTS.includes(r.continent)
             ? r.continent
             : null
-    const by = r.by === "change" || r.by === "relativeChange" ? r.by : "value"
+    const by =
+        r.by === "change" || r.by === "relativeChange" || isExtraMetric(r.by)
+            ? r.by
+            : "value"
+    const isChange = by === "change" || by === "relativeChange"
     const from = Number(r.from)
     // A change needs a start year before the end year
-    if (by !== "value" && !(Number.isInteger(from) && from < year))
-        return undefined
+    if (isChange && !(Number.isInteger(from) && from < year)) return undefined
+    const filters: ExtraFilter[] = (
+        Array.isArray(r.filters) ? r.filters.slice(0, 3) : []
+    ).flatMap((raw: unknown) => {
+        const f = (raw && typeof raw === "object" ? raw : {}) as Record<
+            string,
+            unknown
+        >
+        const value = Number(f.value)
+        return isExtraMetric(f.column) &&
+            (f.op === "gt" || f.op === "lt") &&
+            Number.isFinite(value)
+            ? [{ column: f.column, op: f.op, value }]
+            : []
+    })
     return {
         order: r.order,
         by,
-        from: by === "value" ? null : from,
+        from: isChange ? from : null,
         n: Math.min(n, MAX_RANKED),
         year,
         continent,
+        filters,
     }
 }
 
@@ -364,22 +498,37 @@ export function sourceRow(
 export function rankEntities(
     data: IndicatorSummary,
     rule: RankRule,
-    tolerance: number
+    tolerance: number,
+    extras: ExtraData = {}
 ): {
     entities: string[]
     facts: string
     steps: ReasoningRow[]
     checkTable: CheckTable
 } {
+    const byExtra = isExtraMetric(rule.by) ? rule.by : null
+    const isChange = rule.by === "change" || rule.by === "relativeChange"
+    const passes = (name: string): boolean =>
+        rule.filters.every((f) => {
+            const v = extraValue(extras, f.column, name, rule.year)
+            return (
+                v !== undefined && (f.op === "gt" ? v > f.value : v < f.value)
+            )
+        })
     const candidates = data.entities.filter(
         (e) =>
             e.type === "country" &&
-            (!rule.continent || e.continent === rule.continent)
+            (!rule.continent || e.continent === rule.continent) &&
+            passes(e.name)
     )
     const score = (name: string): number | undefined => {
         const series = data.series.get(name)
         const end = valueNear(series, rule.year, tolerance)
-        if (end === undefined || rule.by === "value") return end
+        // Ranked by an extra metric, a country still needs the chart's
+        // value that year to appear on the chart
+        if (end === undefined) return undefined
+        if (byExtra) return extraValue(extras, byExtra, name, rule.year)
+        if (rule.by === "value") return end
         const start = valueNear(series, rule.from!, tolerance)
         if (start === undefined) return undefined
         if (rule.by === "change") return end - start
@@ -391,12 +540,11 @@ export function rankEntities(
             (e): e is { name: string; value: number } => e.value !== undefined
         )
     // "Fallen most" lists only countries that fell, "risen most" only risers
-    const ranked =
-        rule.by === "value"
-            ? withData
-            : withData.filter((e) =>
-                  rule.order === "highest" ? e.value > 0 : e.value < 0
-              )
+    const ranked = !isChange
+        ? withData
+        : withData.filter((e) =>
+              rule.order === "highest" ? e.value > 0 : e.value < 0
+          )
     ranked.sort((a, b) =>
         rule.order === "highest" ? b.value - a.value : a.value - b.value
     )
@@ -404,31 +552,40 @@ export function rankEntities(
     // The card already shows the chart type, the years and how many
     // countries, so this only says what they were picked from
     const where = rule.continent ? ` in ${rule.continent}` : ""
-    const both = rule.by === "value" ? "" : " for both years"
+    const both = isChange ? " for both years" : ""
 
-    const years =
-        rule.by === "value" ? `${rule.year}` : `${rule.from} and ${rule.year}`
+    const years = isChange ? `${rule.from} and ${rule.year}` : `${rule.year}`
     const nearest = tolerance
         ? ` (or within ${plural(tolerance, "year", "years")})`
         : ""
-    const direction =
-        rule.by === "value"
-            ? rule.order === "highest"
-                ? "highest"
-                : "lowest"
-            : rule.order === "highest"
-              ? "largest rises"
-              : "largest falls"
-    const measure =
-        rule.by === "value"
-            ? `value in ${rule.year}`
-            : rule.by === "change"
-              ? `absolute change, ${rule.from}–${rule.year}`
-              : `change in percent, ${rule.from}–${rule.year}`
+    const direction = byExtra
+        ? rule.order === "highest"
+            ? "highest"
+            : "lowest"
+        : rule.by === "value"
+          ? rule.order === "highest"
+              ? "highest"
+              : "lowest"
+          : rule.order === "highest"
+            ? "largest rises"
+            : "largest falls"
+    const measure = byExtra
+        ? `${EXTRA_LABELS[byExtra].toLowerCase()} in ${rule.year}`
+        : rule.by === "value"
+          ? `value in ${rule.year}`
+          : rule.by === "change"
+            ? `absolute change, ${rule.from}–${rule.year}`
+            : `change in percent, ${rule.from}–${rule.year}`
+    const filterText = rule.filters
+        .map(
+            (f) =>
+                `${EXTRA_LABELS[f.column].toLowerCase()} ${f.op === "gt" ? "above" : "below"} ${compactNumber(f.value)}`
+        )
+        .join(", ")
     const steps: ReasoningRow[] = [
         {
             label: "Countries",
-            text: `${plural(withData.length, "country", "countries")}${where} with data for ${years}${nearest}`,
+            text: `${plural(withData.length, "country", "countries")}${where}${filterText ? ` with ${filterText}` : ""} with data for ${years}${nearest}`,
         },
         {
             label: "Ranked by",
@@ -444,33 +601,42 @@ export function rankEntities(
         ...(rule.continent
             ? [{ kind: "continent" as const, continent: rule.continent }]
             : []),
-        ...(rule.by === "value"
-            ? []
-            : [
+        ...rule.filters.map((f) => ({ kind: "extra" as const, ...f })),
+        ...(isChange
+            ? [
                   {
                       kind: "threshold" as const,
-                      column: rule.by,
+                      column: rule.by as "change" | "relativeChange",
                       op:
                           rule.order === "highest"
                               ? ("gt" as const)
                               : ("lt" as const),
                       value: 0,
                   },
-              ]),
+              ]
+            : []),
+    ]
+    const extraColumns = [
+        ...new Set([
+            ...(byExtra ? [byExtra] : []),
+            ...rule.filters.map((f) => f.column),
+        ]),
     ]
     return {
         entities,
         facts: `Picked from the ${withData.length} ${withData.length === 1 ? "country" : "countries"}${where} with data${both}`,
         steps,
         checkTable: {
-            time:
-                rule.by === "value"
-                    ? `${rule.year}`
-                    : `${rule.from}..${rule.year}`,
+            time: isChange ? `${rule.from}..${rule.year}` : `${rule.year}`,
             tableSort: {
                 column: rule.by,
                 order: rule.order === "highest" ? "desc" : "asc",
             },
+            // Region stays first when the table adds extra columns, as it
+            // does by default
+            extraColumns: extraColumns.length
+                ? ["region", ...extraColumns]
+                : [],
             tableFilter: "countries",
             columnFilters,
             n: entities.length,
@@ -479,15 +645,22 @@ export function rankEntities(
                 // The table shows a relative change in percent
                 value: rule.by === "relativeChange" ? e.value * 100 : e.value,
             })),
-            column:
-                rule.by === "value"
-                    ? `${rule.year}`
-                    : rule.by === "change"
-                      ? `Change, ${rule.from}–${rule.year}`
-                      : `Change in %, ${rule.from}–${rule.year}`,
+            column: byExtra
+                ? `${EXTRA_LABELS[byExtra]}, ${rule.year}`
+                : rule.by === "value"
+                  ? `${rule.year}`
+                  : rule.by === "change"
+                    ? `Change, ${rule.from}–${rule.year}`
+                    : `Change in %, ${rule.from}–${rule.year}`,
         },
     }
 }
+
+const compactNumber = (value: number): string =>
+    new Intl.NumberFormat("en-US", {
+        notation: "compact",
+        maximumSignificantDigits: 3,
+    }).format(value)
 
 /** Says how many of the countries shown lack data for a single year, if any do */
 function coverageFacts(
@@ -764,7 +937,7 @@ Countries with a value in each year${md ? " (this combination)" : ""}: ${coverag
 
 ## Reply format
 Reply with ONLY a JSON object, no other text:
-{"interpretation": string, "searchQuery": string|null, "followUp": {"text": string, "view": object}|null, "control": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange", "from": number|null, "n": number, "year": number, "continent": string|null}|null}]}
+{"interpretation": string, "searchQuery": string|null, "followUp": {"text": string, "view": object}|null, "control": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange"|"population"|"gdpPerCapita"|"gdp", "from": number|null, "n": number, "year": number, "continent": string|null, "filters": [{"column": "population"|"gdpPerCapita"|"gdp", "op": "gt"|"lt", "value": number}]}|null}]}
 
 Rules:
 - 2 to 4 views, best first. Vary them across tabs${md ? " and options" : ""} where that helps (e.g. a line chart, a bar chart, a map). Never return the table tab as a view: code links each ranked view to the table it was picked from.
@@ -776,9 +949,10 @@ Rules:
 - "control": only for a request that is a direct edit of the view currently shown and leaves nothing to choose, the kind of thing the chart's own controls do: add or remove named countries ("add China", "remove India"), change the current view's years ("start in 1990", "only up to 2010"), switch to another tab ("as a map", "show the table") or sort the table. Then return exactly ONE view, the current view with only that edit, and set "control" to what was done, in the past tense, as the chart's controls would put it (max 30 characters): "Added China", "Removed India and Peru", "Started in 1990", "Switched to the map". A request that could be shown in more than one way is not a control, however specific it is: "China and India since 1990" (a line chart? a slope chart? bars?), "compare with Asia", "the 10 highest", "only Africa" when that changes which countries are picked. Return views as usual for those, with "control": null. Also null for a first request about the chart.
 - "searchQuery": when this chart can't answer but another of our charts might, a short search for that data (e.g. "cumulative CO2 emissions" for "show cumulative emissions"), else null. It finds charts with our site search, which matches chart titles, so use 2 to 5 words a chart title would use, with no countries or years.
 ${md ? `- "options": one combination from the list above, as an object with exactly its keys, e.g. ${optStr(md.views[0].dims)}. Read the options' descriptions and pick the measure that matches what was asked.\n- "tab" must be one of that combination's tabs.` : `- "tab" must be one of: ${tabs.join(", ")}.`}
-- "rank": for any view that ranks or picks the top or bottom countries ("highest", "10 lowest", "worst in Europe", "fallen most since 1990"). "by" is "value" (the value in "year"), "change" or "relativeChange" (from "from" to "year"; "lowest" = the largest falls, "highest" = the largest rises). A ranking of change shows best as a slope chart or a line chart. Code then picks the countries from the full data, so don't name them in the label. A ranking starts from an empty selection: "entities" lists only countries the reader names in THIS request to show next to the ranked ones, e.g. Kenya in "the 10 highest in Africa, and Kenya" (else []). Never carry countries over from the current view or earlier requests into a ranking, however much the thread was about them: the title would no longer say what's shown. "n" is at most ${MAX_RANKED}; for more, show the map instead, and don't quote counts of countries in the note (code adds them). "year" must be one most of them have data for (see the coverage line); "continent" one of ${CONTINENTS.join(", ")}, or null for the world. The bar chart shows that year. Code adds a line saying how the countries were picked, so the note only gives the reason for the choice.${md ? " It works on any combination: code ranks with that combination's own data." : ""} Otherwise null.
+- "rank": for any view that ranks or picks the top or bottom countries ("highest", "10 lowest", "worst in Europe", "fallen most since 1990"). "by" is "value" (the value in "year"), "change" or "relativeChange" (from "from" to "year"; "lowest" = the largest falls, "highest" = the largest rises), or one of the table's extra metrics in "year": "population", "gdpPerCapita" (in international-$) or "gdp" (e.g. "the most populous countries", "the largest economies"); the chart still shows its own measure for the countries picked. "filters" (else []) keeps only countries above ("gt") or below ("lt") a value of those metrics, e.g. population above 50000000 for "large countries", GDP per capita above 30000 for "rich" or "high-income" countries. There's no income-group column: approximate an income group with a GDP per capita cut-off, and say so in the note. A ranking of change shows best as a slope chart or a line chart. Code then picks the countries from the full data, so don't name them in the label. A ranking starts from an empty selection: "entities" lists only countries the reader names in THIS request to show next to the ranked ones, e.g. Kenya in "the 10 highest in Africa, and Kenya" (else []). Never carry countries over from the current view or earlier requests into a ranking, however much the thread was about them: the title would no longer say what's shown. "n" is at most ${MAX_RANKED}; for more, show the map instead, and don't quote counts of countries in the note (code adds them). "year" must be one most of them have data for (see the coverage line); "continent" one of ${CONTINENTS.join(", ")}, or null for the world. The bar chart shows that year. Code adds a line saying how the countries were picked, so the note only gives the reason for the choice.${md ? " It works on any combination: code ranks with that combination's own data." : ""} Otherwise null.
 - "entities": exact names from the data above.${ctx.canSelectEntities ? "" : " This chart's countries are fixed: always use [], and don't promise a selection in the label."} Use [] to keep the chart's default selection. Countries only, unless the reader asks about regions.
 - "time": "YYYY" for one year, "YYYY..YYYY" for a range, or null for the default. Use years that have data for the entities shown.
+- Whenever a request picks countries by size, wealth, region or any ranking ("rich countries", "large economies", "the most populous", "countries in Africa with over 50 million people"), use "rank" so code picks them from the data, and name no countries yourself: code links the view to the sorted, filtered table it came from. Name countries yourself only when the reader names them, or as the context around one country the reader names.
 - When the request names just one country or region ("Show me data for France", "Nigeria"), show it in context, never on its own: each view puts it next to meaningful comparisons, e.g. its neighbours or peer countries, its continent and World, or its place among all countries (a map, or a bar chart ranked by value). Vary the context across views.
 - When the request refines what's currently shown (e.g. "add Canada", "only since 2000", "as a map"), keep the current tab, countries, time and table sort, and change only what the request asks for. Rankings are the exception: they pick their own countries (see "rank").
 - "Earlier in this thread", when given, lists the reader's previous requests and the view each ended on. Use it to understand what the new request refers to ("what about Asia?", "the same since 1990", "add the biggest risers too") and what the reader is after, but carry an earlier choice over only when the new request builds on it; a request that stands on its own starts afresh. "Currently shown" is the truth about the chart: the reader may have changed it by hand since.
@@ -957,6 +1131,18 @@ export function sanitizeViews(
             combinationKey(options ?? {}) === combinationKey(ctx.mdim.current)
                 ? ctx
                 : combinations.get(combinationKey(options ?? {}))
+        // A ranking on population or GDP needs that data; without it (its
+        // load failed) the countries can't be picked
+        if (
+            rule &&
+            extraKeysFor(rule).some((key) => !ctx.extras?.[key]) &&
+            !entities.length
+        ) {
+            dropped.push(
+                `rank on ${extraKeysFor(rule).join(" and ")} without that data`
+            )
+            continue
+        }
         if (rule && !rankData) {
             // Without that combination's data (its load failed) code can't
             // pick the countries, but a table or a map can still show the
@@ -977,7 +1163,12 @@ export function sanitizeViews(
         if (rule && rankData) {
             const tolerance =
                 tab === "map" ? rankData.mapTolerance : rankData.columnTolerance
-            const ranked = rankEntities(rankData.data, rule, tolerance)
+            const ranked = rankEntities(
+                rankData.data,
+                rule,
+                tolerance,
+                ctx.extras
+            )
             // Countries the request names, such as one it compares against,
             // are shown next to the ranked ones. Any others (often carried
             // over from the view before) would make the title untrue.
@@ -1011,14 +1202,19 @@ export function sanitizeViews(
                 rule.from !== null ? `${rule.from}..${rule.year}` : null
             if (range && tab !== "map" && tab !== "discrete-bar") time = range
             else if (tab !== "line" && tab !== "slope") time = String(rule.year)
-            if (tab === "table") {
-                tableFilter = "selection"
-                tableSort = {
-                    column: rule.by,
-                    order: rule.order === "highest" ? "desc" : "asc",
-                }
-            }
         } else {
+            // Countries the model picked itself rather than code: fine when
+            // the reader named them, worth seeing in the logs otherwise
+            if (query !== undefined) {
+                const unnamed = entities.filter((name) => {
+                    const info = ctx.data.entities.find((e) => e.name === name)
+                    return !info || !isNamedInRequest(query, info)
+                })
+                if (unnamed.length >= 5)
+                    dropped.push(
+                        `(kept) ${unnamed.length} countries picked by the model, not named in the request`
+                    )
+            }
             facts = coverageFacts(
                 ctx.data,
                 entities,
