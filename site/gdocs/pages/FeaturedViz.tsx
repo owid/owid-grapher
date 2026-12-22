@@ -51,7 +51,7 @@ export function FeaturedViz({ content, publishedAt, slug }: FeaturedVizProps) {
         slug,
         content: { type: OwidGdocType.FeaturedViz },
     })
-    const { citationText, bibtex } = buildGdocCitation({
+    const { shortCitation, citationText, bibtex } = buildGdocCitation({
         authors: content.authors,
         title: content.title ?? "",
         publishedAt,
@@ -107,6 +107,7 @@ export function FeaturedViz({ content, publishedAt, slug }: FeaturedVizProps) {
             ) : null}
             {shouldShowCitation && (
                 <CitationSection
+                    shortCitation={shortCitation}
                     citationText={citationText}
                     bibtex={bibtex}
                     description={CITATION_DESCRIPTION}

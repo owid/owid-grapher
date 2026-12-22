@@ -24,10 +24,11 @@ interface SourcesKeyDataTableProps {
     unitConversionFactor?: number
     isEmbeddedInADataPage?: boolean // true by default
     openLinksInNewTab?: boolean
+    showSource?: boolean // true by default
 }
 
 export const SourcesKeyDataTable = (props: SourcesKeyDataTableProps) => {
-    const source = makeSource(props)
+    const source = props.showSource === false ? null : makeSource(props)
     const lastUpdated = makeLastUpdated(props)
     const nextUpdate = makeNextUpdate(props)
     const dateRange = makeDateRange(props)

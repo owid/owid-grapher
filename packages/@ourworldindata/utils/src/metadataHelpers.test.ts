@@ -4,6 +4,7 @@ import {
     formatSourceDate,
     getAttributionFragmentsFromVariable,
     getAttributionShortFromVariable,
+    getChartCitations,
     getIndicatorCitations,
     getDateRange,
     getDateRangeLabel,
@@ -568,6 +569,54 @@ describe(prepareSourcesForDisplay, () => {
     })
 })
 
+describe(getChartCitations, () => {
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it("cites the chart with the original data of all its indicators", () => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date("2026-12-17T12:00:00Z"))
+        const { full, bibtex } = getChartCitations({
+            citationShort:
+                "HMD (2025); Bolt and van Zanden (2023) – with major processing by Our World in Data",
+            chartTitle: "Life expectancy vs. GDP per capita",
+            origins: [
+                { producer: "Human Mortality Database", title: "HMD" },
+                { producer: "Gapminder", title: "Population v7" },
+                { producer: "Gapminder", title: "Population v7" },
+            ],
+            sourceNames: [],
+            citationUrl: "https://ourworldindata.org/grapher/chart",
+        })
+        expect(full).toEqual(
+            "HMD (2025); Bolt and van Zanden (2023) – with major processing by Our World in Data. " +
+                "“Life expectancy vs. GDP per capita” [dataset]. " +
+                "Human Mortality Database, “HMD”; Gapminder, “Population v7” [original data]. " +
+                "Retrieved December 17, 2026 from https://ourworldindata.org/grapher/chart"
+        )
+        expect(bibtex).toContain(
+            "@misc{owid_life_expectancy_vs_gdp_per_capita,"
+        )
+        expect(bibtex).toContain(
+            "note = {Original data: Human Mortality Database, “HMD”; Gapminder, “Population v7”}"
+        )
+    })
+
+    it("falls back to the source names without origins", () => {
+        expect(
+            getChartCitations({
+                citationShort: "A – processed by Our World in Data",
+                chartTitle: "Chart",
+                origins: [],
+                sourceNames: ["Source A", "Source B", "Source A"],
+            }).full
+        ).toEqual(
+            "A – processed by Our World in Data. “Chart” [dataset]. Source A; Source B [original data]."
+        )
+    })
+})
+
 describe(getIndicatorCitations, () => {
     const citations = (
         overrides: Partial<Parameters<typeof getIndicatorCitations>[0]> = {}
@@ -580,6 +629,49 @@ describe(getIndicatorCitations, () => {
         })
 
     const citationUrl = "https://ourworldindata.org/grapher/indicator"
+
+    describe("bibtex", () => {
+        afterEach(() => {
+            vi.useRealTimers()
+        })
+
+        it("builds a misc entry from the full citation's parts", () => {
+            vi.useFakeTimers()
+            vi.setSystemTime(new Date("2026-12-17T12:00:00Z"))
+            expect(
+                citations({
+                    indicatorTitle: { title: "CO₂ emissions per capita" },
+                    attributions: ["Global Carbon Budget (2026)"],
+                    owidProcessingLevel: "major",
+                    origins: [
+                        {
+                            producer: "Global Carbon Project",
+                            title: "Global Carbon Budget",
+                        },
+                    ],
+                    citationUrl,
+                }).bibtex
+            ).toEqual(
+                [
+                    "@misc{owid_co_emissions_per_capita,",
+                    "  author = {{Global Carbon Budget (2026) – with major processing by Our World in Data}},",
+                    "  title = {CO₂ emissions per capita [dataset]},",
+                    "  year = {2026},",
+                    "  publisher = {Our World in Data},",
+                    "  note = {Original data: Global Carbon Project, “Global Carbon Budget”},",
+                    `  url = {${citationUrl}},`,
+                    "  urldate = {2026-12-17}",
+                    "}",
+                ].join("\n")
+            )
+        })
+
+        it("escapes characters that BibTeX treats as special", () => {
+            expect(citations({ attributions: ["R&D_100%"] }).bibtex).toContain(
+                "author = {{R\\&D\\_100\\% – processed by Our World in Data}}"
+            )
+        })
+    })
 
     it("omits the datapage citation without a citation url", () => {
         expect(citations().datapage).toBeUndefined()

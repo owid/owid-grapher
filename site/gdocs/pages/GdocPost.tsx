@@ -67,7 +67,7 @@ export function GdocPost({
     const citationDescription = citationDescriptionsByArticleType[postType]
     const citationUrl =
         archiveContext?.archiveUrl ?? `${BAKED_BASE_URL}/${slug}`
-    const { citationText, bibtex } = buildGdocCitation({
+    const { shortCitation, citationText, bibtex } = buildGdocCitation({
         authors: content.authors,
         title: content.title ?? "",
         publishedAt,
@@ -155,6 +155,7 @@ export function GdocPost({
             ) : null}
             {!content["hide-citation"] && (
                 <CitationSection
+                    shortCitation={shortCitation}
                     citationText={citationText}
                     bibtex={bibtex}
                     description={citationDescription}

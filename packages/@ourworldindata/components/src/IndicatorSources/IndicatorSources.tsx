@@ -5,14 +5,10 @@ import { ExpandableToggle } from "../ExpandableToggle/ExpandableToggle.js"
 import { DisplaySource, formatSourceDate } from "@ourworldindata/utils"
 import type { TrackNote } from "@ourworldindata/types"
 import { SimpleMarkdownText } from "../SimpleMarkdownText.js"
-import { CodeSnippet } from "../CodeSnippet/CodeSnippet.js"
-import { REUSE_THIS_WORK_SECTION_ID } from "../SharedDataPageConstants.js"
 import { makeLinks } from "../IndicatorKeyData/IndicatorKeyData.js"
 
 export interface IndicatorSourcesProps {
     sources: DisplaySource[]
-    isEmbeddedInADataPage?: boolean // true by default
-    hideReuseThisWorkText?: boolean
     hideTeasers?: boolean
     /** Called when an expandable source toggle is expanded or collapsed.
      * `index` is the position of the source among the deduplicated sources. */
@@ -30,7 +26,6 @@ export interface IndicatorSourcesProps {
 }
 
 export const IndicatorSources = (props: IndicatorSourcesProps) => {
-    const isEmbeddedInADataPage = props.isEmbeddedInADataPage ?? true
     const uniqueSources = _.uniqBy(props.sources, "label")
 
     return (
@@ -43,8 +38,6 @@ export const IndicatorSources = (props: IndicatorSourcesProps) => {
                 const content = (
                     <SourceContent
                         source={source}
-                        isEmbeddedInADataPage={isEmbeddedInADataPage}
-                        hideReuseThisWorkText={props.hideReuseThisWorkText}
                         retrievedFromTrackNote={props.retrievedFromTrackNote}
                         descriptionTrackNote={props.descriptionTrackNote}
                         dodTrackNote={props.dodTrackNote}
@@ -93,8 +86,6 @@ const NonExpandable = (props: { label: string; content: React.ReactNode }) => {
 
 const SourceContent = (props: {
     source: DisplaySource
-    isEmbeddedInADataPage: boolean
-    hideReuseThisWorkText?: boolean
     retrievedFromTrackNote?: TrackNote
     descriptionTrackNote?: TrackNote
     dodTrackNote?: string
@@ -173,32 +164,14 @@ const SourceContent = (props: {
                             </div>
                         )}
                     {source.citation && (
-                        <div className="source-key-data source-key-data-citation source-key-data--span-2">
+                        <div className="source-key-data source-key-data--span-2">
                             <div className="source-key-data__title">
-                                Citation
+                                Full reference
                             </div>
                             <div className="source-key-data__content">
-                                This is the citation of the original data
-                                obtained from the source, prior to any
-                                processing or adaptation by Our World in Data.{" "}
-                                {props.isEmbeddedInADataPage &&
-                                    !props.hideReuseThisWorkText && (
-                                        <>
-                                            To cite data downloaded from this
-                                            page, please use the suggested
-                                            citation given in{" "}
-                                            <a
-                                                href={`#${REUSE_THIS_WORK_SECTION_ID}`}
-                                            >
-                                                Reuse This Work
-                                            </a>{" "}
-                                            below.
-                                        </>
-                                    )}
-                                <CodeSnippet
-                                    code={source.citation.trim()}
-                                    theme="light"
-                                    useMarkdown={true}
+                                <SimpleMarkdownText
+                                    text={source.citation.trim()}
+                                    openLinksInNewTab={props.openLinksInNewTab}
                                 />
                             </div>
                         </div>

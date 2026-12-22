@@ -9,7 +9,10 @@ import {
     formatDate,
 } from "@ourworldindata/utils"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faBook, faClockRotateLeft } from "@fortawesome/free-solid-svg-icons"
+import {
+    faClockRotateLeft,
+    faQuoteRight,
+} from "@fortawesome/free-solid-svg-icons"
 import { faCreativeCommons } from "@fortawesome/free-brands-svg-icons"
 import Image from "./Image.js"
 import { Breadcrumbs } from "../../Breadcrumb/Breadcrumb.js"
@@ -108,8 +111,8 @@ function OwidArticleHeader({
                         )}
                         {!isDeprecated && !content["hide-citation"] && (
                             <a href={`#${CITATION_ID}`}>
-                                <FontAwesomeIcon icon={faBook} />
-                                Cite this article
+                                <FontAwesomeIcon icon={faQuoteRight} />
+                                Cite
                             </a>
                         )}
                     </div>
@@ -139,8 +142,8 @@ function OwidTopicPageHeader({ content }: { content: OwidGdocPostContent }) {
             )}
             <div className="topic-page-header__cta-buttons col-start-2 span-cols-8 col-sm-start-2 span-sm-cols-12">
                 <a href={`#${CITATION_ID}`}>
-                    <FontAwesomeIcon icon={faBook} />
-                    Cite this work
+                    <FontAwesomeIcon icon={faQuoteRight} />
+                    Cite
                 </a>
                 <a href={`#${LICENSE_ID}`}>
                     <FontAwesomeIcon icon={faCreativeCommons} />
@@ -176,8 +179,8 @@ function OwidLinearTopicPageHeader({
             <div className="topic-page-header__cta-buttons linear-topic-page-header__cta-buttons col-start-11 span-cols-3 col-lg-start-5 span-lg-cols-6 col-md-start-3 span-md-cols-10 span-sm-cols-12 col-sm-start-2">
                 {!content["hide-citation"] && (
                     <a href={`#${CITATION_ID}`}>
-                        <FontAwesomeIcon icon={faBook} />
-                        Cite this work
+                        <FontAwesomeIcon icon={faQuoteRight} />
+                        Cite
                     </a>
                 )}
                 <a href={`#${LICENSE_ID}`}>
