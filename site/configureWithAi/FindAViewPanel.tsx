@@ -423,7 +423,9 @@ function ViewLink({
     return (
         <Tippy
             content={preview}
-            delay={[300, 0]}
+            // Quicker than in articles: here the reader hovers to compare views
+            delay={[60, 0]}
+            duration={[120, 80]}
             placement="left"
             maxWidth={512}
             theme="light"
