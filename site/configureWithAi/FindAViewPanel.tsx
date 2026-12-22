@@ -116,7 +116,7 @@ export function FindAViewPanel({
     const suggestions =
         layout === "expanded"
             ? current?.followUp
-                ? [current.followUp]
+                ? [current.followUp.text]
                 : []
             : examples
 

@@ -492,8 +492,11 @@ export interface SanitizedReply {
     interpretation: string
     /** What to search other charts for when this one can't answer */
     searchQuery: string | null
-    /** A next request that builds on this one, suggested in the request box */
-    followUp: string | null
+    /**
+     * A next request that builds on this one, suggested in the request box,
+     * with the view that answers it, checked like any other view
+     */
+    followUp: { text: string; view: ViewfinderView } | null
     /**
      * Set when the request was a direct edit of the view on the chart, such
      * as "add China": what was done, e.g. "Added China". There is then one view.
@@ -557,9 +560,15 @@ export function combinationsToRank(
     >
     const shown = combinationKey(ctx.mdim.current)
     const found = new Map<string, MdimChoices>()
-    for (const item of Array.isArray(reply.views)
-        ? reply.views.slice(0, 4)
-        : []) {
+    const followUp = (
+        reply.followUp && typeof reply.followUp === "object"
+            ? reply.followUp
+            : {}
+    ) as Record<string, unknown>
+    for (const item of [
+        ...(Array.isArray(reply.views) ? reply.views.slice(0, 4) : []),
+        followUp.view,
+    ]) {
         const v = (item && typeof item === "object" ? item : {}) as Record<
             string,
             unknown
@@ -734,7 +743,7 @@ Countries with a value in each year${md ? " (this combination)" : ""}: ${coverag
 
 ## Reply format
 Reply with ONLY a JSON object, no other text:
-{"interpretation": string, "searchQuery": string|null, "followUp": string|null, "control": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange", "from": number|null, "n": number, "year": number, "continent": string|null}|null}]}
+{"interpretation": string, "searchQuery": string|null, "followUp": {"text": string, "view": object}|null, "control": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange", "from": number|null, "n": number, "year": number, "continent": string|null}|null}]}
 
 Rules:
 - 2 to 4 views, best first. Vary them across tabs${md ? " and options" : ""} where that helps (e.g. a line chart, a bar chart, a map). Offer a table only when it adds what a chart can't: a ranking of more countries than a chart shows well (about 15), exact values to look up, or the change between two years; not as a copy of a chart view.
@@ -742,7 +751,7 @@ Rules:
 - "note": the reason for a choice the reader might not follow, in one short sentence: why this year (e.g. "2022 is the latest year most countries have data for."), what a vague word was taken to mean (e.g. "Large = more than 50 million people."), why this measure${md ? ', or why this source when the same measure has several (e.g. "UN IGME has the longest series.")' : ""}. Only explain the selection: never interpret or comment on the data. It appears under "Selection & reasoning"; code adds labelled rows after it${md ? " (the source," : " ("} which countries were considered, what they were ranked by), so never restate those, the years or the title. Max 12 words, no reference to the reader's request, to other views or to yourself. Most views need none: null for a plain view of what was asked (e.g. a map of Africa in the latest year).
 - "closestMatch": true when the view stands in for something this data doesn't have (e.g. high-income countries for an "OECD average", or a threshold income for an average income); the note then says what it stands in for and how it differs. Otherwise false.
 - "interpretation": only shown when no views are returned. Then it tells the reader plainly why this chart can't show what they asked for: one or two short, complete sentences (max 30 words) about what this chart has and lacks, e.g. "This chart only has emissions per person, not total emissions." or "This chart's data starts in 1990, so it can't go back to 1950." Don't describe the reader ("Wants…", "You asked…"); don't suggest other charts (the panel does that). When views are returned, a short sentence on how you understood the request.
-- "followUp": a natural next request that builds on this one, as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map". It must be answerable with this chart. null when no views are returned.
+- "followUp": a natural next request that builds on this one: "text" as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map", and "view" the one view that answers it, in the same form as the views above (it's shown as is when the reader picks the suggestion, without asking you again). Suggest only what this chart can show exactly: other countries, years, tabs, rankings${md ? " and the options listed above" : ""}. Never a measure the chart doesn't have, such as a share, total, average or per-capita figure, unless it is ${md ? "one of the options" : "the chart's own measure"}. null when no views are returned, or when nothing fits without "closestMatch".
 - "control": only for a request that is a direct edit of the view currently shown and leaves nothing to choose, the kind of thing the chart's own controls do: add or remove named countries ("add China", "remove India"), change the current view's years ("start in 1990", "only up to 2010"), switch to another tab ("as a map", "show the table") or sort the table. Then return exactly ONE view, the current view with only that edit, and set "control" to what was done, in the past tense, as the chart's controls would put it (max 30 characters): "Added China", "Removed India and Peru", "Started in 1990", "Switched to the map". A request that could be shown in more than one way is not a control, however specific it is: "China and India since 1990" (a line chart? a slope chart? bars?), "compare with Asia", "the 10 highest", "only Africa" when that changes which countries are picked. Return views as usual for those, with "control": null. Also null for a first request about the chart.
 - "searchQuery": when this chart can't answer but another of our charts might, a short search for that data (e.g. "cumulative CO2 emissions" for "show cumulative emissions"), else null. It finds charts with our site search, which matches chart titles, so use 2 to 5 words a chart title would use, with no countries or years.
 ${md ? `- "options": one combination from the list above, as an object with exactly its keys, e.g. ${optStr(md.views[0].dims)}. Read the options' descriptions and pick the measure that matches what was asked.\n- "tab" must be one of that combination's tabs.` : `- "tab" must be one of: ${tabs.join(", ")}.`}
@@ -1042,15 +1051,36 @@ export function sanitizeViews(
             reply.control.trim()
                 ? reply.control.trim().slice(0, 40)
                 : null,
-        followUp:
-            views.length &&
-            typeof reply.followUp === "string" &&
-            reply.followUp.trim()
-                ? reply.followUp.trim().slice(0, 70)
-                : null,
+        followUp: views.length
+            ? checkFollowUp(reply.followUp, ctx, combinations, dropped)
+            : null,
         views,
         dropped,
     }
+}
+
+/**
+ * The suggested next request, kept only when its view passes the same
+ * checks as the answers and is an exact match, so picking it can show the
+ * view at once
+ */
+function checkFollowUp(
+    raw: unknown,
+    ctx: ChartContext,
+    combinations: ReadonlyMap<string, CombinationData>,
+    dropped: string[]
+): SanitizedReply["followUp"] {
+    if (!raw || typeof raw !== "object") return null
+    const { text, view } = raw as Record<string, unknown>
+    if (typeof text !== "string" || !text.trim()) return null
+    const clean = text.trim().slice(0, 70)
+    const checked = sanitizeViews({ views: [view] }, ctx, combinations, clean)
+    const answer = checked.views[0]
+    if (!answer || answer.closestMatch) {
+        dropped.push(`follow-up "${clean}" without an exact view`)
+        return null
+    }
+    return { text: clean, view: answer }
 }
 
 /** Parses the model's text reply, tolerating a code fence or text around the JSON object */

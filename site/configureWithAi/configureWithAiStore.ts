@@ -57,13 +57,39 @@ export type PromptsState =
     | { status: "idle" | "loading" | "error" }
     | { status: "done"; prompts: FindAViewPrompts | null }
 
+/** For an answer that needed no model call */
+const NO_USAGE: Usage = {
+    model: "",
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    contextMs: 0,
+    ms: 0,
+    costUsd: 0,
+    costUsdByModel: {},
+}
+
+/** Whether the reader sent the suggestion as it was, give or take case and punctuation */
+const sameRequest = (a: string, b: string): boolean => {
+    const norm = (text: string): string =>
+        text
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, " ")
+            .trim()
+    return norm(a) === norm(b)
+}
+
 export interface HistoryEntry {
     id: number
     query: string
     interpretation: string
     views: ConfigureWithAiView[]
-    /** A next request the request box suggests */
-    followUp: string | null
+    /**
+     * A next request the request box suggests, with the view that answers
+     * it, checked on the server; picking it shows that view at once
+     */
+    followUp: { text: string; view: ConfigureWithAiView } | null
     /** For a direct edit of the view on the chart (e.g. "add China"): what was done, e.g. "Added China" */
     control: string | null
     active: number
@@ -235,6 +261,33 @@ export class PanelStore {
         })
     }
 
+    /** Puts a new answer at the end of the thread and its first view on the chart */
+    private addEntry(entry: HistoryEntry, { instant = false } = {}): void {
+        this.clearViewTimer()
+        // A direct edit or a picked suggestion goes straight on the chart,
+        // like a control would
+        const animate = !prefersReducedMotion() && !entry.control && !instant
+        // Asking from an earlier request replaces the ones after it
+        const { currentId } = this.state
+        const earlier = this.state.history.filter(
+            (e) => currentId !== null && e.id <= currentId
+        )
+        this.update({
+            request: { status: "idle" },
+            history: [entry, ...earlier].slice(0, MAX_HISTORY),
+            cleared: null,
+            currentId: entry.id,
+            arrival: animate ? { id: entry.id, started: Date.now() } : null,
+            checkTableFor: null,
+        })
+        if (animate)
+            this.viewTimer = setTimeout(
+                () => this.applyCurrent(),
+                arrivalTimes(entry.views.length).done
+            )
+        else this.adapter.applyView(entry.views[0])
+    }
+
     /** The requests up to the one on the chart, oldest first, for the model */
     private threadForModel(): {
         query: string
@@ -320,6 +373,25 @@ export class PanelStore {
             return
         // A view still arriving goes on the chart before the next request
         if (this.viewTimer) this.applyCurrent()
+        // The suggested follow-up, unchanged, has its answer already
+        const followUp = this.current?.followUp
+        if (followUp && sameRequest(query, followUp.text)) {
+            this.addEntry(
+                {
+                    id: this.nextId++,
+                    query: followUp.text,
+                    interpretation: "",
+                    views: [followUp.view],
+                    followUp: null,
+                    control: null,
+                    active: 0,
+                    runId: this.current?.runId ?? "",
+                    usage: NO_USAGE,
+                },
+                { instant: true }
+            )
+            return
+        }
         const controller = new AbortController()
         this.abortController = controller
         // Asking makes room for the answers
@@ -376,28 +448,7 @@ export class PanelStore {
                 runId: body.runId,
                 usage: body.usage,
             }
-            this.clearViewTimer()
-            // A direct edit goes straight on the chart, like a control would
-            const animate = !prefersReducedMotion() && !entry.control
-            // Asking from an earlier request replaces the ones after it
-            const { currentId } = this.state
-            const earlier = this.state.history.filter(
-                (e) => currentId !== null && e.id <= currentId
-            )
-            this.update({
-                request: { status: "idle" },
-                history: [entry, ...earlier].slice(0, MAX_HISTORY),
-                cleared: null,
-                currentId: entry.id,
-                arrival: animate ? { id: entry.id, started: Date.now() } : null,
-                checkTableFor: null,
-            })
-            if (animate)
-                this.viewTimer = setTimeout(
-                    () => this.applyCurrent(),
-                    arrivalTimes(entry.views.length).done
-                )
-            else this.adapter.applyView(entry.views[0])
+            this.addEntry(entry)
         } catch (error) {
             if (controller.signal.aborted) {
                 // Stopped by the reader; going back has already moved on

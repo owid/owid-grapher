@@ -272,17 +272,48 @@ describe(sanitizeViews, () => {
         })
     })
 
-    it("keeps a follow-up only alongside views", () => {
+    it("keeps a suggested follow-up only with an exact view that passes the checks", () => {
         const view = { label: "Line chart", tab: "line", entities: [] }
+        const since2000 = {
+            label: "Since 2000",
+            tab: "line",
+            entities: ["India"],
+            time: "2000..2022",
+        }
+        const followUp = (raw: unknown) =>
+            sanitizeViews({ views: [view], followUp: raw }, singleChart)
+                .followUp
+
+        expect(
+            followUp({ text: "  Only since 2000 ", view: since2000 })
+        ).toMatchObject({
+            text: "Only since 2000",
+            view: {
+                label: "Since 2000",
+                entities: ["India"],
+                time: "2000..2022",
+            },
+        })
+        // Unchecked text, a view that stands in for something else, or one
+        // the chart can't show isn't suggested
+        expect(followUp("Only since 2000")).toBeNull()
+        expect(
+            followUp({
+                text: "Share of world deaths",
+                view: { ...since2000, closestMatch: true },
+            })
+        ).toBeNull()
+        expect(
+            followUp({
+                text: "As a scatter",
+                view: { ...since2000, tab: "scatter" },
+            })
+        ).toBeNull()
         expect(
             sanitizeViews(
-                { views: [view], followUp: "  Only since 2000 " },
+                { views: [], followUp: { text: "Add India", view: since2000 } },
                 singleChart
             ).followUp
-        ).toBe("Only since 2000")
-        expect(
-            sanitizeViews({ views: [], followUp: "Add Ghana" }, singleChart)
-                .followUp
         ).toBeNull()
     })
 

@@ -141,3 +141,39 @@ describe("folding the panel down", () => {
         ])
     })
 })
+
+describe("the suggested follow-up", () => {
+    it("shows its checked view at once, without asking the model again", async () => {
+        vi.stubGlobal("fetch", vi.fn())
+        vi.stubGlobal("matchMedia", () => ({ matches: true }))
+        const applyView = vi.fn()
+        const store = new PanelStore({
+            slug: "chart",
+            getQueryStr: () => "",
+            getTableSort: () => null,
+            applyView,
+            getAvailableEntityNames: () => [],
+            restoreStart: vi.fn(),
+        })
+        vi.mocked(fetch).mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+                interpretation: "",
+                views: [view("Largest falls")],
+                followUp: { text: "Show it as a map", view: view("Map, 2022") },
+                control: null,
+                runId: "run",
+                usage: {},
+            }),
+        } as Response)
+        await store.ask("fallen fastest", "model")
+
+        await store.ask("show it as a map", "model")
+
+        expect(fetch).toHaveBeenCalledOnce()
+        expect(store.current?.query).toBe("Show it as a map")
+        expect(applyView).toHaveBeenLastCalledWith(
+            expect.objectContaining({ label: "Map, 2022" })
+        )
+    })
+})
