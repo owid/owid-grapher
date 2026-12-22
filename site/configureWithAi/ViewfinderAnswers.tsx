@@ -10,6 +10,7 @@ import {
     faTable,
     faPlus,
     faMinus,
+    faCircleQuestion,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
@@ -483,10 +484,11 @@ function Reasoning({
     onToggleCheckTable: () => void
 }) {
     const [isOpen, setIsOpen] = useState(false)
-    const steps = view.steps ?? (view.facts ? [`${view.facts}.`] : [])
-    const items = [view.note, ...steps].filter((s): s is string => !!s)
+    // Plain views have nothing to explain, so they get no section
+    const steps = view.steps ?? []
+    const { note } = view
     const check = view.checkTable
-    if (!items.length && !check) return null
+    if (!note && !steps.length && !check) return null
     return (
         <div className="viewfinder__reasoning">
             <button
@@ -495,17 +497,29 @@ function Reasoning({
                 aria-expanded={isOpen}
                 onClick={() => setIsOpen(!isOpen)}
             >
-                <span>Selection &amp; reasoning</span>
+                <FontAwesomeIcon
+                    className="viewfinder__reasoning-icon"
+                    icon={faCircleQuestion}
+                />
+                <span className="viewfinder__reasoning-label">
+                    Selection &amp; reasoning
+                </span>
                 <FontAwesomeIcon icon={isOpen ? faMinus : faPlus} />
             </button>
             {isOpen && (
                 <div className="viewfinder__reasoning-body">
-                    {items.length > 0 && (
-                        <ul className="viewfinder__reasoning-list">
-                            {items.map((item) => (
-                                <li key={item}>{item}</li>
+                    {note && (
+                        <p className="viewfinder__reasoning-note">{note}</p>
+                    )}
+                    {steps.length > 0 && (
+                        <dl className="viewfinder__reasoning-rows">
+                            {steps.map((row) => (
+                                <div key={row.label}>
+                                    <dt>{row.label}</dt>
+                                    <dd>{row.text}</dd>
+                                </div>
                             ))}
-                        </ul>
+                        </dl>
                     )}
                     {check && (
                         <p className="viewfinder__reasoning-check">
@@ -528,9 +542,8 @@ function Reasoning({
                             </button>
                             {!isCheckTableShown && (
                                 <span className="viewfinder__reasoning-check-note">
-                                    Every country, filtered and sorted the same
-                                    way: the first {check.n} rows are the
-                                    countries shown.
+                                    The first {check.n} rows are the countries
+                                    shown.
                                 </span>
                             )}
                         </p>

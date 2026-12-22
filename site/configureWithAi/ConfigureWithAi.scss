@@ -762,7 +762,7 @@ $drawer-radius: 12px;
 .viewfinder__result .viewfinder__reasoning-toggle {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 6px;
     width: 100%;
     padding: 6px 0;
     border: 0;
@@ -771,7 +771,8 @@ $drawer-radius: 12px;
     font-size: 0.875rem;
     text-align: left;
 
-    span {
+    .viewfinder__reasoning-label {
+        flex: 1;
         text-decoration: underline;
         text-decoration-color: $blue-30;
         text-underline-offset: 3px;
@@ -780,6 +781,11 @@ $drawer-radius: 12px;
     svg {
         color: $blue-30;
         font-size: 0.75rem;
+    }
+
+    .viewfinder__reasoning-icon {
+        color: $blue-50;
+        font-size: 0.875rem;
     }
 
     &:hover {
@@ -794,12 +800,29 @@ $drawer-radius: 12px;
     line-height: 1.5;
 }
 
-.viewfinder__reasoning-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+.viewfinder__reasoning-note {
+    margin: 0 0 8px;
+}
+
+// Label and value side by side: "Ranked by   absolute change, 1950–2023"
+.viewfinder__reasoning-rows {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
     margin: 0;
-    padding-left: 16px;
+
+    div {
+        display: contents;
+    }
+
+    dt {
+        color: $gray-70;
+        white-space: nowrap;
+    }
+
+    dd {
+        margin: 0;
+    }
 }
 
 .viewfinder__reasoning-check-note {

@@ -32,8 +32,8 @@ export interface ConfigureWithAiView {
     tableFilter: "selection" | "countries" | null
     /** Filters on the table's columns; set only on the table that checks a ranking */
     columnFilters?: CheckTableFilter[]
-    /** Written by code: the mechanical steps that picked a ranked view's countries */
-    steps?: string[]
+    /** Written by code: how the view was picked, as labelled rows (source, countries, ranking) */
+    steps?: { label: string; text: string }[]
     /** The table that shows how a ranking was done */
     checkTable?: CheckTable | null
     /** A table view's first rows, for its preview */

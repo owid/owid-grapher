@@ -47,6 +47,12 @@ export interface IndicatorSummary {
 
 export type MdimChoices = Record<string, string>
 
+/** A line of a view's "Selection & reasoning", e.g. { label: "Ranked by", text: "…" } */
+export interface ReasoningRow {
+    label: string
+    text: string
+}
+
 export interface MdimDimension {
     slug: string
     name: string
@@ -119,8 +125,8 @@ export interface ViewfinderView {
     tableFilter: "selection" | null
     /** A table view's first rows, for its preview; null for other tabs */
     tablePreview?: TablePreview | null
-    /** Written by code: the mechanical steps that picked a ranked view's countries */
-    steps?: string[]
+    /** Written by code: how a view was picked, as labelled rows (source, countries, ranking) */
+    steps?: ReasoningRow[]
     /** The table that shows how a ranking was done, for the reader to check */
     checkTable?: CheckTable | null
 }
@@ -297,6 +303,41 @@ const plural = (n: number, one: string, many: string): string =>
     `${n} ${n === 1 ? one : many}`
 
 /** Picks the countries a ranking asks for from the full data */
+/**
+ * Names a view's source when the page has the same measure from more than
+ * one source, e.g. "UN IGME; also from WHO and IHME"
+ */
+export function sourceRow(
+    mdim: MdimContext,
+    options: MdimChoices
+): ReasoningRow | undefined {
+    const dim = mdim.dimensions.find(
+        (d) => /source/i.test(d.slug) || /source/i.test(d.name)
+    )
+    if (!dim) return undefined
+    const chosen = dim.choices.find((c) => c.slug === options[dim.slug])
+    if (!chosen) return undefined
+    // The other sources that have a view for the same measure
+    const others = dim.choices.filter(
+        (choice) =>
+            choice.slug !== chosen.slug &&
+            mdim.views.some(
+                (view) =>
+                    view.dims[dim.slug] === choice.slug &&
+                    mdim.dimensions.every(
+                        (d) =>
+                            d.slug === dim.slug ||
+                            view.dims[d.slug] === options[d.slug]
+                    )
+            )
+    )
+    if (!others.length) return undefined
+    return {
+        label: "Source",
+        text: `${chosen.name}; also from ${listNames(others.map((c) => c.name))}`,
+    }
+}
+
 export function rankEntities(
     data: IndicatorSummary,
     rule: RankRule,
@@ -304,7 +345,7 @@ export function rankEntities(
 ): {
     entities: string[]
     facts: string
-    steps: string[]
+    steps: ReasoningRow[]
     checkTable: CheckTable
 } {
     const candidates = data.entities.filter(
@@ -345,7 +386,7 @@ export function rankEntities(
     const years =
         rule.by === "value" ? `${rule.year}` : `${rule.from} and ${rule.year}`
     const nearest = tolerance
-        ? ` Where a year is missing, the nearest year within ${plural(tolerance, "year", "years")} is used.`
+        ? ` (or within ${plural(tolerance, "year", "years")})`
         : ""
     const direction =
         rule.by === "value"
@@ -357,21 +398,23 @@ export function rankEntities(
               : "largest falls"
     const measure =
         rule.by === "value"
-            ? `the value in ${rule.year}`
+            ? `value in ${rule.year}`
             : rule.by === "change"
-              ? `the absolute change from ${rule.from} to ${rule.year}`
-              : `the change in percent from ${rule.from} to ${rule.year}`
-    const steps = [
-        rule.continent
-            ? `Only countries in ${rule.continent}: ${candidates.length} in all.`
-            : `Only countries: continents, income groups and other regions are left out.`,
-        `${plural(withData.length, "country has", "countries have")} data for ${years}.${nearest}`,
-        ...(rule.by === "value"
-            ? []
-            : [
-                  `Of those, ${rule.order === "highest" ? "it rose" : "it fell"} in ${ranked.length}.`,
-              ]),
-        `Ranked by ${measure}. The ${entities.length} ${direction} are shown.`,
+              ? `absolute change, ${rule.from}–${rule.year}`
+              : `change in percent, ${rule.from}–${rule.year}`
+    const steps: ReasoningRow[] = [
+        {
+            label: "Countries",
+            text: `${plural(withData.length, "country", "countries")}${where} with data for ${years}${nearest}`,
+        },
+        {
+            label: "Ranked by",
+            text: `${measure}; ${
+                entities.length === 1
+                    ? `the ${direction.replace(/s$/, "")}`
+                    : `the ${entities.length} ${direction}`
+            } shown`,
+        },
     ]
 
     const columnFilters: CheckTableFilter[] = [
@@ -597,7 +640,7 @@ export function buildPrompt(
     const md = ctx.mdim
     const tabs = md ? [...new Set(md.views.flatMap((v) => v.tabs))] : ctx.tabs
     const tabNotes: Record<string, string> = {
-        table: 'a table of every country and region. Can be sorted (column: value | change | relativeChange | entity; order: asc | desc) and filtered to the selection (tableFilter: selection). For a single year it shows that year\'s values; for a range (e.g. 1990..2023) it shows the start, the end and change/relativeChange columns, and "value" sorts by the end year. With several series, the sort uses the first one. A table that ranks countries should use a single year that most of them have data for (see the coverage line), and its note should name that year.',
+        table: 'a table of every country and region. Can be sorted (column: value | change | relativeChange | entity; order: asc | desc) and filtered to the selection (tableFilter: selection). For a single year it shows that year\'s values; for a range (e.g. 1990..2023) it shows the start, the end and change/relativeChange columns, and "value" sorts by the end year. With several series, the sort uses the first one. A table that ranks countries should use a single year that most of them have data for (see the coverage line).',
         map:
             "a world map for a single year. mapRegion can zoom to one of: " +
             MAP_REGIONS.join(", ") +
@@ -674,7 +717,7 @@ Reply with ONLY a JSON object, no other text:
 Rules:
 - 2 to 4 views, best first. Vary them across tabs${md ? " and options" : ""} where that helps (e.g. a line chart, a bar chart, a map). Offer a table only when it adds what a chart can't: a ranking of more countries than a chart shows well (about 15), exact values to look up, or the change between two years; not as a copy of a chart view.
 - "label": at most 50 characters, sentence case: the view's title, in the reader's terms, ending with its year or years after a comma, e.g. "Map of South America, 2022", "Largest falls in Africa, 2000–2024", "Every country, lowest ${sortedBy} first, 2023". The panel shows only this title and a picture of the view, so the title must say what it shows; name up to three countries when that's what it shows, but don't count or list more.${md ? ` Name the measure in plain words when it differs from the first view's, e.g. "Median income, Latin America, 2022" or "Average income of the poorest 10%, 2022".` : ""}
-- "note": explains the choices you made to turn the request into THIS view, where the reader might not follow the leap from what they asked to what they see: why this year, why these countries, why this measure or sort${md ? ", why this option" : ""}. E.g. "2022 is the latest year with good data availability." or "Large = more than 50 million people." or "Measured as the fall in tonnes per person, not in percent." Only explain the selection: never interpret or comment on the data (what it shows, means or implies, who dominates, trends, which countries lack data). It appears under "Selection & reasoning", below the title and picture; for rankings, code adds the mechanical steps after it (which countries were considered, how many have data, what they were ranked by), so never restate those or the title. Max 15 words, plain and factual, no reference to the reader's request ("You asked…"), to other views ("as in the previous view") or to yourself. null when there is no leap to explain.
+- "note": the reason for a choice the reader might not follow, in one short sentence: why this year (e.g. "2022 is the latest year most countries have data for."), what a vague word was taken to mean (e.g. "Large = more than 50 million people."), why this measure${md ? ', or why this source when the same measure has several (e.g. "UN IGME has the longest series.")' : ""}. Only explain the selection: never interpret or comment on the data. It appears under "Selection & reasoning"; code adds labelled rows after it${md ? " (the source," : " ("} which countries were considered, what they were ranked by), so never restate those, the years or the title. Max 12 words, no reference to the reader's request, to other views or to yourself. Most views need none: null for a plain view of what was asked (e.g. a map of Africa in the latest year).
 - "closestMatch": true when the view stands in for something this data doesn't have (e.g. high-income countries for an "OECD average", or a threshold income for an average income); the note then says what it stands in for and how it differs. Otherwise false.
 - "interpretation": only shown when no views are returned. Then it tells the reader plainly why this chart can't show what they asked for: one or two short, complete sentences (max 30 words) about what this chart has and lacks, e.g. "This chart only has emissions per person, not total emissions." or "This chart's data starts in 1990, so it can't go back to 1950." Don't describe the reader ("Wants…", "You asked…"); don't suggest other charts (the panel does that). When views are returned, a short sentence on how you understood the request.
 - "followUp": a natural next request that builds on this one, as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map". It must be answerable with this chart. null when no views are returned.
@@ -789,7 +832,7 @@ export function sanitizeViews(
         let tableFilter =
             v.tableFilter === "selection" ? ("selection" as const) : null
         let facts: string | null = null
-        let steps: string[] | undefined
+        let steps: ReasoningRow[] | undefined
         let checkTable: CheckTable | null = null
         const rule = ctx.canSelectEntities ? parseRankRule(v.rank) : undefined
         // The ranking uses the data of the view's own combination
@@ -829,7 +872,7 @@ export function sanitizeViews(
             steps = named.length
                 ? [
                       ...ranked.steps,
-                      `${listNames(named)} ${named.length === 1 ? "is" : "are"} added for comparison.`,
+                      { label: "Also shown", text: listNames(named) },
                   ]
                 : ranked.steps
             // Only a table can show the ranking row by row
@@ -853,6 +896,9 @@ export function sanitizeViews(
                 tab === "map" ? ctx.mapTolerance : ctx.columnTolerance
             )
         }
+        // Where the same measure comes from several sources, say which
+        const source = ctx.mdim && options && sourceRow(ctx.mdim, options)
+        if (source) steps = [source, ...(steps ?? [])]
         const label = String(v.label || TAB_LABEL[tab] || tab).slice(0, 80)
         const note =
             typeof v.note === "string" && v.note.trim()

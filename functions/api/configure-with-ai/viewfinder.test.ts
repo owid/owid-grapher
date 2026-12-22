@@ -9,6 +9,7 @@ import {
     MdimContext,
     parseJsonReply,
     rankEntities,
+    sourceRow,
     sanitizePrompts,
     sanitizeSuggestions,
     sanitizeViews,
@@ -480,10 +481,14 @@ describe("ranked changes", () => {
             1
         )
         expect(ranked.steps).toEqual([
-            "Only countries in Asia: 1 in all.",
-            "1 country has data for 1990 and 2022. Where a year is missing, the nearest year within 1 year is used.",
-            "Of those, it fell in 1.",
-            "Ranked by the absolute change from 1990 to 2022. The 1 largest falls are shown.",
+            {
+                label: "Countries",
+                text: "1 country in Asia with data for 1990 and 2022 (or within 1 year)",
+            },
+            {
+                label: "Ranked by",
+                text: "absolute change, 1990–2022; the largest fall shown",
+            },
         ])
         // Every country in the table, filtered and sorted as the ranking
         // was, so its first rows are the ones the view shows
@@ -697,5 +702,54 @@ describe(sanitizePrompts, () => {
     it("gives null when no link is usable", () => {
         expect(sanitizePrompts({ links: [] })).toBeNull()
         expect(sanitizePrompts("not an object")).toBeNull()
+    })
+})
+
+describe(sourceRow, () => {
+    const view = (indicator: string, source: string) => ({
+        dims: { indicator, source },
+        title: "",
+        seriesNames: [],
+        tabs: ["map"],
+    })
+    const mdim: MdimContext = {
+        title: "Global health",
+        dimensions: [
+            {
+                slug: "indicator",
+                name: "Indicator",
+                choices: [
+                    { slug: "child_mortality", name: "Child mortality" },
+                    { slug: "stunting", name: "Stunting" },
+                ],
+            },
+            {
+                slug: "source",
+                name: "Source",
+                choices: [
+                    { slug: "un_igme", name: "UN IGME" },
+                    { slug: "ihme", name: "IHME" },
+                    { slug: "who", name: "WHO" },
+                ],
+            },
+        ],
+        views: [
+            view("child_mortality", "un_igme"),
+            view("child_mortality", "ihme"),
+            view("stunting", "who"),
+        ],
+        current: { indicator: "child_mortality", source: "un_igme" },
+    }
+
+    it("names the source when the same measure has others", () => {
+        expect(
+            sourceRow(mdim, { indicator: "child_mortality", source: "un_igme" })
+        ).toEqual({ label: "Source", text: "UN IGME; also from IHME" })
+    })
+
+    it("says nothing when the measure has a single source", () => {
+        expect(
+            sourceRow(mdim, { indicator: "stunting", source: "who" })
+        ).toBeUndefined()
     })
 })
