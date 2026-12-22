@@ -257,8 +257,12 @@ export function viewThumbnailUrl(
     grapherBaseUrl: string,
     slug: string,
     view: ConfigureWithAiView,
-    /** "uncaptioned": the chart alone, without title and footer, for a large preview */
-    imType: "thumbnail" | "uncaptioned" = "thumbnail",
+    /**
+     * "uncaptioned": the chart alone, without title and footer, for a large
+     * preview; "full": the whole chart with its title and footer, as chart
+     * links in articles preview it
+     */
+    imType: "thumbnail" | "uncaptioned" | "full" = "thumbnail",
     /** Pixel size to draw at; a smaller size makes the text relatively larger */
     size?: { width: number; height: number }
 ): string | null {
@@ -269,7 +273,7 @@ export function viewThumbnailUrl(
     for (const [key, value] of Object.entries(viewToGrapherQueryParams(view)))
         if (value !== undefined && key !== "tableFilter")
             params.set(key, String(value))
-    params.set("imType", imType)
+    if (imType !== "full") params.set("imType", imType)
     if (size) {
         params.set("imWidth", String(size.width))
         params.set("imHeight", String(size.height))

@@ -391,11 +391,15 @@ function ViewLink({
                 tab={view.tab}
             />
         ) : null
-    const preview = !view ? null : src ? (
+    // The whole chart, title and footer included, as in articles
+    const full =
+        view &&
+        viewThumbnailUrl(GRAPHER_DYNAMIC_THUMBNAIL_URL, slug, view, "full")
+    const preview = !view ? null : full ? (
         <div className="viewfinder__hover-preview">
             <ChartPreview
                 chartSlug={slug}
-                queryString={src.slice(src.indexOf("?"))}
+                queryString={full.slice(full.indexOf("?"))}
             />
         </div>
     ) : view.tablePreview ? (
