@@ -613,6 +613,54 @@ describe("ranked changes", () => {
     })
 })
 
+describe("the note under a ranked view", () => {
+    const rank = {
+        order: "lowest",
+        by: "relativeChange",
+        from: 1990,
+        n: 5,
+        year: 2022,
+        continent: null,
+    }
+
+    it("is dropped, since the title and the table say how it was picked", () => {
+        const { views } = sanitizeViews(
+            {
+                views: [
+                    {
+                        tab: "line",
+                        entities: [],
+                        note: "Relative falls favour countries that started low.",
+                        rank,
+                    },
+                ],
+            },
+            { ...singleChart, columnTolerance: 1 }
+        )
+        expect(views[0].note).toBeNull()
+    })
+
+    it("stays when it explains a stand-in", () => {
+        const { views } = sanitizeViews(
+            {
+                views: [
+                    {
+                        tab: "line",
+                        entities: [],
+                        note: "High-income countries stand in for the OECD.",
+                        closestMatch: true,
+                        rank,
+                    },
+                ],
+            },
+            { ...singleChart, columnTolerance: 1 }
+        )
+        expect(views[0].note).toBe(
+            "High-income countries stand in for the OECD."
+        )
+    })
+})
+
 describe("rankings on population and GDP", () => {
     // Canada: 38m people, $50k per person; India: 1.4bn people, $8k
     const extras = {
