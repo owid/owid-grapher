@@ -3,6 +3,7 @@ import {
     generateSelectedEntityNamesParam,
     GrapherState,
     type DataTableColumnFilter,
+    type DataTableExtraColumn,
 } from "@ourworldindata/grapher"
 import {
     GrapherQueryParams,
@@ -52,6 +53,13 @@ export type CheckTableFilter =
           op: "gt" | "lt"
           value: number
       }
+    | {
+          /** On a metric the table can add after the data, e.g. population */
+          kind: "extra"
+          column: "population" | "gdpPerCapita" | "gdp"
+          op: "gt" | "lt"
+          value: number
+      }
 
 /** Mirrors CheckTable in functions/api/configure-with-ai/viewfinder.ts */
 export interface CheckTable {
@@ -94,7 +102,7 @@ export function viewToColumnFilters(
     if (view.tab !== "table") return []
     const isRange = isTimeRange(view.time)
     return (view.columnFilters ?? []).map((filter) =>
-        filter.kind === "continent"
+        filter.kind === "continent" || filter.kind === "extra"
             ? filter
             : {
                   kind: "threshold" as const,
@@ -153,6 +161,20 @@ export function viewToDataTableSort(
     }
 }
 
+/**
+ * The additional metrics a view's table shows: the default (region) plus
+ * any metric it filters on, so every filter is on a column the reader sees
+ */
+export function viewToExtraColumns(
+    view: ConfigureWithAiView
+): DataTableExtraColumn[] | undefined {
+    const filtered = (view.columnFilters ?? []).flatMap((filter) =>
+        filter.kind === "extra" ? [filter.column] : []
+    )
+    if (view.tab !== "table" || !filtered.length) return undefined
+    return ["region", ...new Set(filtered)]
+}
+
 /** Applies a view to a single-chart Grapher (MDim pages switch the view first) */
 export function applyViewToGrapherState(
     grapherState: GrapherState,
@@ -163,6 +185,7 @@ export function applyViewToGrapherState(
         grapherState.populateFromQueryParams(viewToGrapherQueryParams(view))
         grapherState.dataTableSort = viewToDataTableSort(view)
         grapherState.dataTableColumnFilters = viewToColumnFilters(view)
+        grapherState.dataTableExtraColumns = viewToExtraColumns(view)
     })
 }
 
@@ -174,6 +197,7 @@ export function applyTableSortToGrapherState(
     runInAction(() => {
         grapherState.dataTableSort = viewToDataTableSort(view)
         grapherState.dataTableColumnFilters = viewToColumnFilters(view)
+        grapherState.dataTableExtraColumns = viewToExtraColumns(view)
     })
 }
 
@@ -181,6 +205,7 @@ export interface GrapherSnapshot {
     params: Partial<GrapherQueryParams>
     dataTableSort: GrapherState["dataTableSort"]
     dataTableColumnFilters: DataTableColumnFilter[]
+    dataTableExtraColumns: GrapherState["dataTableExtraColumns"]
 }
 
 /** The parts of a Grapher's view that a reader or a view can change */
@@ -191,6 +216,7 @@ export function snapshotGrapherState(
         params: { ...grapherState.changedParams },
         dataTableSort: grapherState.dataTableSort,
         dataTableColumnFilters: grapherState.dataTableColumnFilters,
+        dataTableExtraColumns: grapherState.dataTableExtraColumns,
     }
 }
 
@@ -203,6 +229,7 @@ export function restoreGrapherState(
         grapherState.populateFromQueryParams(snapshot.params)
         grapherState.dataTableSort = snapshot.dataTableSort
         grapherState.dataTableColumnFilters = snapshot.dataTableColumnFilters
+        grapherState.dataTableExtraColumns = snapshot.dataTableExtraColumns
     })
 }
 

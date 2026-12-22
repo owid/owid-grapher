@@ -458,3 +458,89 @@
         cursor: default;
     }
 }
+
+// Additional metrics (region, population, GDP) sit after the data columns,
+// set apart by a heavier rule and quieter type: they're context for the
+// chart's data, not part of it
+.DataTableContainer table {
+    th.extra,
+    td.cell-extra {
+        color: $gray-70;
+    }
+
+    thead th.extra {
+        background-color: $blue-5;
+        font-weight: 400;
+
+        &.sortable:hover {
+            background-color: $blue-10;
+            border-color: $blue-10;
+        }
+    }
+
+    th.extra-first,
+    td.cell-extra-first {
+        border-left: 2px solid $gray-30 !important;
+    }
+
+    th.extra-region,
+    td.cell-region {
+        text-align: left;
+    }
+
+    th.extra-region .content {
+        justify-content: flex-start;
+    }
+
+    .extra-header-year,
+    .extra-year {
+        color: $gray-60;
+    }
+
+    .extra-year {
+        font-size: 0.8125em;
+    }
+
+    th.add-metric,
+    td.cell-add-metric {
+        width: 1px;
+        padding: 0 8px;
+        vertical-align: middle;
+    }
+
+    thead th.add-metric {
+        background-color: $blue-5;
+    }
+}
+
+.DataTableContainer .add-metric__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid $gray-30;
+    border-radius: 50%;
+    background: #fff;
+    color: $blue-90;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover {
+        border-color: $blue-90;
+    }
+}
+
+.data-table-filter-menu .add-metric__option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px;
+    cursor: pointer;
+
+    input {
+        margin: 0;
+        accent-color: $blue-90;
+    }
+}

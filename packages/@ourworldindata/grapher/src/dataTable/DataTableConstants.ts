@@ -1,7 +1,9 @@
 import { CoreColumn, OwidTable } from "@ourworldindata/core-table"
 import {
+    CatalogNumericDataPoint,
     ColumnSlug,
     EntityName,
+    NumericCatalogKey,
     IndicatorTitleWithFragments,
     SortOrder,
     Time,
@@ -31,6 +33,17 @@ export interface DataTableManager {
     dataTableSort?: DataTableSortState
     /** Filters on the table's columns, which the reader can remove or add to */
     dataTableColumnFilters?: DataTableColumnFilter[]
+    /** The additional metrics shown after the data columns; unset means the default (region, for countries) */
+    dataTableExtraColumns?: DataTableExtraColumn[]
+    /** Catalog data loaded for the additional metrics, by entity, sorted by year */
+    dataTableCatalogData?: Partial<
+        Record<
+            NumericCatalogKey,
+            ReadonlyMap<EntityName, CatalogNumericDataPoint[]>
+        >
+    >
+    /** Loads catalog data for an additional metric; does nothing if it's loaded or loading */
+    loadDataTableCatalogData?: (key: NumericCatalogKey) => void
     dataTableSelection?: SelectionArray | EntityName[]
     entitiesByRegionGroup?: EntitiesByRegionGroup
     closestTimelineMinTime?: Time
@@ -185,6 +198,12 @@ export interface DataTableConfig {
 export type DataTableColumnFilter =
     | { kind: "continent"; continent: string }
     | {
+          kind: "extra"
+          column: Exclude<DataTableExtraColumn, "region">
+          op: "gt" | "lt"
+          value: number
+      }
+    | {
           kind: "threshold"
           dimIndex: number
           columnKey: DataTableColumnKey
@@ -196,7 +215,24 @@ export interface DataTableSortState {
     dimIndex: DimensionSortIndex
     columnKey: DataTableColumnKey | undefined
     order: SortOrder
+    /** Set (with dimIndex EXTRA_SORT_INDEX) when sorted by an additional metric */
+    extraColumn?: DataTableExtraColumn
 }
+
+/**
+ * Metrics the reader can add after the data columns, for context and to
+ * sort and filter by: the country's OWID continent, and its population,
+ * GDP per capita and GDP in the table's (last) year
+ */
+export const DATA_TABLE_EXTRA_COLUMNS = [
+    "region",
+    "population",
+    "gdpPerCapita",
+    "gdp",
+] as const
+export type DataTableExtraColumn = (typeof DATA_TABLE_EXTRA_COLUMNS)[number]
+
+export const EXTRA_SORT_INDEX = -2
 
 export const ENTITY_SORT_INDEX = -1
 

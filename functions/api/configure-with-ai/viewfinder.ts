@@ -134,6 +134,13 @@ export type CheckTableFilter =
           op: "gt" | "lt"
           value: number
       }
+    | {
+          /** On a metric the table can add after the data, e.g. population */
+          kind: "extra"
+          column: "population" | "gdpPerCapita" | "gdp"
+          op: "gt" | "lt"
+          value: number
+      }
 
 /**
  * Every country in the table, filtered and sorted as the ranking was, so

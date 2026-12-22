@@ -102,7 +102,10 @@ export {
     type TooltipKey,
 } from "./seriesLabel/RegionTooltipData"
 export { regionGroupLabels, parseLabel } from "./core/RegionGroups"
-export type { DataTableColumnFilter } from "./dataTable/DataTableConstants"
+export type {
+    DataTableColumnFilter,
+    DataTableExtraColumn,
+} from "./dataTable/DataTableConstants"
 export {
     MAP_REGION_LABELS,
     type GeoFeature,

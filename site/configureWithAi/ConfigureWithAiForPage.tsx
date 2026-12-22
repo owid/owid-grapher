@@ -109,6 +109,7 @@ export function createMdimSidePanel(page: MdimPage): SidePanel {
                 grapherState.dataTableSort = start.dataTableSort
                 grapherState.dataTableColumnFilters =
                     start.dataTableColumnFilters
+                grapherState.dataTableExtraColumns = start.dataTableExtraColumns
                 switchView(startChoices, start.params)
             },
             getAvailableEntityNames: () => grapherState.availableEntityNames,

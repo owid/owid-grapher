@@ -152,6 +152,7 @@ import {
     DataTableConfig,
     DataTableSortState,
     DataTableColumnFilter,
+    DataTableExtraColumn,
     DataTableFilter,
     DataTableFilterOption,
     DataTableManager,
@@ -208,6 +209,8 @@ import {
     type GrapherImageDownloadEvent,
     type GrapherInteractionEvent,
     type SelectedEntityColors,
+    type CatalogNumericDataPoint,
+    type NumericCatalogKey,
 } from "@ourworldindata/types"
 import {
     latestGrapherConfigSchema,
@@ -587,6 +590,14 @@ export class GrapherState
     dataTableConfig: DataTableConfig = { search: "" }
     dataTableSort: DataTableSortState | undefined = undefined
     dataTableColumnFilters: DataTableColumnFilter[] = []
+    dataTableExtraColumns: DataTableExtraColumn[] | undefined = undefined
+    dataTableCatalogData: Partial<
+        Record<
+            NumericCatalogKey,
+            ReadonlyMap<EntityName, CatalogNumericDataPoint[]>
+        >
+    > = {}
+    private readonly dataTableCatalogLoads = new Set<NumericCatalogKey>()
 
     entitySelectorState: Partial<EntitySelectorState> = {}
 
@@ -755,6 +766,8 @@ export class GrapherState
             dataTableConfig: observable,
             dataTableSort: observable,
             dataTableColumnFilters: observable,
+            dataTableExtraColumns: observable,
+            dataTableCatalogData: observable.ref,
             highlightedTimesInLineChart: observable.ref,
             hideFacetControl: observable.ref,
             selectedFacetStrategy: observable,
@@ -4025,6 +4038,7 @@ export class GrapherState
         this.dataTableConfig.search = authorsVersion.dataTableConfig.search
         this.dataTableSort = undefined
         this.dataTableColumnFilters = []
+        this.dataTableExtraColumns = undefined
         this.mapConfig.globe.isActive = authorsVersion.mapConfig.globe.isActive
         this.mapConfig.globe.rotation = authorsVersion.mapConfig.globe.rotation
         this.mapConfig.globe.zoom = authorsVersion.mapConfig.globe.zoom
@@ -4041,6 +4055,41 @@ export class GrapherState
      * Resets the Grapher to a blank slate, so that if you updateFromObject and
      * the object contains some blanks, those blanks won't overwrite defaults.
      */
+    /**
+     * Loads a catalog indicator (population or GDP per capita) for the data
+     * table's additional metrics, keeping only the entities the chart has
+     */
+    loadDataTableCatalogData(key: NumericCatalogKey): void {
+        if (this.dataTableCatalogLoads.has(key)) return
+        const loader = this.additionalDataLoaderFn
+        if (!loader) return
+        this.dataTableCatalogLoads.add(key)
+        void loader(key)
+            .then((rows) => {
+                const byEntity = new Map<
+                    EntityName,
+                    CatalogNumericDataPoint[]
+                >()
+                for (const row of rows) {
+                    const points = byEntity.get(row.entity)
+                    if (points) points.push(row)
+                    else byEntity.set(row.entity, [row])
+                }
+                for (const points of byEntity.values())
+                    points.sort((a, b) => a.year - b.year)
+                runInAction(() => {
+                    this.dataTableCatalogData = {
+                        ...this.dataTableCatalogData,
+                        [key]: byEntity,
+                    }
+                })
+            })
+            .catch((error) => {
+                this.dataTableCatalogLoads.delete(key)
+                console.error(`Failed to load data from catalog: ${key}`, error)
+            })
+    }
+
     @action.bound reset(): void {
         const grapherState = new GrapherState({})
         for (const key of grapherKeysToSerialize) {
@@ -4056,6 +4105,7 @@ export class GrapherState
 
         this.dataTableSort = undefined
         this.dataTableColumnFilters = []
+        this.dataTableExtraColumns = undefined
         this.selection.clearSelection()
         this.focusArray.clear()
     }

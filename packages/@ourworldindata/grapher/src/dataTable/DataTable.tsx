@@ -10,6 +10,7 @@ import {
     faArrowUpLong,
     faFilter,
     faInfoCircle,
+    faPlus,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons"
 
@@ -19,6 +20,8 @@ import {
     EntityName,
     OwidTableSlugs,
     OwidVariableRoundingMode,
+    NumericCatalogKey,
+    CatalogNumericDataPoint,
 } from "@ourworldindata/types"
 import {
     OwidTable,
@@ -38,6 +41,7 @@ import {
     getRegionAlternativeNames,
     getContinents,
     getCountryNamesForRegion,
+    getContinentForCountry,
 } from "@ourworldindata/utils"
 import {
     DEFAULT_GRAPHER_BOUNDS,
@@ -72,6 +76,9 @@ import {
     ENTITY_SORT_INDEX,
     ENTITY_DATA_TABLE_SORT,
     DataTableColumnFilter,
+    DataTableExtraColumn,
+    DATA_TABLE_EXTRA_COLUMNS,
+    EXTRA_SORT_INDEX,
 } from "./DataTableConstants"
 import { Sparkline } from "../sparkline/Sparkline"
 
@@ -146,7 +153,16 @@ export class DataTable extends React.Component<DataTableProps> {
         const requestedSort =
             this.manager.dataTableSort ?? this.defaultSortState
         let { dimIndex, columnKey } = requestedSort
-        const { order } = requestedSort
+        const { order, extraColumn } = requestedSort
+
+        if (extraColumn && this.extraColumns.includes(extraColumn))
+            return {
+                dimIndex: EXTRA_SORT_INDEX,
+                columnKey: undefined,
+                order,
+                extraColumn,
+            }
+        if (dimIndex === EXTRA_SORT_INDEX) dimIndex = 0
 
         // The stored sort may point past the columns currently shown, e.g.
         // when it was set programmatically or the table is still loading
@@ -185,6 +201,19 @@ export class DataTable extends React.Component<DataTableProps> {
         const { dimIndex: sortIndex, columnKey, order } = this.sortState
         if (sortIndex === ENTITY_SORT_INDEX)
             return (row): string => row.entityName
+
+        const { extraColumn } = this.sortState
+        if (extraColumn)
+            return (row): string | number => {
+                const { value } = this.extraValue(row.entityName, extraColumn)
+                // Rows without a value go last, whichever the order
+                if (value === undefined) {
+                    const last = order === SortOrder.asc ? Infinity : -Infinity
+                    if (extraColumn !== "region") return last
+                    return order === SortOrder.asc ? "\uffff" : ""
+                }
+                return value
+            }
 
         const column =
             this.dataTableDimensionsWithValues[sortIndex]?.coreTableColumn
@@ -273,10 +302,13 @@ export class DataTable extends React.Component<DataTableProps> {
                 headerText={this.entityHeaderText}
                 colType="entity"
                 filter={
-                    <ContinentFilterButton
-                        active={this.continentFilter?.continent}
-                        onChoose={this.setContinentFilter}
-                    />
+                    // The filter sits on the Region column when it's shown
+                    this.extraColumns.includes("region") ? undefined : (
+                        <ContinentFilterButton
+                            active={this.continentFilter?.continent}
+                            onChoose={this.setContinentFilter}
+                        />
+                    )
                 }
             />
         )
@@ -432,6 +464,8 @@ export class DataTable extends React.Component<DataTableProps> {
                 <tr>
                     <th className="above-entity" />
                     {this.dimensionHeaders}
+                    {this.extraHeaders(2)}
+                    {this.addMetricHeader(2)}
                     <th className="filler" rowSpan={2} aria-hidden />
                 </tr>
                 <tr>
@@ -445,6 +479,8 @@ export class DataTable extends React.Component<DataTableProps> {
                 {hasSubheaders
                     ? this.dimensionSubheaders
                     : this.dimensionHeaders}
+                {this.extraHeaders(1)}
+                {this.addMetricHeader(1)}
                 <th className="filler" aria-hidden />
             </tr>
         )
@@ -558,6 +594,20 @@ export class DataTable extends React.Component<DataTableProps> {
                         }
                     )
                 })}
+                {this.extraColumns.map((column, index) => (
+                    <td
+                        key={`extra-${column}`}
+                        className={classnames("cell", "cell-extra", {
+                            "cell-extra-first": index === 0,
+                            "cell-region": column === "region",
+                        })}
+                    >
+                        {this.renderExtraCell(row.entityName, column)}
+                    </td>
+                ))}
+                {this.canAddMetrics && (
+                    <td className="cell-add-metric" aria-hidden />
+                )}
                 <td className="filler" aria-hidden />
             </tr>
         )
@@ -730,6 +780,17 @@ export class DataTable extends React.Component<DataTableProps> {
 
     override componentDidMount(): void {
         exposeInstanceOnWindow(this, "dataTable")
+        this.loadExtraColumnData()
+    }
+
+    override componentDidUpdate(): void {
+        this.loadExtraColumnData()
+    }
+
+    /** Asks for the catalog data the additional metrics shown need */
+    private loadExtraColumnData(): void {
+        for (const key of this.neededCatalogKeys)
+            this.manager.loadDataTableCatalogData?.(key)
     }
 
     private formatValue(
@@ -1054,6 +1115,8 @@ export class DataTable extends React.Component<DataTableProps> {
 
     private filterLabel(filter: DataTableColumnFilter): string {
         if (filter.kind === "continent") return `In ${filter.continent}`
+        if (filter.kind === "extra")
+            return `${EXTRA_COLUMN_LABELS[filter.column]} ${filter.op === "gt" ? ">" : "<"} ${formatExtraValue(filter.column, filter.value)}`
         const dim = this.displayDimensions[filter.dimIndex]
         const column = dim?.columnDefinitions.find(
             (c) => c.key === filter.columnKey
@@ -1106,15 +1169,262 @@ export class DataTable extends React.Component<DataTableProps> {
         )
     }
 
+    /** Whether the table has countries, so region and economic context make sense */
+    @computed private get hasCountries(): boolean {
+        return this.availableEntityNames.some(
+            (name) => getContinentForCountry(name) !== undefined
+        )
+    }
+
+    /** Population and GDP need catalog data, which only some pages can load */
+    @computed private get availableExtraColumns(): DataTableExtraColumn[] {
+        if (!this.hasCountries) return []
+        return this.manager.loadDataTableCatalogData
+            ? [...DATA_TABLE_EXTRA_COLUMNS]
+            : ["region"]
+    }
+
+    @computed private get canAddMetrics(): boolean {
+        return this.availableExtraColumns.length > 1
+    }
+
+    /** The additional metrics shown after the data columns */
+    @computed private get extraColumns(): DataTableExtraColumn[] {
+        const chosen = this.manager.dataTableExtraColumns ?? ["region"]
+        return this.availableExtraColumns.filter((column) =>
+            chosen.includes(column)
+        )
+    }
+
+    @computed private get neededCatalogKeys(): NumericCatalogKey[] {
+        const keys = new Set<NumericCatalogKey>()
+        for (const column of this.extraColumns) {
+            if (column === "population" || column === "gdp")
+                keys.add("population")
+            if (column === "gdpPerCapita" || column === "gdp") keys.add("gdp")
+        }
+        return [...keys]
+    }
+
+    /** The year the additional metrics are for: the table's year, or the end of its range */
+    @computed private get extraYear(): Time | undefined {
+        const times = this.targetTimes
+        if (times) return times[times.length - 1]
+        return this.manager.endTime ?? this.table.maxTime
+    }
+
+    /** The catalog value closest to the table's year, preferring earlier years */
+    private catalogPoint(
+        key: NumericCatalogKey,
+        entityName: EntityName
+    ): CatalogNumericDataPoint | undefined {
+        const points = this.manager.dataTableCatalogData?.[key]?.get(entityName)
+        const year = this.extraYear
+        if (!points?.length || year === undefined) return undefined
+        let best: CatalogNumericDataPoint | undefined
+        for (const point of points) {
+            const distance = Math.abs(point.year - year)
+            const bestDistance = best ? Math.abs(best.year - year) : Infinity
+            if (
+                distance < bestDistance ||
+                (distance === bestDistance && point.year < year)
+            )
+                best = point
+        }
+        return best
+    }
+
+    /** An additional metric's value for an entity, and its year when that isn't the table's */
+    private extraValue(
+        entityName: EntityName,
+        column: DataTableExtraColumn
+    ): { value: number | string | undefined; year?: Time } {
+        if (column === "region")
+            return { value: getContinentForCountry(entityName) }
+        const population = this.catalogPoint("population", entityName)
+        const perCapita = this.catalogPoint("gdp", entityName)
+        let point: CatalogNumericDataPoint | undefined
+        let value: number | undefined
+        if (column === "population") {
+            point = population
+            value = population?.value
+        } else if (column === "gdpPerCapita") {
+            point = perCapita
+            value = perCapita?.value
+        } else if (population && perCapita) {
+            point = perCapita
+            value = population.value * perCapita.value
+        }
+        if (!point || value === undefined) return { value: undefined }
+        const year = point.year !== this.extraYear ? point.year : undefined
+        return { value, year }
+    }
+
+    private renderExtraCell(
+        entityName: EntityName,
+        column: DataTableExtraColumn
+    ): React.ReactNode {
+        const isLoading =
+            column !== "region" &&
+            this.neededCatalogKeys.some(
+                (key) => !this.manager.dataTableCatalogData?.[key]
+            )
+        if (isLoading) return <span className="missing-value">…</span>
+        const { value, year } = this.extraValue(entityName, column)
+        if (value === undefined) return <span className="missing-value">–</span>
+        return (
+            <>
+                {typeof value === "number"
+                    ? formatExtraValue(column, value)
+                    : value}
+                {year !== undefined && (
+                    <span className="extra-year"> in {year}</span>
+                )}
+            </>
+        )
+    }
+
+    @action.bound private updateExtraSort(column: DataTableExtraColumn): void {
+        const sort = this.sortState
+        const order =
+            sort.extraColumn === column
+                ? inverseSortOrder(sort.order)
+                : column === "region"
+                  ? SortOrder.asc
+                  : SortOrder.desc
+        this.manager.dataTableSort = {
+            dimIndex: EXTRA_SORT_INDEX,
+            columnKey: undefined,
+            order,
+            extraColumn: column,
+        }
+    }
+
+    @action.bound private addExtraFilter(
+        filter: Extract<DataTableColumnFilter, { kind: "extra" }>
+    ): void {
+        const others = this.columnFilters.filter(
+            (f) =>
+                f.kind !== "extra" ||
+                f.column !== filter.column ||
+                f.op !== filter.op
+        )
+        this.setColumnFilters([...others, filter])
+    }
+
+    @action.bound private setExtraColumns(
+        columns: DataTableExtraColumn[]
+    ): void {
+        // Keep the columns in a fixed order, whatever order they were added in
+        this.manager.dataTableExtraColumns = DATA_TABLE_EXTRA_COLUMNS.filter(
+            (column) => columns.includes(column)
+        )
+        // Drop filters on columns that are no longer shown
+        this.setColumnFilters(
+            this.columnFilters.filter((f) =>
+                f.kind === "extra"
+                    ? columns.includes(f.column)
+                    : f.kind === "continent"
+                      ? columns.includes("region") || !this.hasCountries
+                      : true
+            )
+        )
+    }
+
+    private extraHeaders(rowSpan: number): React.ReactElement[] {
+        const sort = this.sortState
+        const year = this.extraYear
+        return this.extraColumns.map((column, index) => {
+            const label = EXTRA_COLUMN_LABELS[column]
+            const filter =
+                column === "region" ? (
+                    <ContinentFilterButton
+                        active={this.continentFilter?.continent}
+                        onChoose={this.setContinentFilter}
+                    />
+                ) : (
+                    <ThresholdFilterButton
+                        label={label}
+                        placeholder={
+                            column === "population"
+                                ? "e.g. 50 million"
+                                : column === "gdp"
+                                  ? "e.g. 1 trillion"
+                                  : "e.g. 10000"
+                        }
+                        parse={parseAbbreviatedNumber}
+                        onAdd={(op, value): void =>
+                            this.addExtraFilter({
+                                kind: "extra",
+                                column,
+                                op,
+                                value,
+                            })
+                        }
+                    />
+                )
+            return (
+                <ColumnHeader
+                    key={`extra-${column}`}
+                    classNames={classnames("extra", {
+                        "extra-first": index === 0,
+                        "extra-region": column === "region",
+                    })}
+                    rowSpan={rowSpan}
+                    sortable={this.entityCount > 1}
+                    sortedCol={sort.extraColumn === column}
+                    sortOrder={sort.order}
+                    onClick={(): void => this.updateExtraSort(column)}
+                    headerText={
+                        <span title={EXTRA_COLUMN_DESCRIPTIONS[column]}>
+                            {label}
+                            {column !== "region" && year !== undefined && (
+                                <span className="extra-header-year">
+                                    , {this.table.timeColumn.formatValue(year)}
+                                </span>
+                            )}
+                        </span>
+                    }
+                    colType="dimension"
+                    filter={filter}
+                />
+            )
+        })
+    }
+
+    private addMetricHeader(rowSpan: number): React.ReactElement | null {
+        if (!this.canAddMetrics) return null
+        return (
+            <th className="add-metric" rowSpan={rowSpan}>
+                <AddMetricsButton
+                    chosen={this.extraColumns}
+                    available={this.availableExtraColumns}
+                    onChange={this.setExtraColumns}
+                />
+            </th>
+        )
+    }
+
     @computed private get filteredDisplayRows(): DataTableRow[] {
         const members = this.continentMembers
         const thresholds = this.columnFilters.filter(
             (f): f is Extract<DataTableColumnFilter, { kind: "threshold" }> =>
                 f.kind === "threshold"
         )
-        if (!members && !thresholds.length) return this.displayRows
+        const extras = this.columnFilters.filter(
+            (f): f is Extract<DataTableColumnFilter, { kind: "extra" }> =>
+                f.kind === "extra"
+        )
+        if (!members && !thresholds.length && !extras.length)
+            return this.displayRows
         return this.displayRows.filter((row) => {
             if (members && !members.has(row.entityName)) return false
+            const passesExtras = extras.every((f) => {
+                const { value } = this.extraValue(row.entityName, f.column)
+                if (typeof value !== "number") return false
+                return f.op === "gt" ? value > f.value : value < f.value
+            })
+            if (!passesExtras) return false
             return thresholds.every((f) => {
                 const value = numericValueOf(row, f.dimIndex, f.columnKey)
                 if (value === undefined) return false
@@ -1509,10 +1819,15 @@ function ContinentFilterButton({
 function ThresholdFilterButton({
     label,
     unit,
+    placeholder,
+    parse,
     onAdd,
 }: {
     label: string
     unit?: string
+    placeholder?: string
+    /** Reads the typed text as a number; plain numbers by default */
+    parse?: (text: string) => number | undefined
     onAdd: (op: "gt" | "lt", value: number) => void
 }): React.ReactElement {
     // The button the menu opened from, while it's open
@@ -1523,7 +1838,7 @@ function ThresholdFilterButton({
     const close = React.useCallback((): void => setAnchor(null), [])
     const [op, setOp] = React.useState<"gt" | "lt">("gt")
     const [text, setText] = React.useState("")
-    const value = Number(text)
+    const value = (parse ? parse(text) : Number(text)) ?? NaN
     const isValid = text.trim() !== "" && isFinite(value)
     const submit = (event: React.SyntheticEvent): void => {
         event.preventDefault()
@@ -1560,8 +1875,9 @@ function ThresholdFilterButton({
                                 <option value="lt">less than</option>
                             </select>
                             <input
-                                type="number"
+                                type={parse ? "text" : "number"}
                                 step="any"
+                                placeholder={placeholder}
                                 value={text}
                                 onChange={(e): void => setText(e.target.value)}
                                 aria-label="Threshold"
@@ -1577,6 +1893,119 @@ function ThresholdFilterButton({
                             Apply
                         </button>
                     </form>
+                </FilterMenu>
+            )}
+        </span>
+    )
+}
+
+const EXTRA_COLUMN_LABELS: Record<DataTableExtraColumn, string> = {
+    region: "Region",
+    population: "Population",
+    gdpPerCapita: "GDP per capita",
+    gdp: "GDP",
+}
+
+const EXTRA_COLUMN_DESCRIPTIONS: Record<DataTableExtraColumn, string> = {
+    region: "The continent the country is in",
+    population: "Total population",
+    gdpPerCapita: "GDP per capita, in international-$ at 2021 prices",
+    gdp: "Population × GDP per capita, in international-$ at 2021 prices",
+}
+
+const compactLong = new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    compactDisplay: "long",
+    maximumSignificantDigits: 3,
+})
+
+/** An additional metric as text: "45.2 million", "$12,300", "$1.23 trillion" */
+function formatExtraValue(column: DataTableExtraColumn, value: number): string {
+    const text =
+        column === "gdpPerCapita" || Math.abs(value) < 1e6
+            ? Math.round(value).toLocaleString("en-US")
+            : compactLong.format(value)
+    return column === "population" ? text : `$${text}`
+}
+
+const NUMBER_SUFFIXES: Record<string, number> = {
+    k: 1e3,
+    thousand: 1e3,
+    m: 1e6,
+    mn: 1e6,
+    million: 1e6,
+    b: 1e9,
+    bn: 1e9,
+    billion: 1e9,
+    t: 1e12,
+    tn: 1e12,
+    trillion: 1e12,
+}
+
+/** Reads "50m", "1.5 billion", "$10k" or "12,000" as a number */
+export function parseAbbreviatedNumber(text: string): number | undefined {
+    const match = text
+        .trim()
+        .toLowerCase()
+        .replace(/[$,\s]/g, "")
+        .match(/^(-?\d*\.?\d+)([a-z]*)$/)
+    if (!match) return undefined
+    const multiplier = match[2] ? NUMBER_SUFFIXES[match[2]] : 1
+    if (multiplier === undefined) return undefined
+    return Number(match[1]) * multiplier
+}
+
+function AddMetricsButton({
+    chosen,
+    available,
+    onChange,
+}: {
+    chosen: readonly DataTableExtraColumn[]
+    available: readonly DataTableExtraColumn[]
+    onChange: (columns: DataTableExtraColumn[]) => void
+}): React.ReactElement {
+    // The button the menu opened from, while it's open
+    const [anchor, setAnchor] = React.useState<HTMLElement | null>(null)
+    const close = React.useCallback((): void => setAnchor(null), [])
+    return (
+        <span className="column-filter" onClick={stopClick}>
+            <button
+                type="button"
+                className="add-metric__button"
+                aria-label="Additional metrics"
+                title="Additional metrics"
+                aria-expanded={anchor !== null}
+                onClick={(e): void =>
+                    setAnchor(anchor ? null : e.currentTarget)
+                }
+            >
+                <FontAwesomeIcon icon={faPlus} />
+            </button>
+            {anchor && (
+                <FilterMenu anchor={anchor} align="right" onClose={close}>
+                    <span className="column-filter__menu">
+                        <span className="column-filter__title">
+                            Additional metrics
+                        </span>
+                        {available.map((column) => (
+                            <label key={column} className="add-metric__option">
+                                <input
+                                    type="checkbox"
+                                    checked={chosen.includes(column)}
+                                    onChange={(e): void =>
+                                        onChange(
+                                            e.target.checked
+                                                ? [...chosen, column]
+                                                : chosen.filter(
+                                                      (c) => c !== column
+                                                  )
+                                        )
+                                    }
+                                />
+                                {EXTRA_COLUMN_LABELS[column]}
+                            </label>
+                        ))}
+                    </span>
                 </FilterMenu>
             )}
         </span>
