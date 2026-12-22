@@ -306,6 +306,8 @@ $drawer-radius: 12px;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    // Scrolling is set by the panel, not adjusted by the browser
+    overflow-anchor: none;
     // Room for the focus outlines of the previews
     margin: 0 -4px;
     padding: 0 4px;
@@ -881,6 +883,12 @@ $drawer-radius: 12px;
 .viewfinder__turn {
     display: flex;
     flex-direction: column;
+}
+
+// Room below the latest request for its answer, so the request can scroll
+// to the top and the answer arrives without the panel moving
+.viewfinder__turn--latest {
+    min-height: calc(var(--viewfinder-viewport, 0px) - 8px);
 }
 
 // An earlier request: a paler bubble that goes back to it

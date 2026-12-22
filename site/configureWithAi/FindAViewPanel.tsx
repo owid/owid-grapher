@@ -221,6 +221,35 @@ export function FindAViewPanel({
  * a direct edit, what was done); earlier ones fold to their titles, and
  * clicking one goes back to it.
  */
+const GLIDE_MS = 450
+
+/**
+ * Scrolls smoothly to a position, the same in every browser: eased in and
+ * out, and stopped if the reader scrolls in the meantime
+ */
+function glideTo(scroller: HTMLElement, top: number): void {
+    const from = scroller.scrollTop
+    const started = performance.now()
+    let stopped = false
+    const stop = (): void => {
+        stopped = true
+    }
+    scroller.addEventListener("wheel", stop, { once: true, passive: true })
+    scroller.addEventListener("touchstart", stop, { once: true, passive: true })
+    const step = (now: number): void => {
+        if (stopped) return
+        const t = Math.min(1, (now - started) / GLIDE_MS)
+        const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2
+        scroller.scrollTop = from + (top - from) * eased
+        if (t < 1) requestAnimationFrame(step)
+        else {
+            scroller.removeEventListener("wheel", stop)
+            scroller.removeEventListener("touchstart", stop)
+        }
+    }
+    requestAnimationFrame(step)
+}
+
 function Answers({
     store,
     state,
@@ -239,8 +268,28 @@ function Answers({
     const scrollRef = useRef<HTMLDivElement>(null)
     const focusRef = useRef<HTMLDivElement>(null)
 
-    // A new request or answer scrolls up to its request, so the reader sees
-    // what was asked and the start of the answer
+    // The latest turn is always at least as tall as the panel, so its request
+    // can sit at the top with the earlier ones above it, and its answer fills
+    // in below without moving anything
+    const hasThread = shown.length > 0 || isPending
+    useLayoutEffect(() => {
+        // The scroller is only there once there's a thread
+        const scroller = scrollRef.current
+        if (!scroller || !hasThread) return
+        const measure = (): void =>
+            scroller.style.setProperty(
+                "--viewfinder-viewport",
+                `${scroller.clientHeight}px`
+            )
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(scroller)
+        return () => observer.disconnect()
+    }, [hasThread])
+
+    // A new request glides up to the top. Its answer then replaces it in the
+    // same place, so nothing scrolls when the answer arrives; going back to
+    // an earlier request glides to that one.
     const focusKey = isPending
         ? `pending-${request.status}`
         : `entry-${currentId}`
@@ -249,8 +298,16 @@ function Answers({
         const target = focusRef.current
         // Only when what's in focus changes, not on every render
         if (!scroller || !target || scroller.dataset.focus === focusKey) return
+        const isFirst = scroller.dataset.focus === undefined
         scroller.dataset.focus = focusKey
-        scroller.scrollTop = target.offsetTop - 8
+        const top = Math.max(0, target.offsetTop - 8)
+        if (Math.abs(scroller.scrollTop - top) < 2) return
+        if (
+            isFirst ||
+            window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        )
+            scroller.scrollTop = top
+        else glideTo(scroller, top)
     }, [focusKey])
 
     if (!shown.length && !isPending)
@@ -287,7 +344,9 @@ function Answers({
                     return (
                         <div
                             key={entry.id}
-                            className="viewfinder__turn"
+                            className={cx("viewfinder__turn", {
+                                "viewfinder__turn--latest": isCurrent,
+                            })}
                             ref={isCurrent ? focusRef : undefined}
                         >
                             {isCurrent ? (
@@ -336,7 +395,10 @@ function Answers({
                     )
                 })}
                 {isPending ? (
-                    <div className="viewfinder__turn" ref={focusRef}>
+                    <div
+                        className="viewfinder__turn viewfinder__turn--latest"
+                        ref={focusRef}
+                    >
                         <p className="viewfinder__asked">{request.query}</p>
                         <RequestStatus
                             state={state}
