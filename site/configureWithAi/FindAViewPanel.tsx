@@ -21,7 +21,19 @@ import type {
     PanelState,
     PanelStore,
 } from "./configureWithAiStore.js"
-import { RequestStatus, ViewChoices } from "./ViewfinderAnswers.js"
+import Tippy from "@tippyjs/react"
+import {
+    RequestStatus,
+    TablePreview,
+    TabIcon,
+    ViewChoices,
+} from "./ViewfinderAnswers.js"
+import { ChartPreview } from "../gdocs/components/ChartPreview.js"
+import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
+import {
+    viewThumbnailUrl,
+    type ConfigureWithAiView,
+} from "./configureWithAiView.js"
 import { MAX_QUERY_LENGTH, MODEL } from "./viewfinderModel.js"
 import "./ConfigureWithAi.scss"
 
@@ -295,6 +307,7 @@ function Answers({
                             {isCurrent ? (
                                 entry.control ? (
                                     <ControlDone
+                                        slug={store.slug}
                                         entry={entry}
                                         disabled={isBusy}
                                         onUndo={() => store.undo(entry.id)}
@@ -310,11 +323,13 @@ function Answers({
                                 )
                             ) : (
                                 <EarlierTurn
+                                    slug={store.slug}
                                     entry={entry}
                                     disabled={isBusy}
                                     onPick={(index) =>
                                         store.showEarlier(entry.id, index)
                                     }
+                                    onShow={() => store.showEarlier(entry.id)}
                                 />
                             )}
                         </div>
@@ -338,11 +353,95 @@ function Answers({
 }
 
 /** A direct edit of the view, done like a control: what was done, and Undo */
+/**
+ * A view in the thread: a tiny thumbnail and its title, with a preview of
+ * the view on hover, as chart links in articles have
+ */
+function ViewLink({
+    slug,
+    view,
+    children,
+    className,
+    disabled,
+    onClick,
+}: {
+    slug: string
+    view: ConfigureWithAiView | undefined
+    children: React.ReactNode
+    className: string
+    disabled?: boolean
+    /** Without it the view is the one on the chart, so it only previews */
+    onClick?: () => void
+}) {
+    const src =
+        view && viewThumbnailUrl(GRAPHER_DYNAMIC_THUMBNAIL_URL, slug, view)
+    const [hasFailed, setHasFailed] = useState(false)
+    const thumb =
+        view && src && !hasFailed ? (
+            <img
+                className="viewfinder__thumb"
+                src={src}
+                alt=""
+                loading="lazy"
+                onError={() => setHasFailed(true)}
+            />
+        ) : view ? (
+            <TabIcon
+                className="viewfinder__thumb viewfinder__thumb--icon"
+                tab={view.tab}
+            />
+        ) : null
+    const preview = !view ? null : src ? (
+        <div className="viewfinder__hover-preview">
+            <ChartPreview
+                chartSlug={slug}
+                queryString={src.slice(src.indexOf("?"))}
+            />
+        </div>
+    ) : view.tablePreview ? (
+        <div className="viewfinder__hover-preview viewfinder__hover-preview--table">
+            <TablePreview view={view} />
+        </div>
+    ) : null
+    const inner = onClick ? (
+        <button
+            className={className}
+            type="button"
+            disabled={disabled}
+            onClick={onClick}
+        >
+            {thumb}
+            <span className="viewfinder__link-text">{children}</span>
+        </button>
+    ) : (
+        <span className={className}>
+            {thumb}
+            <span className="viewfinder__link-text">{children}</span>
+        </span>
+    )
+    if (!preview) return inner
+    return (
+        <Tippy
+            content={preview}
+            delay={[300, 0]}
+            placement="left"
+            maxWidth={512}
+            theme="light"
+            arrow={false}
+            touch={false}
+        >
+            {inner}
+        </Tippy>
+    )
+}
+
 function ControlDone({
+    slug,
     entry,
     disabled,
     onUndo,
 }: {
+    slug: string
     entry: HistoryEntry
     disabled: boolean
     onUndo: () => void
@@ -350,7 +449,13 @@ function ControlDone({
     return (
         <p className="viewfinder__done" role="status">
             <FontAwesomeIcon className="viewfinder__done-icon" icon={faCheck} />
-            <span className="viewfinder__done-text">{entry.control}</span>
+            <ViewLink
+                slug={slug}
+                view={entry.views[entry.active]}
+                className="viewfinder__done-text"
+            >
+                {entry.control}
+            </ViewLink>
             <button
                 className="viewfinder__done-undo"
                 type="button"
@@ -365,13 +470,17 @@ function ControlDone({
 
 /** An earlier request, folded: its views' titles, which go back to them */
 function EarlierTurn({
+    slug,
     entry,
     disabled,
     onPick,
+    onShow,
 }: {
+    slug: string
     entry: HistoryEntry
     disabled: boolean
     onPick: (index: number) => void
+    onShow: () => void
 }) {
     if (entry.control)
         return (
@@ -380,24 +489,33 @@ function EarlierTurn({
                     className="viewfinder__done-icon"
                     icon={faCheck}
                 />
-                <span className="viewfinder__done-text">{entry.control}</span>
+                <ViewLink
+                    slug={slug}
+                    view={entry.views[entry.active]}
+                    className="viewfinder__earlier-view"
+                    disabled={disabled}
+                    onClick={onShow}
+                >
+                    {entry.control}
+                </ViewLink>
             </p>
         )
     return (
         <ul className="viewfinder__earlier-views">
             {entry.views.map((view, index) => (
                 <li key={index}>
-                    <button
+                    <ViewLink
+                        slug={slug}
+                        view={view}
                         className={cx("viewfinder__earlier-view", {
                             "viewfinder__earlier-view--chosen":
                                 index === entry.active,
                         })}
-                        type="button"
                         disabled={disabled}
                         onClick={() => onPick(index)}
                     >
                         {view.label}
-                    </button>
+                    </ViewLink>
                 </li>
             ))}
         </ul>

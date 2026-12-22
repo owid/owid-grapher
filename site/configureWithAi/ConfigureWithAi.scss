@@ -1051,3 +1051,59 @@ $drawer-radius: 12px;
         color: $blue-90;
     }
 }
+
+// A tiny thumbnail of a view in the thread, the height of a line of text
+.viewfinder__thumb {
+    flex-shrink: 0;
+    width: 24px;
+    height: 16px;
+    margin-right: 8px;
+    border: 1px solid $gray-20;
+    background: $white;
+    object-fit: cover;
+    vertical-align: -3px;
+}
+
+.viewfinder__thumb--icon {
+    box-sizing: border-box;
+    padding: 2px;
+    color: $gray-60;
+}
+
+.viewfinder .viewfinder__earlier-view {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+.viewfinder__done-text {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+// The view previewed on hover, as for chart links in articles
+.viewfinder__hover-preview img {
+    display: block;
+    width: 400px;
+    max-width: 100%;
+    height: auto;
+}
+
+.viewfinder__hover-preview--table {
+    width: 300px;
+    padding: 8px;
+}
+
+.viewfinder
+    .viewfinder__earlier-view:hover:not(:disabled)
+    .viewfinder__link-text {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.viewfinder .viewfinder__earlier-view:hover:not(:disabled) .viewfinder__thumb {
+    border-color: $blue-50;
+}
+
+.viewfinder .viewfinder__done--earlier .viewfinder__earlier-view {
+    font-size: inherit;
+}

@@ -60,7 +60,7 @@ function formatPreviewValue(
  * A table view drawn as a small live table, since the thumbnail service
  * can't draw tables: the first rows, with the view's filter and sort
  */
-function TablePreview({ view }: { view: ConfigureWithAiView }) {
+export function TablePreview({ view }: { view: ConfigureWithAiView }) {
     const preview = view.tablePreview
     if (!preview) return null
     const column = view.tableSort?.column
@@ -89,6 +89,17 @@ const iconForTab = (tab: string): IconDefinition =>
           : BAR_TABS.includes(tab)
             ? faChartColumn
             : faChartLine
+
+/** The icon for a view's tab */
+export function TabIcon({
+    tab,
+    className,
+}: {
+    tab: string
+    className?: string
+}) {
+    return <FontAwesomeIcon className={className} icon={iconForTab(tab)} />
+}
 
 /** Eight short rays that turn slowly while the model works */
 function ThinkingIcon() {
