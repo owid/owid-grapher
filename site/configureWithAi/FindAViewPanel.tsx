@@ -406,7 +406,10 @@ function AskBox({
             ) : (
                 <button
                     key="find"
-                    className="viewfinder__round viewfinder__submit"
+                    className={cx("viewfinder__round viewfinder__submit", {
+                        // Grey until the reader has typed something
+                        "viewfinder__submit--empty": !text.trim(),
+                    })}
                     type="submit"
                     aria-label="Find views"
                     disabled={!query || disabled}

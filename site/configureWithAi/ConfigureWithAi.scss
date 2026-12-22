@@ -279,6 +279,12 @@ $drawer-radius: 12px;
     }
 }
 
+.viewfinder .viewfinder__submit--empty,
+.viewfinder .viewfinder__submit--empty:hover:not(:disabled) {
+    background: $gray-20;
+    color: $gray-60;
+}
+
 .viewfinder .viewfinder__stop {
     position: absolute;
     right: 6px;
