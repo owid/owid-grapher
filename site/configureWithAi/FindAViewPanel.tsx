@@ -1,14 +1,24 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from "react"
 import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import {
     faArrowUp,
+    faCheck,
     faChevronDown,
     faChevronUp,
+    faClockRotateLeft,
+    faRotateLeft,
     faXmark,
 } from "@fortawesome/free-solid-svg-icons"
 import type {
     FindAViewPrompts,
+    HistoryEntry,
     PanelState,
     PanelStore,
 } from "./configureWithAiStore.js"
@@ -136,6 +146,19 @@ export function FindAViewPanel({
                 >
                     <header className="viewfinder__card-header">
                         <h3 className="viewfinder__heading">Find a view</h3>
+                        {layout === "expanded" &&
+                            (state.history.length > 0 ||
+                                state.request.status !== "idle") && (
+                                <button
+                                    className="viewfinder__new-search"
+                                    type="button"
+                                    disabled={state.isBusy}
+                                    onClick={() => store.newSearch()}
+                                >
+                                    <FontAwesomeIcon icon={faRotateLeft} />
+                                    New search
+                                </button>
+                            )}
                         <button
                             className="viewfinder__close"
                             type="button"
@@ -163,14 +186,20 @@ export function FindAViewPanel({
                         <Answers store={store} state={state} ask={ask} />
                     )}
 
+                    {layout === "expanded" && (
+                        <BackToLatest store={store} state={state} />
+                    )}
+
                     <AskBox
                         // A new question clears the box
                         key={state.currentId ?? "start"}
                         suggestions={suggestions}
                         placeholder={
-                            layout === "expanded"
-                                ? "Describe another view"
-                                : "Describe a view…"
+                            layout !== "expanded"
+                                ? "Describe a view…"
+                                : current
+                                  ? "Change this view, or describe another"
+                                  : "Describe a view"
                         }
                         isThinking={state.request.status === "thinking"}
                         disabled={state.isBusy}
@@ -183,7 +212,12 @@ export function FindAViewPanel({
     )
 }
 
-/** After a request: what was asked, then the views to choose from */
+/**
+ * After a request: the thread of requests, oldest first, with the latest
+ * just above the request box. The one on the chart shows its views (or, for
+ * a direct edit, what was done); earlier ones fold to their titles, and
+ * clicking one goes back to it.
+ */
 function Answers({
     store,
     state,
@@ -193,27 +227,228 @@ function Answers({
     state: PanelState
     ask: (query: string) => void
 }) {
-    const { request, isBusy } = state
-    const current = state.history.find((e) => e.id === state.currentId)
-    const isIdle = request.status === "idle" || request.status === "stopped"
-    const asked =
-        request.status !== "idle" ? request.query : (current?.query ?? "")
+    const { request, isBusy, history, currentId } = state
+    const isPending = request.status !== "idle"
+    const thread = [...history].reverse()
+    // Requests after the one on the chart wait behind "Back to the latest"
+    const currentIndex = thread.findIndex((e) => e.id === currentId)
+    const shown = thread.slice(0, currentIndex + 1)
+    const scrollRef = useRef<HTMLDivElement>(null)
+    const focusRef = useRef<HTMLDivElement>(null)
+
+    // A new request or answer scrolls up to its request, so the reader sees
+    // what was asked and the start of the answer
+    const focusKey = isPending
+        ? `pending-${request.status}`
+        : `entry-${currentId}`
+    useLayoutEffect(() => {
+        const scroller = scrollRef.current
+        const target = focusRef.current
+        // Only when what's in focus changes, not on every render
+        if (!scroller || !target || scroller.dataset.focus === focusKey) return
+        scroller.dataset.focus = focusKey
+        scroller.scrollTop = target.offsetTop - 8
+    }, [focusKey])
+
+    if (!shown.length && !isPending)
+        return (
+            <div className="viewfinder__answers">
+                <div className="viewfinder__thread">
+                    <p className="viewfinder__intro">
+                        Describe the view of this chart you want. We’ll match it
+                        with the closest available in this chart.
+                    </p>
+                    {state.cleared?.length ? (
+                        <button
+                            className="viewfinder__earlier"
+                            type="button"
+                            onClick={() => store.restoreCleared()}
+                        >
+                            <FontAwesomeIcon icon={faClockRotateLeft} />
+                            <span>
+                                Earlier:{" "}
+                                {state.cleared[state.cleared.length - 1].query}
+                            </span>
+                        </button>
+                    ) : null}
+                </div>
+            </div>
+        )
 
     return (
-        <div className="viewfinder__answers">
-            {asked && <p className="viewfinder__asked">{asked}</p>}
-            <RequestStatus state={state} slug={store.slug} ask={ask} />
-            {current && isIdle && (
-                <ViewChoices
-                    key={current.id}
-                    store={store}
-                    entry={current}
-                    isBusy={isBusy}
-                    arrival={state.arrival}
-                    checkTableFor={state.checkTableFor}
-                />
-            )}
+        <div className="viewfinder__answers" ref={scrollRef}>
+            <div className="viewfinder__thread">
+                {shown.map((entry) => {
+                    // While a request is pending, every earlier one is folded
+                    const isCurrent = entry.id === currentId && !isPending
+                    return (
+                        <div
+                            key={entry.id}
+                            className="viewfinder__turn"
+                            ref={isCurrent ? focusRef : undefined}
+                        >
+                            {isCurrent ? (
+                                <p className="viewfinder__asked">
+                                    {entry.query}
+                                </p>
+                            ) : (
+                                <button
+                                    className="viewfinder__asked viewfinder__asked--earlier"
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => store.showEarlier(entry.id)}
+                                >
+                                    {entry.query}
+                                </button>
+                            )}
+                            {isCurrent ? (
+                                entry.control ? (
+                                    <ControlDone
+                                        entry={entry}
+                                        disabled={isBusy}
+                                        onUndo={() => store.undo(entry.id)}
+                                    />
+                                ) : (
+                                    <ViewChoices
+                                        store={store}
+                                        entry={entry}
+                                        isBusy={isBusy}
+                                        arrival={state.arrival}
+                                        checkTableFor={state.checkTableFor}
+                                    />
+                                )
+                            ) : (
+                                <EarlierTurn
+                                    entry={entry}
+                                    disabled={isBusy}
+                                    onPick={(index) =>
+                                        store.showEarlier(entry.id, index)
+                                    }
+                                />
+                            )}
+                        </div>
+                    )
+                })}
+                {isPending ? (
+                    <div className="viewfinder__turn" ref={focusRef}>
+                        <p className="viewfinder__asked">{request.query}</p>
+                        <RequestStatus
+                            state={state}
+                            slug={store.slug}
+                            ask={ask}
+                        />
+                    </div>
+                ) : (
+                    <RequestStatus state={state} slug={store.slug} ask={ask} />
+                )}
+            </div>
         </div>
+    )
+}
+
+/** A direct edit of the view, done like a control: what was done, and Undo */
+function ControlDone({
+    entry,
+    disabled,
+    onUndo,
+}: {
+    entry: HistoryEntry
+    disabled: boolean
+    onUndo: () => void
+}) {
+    return (
+        <p className="viewfinder__done" role="status">
+            <FontAwesomeIcon className="viewfinder__done-icon" icon={faCheck} />
+            <span className="viewfinder__done-text">{entry.control}</span>
+            <button
+                className="viewfinder__done-undo"
+                type="button"
+                disabled={disabled}
+                onClick={onUndo}
+            >
+                Undo
+            </button>
+        </p>
+    )
+}
+
+/** An earlier request, folded: its views' titles, which go back to them */
+function EarlierTurn({
+    entry,
+    disabled,
+    onPick,
+}: {
+    entry: HistoryEntry
+    disabled: boolean
+    onPick: (index: number) => void
+}) {
+    if (entry.control)
+        return (
+            <p className="viewfinder__done viewfinder__done--earlier">
+                <FontAwesomeIcon
+                    className="viewfinder__done-icon"
+                    icon={faCheck}
+                />
+                <span className="viewfinder__done-text">{entry.control}</span>
+            </p>
+        )
+    return (
+        <ul className="viewfinder__earlier-views">
+            {entry.views.map((view, index) => (
+                <li key={index}>
+                    <button
+                        className={cx("viewfinder__earlier-view", {
+                            "viewfinder__earlier-view--chosen":
+                                index === entry.active,
+                        })}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onPick(index)}
+                    >
+                        {view.label}
+                    </button>
+                </li>
+            ))}
+        </ul>
+    )
+}
+
+/**
+ * When the chart shows an earlier request: says that asking from here
+ * replaces the requests after it, and offers the way back to them
+ */
+function BackToLatest({
+    store,
+    state,
+}: {
+    store: PanelStore
+    state: PanelState
+}) {
+    const latest = state.history[0]
+    if (
+        !latest ||
+        state.currentId === latest.id ||
+        state.request.status !== "idle"
+    )
+        return null
+    const later = state.history.filter(
+        (e) => state.currentId === null || e.id > state.currentId
+    ).length
+    return (
+        <p className="viewfinder__back">
+            <span>
+                Asking from here replaces the{" "}
+                {later === 1 ? "later request" : `${later} later requests`}.
+            </span>
+            <button
+                className="viewfinder__back-button"
+                type="button"
+                disabled={state.isBusy}
+                onClick={() => store.goBackTo(latest.id)}
+            >
+                Back to the latest
+            </button>
+        </p>
     )
 }
 

@@ -264,6 +264,7 @@ describe(sanitizeViews, () => {
             interpretation: "",
             searchQuery: null,
             followUp: null,
+            control: null,
             views: [],
             dropped: [],
         })
@@ -280,6 +281,26 @@ describe(sanitizeViews, () => {
         expect(
             sanitizeViews({ views: [], followUp: "Add Ghana" }, singleChart)
                 .followUp
+        ).toBeNull()
+    })
+
+    it("keeps what a direct edit did only when it returns a single view", () => {
+        const view = { label: "Line chart", tab: "line", entities: [] }
+        expect(
+            sanitizeViews(
+                { views: [view], control: " Added China " },
+                singleChart
+            ).control
+        ).toBe("Added China")
+        // Two views means there was a choice to make, so it isn't an edit
+        expect(
+            sanitizeViews(
+                {
+                    views: [view, { ...view, tab: "table" }],
+                    control: "Added China",
+                },
+                singleChart
+            ).control
         ).toBeNull()
     })
 

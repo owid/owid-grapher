@@ -478,6 +478,11 @@ export interface SanitizedReply {
     searchQuery: string | null
     /** A next request that builds on this one, suggested in the request box */
     followUp: string | null
+    /**
+     * Set when the request was a direct edit of the view on the chart, such
+     * as "add China": what was done, e.g. "Added China". There is then one view.
+     */
+    control: string | null
     views: ViewfinderView[]
     dropped: string[]
 }
@@ -712,7 +717,7 @@ Countries with a value in each year${md ? " (this combination)" : ""}: ${coverag
 
 ## Reply format
 Reply with ONLY a JSON object, no other text:
-{"interpretation": string, "searchQuery": string|null, "followUp": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange", "from": number|null, "n": number, "year": number, "continent": string|null}|null}]}
+{"interpretation": string, "searchQuery": string|null, "followUp": string|null, "control": string|null, "views": [{"label": string, "note": string|null, "closestMatch": boolean, ${md ? '"options": object, ' : ""}"tab": string, "entities": string[], "time": string|null, "mapRegion": string|null, "tableSort": {"column": "value"|"change"|"relativeChange"|"entity", "order": "asc"|"desc"}|null, "tableFilter": "selection"|null, "rank": {"order": "highest"|"lowest", "by": "value"|"change"|"relativeChange", "from": number|null, "n": number, "year": number, "continent": string|null}|null}]}
 
 Rules:
 - 2 to 4 views, best first. Vary them across tabs${md ? " and options" : ""} where that helps (e.g. a line chart, a bar chart, a map). Offer a table only when it adds what a chart can't: a ranking of more countries than a chart shows well (about 15), exact values to look up, or the change between two years; not as a copy of a chart view.
@@ -721,6 +726,7 @@ Rules:
 - "closestMatch": true when the view stands in for something this data doesn't have (e.g. high-income countries for an "OECD average", or a threshold income for an average income); the note then says what it stands in for and how it differs. Otherwise false.
 - "interpretation": only shown when no views are returned. Then it tells the reader plainly why this chart can't show what they asked for: one or two short, complete sentences (max 30 words) about what this chart has and lacks, e.g. "This chart only has emissions per person, not total emissions." or "This chart's data starts in 1990, so it can't go back to 1950." Don't describe the reader ("Wants…", "You asked…"); don't suggest other charts (the panel does that). When views are returned, a short sentence on how you understood the request.
 - "followUp": a natural next request that builds on this one, as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map". It must be answerable with this chart. null when no views are returned.
+- "control": only for a request that is a direct edit of the view currently shown and leaves nothing to choose, the kind of thing the chart's own controls do: add or remove named countries ("add China", "remove India"), change the current view's years ("start in 1990", "only up to 2010"), switch to another tab ("as a map", "show the table") or sort the table. Then return exactly ONE view, the current view with only that edit, and set "control" to what was done, in the past tense, as the chart's controls would put it (max 30 characters): "Added China", "Removed India and Peru", "Started in 1990", "Switched to the map". A request that could be shown in more than one way is not a control, however specific it is: "China and India since 1990" (a line chart? a slope chart? bars?), "compare with Asia", "the 10 highest", "only Africa" when that changes which countries are picked. Return views as usual for those, with "control": null. Also null for a first request about the chart.
 - "searchQuery": when this chart can't answer but another of our charts might, a short search for that data (e.g. "cumulative CO2 emissions" for "show cumulative emissions"), else null. It finds charts with our site search, which matches chart titles, so use 2 to 5 words a chart title would use, with no countries or years.
 ${md ? `- "options": one combination from the list above, as an object with exactly its keys, e.g. ${optStr(md.views[0].dims)}. Read the options' descriptions and pick the measure that matches what was asked.\n- "tab" must be one of that combination's tabs.` : `- "tab" must be one of: ${tabs.join(", ")}.`}
 - "rank": for any view that ranks or picks the top or bottom countries ("highest", "10 lowest", "worst in Europe", "fallen most since 1990"). "by" is "value" (the value in "year"), "change" or "relativeChange" (from "from" to "year"; "lowest" = the largest falls, "highest" = the largest rises). A ranking of change shows best as a slope chart, a line chart or a table. Code then picks the countries from the full data, so don't name them in the label; "entities" lists only countries to show next to them, such as one the request compares against (else []). "n" is at most ${MAX_RANKED}; for more, rank in a table without "rank" instead, and don't quote counts of countries in the note (code adds them). "year" must be one most of them have data for (see the coverage line); "continent" one of ${CONTINENTS.join(", ")}, or null for the world. The table and bar chart show that year; a table shows only the ranked countries, sorted. Code adds a line saying how the countries were picked, so the note only gives the reason for the choice.${md ? " It works on any combination: code ranks with that combination's own data." : ""} Otherwise null.
@@ -937,6 +943,12 @@ export function sanitizeViews(
         searchQuery:
             typeof reply.searchQuery === "string" && reply.searchQuery.trim()
                 ? reply.searchQuery.trim().slice(0, 80)
+                : null,
+        control:
+            views.length === 1 &&
+            typeof reply.control === "string" &&
+            reply.control.trim()
+                ? reply.control.trim().slice(0, 40)
                 : null,
         followUp:
             views.length &&

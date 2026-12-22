@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { PanelStore, type ChartAdapter } from "./configureWithAiStore.js"
+
+vi.mock("../../settings/clientSettings.mjs", () => ({
+    CONFIGURE_WITH_AI_API_URL: "/api/configure-with-ai",
+}))
+
+const view = (label: string) => ({
+    label,
+    note: null,
+    tab: "line",
+    entities: [],
+    time: null,
+    mapRegion: null,
+    tableSort: null,
+    tableFilter: null,
+    closestMatch: false,
+    facts: null,
+})
+
+/** Answers each request with the given views and control */
+function answer(views: string[], control: string | null = null): void {
+    vi.mocked(fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+            interpretation: "",
+            views: views.map(view),
+            followUp: null,
+            control,
+            runId: "run",
+            usage: {},
+        }),
+    } as Response)
+}
+
+describe(PanelStore, () => {
+    let adapter: ChartAdapter
+    let store: PanelStore
+    const queries = (): string[] =>
+        store.getState().history.map((e) => e.query)
+
+    beforeEach(() => {
+        vi.stubGlobal("fetch", vi.fn())
+        // Answers go on the chart at once, without the arrival animation
+        vi.stubGlobal("matchMedia", () => ({ matches: true }))
+        adapter = {
+            slug: "chart",
+            getQueryStr: () => "",
+            getTableSort: () => null,
+            applyView: vi.fn(),
+            getAvailableEntityNames: () => [],
+            restoreStart: vi.fn(),
+        }
+        store = new PanelStore(adapter)
+    })
+
+    it("replaces the later requests when the reader asks from an earlier one", async () => {
+        answer(["Largest falls"])
+        await store.ask("fallen fastest", "model")
+        answer(["Largest falls in Asia"])
+        await store.ask("only Asia", "model")
+        answer(["Largest falls in Africa"])
+        await store.ask("only Africa", "model")
+
+        const first = store.getState().history[2]
+        store.showEarlier(first.id)
+        answer(["Highest rates"])
+        await store.ask("highest rates", "model")
+
+        expect(queries()).toEqual(["highest rates", "fallen fastest"])
+    })
+
+    it("takes back a direct edit, returning the chart to the request before it", async () => {
+        answer(["Largest falls in Asia"])
+        await store.ask("only Asia", "model")
+        answer(["Largest falls in Asia, plus China"], "Added China")
+        await store.ask("add China", "model")
+        expect(store.current?.control).toBe("Added China")
+
+        store.undo(store.current!.id)
+
+        expect(queries()).toEqual(["only Asia"])
+        expect(adapter.applyView).toHaveBeenLastCalledWith(
+            expect.objectContaining({ label: "Largest falls in Asia" })
+        )
+    })
+
+    it("clears the thread on a new search, and brings it back on request", async () => {
+        answer(["Largest falls"])
+        await store.ask("fallen fastest", "model")
+
+        store.newSearch()
+        expect(queries()).toEqual([])
+
+        store.restoreCleared()
+        expect(queries()).toEqual(["fallen fastest"])
+        expect(store.current?.query).toBe("fallen fastest")
+    })
+})

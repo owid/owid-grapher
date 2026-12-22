@@ -64,6 +64,8 @@ export interface HistoryEntry {
     views: ConfigureWithAiView[]
     /** A next request the request box suggests */
     followUp: string | null
+    /** For a direct edit of the view on the chart (e.g. "add China"): what was done, e.g. "Added China" */
+    control: string | null
     active: number
     runId: string
     usage: Usage
@@ -90,8 +92,14 @@ export interface PanelState {
     request: Request
     /** Newest first */
     history: HistoryEntry[]
-    /** The entry on the chart; null when it shows the chart as opened */
+    /**
+     * The entry on the chart; null when it shows the chart as opened. When
+     * it's an earlier entry, the later ones wait behind "Back to the latest"
+     * and a new request replaces them.
+     */
     currentId: number | null
+    /** The thread "New search" cleared, which can be brought back */
+    cleared: HistoryEntry[] | null
     /** Set while an MDim page loads another view; history and views wait for it */
     isBusy: boolean
     prompts: PromptsState
@@ -151,6 +159,7 @@ export class PanelStore {
         request: { status: "idle" },
         history: [],
         currentId: null,
+        cleared: null,
         isBusy: false,
         prompts: { status: "idle" },
         arrival: null,
@@ -222,8 +231,50 @@ export class PanelStore {
             request: { status: "idle" },
             history: [],
             currentId: null,
+            cleared: null,
             checkTableFor: null,
         })
+    }
+
+    /**
+     * Starts a new thread: the requests so far are cleared (one click brings
+     * them back) and the chart keeps the view it shows
+     */
+    newSearch(): void {
+        if (this.state.isBusy) return
+        if (this.viewTimer) this.applyCurrent()
+        const pending = this.abortController
+        this.abortController = null
+        pending?.abort()
+        this.update({
+            request: { status: "idle" },
+            history: [],
+            currentId: null,
+            cleared: this.state.history.length
+                ? this.state.history
+                : this.state.cleared,
+            arrival: null,
+            checkTableFor: null,
+        })
+    }
+
+    /** Brings back the thread "New search" cleared, on its latest request */
+    restoreCleared(): void {
+        const { cleared } = this.state
+        if (!cleared?.length || this.state.isBusy) return
+        this.update({ history: cleared, cleared: null })
+        this.goBackTo(cleared[0].id)
+    }
+
+    /** Takes back a direct edit: the chart returns to the request before it */
+    undo(id: number): void {
+        const index = this.state.history.findIndex((e) => e.id === id)
+        if (index === -1 || this.state.isBusy) return
+        const previous = this.state.history[index + 1]
+        this.update({
+            history: this.state.history.filter((e) => e.id !== id),
+        })
+        this.goBackTo(previous?.id ?? null)
     }
 
     reopen(): void {
@@ -297,15 +348,23 @@ export class PanelStore {
                 interpretation: body.interpretation,
                 views: body.views,
                 followUp: body.followUp ?? null,
+                control: body.control ?? null,
                 active: 0,
                 runId: body.runId,
                 usage: body.usage,
             }
             this.clearViewTimer()
-            const animate = !prefersReducedMotion()
+            // A direct edit goes straight on the chart, like a control would
+            const animate = !prefersReducedMotion() && !entry.control
+            // Asking from an earlier request replaces the ones after it
+            const { currentId } = this.state
+            const earlier = this.state.history.filter(
+                (e) => currentId !== null && e.id <= currentId
+            )
             this.update({
                 request: { status: "idle" },
-                history: [entry, ...this.state.history].slice(0, MAX_HISTORY),
+                history: [entry, ...earlier].slice(0, MAX_HISTORY),
+                cleared: null,
                 currentId: entry.id,
                 arrival: animate ? { id: entry.id, started: Date.now() } : null,
                 checkTableFor: null,
@@ -407,6 +466,15 @@ export class PanelStore {
         this.replaceEntry({ ...entry, active: index })
         this.update({ checkTableFor: index })
         this.adapter.applyView(table)
+    }
+
+    /** Goes back to an earlier request, optionally to another of its views */
+    showEarlier(id: number, viewIndex?: number): void {
+        const entry = this.state.history.find((e) => e.id === id)
+        if (!entry || this.state.isBusy) return
+        if (viewIndex !== undefined && viewIndex !== entry.active)
+            this.replaceEntry({ ...entry, active: viewIndex })
+        this.goBackTo(id)
     }
 
     goBackTo(id: number | null): void {
