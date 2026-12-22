@@ -946,7 +946,7 @@ Rules:
 - "closestMatch": true when the view stands in for something this data doesn't have (e.g. high-income countries for an "OECD average", or a threshold income for an average income); the note then says what it stands in for and how it differs. Otherwise false.
 - "interpretation": only shown when no views are returned. Then it tells the reader plainly why this chart can't show what they asked for: one or two short, complete sentences (max 30 words) about what this chart has and lacks, e.g. "This chart only has emissions per person, not total emissions." or "This chart's data starts in 1990, so it can't go back to 1950." Don't describe the reader ("Wants…", "You asked…"); don't suggest other charts (the panel does that). When views are returned, a short sentence on how you understood the request.
 - "followUp": a natural next request that builds on this one: "text" as the reader would type it (max 60 characters), e.g. "Add Ghana and Kenya", "Only since 2000", "How does this compare with Asia?", "Show it as a map", and "view" the one view that answers it, in the same form as the views above (it's shown as is when the reader picks the suggestion, without asking you again). Suggest only what this chart can show exactly: other countries, years, tabs, rankings${md ? " and the options listed above" : ""}. Never a measure the chart doesn't have, such as a share, total, average or per-capita figure, unless it is ${md ? "one of the options" : "the chart's own measure"}. null when no views are returned, or when nothing fits without "closestMatch".
-- "control": only for a request that is a direct edit of the view currently shown and leaves nothing to choose, the kind of thing the chart's own controls do: add or remove named countries ("add China", "remove India"), change the current view's years ("start in 1990", "only up to 2010"), switch to another tab ("as a map", "show the table") or sort the table. Then return exactly ONE view, the current view with only that edit, and set "control" to what was done, in the past tense, as the chart's controls would put it (max 30 characters): "Added China", "Removed India and Peru", "Started in 1990", "Switched to the map". A request that could be shown in more than one way is not a control, however specific it is: "China and India since 1990" (a line chart? a slope chart? bars?), "compare with Asia", "the 10 highest", "only Africa" when that changes which countries are picked. Return views as usual for those, with "control": null. Also null for a first request about the chart.
+- "control": only for a request that is a direct edit of the view currently shown and leaves nothing to choose, the kind of thing the chart's own controls do: add or remove named countries ("add China", "remove India"), change the current view's years ("start in 1990", "only up to 2010"), switch to another tab ("as a map", "show the table") or sort the table. Then return exactly ONE view, the current view with only that edit, and set "control" to what was done, in the past tense, as the chart's controls would put it (max 30 characters): "Added China", "Removed India and Peru", "Started in 1990", "Switched to the map". A request that could be shown in more than one way is not a control, however specific it is: "China and India since 1990" (a line chart? a slope chart? bars?), "compare with Asia", "the 10 highest", "only Africa" when that changes which countries are picked. Return views as usual for those, with "control": null. "Show it as a line chart" or "as bars" is a control: the current view on another tab.
 - "searchQuery": when this chart can't answer but another of our charts might, a short search for that data (e.g. "cumulative CO2 emissions" for "show cumulative emissions"), else null. It finds charts with our site search, which matches chart titles, so use 2 to 5 words a chart title would use, with no countries or years.
 ${md ? `- "options": one combination from the list above, as an object with exactly its keys, e.g. ${optStr(md.views[0].dims)}. Read the options' descriptions and pick the measure that matches what was asked.\n- "tab" must be one of that combination's tabs.` : `- "tab" must be one of: ${tabs.join(", ")}.`}
 - "rank": for any view that ranks or picks the top or bottom countries ("highest", "10 lowest", "worst in Europe", "fallen most since 1990"). "by" is "value" (the value in "year"), "change" or "relativeChange" (from "from" to "year"; "lowest" = the largest falls, "highest" = the largest rises), or one of the table's extra metrics in "year": "population", "gdpPerCapita" (in international-$) or "gdp" (e.g. "the most populous countries", "the largest economies"); the chart still shows its own measure for the countries picked. "filters" (else []) keeps only countries above ("gt") or below ("lt") a value of those metrics, e.g. population above 50000000 for "large countries", GDP per capita above 30000 for "rich" or "high-income" countries. There's no income-group column: approximate an income group with a GDP per capita cut-off, and say so in the note. A ranking of change shows best as a slope chart or a line chart. Code then picks the countries from the full data, so don't name them in the label. A ranking starts from an empty selection: "entities" lists only countries the reader names in THIS request to show next to the ranked ones, e.g. Kenya in "the 10 highest in Africa, and Kenya" (else []). Never carry countries over from the current view or earlier requests into a ranking, however much the thread was about them: the title would no longer say what's shown. "n" is at most ${MAX_RANKED}; for more, show the map instead, and don't quote counts of countries in the note (code adds them). "year" must be one most of them have data for (see the coverage line); "continent" one of ${CONTINENTS.join(", ")}, or null for the world. The bar chart shows that year. Code adds a line saying how the countries were picked, so the note only gives the reason for the choice.${md ? " It works on any combination: code ranks with that combination's own data." : ""} Otherwise null.
@@ -1271,18 +1271,58 @@ export function sanitizeViews(
             typeof reply.searchQuery === "string" && reply.searchQuery.trim()
                 ? reply.searchQuery.trim().slice(0, 80)
                 : null,
+        // A single view that is the current one with one control changed is
+        // a control even when the model didn't say so
         control:
-            views.length === 1 &&
-            typeof reply.control === "string" &&
-            reply.control.trim()
-                ? reply.control.trim().slice(0, 40)
-                : null,
+            views.length !== 1
+                ? null
+                : typeof reply.control === "string" && reply.control.trim()
+                  ? reply.control.trim().slice(0, 40)
+                  : controlFor(views[0], ctx),
         followUp: views.length
             ? checkFollowUp(reply.followUp, ctx, combinations, dropped)
             : null,
         views,
         dropped,
     }
+}
+
+const tabName = (tab: string): string =>
+    tab === "map" || tab === "table"
+        ? tab
+        : tab === "discrete-bar"
+          ? "bar chart"
+          : `${tab.replace(/-/g, " ")} chart`
+
+/**
+ * What a view changes about the view shown, put as the chart's controls
+ * would, when it changes just one thing: the tab, or which countries
+ */
+export function controlFor(
+    view: ViewfinderView,
+    ctx: ChartContext
+): string | null {
+    if (view.closestMatch) return null
+    if (
+        ctx.mdim &&
+        Object.entries(ctx.mdim.current).some(
+            ([dim, choice]) => view.options?.[dim] !== choice
+        )
+    )
+        return null
+    const before = new Set(ctx.selected)
+    const after = new Set(view.entities)
+    const added = view.entities.filter((e) => !before.has(e))
+    const removed = ctx.selected.filter((e) => !after.has(e))
+    const sameTime = (view.time ?? null) === (ctx.currentTime ?? null)
+    const sameTab = view.tab === ctx.currentTab
+    if (!sameTab && sameTime && !added.length && !removed.length)
+        return `Switched to the ${tabName(view.tab)}`
+    if (sameTab && sameTime && added.length && !removed.length)
+        return `Added ${listNames(added)}`.slice(0, 40)
+    if (sameTab && sameTime && removed.length && !added.length)
+        return `Removed ${listNames(removed)}`.slice(0, 40)
+    return null
 }
 
 /**

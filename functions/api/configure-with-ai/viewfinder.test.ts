@@ -613,6 +613,29 @@ describe("ranked changes", () => {
     })
 })
 
+describe("a single view that changes one control", () => {
+    it("is answered as a control, even when the model didn't say so", () => {
+        const ctx = {
+            ...singleChart,
+            tabs: [...singleChart.tabs, "slope"],
+            currentTab: "slope",
+            currentTime: "1990..2022",
+            selected: ["Canada", "India"],
+        }
+        const view = (tab: string, entities: string[]) =>
+            sanitizeViews(
+                { views: [{ tab, entities, time: "1990..2022" }] },
+                ctx
+            )
+        expect(view("line", ["Canada", "India"]).control).toBe(
+            "Switched to the line chart"
+        )
+        expect(view("slope", ["Canada"]).control).toBe("Removed India")
+        // Two changes at once are a new view, not a control
+        expect(view("line", ["Canada"]).control).toBeNull()
+    })
+})
+
 describe("the note under a ranked view", () => {
     const rank = {
         order: "lowest",
