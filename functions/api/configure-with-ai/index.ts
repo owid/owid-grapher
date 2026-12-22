@@ -122,7 +122,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
             /** Time spent loading other combinations' data */
             combinationsMs: Date.now() - rankStarted,
         }
-        const clean = sanitizeViews(reply, ctx, combinations)
+        const clean = sanitizeViews(reply, ctx, combinations, query)
         // One JSON line per run; read them back with `pm2 logs site` on staging
         console.log(
             JSON.stringify({

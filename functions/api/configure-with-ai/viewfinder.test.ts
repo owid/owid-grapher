@@ -10,6 +10,7 @@ import {
     parseJsonReply,
     rankEntities,
     sourceRow,
+    isNamedInRequest,
     sanitizePrompts,
     sanitizeSuggestions,
     sanitizeViews,
@@ -601,6 +602,49 @@ describe("ranked views", () => {
         })
     })
 
+    it("keeps a country next to a ranking only when the request names it, and says so in the title", () => {
+        const reply = {
+            views: [
+                {
+                    label: "Highest rates, 2022",
+                    tab: "line",
+                    // Canada was on the chart before, so the model kept it
+                    entities: ["Canada"],
+                    rank: {
+                        order: "highest",
+                        n: 1,
+                        year: 2022,
+                        continent: "Asia",
+                    },
+                },
+            ],
+        }
+        const carried = sanitizeViews(
+            reply,
+            singleChart,
+            new Map(),
+            "the highest in Asia"
+        )
+        expect(carried.views[0]).toMatchObject({
+            entities: ["India"],
+            label: "Highest rates, 2022",
+        })
+        expect(carried.dropped).toEqual([
+            "Canada next to a ranking it doesn't name",
+        ])
+
+        const asked = sanitizeViews(
+            reply,
+            singleChart,
+            new Map(),
+            "the highest in Asia, and canada"
+        )
+        expect(asked.views[0]).toMatchObject({
+            entities: ["India", "Canada"],
+            label: "Highest rates, and Canada, 2022",
+        })
+    })
+
     it("says how many countries shown lack data for a single year", () => {
         const { views } = sanitizeViews(
             {
@@ -741,6 +785,35 @@ describe(sanitizePrompts, () => {
     it("gives null when no link is usable", () => {
         expect(sanitizePrompts({ links: [] })).toBeNull()
         expect(sanitizePrompts("not an object")).toBeNull()
+    })
+})
+
+describe(isNamedInRequest, () => {
+    const entity = (name: string, code?: string) => ({
+        name,
+        code,
+        type: "country" as const,
+    })
+
+    it("finds a country by its name, a common variant or its code", () => {
+        expect(isNamedInRequest("add world average", entity("World"))).toBe(
+            true
+        )
+        expect(
+            isNamedInRequest("and the US", entity("United States", "USA"))
+        ).toBe(true)
+        expect(
+            isNamedInRequest("compare with KEN", entity("Kenya", "KEN"))
+        ).toBe(true)
+    })
+
+    it("doesn't mistake ordinary words for codes", () => {
+        expect(
+            isNamedInRequest("can you show the top 10", entity("Canada", "CAN"))
+        ).toBe(false)
+        expect(
+            isNamedInRequest("the 10 highest in Africa", entity("Kenya", "KEN"))
+        ).toBe(false)
     })
 })
 
