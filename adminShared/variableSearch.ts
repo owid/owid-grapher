@@ -51,6 +51,21 @@ export function parseSearchQuery(query: string): SearchTerm[] {
     return splitSearchTerms(query).map(parseSearchTerm)
 }
 
+/**
+ * Re-quotes a parsed term for putting back into a search string, keeping any
+ * leading `-` and `field:` outside the quotes so `-"world bank"` and
+ * `tag:"Air Pollution"` stay readable.
+ */
+export function formatSearchTerm(term: SearchTerm): string {
+    if (!/\s/.test(term.raw)) return term.raw
+    if (term.field !== undefined) {
+        const colon = term.raw.indexOf(":")
+        return `${term.raw.slice(0, colon + 1)}"${term.value}"`
+    }
+    const body = term.negate ? term.raw.slice(1) : term.raw
+    return `${term.negate ? "-" : ""}"${body}"`
+}
+
 export interface SearchFieldHelp {
     name: string
     /** Only string fields have their value highlighted in the results. */

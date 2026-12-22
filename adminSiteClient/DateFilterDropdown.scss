@@ -1,0 +1,33 @@
+.date-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px 0;
+}
+
+.date-filter__row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.date-filter__amount {
+    width: 56px;
+}
+
+.date-filter__unit {
+    width: 84px;
+}
+
+.date-filter__range {
+    width: 240px;
+    margin-left: 24px;
+}
+
+.date-filter__buttons {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 -12px;
+    padding: 7px 8px;
+    border-top: 1px solid #f0f0f0;
+}

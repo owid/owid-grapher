@@ -1,35 +1,30 @@
-import { useCallback } from "react"
+import { startTransition, useOptimistic } from "react"
 import { useSearchParams } from "react-router"
 import { SEARCH_PARAM } from "./variableSearchQuery.js"
 
-// Apart from variableSearchQuery.ts, which the chart editor package bundles
-// without the admin's router
+type SetSearch = (next: string, options?: { push?: boolean }) => void
 
 /**
- * Keeps the search in the URL, so a filtered list can be bookmarked, shared
- * and restored by the back button.
+ * Show edits immediately while the list renders. When the transition settles,
+ * the router supplies the value, even if Back interrupted the edit.
  */
-export function useSearchQueryParam(): [
-    string,
-    (value: string, options?: { push?: boolean }) => void,
-] {
-    const [searchParams, setSearchParams] = useSearchParams()
-    const value = searchParams.get(SEARCH_PARAM) ?? ""
+export function useSearchQueryParam(): [string, SetSearch] {
+    const [params, setParams] = useSearchParams()
+    const [search, showSearch] = useOptimistic(params.get(SEARCH_PARAM) ?? "")
 
-    const setValue = useCallback(
-        (nextValue: string, options?: { push?: boolean }) =>
-            setSearchParams(
-                (params) => {
-                    if (nextValue) params.set(SEARCH_PARAM, nextValue)
-                    else params.delete(SEARCH_PARAM)
-                    return params
-                },
-                // Typing replaces, or every keystroke would be a step back; a
-                // link that narrows the search is a step, so Back returns from it
-                { replace: !options?.push }
-            ),
-        [setSearchParams]
-    )
+    const setSearch: SetSearch = (next, { push = false } = {}) => {
+        if (next === search) return
 
-    return [value, setValue]
+        const updated = new URLSearchParams(params)
+        if (next) updated.set(SEARCH_PARAM, next)
+        else updated.delete(SEARCH_PARAM)
+
+        startTransition(() => {
+            showSearch(next)
+            // Only filter choices should add a step to the browser history.
+            setParams(updated, { replace: !push })
+        })
+    }
+
+    return [search, setSearch]
 }

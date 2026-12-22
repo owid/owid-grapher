@@ -16,7 +16,6 @@ import {
     dayjs,
     DbChartTagJoin,
     TaggableType,
-    copyToClipboard,
     excludeUndefined,
     getWindowUrl,
     setWindowUrl,
@@ -50,10 +49,10 @@ import {
     Table,
     TableColumnsType,
     Tooltip,
-    message,
 } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCopy, faPen, faTrashCan } from "@fortawesome/free-solid-svg-icons"
+import { copyText } from "./copyText.js"
 import { Link } from "./Link.js"
 import { EditableTags } from "./EditableTags.js"
 import { ChartSourceBadge } from "./ChartSourceBadge.js"
@@ -338,11 +337,6 @@ function makeMarkdownLink(chart: ChartListItem, key: CopyOptionKey): string {
         case "grapher-url":
             return `[${chart.title}](${BAKED_GRAPHER_URL}/${chart.slug})`
     }
-}
-
-async function copyText(text: string, what: string): Promise<void> {
-    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
-    else void message.error("Couldn't copy to the clipboard")
 }
 
 function ActionsCell({

@@ -110,9 +110,13 @@ export class AdminLayout extends React.Component<AdminLayoutProps> {
                             </Link>
                         </li>
                         <li className="nav-item">
-                            <a className="nav-link" onClick={this.onToggleFAQ}>
+                            <button
+                                type="button"
+                                className="nav-link"
+                                onClick={this.onToggleFAQ}
+                            >
                                 FAQ
-                            </a>
+                            </button>
                         </li>
                     </ul>
                     <ul className="navbar-nav ml-auto">

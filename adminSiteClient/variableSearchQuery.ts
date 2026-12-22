@@ -1,5 +1,6 @@
 import { parseIntOrUndefined } from "@ourworldindata/utils"
 import {
+    formatSearchTerm,
     parseSearchQuery,
     searchFieldOf,
     SearchFieldHelp,
@@ -51,7 +52,7 @@ export function namesOneDataset(query: string): boolean {
 }
 
 export function plural(count: number, noun: string): string {
-    return `${count} ${noun}${count === 1 ? "" : "s"}`
+    return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`
 }
 
 export interface CatalogPathParts {
@@ -117,14 +118,10 @@ export function fieldedTerms(query: string): string[] {
 
 /** The query with the given terms taken out. */
 export function withoutTerms(query: string, drop: string[]): string {
-    return (
-        parseSearchQuery(query)
-            .map((term) => term.raw)
-            .filter((raw) => !drop.includes(raw))
-            // a phrase has to go back in quotes to stay one term
-            .map((raw) => (/\s/.test(raw) ? `"${raw}"` : raw))
-            .join(" ")
-    )
+    return parseSearchQuery(query)
+        .filter((term) => !drop.includes(term.raw))
+        .map(formatSearchTerm)
+        .join(" ")
 }
 
 /**

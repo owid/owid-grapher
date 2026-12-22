@@ -16,7 +16,6 @@ import {
     TableColumnsType,
     Tooltip,
     Typography,
-    message,
     notification,
 } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
@@ -31,12 +30,8 @@ import {
     BAKED_GRAPHER_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../settings/clientSettings.mjs"
-import {
-    copyToClipboard,
-    excludeNull,
-    excludeUndefined,
-    Json,
-} from "@ourworldindata/utils"
+import { excludeNull, excludeUndefined, Json } from "@ourworldindata/utils"
+import { copyText } from "./copyText.js"
 import { Link } from "./Link.js"
 import { highlightFunctionForSearchWords } from "../adminShared/search.js"
 import {
@@ -216,11 +211,6 @@ function MultiDimCell({
             )}
         </div>
     )
-}
-
-async function copyText(text: string, what: string): Promise<void> {
-    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
-    else void message.error("Couldn't copy to the clipboard")
 }
 
 function ActionsCell({

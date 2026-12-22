@@ -46,6 +46,8 @@ $admin-section: "section:not(:where(.GrapherComponent *))";
 @import "./VariableList.scss";
 @import "./VariableSelector.scss";
 @import "./ChartList.scss";
+@import "./DatasetsIndexPage.scss";
+@import "./DateFilterDropdown.scss";
 @import "./ChartSearchToolbar.scss";
 @import "./SearchHelp.scss";
 @import "./ChartSourceBadge.scss";
@@ -72,13 +74,23 @@ button {
     height: 100%;
 }
 
+// Bootstrap only styles `.nav-link` for links; buttons need their own look removed
+button.nav-link {
+    border: none;
+    background: none;
+    color: $link-color;
+
+    &:hover {
+        color: $link-hover-color;
+    }
+}
+
 $nav-height: 45px;
 
 .AdminApp {
     height: 100%;
 
     button,
-    a,
     .btn,
     .form-group > label,
     .form-check > label {

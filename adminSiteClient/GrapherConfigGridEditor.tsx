@@ -1221,7 +1221,8 @@ export class GrapherConfigGridEditor extends React.Component<GrapherConfigGridEd
                             <ul className="nav nav-tabs">
                                 {ALL_TABS.map((tab) => (
                                     <li key={tab} className="nav-item">
-                                        <a
+                                        <button
+                                            type="button"
                                             className={
                                                 "nav-link" +
                                                 (tab === activeTab
@@ -1233,7 +1234,7 @@ export class GrapherConfigGridEditor extends React.Component<GrapherConfigGridEd
                                             )}
                                         >
                                             {tab}
-                                        </a>
+                                        </button>
                                     </li>
                                 ))}
                             </ul>
@@ -1339,10 +1340,10 @@ export class GrapherConfigGridEditor extends React.Component<GrapherConfigGridEd
                         </a>
                     </li>
                     <li className="page-item">
-                        <a className="page-link">
+                        <span className="page-link">
                             {currentStartLabel} to {currentEndLabel} of{" "}
                             {numTotalRows}
-                        </a>
+                        </span>
                     </li>
                     <li className="page-item">
                         <a

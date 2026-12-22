@@ -1,6 +1,4 @@
 import {
-    DbPlainTag,
-    DbPlainDatasetTag,
     JsonError,
     DbRawVariable,
     DbRawOrigin,
@@ -21,68 +19,126 @@ import { getMinimalTagsWithMetadata } from "../../db/model/TagGraph.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import { enqueueDeployChange } from "../../baker/DeployUtils.js"
 import * as db from "../../db/db.js"
-import * as lodash from "lodash-es"
 import { Request } from "express"
 import { HandlerResponse } from "../FunctionalRouter.js"
+import {
+    ApiDatasetOverview,
+    ApiDatasetsResponse,
+} from "../../adminShared/AdminTypes.js"
 
 export async function getDatasets(
     req: Request,
     _res: HandlerResponse,
     trx: db.KnexReadonlyTransaction
-) {
-    const datasets = await db.knexRaw<Record<string, any>>(
+): Promise<ApiDatasetsResponse> {
+    type DatasetRow = Omit<
+        ApiDatasetOverview,
+        | "isPrivate"
+        | "nonRedistributable"
+        | "viewsPerDay"
+        | "lastEditedAt"
+        | "createdAt"
+    > & {
+        isPrivate: number
+        nonRedistributable: number
+        viewsPerDay: string
+        lastEditedAt: Date
+        createdAt: Date
+    }
+    const datasets = await db.knexRaw<DatasetRow>(
         trx,
         `-- sql
-    WITH variable_counts AS (
+    WITH chart_counts AS (
         SELECT
-            v.datasetId,
-            COUNT(DISTINCT cd.chartId) as numCharts
-        FROM chart_dimensions cd
-        JOIN variables v ON cd.variableId = v.id
-        GROUP BY v.datasetId
+            dc.datasetId,
+            COUNT(IF(charts.published, 1, NULL)) AS numCharts,
+            COUNT(IF(charts.published, NULL, 1)) AS numDraftCharts,
+            SUM(COALESCE(agv.views_365d, 0)) AS views365d
+        FROM (
+            SELECT DISTINCT v.datasetId, cd.chartId
+            FROM chart_dimensions cd
+            JOIN variables v ON cd.variableId = v.id
+        ) dc
+        JOIN charts ON charts.id = dc.chartId
+        JOIN chart_configs ON chart_configs.id = charts.configId
+        LEFT JOIN analytics_grapher_views agv
+            ON agv.grapher_slug = chart_configs.slug AND charts.published
+            AND agv.day = (SELECT MAX(day) FROM analytics_grapher_views)
+        GROUP BY dc.datasetId
+    ),
+    -- A view can have traffic under several slugs. Sum it before joining so
+    -- each view still contributes exactly once to the dataset's chart count.
+    multi_dim_traffic AS (
+        SELECT view_config_id, SUM(views_365d) AS views_365d
+        FROM analytics_chart_views
+        WHERE type = 'multidim' AND day = (SELECT MAX(day) FROM analytics_chart_views)
+        GROUP BY view_config_id
+    ),
+    multi_dim_counts AS (
+        SELECT
+            dv.datasetId,
+            COUNT(IF(mdp.published = 1, 1, NULL)) AS numMultiDimViews,
+            COUNT(IF(mdp.published = 1, NULL, 1)) AS numDraftMultiDimViews,
+            SUM(COALESCE(acv.views_365d, 0)) AS views365d
+        FROM (
+            -- Like a chart, a view uses every indicator in its config, not
+            -- only the y indicator it's linked to
+            SELECT DISTINCT v.datasetId, mdxcc.multiDimId, mdxcc.chartConfigId
+            FROM multi_dim_x_chart_configs mdxcc
+            JOIN chart_configs ON chart_configs.id = mdxcc.chartConfigId
+            JOIN JSON_TABLE(
+                chart_configs.config,
+                '$.dimensions[*]' COLUMNS (variableId INT PATH '$.variableId')
+            ) jt ON jt.variableId IS NOT NULL
+            JOIN variables v ON v.id = jt.variableId
+        ) dv
+        JOIN multi_dim_data_pages mdp ON mdp.id = dv.multiDimId
+        LEFT JOIN multi_dim_traffic acv ON acv.view_config_id = dv.chartConfigId AND mdp.published = 1
+        GROUP BY dv.datasetId
+    ),
+    indicator_counts AS (
+        SELECT datasetId, COUNT(*) AS numIndicators
+        FROM variables
+        GROUP BY datasetId
     )
     SELECT
         ad.id,
         ad.namespace,
         ad.name,
-        d.shortName,
-        ad.description,
-        ad.dataEditedAt,
-        du.fullName AS dataEditedByUserName,
-        ad.metadataEditedAt,
-        mu.fullName AS metadataEditedByUserName,
+        ad.catalogPath,
         ad.isPrivate,
         ad.nonRedistributable,
-        d.version,
-        vc.numCharts
+        COALESCE(cc.numCharts, 0) AS numCharts,
+        COALESCE(cc.numDraftCharts, 0) AS numDraftCharts,
+        COALESCE(mdc.numMultiDimViews, 0) AS numMultiDimViews,
+        COALESCE(mdc.numDraftMultiDimViews, 0) AS numDraftMultiDimViews,
+        ROUND((COALESCE(cc.views365d, 0) + COALESCE(mdc.views365d, 0)) / 365, 1) AS viewsPerDay,
+        COALESCE(ic.numIndicators, 0) AS numIndicators,
+        GREATEST(ad.dataEditedAt, ad.metadataEditedAt) AS lastEditedAt,
+        IF(ad.metadataEditedAt > ad.dataEditedAt, mu.fullName, du.fullName) AS lastEditedBy,
+        ad.createdAt,
+        cu.fullName AS createdBy
     FROM active_datasets ad
-    LEFT JOIN variable_counts vc ON ad.id = vc.datasetId
+    LEFT JOIN chart_counts cc ON ad.id = cc.datasetId
+    LEFT JOIN multi_dim_counts mdc ON ad.id = mdc.datasetId
+    LEFT JOIN indicator_counts ic ON ad.id = ic.datasetId
     JOIN users du ON du.id=ad.dataEditedByUserId
     JOIN users mu ON mu.id=ad.metadataEditedByUserId
-    JOIN datasets d ON d.id=ad.id
-    ORDER BY ad.dataEditedAt DESC
+    JOIN users cu ON cu.id=ad.createdByUserId
+    ORDER BY lastEditedAt DESC
     `
     )
 
-    const tags = await db.knexRaw<
-        Pick<DbPlainTag, "id" | "name"> & Pick<DbPlainDatasetTag, "datasetId">
-    >(
-        trx,
-        `-- sql
-    SELECT dt.datasetId, t.id, t.name FROM dataset_tags dt
-    JOIN tags t ON dt.tagId = t.id
-    `
-    )
-    const tagsByDatasetId = lodash.groupBy(tags, (t) => t.datasetId)
-    for (const dataset of datasets) {
-        dataset.tags = (tagsByDatasetId[dataset.id] || []).map((t) =>
-            lodash.omit(t, "datasetId")
-        )
+    return {
+        datasets: datasets.map((dataset) => ({
+            ...dataset,
+            isPrivate: Boolean(dataset.isPrivate),
+            nonRedistributable: Boolean(dataset.nonRedistributable),
+            viewsPerDay: Number(dataset.viewsPerDay),
+            lastEditedAt: dataset.lastEditedAt.toISOString(),
+            createdAt: dataset.createdAt.toISOString(),
+        })),
     }
-    /*LEFT JOIN variables AS v ON v.datasetId=d.id
-    GROUP BY d.id*/
-
-    return { datasets: datasets }
 }
 
 export async function getDataset(
