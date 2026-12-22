@@ -762,7 +762,7 @@ $drawer-radius: 12px;
     margin: 0 8px;
 }
 
-.viewfinder__result .viewfinder__reasoning-toggle {
+.viewfinder .viewfinder__reasoning-toggle {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -1119,14 +1119,11 @@ $drawer-radius: 12px;
 // The table a ranked view was calculated from: quiet, so the view stays
 // the main thing
 .viewfinder__behind {
-    margin-top: 10px;
+    margin-top: 6px;
 }
 
-.viewfinder__behind-intro {
-    margin: 0 0 6px;
-    color: $gray-70;
-    font-size: 0.75rem;
-    line-height: 1.4;
+.viewfinder__behind-body {
+    padding: 2px 0 8px;
 }
 
 .viewfinder__behind-scroll {

@@ -8,6 +8,8 @@ import {
     faChartLine,
     faEarthAmericas,
     faTable,
+    faPlus,
+    faMinus,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
@@ -492,6 +494,7 @@ function TableBehind({
     disabled: boolean
     onToggleTable: () => void
 }) {
+    const [isOpen, setIsOpen] = useState(false)
     const check = view.checkTable
     const rows = check?.rows ?? []
     const note = view.note && (
@@ -501,52 +504,66 @@ function TableBehind({
     return (
         <div className="viewfinder__behind">
             {note}
-            <p className="viewfinder__behind-intro">
-                {check.n === 1
-                    ? "The chart shows the first row of this table."
-                    : `The chart shows the first ${check.n} rows of this table.`}
-            </p>
-            <div className="viewfinder__behind-scroll">
-                <table className="viewfinder__behind-table">
-                    <thead>
-                        <tr>
-                            <th>Country</th>
-                            <th>{check.column}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.map((row, index) => (
-                            <tr
-                                key={row.entity}
-                                className={cx({
-                                    "viewfinder__behind-row--last-shown":
-                                        index === check.n - 1 &&
-                                        rows.length > check.n,
-                                    "viewfinder__behind-row--not-shown":
-                                        index >= check.n,
-                                })}
-                            >
-                                <td>{row.entity}</td>
-                                <td>
-                                    {formatPreviewValue(
-                                        row.value,
-                                        check.tableSort.column
-                                    )}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
             <button
-                className="viewfinder__text-button viewfinder__behind-link"
+                className="viewfinder__reasoning-toggle"
                 type="button"
-                disabled={disabled}
-                onClick={onToggleTable}
+                aria-expanded={isOpen}
+                onClick={() => setIsOpen(!isOpen)}
             >
-                <FontAwesomeIcon icon={isTableShown ? faChartLine : faTable} />
-                {isTableShown ? "Back to the chart" : "Open the full table"}
+                <span className="viewfinder__reasoning-label">
+                    Selection based on a sorted table
+                </span>
+                <FontAwesomeIcon icon={isOpen ? faMinus : faPlus} />
             </button>
+            {isOpen && (
+                <div className="viewfinder__behind-body">
+                    <div className="viewfinder__behind-scroll">
+                        <table className="viewfinder__behind-table">
+                            <thead>
+                                <tr>
+                                    <th>Country</th>
+                                    <th>{check.column}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map((row, index) => (
+                                    <tr
+                                        key={row.entity}
+                                        className={cx({
+                                            "viewfinder__behind-row--last-shown":
+                                                index === check.n - 1 &&
+                                                rows.length > check.n,
+                                            "viewfinder__behind-row--not-shown":
+                                                index >= check.n,
+                                        })}
+                                    >
+                                        <td>{row.entity}</td>
+                                        <td>
+                                            {formatPreviewValue(
+                                                row.value,
+                                                check.tableSort.column
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    <button
+                        className="viewfinder__text-button viewfinder__behind-link"
+                        type="button"
+                        disabled={disabled}
+                        onClick={onToggleTable}
+                    >
+                        <FontAwesomeIcon
+                            icon={isTableShown ? faChartLine : faTable}
+                        />
+                        {isTableShown
+                            ? "Back to the chart"
+                            : "Open the full table"}
+                    </button>
+                </div>
+            )}
         </div>
     )
 }
