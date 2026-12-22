@@ -8,9 +8,6 @@ import {
     faChartLine,
     faEarthAmericas,
     faTable,
-    faPlus,
-    faMinus,
-    faCircleQuestion,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons"
 import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../settings/clientSettings.mjs"
@@ -410,13 +407,12 @@ export function ViewChoices({
                             disabled={isBusy || isArriving}
                             onClick={() => store.selectView(index)}
                         />
-                        <Reasoning
+                        <TableBehind
                             view={view}
-                            isCheckTableShown={checkTableFor === index}
+                            isChosen={index === entry.active}
+                            isTableShown={checkTableFor === index}
                             disabled={isBusy || isArriving}
-                            onToggleCheckTable={() =>
-                                store.toggleCheckTable(index)
-                            }
+                            onToggleTable={() => store.toggleCheckTable(index)}
                         />
                     </li>
                 ))}
@@ -479,88 +475,78 @@ function ViewPreview({
 }
 
 /**
- * How the view was picked, folded away under the picture: the model's reason
- * for its choices, then the mechanical steps code took, and for a ranking a
- * link to the table that shows them row by row
+ * Under the chosen view: for a view calculated from the table (a ranking),
+ * the table's first rows, with a link that opens it on the chart; for any
+ * view, the model's note in small print when it has one
  */
-function Reasoning({
+function TableBehind({
     view,
-    isCheckTableShown,
+    isChosen,
+    isTableShown,
     disabled,
-    onToggleCheckTable,
+    onToggleTable,
 }: {
     view: ConfigureWithAiView
-    isCheckTableShown: boolean
+    isChosen: boolean
+    isTableShown: boolean
     disabled: boolean
-    onToggleCheckTable: () => void
+    onToggleTable: () => void
 }) {
-    const [isOpen, setIsOpen] = useState(false)
-    // Plain views have nothing to explain, so they get no section
-    const steps = view.steps ?? []
-    const { note } = view
     const check = view.checkTable
-    if (!note && !steps.length && !check) return null
+    const rows = check?.rows ?? []
+    const note = view.note && (
+        <p className="viewfinder__view-note">{view.note}</p>
+    )
+    if (!check || !rows.length || !isChosen) return note || null
     return (
-        <div className="viewfinder__reasoning">
-            <button
-                className="viewfinder__reasoning-toggle"
-                type="button"
-                aria-expanded={isOpen}
-                onClick={() => setIsOpen(!isOpen)}
-            >
-                <FontAwesomeIcon
-                    className="viewfinder__reasoning-icon"
-                    icon={faCircleQuestion}
-                />
-                <span className="viewfinder__reasoning-label">
-                    Selection &amp; reasoning
-                </span>
-                <FontAwesomeIcon icon={isOpen ? faMinus : faPlus} />
-            </button>
-            {isOpen && (
-                <div className="viewfinder__reasoning-body">
-                    {note && (
-                        <p className="viewfinder__reasoning-note">{note}</p>
-                    )}
-                    {steps.length > 0 && (
-                        <dl className="viewfinder__reasoning-rows">
-                            {steps.map((row) => (
-                                <div key={row.label}>
-                                    <dt>{row.label}</dt>
-                                    <dd>{row.text}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                    )}
-                    {check && (
-                        <p className="viewfinder__reasoning-check">
-                            <button
-                                className="viewfinder__text-button"
-                                type="button"
-                                disabled={disabled}
-                                onClick={onToggleCheckTable}
+        <div className="viewfinder__behind">
+            {note}
+            <p className="viewfinder__behind-intro">
+                {check.n === 1
+                    ? "The chart shows the first row of this table."
+                    : `The chart shows the first ${check.n} rows of this table.`}
+            </p>
+            <div className="viewfinder__behind-scroll">
+                <table className="viewfinder__behind-table">
+                    <thead>
+                        <tr>
+                            <th>Country</th>
+                            <th>{check.column}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((row, index) => (
+                            <tr
+                                key={row.entity}
+                                className={cx({
+                                    "viewfinder__behind-row--last-shown":
+                                        index === check.n - 1 &&
+                                        rows.length > check.n,
+                                    "viewfinder__behind-row--not-shown":
+                                        index >= check.n,
+                                })}
                             >
-                                <FontAwesomeIcon
-                                    icon={
-                                        isCheckTableShown
-                                            ? faChartLine
-                                            : faTable
-                                    }
-                                />
-                                {isCheckTableShown
-                                    ? "Back to this view"
-                                    : "See the filtered table"}
-                            </button>
-                            {!isCheckTableShown && (
-                                <span className="viewfinder__reasoning-check-note">
-                                    The first {check.n} rows are the countries
-                                    shown.
-                                </span>
-                            )}
-                        </p>
-                    )}
-                </div>
-            )}
+                                <td>{row.entity}</td>
+                                <td>
+                                    {formatPreviewValue(
+                                        row.value,
+                                        check.tableSort.column
+                                    )}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <button
+                className="viewfinder__text-button viewfinder__behind-link"
+                type="button"
+                disabled={disabled}
+                onClick={onToggleTable}
+            >
+                <FontAwesomeIcon icon={isTableShown ? faChartLine : faTable} />
+                {isTableShown ? "Back to the chart" : "Open the full table"}
+            </button>
         </div>
     )
 }

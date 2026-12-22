@@ -1107,3 +1107,91 @@ $drawer-radius: 12px;
 .viewfinder .viewfinder__done--earlier .viewfinder__earlier-view {
     font-size: inherit;
 }
+
+// A view's note, when it has one: small print under the picture
+.viewfinder__view-note {
+    margin: 8px 0 0;
+    color: $gray-70;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+// The table a ranked view was calculated from: quiet, so the view stays
+// the main thing
+.viewfinder__behind {
+    margin-top: 10px;
+}
+
+.viewfinder__behind-intro {
+    margin: 0 0 6px;
+    color: $gray-70;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.viewfinder__behind-scroll {
+    max-height: 148px;
+    overflow-y: auto;
+    border-top: 1px solid $gray-10;
+    border-bottom: 1px solid $gray-10;
+}
+
+.viewfinder__behind-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: $gray-70;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+
+    th {
+        position: sticky;
+        top: 0;
+        padding: 5px 4px;
+        background: $white;
+        color: $gray-80;
+        font-weight: 700;
+        text-align: right;
+        box-shadow: inset 0 -1px 0 $gray-20;
+    }
+
+    td {
+        padding: 4px;
+        border-bottom: 1px solid $gray-10;
+        text-align: right;
+    }
+
+    th:first-child,
+    td:first-child {
+        text-align: left;
+    }
+}
+
+// The rule after the last row the chart shows
+.viewfinder__behind-table .viewfinder__behind-row--last-shown td {
+    border-bottom: 1px solid $blue-30;
+}
+
+.viewfinder__behind-table .viewfinder__behind-row--not-shown td {
+    color: $gray-50;
+}
+
+.viewfinder .viewfinder__behind-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: $blue-60;
+    font-size: 0.8125rem;
+    text-decoration-color: $blue-30;
+    cursor: pointer;
+
+    svg {
+        color: $blue-50;
+        font-size: 0.75rem;
+    }
+
+    &:hover:not(:disabled) {
+        color: $blue-90;
+    }
+}

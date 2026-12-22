@@ -72,6 +72,10 @@ export interface CheckTable {
     columnFilters: CheckTableFilter[]
     /** The first this many rows are the countries the view shows */
     n: number
+    /** The table's first rows, for a peek under the view: the sorted column's value */
+    rows?: { entity: string; value: number }[]
+    /** What the sorted column holds, e.g. "Change, 2000–2024" */
+    column?: string
 }
 
 /** The view that checks a ranking: every country in the table, filtered and sorted as the ranking was */

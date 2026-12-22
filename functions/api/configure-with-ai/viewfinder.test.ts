@@ -201,9 +201,9 @@ describe(sanitizeViews, () => {
                 interpretation: "Poverty in India",
                 views: [
                     {
-                        label: "Table, sorted by fall",
+                        label: "Line chart since 1990",
                         note: "  Since 1990.  ",
-                        tab: "table",
+                        tab: "line",
                         entities: ["IND", "canada", "Atlantis"],
                         time: "1990..2022",
                         mapRegion: "Mars",
@@ -212,15 +212,17 @@ describe(sanitizeViews, () => {
                         closestMatch: true,
                     },
                     { label: "Scatter", tab: "scatter", entities: [] },
+                    // Tables back the views instead of being views
+                    { label: "Table", tab: "table", entities: [] },
                 ],
             },
             singleChart
         )
         expect(result.views).toEqual([
             {
-                label: "Table, sorted by fall",
+                label: "Line chart since 1990",
                 note: "Since 1990.",
-                tab: "table",
+                tab: "line",
                 entities: ["India", "Canada"],
                 time: "1990..2022",
                 mapRegion: null,
@@ -229,18 +231,14 @@ describe(sanitizeViews, () => {
                 closestMatch: true,
                 facts: null,
                 checkTable: null,
-                // India has no value in 1990, so no change to sort by
-                tablePreview: {
-                    year: 2022,
-                    total: 2,
-                    rows: [
-                        { entity: "Canada", value: expect.closeTo(0.1) },
-                        { entity: "India", value: null },
-                    ],
-                },
+                tablePreview: null,
             },
         ])
-        expect(result.dropped).toEqual(['entity "Atlantis"', 'tab "scatter"'])
+        expect(result.dropped).toEqual([
+            'entity "Atlantis"',
+            'tab "scatter"',
+            "table view",
+        ])
     })
 
     it("rejects malformed time and table sort, and keeps at most four views", () => {
@@ -329,7 +327,7 @@ describe(sanitizeViews, () => {
         expect(
             sanitizeViews(
                 {
-                    views: [view, { ...view, tab: "table" }],
+                    views: [view, { ...view, tab: "map" }],
                     control: "Added China",
                 },
                 singleChart
@@ -435,7 +433,7 @@ describe(buildPrompt, () => {
     it("lists the MDim's combinations without dimensions that don't apply", () => {
         const { cached, request } = buildPrompt(mdimChart, "q")
         expect(cached).toContain(
-            '- {"indicator":"mean"} → "Mean income" [1 series; tabs: table, map, line]'
+            '- {"indicator":"mean"} → "Mean income" [1 series; tabs: map, line]'
         )
         expect(request).toContain('Options: {"indicator":"mean"}')
     })
@@ -572,15 +570,18 @@ describe("ranked changes", () => {
                 { kind: "threshold", column: "change", op: "lt", value: 0 },
             ],
             n: 1,
+            // The table's first rows, for the peek under the view
+            rows: [{ entity: "India", value: expect.closeTo(-38.12, 2) }],
+            column: "Change, 1990–2022",
         })
     })
 
-    it("sets a table to the range and sorts it by the change", () => {
+    it("links a ranked chart to the table it was picked from", () => {
         const { views } = sanitizeViews(
             {
                 views: [
                     {
-                        tab: "table",
+                        tab: "line",
                         entities: [],
                         rank: {
                             order: "lowest",
@@ -597,20 +598,23 @@ describe("ranked changes", () => {
         )
         expect(views[0]).toMatchObject({
             entities: ["India"],
-            time: "1990..2022",
-            tableSort: { column: "change", order: "asc" },
+            checkTable: {
+                time: "1990..2022",
+                tableSort: { column: "change", order: "asc" },
+                rows: [{ entity: "India" }],
+            },
         })
     })
 })
 
 describe("ranked views", () => {
-    it("lets code pick the countries and set the table's year, filter and sort", () => {
+    it("lets code pick the countries and set the year", () => {
         const { views } = sanitizeViews(
             {
                 views: [
                     {
-                        label: "Table, lowest first",
-                        tab: "table",
+                        label: "Lowest rates",
+                        tab: "discrete-bar",
                         entities: [],
                         time: null,
                         rank: {
@@ -627,8 +631,6 @@ describe("ranked views", () => {
         expect(views[0]).toMatchObject({
             entities: ["Canada", "India"],
             time: "2022",
-            tableFilter: "selection",
-            tableSort: { column: "value", order: "asc" },
             facts: "Picked from the 2 countries with data",
         })
     })
@@ -738,24 +740,30 @@ describe("ranked views on another MDim combination", () => {
         })
     })
 
-    it("without that data, sorts a table but drops a line chart that has no countries", () => {
+    it("without that data, keeps a map at the ranking's year but drops a line chart that has no countries", () => {
         const rank = { order: "highest", n: 10, year: 2022, continent: null }
         const options = { indicator: "thr", decile: "_1" }
         const { views, dropped } = sanitizeViews(
             {
                 views: [
-                    { tab: "table", entities: [], options, rank },
+                    { tab: "map", entities: [], options, rank },
                     { tab: "line", entities: [], options, rank },
                 ],
             },
-            mdimChart
+            // Both combinations have a map here
+            {
+                ...mdimChart,
+                mdim: {
+                    ...mdim,
+                    views: mdim.views.map((v) => ({
+                        ...v,
+                        tabs: ["table", "map", "line"],
+                    })),
+                },
+            }
         )
         expect(views).toHaveLength(1)
-        expect(views[0]).toMatchObject({
-            tab: "table",
-            time: "2022",
-            tableSort: { column: "value", order: "desc" },
-        })
+        expect(views[0]).toMatchObject({ tab: "map", time: "2022" })
         expect(dropped).toEqual(["rank on another combination (line)"])
     })
 })
@@ -766,7 +774,7 @@ describe("charts whose countries are fixed", () => {
             {
                 views: [
                     {
-                        tab: "table",
+                        tab: "map",
                         entities: ["India"],
                         rank: {
                             order: "highest",
@@ -782,7 +790,7 @@ describe("charts whose countries are fixed", () => {
         expect(views).toEqual([])
         expect(interpretation).toMatch(/always shows the same countries/)
         expect(dropped).toEqual([
-            "view selecting countries on a fixed chart (table)",
+            "view selecting countries on a fixed chart (map)",
         ])
     })
 })
