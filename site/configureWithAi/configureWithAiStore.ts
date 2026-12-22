@@ -80,6 +80,44 @@ const sameRequest = (a: string, b: string): boolean => {
     return norm(a) === norm(b)
 }
 
+const tabName = (tab: string): string =>
+    tab === "map" || tab === "table"
+        ? tab
+        : tab === "discrete-bar"
+          ? "bar chart"
+          : `${tab.replace(/-/g, " ")} chart`
+
+const listNames = (names: string[]): string =>
+    names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+
+/**
+ * What `next` changes about `shown`, as the chart's controls would put it,
+ * when it changes just one thing: the tab, or which countries. Mirrors
+ * controlFor in functions/api/configure-with-ai/viewfinder.ts.
+ */
+export function controlBetween(
+    shown: ConfigureWithAiView,
+    next: ConfigureWithAiView
+): string | null {
+    const sameOptions = Object.entries(next.options ?? {}).every(
+        ([dim, choice]) => shown.options?.[dim] === choice
+    )
+    if (!sameOptions) return null
+    const added = next.entities.filter((e) => !shown.entities.includes(e))
+    const removed = shown.entities.filter((e) => !next.entities.includes(e))
+    const sameTime = (next.time ?? null) === (shown.time ?? null)
+    const sameTab = next.tab === shown.tab
+    if (!sameTab && sameTime && !added.length && !removed.length)
+        return `Switched to the ${tabName(next.tab)}`
+    if (sameTab && sameTime && added.length && !removed.length)
+        return `Added ${listNames(added)}`.slice(0, 40)
+    if (sameTab && sameTime && removed.length && !added.length)
+        return `Removed ${listNames(removed)}`.slice(0, 40)
+    return null
+}
+
 export interface HistoryEntry {
     id: number
     query: string
@@ -373,9 +411,14 @@ export class PanelStore {
             return
         // A view still arriving goes on the chart before the next request
         if (this.viewTimer) this.applyCurrent()
-        // The suggested follow-up, unchanged, has its answer already
+        // The suggested follow-up, unchanged, has its answer already when
+        // it's a single edit of the view shown, such as "Add World". One
+        // that could be shown in several ways is asked like any request.
         const followUp = this.current?.followUp
-        if (followUp && sameRequest(query, followUp.text)) {
+        const shown = this.current?.views[this.current.active]
+        const control =
+            followUp && shown ? controlBetween(shown, followUp.view) : null
+        if (followUp && control && sameRequest(query, followUp.text)) {
             this.addEntry(
                 {
                     id: this.nextId++,
@@ -383,7 +426,7 @@ export class PanelStore {
                     interpretation: "",
                     views: [followUp.view],
                     followUp: null,
-                    control: null,
+                    control,
                     active: 0,
                     runId: this.current?.runId ?? "",
                     usage: NO_USAGE,
