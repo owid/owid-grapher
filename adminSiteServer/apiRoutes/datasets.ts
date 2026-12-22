@@ -21,13 +21,31 @@ import { enqueueDeployChange } from "../../baker/DeployUtils.js"
 import * as db from "../../db/db.js"
 import { Request } from "express"
 import { HandlerResponse } from "../FunctionalRouter.js"
+import {
+    ApiDatasetOverview,
+    ApiDatasetsResponse,
+} from "../../adminShared/AdminTypes.js"
 
 export async function getDatasets(
     req: Request,
     _res: HandlerResponse,
     trx: db.KnexReadonlyTransaction
-) {
-    const datasets = await db.knexRaw<Record<string, any>>(
+): Promise<ApiDatasetsResponse> {
+    type DatasetRow = Omit<
+        ApiDatasetOverview,
+        | "isPrivate"
+        | "nonRedistributable"
+        | "viewsPerDay"
+        | "lastEditedAt"
+        | "createdAt"
+    > & {
+        isPrivate: number
+        nonRedistributable: number
+        viewsPerDay: string
+        lastEditedAt: Date
+        createdAt: Date
+    }
+    const datasets = await db.knexRaw<DatasetRow>(
         trx,
         `-- sql
     WITH chart_counts AS (
@@ -43,8 +61,18 @@ export async function getDatasets(
         ) dc
         JOIN charts ON charts.id = dc.chartId
         JOIN chart_configs ON chart_configs.id = charts.configId
-        LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND charts.published)
+        LEFT JOIN analytics_grapher_views agv
+            ON agv.grapher_slug = chart_configs.slug AND charts.published
+            AND agv.day = (SELECT MAX(day) FROM analytics_grapher_views)
         GROUP BY dc.datasetId
+    ),
+    -- A view can have traffic under several slugs. Sum it before joining so
+    -- each view still contributes exactly once to the dataset's chart count.
+    multi_dim_traffic AS (
+        SELECT view_config_id, SUM(views_365d) AS views_365d
+        FROM analytics_chart_views
+        WHERE type = 'multidim' AND day = (SELECT MAX(day) FROM analytics_chart_views)
+        GROUP BY view_config_id
     ),
     multi_dim_counts AS (
         SELECT
@@ -55,7 +83,7 @@ export async function getDatasets(
         FROM (
             -- Like a chart, a view uses every indicator in its config, not
             -- only the y indicator it's linked to
-            SELECT DISTINCT v.datasetId, mdxcc.id, mdxcc.multiDimId, mdxcc.chartConfigId
+            SELECT DISTINCT v.datasetId, mdxcc.multiDimId, mdxcc.chartConfigId
             FROM multi_dim_x_chart_configs mdxcc
             JOIN chart_configs ON chart_configs.id = mdxcc.chartConfigId
             JOIN JSON_TABLE(
@@ -65,7 +93,7 @@ export async function getDatasets(
             JOIN variables v ON v.id = jt.variableId
         ) dv
         JOIN multi_dim_data_pages mdp ON mdp.id = dv.multiDimId
-        LEFT JOIN analytics_chart_views acv ON (acv.type = "multidim" AND acv.view_config_id = dv.chartConfigId AND mdp.published = 1)
+        LEFT JOIN multi_dim_traffic acv ON acv.view_config_id = dv.chartConfigId AND mdp.published = 1
         GROUP BY dv.datasetId
     ),
     indicator_counts AS (
@@ -85,7 +113,7 @@ export async function getDatasets(
         COALESCE(mdc.numMultiDimViews, 0) AS numMultiDimViews,
         COALESCE(mdc.numDraftMultiDimViews, 0) AS numDraftMultiDimViews,
         ROUND((COALESCE(cc.views365d, 0) + COALESCE(mdc.views365d, 0)) / 365, 1) AS viewsPerDay,
-        ic.numIndicators,
+        COALESCE(ic.numIndicators, 0) AS numIndicators,
         GREATEST(ad.dataEditedAt, ad.metadataEditedAt) AS lastEditedAt,
         IF(ad.metadataEditedAt > ad.dataEditedAt, mu.fullName, du.fullName) AS lastEditedBy,
         ad.createdAt,
@@ -104,8 +132,11 @@ export async function getDatasets(
     return {
         datasets: datasets.map((dataset) => ({
             ...dataset,
-            // A DECIMAL, which the driver returns as a string
-            viewsPerDay: Number(dataset.viewsPerDay ?? 0),
+            isPrivate: Boolean(dataset.isPrivate),
+            nonRedistributable: Boolean(dataset.nonRedistributable),
+            viewsPerDay: Number(dataset.viewsPerDay),
+            lastEditedAt: dataset.lastEditedAt.toISOString(),
+            createdAt: dataset.createdAt.toISOString(),
         })),
     }
 }

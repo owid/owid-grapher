@@ -958,7 +958,8 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                     <ul className="nav nav-tabs">
                         {tabs.map((tab) => (
                             <li key={tab.key} className="nav-item">
-                                <a
+                                <button
+                                    type="button"
                                     className={
                                         "nav-link" +
                                         (tab.key === activeTab ? " active" : "")
@@ -966,7 +967,7 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                                     onClick={() => this.onTabChange(tab.key)}
                                 >
                                     {tab.label}
-                                </a>
+                                </button>
                             </li>
                         ))}
                     </ul>

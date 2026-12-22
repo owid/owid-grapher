@@ -386,7 +386,8 @@ export class ChartEditorView extends React.Component<ChartEditorViewProps> {
                         <ul className="nav nav-tabs">
                             {availableTabs.map((tab) => (
                                 <li key={tab} className="nav-item">
-                                    <a
+                                    <button
+                                        type="button"
                                         className={
                                             "nav-link" +
                                             (tab === activeTab ? " active" : "")
@@ -398,7 +399,7 @@ export class ChartEditorView extends React.Component<ChartEditorViewProps> {
                                         }}
                                     >
                                         {tabLabel(tab)}
-                                    </a>
+                                    </button>
                                 </li>
                             ))}
                         </ul>

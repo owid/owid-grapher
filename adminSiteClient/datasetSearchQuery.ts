@@ -1,4 +1,10 @@
-import { parseSearchQuery, SearchTerm } from "../adminShared/variableSearch.js"
+import * as _ from "lodash-es"
+import { ApiDatasetOverview } from "../adminShared/AdminTypes.js"
+import {
+    formatSearchTerm,
+    parseSearchQuery,
+    SearchTerm,
+} from "../adminShared/variableSearch.js"
 import { SearchWord, textSearchWords } from "../adminShared/search.js"
 import { DateFilter, formatDateFilter, parseDateFilter } from "./dateFilter.js"
 
@@ -16,25 +22,66 @@ import { DateFilter, formatDateFilter, parseDateFilter } from "./dateFilter.js"
  *   and `updated:..2026-03-31`
  */
 
+/** What the filters look at in a dataset */
+type FilterableDataset = Pick<
+    ApiDatasetOverview,
+    | "isPrivate"
+    | "nonRedistributable"
+    | "numCharts"
+    | "numDraftCharts"
+    | "numMultiDimViews"
+    | "numDraftMultiDimViews"
+>
+
+/** Charts, drafts included, with each view of a multi-dim counted as one */
+export const chartCount = (dataset: FilterableDataset): number =>
+    dataset.numCharts +
+    dataset.numDraftCharts +
+    dataset.numMultiDimViews +
+    dataset.numDraftMultiDimViews
+
+export type Facet = "is" | "used"
+
+interface FacetOption {
+    value: string
+    label: string
+    test: (dataset: FilterableDataset) => boolean
+}
+
 /** Each field's values, in the order its column's filter lists them */
-export const DATASET_FACETS = {
+export const DATASET_FACETS: Record<Facet, readonly FacetOption[]> = {
     is: [
-        { value: "public", label: "Public" },
-        { value: "private", label: "Private" },
-        { value: "non-redistributable", label: "Non-redistributable" },
+        { value: "public", label: "Public", test: (d) => !d.isPrivate },
+        { value: "private", label: "Private", test: (d) => d.isPrivate },
+        {
+            value: "non-redistributable",
+            label: "Non-redistributable",
+            test: (d) => d.nonRedistributable,
+        },
     ],
     // As the list counts them, drafts included. "Only in drafts" is a dataset
     // nothing published uses, kept apart from "Unused" since deleting it
     // would break the drafts.
     used: [
-        { value: "charts", label: "In charts" },
-        { value: "multi-dims", label: "In multi-dims" },
-        { value: "drafts-only", label: "Only in drafts" },
-        { value: "none", label: "Unused" },
+        {
+            value: "charts",
+            label: "In charts",
+            test: (d) => d.numCharts + d.numDraftCharts > 0,
+        },
+        {
+            value: "multi-dims",
+            label: "In multi-dims",
+            test: (d) => d.numMultiDimViews + d.numDraftMultiDimViews > 0,
+        },
+        {
+            value: "drafts-only",
+            label: "Only in drafts",
+            test: (d) =>
+                chartCount(d) > 0 && d.numCharts + d.numMultiDimViews === 0,
+        },
+        { value: "none", label: "Unused", test: (d) => chartCount(d) === 0 },
     ],
-} as const
-
-export type Facet = keyof typeof DATASET_FACETS
+}
 
 export interface FacetFilter {
     included: string[]
@@ -107,27 +154,37 @@ export function parseDatasetQuery(query: string): DatasetQuery {
  */
 function rewrite(
     query: string,
-    replaced: (filter: Filter) => boolean,
+    replaced: (filter: Filter, negate: boolean) => boolean,
     added: string[]
 ): string {
     const kept = parseSearchQuery(query)
         .filter((term) => {
             const filter = filterOfTerm(term)
-            return term.negate || !filter || !replaced(filter)
+            return !filter || !replaced(filter, term.negate)
         })
         // The quotes a phrase was typed with are gone; put them back
-        .map((term) => (/\s/.test(term.raw) ? `"${term.raw}"` : term.raw))
+        .map(formatSearchTerm)
     return [...kept, ...added].join(" ")
 }
 
+/**
+ * The query with a field's values set to these. An exclusion stays, unless its
+ * value is now picked: together they'd match nothing. When the values are
+ * already the query's, it's returned as typed.
+ */
 export function withFacet(
     query: string,
     facet: Facet,
     values: readonly string[]
 ): string {
+    const { included } = parseDatasetQuery(query).facets[facet]
+    if (_.xor(included, values).length === 0) return query
     return rewrite(
         query,
-        (filter) => "facet" in filter && filter.facet === facet,
+        (filter, negate) =>
+            "facet" in filter &&
+            filter.facet === facet &&
+            (!negate || values.includes(filter.value)),
         values.map((value) => `${facet}:${value}`)
     )
 }
@@ -137,53 +194,31 @@ export function withDateFilter(
     field: DateField,
     date: DateFilter | undefined
 ): string {
+    const current = parseDatasetQuery(query).dates[field]
+    const currentFormatted = current && formatDateFilter(current)
+    const nextFormatted = date && formatDateFilter(date)
+    if (currentFormatted === nextFormatted) return query
     return rewrite(
         query,
         (filter) => "date" in filter && filter.field === field,
-        date ? [`${field}:${formatDateFilter(date)}`] : []
+        nextFormatted ? [`${field}:${nextFormatted}`] : []
     )
 }
 
-/** The values of each field that describe a dataset */
-export function facetValuesOf(dataset: {
-    isPrivate: boolean
-    nonRedistributable: boolean
-    numCharts: number
-    numDraftCharts: number
-    numMultiDimViews: number
-    numDraftMultiDimViews: number
-}): Record<Facet, string[]> {
-    const inCharts = dataset.numCharts + dataset.numDraftCharts > 0
-    const inMultiDims =
-        dataset.numMultiDimViews + dataset.numDraftMultiDimViews > 0
-    const published = dataset.numCharts + dataset.numMultiDimViews > 0
-    return {
-        is: [
-            dataset.isPrivate ? "private" : "public",
-            ...(dataset.nonRedistributable ? ["non-redistributable"] : []),
-        ],
-        used: [
-            ...(inCharts ? ["charts"] : []),
-            ...(inMultiDims ? ["multi-dims"] : []),
-            ...((inCharts || inMultiDims) && !published ? ["drafts-only"] : []),
-            ...(!inCharts && !inMultiDims ? ["none"] : []),
-        ],
-    }
-}
-
-/** Whether a dataset with these values passes the query's field filters */
+/** Whether a dataset passes the query's `is:` and `used:` filters */
 export function matchesFacets(
     query: DatasetQuery,
-    values: Record<Facet, readonly string[]>
+    dataset: FilterableDataset
 ): boolean {
-    return Object.entries(query.facets).every(
-        ([facet, { included, excluded }]) => {
-            const own = values[facet as Facet]
-            return (
-                (included.length === 0 ||
-                    included.some((value) => own.includes(value))) &&
-                !excluded.some((value) => own.includes(value))
+    return (Object.keys(DATASET_FACETS) as Facet[]).every((facet) => {
+        const { included, excluded } = query.facets[facet]
+        const matches = (value: string): boolean =>
+            DATASET_FACETS[facet].some(
+                (option) => option.value === value && option.test(dataset)
             )
-        }
-    )
+        return (
+            (included.length === 0 || included.some(matches)) &&
+            !excluded.some(matches)
+        )
+    })
 }

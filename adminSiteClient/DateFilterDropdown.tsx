@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Button, DatePicker, InputNumber, Radio, Select } from "antd"
 import { Dayjs } from "dayjs"
 import { dayjs } from "@ourworldindata/utils"
@@ -25,8 +25,10 @@ const UNIT_OPTIONS: { value: DateUnit; label: string }[] = [
 ]
 
 /**
- * A date column's filter: a preset applies on picking it, a number of days,
- * months or years of one's own or a range of days on pressing OK
+ * A date column's filter: a preset, a number of days, months or years of one's
+ * own, or a range of days. The choice applies on pressing OK rather than on
+ * picking it, so arrow keys can move through the presets. Only changing a
+ * control picks its option; focus alone may be someone tabbing past.
  */
 export function DateFilterDropdown({
     value,
@@ -41,9 +43,11 @@ export function DateFilterDropdown({
         value &&
         DATE_PRESETS.find((p) => p.value === formatDateFilter(value))?.value
     const [choice, setChoice] = useState(preset ?? value?.kind ?? "any")
-    const [amount, setAmount] = useState<number | null>(
-        value?.kind === "last" ? value.amount : 4
-    )
+    const initialAmount = value?.kind === "last" ? value.amount : 4
+    // InputNumber reports the clamped value immediately before onPressEnter,
+    // in the same event. Keep it available without waiting for a render.
+    const amount = useRef<number | null>(initialAmount)
+    const [isAmountEmpty, setIsAmountEmpty] = useState(false)
     const [unit, setUnit] = useState<DateUnit>(
         value?.kind === "last" ? value.unit : "m"
     )
@@ -60,29 +64,37 @@ export function DateFilterDropdown({
         onChange(filter)
         close()
     }
-    const chosenFilter = (): DateFilter | undefined => {
-        if (choice === "last")
-            return amount ? { kind: "last", amount, unit } : undefined
-        if (choice === "between") {
-            const [from, to] = (range ?? [null, null]).map((day) =>
+    const applyAmount = () => {
+        if (amount.current !== null)
+            apply({ kind: "last", amount: amount.current, unit })
+    }
+    // Not the same as "Any time", which clears the filter
+    const isIncomplete =
+        (choice === "last" && isAmountEmpty) ||
+        (choice === "between" && !range?.some((day) => day !== null))
+    const applyChoice = () => {
+        if (isIncomplete) return
+        if (choice === "last") applyAmount()
+        else if (choice === "between") {
+            const [from, to] = (range ?? []).map((day) =>
                 day?.format("YYYY-MM-DD")
             )
-            return from || to ? { kind: "between", from, to } : undefined
-        }
-        return parseDateFilter(choice)
+            apply({ kind: "between", from, to })
+        } else apply(parseDateFilter(choice))
     }
 
     return (
-        <div className="date-filter">
+        <div
+            className="date-filter"
+            onKeyDown={(event) => {
+                // antd's dropdown closes on Tab, before it could reach OK
+                if (event.key === "Tab") event.stopPropagation()
+            }}
+        >
             <Radio.Group
                 vertical
                 value={choice}
-                onChange={(event) => {
-                    const next: string = event.target.value
-                    setChoice(next)
-                    if (next !== "last" && next !== "between")
-                        apply(parseDateFilter(next))
-                }}
+                onChange={(event) => setChoice(event.target.value)}
             >
                 <Radio value="any">Any time</Radio>
                 {DATE_PRESETS.map((p) => (
@@ -96,26 +108,20 @@ export function DateFilterDropdown({
                         className="date-filter__amount"
                         size="small"
                         min={1}
-                        value={amount}
-                        onFocus={() => setChoice("last")}
+                        precision={0}
+                        defaultValue={initialAmount}
                         onChange={(next) => {
-                            setAmount(next)
+                            amount.current = next
+                            setIsAmountEmpty(next === null)
                             setChoice("last")
                         }}
-                        onPressEnter={() =>
-                            apply(
-                                amount
-                                    ? { kind: "last", amount, unit }
-                                    : undefined
-                            )
-                        }
+                        onPressEnter={applyAmount}
                     />
                     <Select
                         className="date-filter__unit"
                         size="small"
                         value={unit}
                         options={UNIT_OPTIONS}
-                        onFocus={() => setChoice("last")}
                         onChange={(next) => {
                             setUnit(next)
                             setChoice("last")
@@ -133,7 +139,6 @@ export function DateFilterDropdown({
                 size="small"
                 value={range}
                 allowEmpty={[true, true]}
-                onFocus={() => setChoice("between")}
                 onChange={(next) => {
                     setRange(next)
                     setChoice("between")
@@ -154,7 +159,8 @@ export function DateFilterDropdown({
                 <Button
                     type="primary"
                     size="small"
-                    onClick={() => apply(chosenFilter())}
+                    disabled={isIncomplete}
+                    onClick={applyChoice}
                 >
                     OK
                 </Button>

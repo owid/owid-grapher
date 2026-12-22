@@ -1,4 +1,28 @@
-import { DbRawImage } from "@ourworldindata/types"
+import { DbPlainDataset, DbRawImage } from "@ourworldindata/types"
+
+export type ApiDatasetOverview = Pick<
+    DbPlainDataset,
+    | "id"
+    | "name"
+    | "namespace"
+    | "catalogPath"
+    | "isPrivate"
+    | "nonRedistributable"
+> & {
+    numIndicators: number
+    /** Published charts and multi-dim views are counted separately from drafts. */
+    numCharts: number
+    numDraftCharts: number
+    numMultiDimViews: number
+    numDraftMultiDimViews: number
+    viewsPerDay: number
+    lastEditedAt: string
+    lastEditedBy: string
+    createdAt: string
+    createdBy: string
+}
+
+export type ApiDatasetsResponse = { datasets: ApiDatasetOverview[] }
 
 export interface ApiNarrativeChartOverview {
     id: number

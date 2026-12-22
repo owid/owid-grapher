@@ -6,11 +6,8 @@
     white-space: nowrap;
 }
 
-// Not selectable, so that selecting the name leaves it out, and a drag can
-// start right at the name's first letter
 .dataset-list__label {
     font-weight: normal;
-    user-select: none;
 }
 
 // A little bigger than the charts list's titles, so the name stands out from
@@ -28,12 +25,6 @@
     gap: 4px;
     width: fit-content;
     max-width: 100%;
-}
-
-// Links in the admin can't be selected (see `.clickable`); the name can, so it
-// can be copied
-.chart-list__title .dataset-list__name {
-    user-select: text;
 }
 
 // Only shown on hovering the line it ends, so the list doesn't repeat them on

@@ -115,10 +115,8 @@ class ExplorerRow extends Component<ExplorerRowProps> {
                 <td>
                     <div>{lastCommit?.message}</div>
                     <div style={{ fontSize: "80%", opacity: 0.8 }}>
-                        <a>
-                            {lastCommit ? dayjs(lastCommit.date).fromNow() : ""}
-                        </a>{" "}
-                        by {lastCommit?.author_name}
+                        {lastCommit ? dayjs(lastCommit.date).fromNow() : ""} by{" "}
+                        {lastCommit?.author_name}
                         {googleSheetButton}
                     </div>
                 </td>

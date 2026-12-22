@@ -1,19 +1,26 @@
 import {
     Fragment,
+    memo,
     useContext,
     useDeferredValue,
     useMemo,
-    useRef,
     useState,
 } from "react"
+import { orderBy } from "lodash-es"
+import { useEventCallback } from "usehooks-ts"
 import { useQuery } from "@tanstack/react-query"
-import { Input, message, Table, TableColumnsType, Tooltip } from "antd"
+import { Input, Table, TableColumnsType, Tooltip } from "antd"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faCopy } from "@fortawesome/free-solid-svg-icons"
-import { copyToClipboard, hasClipboardWriteApi } from "@ourworldindata/utils"
+import { excludeUndefined } from "@ourworldindata/utils"
+import {
+    ApiDatasetOverview,
+    ApiDatasetsResponse,
+} from "../adminShared/AdminTypes.js"
 
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
+import { copyText } from "./copyText.js"
 import { Link } from "./Link.js"
 import { InBatches } from "./InBatches.js"
 import {
@@ -22,18 +29,20 @@ import {
     Highlighter,
     TimestampCell,
 } from "./ChartList.js"
+import { SearchHelp, SearchHelpRow, SearchHelpTable } from "./SearchHelp.js"
 import { useSearchQueryParam } from "./useSearchQueryParam.js"
 import { describeResults } from "./chartSearchQuery.js"
+import { plural } from "./variableSearchQuery.js"
 import {
     filterFunctionForSearchWords,
     highlightFunctionForSearchWords,
 } from "../adminShared/search.js"
 import {
+    chartCount,
     DATASET_FACETS,
     DatasetQuery,
-    Facet,
-    facetValuesOf,
     DateField,
+    Facet,
     matchesFacets,
     parseDatasetQuery,
     withDateFilter,
@@ -42,60 +51,22 @@ import {
 import {
     DateFilter,
     formatDateFilter,
-    matchesDateFilter,
+    dateFilterPredicate,
 } from "./dateFilter.js"
 import { DateFilterDropdown } from "./DateFilterDropdown.js"
 import { ADMIN_BASE_URL } from "../settings/clientSettings.mjs"
 
-interface ListedDataset {
-    id: number
-    name: string
-    namespace: string
-    catalogPath: string | null
-    isPrivate: boolean
-    nonRedistributable: boolean
-    /** Published ones; drafts are counted apart */
-    numCharts: number
-    numDraftCharts: number
-    /** In published multi-dims; unpublished ones' are drafts */
-    numMultiDimViews: number
-    numDraftMultiDimViews: number
-    numIndicators: number | null
-    viewsPerDay: number
-    lastEditedAt: string
-    lastEditedBy: string
-    createdAt: string
-    createdBy: string
-}
-
-/** Charts, drafts included, with each view of a multi-dim counted as one */
-const chartCount = (dataset: ListedDataset): number =>
-    dataset.numCharts +
-    dataset.numDraftCharts +
-    dataset.numMultiDimViews +
-    dataset.numDraftMultiDimViews
-
-const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
-
-const COMPARE = {
-    lastEditedAt: (a: ListedDataset, b: ListedDataset) =>
-        new Date(a.lastEditedAt).getTime() - new Date(b.lastEditedAt).getTime(),
-    createdAt: (a: ListedDataset, b: ListedDataset) =>
-        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-    viewsPerDay: (a: ListedDataset, b: ListedDataset) =>
-        a.viewsPerDay - b.viewsPerDay,
-    numCharts: (a: ListedDataset, b: ListedDataset) =>
-        chartCount(a) - chartCount(b),
-    numIndicators: (a: ListedDataset, b: ListedDataset) =>
-        (a.numIndicators ?? 0) - (b.numIndicators ?? 0),
-}
-
 interface Sort {
-    key: keyof typeof COMPARE
-    order: "ascend" | "descend" | null
+    key:
+        | "lastEditedAt"
+        | "createdAt"
+        | "viewsPerDay"
+        | "numCharts"
+        | "numIndicators"
+    order: "ascend" | "descend"
 }
 
-const searchedText = (dataset: ListedDataset) => [
+const searchedText = (dataset: ApiDatasetOverview) => [
     dataset.name,
     dataset.catalogPath ?? dataset.namespace,
     `${dataset.id}`,
@@ -103,131 +74,15 @@ const searchedText = (dataset: ListedDataset) => [
     dataset.createdBy,
 ]
 
-/** A bare link, so it pastes into docs and chats as a link in their own style */
-function linkHtml(text: string, href: string): string {
-    const link = document.createElement("a")
-    link.href = href
-    link.textContent = text
-    return link.outerHTML
-}
-
-/**
- * Copies text that pastes as a link wherever rich text is accepted. The
- * clipboard API needs HTTPS or localhost, so on staging servers (plain HTTP)
- * this falls back to the older copy command, as `copyToClipboard` does.
- */
-async function copyLink(text: string, href: string): Promise<boolean> {
-    const html = linkHtml(text, href)
-    if (hasClipboardWriteApi()) {
-        try {
-            await navigator.clipboard.write([
-                new ClipboardItem({
-                    "text/plain": new Blob([text], { type: "text/plain" }),
-                    "text/html": new Blob([html], { type: "text/html" }),
-                }),
-            ])
-            return true
-        } catch {
-            // Try the fallback
-        }
-    }
-    const setData = (event: ClipboardEvent): void => {
-        event.clipboardData?.setData("text/plain", text)
-        event.clipboardData?.setData("text/html", html)
-        event.preventDefault()
-    }
-    document.addEventListener("copy", setData)
-    try {
-        // oxlint-disable-next-line typescript/no-deprecated -- only where the clipboard API isn't available
-        return document.execCommand("copy")
-    } finally {
-        document.removeEventListener("copy", setData)
-    }
-}
-
-async function copyNameAsLink(dataset: ListedDataset): Promise<void> {
-    const url = `${ADMIN_BASE_URL}/admin/datasets/${dataset.id}`
-    if (await copyLink(dataset.name, url))
-        void message.success("Copied name as a link")
-    else void message.error("Couldn't copy to the clipboard")
-}
-
-async function copyCatalogPath(catalogPath: string): Promise<void> {
-    if (await copyToClipboard(catalogPath))
-        void message.success("Copied catalog path")
-    else void message.error("Couldn't copy to the clipboard")
-}
-
-/**
- * Copies the selected name as a bare link, without the list's font and
- * colours
- */
-function copySelectionAsLink(
-    event: React.ClipboardEvent<HTMLAnchorElement>
-): void {
-    const selection = window.getSelection()
-    const text = selection?.toString()
-    if (
-        !selection ||
-        !text ||
-        !event.currentTarget.contains(
-            selection.getRangeAt(0).commonAncestorContainer
-        )
-    )
-        return
-    event.clipboardData.setData("text/plain", text)
-    event.clipboardData.setData(
-        "text/html",
-        linkHtml(text, event.currentTarget.href)
-    )
-    event.preventDefault()
-}
-
-/**
- * The dataset's name as a link whose text can be selected by dragging across
- * it, which links in the admin otherwise don't allow, and copied as a link
- */
-function NameLink({
-    dataset,
-    children,
-}: {
-    dataset: ListedDataset
-    children: React.ReactNode
-}) {
-    // Where the pointer went down, to tell a click from a drag that selects
-    const pressedAt = useRef<{ x: number; y: number } | null>(null)
-    return (
-        <Link
-            to={`/datasets/${dataset.id}`}
-            className="dataset-list__name"
-            // Otherwise dragging across it would drag the link
-            draggable={false}
-            onMouseDown={(event) => {
-                pressedAt.current = { x: event.clientX, y: event.clientY }
-            }}
-            onClick={(event) => {
-                const from = pressedAt.current
-                if (
-                    from &&
-                    Math.hypot(event.clientX - from.x, event.clientY - from.y) >
-                        3
-                )
-                    event.preventDefault()
-            }}
-            onCopy={copySelectionAsLink}
-        >
-            {children}
-        </Link>
-    )
-}
-
 /** Shown on hovering the line it ends */
 function CopyButton({
     what,
-    onClick,
+    text,
+    href,
 }: {
     what: string
-    onClick: () => Promise<void>
+    text: string
+    href?: string
 }) {
     return (
         <Tooltip title={`Copy ${what}`}>
@@ -236,7 +91,7 @@ function CopyButton({
                 className="dataset-list__copy"
                 aria-label={`Copy ${what}`}
                 onClick={() => {
-                    void onClick()
+                    void copyText(text, what, href)
                 }}
             >
                 <FontAwesomeIcon icon={faCopy} />
@@ -245,10 +100,6 @@ function CopyButton({
     )
 }
 
-/**
- * The name, on as many lines as it needs, and the catalog path below. Datasets
- * made before the ETL have no catalog path, so their namespace stands in for it.
- */
 /** The ETL's flags, named before a dataset's name, with what they mean */
 const LABELS = {
     private: {
@@ -261,11 +112,15 @@ const LABELS = {
     },
 }
 
+/**
+ * The name, on as many lines as it needs, and the catalog path below. Datasets
+ * made before the ETL have no catalog path, so their namespace stands in for it.
+ */
 function DatasetCell({
     dataset,
     highlight,
 }: {
-    dataset: ListedDataset
+    dataset: ApiDatasetOverview
     highlight: Highlighter
 }) {
     const labels = [
@@ -290,13 +145,14 @@ function DatasetCell({
                             :
                         </span>
                     )}
-                    <NameLink dataset={dataset}>
+                    <Link to={`/datasets/${dataset.id}`}>
                         {highlight(dataset.name)}
-                    </NameLink>
+                    </Link>
                 </span>
                 <CopyButton
                     what="name as a link"
-                    onClick={() => copyNameAsLink(dataset)}
+                    text={dataset.name}
+                    href={`${ADMIN_BASE_URL}/admin/datasets/${dataset.id}`}
                 />
             </div>
             <div className="chart-list__meta dataset-list__meta">
@@ -304,10 +160,7 @@ function DatasetCell({
                     {highlight(catalogPath ?? dataset.namespace)}
                 </span>
                 {catalogPath && (
-                    <CopyButton
-                        what="catalog path"
-                        onClick={() => copyCatalogPath(catalogPath)}
-                    />
+                    <CopyButton what="catalog path" text={catalogPath} />
                 )}
             </div>
         </>
@@ -330,33 +183,67 @@ function AuthoredTimeCell({
     )
 }
 
+const WORD_HELP: SearchHelpRow[] = [
+    { example: "energy climate", meaning: 'Contains "energy" and "climate"' },
+    { example: '"world bank"', meaning: "Contains the exact phrase" },
+    { example: "-who", meaning: 'Doesn\'t contain "who"' },
+]
+
+const FILTER_HELP: SearchHelpRow[] = [
+    ...DATASET_FACETS.is.map(({ value, label }) => ({
+        example: `is:${value}`,
+        meaning: label,
+    })),
+    ...DATASET_FACETS.used.map(({ value, label }) => ({
+        example: `used:${value}`,
+        meaning: label,
+    })),
+    {
+        example: "-is:private",
+        meaning: "Not private. A minus excludes any is: or used: filter",
+    },
+]
+
+const DATE_HELP: SearchHelpRow[] = [
+    {
+        example: "updated:30d",
+        meaning: "Updated in the last 30 days (d, m or y)",
+    },
+    {
+        example: "created:2026-01-01..2026-03-31",
+        meaning: "Created between these dates (either end may be omitted)",
+    },
+]
+
 /**
  * All the charts that use a dataset. When some of them are drafts or views of
  * multi-dims, a dotted underline marks the count, and hovering it says how
  * many, without adding a line to every such row.
  */
-function ChartsCell({ dataset }: { dataset: ListedDataset }) {
+function ChartsCell({ dataset }: { dataset: ApiDatasetOverview }) {
     const charts = dataset.numCharts + dataset.numDraftCharts
     const inMultiDims = dataset.numMultiDimViews + dataset.numDraftMultiDimViews
     const count = <CountCell count={chartCount(dataset)} />
     if (dataset.numDraftCharts === 0 && inMultiDims === 0) return count
-    const breakdown = [
-        charts > 0 &&
-            `${charts.toLocaleString()} ${charts === 1 ? "chart" : "charts"}` +
-                (dataset.numDraftCharts > 0
-                    ? ` (${dataset.numDraftCharts.toLocaleString()} ${dataset.numDraftCharts === 1 ? "draft" : "drafts"})`
-                    : ""),
-        inMultiDims > 0 &&
-            `${inMultiDims.toLocaleString()} multi-dim ${inMultiDims === 1 ? "view" : "views"}` +
-                (dataset.numDraftMultiDimViews > 0
-                    ? ` (${dataset.numDraftMultiDimViews.toLocaleString()} unpublished)`
-                    : ""),
-    ]
+    const breakdown = excludeUndefined([
+        charts > 0
+            ? plural(charts, "chart") +
+              (dataset.numDraftCharts > 0
+                  ? ` (${plural(dataset.numDraftCharts, "draft")})`
+                  : "")
+            : undefined,
+        inMultiDims > 0
+            ? plural(inMultiDims, "multi-dim view") +
+              (dataset.numDraftMultiDimViews > 0
+                  ? ` (${dataset.numDraftMultiDimViews.toLocaleString()} unpublished)`
+                  : "")
+            : undefined,
+    ])
     return (
         <Tooltip
-            title={breakdown.map(
-                (line) => line && <div key={line}>{line}</div>
-            )}
+            title={breakdown.map((line) => (
+                <div key={line}>{line}</div>
+            ))}
         >
             <span className="dataset-list__chart-count">{count}</span>
         </Tooltip>
@@ -374,11 +261,14 @@ function createColumns(
     sort: Sort,
     query: DatasetQuery,
     setDateFilter: (field: DateField, filter: DateFilter | undefined) => void
-): TableColumnsType<ListedDataset> {
+): TableColumnsType<ApiDatasetOverview> {
     // The page sorts all rows itself before showing a batch of them, so the
     // table only shows which column is sorted
-    const sortOrderOf = (key: Sort["key"]) =>
-        sort.key === key ? sort.order : null
+    const sortable = (key: Sort["key"]) => ({
+        key,
+        sorter: true,
+        sortOrder: sort.key === key ? sort.order : null,
+    })
     // Likewise filters: they're terms in the search, which the page applies
     const facetFilterOf = (facet: Facet) => ({
         filters: DATASET_FACETS[facet].map(({ value, label }) => ({
@@ -391,6 +281,8 @@ function createColumns(
         const filter = query.dates[field]
         return {
             filteredValue: filter ? [formatDateFilter(filter)] : null,
+            // So it opens with the search's filter, not its last choice
+            filterDropdownProps: { destroyOnHidden: true },
             filterDropdown: ({ close }: { close: () => void }) => (
                 <DateFilterDropdown
                     value={filter}
@@ -418,11 +310,8 @@ function createColumns(
                     help="When the data or metadata last changed, and by whom"
                 />
             ),
-            key: "lastEditedAt",
+            ...sortable("lastEditedAt"),
             ...dateFilterOf("updated"),
-            sorter: true,
-            sortOrder: sortOrderOf("lastEditedAt"),
-            sortDirections: DESCEND_FIRST,
             render: (_, dataset) => (
                 <AuthoredTimeCell
                     time={dataset.lastEditedAt}
@@ -433,11 +322,8 @@ function createColumns(
         },
         {
             title: "Created",
-            key: "createdAt",
+            ...sortable("createdAt"),
             ...dateFilterOf("created"),
-            sorter: true,
-            sortOrder: sortOrderOf("createdAt"),
-            sortDirections: DESCEND_FIRST,
             render: (_, dataset) => (
                 <AuthoredTimeCell
                     time={dataset.createdAt}
@@ -453,22 +339,15 @@ function createColumns(
                     help="Charts that use any of its indicators, drafts included. Each combination of a multi-dim's dropdowns counts as one chart. Hover an underlined count to see how many are drafts or multi-dim views."
                 />
             ),
-            key: "numCharts",
+            ...sortable("numCharts"),
             ...facetFilterOf("used"),
             align: "right",
-            sorter: true,
-            sortOrder: sortOrderOf("numCharts"),
-            sortDirections: DESCEND_FIRST,
             render: (_, dataset) => <ChartsCell dataset={dataset} />,
         },
         {
             title: "Indicators",
-            key: "numIndicators",
-            filteredValue: null,
+            ...sortable("numIndicators"),
             align: "right",
-            sorter: true,
-            sortOrder: sortOrderOf("numIndicators"),
-            sortDirections: DESCEND_FIRST,
             render: (_, dataset) => <CountCell count={dataset.numIndicators} />,
         },
         {
@@ -478,24 +357,108 @@ function createColumns(
                     help="Average daily views of the published charts and multi-dims that use it, over the last 365 days"
                 />
             ),
-            key: "viewsPerDay",
-            filteredValue: null,
+            ...sortable("viewsPerDay"),
             align: "right",
-            sorter: true,
-            sortOrder: sortOrderOf("viewsPerDay"),
-            sortDirections: DESCEND_FIRST,
             render: (_, dataset) => <CountCell count={dataset.viewsPerDay} />,
         },
     ]
 }
 
+const DatasetsTable = memo(function DatasetsTable({
+    datasets,
+    loading,
+    search,
+    query,
+    updateSearch,
+}: {
+    datasets: ApiDatasetOverview[]
+    loading: boolean
+    search: string
+    /** The search, parsed */
+    query: DatasetQuery
+    updateSearch: (update: (search: string) => string) => void
+}) {
+    const [sort, setSort] = useState<Sort>({
+        key: "lastEditedAt",
+        order: "descend",
+    })
+    const sorted = useMemo(() => {
+        // The API returns UTC ISO timestamps, which sort chronologically as strings.
+        return orderBy(
+            datasets,
+            (dataset) =>
+                sort.key === "numCharts"
+                    ? chartCount(dataset)
+                    : dataset[sort.key],
+            sort.order === "ascend" ? "asc" : "desc"
+        )
+    }, [datasets, sort])
+
+    const columns = createColumns(
+        highlightFunctionForSearchWords(query.words),
+        sort,
+        query,
+        (field, filter) =>
+            updateSearch((search) => withDateFilter(search, field, filter))
+    )
+
+    return (
+        <InBatches
+            rows={sorted}
+            resetKey={`${search}\n${sort.key}\n${sort.order}`}
+        >
+            {(visibleDatasets) => (
+                <Table
+                    size="small"
+                    tableLayout="fixed"
+                    // Narrower than this, the other columns' titles and dates
+                    // don't fit, so the table scrolls sideways instead, as the
+                    // charts list does
+                    scroll={{ x: 1000 }}
+                    columns={columns}
+                    dataSource={visibleDatasets}
+                    rowKey={(dataset) => dataset.id}
+                    // Cycle back to descending so a column is always sorted
+                    sortDirections={["descend", "ascend", "descend"]}
+                    showSorterTooltip={{ target: "sorter-icon" }}
+                    loading={loading}
+                    pagination={false}
+                    onChange={(_pagination, filters, sorter, { action }) => {
+                        if (action === "filter") {
+                            updateSearch((search) =>
+                                Object.entries(FACET_OF_COLUMN).reduce(
+                                    (next, [column, facet]) =>
+                                        withFacet(
+                                            next,
+                                            facet,
+                                            (filters[column] ?? []).map(String)
+                                        ),
+                                    search
+                                )
+                            )
+                            return
+                        }
+                        const { columnKey, order } = Array.isArray(sorter)
+                            ? sorter[0]
+                            : sorter
+                        if (order)
+                            setSort({ key: columnKey as Sort["key"], order })
+                    }}
+                />
+            )}
+        </InBatches>
+    )
+})
+
 export function DatasetsIndexPage() {
     const { admin } = useContext(AdminAppContext)
     const { data } = useQuery({
         queryKey: ["datasets"],
+        // The table shows its own loading state
+        meta: { blocksPage: false },
         queryFn: async () =>
             (
-                await admin.getJSON<{ datasets: ListedDataset[] }>(
+                await admin.getJSONInBackground<ApiDatasetsResponse>(
                     "/api/datasets.json"
                 )
             ).datasets,
@@ -512,50 +475,49 @@ export function DatasetsIndexPage() {
             query.words,
             searchedText
         )
-        const { updated, created } = query.dates
+        const matchesUpdated = dateFilterPredicate(query.dates.updated)
+        const matchesCreated = dateFilterPredicate(query.dates.created)
         return (data ?? []).filter(
             (dataset) =>
                 matchesWords(dataset) &&
-                matchesFacets(query, facetValuesOf(dataset)) &&
-                (!updated ||
-                    matchesDateFilter(updated, dataset.lastEditedAt)) &&
-                (!created || matchesDateFilter(created, dataset.createdAt))
+                matchesFacets(query, dataset) &&
+                matchesUpdated(dataset.lastEditedAt) &&
+                matchesCreated(dataset.createdAt)
         )
     }, [data, query])
-    const highlight = useMemo(
-        () => highlightFunctionForSearchWords(query.words),
-        [query]
+
+    // The table shows deferred results, but filters apply to the latest input.
+    const updateSearch = useEventCallback(
+        (update: (search: string) => string) =>
+            setSearchValue(update(searchValue), { push: true })
     )
-    const [sort, setSort] = useState<Sort>({
-        key: "lastEditedAt",
-        order: "descend",
-    })
-
-    // A filter picked in a column's header is a step that Back undoes
-    const changeSearch = (value: string, push = false) =>
-        setSearchValue(value, { push })
-    const setDateFilter = (field: DateField, filter: DateFilter | undefined) =>
-        changeSearch(withDateFilter(searchValue, field, filter), true)
-
-    const sorted = useMemo(() => {
-        const { key, order } = sort
-        if (!order) return filtered
-        const sign = order === "ascend" ? 1 : -1
-        return [...filtered].sort((a, b) => sign * COMPARE[key](a, b))
-    }, [filtered, sort])
 
     return (
         <AdminLayout title="Datasets">
             <main className="chart-list">
                 <div className="chart-search">
-                    <Input
-                        className="chart-search__input"
-                        placeholder="Search by name, catalog path, id or person"
-                        value={searchValue}
-                        onChange={(e) => setSearchValue(e.target.value)}
-                        allowClear
-                        autoFocus
-                    />
+                    <div className="chart-search__box">
+                        <Input
+                            className="chart-search__input"
+                            placeholder="Search by name, catalog path, id or person"
+                            value={searchValue}
+                            onChange={(e) => setSearchValue(e.target.value)}
+                            allowClear
+                            autoFocus
+                        />
+                        <SearchHelp>
+                            <SearchHelpTable heading="Words" rows={WORD_HELP} />
+                            <SearchHelpTable
+                                heading="Filters"
+                                rows={FILTER_HELP}
+                            />
+                            <SearchHelpTable heading="Dates" rows={DATE_HELP} />
+                            <p className="search-help__note">
+                                Words are looked for in the name, catalog path,
+                                id and people.
+                            </p>
+                        </SearchHelp>
+                    </div>
                     {data && (
                         <span className="chart-search__summary">
                             {describeResults(
@@ -566,81 +528,13 @@ export function DatasetsIndexPage() {
                         </span>
                     )}
                 </div>
-                <InBatches
-                    rows={sorted}
-                    resetKey={`${searchValue}\n${sort.key}\n${sort.order}`}
-                >
-                    {(visibleDatasets) => (
-                        <Table
-                            size="small"
-                            tableLayout="fixed"
-                            // Narrower than this, the other columns' titles and
-                            // dates don't fit, so the table scrolls sideways
-                            // instead, as the charts list does
-                            scroll={{ x: 1000 }}
-                            columns={createColumns(
-                                highlight,
-                                sort,
-                                parseDatasetQuery(searchValue),
-                                setDateFilter
-                            )}
-                            dataSource={visibleDatasets}
-                            rowKey={(dataset) => dataset.id}
-                            // Only on the sort arrows, so it never shows
-                            // alongside a header's help, which is on its title
-                            showSorterTooltip={{ target: "sorter-icon" }}
-                            loading={!data}
-                            pagination={false}
-                            onChange={(
-                                _pagination,
-                                filters,
-                                sorter,
-                                { action }
-                            ) => {
-                                if (action === "filter") {
-                                    // Only the column whose filter changed is
-                                    // rewritten, so the rest of the search
-                                    // keeps its order
-                                    const current =
-                                        parseDatasetQuery(searchValue)
-                                    let next = searchValue
-                                    for (const [
-                                        column,
-                                        facet,
-                                    ] of Object.entries(FACET_OF_COLUMN)) {
-                                        const values = (
-                                            filters[column] ?? []
-                                        ).map(String)
-                                        const { included } =
-                                            current.facets[facet]
-                                        if (
-                                            values.length !== included.length ||
-                                            values.some(
-                                                (v) => !included.includes(v)
-                                            )
-                                        )
-                                            next = withFacet(
-                                                next,
-                                                facet,
-                                                values
-                                            )
-                                    }
-                                    changeSearch(next, true)
-                                    return
-                                }
-                                const { columnKey, order } = Array.isArray(
-                                    sorter
-                                )
-                                    ? sorter[0]
-                                    : sorter
-                                setSort({
-                                    key: columnKey as Sort["key"],
-                                    order: order ?? null,
-                                })
-                            }}
-                        />
-                    )}
-                </InBatches>
+                <DatasetsTable
+                    datasets={filtered}
+                    loading={!data}
+                    search={deferredSearchValue}
+                    query={query}
+                    updateSearch={updateSearch}
+                />
             </main>
         </AdminLayout>
     )

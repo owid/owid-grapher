@@ -16,8 +16,11 @@ export type DateFilter =
     | { kind: "last"; amount: number; unit: DateUnit }
     | { kind: "between"; from?: string; to?: string }
 
-const LAST = /^(\d+)([dmy])$/
-const BETWEEN = /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/
+const LAST = /^([1-9]\d*)([dmy])$/
+
+function isCalendarDay(value: string): boolean {
+    return dayjs(value, "YYYY-MM-DD", true).isValid()
+}
 
 export function parseDateFilter(value: string): DateFilter | undefined {
     const last = LAST.exec(value)
@@ -27,10 +30,13 @@ export function parseDateFilter(value: string): DateFilter | undefined {
             amount: Number(last[1]),
             unit: last[2] as DateUnit,
         }
-    const between = BETWEEN.exec(value)
-    if (between && (between[1] || between[2]))
-        return { kind: "between", from: between[1], to: between[2] }
-    return undefined
+
+    const [from, to, extra] = value.split("..")
+    if (to === undefined || extra !== undefined || (!from && !to))
+        return undefined
+    if ((from && !isCalendarDay(from)) || (to && !isCalendarDay(to)))
+        return undefined
+    return { kind: "between", from: from || undefined, to: to || undefined }
 }
 
 export function formatDateFilter(filter: DateFilter): string {
@@ -39,18 +45,24 @@ export function formatDateFilter(filter: DateFilter): string {
         : `${filter.from ?? ""}..${filter.to ?? ""}`
 }
 
-export function matchesDateFilter(
-    filter: DateFilter,
-    time: string,
+/** Compute both bounds once for the whole list. */
+export function dateFilterPredicate(
+    filter: DateFilter | undefined,
     now: Date = new Date()
-): boolean {
-    const at = dayjs(time)
-    if (filter.kind === "last")
-        return !at.isBefore(
-            dayjs(now).subtract(filter.amount, DATE_UNITS[filter.unit])
-        )
-    return (
-        (!filter.from || !at.isBefore(dayjs(filter.from).startOf("day"))) &&
-        (!filter.to || !at.isAfter(dayjs(filter.to).endOf("day")))
-    )
+): (time: string) => boolean {
+    if (!filter) return () => true
+    if (filter.kind === "last") {
+        const since = dayjs(now)
+            .subtract(filter.amount, DATE_UNITS[filter.unit])
+            .valueOf()
+        return (time) => Date.parse(time) >= since
+    }
+    const from = filter.from
+        ? dayjs(filter.from).startOf("day").valueOf()
+        : -Infinity
+    const to = filter.to ? dayjs(filter.to).endOf("day").valueOf() : Infinity
+    return (time) => {
+        const at = Date.parse(time)
+        return from <= at && at <= to
+    }
 }

@@ -1,5 +1,6 @@
 import * as _ from "lodash-es"
 import {
+    formatSearchTerm,
     parseSearchQuery,
     parseSearchTerm,
     SearchFieldHelp,
@@ -13,6 +14,7 @@ import {
 } from "../adminShared/search.js"
 import type { ChartListItem } from "./ChartList.js"
 import { getChartListItemEtlSource, hasEtlDrift } from "./etlChartSync.js"
+import { plural } from "./variableSearchQuery.js"
 
 export const CHART_SEARCH_FIELDS = [
     {
@@ -283,7 +285,7 @@ function reformatTerm(term: SearchTerm): string {
             term.value,
             term.negate
         )
-    return /\s/.test(term.raw) ? `"${term.raw}"` : term.raw
+    return formatSearchTerm(term)
 }
 
 function fieldOfFacet(facet: ChartSearchFacet): ChartSearchField {
@@ -646,6 +648,6 @@ export function describeResults(
     total: number,
     noun: string
 ): string {
-    const all = `${total.toLocaleString()} ${noun}${total === 1 ? "" : "s"}`
+    const all = plural(total, noun)
     return found === total ? all : `${found.toLocaleString()} of ${all}`
 }
