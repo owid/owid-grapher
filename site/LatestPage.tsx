@@ -1,9 +1,9 @@
 import { Head } from "./Head.js"
 import { SiteHeader } from "./SiteHeader.js"
 import { SiteFooter } from "./SiteFooter.js"
+import { PublicTagGraphArea } from "@ourworldindata/types"
 import {
     SiteFooterContext,
-    TagGraphRoot,
     serializeJSONForInlineScript,
 } from "@ourworldindata/utils"
 import { Html } from "./Html.js"
@@ -11,13 +11,13 @@ import { LatestPageSkeleton } from "./latest/LatestPageSkeleton.js"
 
 declare global {
     interface Window {
-        _OWID_TOPIC_TAG_GRAPH: TagGraphRoot
+        _OWID_TOPIC_TAG_GRAPH: PublicTagGraphArea[]
     }
 }
 
 export const LatestPage = (props: {
     baseUrl: string
-    topicTagGraph: TagGraphRoot
+    topicTagGraph: PublicTagGraphArea[]
 }) => {
     const { baseUrl, topicTagGraph } = props
 

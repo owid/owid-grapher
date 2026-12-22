@@ -491,7 +491,7 @@ describe("progress calculations", () => {
     })
 
     it("progress calculation is reversible with proportional spacing", () => {
-        for (const time of proportionalController.timesAsc) {
+        for (const time of Array.from(proportionalController.timesAsc)) {
             const progress = proportionalController.timeToProgress(time)
             const timeFromProgress =
                 proportionalController.progressToTime(progress)
@@ -500,7 +500,7 @@ describe("progress calculations", () => {
     })
 
     it("progress calculation is reversible with equal spacing", () => {
-        for (const time of equalSpacingController.timesAsc) {
+        for (const time of Array.from(equalSpacingController.timesAsc)) {
             const progress = equalSpacingController.timeToProgress(time)
             const timeFromProgress =
                 equalSpacingController.progressToTime(progress)

@@ -16,7 +16,6 @@ const parseIntOrUndefined = (value: string | undefined): number | undefined => {
 type Environment = "development" | "staging" | "production"
 export const ENV: Environment = (process.env.ENV as Environment) || "production"
 export const IS_ARCHIVE: boolean = process.env.IS_ARCHIVE === "true"
-export const COMMIT_SHA = process.env.COMMIT_SHA
 
 export const SENTRY_DSN: string | undefined = process.env.SENTRY_DSN
 export const SENTRY_ADMIN_DSN: string | undefined = process.env.SENTRY_ADMIN_DSN
@@ -33,6 +32,8 @@ export const ARCHIVE_BASE_URL: string | null =
 
 export const BAKED_GRAPHER_URL: string =
     process.env.BAKED_GRAPHER_URL ?? `${BAKED_BASE_URL}/grapher`
+
+export const FONTS_CSS_URL: string = `${BAKED_BASE_URL}/fonts.css`
 
 // Thumbnails are rendered by Cloudflare functions, which the admin server doesn't
 // serve, so in development they come from production unless set (e.g. to the
@@ -65,13 +66,18 @@ export const ADMIN_BASE_URL: string =
 export const DATA_API_URL: string =
     process.env.DATA_API_URL ?? "https://api.ourworldindata.org/v1/indicators"
 
+const PRODUCTION_CATALOG_URL = "https://catalog.ourworldindata.org"
+
 export const CATALOG_URL: string =
-    process.env.CATALOG_URL ?? "https://catalog.ourworldindata.org"
+    process.env.CATALOG_URL ?? PRODUCTION_CATALOG_URL
 
 export const ALGOLIA_ID: string = process.env.ALGOLIA_ID ?? ""
 export const ALGOLIA_SEARCH_KEY: string = process.env.ALGOLIA_SEARCH_KEY ?? ""
 export const ALGOLIA_INDEX_PREFIX: string =
     process.env.ALGOLIA_INDEX_PREFIX ?? ""
+// Base URL of a server that speaks the Algolia REST API, e.g. a local stand-in.
+// When empty, calls go to Algolia itself.
+export const ALGOLIA_HOST: string = process.env.ALGOLIA_HOST ?? ""
 
 // Endpoint of the Cloudflare function that proxies empty-query Algolia
 // searches and caches their results aggressively (see
@@ -98,6 +104,15 @@ export const CONFIGURE_WITH_AI_API_URL: string =
 
 export const DONATE_API_URL: string =
     process.env.DONATE_API_URL ?? "http://localhost:8788/donation/donate"
+
+// The email notifications API (Cloudflare Functions) is served on the same
+// host as the site in every deployed environment, so a relative URL works —
+// except in local development, where the site and the functions dev server
+// run on different ports.
+export const EMAIL_NOTIFICATIONS_API_BASE_URL: string =
+    ENV === "development"
+        ? "http://localhost:8788/api/email-notifications"
+        : "/api/email-notifications"
 
 export const TURNSTILE_SITE_KEY: string =
     process.env.TURNSTILE_SITE_KEY ??
@@ -131,6 +146,7 @@ export const PUBLISHED_AT_FORMAT = "ddd, MMM D, YYYY HH:mm"
 /** A map of possible features which can be enabled or disabled. */
 export const Features = {
     ExampleFeature: "ExampleFeature",
+    EmailNotifications: "EmailNotifications",
 } as const
 
 type Feature = (typeof Features)[keyof typeof Features]
@@ -141,10 +157,8 @@ const featureFlagsRaw =
     (typeof process.env.FEATURE_FLAGS === "string" &&
         process.env.FEATURE_FLAGS.trim()?.split(",")) ||
     []
-export const FEATURE_FLAGS: Set<Feature> = new Set(
-    Object.values(Features).filter((feature) =>
-        featureFlagsRaw.includes(feature)
-    )
+export const FEATURE_FLAGS: Array<Feature> = Object.values(Features).filter(
+    (feature) => featureFlagsRaw.includes(feature)
 )
 
 export const SLACK_DI_PITCHES_CHANNEL_ID: string =

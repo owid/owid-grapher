@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import type { ChartListItem } from "./ChartList.js"
 import {
+    searchableChart,
+    SearchableChart,
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
@@ -10,6 +12,7 @@ import {
     setFacetValues,
     splitOffCurrentTerm,
     suggestChartSearchTerms,
+    toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 
 function chart(
@@ -70,7 +73,7 @@ const CHARTS = [
 ]
 
 function ids(query: string, charts = CHARTS): number[] {
-    const filter = chartSearchFilter(query, charts)
+    const filter = chartSearchFilter(query, charts, searchableChart)
     return charts.filter(filter).map((c) => c.id!)
 }
 
@@ -167,6 +170,12 @@ describe("the filter controls' rewrites", () => {
         const rewritten = setFacetValues("", "author", ["Ada Lovelace"])
         expect(getFacetValues(rewritten, "author")).toEqual(["Ada Lovelace"])
         expect(ids(rewritten)).toEqual([1, 2, 3])
+    })
+
+    it("toggle filtering by a single author", () => {
+        const byAda = toggleAuthorFacet("energy", "Ada Lovelace")
+        expect(getFacetValues(byAda, "author")).toEqual(["Ada Lovelace"])
+        expect(toggleAuthorFacet(byAda, "ada lovelace")).toBe("energy")
     })
 
     it("tell a query with filters from one of plain words", () => {
@@ -302,5 +311,70 @@ describe(suggestChartSearchTerms, () => {
         expect(suggest("")).toEqual([])
         expect(suggest("solar ")).toEqual([])
         expect(suggest("en")).toEqual([])
+    })
+})
+
+describe("searching rows that aren't charts", () => {
+    interface Row {
+        id: number
+        title: string
+        published: boolean
+        explorer?: boolean
+        topicTags: string[]
+    }
+    const ROWS: Row[] = [
+        {
+            id: 1,
+            title: "Energy prices",
+            published: false,
+            topicTags: ["Energy"],
+        },
+        {
+            id: 2,
+            title: "Covid cases",
+            published: true,
+            explorer: true,
+            topicTags: ["COVID-19"],
+        },
+        { id: 3, title: "School enrolment", published: true, topicTags: [] },
+    ]
+    const describeRow = (row: Row): SearchableChart => ({
+        searchedText: [row.title, `${row.id}`],
+        isPublished: row.published,
+        isEtl: true,
+        isDrifted: false,
+        isDataExplorer: row.explorer,
+        tags: row.topicTags,
+        authors: [],
+    })
+    const rowIds = (query: string): number[] =>
+        ROWS.filter(chartSearchFilter(query, ROWS, describeRow)).map(
+            (row) => row.id
+        )
+
+    it("reads words, status and tags off the description", () => {
+        expect(rowIds("cases")).toEqual([2])
+        expect(rowIds("is:published")).toEqual([2, 3])
+        expect(rowIds("is:published tag:covid-19")).toEqual([2])
+        expect(rowIds("-tag:Energy")).toEqual([2, 3])
+    })
+
+    it("tells data explorers from data pages", () => {
+        expect(rowIds("is:explorer")).toEqual([2])
+        expect(rowIds("-is:explorer")).toEqual([1, 3])
+        expect(rowIds("is:datapage is:published")).toEqual([3])
+    })
+
+    it("suggests only the filters the list offers", () => {
+        const suggest = (query: string): string[] =>
+            suggestChartSearchTerms(query, {
+                tags: countNames(ROWS, (row) => row.topicTags),
+                authors: [],
+                facets: ["status", "tag"],
+            }).map((s) => s.resultingQuery)
+
+        expect(suggest("is:")).toEqual(["is:published ", "is:draft "])
+        expect(suggest("ene")).toEqual(["tag:Energy "])
+        expect(suggest("aut")).toEqual([])
     })
 })

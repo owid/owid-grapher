@@ -17,8 +17,9 @@ import {
     checkDatasetVariablesInUse,
 } from "../../db/model/Dataset.js"
 import { attachVariableUsages } from "../../db/model/Variable.js"
+import { getMinimalTagsWithMetadata } from "../../db/model/TagGraph.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
-import { triggerStaticBuild } from "../../baker/GrapherBakingUtils.js"
+import { enqueueDeployChange } from "../../baker/DeployUtils.js"
 import * as db from "../../db/db.js"
 import * as lodash from "lodash-es"
 import { Request } from "express"
@@ -206,7 +207,7 @@ export async function getDataset(
             JOIN variables AS v ON cd.variableId = v.id
             JOIN users lastEditedByUser ON lastEditedByUser.id = charts.lastEditedByUserId
             LEFT JOIN users publishedByUser ON publishedByUser.id = charts.publishedByUserId
-            LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND chart_configs.config ->> '$.isPublished' = "true")
+            LEFT JOIN analytics_grapher_views agv ON (agv.grapher_slug = chart_configs.slug AND charts.published)
             LEFT JOIN chart_references_view crv ON crv.chartId = charts.id
             WHERE v.datasetId = ?
             GROUP BY charts.id, agv.views_365d, crv.narrativeChartsCount, crv.referencesCount
@@ -230,7 +231,7 @@ export async function getDataset(
     )
     dataset.tags = tags
 
-    const availableTags = await db.getMinimalTagsWithMetadata(trx)
+    const availableTags = await getMinimalTagsWithMetadata(trx)
     dataset.availableTags = availableTags
 
     // Fetch explorers that use variables or charts from this dataset
@@ -449,7 +450,7 @@ export async function republishCharts(
         )
     }
 
-    await triggerStaticBuild(
+    enqueueDeployChange(
         _res.locals.user,
         `Republishing all charts in dataset ${dataset.name} (${dataset.id})`
     )

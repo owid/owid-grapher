@@ -22,6 +22,7 @@ import {
 import urljoin from "url-join"
 import {
     ADMIN_BASE_URL,
+    FONTS_CSS_URL,
     BAKED_GRAPHER_URL,
     CATALOG_URL,
     DATA_API_URL,
@@ -37,6 +38,7 @@ import { Html } from "./Html.js"
 import { DEFAULT_PAGE_DESCRIPTION } from "./dataPage.js"
 import { makeJsonLdGrapherImageUrl } from "./jsonLdHelpers.js"
 import { JsonLdDataPage } from "./jsonLd.js"
+import TopicNewsletterCard from "./TopicNewsletterCard.js"
 
 export const GrapherPage = (props: {
     grapher: GrapherInterface
@@ -44,8 +46,10 @@ export const GrapherPage = (props: {
     relatedArticles?: PostReference[]
     baseUrl: string
     baseGrapherUrl: string
+    isPublished: boolean
     archiveContext?: ArchiveContext
     isPreviewing?: boolean
+    topicArea?: string
 }) => {
     const {
         grapher,
@@ -53,8 +57,10 @@ export const GrapherPage = (props: {
         relatedArticles,
         baseGrapherUrl,
         baseUrl,
+        isPublished,
         archiveContext,
         isPreviewing,
+        topicArea,
     } = props
     const pageTitle = grapher.title
 
@@ -97,7 +103,11 @@ export const GrapherPage = (props: {
     const script = `const jsonConfig = ${serializeJSONForHTML({
         ...grapher,
         adminBaseUrl: ADMIN_BASE_URL,
-        bakedGrapherURL: BAKED_GRAPHER_URL,
+        fontsCssUrl: FONTS_CSS_URL,
+        chartPageUrl:
+            isPublished && grapher.slug
+                ? `${BAKED_GRAPHER_URL}/${grapher.slug}`
+                : undefined,
     })}
 const archiveContext = window._OWID_ARCHIVE_CONTEXT
 const isPreviewing = ${isPreviewing}
@@ -181,6 +191,13 @@ window.renderSingleGrapherOnGrapherPage({ config: jsonConfig, dataApiUrl: "${DAT
                         )}
                         <p>Interactive visualization requires JavaScript</p>
                     </div>
+
+                    <TopicNewsletterCard
+                        topicArea={topicArea}
+                        placement="grapher_page"
+                        pageType="chart"
+                        className="topic-newsletter-card--grapher-page topic-newsletter-card--horizontal"
+                    />
 
                     {((relatedArticles && relatedArticles.length !== 0) ||
                         (relatedCharts && relatedCharts.length !== 0)) && (

@@ -92,10 +92,8 @@ export {
 export { GrapherState, type SidePanelRenderer } from "./core/GrapherState"
 export { GrapherAnalytics, splitPathForGA4 } from "./core/GrapherAnalytics"
 export { legacyToCurrentGrapherUrl } from "./core/GrapherUrlMigrations"
-export {
-    appendSelectedEntityColors,
-    legacyToOwidTableAndDimensions,
-} from "./core/LegacyToOwidTable"
+export { appendSelectedEntityColors } from "./core/appendSelectedEntityColors"
+export { buildOwidTableFromIndicators } from "./core/buildOwidTableFromIndicators"
 export { getErrorMessageRelatedQuestionUrl } from "./core/relatedQuestion"
 export { MapChartState } from "./mapCharts/MapChartState"
 export { MapConfig } from "./mapCharts/MapConfig"
@@ -104,6 +102,11 @@ export {
     type TooltipKey,
 } from "./seriesLabel/RegionTooltipData"
 export { regionGroupLabels, parseLabel } from "./core/RegionGroups"
+export type {
+    DataTableColumnFilter,
+    DataTableExtraColumn,
+} from "./dataTable/DataTableConstants"
+export { EXTRA_SORT_INDEX } from "./dataTable/DataTableConstants"
 export {
     MAP_REGION_LABELS,
     type GeoFeature,
@@ -140,7 +143,9 @@ export {
     useMaybeGlobalGrapherStateRef,
     useGuidedChartLinkHandler,
     GuidedChartContext,
+    applyGuidedChartQueryParams,
     type GuidedChartContextValue,
+    type GuidedChartMultiDimRegistration,
     type ArchiveGuidedChartRegistration,
     buildArchiveGuidedChartSrc,
 } from "./chart/guidedChartUtils"
@@ -179,11 +184,10 @@ export type { DumbbellChartState } from "./dumbbellCharts/DumbbellChartState"
 export type { SwimlaneChartState } from "./swimlaneCharts/SwimlaneChartState"
 
 export {
-    selectPeerCountriesForGrapher,
-    selectPeerCountries,
-    isValidPeerCountryStrategyQueryParam,
+    selectPeersForGrapher,
+    selectPeers,
     prepareEntitiesForPeerSelection,
-} from "./core/PeerCountrySelection.js"
+} from "./core/PeerSelection.js"
 
 export { loadCatalogData, getCatalogAssetKey } from "./core/loadCatalogData.js"
 
@@ -218,3 +222,14 @@ export {
     DumbbellMode,
     DEFAULT_DUMBBELL_TREND_COLOR_MAP,
 } from "./dumbbellCharts/DumbbellChartConstants"
+export {
+    DEFAULT_IMAGE_REQUEST,
+    parseImageRequest,
+    serializeImageRequest,
+    type ImageSizePreset,
+    type ExplicitImageSize,
+    type PresetImageSize,
+    type ImageRequest,
+    type ImageRequestError,
+    type ParseImageRequestResult,
+} from "./core/imageRequest.js"

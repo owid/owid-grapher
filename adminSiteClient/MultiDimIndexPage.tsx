@@ -4,20 +4,24 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query"
-import { useContext, useMemo, useState } from "react"
+import { useContext, useDeferredValue, useMemo, useState } from "react"
 import {
     Button,
-    Checkbox,
+    Dropdown,
     Flex,
-    Input,
     Popconfirm,
     Space,
     Switch,
     Table,
     TableColumnsType,
+    Tooltip,
     Typography,
+    message,
     notification,
 } from "antd"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { faCopy, faPen, faTrashCan } from "@fortawesome/free-solid-svg-icons"
+import cx from "clsx"
 import { Admin } from "./Admin.js"
 import { AdminLayout } from "./AdminLayout.js"
 import { AdminAppContext } from "./AdminAppContext.js"
@@ -27,8 +31,31 @@ import {
     BAKED_GRAPHER_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../settings/clientSettings.mjs"
-import { dayjs, Json } from "@ourworldindata/utils"
+import {
+    copyToClipboard,
+    excludeNull,
+    excludeUndefined,
+    Json,
+} from "@ourworldindata/utils"
 import { Link } from "./Link.js"
+import { highlightFunctionForSearchWords } from "../adminShared/search.js"
+import {
+    ChartSearchFacet,
+    chartSearchFilter,
+    chartSearchWordsToHighlight,
+    countNames,
+    SearchableChart,
+    toggleAuthorFacet,
+} from "./chartSearchQuery.js"
+import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
+import {
+    AuthoredTimestampCell,
+    CountCell,
+    HeaderWithHelp,
+    Highlighter,
+} from "./ChartList.js"
+import { plural } from "./variableSearchQuery.js"
+import { useSearchQueryParam } from "./useSearchQueryParam.js"
 
 type ApiMultiDim = {
     id: number
@@ -36,69 +63,266 @@ type ApiMultiDim = {
     title: string
     slug: string | null
     updatedAt: string
+    lastEditedBy: string | null
     published: boolean
+    publishedAt: string | null
+    publishedBy: string | null
+    isDataExplorer: boolean
     mdimViews: number
-    pageviews: number
+    dimensionNames: string[]
+    tags: string[]
+    viewsPerDay: number
+    narrativeChartsCount: number
+    referencesCount: number
+    defaultViewConfigId: string | null
 }
 
 type MultiDim = Omit<ApiMultiDim, "updatedAt"> & {
     updatedAt: Date
 }
 
-function PreviewLink({
+type SlugMutation = UseMutationResult<
+    MultiDim,
+    unknown,
+    { id: number; slug: string },
+    unknown
+>
+type PublishMutation = UseMutationResult<
+    MultiDim,
+    unknown,
+    { id: number; published: boolean },
+    unknown
+>
+type DeleteMutation = UseMutationResult<void, unknown, number, unknown>
+
+const DESCEND_FIRST: ("descend" | "ascend")[] = ["descend", "ascend"]
+
+/**
+ * A published multi-dim's thumbnail comes by slug, as on the public site. An unpublished one isn't served by slug, but its default view's
+ * config is in R2 by its uuid, which renders the same image.
+ */
+function getThumbnailPath({
     slug,
-    catalogPath,
-}: {
-    slug: string | null
-    catalogPath: string
-}) {
-    const [status, setStatus] = useState<"loading" | "success" | "error">(
-        "loading"
-    )
+    published,
+    defaultViewConfigId,
+}: Pick<MultiDim, "slug" | "published" | "defaultViewConfigId">):
+    | string
+    | undefined {
+    if (published && slug) return `/${slug}.png`
+    if (defaultViewConfigId) return `/by-uuid/${defaultViewConfigId}.png`
+    return undefined
+}
 
-    const content = (
-        <>
-            {slug ? (
-                <>
-                    {status !== "success" && (
-                        <div className="multi-dim-preview">
-                            {status === "loading"
-                                ? "Loading image..."
-                                : "Error loading image"}
-                        </div>
-                    )}
-                    <img
-                        className="multi-dim-preview-img"
-                        style={{
-                            display: status === "success" ? "block" : "none",
-                        }}
-                        src={urljoin(
-                            GRAPHER_DYNAMIC_THUMBNAIL_URL,
-                            `/${slug}.png?imHeight=400`
-                        )}
-                        alt=""
-                        onLoad={() => setStatus("success")}
-                        onError={() => setStatus("error")}
-                    />
-                </>
-            ) : (
-                <div className="multi-dim-preview">Preview</div>
-            )}
-        </>
-    )
+function liveUrl(mdim: MultiDim): string | undefined {
+    return mdim.published && mdim.slug
+        ? urljoin(BAKED_GRAPHER_URL, mdim.slug)
+        : undefined
+}
 
+function PreviewCell({ mdim }: { mdim: MultiDim }) {
+    const [failedPath, setFailedPath] = useState<string>()
+    const thumbnailPath = getThumbnailPath(mdim)
+    const href =
+        liveUrl(mdim) ??
+        urljoin(
+            ADMIN_BASE_URL,
+            `/admin/grapher/${encodeURIComponent(mdim.catalogPath)}`
+        )
     return (
-        <a
-            className="multi-dim-preview-link"
-            target="_blank"
-            rel="noopener"
-            href={urljoin(
-                ADMIN_BASE_URL,
-                `/admin/grapher/${encodeURIComponent(catalogPath)}`
+        <a href={href} target="_blank" rel="noopener">
+            {thumbnailPath && thumbnailPath !== failedPath ? (
+                <img
+                    src={urljoin(GRAPHER_DYNAMIC_THUMBNAIL_URL, thumbnailPath)}
+                    height={600}
+                    width={850}
+                    loading="lazy"
+                    className={cx("chart-list__preview", {
+                        "chart-list__preview--draft": !mdim.published,
+                    })}
+                    onError={() => setFailedPath(thumbnailPath)}
+                />
+            ) : (
+                <span className="chart-list__preview chart-list__preview--empty">
+                    Preview
+                </span>
             )}
-        >
-            {content}
         </a>
+    )
+}
+
+function MultiDimCell({
+    mdim,
+    highlight,
+    slugMutation,
+}: {
+    mdim: MultiDim
+    highlight: Highlighter
+    slugMutation: SlugMutation
+}) {
+    const title = highlight(mdim.title)
+    const href = liveUrl(mdim)
+    return (
+        <div
+            className={cx("chart-list__chart", {
+                "chart-list__chart--draft": !mdim.published,
+            })}
+        >
+            <div className="chart-list__title" title={mdim.catalogPath}>
+                {!mdim.published && (
+                    <span className="chart-list__draft-label">Draft</span>
+                )}
+                {href ? (
+                    <a href={href} target="_blank" rel="noopener">
+                        {title}
+                    </a>
+                ) : (
+                    title
+                )}
+            </div>
+            <div className="chart-list__meta">
+                <span>#{highlight(`${mdim.id}`)}</span>
+                <span className="chart-list__meta-separator">·</span>
+                {mdim.isDataExplorer && (
+                    <>
+                        <span className="chart-list__data-explorer">
+                            Data explorer
+                        </span>
+                        <span className="chart-list__meta-separator">·</span>
+                    </>
+                )}
+                <Tooltip title={mdim.dimensionNames.join(", ")}>
+                    <span className="chart-list__dimensions">
+                        {plural(mdim.dimensionNames.length, "dimension")}
+                    </span>
+                </Tooltip>
+                <span className="chart-list__meta-separator">·</span>
+                <span>{plural(mdim.mdimViews, "view")}</span>
+            </div>
+            <div className="chart-list__slug-field">
+                <SlugField
+                    id={mdim.id}
+                    slug={mdim.slug}
+                    slugMutation={slugMutation}
+                />
+            </div>
+            {mdim.tags.length > 0 && (
+                <div className="chart-list__tags">
+                    {mdim.tags.map((tag) => (
+                        <span key={tag} className="TagBadge">
+                            <span className="TagBadge__name">{tag}</span>
+                        </span>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}
+
+async function copyText(text: string, what: string): Promise<void> {
+    if (await copyToClipboard(text)) void message.success(`Copied ${what}`)
+    else void message.error("Couldn't copy to the clipboard")
+}
+
+function ActionsCell({
+    mdim,
+    deleteMutation,
+}: {
+    mdim: MultiDim
+    deleteMutation: DeleteMutation
+}) {
+    const href = liveUrl(mdim)
+    // Same Markdown links as the chart list, plus the catalog path
+    const markdownLinks = excludeUndefined([
+        {
+            key: "admin-url",
+            label: "Admin URL",
+            text: `[${mdim.title}](${ADMIN_BASE_URL}/admin/multi-dims/${mdim.id})`,
+        },
+        href
+            ? {
+                  key: "grapher-url",
+                  label: "Grapher URL",
+                  text: `[${mdim.title}](${href})`,
+              }
+            : undefined,
+    ])
+    const deleteButton = (
+        <Button
+            size="small"
+            danger
+            disabled={mdim.published}
+            aria-label="Delete"
+            loading={
+                deleteMutation.isPending && deleteMutation.variables === mdim.id
+            }
+            icon={<FontAwesomeIcon icon={faTrashCan} />}
+        />
+    )
+    return (
+        <div className="chart-list__actions">
+            <Link to={`/multi-dims/${mdim.id}`}>
+                <Button
+                    type="primary"
+                    size="small"
+                    block
+                    icon={<FontAwesomeIcon icon={faPen} />}
+                >
+                    Edit
+                </Button>
+            </Link>
+            <div className="chart-list__secondary-actions">
+                <Dropdown
+                    trigger={["click"]}
+                    menu={{
+                        items: [
+                            {
+                                type: "group",
+                                label: "Copy as Markdown link",
+                                children: markdownLinks.map(
+                                    ({ key, label }) => ({ key, label })
+                                ),
+                            },
+                            { type: "divider" },
+                            { key: "catalog-path", label: "Catalog path" },
+                        ],
+                        onClick: (e) => {
+                            if (e.key === "catalog-path") {
+                                void copyText(mdim.catalogPath, "catalog path")
+                                return
+                            }
+                            const link = markdownLinks.find(
+                                (l) => l.key === e.key
+                            )
+                            if (link) void copyText(link.text, "Markdown link")
+                        },
+                    }}
+                >
+                    <Tooltip title="Copy">
+                        <Button
+                            size="small"
+                            aria-label="Copy"
+                            icon={<FontAwesomeIcon icon={faCopy} />}
+                        />
+                    </Tooltip>
+                </Dropdown>
+                {mdim.published ? (
+                    <Tooltip title="Unpublish it to delete it">
+                        {deleteButton}
+                    </Tooltip>
+                ) : (
+                    <Popconfirm
+                        title="Delete this multi-dim?"
+                        description="This deletes it and its views from the database. Also remove its step from the ETL, or the next ETL run will recreate it."
+                        onConfirm={() => deleteMutation.mutate(mdim.id)}
+                        okText="Delete"
+                        okButtonProps={{ danger: true }}
+                        cancelText="Cancel"
+                    >
+                        <Tooltip title="Delete">{deleteButton}</Tooltip>
+                    </Popconfirm>
+                )}
+            </div>
+        </div>
     )
 }
 
@@ -109,12 +333,7 @@ function SlugField({
 }: {
     id: number
     slug: string | null
-    slugMutation: UseMutationResult<
-        MultiDim,
-        unknown,
-        { id: number; slug: string },
-        unknown
-    >
+    slugMutation: SlugMutation
 }) {
     const copyable = slug
         ? {
@@ -138,140 +357,129 @@ function SlugField({
 }
 
 function createColumns(
-    slugMutation: UseMutationResult<
-        MultiDim,
-        unknown,
-        { id: number; slug: string },
-        unknown
-    >,
-    publishMutation: UseMutationResult<
-        MultiDim,
-        unknown,
-        { id: number; published: boolean },
-        unknown
-    >
+    slugMutation: SlugMutation,
+    publishMutation: PublishMutation,
+    deleteMutation: DeleteMutation,
+    highlight: Highlighter,
+    highlightAuthor: Highlighter,
+    onAuthorClick: (author: string) => void
 ): TableColumnsType<MultiDim> {
     return [
         {
-            title: "Preview",
-            dataIndex: "thumbnailUrl",
+            key: "preview",
+            width: 112,
+            render: (_, mdim) => <PreviewCell mdim={mdim} />,
+        },
+        {
+            title: "Multi-dim",
+            key: "multiDim",
+            render: (_, mdim) => (
+                <MultiDimCell
+                    mdim={mdim}
+                    highlight={highlight}
+                    slugMutation={slugMutation}
+                />
+            ),
+        },
+        {
+            key: "actions",
             width: 100,
-            key: "thumbnail",
-            render: (_, record) => {
-                return (
-                    <PreviewLink
-                        slug={record.slug}
-                        catalogPath={record.catalogPath}
-                    />
-                )
-            },
-        },
-        {
-            title: "Title",
-            dataIndex: "title",
-            key: "title",
-            render: (text, record) =>
-                record.published && record.slug ? (
-                    <a
-                        href={urljoin(BAKED_GRAPHER_URL, record.slug)}
-                        target="_blank"
-                        rel="noopener"
-                    >
-                        {text}
-                    </a>
-                ) : (
-                    text
-                ),
-            sorter: (a, b) => a.title.localeCompare(b.title),
-        },
-        {
-            title: "Catalog path",
-            dataIndex: "catalogPath",
-            key: "catalogPath",
-            render: (catalogPath) => (
-                <Typography.Text copyable>{catalogPath}</Typography.Text>
+            render: (_, mdim) => (
+                <ActionsCell mdim={mdim} deleteMutation={deleteMutation} />
             ),
-            sorter: (a, b) => a.catalogPath.localeCompare(b.catalogPath),
-        },
-        {
-            title: "Slug",
-            dataIndex: "slug",
-            key: "slug",
-            render: (slug, { id }) => (
-                <SlugField id={id} slug={slug} slugMutation={slugMutation} />
-            ),
-            sorter: (a, b) => {
-                if (a.slug === null) return 1
-                if (b.slug === null) return -1
-                return a.slug.localeCompare(b.slug)
-            },
-        },
-        {
-            title: "Mdim views",
-            dataIndex: "mdimViews",
-            key: "mdimViews",
-            align: "right",
-            render: (views) => views?.toLocaleString(),
-            sorter: (a, b) => a.mdimViews - b.mdimViews,
-        },
-        {
-            title: "Pageviews (14d)",
-            dataIndex: "pageviews",
-            key: "pageviews",
-            align: "right",
-            render: (views) => views?.toLocaleString(),
-            sorter: (a, b) => a.pageviews - b.pageviews,
         },
         {
             title: "Last updated",
             dataIndex: "updatedAt",
             key: "updatedAt",
             defaultSortOrder: "descend",
-            render: (updatedAt) => {
-                const date = dayjs(updatedAt)
-                return <span title={date.format()}>{date.fromNow()}</span>
-            },
+            sortDirections: DESCEND_FIRST,
+            render: (updatedAt: Date, mdim) => (
+                <AuthoredTimestampCell
+                    time={updatedAt.toISOString()}
+                    by={mdim.lastEditedBy ?? undefined}
+                    highlight={highlightAuthor}
+                    onAuthorClick={onAuthorClick}
+                />
+            ),
             sorter: (a, b) => a.updatedAt.getTime() - b.updatedAt.getTime(),
         },
         {
             title: "Published",
             dataIndex: "published",
             key: "published",
-            align: "center",
             render: (published, record) => (
-                <Popconfirm
-                    title={`Are you sure you want to ${published ? "unpublish" : "publish"} this page?`}
-                    onConfirm={() =>
-                        publishMutation.mutate({
-                            id: record.id,
-                            published: !published,
-                        })
-                    }
-                    okText="Yes"
-                    cancelText="No"
-                >
-                    <Switch
-                        checked={published}
-                        disabled={
-                            !record.slug ||
-                            (publishMutation.isPending &&
-                                publishMutation.variables?.id === record.id)
+                <div className="chart-list__published">
+                    <Popconfirm
+                        title={`Are you sure you want to ${published ? "unpublish" : "publish"} this page?`}
+                        onConfirm={() =>
+                            publishMutation.mutate({
+                                id: record.id,
+                                published: !published,
+                            })
                         }
+                        okText="Yes"
+                        cancelText="No"
+                    >
+                        <Switch
+                            size="small"
+                            checked={published}
+                            disabled={
+                                !record.slug ||
+                                (publishMutation.isPending &&
+                                    publishMutation.variables?.id === record.id)
+                            }
+                        />
+                    </Popconfirm>
+                    <AuthoredTimestampCell
+                        time={record.publishedAt ?? undefined}
+                        by={record.publishedBy ?? undefined}
+                        highlight={highlightAuthor}
+                        onAuthorClick={onAuthorClick}
                     />
-                </Popconfirm>
+                </div>
             ),
-            sorter: (a, b) => Number(b.published) - Number(a.published),
+            sorter: (a, b) =>
+                new Date(a.publishedAt ?? 0).getTime() -
+                new Date(b.publishedAt ?? 0).getTime(),
+            sortDirections: DESCEND_FIRST,
         },
         {
-            title: "Actions",
-            key: "actions",
-            width: 100,
-            render: (_, record) =>
-                record.published && (
-                    <Link to={`/multi-dims/${record.id}`}>
-                        <Button type="primary">Edit</Button>
-                    </Link>
-                ),
+            title: (
+                <HeaderWithHelp
+                    title="Views/day"
+                    help="Average daily views of its page over the last 365 days"
+                />
+            ),
+            dataIndex: "viewsPerDay",
+            key: "viewsPerDay",
+            align: "right",
+            sortDirections: DESCEND_FIRST,
+            render: (count) => <CountCell count={count} />,
+            sorter: (a, b) => a.viewsPerDay - b.viewsPerDay,
+        },
+        {
+            title: "Narrative charts",
+            dataIndex: "narrativeChartsCount",
+            key: "narrativeChartsCount",
+            align: "right",
+            sortDirections: DESCEND_FIRST,
+            render: (count) => <CountCell count={count} />,
+            sorter: (a, b) => a.narrativeChartsCount - b.narrativeChartsCount,
+        },
+        {
+            title: (
+                <HeaderWithHelp
+                    title="References"
+                    help="Published Google Docs and static visualizations that link to it"
+                />
+            ),
+            dataIndex: "referencesCount",
+            key: "referencesCount",
+            align: "right",
+            sortDirections: DESCEND_FIRST,
+            render: (count) => <CountCell count={count} />,
+            sorter: (a, b) => a.referencesCount - b.referencesCount,
         },
     ]
 }
@@ -299,11 +507,37 @@ async function patchMultiDim(admin: Admin, id: number, data: Json) {
     return deserializeMultiDim(multiDim)
 }
 
+async function deleteMultiDim(admin: Admin, id: number): Promise<void> {
+    await admin.requestJSON(`/api/multi-dims/${id}`, {}, "DELETE")
+}
+
+const FACETS: readonly ChartSearchFacet[] = ["status", "type", "tag", "author"]
+
+function searchableMultiDim(mdim: MultiDim): SearchableChart {
+    return {
+        searchedText: [
+            mdim.title,
+            mdim.slug ?? undefined,
+            mdim.catalogPath,
+            `${mdim.id}`,
+            ...mdim.dimensionNames,
+            ...mdim.tags,
+            mdim.lastEditedBy ?? undefined,
+            mdim.publishedBy ?? undefined,
+        ],
+        isPublished: mdim.published,
+        isEtl: true,
+        isDrifted: false,
+        isDataExplorer: mdim.isDataExplorer,
+        tags: mdim.tags,
+        authors: excludeNull([mdim.lastEditedBy, mdim.publishedBy]),
+    }
+}
+
 export function MultiDimIndexPage() {
     const { admin } = useContext(AdminAppContext)
     const [notificationApi, notificationContextHolder] =
         notification.useNotification()
-    const [search, setSearch] = useState("")
     const queryClient = useQueryClient()
 
     const { data } = useQuery({
@@ -339,69 +573,116 @@ export function MultiDimIndexPage() {
         },
     })
 
-    const [showOnlyPublished, setShowOnlyPublished] = useState(false)
+    const deleteMutation = useMutation({
+        mutationFn: (id: number) => deleteMultiDim(admin, id),
+        onSuccess: async () => {
+            notificationApi.info({
+                title: "Multi-dim deleted",
+                placement: "bottomRight",
+            })
+            return queryClient.invalidateQueries({ queryKey: ["multiDims"] })
+        },
+    })
 
-    const filteredMdims = useMemo(() => {
-        const query = search.trim().toLowerCase()
-        return data?.filter((mdim) => {
-            if (showOnlyPublished && !mdim.published) return false
-            return [mdim.title, mdim.slug ?? ""].some((field) =>
-                field.toLowerCase().includes(query)
-            )
-        })
-    }, [data, search, showOnlyPublished])
+    const [searchValue, setSearchValue] = useSearchQueryParam()
+    const [currentPage, setCurrentPage] = useState(1)
+    const [pageSize, setPageSize] = useState(50)
+    const mdims = useMemo(() => data ?? [], [data])
+    const tagCounts = useMemo(
+        () => countNames(mdims, (mdim) => mdim.tags),
+        [mdims]
+    )
+    const authorCounts = useMemo(
+        () =>
+            countNames(mdims, (mdim) => [mdim.lastEditedBy, mdim.publishedBy]),
+        [mdims]
+    )
+    const deferredQuery = useDeferredValue(searchValue)
+    const filteredMdims = useMemo(
+        () =>
+            mdims.filter(
+                chartSearchFilter(deferredQuery, mdims, searchableMultiDim)
+            ),
+        [deferredQuery, mdims]
+    )
+    const wordsToHighlight = useMemo(
+        () => chartSearchWordsToHighlight(deferredQuery),
+        [deferredQuery]
+    )
 
-    const columns = createColumns(slugMutation, publishMutation)
+    function onQueryChange(value: string) {
+        setSearchValue(value)
+        setCurrentPage(1)
+    }
+
+    const columns = createColumns(
+        slugMutation,
+        publishMutation,
+        deleteMutation,
+        highlightFunctionForSearchWords(wordsToHighlight.inText),
+        highlightFunctionForSearchWords(wordsToHighlight.inAuthors),
+        (author) => onQueryChange(toggleAuthorFacet(searchValue, author))
+    )
 
     return (
         <AdminLayout title="Multidimensional Data Pages">
             {notificationContextHolder}
-            <main>
-                <Space orientation="vertical" size="middle">
-                    <Flex align="center" justify="space-between" gap={24}>
-                        <Space size="middle">
-                            <Input
-                                placeholder="Search by title or slug"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                style={{ width: 500 }}
-                                autoFocus
-                            />
-                            <Checkbox
-                                checked={showOnlyPublished}
-                                onChange={(e) =>
-                                    setShowOnlyPublished(e.target.checked)
-                                }
-                            >
-                                Show only published
-                            </Checkbox>
-                        </Space>
-                        <Space>
-                            <a
-                                href={urljoin(
-                                    ADMIN_BASE_URL,
-                                    "/admin/grapher/covid%2Flatest%2Fcovid%23dummy"
-                                )}
-                                target="_blank"
-                                rel="noopener"
-                            >
-                                Example
-                            </a>
-                            <a
-                                href="https://docs.owid.io/projects/etl/architecture/metadata/reference/collections/"
-                                target="_blank"
-                                rel="noopener"
-                            >
-                                Docs
-                            </a>
-                        </Space>
-                    </Flex>
-                    <Table
-                        columns={columns}
-                        dataSource={filteredMdims}
-                        rowKey={(x) => x.id}
+            <main className="chart-list">
+                <Flex justify="space-between" align="start" gap={24}>
+                    <ChartSearchToolbar
+                        query={searchValue}
+                        onQueryChange={onQueryChange}
+                        tags={tagCounts}
+                        authors={authorCounts}
+                        facets={FACETS}
+                        searchedIn="the title, slug, catalog path, id, dimensions, tags and people"
+                        autoFocus
                     />
-                </Space>
+                    <Space className="chart-list__page-links">
+                        <a
+                            href={urljoin(
+                                ADMIN_BASE_URL,
+                                "/admin/grapher/covid%2Flatest%2Fcovid%23dummy"
+                            )}
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            Example
+                        </a>
+                        <a
+                            href="https://docs.owid.io/projects/etl/architecture/metadata/reference/collections/"
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            Docs
+                        </a>
+                    </Space>
+                </Flex>
+                <Table
+                    size="small"
+                    tableLayout="auto"
+                    scroll={{ x: true }}
+                    columns={columns}
+                    dataSource={filteredMdims}
+                    rowKey={(x) => x.id}
+                    loading={!data}
+                    pagination={{
+                        current: currentPage,
+                        pageSize,
+                        onChange: (page, size) => {
+                            setCurrentPage(page)
+                            setPageSize(size)
+                        },
+                        showSizeChanger: true,
+                        pageSizeOptions: [25, 50, 100, 200],
+                        placement: ["topStart", "bottomEnd"],
+                        showTotal: (total, [from, to]) =>
+                            `${from}–${to} of ${plural(total, "multi-dim")}` +
+                            (deferredQuery.trim()
+                                ? ` (${mdims.length} total)`
+                                : ""),
+                    }}
+                />
             </main>
         </AdminLayout>
     )

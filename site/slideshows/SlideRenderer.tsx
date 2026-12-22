@@ -307,6 +307,7 @@ function ChartRenderer(props: {
                 queryStr={parsed.queryString}
                 isEmbeddedInAnOwidPage={true}
                 isEmbeddedInADataPage={false}
+                isPublished={true}
                 config={getSlideshowGrapherConfig({
                     interactiveCharts: false,
                 })}

@@ -1,4 +1,5 @@
 import express, { Router } from "express"
+import { Request } from "./authentication.js"
 import path from "path"
 import * as R from "remeda"
 import {
@@ -12,13 +13,13 @@ import {
     renderLatestPage,
     renderExplorerPage,
     makeAtomFeedNoTopicPages,
-    renderDynamicCollectionPage,
-    renderTopChartsCollectionPage,
     renderThankYouPage,
     makeDataInsightsAtomFeed,
     renderGdocTombstone,
     renderExplorerIndexPage,
     renderSubscribePage,
+    renderEmailNotificationsPreferencesPage,
+    renderDatasetPage,
     renderGdoc,
     renderSlideshowPage,
 } from "../baker/siteRenderers.js"
@@ -26,10 +27,12 @@ import {
     BASE_DIR,
     LEGACY_WORDPRESS_IMAGE_URL,
 } from "../settings/serverSettings.js"
+import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 
 import { expectInt, renderToHtmlPage } from "../serverUtils/serverUtil.js"
 import { makeSitemap } from "../baker/sitemap.js"
 import { getChartConfigBySlug } from "../db/model/Chart.js"
+import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { getChartConfigByUuid } from "../db/model/ChartConfigs.js"
 import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
 import { getVariableData, getVariableMetadata } from "../db/model/Variable.js"
@@ -59,7 +62,6 @@ import {
     renderDataPageV2,
 } from "../baker/GrapherBaker.js"
 import { getTombstoneBySlug } from "../db/model/GdocTombstone.js"
-import * as db from "../db/db.js"
 import {
     getPlainRouteNonIdempotentWithRWTransaction,
     getPlainRouteWithROTransaction,
@@ -80,6 +82,7 @@ import { getParsedDodsDictionary } from "../db/model/Dod.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import { SEARCH_BASE_PATH } from "../site/search/searchUtils.js"
 import { getAndLoadGdocBySlug } from "../db/model/Gdoc/GdocFactory.js"
+import { getDatasetPageKey } from "../baker/datasetPage/datasetPageFiles.js"
 import {
     instantiateProfileForEntity,
     GdocProfile,
@@ -92,7 +95,7 @@ mockSiteRouter.use(express.urlencoded({ extended: true }))
 mockSiteRouter.use(express.json())
 
 async function redirectFromGrapherSlugIfNeeded(
-    req: express.Request,
+    req: Request,
     res: express.Response,
     trx: KnexReadonlyTransaction,
     extension = ""
@@ -234,18 +237,6 @@ getPlainRouteWithROTransaction(
 
 getPlainRouteWithROTransaction(
     mockSiteRouter,
-    "/collection/top-charts",
-    async (_, res, trx) => {
-        return res.send(await renderTopChartsCollectionPage(trx))
-    }
-)
-
-mockSiteRouter.get("/collection/custom", async (_, res) => {
-    return res.send(renderDynamicCollectionPage())
-})
-
-getPlainRouteWithROTransaction(
-    mockSiteRouter,
     "/grapher/by-uuid/:uuid.config.json",
     async (req, res, trx) => {
         const config = await getChartConfigByUuid(trx, req.params.uuid)
@@ -324,7 +315,11 @@ getPlainRouteWithROTransaction(
                 await renderPreviewDataPageOrGrapherPage(
                     chartRow.config,
                     chartRow.id,
-                    trx
+                    trx,
+                    {
+                        isPublished: chartRow.published,
+                        forceDatapage: chartRow.forceDatapage,
+                    }
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -356,8 +351,28 @@ mockSiteRouter.get("/thank-you", async (req, res) =>
     res.send(await renderThankYouPage())
 )
 
-mockSiteRouter.get("/subscribe", async (req, res) =>
-    res.send(await renderSubscribePage())
+mockSiteRouter.get("/subscribe", (_, res) => res.send(renderSubscribePage()))
+
+mockSiteRouter.get("/preferences", (_, res) => {
+    if (!FEATURE_FLAGS.includes(Features.EmailNotifications)) {
+        res.status(404).send("Not found")
+        return
+    }
+    res.send(renderEmailNotificationsPreferencesPage())
+})
+
+// The page of a whole dataset, e.g. /datasets/energy/owid-energy
+getPlainRouteWithROTransaction(
+    mockSiteRouter,
+    "/datasets/:namespace/:shortName",
+    async (req, res, trx) => {
+        const [namespace, shortName] = getDatasetPageKey(
+            `${req.params.namespace}/${req.params.shortName}`
+        ).split("/")
+        const page = await renderDatasetPage(trx, namespace, shortName)
+        if (!page) throw new JsonError("No such dataset", 404)
+        res.send(page)
+    }
 )
 
 getPlainRouteWithROTransaction(
@@ -401,6 +416,7 @@ getPlainRouteWithROTransaction(
                     variableId,
                     variableMetadata,
                     isPreviewing: true,
+                    isPublished: false,
                     useIndicatorGrapherConfigs: true,
                 },
                 trx
@@ -511,7 +527,6 @@ async function getTombstoneAttachments(
         linkedCharts: {},
         linkedDocuments,
         linkedIndicators: {},
-        relatedCharts: [],
         tags: [],
     }
 }
@@ -555,8 +570,7 @@ getPlainRouteWithROTransaction(
     mockSiteRouter,
     "/topicTagGraph.json",
     async (req, res, trx) => {
-        const headerMenu = await db.generateTopicTagGraph(trx)
-        res.send(headerMenu)
+        res.send(await loadTopicTagGraph(trx))
     }
 )
 

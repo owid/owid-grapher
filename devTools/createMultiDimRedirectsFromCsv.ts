@@ -15,10 +15,13 @@ import {
     MultiDimDataPageConfig,
     Url,
 } from "@ourworldindata/utils"
-import { buildQueryStrFromConfig } from "../db/model/MultiDimRedirects.js"
+import {
+    buildRedirectTargetPath,
+    getViewParamsFromConfig,
+} from "../db/model/MultiDimRedirects.js"
 import { getChartConfigBySlug } from "../db/model/Chart.js"
 import { getUserById } from "../db/model/User.js"
-import { saveGrapher } from "../adminSiteServer/apiRoutes/charts.js"
+import { setChartPublished } from "../adminSiteServer/apiRoutes/charts.js"
 import {
     repointRedirectsToPath,
     validatePathIsNotRedirectSource,
@@ -127,12 +130,14 @@ function buildRedirectTargetFullPath(
     multiDim: MultiDimInfo,
     viewConfigId: string | null
 ): string {
-    const queryStr = buildQueryStrFromConfig(
-        viewConfigId,
-        JSON.stringify(multiDim.config.config),
-        multiDim.slug
+    return buildRedirectTargetPath(
+        multiDim.slug,
+        getViewParamsFromConfig(
+            viewConfigId,
+            multiDim.config.config,
+            multiDim.slug
+        )
     )
-    return `/grapher/${multiDim.slug}${queryStr ? `?${queryStr}` : ""}`
 }
 
 function getViewConfigId(
@@ -255,7 +260,7 @@ async function unpublishChartsForSources(
             throw error
         }
 
-        if (!chartConfig.config.isPublished) {
+        if (!chartConfig.published) {
             console.log(`Chart '${slug}' already unpublished, skipping`)
             continue
         }
@@ -266,15 +271,7 @@ async function unpublishChartsForSources(
         }
 
         console.log(`Unpublishing chart '${slug}'`)
-        const newConfig = {
-            ...chartConfig.config,
-            isPublished: false,
-        }
-        await saveGrapher(trx, {
-            user: user as DbPlainUser,
-            newConfig,
-            existingConfig: chartConfig.config,
-        })
+        await setChartPublished(trx, chartConfig, false, user as DbPlainUser)
     }
 }
 

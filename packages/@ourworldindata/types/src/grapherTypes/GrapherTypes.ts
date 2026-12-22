@@ -79,10 +79,10 @@ export enum ScaleType {
 }
 
 export enum KeyChartLevel {
-    None = 0, // not a key chart, will not show in the all charts block of the related topic page
-    Bottom = 1, // chart will show at the bottom of the all charts block
-    Middle = 2, // chart will show in the middle of the all charts block
-    Top = 3, // chart will show at the top of the all charts block
+    None = 0,
+    Bottom = 1,
+    Middle = 2,
+    Top = 3,
 }
 
 /**
@@ -102,13 +102,22 @@ export interface RelatedChart extends BasicChartInformation {
     chartId: number
     keyChartLevel?: KeyChartLevel
     archiveContext?: ArchiveContext | undefined
+    /** Which fallback tier supplied the chart on a data page */
+    tier?: RelatedChartTier
 }
+
+export type RelatedChartTier =
+    | "coviews"
+    | "primary-topic"
+    | "other-topics"
+    | "site-wide"
 export enum DimensionProperty {
     y = "y",
     x = "x",
     size = "size",
     color = "color",
     table = "table",
+    map = "map",
 }
 
 // see CoreTableConstants.ts
@@ -397,6 +406,12 @@ export interface AxisConfigInterface {
      * no tick. Defaults to false.
      */
     isDomainEndExclusive?: boolean
+
+    /** Shorten the log-scale notice in the axis label to "log axis" */
+    shortenLabelLogNotice?: boolean
+
+    /** Leave the unit out of the axis label */
+    hideLabelUnit?: boolean
 }
 
 export interface VerticalComparisonLineConfig {
@@ -698,7 +713,6 @@ export interface GrapherInterface extends SortConfig {
     variantName?: string
     originUrl?: string
     license?: LicenseOption
-    isPublished?: boolean
     baseColorScheme?: ColorSchemeName
     invertColorScheme?: boolean
     hideConnectedScatterLines?: boolean // Hides lines between points when timeline spans multiple years. Requested by core-econ for certain charts
@@ -763,6 +777,7 @@ export type GrapherQueryParams = {
     tableFilter?: string
     tableSearch?: string
     peerCountries?: string
+    peerCount?: string
 }
 
 export type LegacyGrapherQueryParams = GrapherQueryParams & {
@@ -805,6 +820,7 @@ const GRAPHER_ALL_QUERY_PARAMS: Required<LegacyGrapherQueryParams> = {
     tableFilter: "",
     tableSearch: "",
     peerCountries: "",
+    peerCount: "",
 }
 
 export const GRAPHER_QUERY_PARAM_KEYS = Object.keys(
@@ -846,7 +862,6 @@ export const grapherKeysToSerialize = [
     "variantName",
     "originUrl",
     "license",
-    "isPublished",
     "baseColorScheme",
     "invertColorScheme",
     "hideConnectedScatterLines",
@@ -877,10 +892,6 @@ export const grapherKeysToSerialize = [
     "peerCountryStrategy",
     "dumbbell",
     "swimlane",
-
-    // Internals
-    "adminBaseUrl",
-    "bakedGrapherURL",
 ]
 
 export enum GrapherVariant {
@@ -899,6 +910,15 @@ export enum GrapherVariant {
      * Less noisy visualization, but should be understandable on its own
      */
     Thumbnail = "thumbnail",
+}
+
+/** Which labels a chart draws inside its chart area */
+export enum ChartLabelMode {
+    /** Every label, value and legend */
+    All = "all",
+    Values = "values",
+    Names = "names",
+    None = "none",
 }
 
 export interface ChartRedirect {

@@ -23,6 +23,7 @@ import {
     formatDate,
     Url,
     getRegionByNameOrVariantName,
+    isMultiDimDataExplorer,
 } from "@ourworldindata/utils"
 import { docs as googleDocs, type docs_v1 } from "@googleapis/docs"
 import {
@@ -251,6 +252,7 @@ export class GdocBase implements OwidGdocBaseInterface {
         OwidGdocPublicationContext.listed
     breadcrumbs: BreadcrumbItem[] | null = null
     manualBreadcrumbs: BreadcrumbItem[] | null = null
+    topicArea: string | undefined = undefined
     tags: DbPlainTag[] | null = null
     errors: OwidGdocErrorMessage[] = []
     donors: string[] = []
@@ -587,15 +589,6 @@ export class GdocBase implements OwidGdocBaseInterface {
                     componentType: block.type,
                 }),
             ])
-            .with({ type: "all-charts" }, (block) =>
-                block.top.map((item) =>
-                    createLinkFromUrl({
-                        url: item.url,
-                        sourceId: this.id,
-                        componentType: block.type,
-                    })
-                )
-            )
             .with({ type: "recirc" }, (block) => {
                 const links: DbInsertPostGdocLink[] = []
 
@@ -860,6 +853,7 @@ export class GdocBase implements OwidGdocBaseInterface {
                     type: P.union(
                         "additional-charts",
                         "align",
+                        "all-charts",
                         "aside",
                         "blockquote",
                         "callout",
@@ -1416,8 +1410,10 @@ export class GdocBase implements OwidGdocBaseInterface {
 
     toJSON(): OwidGdoc {
         // TODO: this function is currently only used to shrink the object a bit
-        // that is used for the isLightningDeploy check (but not, for example, to
-        // shrink the object we send over the wire at the /gdoc/:id endpoint).
+        // into the plain object (without class members) that the publish
+        // handlers inspect to pick a publishing action and that the Algolia
+        // indexers read (but not, for example, to shrink the object we send
+        // over the wire at the /gdoc/:id endpoint).
         // My hunch is that we'll want to clean up the class instance vs objects
         // divergence a bit in the near future - until then this can stay as is.
         return _.omit(this, [
@@ -1516,6 +1512,45 @@ export async function getMinimalAuthorsByNames(
     )
 }
 
+export interface TeamPagePhoto {
+    name: string
+    image: string
+    updatedAt: Date
+}
+
+export async function getTeamPagePhotos(
+    knex: db.KnexReadonlyTransaction
+): Promise<TeamPagePhoto[]> {
+    const teamPage = await db.knexRawFirst<{
+        body: string | null
+        updatedAt: Date
+    }>(
+        knex,
+        `-- sql
+            SELECT
+                content->'$.body' AS body,
+                COALESCE(NULLIF(updatedAt, '1970-01-01'), createdAt) updatedAt
+            FROM posts_gdocs
+            WHERE type = :type AND slug = 'team' AND published = 1`,
+        { type: OwidGdocType.AboutPage }
+    )
+    if (!teamPage?.body) return []
+
+    const photos: TeamPagePhoto[] = []
+    const body: OwidEnrichedGdocBlock[] = JSON.parse(teamPage.body)
+    for (const block of body) {
+        traverseEnrichedBlock(block, (node) => {
+            if (node.type === "person" && node.image)
+                photos.push({
+                    name: node.name,
+                    image: node.image,
+                    updatedAt: teamPage.updatedAt,
+                })
+        })
+    }
+    return photos
+}
+
 export async function makeGrapherLinkedChart(
     knex: db.KnexReadonlyTransaction,
     config: GrapherInterface,
@@ -1596,5 +1631,14 @@ export function makeMultiDimLinkedChart(
         resolvedUrl,
         tags: config.topicTags ?? [],
         archivedPageVersion,
+        // Same subtitle and thumbnail as the multi-dim's card on /explorers.
+        ...(isMultiDimDataExplorer(config) && {
+            subtitle: config.presentation.explorerSubtitle,
+            // Without a dynamic thumbnail URL (e.g. archive builds), omit the
+            // thumbnail so the default OWID thumbnail is shown instead.
+            ...(GRAPHER_DYNAMIC_THUMBNAIL_URL && {
+                thumbnail: `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${slug}.png${queryStr ? `?${queryStr}` : ""}`,
+            }),
+        }),
     }
 }

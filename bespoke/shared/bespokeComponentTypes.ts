@@ -90,4 +90,16 @@ export interface BespokeComponentDefinition {
     dataUrl: string
     /** The component's metadata file inside `dataUrl` */
     metadataFilename: string
+    /** Page layout hints for some of the bundle's variants, keyed by variant name */
+    variants?: Record<string, BespokeVariantPageLayout>
+}
+
+export interface BespokeVariantPageLayout {
+    /**
+     * Grid classes for the "About this data" box below the variant on a
+     * featured-viz page, for a variant whose chart doesn't fill the
+     * component's own width (e.g. it has a column of controls beside it), so
+     * the box can line up with the chart rather than with the component
+     */
+    metadataBoxColumns?: string
 }

@@ -7,10 +7,10 @@ import { render, fireEvent, screen } from "@testing-library/react"
 import { Grapher } from "../core/Grapher.js"
 import { GrapherState } from "../core/GrapherState.js"
 import { legacyMapGrapher, legacyMapGrapherData } from "./MapChart.sample.js"
-import { legacyToOwidTableAndDimensions } from "../core/LegacyToOwidTable.js"
+import { buildOwidTableFromIndicators } from "../core/buildOwidTableFromIndicators.js"
 
 const state = new GrapherState({ ...legacyMapGrapher })
-state.inputTable = legacyToOwidTableAndDimensions(
+state.inputTable = buildOwidTableFromIndicators(
     legacyMapGrapherData,
     legacyMapGrapher.dimensions!,
     legacyMapGrapher.selectedEntityColors
@@ -86,7 +86,7 @@ test("map tooltip renders custom no data label", () => {
             },
         },
     })
-    customState.inputTable = legacyToOwidTableAndDimensions(
+    customState.inputTable = buildOwidTableFromIndicators(
         legacyMapGrapherData,
         legacyMapGrapher.dimensions!,
         legacyMapGrapher.selectedEntityColors

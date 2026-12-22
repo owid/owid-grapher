@@ -22,13 +22,11 @@ import {
     EntityName,
     PrimitiveType,
     TickFormattingOptions,
-    Time,
     ToleranceStrategy,
 } from "@ourworldindata/types"
 import {
     anyToString,
     checkHasMembers,
-    isPresent,
     mappableCountries,
     regions,
 } from "@ourworldindata/utils"
@@ -279,8 +277,7 @@ export class MapChartState implements ChartState, ColorScaleManager {
 
         // If projection info is available, then we can stitch together the
         // historical and projected columns
-        const projectionInfo =
-            this.manager.projectionColumnInfoBySlug?.get(mapColumnSlug)
+        const projectionInfo = this.manager.mapProjectionColumnInfo
         if (projectionInfo) {
             return {
                 type: "historical+projected",
@@ -371,48 +368,39 @@ export class MapChartState implements ChartState, ColorScaleManager {
             : undefined
     }
 
-    private checkIsProjection(
-        entityName: EntityName,
-        originalTime: Time
-    ): boolean {
-        return match(this.mapColumnInfo.type)
-            .with("historical", () => false)
-            .with("projected", () => true)
-            .with("historical+projected", () =>
-                this.columnIsProjection?.valueByEntityNameAndOriginalTime
-                    .get(entityName)
-                    ?.get(originalTime)
-            )
-            .exhaustive()
-    }
-
     @computed get noDataColor(): Color {
         return this.colorScale.noDataColor
     }
 
     @computed get series(): ChoroplethSeries[] {
-        const { mapColumn, targetTime } = this
+        const { mapColumn, targetTime, columnIsProjection } = this
         if (mapColumn.isMissing) return []
         if (targetTime === undefined) return []
 
-        return mapColumn.owidRows
-            .map((row) => {
-                const { entityName, value, originalTime } = row
-                const color =
-                    this.colorScale.getColor(value) || this.noDataColor
-                const isProjection = this.checkIsProjection(
-                    entityName,
-                    originalTime
-                )
-                return {
-                    seriesName: entityName,
-                    time: originalTime,
-                    value,
-                    color,
-                    isProjection,
-                } satisfies ChoroplethSeries
-            })
-            .filter(isPresent)
+        const entityNames = mapColumn.allEntityNames
+        const values = mapColumn.values
+        const originalTimes = mapColumn.originalTimes
+        const validRowIndices = mapColumn.validRowIndices
+        const isProjectionValues =
+            columnIsProjection?.valuesIncludingErrorValues
+        const defaultIsProjection = this.mapColumnInfo.type === "projected"
+
+        const series: ChoroplethSeries[] = new Array(originalTimes.length)
+        for (let i = 0; i < originalTimes.length; i++) {
+            const value = values[i]
+            const color = this.colorScale.getColor(value) || this.noDataColor
+            const isProjection = isProjectionValues
+                ? (isProjectionValues[validRowIndices[i]] as boolean)
+                : defaultIsProjection
+            series[i] = {
+                seriesName: entityNames[i],
+                time: originalTimes[i],
+                value,
+                color,
+                isProjection,
+            }
+        }
+        return series
     }
 
     @computed get seriesMap(): ChoroplethSeriesByName {

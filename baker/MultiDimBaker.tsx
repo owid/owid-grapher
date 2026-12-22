@@ -28,10 +28,12 @@ import {
     merge,
     MultiDimDataPageConfig,
     multiDimDimensionsToViewQueryStr,
+    TagGraph,
 } from "@ourworldindata/utils"
 import { GrapherState } from "@ourworldindata/grapher"
 import * as db from "../db/db.js"
 import { getImagesByFilenames } from "../db/model/Image.js"
+import { loadTagGraph } from "../db/model/TagGraph.js"
 import { getRelatedResearchAndWritingForVariables } from "../db/model/Post.js"
 import { renderToHtmlPage } from "./siteRenderers.js"
 import { MultiDimDataPage } from "../site/multiDim/MultiDimDataPage.js"
@@ -40,7 +42,7 @@ import {
     BAKED_BASE_URL,
     BAKED_GRAPHER_URL,
 } from "../settings/serverSettings.js"
-import { deleteOldGraphers, getTagToSlugMap } from "./GrapherBakingUtils.js"
+import { deleteOldGraphers } from "./GrapherBakingUtils.js"
 import {
     getVariableMetadata,
     getVariableTitleMetadataByIds,
@@ -209,13 +211,17 @@ export async function renderMultiDimDataPageFromConfig({
     slug,
     config,
     imageMetadataDictionary,
+    tagGraph,
     isPreviewing = false,
+    isPublished,
     archiveContext,
 }: {
     knex: db.KnexReadonlyTransaction
     slug: string | null
     config: MultiDimDataPageConfigEnriched
+    isPublished: boolean
     imageMetadataDictionary?: Record<string, ImageMetadata>
+    tagGraph?: TagGraph
     isPreviewing?: boolean
     archiveContext?: ArchiveContext
 }) {
@@ -229,9 +235,10 @@ export async function renderMultiDimDataPageFromConfig({
     const initialViewIndicatorId = initialView?.indicators?.y?.[0]?.id
     if (initialView && initialViewIndicatorId) {
         const [variableMetadata, fullGrapherConfig] = await Promise.all([
-            getVariableMetadata(initialViewIndicatorId, {
-                noCache: isPreviewing,
-            }),
+            // Uncached, like data pages: a bake right after ETL updated the
+            // metadata must not render the CDN's old copy, since an
+            // incremental bake won't render the page again
+            getVariableMetadata(initialViewIndicatorId, { noCache: true }),
             getChartConfigByUuid(knex, initialView.fullConfigId),
         ])
         if (!fullGrapherConfig) {
@@ -252,18 +259,16 @@ export async function renderMultiDimDataPageFromConfig({
     // PRIMARY TOPIC
     const primaryTopic = await getPrimaryTopic(knex, config.topicTags)
 
-    let tagToSlugMap: Record<string, string> = {}
+    const topicArea = (
+        tagGraph ?? (await loadTagGraph(knex))
+    ).getTopicAreaNameForTagNames(config.topicTags ?? [])
+
     let relatedResearchCandidates: DataPageRelatedResearch[] = []
     let imageMetadata: Record<string, ImageMetadata> = {}
 
     // If we're baking to an archival page, then we want to skip a bunch of sections
     // where the links would break
     if (archiveContext?.type !== "archive-page") {
-        // TAGS
-        const fullTagToSlugMap = await getTagToSlugMap(knex)
-        // Only embed the tags that are actually used by the datapage, instead of the complete JSON object with ~240 properties
-        tagToSlugMap = _.pick(fullTagToSlugMap, config.topicTags ?? [])
-
         // Related research
         relatedResearchCandidates =
             indicatorIds.size > 0
@@ -304,12 +309,13 @@ export async function renderMultiDimDataPageFromConfig({
         configObj: pageConfig.config,
         initialViewData,
         initialViewDimensions,
-        tagToSlugMap,
         faqEntries,
         primaryTopic,
+        topicArea,
         relatedResearchCandidates,
         imageMetadata,
         isPreviewing,
+        isPublished,
         archiveContext,
     }
 
@@ -333,6 +339,7 @@ export const renderMultiDimDataPageBySlug = async (
         knex,
         slug,
         config: dbRow.config,
+        isPublished: Boolean(dbRow.published),
         archiveContext: archivedVersion[dbRow.id],
     })
 }
@@ -356,6 +363,7 @@ export async function renderMultiDimDataPageByCatalogPath(
         knex,
         slug: dbRow.slug,
         config: dbRow.config,
+        isPublished: Boolean(dbRow.published),
         archiveContext: archivedVersion[dbRow.id],
     })
 }
@@ -372,13 +380,16 @@ export const bakeMultiDimDataPage = async (
     slug: string,
     config: MultiDimDataPageConfigEnriched,
     imageMetadata: Record<string, ImageMetadata>,
-    archivedVersion?: ArchiveContext
+    archivedVersion?: ArchiveContext,
+    tagGraph?: TagGraph
 ) => {
     const renderedHtml = await renderMultiDimDataPageFromConfig({
         knex,
         slug,
         config,
         imageMetadataDictionary: imageMetadata,
+        isPublished: true,
+        tagGraph,
         archiveContext: archivedVersion,
     })
     const outPath = path.join(bakedSiteDir, `grapher/${slug}.html`)
@@ -395,10 +406,15 @@ export const bakeMultiDimDataPage = async (
     await fs.writeFile(companionPath, stringify(companion))
 }
 
+/**
+ * Bakes all published multi-dim pages, or only those in `slugsToBake`, and
+ * deletes the pages of multi-dims that are no longer published.
+ */
 export const bakeAllMultiDimDataPages = async (
     knex: db.KnexReadonlyTransaction,
     bakedSiteDir: string,
-    imageMetadata: Record<string, ImageMetadata>
+    imageMetadata: Record<string, ImageMetadata>,
+    slugsToBake?: Set<string>
 ) => {
     const { multiDimsBySlug, archivedVersions } = await traceJob(
         "prepare-multidim-pages",
@@ -419,27 +435,43 @@ export const bakeAllMultiDimDataPages = async (
             return { multiDimsBySlug, archivedVersions }
         }
     )
+    const tagGraph = await loadTagGraph(knex)
+
+    const multiDimsToBake = multiDimsBySlug
+        .entries()
+        .filter(([slug]) => !slugsToBake || slugsToBake.has(slug))
+        .toArray()
 
     const progressBar = new ProgressBar(
         "bake multi-dim page [:bar] :current/:total :elapseds :rate/s :name\n",
         {
             width: 20,
-            total: multiDimsBySlug.size + 1,
+            total: multiDimsToBake.length + 1,
             renderThrottle: 0,
         }
     )
-    // Delete all companion files up front so stale ones — including those of
-    // slugs that were taken over by a regular chart, whose .html
-    // deleteOldGraphers won't remove — don't linger; the bake below recreates
-    // them for all published multi-dim pages.
+    // Delete the companion files of slugs that aren't published multi-dims
+    // (anymore), including those that were taken over by a regular chart,
+    // whose .html deleteOldGraphers won't remove; the bake below overwrites
+    // the others.
     const companionPaths = fs.globSync(
         `${bakedSiteDir}/grapher/*${MULTI_DIM_COMPANION_FILE_SUFFIX}`
     )
     await Promise.all(
-        companionPaths.map((companionPath) => fs.remove(companionPath))
+        companionPaths
+            .filter(
+                (companionPath) =>
+                    !multiDimsBySlug.has(
+                        path.basename(
+                            companionPath,
+                            MULTI_DIM_COMPANION_FILE_SUFFIX
+                        )
+                    )
+            )
+            .map((companionPath) => fs.remove(companionPath))
     )
 
-    for (const [slug, row] of multiDimsBySlug.entries()) {
+    for (const [slug, row] of multiDimsToBake) {
         await traceJob(
             "bake-multidim-page",
             async () => {
@@ -449,7 +481,8 @@ export const bakeAllMultiDimDataPages = async (
                     slug,
                     row.config,
                     imageMetadata,
-                    archivedVersions[row.id]
+                    archivedVersions[row.id],
+                    tagGraph
                 )
                 progressBar.tick({ name: slug })
             },
@@ -473,10 +506,12 @@ export const bakeSingleMultiDimDataPageForArchival = async (
     knex: db.KnexReadonlyTransaction,
     {
         imageMetadataDictionary,
+        tagGraph,
         archiveInfo,
         manifest,
     }: {
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
+        tagGraph?: TagGraph
         archiveInfo: ArchiveMetaInformation
         manifest: MultiDimArchivalManifest
     }
@@ -489,7 +524,9 @@ export const bakeSingleMultiDimDataPageForArchival = async (
             slug,
             config,
             imageMetadataDictionary,
+            tagGraph,
             isPreviewing: false,
+            isPublished: true,
             archiveContext: archiveInfo,
         })
     )

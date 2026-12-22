@@ -790,7 +790,7 @@ describe("correct bubble sizes", () => {
             onMouseEnter: chart["onScatterMouseEnter"],
             onMouseLeave: chart["onScatterMouseLeave"],
             onClick: chart["onScatterClick"],
-            quadtree: chart["quadtree"],
+            getQuadtree: chart["getQuadtree"],
         })
 
         const sortedRenderSeries = _.sortBy(
@@ -842,7 +842,7 @@ describe("correct bubble sizes", () => {
             onMouseEnter: chart["onScatterMouseEnter"],
             onMouseLeave: chart["onScatterMouseLeave"],
             onClick: chart["onScatterClick"],
-            quadtree: chart["quadtree"],
+            getQuadtree: chart["getQuadtree"],
         })
 
         const sortedRenderSeries = _.sortBy(

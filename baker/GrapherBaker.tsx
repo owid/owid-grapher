@@ -7,7 +7,6 @@ import {
     excludeUndefined,
     mergeGrapherConfigs,
     Url,
-    isDataPageMetadataRedesignActive,
 } from "@ourworldindata/utils"
 import fs from "fs-extra"
 import {
@@ -44,10 +43,11 @@ import {
 } from "../db/model/Variable.js"
 import {
     fetchAndParseFaqs,
+    getLinkedAuthorsForOwners,
     getPrimaryTopic,
     resolveFaqsForVariable,
 } from "./DatapageHelpers.js"
-import { getMinimalAuthorsByNames } from "../db/model/Gdoc/GdocBase.js"
+import { getTeamPagePhotos, TeamPagePhoto } from "../db/model/Gdoc/GdocBase.js"
 import { getDatapageDataV2 } from "../site/dataPage.js"
 import { getAllImages } from "../db/model/Image.js"
 import { parseAndMigrateChartConfig } from "../db/model/ChartConfigs.js"
@@ -55,10 +55,7 @@ import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 
 import { deleteOldGraphers } from "./GrapherBakingUtils.js"
 import { knexRaw } from "../db/db.js"
-import {
-    getRelatedChartsForVariable,
-    getRelatedChartsForChart,
-} from "../db/model/Chart.js"
+import { getRelatedChartCards } from "../db/model/RelatedChartCards.js"
 import { getAllMultiDimDataPageSlugs } from "../db/model/MultiDimDataPage.js"
 import pMap from "p-map"
 import { stringify } from "safe-stable-stringify"
@@ -70,14 +67,20 @@ const renderDatapageIfApplicable = async (
     isPreviewing: boolean,
     knex: db.KnexReadonlyTransaction,
     {
+        isPublished,
         imageMetadataDictionary,
         archiveContextDictionary,
+        teamPagePhotos,
+        topicAreaAssignments,
         forceDatapage,
     }: {
+        isPublished: boolean
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
+        teamPagePhotos?: TeamPagePhoto[]
+        topicAreaAssignments?: db.TopicAreaAssignments
         forceDatapage?: boolean
-    } = {}
+    }
 ) => {
     const variable = await getVariableOfDatapageIfApplicable(knex, grapher, {
         forceDatapage,
@@ -99,17 +102,20 @@ const renderDatapageIfApplicable = async (
             variableId: variable.id,
             variableMetadata: variable.metadata,
             isPreviewing: isPreviewing,
+            isPublished,
             useIndicatorGrapherConfigs: false,
             pageGrapher: grapher,
             imageMetadataDictionary,
             archiveContextDictionary,
+            teamPagePhotos,
+            topicAreaAssignments,
         },
         knex
     )
 }
 
 /**
- * Render a datapage if available, otherwise render a grapher page.
+ * Render a chart's datapage if available, otherwise its grapher page
  */
 export const renderDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
@@ -117,21 +123,30 @@ export const renderDataPageOrGrapherPage = async (
     {
         imageMetadataDictionary,
         archiveContextDictionary,
+        teamPagePhotos,
+        topicAreaAssignments,
     }: {
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
+        teamPagePhotos?: TeamPagePhoto[]
+        topicAreaAssignments?: db.TopicAreaAssignments
     } = {}
 ): Promise<string> => {
     const datapage = await renderDatapageIfApplicable(grapher, false, knex, {
+        isPublished: true,
         imageMetadataDictionary,
         archiveContextDictionary,
+        teamPagePhotos,
+        topicAreaAssignments,
     })
     if (datapage) return datapage
     return renderGrapherPage(grapher, knex, {
+        isPublished: true,
         archiveContext:
             grapher.id !== undefined
                 ? archiveContextDictionary?.[grapher.id]
                 : undefined,
+        topicAreaAssignments,
     })
 }
 
@@ -140,18 +155,25 @@ export async function renderDataPageV2(
         variableId,
         variableMetadata,
         isPreviewing,
+        isPublished,
         useIndicatorGrapherConfigs,
         pageGrapher,
         imageMetadataDictionary = {},
         archiveContextDictionary,
+        teamPagePhotos,
+        topicAreaAssignments,
     }: {
         variableId: number
         variableMetadata: OwidVariableWithSource
         isPreviewing: boolean
+        isPublished: boolean
         useIndicatorGrapherConfigs: boolean
         pageGrapher?: GrapherInterface
         imageMetadataDictionary?: Record<string, ImageMetadata>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
+        teamPagePhotos?: TeamPagePhoto[]
+        /** Resolved once per bake; a page rendered on its own resolves it here. */
+        topicAreaAssignments?: db.TopicAreaAssignments
     },
     knex: db.KnexReadonlyTransaction
 ) {
@@ -206,75 +228,65 @@ export async function renderDataPageV2(
     const distribution = await getVariableDistribution(knex, variableIds)
     const datapageData = getDatapageDataV2(variableMetadata, grapher)
 
-    const datapageMetadataExperimentActive = grapher.slug
-        ? isDataPageMetadataRedesignActive(`/grapher/${grapher.slug}`)
-        : false
-
     datapageData.primaryTopic = await getPrimaryTopic(
         knex,
         datapageData.topicTagsLinks
     )
 
+    const { tagGraph, byChartId } =
+        topicAreaAssignments ??
+        (await getTopicAreaAssignmentsForChart(knex, grapher))
+    // The indicator's own topic tags come first: indicator-page previews have
+    // no chart id, so the byChartId route can't resolve them.
+    const topicArea =
+        tagGraph.getTopicAreaNameForTagNames(
+            datapageData.topicTagsLinks ?? []
+        ) ?? (grapher.id !== undefined ? byChartId[grapher.id] : undefined)
+
     let imageMetadata: Record<string, ImageMetadata> = {}
 
-    if (datapageMetadataExperimentActive) {
-        // Only show owners for the y-plotted variable(s). The x-dimension is
-        // usually GDP per capita or population (scatterplots/Marimekkos), and
-        // since we only surface the first dataset's owners, including it risks
-        // showing the owners of the wrong dataset.
-        const ownerVariableIds = _.uniq(
-            _.compact(
-                grapher.dimensions
-                    .filter(({ property }) => property === DimensionProperty.y)
-                    .map(({ variableId }) => variableId)
-            )
+    // y-indicators only: the x is usually GDP or population, and only the first
+    // dataset's owners are shown
+    const ownerVariableIds = _.uniq(
+        _.compact(
+            grapher.dimensions
+                .filter(({ property }) => property === DimensionProperty.y)
+                .map(({ variableId }) => variableId)
         )
-        datapageData.owners = await getOwnersForVariables(
-            knex,
-            ownerVariableIds
-        )
+    )
+    datapageData.owners = await getOwnersForVariables(knex, ownerVariableIds)
 
-        const ownerNames = _.uniq(
-            (datapageData.owners ?? []).flatMap((dataset) => dataset.owners)
-        )
-        datapageData.linkedAuthors = await getMinimalAuthorsByNames(
-            knex,
-            ownerNames
-        )
-    }
-
+    const ownerNames = _.uniq(
+        datapageData.owners.flatMap((dataset) => dataset.owners)
+    )
     const archiveContext =
         grapher.id !== undefined
             ? archiveContextDictionary?.[grapher.id]
             : undefined
 
+    datapageData.linkedAuthors = await getLinkedAuthorsForOwners(
+        knex,
+        ownerNames,
+        {
+            teamPagePhotos,
+            // Archive pages leave photos out
+            skipTeamPagePhotos: archiveContext?.type === "archive-page",
+        }
+    )
+
     // If we're baking to an archival page, then we want to skip a bunch of sections
     // where the links would break
     if (archiveContext?.type !== "archive-page") {
-        // Get the charts this variable is being used in (aka "related charts")
-        // and exclude the current chart to avoid duplicates
-        const allCharts = await getRelatedChartsForVariable(
-            knex,
-            variableId,
-            grapher && "id" in grapher ? [grapher.id as number] : [],
-            true
-        )
-        datapageData.allCharts = allCharts.map((chart) => ({
-            ...chart,
-            archiveContext: archiveContextDictionary?.[chart.chartId],
-        }))
-
-        if (datapageMetadataExperimentActive && grapher.id !== undefined) {
-            const relatedChartsByCoview = await getRelatedChartsForChart(
+        if (grapher.id !== undefined) {
+            const relatedCharts = await getRelatedChartCards(
                 knex,
-                grapher.id
+                grapher.id,
+                datapageData.topicTagsLinks ?? []
             )
-            datapageData.relatedChartsByCoview = relatedChartsByCoview.map(
-                (chart) => ({
-                    ...chart,
-                    archiveContext: archiveContextDictionary?.[chart.chartId],
-                })
-            )
+            datapageData.relatedCharts = relatedCharts.map((chart) => ({
+                ...chart,
+                archiveContext: archiveContextDictionary?.[chart.chartId],
+            }))
         }
 
         datapageData.relatedResearch =
@@ -284,11 +296,16 @@ export async function renderDataPageV2(
             .map((r) => r.imageUrl)
             .filter((f): f is string => !!f)
 
+        // Archived pages have no image assets, so managers show initials
+        const linkedAuthorFilenames = (datapageData.linkedAuthors ?? [])
+            .map((author) => author.featuredImage)
+            .filter((f): f is string => !!f)
+
         imageMetadata = {
             ...imageMetadata,
             ..._.pick(
                 imageMetadataDictionary,
-                _.uniq(relatedResearchFilenames)
+                _.uniq([...relatedResearchFilenames, ...linkedAuthorFilenames])
             ),
         }
     }
@@ -306,9 +323,11 @@ export async function renderDataPageV2(
         <DataPageV2
             grapher={grapher}
             datapageData={datapageData}
+            topicArea={topicArea}
             canonicalUrl={canonicalUrl}
             baseUrl={BAKED_BASE_URL}
             isPreviewing={isPreviewing}
+            isPublished={isPublished}
             imageMetadata={imageMetadata}
             faqEntries={faqEntries}
             archiveContext={archiveContext}
@@ -325,32 +344,48 @@ export const renderPreviewDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
     chartId: number,
     knex: db.KnexReadonlyTransaction,
-    options?: { forceDatapage?: boolean }
+    options: { isPublished: boolean; forceDatapage?: boolean }
 ) => {
     const archiveContextDictionary =
         await getLatestArchivedChartPageVersionsIfEnabled(knex)
     const datapage = await renderDatapageIfApplicable(grapher, true, knex, {
+        isPublished: options.isPublished,
         archiveContextDictionary,
-        forceDatapage: options?.forceDatapage,
+        forceDatapage: options.forceDatapage,
     })
     if (datapage) return datapage
 
     return renderGrapherPage(grapher, knex, {
+        isPublished: options.isPublished,
         archiveContext: archiveContextDictionary[chartId],
         isPreviewing: true,
     })
 }
 
+/** For a single page rendered outside a bake (admin previews, mock site router). */
+const getTopicAreaAssignmentsForChart = (
+    knex: db.KnexReadonlyTransaction,
+    grapher: GrapherInterface
+): Promise<db.TopicAreaAssignments> =>
+    db.getTopicAreaAssignments(
+        knex,
+        grapher.id !== undefined ? [grapher.id] : []
+    )
+
 const renderGrapherPage = async (
     grapher: GrapherInterface,
     knex: db.KnexReadonlyTransaction,
     {
+        isPublished,
         archiveContext,
         isPreviewing,
+        topicAreaAssignments,
     }: {
+        isPublished: boolean
         archiveContext?: ArchiveContext
         isPreviewing?: boolean
-    } = {}
+        topicAreaAssignments?: db.TopicAreaAssignments
+    }
 ) => {
     const isOnArchivalPage = archiveContext?.type === "archive-page"
     const postSlug = Url.fromURL(grapher.originUrl ?? "").slug
@@ -367,6 +402,11 @@ const renderGrapherPage = async (
         grapher.id && !isOnArchivalPage
             ? await getRelatedArticles(knex, grapher.id)
             : undefined
+    const { byChartId } =
+        topicAreaAssignments ??
+        (await getTopicAreaAssignmentsForChart(knex, grapher))
+    const topicArea =
+        grapher.id !== undefined ? byChartId[grapher.id] : undefined
 
     return renderToHtmlPage(
         <GrapherPage
@@ -375,8 +415,10 @@ const renderGrapherPage = async (
             relatedArticles={relatedArticles}
             baseUrl={BAKED_BASE_URL}
             baseGrapherUrl={BAKED_GRAPHER_URL}
+            isPublished={isPublished}
             archiveContext={archiveContext}
             isPreviewing={isPreviewing}
+            topicArea={topicArea}
         />
     )
 }
@@ -387,10 +429,12 @@ export const bakeSingleGrapherPageForArchival = async (
     knex: db.KnexReadonlyTransaction,
     {
         imageMetadataDictionary,
+        topicAreaAssignments,
         archiveInfo,
         manifest,
     }: {
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
+        topicAreaAssignments?: db.TopicAreaAssignments
         archiveInfo: ArchiveMetaInformation
         manifest: GrapherArchivalManifest
     }
@@ -400,6 +444,7 @@ export const bakeSingleGrapherPageForArchival = async (
         outPathHtml,
         await renderDataPageOrGrapherPage(grapher, knex, {
             imageMetadataDictionary,
+            topicAreaAssignments,
             archiveContextDictionary: {
                 [grapher.id as number]: archiveInfo,
             },
@@ -429,6 +474,8 @@ const bakeGrapherPage = async (
         await renderDataPageOrGrapherPage(grapher, knex, {
             imageMetadataDictionary: args.imageMetadataDictionary,
             archiveContextDictionary: args.archiveContextDictionary,
+            teamPagePhotos: args.teamPagePhotos,
+            topicAreaAssignments: args.topicAreaAssignments,
         })
     )
 }
@@ -440,6 +487,8 @@ export interface BakeSingleGrapherChartArguments {
     slug: string
     imageMetadataDictionary: Record<string, DbEnrichedImage>
     archiveContextDictionary: Record<number, ArchiveContext | undefined>
+    teamPagePhotos: TeamPagePhoto[]
+    topicAreaAssignments: db.TopicAreaAssignments
 }
 
 export const bakeSingleGrapherChart = async (
@@ -460,9 +509,15 @@ export const bakeSingleGrapherChart = async (
     return args
 }
 
+/**
+ * Bakes the pages of all published charts, or only of those in
+ * `chartIdsToBake`, and deletes the pages of charts that are no longer
+ * published.
+ */
 export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
     bakedSiteDir: string,
-    knex: db.KnexReadonlyTransaction
+    knex: db.KnexReadonlyTransaction,
+    chartIdsToBake?: Set<number>
 ) => {
     const { chartsToBake, jobs } = await traceJob(
         "prepare-grapher-pages",
@@ -481,7 +536,7 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
             cc.slug
         FROM charts c
         JOIN chart_configs cc ON c.configId = cc.id
-        WHERE JSON_EXTRACT(cc.config, "$.isPublished")=true
+        WHERE c.published
         ORDER BY cc.slug ASC`
             )
 
@@ -495,17 +550,22 @@ export const bakeAllChangedGrapherPagesAndDeleteRemovedGraphers = async (
             )
             const archiveContextDictionary =
                 await getLatestArchivedChartPageVersionsIfEnabled(knex)
+            const teamPagePhotos = await getTeamPagePhotos(knex)
 
-            const jobs: BakeSingleGrapherChartArguments[] = chartsToBake.map(
-                (row) => ({
+            const topicAreaAssignments = await db.getTopicAreaAssignments(knex)
+
+            const jobs: BakeSingleGrapherChartArguments[] = chartsToBake
+                .filter((row) => !chartIdsToBake || chartIdsToBake.has(row.id))
+                .map((row) => ({
                     id: row.id,
                     config: row.config,
                     bakedSiteDir: bakedSiteDir,
                     slug: row.slug,
                     imageMetadataDictionary,
                     archiveContextDictionary,
-                })
-            )
+                    teamPagePhotos,
+                    topicAreaAssignments,
+                }))
             return { chartsToBake, jobs }
         }
     )

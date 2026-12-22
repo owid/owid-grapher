@@ -1,5 +1,8 @@
 import { CONFIGURE_WITH_AI_API_URL } from "../../settings/clientSettings.mjs"
-import type { ConfigureWithAiView } from "./configureWithAiView.js"
+import {
+    checkTableView,
+    type ConfigureWithAiView,
+} from "./configureWithAiView.js"
 
 // State of the "Configure with AI" side panel. Grapher unmounts the panel on
 // every resize between panel and modal, so the state lives here, one store
@@ -30,17 +33,103 @@ export interface ChartAdapter {
     /** The table's current sort, which the query string doesn't carry */
     getTableSort: () => ConfigureWithAiView["tableSort"]
     applyView: (view: ConfigureWithAiView) => void
+    /** Countries and regions the chart has data for */
+    getAvailableEntityNames: () => string[]
+    /** Called once a view the page had to load (an MDim combination) is shown */
+    onViewLoaded?: () => void
     /** Restores the chart as it was when the panel was installed */
     restoreStart: () => void
 }
 
-export type PanelTab = "customize" | "ai"
+/**
+ * How "Find a view" sits over the entity selector: a card over its lower
+ * part (as the page loads), a bar along the bottom once closed, or the full
+ * height of the panel once the reader asks.
+ */
+export type PanelLayout = "card" | "bar" | "expanded"
+
+/** The quick links "Find a view" opens with, written for the chart */
+export interface FindAViewPrompts {
+    links: string[]
+}
+
+export type PromptsState =
+    | { status: "idle" | "loading" | "error" }
+    | { status: "done"; prompts: FindAViewPrompts | null }
+
+/** For an answer that needed no model call */
+const NO_USAGE: Usage = {
+    model: "",
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    contextMs: 0,
+    ms: 0,
+    costUsd: 0,
+    costUsdByModel: {},
+}
+
+/** Whether the reader sent the suggestion as it was, give or take case and punctuation */
+const sameRequest = (a: string, b: string): boolean => {
+    const norm = (text: string): string =>
+        text
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, " ")
+            .trim()
+    return norm(a) === norm(b)
+}
+
+const tabName = (tab: string): string =>
+    tab === "map" || tab === "table"
+        ? tab
+        : tab === "discrete-bar"
+          ? "bar chart"
+          : `${tab.replace(/-/g, " ")} chart`
+
+const listNames = (names: string[]): string =>
+    names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+
+/**
+ * What `next` changes about `shown`, as the chart's controls would put it,
+ * when it changes just one thing: the tab, or which countries. Mirrors
+ * controlFor in functions/api/configure-with-ai/viewfinder.ts.
+ */
+export function controlBetween(
+    shown: ConfigureWithAiView,
+    next: ConfigureWithAiView
+): string | null {
+    const sameOptions = Object.entries(next.options ?? {}).every(
+        ([dim, choice]) => shown.options?.[dim] === choice
+    )
+    if (!sameOptions) return null
+    const added = next.entities.filter((e) => !shown.entities.includes(e))
+    const removed = shown.entities.filter((e) => !next.entities.includes(e))
+    const sameTime = (next.time ?? null) === (shown.time ?? null)
+    const sameTab = next.tab === shown.tab
+    if (!sameTab && sameTime && !added.length && !removed.length)
+        return `Switched to the ${tabName(next.tab)}`
+    if (sameTab && sameTime && added.length && !removed.length)
+        return `Added ${listNames(added)}`.slice(0, 40)
+    if (sameTab && sameTime && removed.length && !added.length)
+        return `Removed ${listNames(removed)}`.slice(0, 40)
+    return null
+}
 
 export interface HistoryEntry {
     id: number
     query: string
     interpretation: string
     views: ConfigureWithAiView[]
+    /**
+     * A next request the request box suggests, with the view that answers
+     * it, checked on the server; picking it shows that view at once
+     */
+    followUp: { text: string; view: ConfigureWithAiView } | null
+    /** For a direct edit of the view on the chart (e.g. "add China"): what was done, e.g. "Added China" */
+    control: string | null
     active: number
     runId: string
     usage: Usage
@@ -63,23 +152,61 @@ export type Request =
       }
 
 export interface PanelState {
-    tab: PanelTab
+    layout: PanelLayout
     request: Request
     /** Newest first */
     history: HistoryEntry[]
-    /** The entry on the chart; null when it shows the chart as opened */
+    /**
+     * The entry on the chart; null when it shows the chart as opened. When
+     * it's an earlier entry, the later ones wait behind "Back to the latest"
+     * and a new request replaces them.
+     */
     currentId: number | null
+    /** The thread "New search" cleared, which can be brought back */
+    cleared: HistoryEntry[] | null
     /** Set while an MDim page loads another view; history and views wait for it */
     isBusy: boolean
-    /** "Try…" suggestions written by the model, for staff on charts without any */
-    suggestions: Suggestions
+    prompts: PromptsState
+    /** An answer whose views are still arriving; the chart waits for them */
+    arrival: { id: number; started: number } | null
+    /** The view, by index, whose check table is on the chart instead of the view itself */
+    checkTableFor: number | null
 }
 
-export type Suggestions =
-    | { status: "idle" | "loading" | "error" }
-    | { status: "done"; items: string[] }
-
 const MAX_HISTORY = 10
+
+/**
+ * How a new answer arrives, in milliseconds: its views fade in one after
+ * another, "Thinking" folds into its icon, the icon moves to the first view
+ * and a line draws down its side. The chart changes once the line is drawn.
+ */
+export const ARRIVAL = {
+    stepMs: 400,
+    fadeMs: 450,
+    closeMs: 300,
+    moveMs: 500,
+    drawMs: 400,
+}
+
+/** When each part of an answer's arrival starts, from its first view appearing */
+export function arrivalTimes(viewCount: number): {
+    close: number
+    move: number
+    draw: number
+    done: number
+} {
+    const close = Math.max(0, viewCount - 1) * ARRIVAL.stepMs + ARRIVAL.fadeMs
+    const move = close + ARRIVAL.closeMs
+    const draw = move + ARRIVAL.moveMs
+    return { close, move, draw, done: draw + ARRIVAL.drawMs }
+}
+
+/** Choosing another view moves the marker first; the chart follows */
+export const SELECT_DELAY_MS = ARRIVAL.moveMs
+
+const prefersReducedMotion = (): boolean =>
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
 
 const errorMessage = (error: unknown): string =>
     error === "network"
@@ -92,15 +219,34 @@ const errorMessage = (error: unknown): string =>
 
 export class PanelStore {
     private state: PanelState = {
-        tab: "customize",
+        layout: "card",
         request: { status: "idle" },
         history: [],
         currentId: null,
+        cleared: null,
         isBusy: false,
-        suggestions: { status: "idle" },
+        prompts: { status: "idle" },
+        arrival: null,
+        checkTableFor: null,
     }
     private readonly listeners = new Set<() => void>()
     private abortController: AbortController | null = null
+    /** Applies a view once its arrival, or the move to it, has played */
+    private viewTimer: ReturnType<typeof setTimeout> | null = null
+
+    private clearViewTimer(): void {
+        if (this.viewTimer) clearTimeout(this.viewTimer)
+        this.viewTimer = null
+    }
+
+    /** Puts the current entry's chosen view on the chart, ending any arrival */
+    private applyCurrent(): void {
+        this.clearViewTimer()
+        if (this.state.arrival || this.state.checkTableFor !== null)
+            this.update({ arrival: null, checkTableFor: null })
+        const entry = this.current
+        if (entry) this.adapter.applyView(entry.views[entry.active])
+    }
     private nextId = 1
 
     constructor(private adapter: ChartAdapter) {}
@@ -129,12 +275,129 @@ export class PanelStore {
         return this.state.history.find((e) => e.id === this.state.currentId)
     }
 
-    setTab(tab: PanelTab): void {
-        this.update({ tab })
+    get availableEntityNames(): string[] {
+        return this.adapter.getAvailableEntityNames()
+    }
+
+    /**
+     * Folds "Find a view" down to the bar. The thread is kept, so it opens
+     * again as it was; the chart keeps the view it shows.
+     */
+    close(): void {
+        if (this.state.layout === "bar") return
+        // A view still arriving or being moved to goes on the chart now
+        if (this.viewTimer) this.applyCurrent()
+        const pending = this.abortController
+        this.abortController = null
+        pending?.abort()
+        const { request } = this.state
+        this.update({
+            layout: "bar",
+            // A request still running is dropped; its answer won't come
+            request:
+                request.status === "thinking" ? { status: "idle" } : request,
+        })
+    }
+
+    /** Puts a new answer at the end of the thread and its first view on the chart */
+    private addEntry(entry: HistoryEntry, { instant = false } = {}): void {
+        this.clearViewTimer()
+        // A direct edit or a picked suggestion goes straight on the chart,
+        // like a control would
+        const animate = !prefersReducedMotion() && !entry.control && !instant
+        // Asking from an earlier request replaces the ones after it
+        const { currentId } = this.state
+        const earlier = this.state.history.filter(
+            (e) => currentId !== null && e.id <= currentId
+        )
+        this.update({
+            request: { status: "idle" },
+            history: [entry, ...earlier].slice(0, MAX_HISTORY),
+            cleared: null,
+            currentId: entry.id,
+            arrival: animate ? { id: entry.id, started: Date.now() } : null,
+            checkTableFor: null,
+        })
+        if (animate)
+            this.viewTimer = setTimeout(
+                () => this.applyCurrent(),
+                arrivalTimes(entry.views.length).done
+            )
+        else this.adapter.applyView(entry.views[0])
+    }
+
+    /** The requests up to the one on the chart, oldest first, for the model */
+    private threadForModel(): {
+        query: string
+        view: string | null
+        control: string | null
+    }[] {
+        const { currentId } = this.state
+        if (currentId === null) return []
+        return this.state.history
+            .filter((e) => e.id <= currentId)
+            .reverse()
+            .map((e) => ({
+                query: e.query,
+                view: e.views[e.active]?.label ?? null,
+                control: e.control,
+            }))
+    }
+
+    /**
+     * Starts a new thread: the requests so far are cleared (one click brings
+     * them back) and the chart keeps the view it shows
+     */
+    newSearch(): void {
+        if (this.state.isBusy) return
+        if (this.viewTimer) this.applyCurrent()
+        const pending = this.abortController
+        this.abortController = null
+        pending?.abort()
+        this.update({
+            request: { status: "idle" },
+            history: [],
+            currentId: null,
+            cleared: this.state.history.length
+                ? this.state.history
+                : this.state.cleared,
+            arrival: null,
+            checkTableFor: null,
+        })
+    }
+
+    /** Brings back the thread "New search" cleared, on its latest request */
+    restoreCleared(): void {
+        const { cleared } = this.state
+        if (!cleared?.length || this.state.isBusy) return
+        this.update({ history: cleared, cleared: null })
+        this.goBackTo(cleared[0].id)
+    }
+
+    /** Takes back a direct edit: the chart returns to the request before it */
+    undo(id: number): void {
+        const index = this.state.history.findIndex((e) => e.id === id)
+        if (index === -1 || this.state.isBusy) return
+        const previous = this.state.history[index + 1]
+        this.update({
+            history: this.state.history.filter((e) => e.id !== id),
+        })
+        this.goBackTo(previous?.id ?? null)
+    }
+
+    /** Opens "Find a view" again as it was when it was folded down */
+    reopen(): void {
+        if (this.state.layout !== "bar") return
+        const { history, request, cleared } = this.state
+        const hasThread =
+            history.length > 0 || request.status !== "idle" || !!cleared
+        this.update({ layout: hasThread ? "expanded" : "card" })
     }
 
     setBusy(isBusy: boolean): void {
-        if (isBusy !== this.state.isBusy) this.update({ isBusy })
+        if (isBusy === this.state.isBusy) return
+        this.update({ isBusy })
+        if (!isBusy) this.adapter.onViewLoaded?.()
     }
 
     async ask(rawQuery: string, model: string): Promise<void> {
@@ -146,9 +409,37 @@ export class PanelStore {
             this.state.isBusy
         )
             return
+        // A view still arriving goes on the chart before the next request
+        if (this.viewTimer) this.applyCurrent()
+        // The suggested follow-up, unchanged, has its answer already when
+        // it's a single edit of the view shown, such as "Add World". One
+        // that could be shown in several ways is asked like any request.
+        const followUp = this.current?.followUp
+        const shown = this.current?.views[this.current.active]
+        const control =
+            followUp && shown ? controlBetween(shown, followUp.view) : null
+        if (followUp && control && sameRequest(query, followUp.text)) {
+            this.addEntry(
+                {
+                    id: this.nextId++,
+                    query: followUp.text,
+                    interpretation: "",
+                    views: [followUp.view],
+                    followUp: null,
+                    control,
+                    active: 0,
+                    runId: this.current?.runId ?? "",
+                    usage: NO_USAGE,
+                },
+                { instant: true }
+            )
+            return
+        }
         const controller = new AbortController()
         this.abortController = controller
+        // Asking makes room for the answers
         this.update({
+            layout: "expanded",
             request: { status: "thinking", query, started: Date.now() },
         })
         try {
@@ -160,6 +451,7 @@ export class PanelStore {
                     query,
                     queryStr: this.adapter.getQueryStr(),
                     tableSort: this.adapter.getTableSort(),
+                    thread: this.threadForModel(),
                     model,
                 }),
                 signal: controller.signal,
@@ -193,16 +485,13 @@ export class PanelStore {
                 query,
                 interpretation: body.interpretation,
                 views: body.views,
+                followUp: body.followUp ?? null,
+                control: body.control ?? null,
                 active: 0,
                 runId: body.runId,
                 usage: body.usage,
             }
-            this.update({
-                request: { status: "idle" },
-                history: [entry, ...this.state.history].slice(0, MAX_HISTORY),
-                currentId: entry.id,
-            })
-            this.adapter.applyView(entry.views[0])
+            this.addEntry(entry)
         } catch (error) {
             if (controller.signal.aborted) {
                 // Stopped by the reader; going back has already moved on
@@ -226,12 +515,12 @@ export class PanelStore {
     }
 
     /** Asks once per chart; this also warms the prompt cache for the first question */
-    async loadSuggestions(): Promise<void> {
-        if (this.state.suggestions.status !== "idle") return
-        this.update({ suggestions: { status: "loading" } })
+    async loadPrompts(): Promise<void> {
+        if (this.state.prompts.status !== "idle") return
+        this.update({ prompts: { status: "loading" } })
         try {
             const response = await fetch(
-                `${CONFIGURE_WITH_AI_API_URL}/suggestions`,
+                `${CONFIGURE_WITH_AI_API_URL}/prompts`,
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -244,11 +533,11 @@ export class PanelStore {
             if (!response.ok) throw new Error(`Status ${response.status}`)
             const body = await response.json()
             this.update({
-                suggestions: { status: "done", items: body.suggestions },
+                prompts: { status: "done", prompts: body.prompts ?? null },
             })
         } catch (error) {
-            console.warn("Suggestions not loaded", error)
-            this.update({ suggestions: { status: "error" } })
+            console.warn("Find a view prompts not loaded", error)
+            this.update({ prompts: { status: "error" } })
         }
     }
 
@@ -263,9 +552,46 @@ export class PanelStore {
     /** Shows another of the current answer's views; it replaces the entry's view rather than adding one */
     selectView(index: number): void {
         const entry = this.current
-        if (!entry || this.state.isBusy) return
+        if (!entry || this.state.isBusy || this.state.arrival) return
+        if (
+            index === entry.active &&
+            !this.viewTimer &&
+            this.state.checkTableFor === null
+        )
+            return
         this.replaceEntry({ ...entry, active: index })
-        this.adapter.applyView(entry.views[index])
+        this.clearViewTimer()
+        if (prefersReducedMotion()) this.applyCurrent()
+        else
+            this.viewTimer = setTimeout(
+                () => this.applyCurrent(),
+                SELECT_DELAY_MS
+            )
+    }
+
+    /** Shows the table that lays out how a view's ranking was done, or the view again */
+    toggleCheckTable(index: number): void {
+        const entry = this.current
+        if (!entry || this.state.isBusy || this.state.arrival) return
+        if (this.state.checkTableFor === index) {
+            this.applyCurrent()
+            return
+        }
+        const table = checkTableView(entry.views[index])
+        if (!table) return
+        this.clearViewTimer()
+        this.replaceEntry({ ...entry, active: index })
+        this.update({ checkTableFor: index })
+        this.adapter.applyView(table)
+    }
+
+    /** Goes back to an earlier request, optionally to another of its views */
+    showEarlier(id: number, viewIndex?: number): void {
+        const entry = this.state.history.find((e) => e.id === id)
+        if (!entry || this.state.isBusy) return
+        if (viewIndex !== undefined && viewIndex !== entry.active)
+            this.replaceEntry({ ...entry, active: viewIndex })
+        this.goBackTo(id)
     }
 
     goBackTo(id: number | null): void {
@@ -273,7 +599,13 @@ export class PanelStore {
         // An answer still on its way would otherwise land on top of this
         const pending = this.abortController
         this.abortController = null
-        this.update({ currentId: id, request: { status: "idle" } })
+        this.clearViewTimer()
+        this.update({
+            currentId: id,
+            request: { status: "idle" },
+            arrival: null,
+            checkTableFor: null,
+        })
         pending?.abort()
         const entry = this.current
         if (entry) this.adapter.applyView(entry.views[entry.active])

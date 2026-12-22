@@ -1,6 +1,7 @@
 import { useContext, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Prompt, Redirect } from "react-router-dom"
+import { Navigate } from "react-router"
+import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 import { AutoComplete } from "antd"
 import { AdminLayout } from "./AdminLayout.js"
 import { Timeago, Toggle } from "./Forms.js"
@@ -110,6 +111,11 @@ function TagEditor({
         },
     })
 
+    const refetchTag = (): Promise<void> =>
+        queryClient.invalidateQueries({
+            queryKey: tagKeys.detail(tagId),
+        })
+
     const isModified = isTagModified(editableTag, tag)
     const slugMatchesPublishedTopicPage =
         !!editableTag.slug && publishedGdocTopicSlugs.includes(editableTag.slug)
@@ -131,11 +137,8 @@ function TagEditor({
 
     return (
         <main className="TagEditPage">
-            <Prompt
-                when={isModified && !isDeleted}
-                message="Are you sure you want to leave? Unsaved changes will be lost."
-            />
-            {isDeleted && <Redirect to="/tags" />}
+            <UnsavedChangesPrompt when={isModified && !isDeleted} />
+            {isDeleted && <Navigate to="/tags" replace />}
             <section>
                 <h1>Tag: {tag.name}</h1>
                 <p>
@@ -257,7 +260,11 @@ function TagEditor({
             {tag.charts.length > 0 && (
                 <section>
                     <h3>Charts</h3>
-                    <ChartList charts={tag.charts} />
+                    <ChartList
+                        charts={tag.charts}
+                        onDelete={refetchTag}
+                        onPublishedChange={refetchTag}
+                    />
                 </section>
             )}
             {tag.gdocs.length > 0 && (

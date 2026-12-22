@@ -22,9 +22,12 @@ import {
     DbEnrichedChartConfig,
     GrapherChartType,
     RelatedChartsTableName,
+    TagGraphRootName,
     type LiteralsOnly,
+    UNLISTED_TAG_NAME,
 } from "@ourworldindata/types"
 import { parseAndMigrateChartConfig } from "./ChartConfigs.js"
+import { getAllTopicTags } from "./TagGraph.js"
 import type Anthropic from "@anthropic-ai/sdk"
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
 import { getAnthropicClient } from "../../serverUtils/anthropic.js"
@@ -46,7 +49,7 @@ export async function mapSlugsToIds(
                     SELECT c.id, cc.slug
                     FROM charts c
                     JOIN chart_configs cc ON cc.id = c.configId
-                    WHERE cc.config ->> "$.isPublished" = "true"
+                    WHERE c.published
                 `
             ),
         ])
@@ -88,12 +91,12 @@ export async function mapSlugsToConfigs(
                 FROM chart_slug_redirects csr
                 JOIN charts c ON csr.chart_id = c.id
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
                 UNION
                 SELECT cc.slug, cc.config AS config, c.id AS id
                 FROM charts c
                 JOIN chart_configs cc ON cc.id = c.configId
-                WHERE cc.config ->> "$.isPublished" = "true"
+                WHERE c.published
             `
         )
         .then((results) =>
@@ -249,23 +252,28 @@ export async function getChartSlugById(
     return chart.slug
 }
 
+export type ChartRowWithConfig = Pick<
+    DbPlainChart,
+    "id" | "configId" | "forceDatapage" | "published"
+> & {
+    config: DbEnrichedChartConfig["config"]
+}
+
 export const getChartConfigById = async (
     knex: db.KnexReadonlyTransaction,
     grapherId: number
-): Promise<
-    | (Pick<DbPlainChart, "id" | "forceDatapage"> & {
-          config: DbEnrichedChartConfig["config"]
-      })
-    | undefined
-> => {
+): Promise<ChartRowWithConfig | undefined> => {
     const grapher = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<
+            DbPlainChart,
+            "id" | "configId" | "forceDatapage" | "published"
+        > & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, c.forceDatapage, cc.config as config
+            SELECT c.id, c.configId, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE c.id=?
@@ -277,8 +285,31 @@ export const getChartConfigById = async (
 
     return {
         id: grapher.id,
+        configId: grapher.configId,
         forceDatapage: Boolean(grapher.forceDatapage),
+        published: Boolean(grapher.published),
         config: parseAndMigrateChartConfig(grapher.config),
+    }
+}
+
+export async function getChartSettingsByChartId(
+    knex: db.KnexReadonlyTransaction,
+    chartId: number
+): Promise<Pick<DbPlainChart, "forceDatapage" | "published">> {
+    const row = await db.knexRawFirst<
+        Pick<DbPlainChart, "forceDatapage" | "published">
+    >(
+        knex,
+        `-- sql
+            SELECT forceDatapage, published
+            FROM charts
+            WHERE id = ?
+        `,
+        [chartId]
+    )
+    return {
+        forceDatapage: Boolean(row?.forceDatapage),
+        published: Boolean(row?.published),
     }
 }
 
@@ -297,19 +328,18 @@ export async function getChartIdByConfigId(
 export async function getChartConfigBySlug(
     knex: db.KnexReadonlyTransaction,
     slug: string
-): Promise<
-    Pick<DbPlainChart, "id"> & {
-        config: DbEnrichedChartConfig["config"]
-    }
-> {
+): Promise<ChartRowWithConfig> {
     const row = await db.knexRawFirst<
-        Pick<DbPlainChart, "id" | "forceDatapage"> & {
+        Pick<
+            DbPlainChart,
+            "id" | "configId" | "forceDatapage" | "published"
+        > & {
             config: DbRawChartConfig["config"]
         }
     >(
         knex,
         `-- sql
-            SELECT c.id, cc.config as config
+            SELECT c.id, c.configId, c.forceDatapage, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
             WHERE cc.slug = ?`,
@@ -318,23 +348,13 @@ export async function getChartConfigBySlug(
 
     if (!row) throw new JsonError(`No chart found for slug ${slug}`, 404)
 
-    return { id: row.id, config: parseAndMigrateChartConfig(row.config) }
-}
-
-export async function getForceDatapageByChartId(
-    knex: db.KnexReadonlyTransaction,
-    chartId: number
-): Promise<boolean> {
-    const row = await db.knexRawFirst<Pick<DbPlainChart, "forceDatapage">>(
-        knex,
-        `-- sql
-            SELECT forceDatapage
-            FROM charts
-            WHERE id = ?
-        `,
-        [chartId]
-    )
-    return !!row?.forceDatapage
+    return {
+        id: row.id,
+        configId: row.configId,
+        forceDatapage: Boolean(row.forceDatapage),
+        published: Boolean(row.published),
+        config: parseAndMigrateChartConfig(row.config),
+    }
 }
 
 export async function isInheritanceEnabledForChart(
@@ -499,7 +519,7 @@ export async function getTopicSuggestions(
         chartConfigOnly.config
     )
 
-    const topics = await db.getAllTopicTags(knex)
+    const topics = await getAllTopicTags(knex)
 
     if (!topics.length) throw new JsonError("No topics found", 404)
 
@@ -599,7 +619,7 @@ export const oldChartFieldList = `
         chart_configs.config->>"$.tab" AS tab,
         chart_configs.chartType IS NOT NULL AS hasChartTab,
         JSON_EXTRACT(chart_configs.config, "$.hasMapTab") = true AS hasMapTab,
-        JSON_EXTRACT(chart_configs.config, "$.isPublished") = true AS isPublished,
+        charts.published AS isPublished,
         charts.lastEditedAt,
         charts.lastEditedByUserId,
         lastEditedByUser.fullName AS lastEditedBy,
@@ -650,7 +670,7 @@ export const getMostViewedGrapherIdsByChartType = async (
             JOIN charts c ON c.configId = cc.id
             WHERE a.url LIKE "https://ourworldindata.org/grapher/%"
                 AND cc.chartType = ?
-                AND cc.config ->> "$.isPublished" = "true"
+                AND c.published
             ORDER BY a.views_365d DESC
             LIMIT ?
         `,
@@ -659,48 +679,14 @@ export const getMostViewedGrapherIdsByChartType = async (
     return ids.map((row) => row.id)
 }
 
-export const getRelatedChartsForVariable = async (
-    knex: db.KnexReadonlyTransaction,
-    variableId: number,
-    chartIdsToExclude: number[] = [],
-    filterUnlisted: boolean = false
-): Promise<RelatedChart[]> => {
-    const excludeChartIds =
-        chartIdsToExclude.length > 0
-            ? `AND charts.id NOT IN (${chartIdsToExclude.join(", ")})`
-            : ""
-
-    const filterUnlistedClause = filterUnlisted
-        ? `-- sql
-            AND NOT EXISTS (
-                SELECT 1 FROM chart_tags ct
-                JOIN tags t ON ct.tagId = t.id
-                WHERE ct.chartId = charts.id AND t.name = 'Unlisted'
-            )`
-        : ""
-
-    return db.knexRaw<RelatedChart>(
-        knex,
-        `-- sql
-            SELECT
-                charts.id AS chartId,
-                chart_configs.slug,
-                chart_configs.config->>"$.title" AS title,
-                chart_configs.config->>"$.variantName" AS variantName,
-                MAX(chart_tags.keyChartLevel) as keyChartLevel
-            FROM charts
-            JOIN chart_configs ON charts.configId=chart_configs.id
-            INNER JOIN chart_tags ON charts.id=chart_tags.chartId
-            INNER JOIN chart_dimensions ON charts.id=chart_dimensions.chartId
-            WHERE chart_dimensions.variableId = ${variableId}
-            AND chart_configs.config->>"$.isPublished" = "true"
-            ${filterUnlistedClause}
-            ${excludeChartIds}
-            GROUP BY charts.id
-            ORDER BY title ASC
-        `
-    )
-}
+// Needs `charts` joined under that name
+const LISTED_CHART_CLAUSE = `-- sql
+    charts.published
+    AND NOT EXISTS (
+        SELECT 1 FROM chart_tags ct
+        JOIN tags t ON ct.tagId = t.id
+        WHERE ct.chartId = charts.id AND t.name = '${UNLISTED_TAG_NAME}'
+    )`
 
 // Currently only returns charts from ETL (i.e. with "production" as reviewer)
 // Can be changed if we we want manually-added related charts
@@ -724,17 +710,112 @@ export const getRelatedChartsForChart = async (
                 AND rc.relatedChartId != rc.chartId
                 AND rc.reviewer = 'production'
                 AND rc.label = 'good'
-                AND chart_configs.config->>"$.isPublished" = "true"
-                AND NOT EXISTS (
-                    SELECT 1 FROM chart_tags ct
-                    JOIN tags t ON ct.tagId = t.id
-                    WHERE ct.chartId = charts.id AND t.name = 'Unlisted'
-                )
+                AND ${LISTED_CHART_CLAUSE}
             ORDER BY rc.score DESC
             LIMIT ?
         `,
         [chartId, limit]
     )
+}
+
+/** Ranked by the coview score they receive; site-wide without tagIds */
+export const getChartsByAggregateCoviewScore = async (
+    knex: db.KnexReadonlyTransaction,
+    {
+        tagIds,
+        excludeChartIds,
+        limit,
+    }: { tagIds?: number[]; excludeChartIds: number[]; limit: number }
+): Promise<RelatedChart[]> => {
+    if (limit <= 0) return []
+    if (tagIds !== undefined && tagIds.length === 0) return []
+    const tagClause =
+        tagIds !== undefined
+            ? `AND EXISTS (
+                SELECT 1 FROM chart_tags ct
+                WHERE ct.chartId = charts.id AND ct.tagId IN (:tagIds)
+            )`
+            : ""
+    const excludeClause =
+        excludeChartIds.length > 0
+            ? "AND charts.id NOT IN (:excludeChartIds)"
+            : ""
+    return db.knexRaw<RelatedChart>(
+        knex,
+        `-- sql
+            SELECT
+                charts.id AS chartId,
+                chart_configs.slug,
+                chart_configs.config->>"$.title" AS title,
+                chart_configs.config->>"$.variantName" AS variantName
+            FROM charts
+            JOIN chart_configs ON charts.configId = chart_configs.id
+            LEFT JOIN (
+                SELECT relatedChartId, SUM(score) AS aggregateScore
+                FROM ${RelatedChartsTableName}
+                WHERE reviewer = 'production'
+                    AND label = 'good'
+                    AND relatedChartId != chartId
+                GROUP BY relatedChartId
+            ) agg ON agg.relatedChartId = charts.id
+            WHERE ${LISTED_CHART_CLAUSE}
+                ${tagClause}
+                ${excludeClause}
+            ORDER BY COALESCE(agg.aggregateScore, 0) DESC, charts.id ASC
+            LIMIT :limit
+        `,
+        { tagIds: tagIds ?? [], excludeChartIds, limit }
+    )
+}
+
+export interface ChartTopicTagIds {
+    primary?: number
+    others: number[]
+}
+
+/**
+ * The primary topic is the indicator's first; the chart's own tags only ever
+ * count as other topics, since they have no meaningful order
+ */
+export const getTopicTagIdsForChart = async (
+    knex: db.KnexReadonlyTransaction,
+    chartId: number,
+    indicatorTopicNames: string[]
+): Promise<ChartTopicTagIds> => {
+    const indicatorTopicClause =
+        indicatorTopicNames.length > 0
+            ? "t.name IN (:indicatorTopicNames) OR"
+            : ""
+    const rows = await db.knexRaw<{
+        id: number
+        name: string
+        onChart: number
+    }>(
+        knex,
+        `-- sql
+            SELECT DISTINCT t.id, t.name, (ct.chartId IS NOT NULL) AS onChart
+            FROM tags t
+            JOIN tag_graph tg ON tg.childId = t.id
+            JOIN tags parent ON parent.id = tg.parentId
+            LEFT JOIN chart_tags ct ON ct.tagId = t.id AND ct.chartId = :chartId
+            WHERE parent.name != :rootName
+                AND (${indicatorTopicClause} ct.chartId IS NOT NULL)
+            ORDER BY t.id
+        `,
+        { chartId, rootName: TagGraphRootName, indicatorTopicNames }
+    )
+    const idByName = new Map(rows.map((r) => [r.name, r.id]))
+    const primary = idByName.get(indicatorTopicNames[0])
+    const otherIndicatorTopics = lodash.compact(
+        indicatorTopicNames.slice(1).map((name) => idByName.get(name))
+    )
+    const onChart = rows.filter((r) => r.onChart).map((r) => r.id)
+    return {
+        primary,
+        others: lodash
+            .uniq([...otherIndicatorTopics, ...onChart])
+            .filter((id) => id !== primary),
+    }
 }
 
 export const getRedirectsByChartId = async (
@@ -766,7 +847,7 @@ export async function getAllPublishedChartSlugs(
             SELECT cc.slug
             FROM charts c
             JOIN chart_configs cc ON c.configId = cc.id
-            WHERE cc.config->>"$.isPublished" = "true"
+            WHERE c.published
         `
     )
     return rows.map((row) => row.slug)

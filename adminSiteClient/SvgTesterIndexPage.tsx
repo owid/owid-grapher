@@ -9,7 +9,7 @@ import {
     Typography,
 } from "antd"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 import { SvgTesterSuiteOverview } from "@ourworldindata/types"
 import { ENV } from "../settings/clientSettings.mjs"
 import { AdminLayout } from "./AdminLayout.js"

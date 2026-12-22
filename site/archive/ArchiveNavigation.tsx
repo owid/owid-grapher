@@ -18,7 +18,7 @@ import {
 import { PROD_URL } from "../SiteConstants.js"
 import { useMemo, useState } from "react"
 import * as R from "remeda"
-import { useWindowQueryParams } from "../hooks.js"
+import { useWindowQueryParams } from "../useSearchParams.js"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { VersionsDrawer } from "./VersionsDrawer.js"
 import { useArchiveVersions } from "./versions.js"

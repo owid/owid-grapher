@@ -30,14 +30,21 @@ export function LineChartActiveTimeMarkers({
 
     if (times.length === 0) return null
 
+    const placeX = horizontalAxis.placer,
+        placeY = verticalAxis.placer
+
     return (
         <>
             {times.map((time) => (
-                <g className="hoverIndicator" key={time}>
+                <g
+                    className="hoverIndicator"
+                    key={time}
+                    style={{ pointerEvents: "none" }}
+                >
                     <line
-                        x1={roundForSvg(horizontalAxis.place(time))}
+                        x1={roundForSvg(placeX(time))}
                         y1={roundForSvg(verticalAxis.range[0])}
-                        x2={roundForSvg(horizontalAxis.place(time))}
+                        x2={roundForSvg(placeX(time))}
                         y2={roundForSvg(verticalAxis.range[1])}
                         stroke="rgba(180,180,180,.4)"
                     />
@@ -62,8 +69,8 @@ export function LineChartActiveTimeMarkers({
                         return (
                             <circle
                                 key={getSeriesKey(series, index)}
-                                cx={roundForSvg(horizontalAxis.place(point.x))}
-                                cy={roundForSvg(verticalAxis.place(point.y))}
+                                cx={roundForSvg(placeX(point.x))}
+                                cy={roundForSvg(placeY(point.y))}
                                 r={roundForSvg(dotRadius)}
                                 fill={valueColor}
                                 fillOpacity={opacity}

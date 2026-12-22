@@ -1,5 +1,6 @@
+import { Knex } from "knex"
 import { FunctionalRouter, HandlerResponse } from "./FunctionalRouter.js"
-import { Request } from "express"
+import { Request } from "./authentication.js"
 import * as db from "../db/db.js"
 
 export function getRouteWithROTransaction<T>(
@@ -77,11 +78,15 @@ export function putRouteWithRWTransaction<T>(
         req: Request,
         res: HandlerResponse,
         trx: db.KnexReadWriteTransaction
-    ) => Promise<T>
+    ) => Promise<T>,
+    options?: { isolationLevel?: Knex.IsolationLevels }
 ) {
     return router.put(targetPath, (req, res) => {
-        return db.knexReadWriteTransaction((transaction) =>
-            handler(req, res, transaction)
+        return db.knexReadWriteTransaction(
+            (transaction) => handler(req, res, transaction),
+            undefined,
+            undefined,
+            options
         )
     })
 }

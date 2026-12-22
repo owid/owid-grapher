@@ -19,11 +19,11 @@ export async function buildExplorerProps(
         html,
         EXPLORER_CONSTANTS_DELIMITER
     )
-    let grapherConfigs = deserializeJSONFromHTML(
+    const grapherConfigs = deserializeJSONFromHTML(
         html,
         EMBEDDED_EXPLORER_GRAPHER_CONFIGS
     )
-    let partialGrapherConfigs = deserializeJSONFromHTML(
+    const partialGrapherConfigs = deserializeJSONFromHTML(
         html,
         EMBEDDED_EXPLORER_PARTIAL_GRAPHER_CONFIGS
     )
@@ -31,26 +31,11 @@ export async function buildExplorerProps(
         html,
         EMBEDDED_EXPLORER_VIEW_CONFIG_IDS
     ) as Record<string, string> | undefined
-    if (Array.isArray(grapherConfigs)) {
-        grapherConfigs = grapherConfigs.map((grapherConfig) => ({
-            ...grapherConfig,
-            adminBaseUrl: explorerConstants.adminBaseUrl,
-            bakedGrapherURL: explorerConstants.bakedGrapherUrl,
-        }))
-    }
-    if (Array.isArray(partialGrapherConfigs)) {
-        partialGrapherConfigs = partialGrapherConfigs.map((grapherConfig) => ({
-            ...grapherConfig,
-            adminBaseUrl: explorerConstants.adminBaseUrl,
-            bakedGrapherURL: explorerConstants.bakedGrapherUrl,
-        }))
-    }
     const props: ExplorerProps = {
         ...deserializeJSONFromHTML(html, EMBEDDED_EXPLORER_DELIMITER),
         isEmbeddedInAnOwidPage: true,
         adminBaseUrl: explorerConstants.adminBaseUrl,
         bakedBaseUrl: explorerConstants.bakedBaseUrl,
-        bakedGrapherUrl: explorerConstants.bakedGrapherUrl,
         dataApiUrl: explorerConstants.dataApiUrl,
         catalogUrl: explorerConstants.catalogUrl,
         grapherConfigs,

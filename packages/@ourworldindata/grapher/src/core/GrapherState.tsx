@@ -2,6 +2,7 @@ import {
     MarkdownTextWrap,
     sumTextWrapHeights,
     reactRenderToStringClientOnly,
+    getWindowDetails,
 } from "@ourworldindata/components"
 import {
     OwidTable,
@@ -12,8 +13,6 @@ import {
     MissingColumn,
     makeOriginalTimeSlugFromColumnSlug,
     ErrorValueTypes,
-    isNotErrorValueOrEmptyCell,
-    makeAnnotationsSlug,
 } from "@ourworldindata/core-table"
 import {
     GrapherChartType,
@@ -55,6 +54,7 @@ import {
     SeriesStrategy,
     GRAPHER_MAP_TYPE,
     GrapherVariant,
+    ChartLabelMode,
     SeriesColorMap,
     OwidChartDimensionInterface,
     DimensionProperty,
@@ -67,6 +67,7 @@ import {
     GrapherWindowType,
     MapRegionName,
     OwidTableSlugs,
+    OwidEntityCodeColumnDef,
     PeerCountryStrategy,
 } from "@ourworldindata/types"
 import {
@@ -119,8 +120,9 @@ import { match } from "ts-pattern"
 import { AxisConfig, AxisManager } from "../axis/AxisConfig.js"
 import {
     GrapherRasterizeFn,
-    StaticChartRasterizer,
-} from "../captionedChart/StaticChartRasterizer.js"
+    GrapherRasterizeOptions,
+    rasterizeSvg,
+} from "../captionedChart/rasterizeSvg.js"
 import { Chart } from "../chart/Chart.js"
 import {
     ChartDimension,
@@ -142,12 +144,15 @@ import {
     autoDetectYColumnSlugs,
     scaleFontSize,
 } from "../chart/ChartUtils.js"
+import { getVisibleLabels } from "../chart/VisibleChartLabels.js"
 import { DimensionSlot } from "../chart/DimensionSlot.js"
 import { GRAPHER_LIGHT_TEXT } from "../color/ColorConstants.js"
 import { ColorScaleConfig } from "../color/ColorScaleConfig.js"
 import {
     DataTableConfig,
     DataTableSortState,
+    DataTableColumnFilter,
+    DataTableExtraColumn,
     DataTableFilter,
     DataTableFilterOption,
     DataTableManager,
@@ -192,17 +197,20 @@ import {
     EntitiesByRegionGroup,
 } from "./RegionGroups.js"
 import {
-    MinimalNarrativeChartInfo,
+    NarrativeChartContext,
     GrapherProgrammaticInterface,
     GrapherManager,
 } from "./Grapher.js"
 import { GrapherAnalytics } from "./GrapherAnalytics.js"
+import { getEntityCodeByName } from "./EntityCodes.js"
 import {
     type GrapherAnalyticsContext,
     type EntitySelectorEvent,
     type GrapherImageDownloadEvent,
     type GrapherInteractionEvent,
     type SelectedEntityColors,
+    type CatalogNumericDataPoint,
+    type NumericCatalogKey,
 } from "@ourworldindata/types"
 import {
     latestGrapherConfigSchema,
@@ -211,8 +219,8 @@ import {
     GRAPHER_FRAME_PADDING_HORIZONTAL,
     GRAPHER_FRAME_PADDING_VERTICAL,
     DEFAULT_GRAPHER_BOUNDS,
+    ActionMenu,
     GrapherModal,
-    GRAPHER_PROD_URL,
     DEFAULT_GRAPHER_WIDTH,
     DEFAULT_GRAPHER_HEIGHT,
     STATIC_EXPORT_DETAIL_SPACING,
@@ -237,13 +245,18 @@ import { SourcesModalManager } from "../modal/SourcesModal.js"
 import { DiscreteBarChartManager } from "../barCharts/DiscreteBarChartConstants.js"
 import { ShareMenuManager } from "../controls/ShareMenu.js"
 import { EmbedModalManager } from "../modal/EmbedModal.js"
+import { ScreenshotMenuManager } from "../controls/ScreenshotMenu.js"
 import { ScatterPlotManager } from "../scatterCharts/ScatterPlotChartConstants.js"
 import { MarimekkoChartManager } from "../marimekko/MarimekkoChartConstants.js"
 import { FacetChartManager } from "../facet/FacetChartConstants.js"
 import { EntitySelectorModalManager } from "../modal/EntitySelectorModal.js"
 import { SettingsMenuManager } from "../controls/SettingsMenu.js"
+import { isRelativeModeBlockedByScale } from "../controls/SettingsMenuHelpers.js"
 import { SlopeChartManager } from "../slopeCharts/SlopeChartConstants.js"
-import { selectPeerCountriesForGrapher } from "./PeerCountrySelection.js"
+import {
+    findPeerTargetTimeForGrapher,
+    selectPeersForGrapherWithGuards,
+} from "./PeerSelection.js"
 
 // The admin client sets `window.admin`. It's typed here locally instead of
 // via a `declare global` Window augmentation: that augmentation would end up
@@ -282,6 +295,7 @@ export class GrapherState
         DownloadModalManager,
         SourcesModalManager,
         EmbedModalManager,
+        ScreenshotMenuManager,
         ShareMenuManager,
         LegacyDimensionsManager
 {
@@ -306,9 +320,6 @@ export class GrapherState
 
     /** The longer subtitle text to show beneath the title */
     subtitle: string | undefined = undefined
-
-    /** Indicates if the chart is published on Our World In Data or still in draft */
-    isPublished: boolean | undefined = undefined
 
     /** The page containing this chart where more context can be found */
     originUrl: string | undefined = undefined
@@ -351,6 +362,9 @@ export class GrapherState
 
     /** Strategy for selecting peer countries for comparison */
     peerCountryStrategy: PeerCountryStrategy | undefined = undefined
+
+    /** Maximum number of peers to add to the selection */
+    peerCount: number | undefined = undefined
 
     /** Whether the user can change countries, add additional ones or neither */
     addCountryMode = EntitySelectionMode.MultipleEntities
@@ -544,16 +558,15 @@ export class GrapherState
     sizeSlug: ColumnSlug | undefined = undefined
     tableSlugs: ColumnSlugs | undefined = undefined
 
-    bakedGrapherURL: string | undefined = undefined
-    canonicalUrlOverride: string | null | undefined = undefined
+    _chartPageUrl: string | undefined = undefined
+    fontsCssUrl: string | undefined = undefined
     adminBaseUrl: string | undefined = undefined
 
     isEmbeddedInAnOwidPage?: boolean = false
     isEmbeddedInADataPage?: boolean = false
-    useNewDatapageMetadataLayout?: boolean = false
 
     archiveContext?: ArchiveContext
-    narrativeChartInfo?: MinimalNarrativeChartInfo = undefined
+    narrativeChartContext?: NarrativeChartContext = undefined
 
     analytics: GrapherAnalytics
 
@@ -562,17 +575,10 @@ export class GrapherState
     })
 
     variant = GrapherVariant.Default
+    labelMode: ChartLabelMode = ChartLabelMode.All
 
     /** Whether to hide a chart's legends */
     hideLegend: boolean | undefined = false
-
-    /**
-     * Minimal labeling is used in search when a thumbnail is embedded
-     * alongside a complementary table because the table already provides a lot
-     * of information, which is why the chart can be simplified to avoid
-     * redundancy and visual clutter
-     */
-    useMinimalLabeling = false
 
     // Bounds
     staticBounds: Bounds = DEFAULT_GRAPHER_BOUNDS
@@ -583,6 +589,15 @@ export class GrapherState
 
     dataTableConfig: DataTableConfig = { search: "" }
     dataTableSort: DataTableSortState | undefined = undefined
+    dataTableColumnFilters: DataTableColumnFilter[] = []
+    dataTableExtraColumns: DataTableExtraColumn[] | undefined = undefined
+    dataTableCatalogData: Partial<
+        Record<
+            NumericCatalogKey,
+            ReadonlyMap<EntityName, CatalogNumericDataPoint[]>
+        >
+    > = {}
+    private readonly dataTableCatalogLoads = new Set<NumericCatalogKey>()
 
     entitySelectorState: Partial<EntitySelectorState> = {}
 
@@ -602,7 +617,7 @@ export class GrapherState
     sidePanelRenderer: SidePanelRenderer | undefined = undefined
     activeModal?: GrapherModal
     activeDownloadModalTab: DownloadModalTabName = DownloadModalTabName.Vis
-    isShareMenuActive = false
+    activeActionMenu?: ActionMenu
     isCommandPaletteOpen = false
 
     isTimelineAnimationPlaying = false
@@ -625,6 +640,7 @@ export class GrapherState
     hideOriginUrl = false
     hideFullscreenButton = false
     hideDownloadButton = false
+    hideScreenshotButton = false
     hideEntityControls = false
     hideShareButton = false
     hideDonateButton = false
@@ -645,6 +661,8 @@ export class GrapherState
     enableMapSelection = false
 
     isExportingToSvgOrPng = false
+    /** Non-observable guard set while renderStaticSvg is rendering an offscreen SVG */
+    isRenderingStaticSvg = false
     isWikimediaExport = false
     shouldIncludeDetailsInStaticExport = true
 
@@ -655,10 +673,11 @@ export class GrapherState
 
     enableKeyboardShortcuts: boolean = false
     bindUrlToWindow: boolean = false
+    enableServerSideDownloads: boolean = true
 
     slideShow: SlideShowController<any> | undefined = undefined
 
-    private shouldApplyPeerCountries: boolean = false
+    shouldApplyPeerCountries: boolean = false
 
     /**
      * Cached promise for peer country application to prevent duplicate operations.
@@ -713,13 +732,13 @@ export class GrapherState
             showYearLabels: observable.ref,
             hasMapTab: observable.ref,
             tab: observable.ref,
-            isPublished: observable.ref,
             baseColorScheme: observable.ref,
             invertColorScheme: observable.ref,
             hideConnectedScatterLines: observable,
             hideScatterLabels: observable.ref,
             scatterPointLabelStrategy: observable,
             peerCountryStrategy: observable.ref,
+            peerCount: observable.ref,
             compareEndPointsOnly: observable.ref,
             matchingEntitiesOnly: observable.ref,
             hideTotalValueLabel: observable.ref,
@@ -746,6 +765,9 @@ export class GrapherState
             relatedQuestions: observable,
             dataTableConfig: observable,
             dataTableSort: observable,
+            dataTableColumnFilters: observable,
+            dataTableExtraColumns: observable,
+            dataTableCatalogData: observable.ref,
             highlightedTimesInLineChart: observable.ref,
             hideFacetControl: observable.ref,
             selectedFacetStrategy: observable,
@@ -756,14 +778,15 @@ export class GrapherState
             windowInnerWidth: observable.ref,
             windowInnerHeight: observable.ref,
             screenHeight: observable.ref,
-            bakedGrapherURL: observable,
-            canonicalUrlOverride: observable,
+            _chartPageUrl: observable,
+            fontsCssUrl: observable,
             externalQueryParams: observable.ref,
             _inputTable: observable.ref,
             legacyConfigAsAuthored: observable.ref,
             entitySelectorState: observable,
             isConfigReady: observable,
             isDataReady: observable,
+            shouldApplyPeerCountries: observable.ref,
             canHideExternalControlsInEmbed: observable.ref,
             recommendedIframeEmbedHeight: observable.ref,
             hideExternalControlsInEmbedUrl: observable.ref,
@@ -785,7 +808,7 @@ export class GrapherState
             shouldIncludeDetailsInStaticExport: observable,
             _externalBounds: observable,
             slideShow: observable,
-            isShareMenuActive: observable,
+            activeActionMenu: observable.ref,
             isCommandPaletteOpen: observable,
             hideTitle: observable,
             hideSubtitle: observable,
@@ -793,6 +816,7 @@ export class GrapherState
             hideOriginUrl: observable,
             hideFullscreenButton: observable,
             hideDownloadButton: observable,
+            hideScreenshotButton: observable,
             hideEntityControls: observable,
             hideControlsRow: observable,
             enableMapSelection: observable,
@@ -801,7 +825,7 @@ export class GrapherState
             hideShareButton: observable,
             hideDonateButton: observable,
             hideExploreTheDataButton: observable,
-            useMinimalLabeling: observable,
+            labelMode: observable,
         })
 
         this.updateFromObject(options)
@@ -809,8 +833,6 @@ export class GrapherState
         this.additionalDataLoaderFn = options.additionalDataLoaderFn
         this.isEmbeddedInAnOwidPage = options.isEmbeddedInAnOwidPage ?? false
         this.isEmbeddedInADataPage = options.isEmbeddedInADataPage ?? false
-        this.useNewDatapageMetadataLayout =
-            options.useNewDatapageMetadataLayout ?? false
 
         this._inputTable =
             options.table ?? BlankOwidTable(`initialGrapherTable`)
@@ -825,7 +847,7 @@ export class GrapherState
         this.recommendedIframeEmbedHeight = options.recommendedIframeEmbedHeight
         this.staticBounds = options.staticBounds ?? DEFAULT_GRAPHER_BOUNDS
 
-        this.narrativeChartInfo = options.narrativeChartInfo
+        this.narrativeChartContext = options.narrativeChartContext
         this.archiveContext = options.archiveContext
 
         this.populateFromQueryParams(
@@ -843,8 +865,8 @@ export class GrapherState
 
         updatePersistables(this, obj)
 
-        this.bindUrlToWindow = obj.bindUrlToWindow ?? false
-        this.canonicalUrlOverride = obj.canonicalUrl
+        // updatePersistables skips accessors, and chartPageUrl is one
+        if ("chartPageUrl" in obj) this.chartPageUrl = obj.chartPageUrl
 
         // Update selection
         if (obj.selectedEntityNames)
@@ -954,7 +976,7 @@ export class GrapherState
         if (this.shouldApplyPeerCountries) {
             void this.applyPeerCountriesIfNeeded().finally(() => {
                 // Ensure peer countries are only applied once on table load
-                this.shouldApplyPeerCountries = false
+                runInAction(() => (this.shouldApplyPeerCountries = false))
             })
         }
     }
@@ -1090,7 +1112,13 @@ export class GrapherState
         if (this.isOnSlopeChartTab || this.isOnDumbbellTab)
             return table.filterByTargetTimes([startTime, endTime])
 
-        return table.filterByTimeRange(startTime, endTime)
+        const filtered = table.filterByTimeRange(startTime, endTime)
+        return filtered.timeColumn.isMissing
+            ? filtered
+            : filtered.sortBy([
+                  filtered.entityNameSlug,
+                  filtered.timeColumn.slug,
+              ])
     }
 
     /** The final transformed table ready for chart rendering */
@@ -1207,38 +1235,32 @@ export class GrapherState
     private prepareTableForDownload(table: OwidTable): OwidTable {
         const dataSlugs = this.inputColumnSlugs
 
-        // x and y column slugs
-        const xySlugs = [
+        // x, y and map column slugs
+        const primarySlugs = [
             this.inputXColumnSlug,
             ...this.inputYColumnSlugs,
+            this.inputMapColumnSlug,
         ].filter((slug) => slug !== undefined)
 
         // Time column slug to include in the downloaded table
         const timeSlug = table.timeColumn.slug
 
         // Original time column slugs to include
-        const originalTimeSlugs = xySlugs
+        const originalTimeSlugs = primarySlugs
             .map((ySlug) => makeOriginalTimeSlugFromColumnSlug(ySlug))
-            .filter((slug) => table.has(slug))
-
-        // Annotation columns to include
-        const annotationSlugs = xySlugs
-            .map((slug) => makeAnnotationsSlug(slug))
             .filter((slug) => table.has(slug))
 
         // Select only relevant columns (in the right order)
         table = table.select([
             table.entityNameSlug, // Entity name column
-            table.entityCodeSlug, // Entity code column
             timeSlug, // Time column
             ...dataSlugs, // Data columns
             ...originalTimeSlugs, // Original time columns
-            ...annotationSlugs, // Annotation columns
         ])
 
-        // Drop rows without any x or y values
-        if (xySlugs.length > 0) {
-            table = table.dropRowsWithErrorValuesForAllColumns(xySlugs)
+        // Drop rows without any primary values
+        if (primarySlugs.length > 0) {
+            table = table.dropRowsWithErrorValuesForAllColumns(primarySlugs)
         }
 
         // Only keep original times that differ from the main time
@@ -1264,35 +1286,28 @@ export class GrapherState
             originalTimeSlugs.filter((slug) => table.get(slug).numValues === 0)
         )
 
-        // Drop empty annotation columns
-        table = table.dropColumns(
-            annotationSlugs.filter((slug) => table.get(slug).numValues === 0)
-        )
-
-        // Fill in missing entity codes
-        if (table.entityCodeColumn.numErrorValues > 0) {
-            table = table.replaceCells(
-                [OwidTableSlugs.EntityCode],
-                (value, index) => {
-                    if (isNotErrorValueOrEmptyCell(value)) return value
-
-                    const entityName = table.entityNameColumn
-                        .valuesIncludingErrorValues[index] as string
-
-                    const entityCode =
-                        this.inputTable.entityNameToCodeMap.get(entityName)
-
-                    return entityCode ?? value
-                }
+        // Add entity codes, looked up by entity name from our list of regions.
+        // The column is omitted if none of the entities has a code.
+        const entityCodes =
+            table.entityNameColumn.valuesIncludingErrorValues.map(
+                (entityName) =>
+                    getEntityCodeByName(entityName as string) ??
+                    ErrorValueTypes.MissingValuePlaceholder
             )
-        }
-
-        // Drop entity code column if all values are empty (after backfilling)
-        const hasEntityCodes = table.entityCodeColumn.values.some(
-            (code) => code && code !== ""
+        const hasEntityCodes = entityCodes.some(
+            (code) => code !== ErrorValueTypes.MissingValuePlaceholder
         )
-        if (!hasEntityCodes) {
-            table = table.dropColumns([OwidTableSlugs.EntityCode])
+        if (hasEntityCodes) {
+            const { entityNameSlug, columnSlugs } = table
+            table = table
+                .appendColumns([
+                    { ...OwidEntityCodeColumnDef, values: entityCodes },
+                ])
+                .select([
+                    entityNameSlug,
+                    OwidTableSlugs.EntityCode,
+                    ...columnSlugs.filter((slug) => slug !== entityNameSlug),
+                ])
         }
 
         return table
@@ -1429,9 +1444,11 @@ export class GrapherState
         }
 
         // Peer countries
+        if (parsed.peerCount.status === "valid")
+            this.peerCount = parsed.peerCount.value
         if (parsed.peerCountries.status === "valid") {
             if (parsed.peerCountries.value === "auto") {
-                this.peerCountryStrategy ??= PeerCountryStrategy.Neighbors
+                this.peerCountryStrategy ??= PeerCountryStrategy.DataRange
             } else {
                 this.peerCountryStrategy = parsed.peerCountries.value
             }
@@ -1440,7 +1457,7 @@ export class GrapherState
             if (this.availableEntityNames.length > 0) {
                 this.shouldApplyPeerCountries = true
                 void this.applyPeerCountriesIfNeeded().finally(() => {
-                    this.shouldApplyPeerCountries = false
+                    runInAction(() => (this.shouldApplyPeerCountries = false))
                 })
             } else {
                 this.shouldApplyPeerCountries = true
@@ -1539,8 +1556,7 @@ export class GrapherState
     }
 
     @computed get showLegend(): boolean {
-        // Don't show any legends in minimal mode
-        if (this.useMinimalLabeling) return false
+        if (!getVisibleLabels(this.labelMode).legends) return false
 
         // Hide the legend for stacked bar charts if the legend only ever shows a single entity
         if (this.isOnStackedBarTab) {
@@ -1653,6 +1669,18 @@ export class GrapherState
         return this.chartSeriesNames
     }
 
+    @computed get invalidFocusedSeriesNames(): SeriesName[] {
+        if (!this.isReady) return []
+        return _.difference(
+            this.focusArray.seriesNames,
+            this.focusableSeriesNames
+        )
+    }
+
+    @action.bound removeInvalidFocusedSeriesNames(): void {
+        this.focusArray.remove(...this.invalidFocusedSeriesNames)
+    }
+
     @computed get isStatic(): boolean {
         return this.isExportingToSvgOrPng
     }
@@ -1666,7 +1694,7 @@ export class GrapherState
 
     @computed get createNarrativeChartUrl(): string | undefined {
         const adminPath = this.manager?.adminCreateNarrativeChartPath
-        if (!this.showAdminControls || !this.isPublished || !adminPath)
+        if (!this.showAdminControls || !this.adminBaseUrl || !adminPath)
             return undefined
 
         const url = Url.fromURL(`${this.adminBaseUrl}/admin/${adminPath}`)
@@ -1724,6 +1752,9 @@ export class GrapherState
         const endMark = performance.now()
         // This runs inside computeds; keep performance metadata reads from becoming dependencies
         const detail = untracked(() => ({
+            // Top-level so Sentry's userTimingIntegration records it as its
+            // own span attribute
+            slug: this.slug,
             devtools: {
                 track: "Grapher",
                 properties: [
@@ -1809,17 +1840,8 @@ export class GrapherState
         return isInIFrame()
     }
 
-    @computed get times(): Time[] {
-        const { mapColumnSlug, projectionColumnInfoBySlug, yColumnSlugs } = this
-
-        // If the map shows historical and projected data, then the time range
-        // has to extend to the full range of both indicators
-        const mapColumnInfo = projectionColumnInfoBySlug.get(mapColumnSlug)
-        const mapColumnSlugs = mapColumnInfo
-            ? [mapColumnInfo.projectedSlug, mapColumnInfo.historicalSlug]
-            : [mapColumnSlug]
-
-        const columnSlugs = this.isOnMapTab ? mapColumnSlugs : yColumnSlugs
+    @computed get times(): Int32Array {
+        const columnSlugs = this.primaryColumnSlugs
 
         // Generate the times only after the chart transform has been applied,
         // so that we don't show times on the timeline for which data may not
@@ -1829,7 +1851,9 @@ export class GrapherState
         const table = this.isOnTableTab
             ? this.tableForDisplayBeforeEntityFilter
             : this.tableAfterAuthorTimelineAndActiveChartTransform
-        return table.getTimesUniqSortedAscForColumns(columnSlugs)
+        return new Int32Array(
+            table.getTimesUniqSortedAscForColumns(columnSlugs)
+        )
     }
 
     /** Plots time on the x-axis */
@@ -2231,21 +2255,6 @@ export class GrapherState
         return validDimensions
     }
 
-    @computed get originUrlWithProtocol(): string {
-        if (!this.originUrl) return ""
-        let url = this.originUrl
-
-        // If the URL is relative, make it absolute to ourworldindata.org.
-        // we could also opt to make it relative to bakedGrapherUrl, but then we'd
-        // end up with different URLs than prod on staging servers and in the SVG tester,
-        // which could also affect positioning.
-        if (url.startsWith("/")) {
-            url = new URL(url, GRAPHER_PROD_URL).href
-        }
-        if (!url.startsWith("http")) url = `https://${url}`
-        return url
-    }
-
     @computed get timelineHandleTimeBounds(): TimeBounds {
         if (this.isOnMapTab) {
             const endTime = maxTimeBoundFromJSONOrPositiveInfinity(
@@ -2293,15 +2302,17 @@ export class GrapherState
 
     /** Dimension slots appropriate for the given chart types */
     @computed get dimensionSlots(): DimensionSlot[] {
-        const dimensionProperties = getSupportedDimensionsForChartTypes(
-            this.validChartTypes
-        )
+        const dimensionProperties: DimensionProperty[] = [
+            ...getSupportedDimensionsForChartTypes(this.validChartTypes),
+        ]
+        if (this.hasMapTab) dimensionProperties.push(DimensionProperty.map)
         return dimensionProperties.map(
             (property) => new DimensionSlot(this, property)
         )
     }
 
-    @computed.struct get filledDimensions(): ChartDimension[] {
+    /** Same as `dimensions`, but empty until data for all of them has been loaded */
+    @computed.struct get loadedDimensions(): ChartDimension[] {
         return this.isReady ? this.dimensions : []
     }
 
@@ -2390,7 +2401,8 @@ export class GrapherState
         return this.detailsOrderedByReference.map((term, i) => {
             const referenceLabel = `${i + 1}.`
             let text = `**${referenceLabel}** `
-            const detail: EnrichedDetail | undefined = window.details?.[term]
+            const detail: EnrichedDetail | undefined =
+                getWindowDetails()?.[term]
             if (detail?.text) {
                 const lines = detail.text.split("\n")
                 const title = lines[0].trim()
@@ -2522,6 +2534,12 @@ export class GrapherState
     @computed get effectiveSubtitle(): string {
         const subtitle = this.subtitle
         if (subtitle !== undefined) return subtitle
+
+        // The map tab might render a dedicated map column that is different
+        // from the y columns
+        if (this.isOnMapTab && this.mapColumnFromDimensions)
+            return this.mapColumnFromDimensions.def.descriptionShort ?? ""
+
         const yColumns = this.yColumnsFromDimensions
         if (yColumns.length === 1) return yColumns[0].def.descriptionShort ?? ""
         return ""
@@ -2711,7 +2729,16 @@ export class GrapherState
                 return !this.hideTimeline
 
             // Use the chart-level `hideTimeline` option
-            default:
+            case GRAPHER_CHART_TYPES.LineChart:
+            case GRAPHER_CHART_TYPES.ScatterPlot:
+            case GRAPHER_CHART_TYPES.StackedArea:
+            case GRAPHER_CHART_TYPES.DiscreteBar:
+            case GRAPHER_CHART_TYPES.StackedDiscreteBar:
+            case GRAPHER_CHART_TYPES.SlopeChart:
+            case GRAPHER_CHART_TYPES.StackedBar:
+            case GRAPHER_CHART_TYPES.Marimekko:
+            case GRAPHER_CHART_TYPES.Dumbbell:
+            case GRAPHER_CHART_TYPES.Swimlane:
                 return !this.hideTimeline
         }
     }
@@ -2724,7 +2751,16 @@ export class GrapherState
         return start === end
     }
 
+    /** The chart's dedicated map dimension, if any */
+    @computed get mapDimension(): ChartDimension | undefined {
+        return this.dimensions.find(
+            (dim) => dim.property === DimensionProperty.map
+        )
+    }
+
     @computed get mapColumnSlug(): string {
+        if (this.mapDimension) return this.mapDimension.columnSlug
+
         const mapColumnSlug = this.map.columnSlug
         // If there's no mapColumnSlug or there is one but it's not in the dimensions array, use the first ycolumn
         if (
@@ -2735,6 +2771,36 @@ export class GrapherState
         return mapColumnSlug
     }
 
+    /** Projection info for the map column */
+    @computed get mapProjectionColumnInfo(): ProjectionColumnInfo | undefined {
+        // If the map has a dedicated map dimension, then we take this at face
+        // value and don't try to stitch together a projected and historical
+        // column
+        if (this.mapDimension) return undefined
+        return this.projectionColumnInfoBySlug.get(this.mapColumnSlug)
+    }
+
+    /**
+     * Slugs of all columns the map renders data from, in time order: the
+     * historical column before the projected one if the map combines both
+     */
+    @computed get mapColumnSlugs(): ColumnSlug[] {
+        const mapColumnInfo = this.mapProjectionColumnInfo
+        return mapColumnInfo
+            ? [mapColumnInfo.historicalSlug, mapColumnInfo.projectedSlug]
+            : [this.mapColumnSlug]
+    }
+
+    /** Slugs of the columns the tab plots in the y role, never x or color */
+    getPrimaryColumnSlugsForTab(tab: GrapherTabName): ColumnSlug[] {
+        return isMapTab(tab) ? this.mapColumnSlugs : this.yColumnSlugs
+    }
+
+    /** Slugs of the primary columns the active tab renders data from */
+    @computed get primaryColumnSlugs(): ColumnSlug[] {
+        return this.getPrimaryColumnSlugsForTab(this.activeTab)
+    }
+
     private getSlugForProperty(
         property: DimensionProperty
     ): string | undefined {
@@ -2743,9 +2809,15 @@ export class GrapherState
     }
 
     @computed get yColumnsFromDimensions(): CoreColumn[] {
-        return this.filledDimensions
+        return this.loadedDimensions
             .filter((dim) => dim.property === DimensionProperty.y)
             .map((dim) => dim.column)
+    }
+
+    @computed private get mapColumnFromDimensions(): CoreColumn | undefined {
+        return this.loadedDimensions.find(
+            (dim) => dim.property === DimensionProperty.map
+        )?.column
     }
 
     @computed private get inputYColumnSlugs(): string[] {
@@ -2774,6 +2846,10 @@ export class GrapherState
         return (
             this.colorSlug ?? this.getSlugForProperty(DimensionProperty.color)
         )
+    }
+
+    @computed private get inputMapColumnSlug(): string | undefined {
+        return this.mapDimension?.columnSlug
     }
 
     @computed private get inputNumericColorColumnSlug(): string | undefined {
@@ -2895,19 +2971,22 @@ export class GrapherState
         return this.sourceDesc ?? this.defaultSourcesLine
     }
 
-    /** All column slugs configured by the author (y, x, size, color) */
+    /** All column slugs configured by the author (y, x, size, color, map) */
     @computed get inputColumnSlugs(): ColumnSlug[] {
-        return excludeUndefined([
-            ...this.inputYColumnSlugs,
-            this.inputXColumnSlug,
-            this.inputSizeColumnSlug,
-            this.inputColorColumnSlug,
-        ])
+        return _.uniq(
+            excludeUndefined([
+                ...this.inputYColumnSlugs,
+                this.inputXColumnSlug,
+                this.inputSizeColumnSlug,
+                this.inputColorColumnSlug,
+                this.inputMapColumnSlug,
+            ])
+        )
     }
 
     @computed get inputColumnsWithSources(): CoreColumn[] {
         return this.inputTable
-            .getColumns(_.uniq(this.inputColumnSlugs))
+            .getColumns(this.inputColumnSlugs)
             .filter(
                 (column) =>
                     !!column.source.name || !_.isEmpty(column.def.origins)
@@ -2925,6 +3004,7 @@ export class GrapherState
             xColumnSlug: this.xColumnSlug,
             sizeColumnSlug: this.sizeColumnSlug,
             colorColumnSlug: this.colorColumnSlug,
+            mapColumnSlugs: this.mapColumnSlugs,
             activeTab: this.activeTab,
         })
         const columns = this.inputTable.getColumns(columnSlugs)
@@ -2932,7 +3012,7 @@ export class GrapherState
     }
 
     @computed private get axisDimensions(): ChartDimension[] {
-        return this.filledDimensions.filter(
+        return this.loadedDimensions.filter(
             (dim) =>
                 dim.property === DimensionProperty.y ||
                 dim.property === DimensionProperty.x
@@ -2946,6 +3026,9 @@ export class GrapherState
     }
 
     @computed get defaultTitle(): string {
+        if (this.isOnMapTab && this.mapColumnFromDimensions)
+            return this.mapColumnFromDimensions.titlePublicOrDisplayName.title
+
         const yColumns = this.yColumnsFromDimensionsOrSlugsOrAuto
 
         if (this.isScatter)
@@ -3118,9 +3201,7 @@ export class GrapherState
     }
 
     @computed private get xDimension(): ChartDimension | undefined {
-        return this.filledDimensions.find(
-            (d) => d.property === DimensionProperty.x
-        )
+        return this.dimensions.find((d) => d.property === DimensionProperty.x)
     }
 
     /** Overrides the x axis dimension to target a special year */
@@ -3143,20 +3224,35 @@ export class GrapherState
     async generateStaticSvg(
         renderToHtmlString: (element: React.ReactElement) => string
     ): Promise<string> {
-        // Wait for peer country application if requested but not yet applied
+        await this.waitForPeerCountries()
+        return this.renderStaticSvg(renderToHtmlString)
+    }
+
+    /** Waits for peer countries that were requested but not yet applied */
+    async waitForPeerCountries(): Promise<void> {
         if (this.shouldApplyPeerCountries)
             await this.applyPeerCountriesIfNeeded()
+    }
 
-        // Temporarily set isExportingToSvgOrPng to true
-        const _isExportingToSvgOrPng = this.isExportingToSvgOrPng
-        runInAction(() => (this.isExportingToSvgOrPng = true))
+    renderStaticSvg(
+        renderToHtmlString: (element: React.ReactElement) => string
+    ): string {
+        this.removeInvalidFocusedSeriesNames()
 
-        const innerHTML = renderToHtmlString(<Chart manager={this} />)
-
-        // Restore isExportingToSvgOrPng
-        runInAction(() => (this.isExportingToSvgOrPng = _isExportingToSvgOrPng))
-
-        return innerHTML
+        // A single action keeps the temporary isExportingToSvgOrPng from
+        // reaching observers, such as a mounted Grapher
+        return runInAction(() => {
+            const _isExportingToSvgOrPng = this.isExportingToSvgOrPng
+            const _isRenderingStaticSvg = this.isRenderingStaticSvg
+            this.isExportingToSvgOrPng = true
+            this.isRenderingStaticSvg = true
+            try {
+                return renderToHtmlString(<Chart manager={this} />)
+            } finally {
+                this.isExportingToSvgOrPng = _isExportingToSvgOrPng
+                this.isRenderingStaticSvg = _isRenderingStaticSvg
+            }
+        })
     }
 
     @computed get staticBoundsWithDetails(): Bounds {
@@ -3177,23 +3273,46 @@ export class GrapherState
         return new Bounds(0, 0, this.staticBounds.width, height)
     }
 
-    rasterize: GrapherRasterizeFn = async ({ includeDetails }) => {
-        const _shouldIncludeDetailsInStaticExport =
-            this.shouldIncludeDetailsInStaticExport
-        this.shouldIncludeDetailsInStaticExport = includeDetails
+    rasterize: GrapherRasterizeFn = async (options) => {
+        await this.waitForPeerCountries()
+        const { svg, width, height } = this.renderStaticSvgForRaster(options)
+        return rasterizeSvg(svg, width, height)
+    }
 
-        const { width, height } = this.staticBoundsWithDetails
+    private renderStaticSvgForRaster({
+        includeDetails,
+        bounds,
+        isWikimediaExport,
+    }: GrapherRasterizeOptions): {
+        svg: string
+        width: number
+        height: number
+    } {
+        // Keep all temporary export mutations inside one MobX action so
+        // observers on a mounted Grapher never see the intermediate state.
+        return runInAction(() => {
+            const _shouldIncludeDetailsInStaticExport =
+                this.shouldIncludeDetailsInStaticExport
+            const _staticBounds = this.staticBounds
+            const _isWikimediaExport = this.isWikimediaExport
+            this.shouldIncludeDetailsInStaticExport = includeDetails
+            if (bounds) this.staticBounds = bounds
+            if (isWikimediaExport !== undefined)
+                this.isWikimediaExport = isWikimediaExport
 
-        try {
-            // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
-            const staticSVG = await this.generateStaticSvg(
-                reactRenderToStringClientOnly
-            )
-            return new StaticChartRasterizer(staticSVG, width, height).render()
-        } finally {
-            this.shouldIncludeDetailsInStaticExport =
-                _shouldIncludeDetailsInStaticExport
-        }
+            try {
+                const { width, height } = this.staticBoundsWithDetails
+                // We need to ensure `rasterize` is only called on the client-side, otherwise this will fail
+                const svg = this.renderStaticSvg(reactRenderToStringClientOnly)
+                return { svg, width, height }
+            } finally {
+                this.shouldIncludeDetailsInStaticExport =
+                    _shouldIncludeDetailsInStaticExport
+                if (bounds) this.staticBounds = _staticBounds
+                if (isWikimediaExport !== undefined)
+                    this.isWikimediaExport = _isWikimediaExport
+            }
+        })
     }
 
     @computed get mapConfig(): MapConfig {
@@ -3218,22 +3337,24 @@ export class GrapherState
     }
 
     @computed get canToggleRelativeMode(): boolean {
+        return (
+            this.isRelativeModeAllowedByChart &&
+            !isRelativeModeBlockedByScale(this.activeChartType, this.yScaleType)
+        )
+    }
+
+    @computed get isRelativeModeAllowedByChart(): boolean {
         const {
             isOnLineChartTab,
             isOnSlopeChartTab,
             hideRelativeToggle,
             areHandlesOnSameTime,
-            yScaleType,
             xColumnSlug,
             isOnMarimekkoTab,
         } = this
 
         if (isOnLineChartTab || isOnSlopeChartTab)
-            return (
-                !hideRelativeToggle &&
-                !areHandlesOnSameTime &&
-                yScaleType !== ScaleType.log
-            )
+            return !hideRelativeToggle && !areHandlesOnSameTime
 
         // Exclude relative mode with just one metric or entity
         if (
@@ -3469,7 +3590,7 @@ export class GrapherState
         return {
             slug: ctx?.slug ?? this.slug,
             viewConfigId: ctx?.viewConfigId,
-            narrativeChartName: this.narrativeChartInfo?.name,
+            narrativeChartName: this.narrativeChartContext?.name,
         }
     }
 
@@ -3515,10 +3636,7 @@ export class GrapherState
     @computed private get canApplyPeerCountries(): boolean {
         return (
             this.peerCountryStrategy !== undefined &&
-            this.availableEntityNames.length > 0 &&
-            // Only apply peer countries if it's unambiguous
-            // which entity is the target entity
-            this.selection.numSelectedEntities === 1
+            this.availableEntityNames.length > 0
         )
     }
 
@@ -3541,7 +3659,8 @@ export class GrapherState
         // Create and cache the promise immediately so that concurrent calls
         // will find and wait for this same promise
         this.peerCountriesPromise = (async (): Promise<void> => {
-            const peerCountries = await selectPeerCountriesForGrapher(this)
+            this.moveEndHandleToPeerTargetTime()
+            const peerCountries = await selectPeersForGrapherWithGuards(this)
             this.selection.addToSelection(peerCountries)
         })()
 
@@ -3552,6 +3671,11 @@ export class GrapherState
             // so future calls will trigger a new operation if needed
             this.peerCountriesPromise = undefined
         }
+    }
+
+    @action.bound private moveEndHandleToPeerTargetTime(): void {
+        const targetTime = findPeerTargetTimeForGrapher(this)
+        if (targetTime !== undefined) this.endHandleTimeBound = targetTime
     }
 
     @computed get regionGroups(): RegionGroup[] {
@@ -3718,8 +3842,7 @@ export class GrapherState
             document.documentElement.classList.remove("no-scroll")
         }
 
-        // Dismiss the share menu
-        this.isShareMenuActive = false
+        this.activeActionMenu = undefined
 
         this._isInFullScreenMode = newValue
     }
@@ -3735,30 +3858,36 @@ export class GrapherState
     // Whether a server-side download is available for the download modal
     @computed get isServerSideDownloadAvailable(): boolean {
         return (
+            this.enableServerSideDownloads &&
             // We're not on an archival grapher page
             !this.isOnArchivalPage &&
             // We're not inside the admin
             getWindowAdmin() === undefined &&
-            // We're not in a narrative chart
-            !this.narrativeChartInfo &&
-            // We have a baseUrl to send the request to
-            !!this.baseUrl
+            // We have a page url to send the request to
+            !!this.chartPageUrl
         )
     }
 
     @computed get baseFontSize(): number {
-        if (this.isStatic && this.initialOptions.baseFontSize)
-            return this.initialOptions.baseFontSize
+        if (this.explicitBaseFontSize !== undefined)
+            return this.explicitBaseFontSize
+        if (!this.isLayoutFixed) {
+            return this.computeBaseFontSizeFromWidth(this.captionedChartBounds)
+        }
         if (this.isStaticAndSmall) {
             return this.computeBaseFontSizeFromHeight(this.staticBounds)
         }
-        if (this.isStatic) return 18
-        return this.computeBaseFontSizeFromWidth(this.captionedChartBounds)
+        return 18
     }
 
     // The header and footer don't rely on the base font size unless explicitly specified
     @computed get useBaseFontSize(): boolean {
-        return this.initialOptions.baseFontSize !== undefined
+        return this.explicitBaseFontSize !== undefined
+    }
+
+    /** The baseFontSize option, which only static exports honor */
+    @computed private get explicitBaseFontSize(): number | undefined {
+        return this.isStatic ? this.initialOptions.baseFontSize : undefined
     }
 
     private computeBaseFontSizeFromHeight(bounds: Bounds): number {
@@ -3778,13 +3907,17 @@ export class GrapherState
         return this.baseFontSize
     }
 
+    @computed get isLayoutFixed(): boolean {
+        return this.isStatic && !this.initialOptions.isStaticLayoutResponsive
+    }
+
     @computed get isNarrow(): boolean {
-        if (this.isStatic) return false
+        if (this.isLayoutFixed) return false
         return this.frameBounds.width <= 420
     }
 
     @computed get isSemiNarrow(): boolean {
-        if (this.isStatic) return false
+        if (this.isLayoutFixed) return false
         return this.frameBounds.width <= 550
     }
 
@@ -3793,7 +3926,7 @@ export class GrapherState
      * grid layout (e.g. side-by-side charts or charts in the All Charts block)
      */
     @computed get isSmall(): boolean {
-        if (this.isStatic) return false
+        if (this.isLayoutFixed) return false
         return this.frameBounds.width <= 740
     }
 
@@ -3802,12 +3935,12 @@ export class GrapherState
      * grid layout (e.g. stand-alone charts in the main text of an article)
      */
     @computed get isMedium(): boolean {
-        if (this.isStatic) return false
+        if (this.isLayoutFixed) return false
         return this.frameBounds.width <= 845
     }
 
     @computed get isStaticAndSmall(): boolean {
-        if (!this.isStatic) return false
+        if (!this.isLayoutFixed) return false
         return this.areStaticBoundsSmall
     }
 
@@ -3819,7 +3952,7 @@ export class GrapherState
     }
 
     @computed get patternScale(): number {
-        if (!this.isStatic) return 1
+        if (!this.isLayoutFixed) return 1
         const { defaultBounds, staticBounds } = this
         const sizeRatio = Math.min(
             staticBounds.width / defaultBounds.width,
@@ -3904,7 +4037,15 @@ export class GrapherState
         this.dataTableConfig.filter = authorsVersion.dataTableConfig.filter
         this.dataTableConfig.search = authorsVersion.dataTableConfig.search
         this.dataTableSort = undefined
+        this.dataTableColumnFilters = []
+        this.dataTableExtraColumns = undefined
         this.mapConfig.globe.isActive = authorsVersion.mapConfig.globe.isActive
+        this.mapConfig.globe.rotation = authorsVersion.mapConfig.globe.rotation
+        this.mapConfig.globe.zoom = authorsVersion.mapConfig.globe.zoom
+        this.selectedFacetStrategy = authorsVersion.selectedFacetStrategy
+        this.yAxis.facetDomain = authorsVersion.yAxis.facetDomain
+        this.peerCountryStrategy = authorsVersion.peerCountryStrategy
+        this.peerCount = authorsVersion.peerCount
         this.clearSelection()
         this.clearFocus()
         this.mapConfig.selection.clearSelection()
@@ -3914,6 +4055,41 @@ export class GrapherState
      * Resets the Grapher to a blank slate, so that if you updateFromObject and
      * the object contains some blanks, those blanks won't overwrite defaults.
      */
+    /**
+     * Loads a catalog indicator (population or GDP per capita) for the data
+     * table's additional metrics, keeping only the entities the chart has
+     */
+    loadDataTableCatalogData(key: NumericCatalogKey): void {
+        if (this.dataTableCatalogLoads.has(key)) return
+        const loader = this.additionalDataLoaderFn
+        if (!loader) return
+        this.dataTableCatalogLoads.add(key)
+        void loader(key)
+            .then((rows) => {
+                const byEntity = new Map<
+                    EntityName,
+                    CatalogNumericDataPoint[]
+                >()
+                for (const row of rows) {
+                    const points = byEntity.get(row.entity)
+                    if (points) points.push(row)
+                    else byEntity.set(row.entity, [row])
+                }
+                for (const points of byEntity.values())
+                    points.sort((a, b) => a.year - b.year)
+                runInAction(() => {
+                    this.dataTableCatalogData = {
+                        ...this.dataTableCatalogData,
+                        [key]: byEntity,
+                    }
+                })
+            })
+            .catch((error) => {
+                this.dataTableCatalogLoads.delete(key)
+                console.error(`Failed to load data from catalog: ${key}`, error)
+            })
+    }
+
     @action.bound reset(): void {
         const grapherState = new GrapherState({})
         for (const key of grapherKeysToSerialize) {
@@ -3928,6 +4104,8 @@ export class GrapherState
         this.sizeSlug = grapherState.sizeSlug
 
         this.dataTableSort = undefined
+        this.dataTableColumnFilters = []
+        this.dataTableExtraColumns = undefined
         this.selection.clearSelection()
         this.focusArray.clear()
     }
@@ -4007,31 +4185,23 @@ export class GrapherState
         })
     }
 
-    /** Static root URL of the chart, e.g. https://ourworldindata.org/grapher/life-expectancy */
-    @computed get baseUrl(): string | undefined {
+    @computed get chartPageUrl(): string | undefined {
+        if (this.narrativeChartContext) return undefined
         if (this.isOnArchivalPage) return this.archiveContext?.archiveUrl
-
-        if (this.manager?.baseUrl) return this.manager.baseUrl
-
-        return this.isPublished
-            ? `${this.bakedGrapherURL ?? "/grapher"}/${this.displaySlug}`
-            : undefined
+        return this._chartPageUrl
     }
 
-    @computed private get canonicalUrlIfIsNarrativeChart(): string | undefined {
-        if (!this.narrativeChartInfo) return undefined
+    set chartPageUrl(url: string | undefined) {
+        this._chartPageUrl = url
+    }
 
-        const { parentChartSlug, queryParamsForParentChart } =
-            this.narrativeChartInfo
+    @computed private get canonicalQueryStr(): string {
+        if (!this.narrativeChartContext) return this.queryStr
 
-        const combinedQueryParams = {
-            ...queryParamsForParentChart,
+        return queryParamsToStr({
+            ...this.narrativeChartContext.parentChartQueryParams,
             ...this.changedParams,
-        }
-
-        return `${this.bakedGrapherURL}/${parentChartSlug}${queryParamsToStr(
-            combinedQueryParams
-        )}`
+        })
     }
 
     /**
@@ -4039,19 +4209,10 @@ export class GrapherState
      * e.g. https://ourworldindata.org/grapher/life-expectancy?tab=map
      */
     @computed get canonicalUrl(): string | undefined {
-        if (this.canonicalUrlOverride !== undefined)
-            return this.canonicalUrlOverride ?? undefined
-        return (
-            this.canonicalUrlIfIsNarrativeChart ??
-            (this.baseUrl ? this.baseUrl + this.queryStr : undefined)
-        )
-    }
-
-    @computed get isOnCanonicalUrl(): boolean {
-        if (!this.canonicalUrl) return false
-        return (
-            getWindowUrl().pathname === Url.fromURL(this.canonicalUrl).pathname
-        )
+        const pageUrl =
+            this.narrativeChartContext?.parentChartPageUrl ?? this.chartPageUrl
+        if (!pageUrl) return undefined
+        return pageUrl + this.canonicalQueryStr
     }
 
     private makeEmbedUrl(baseUrl: string): string {
@@ -4384,7 +4545,16 @@ export class GrapherState
                 return GRAPHER_TAB_CONFIG_OPTIONS.table
             case GRAPHER_TAB_NAMES.WorldMap:
                 return GRAPHER_TAB_CONFIG_OPTIONS.map
-            default:
+            case GRAPHER_CHART_TYPES.LineChart:
+            case GRAPHER_CHART_TYPES.ScatterPlot:
+            case GRAPHER_CHART_TYPES.StackedArea:
+            case GRAPHER_CHART_TYPES.DiscreteBar:
+            case GRAPHER_CHART_TYPES.StackedDiscreteBar:
+            case GRAPHER_CHART_TYPES.SlopeChart:
+            case GRAPHER_CHART_TYPES.StackedBar:
+            case GRAPHER_CHART_TYPES.Marimekko:
+            case GRAPHER_CHART_TYPES.Dumbbell:
+            case GRAPHER_CHART_TYPES.Swimlane:
                 return this.hasMultipleChartTypes
                     ? mapChartTypeNameToTabConfigOption(tabName)
                     : GRAPHER_TAB_CONFIG_OPTIONS.chart

@@ -48,6 +48,45 @@ describe(grapherConfigToQueryParams, () => {
         ).toEqual({ time: "2000..2020" })
     })
 
+    it("time on the map tab comes from the map's time, not minTime/maxTime", () => {
+        expect(
+            grapherConfigToQueryParams({
+                tab: "map",
+                minTime: TimeBoundValueStr.unboundedLeft,
+                maxTime: TimeBoundValueStr.unboundedRight,
+            })
+        ).toEqual({ tab: "map" })
+
+        expect(
+            grapherConfigToQueryParams({
+                tab: "map",
+                minTime: 1990,
+                map: { time: 2015 },
+            })
+        ).toEqual({ tab: "map", time: "2015" })
+
+        expect(
+            grapherConfigToQueryParams({
+                tab: "map",
+                map: { startTime: 2000, time: 2015 },
+            })
+        ).toEqual({ tab: "map", time: "2000..2015" })
+
+        expect(
+            grapherConfigToQueryParams({
+                tab: "map",
+                map: { startTime: 2015, time: 2015 },
+            })
+        ).toEqual({ tab: "map", time: "2015" })
+
+        expect(
+            grapherConfigToQueryParams({
+                tab: "map",
+                map: { startTime: 1990 },
+            })
+        ).toEqual({ tab: "map", time: "1990..latest" })
+    })
+
     it("selectedEntityNames", () => {
         expect(
             grapherConfigToQueryParams({

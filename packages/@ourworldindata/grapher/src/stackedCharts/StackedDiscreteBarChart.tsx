@@ -24,6 +24,7 @@ import {
     FontSettings,
 } from "../core/GrapherConstants"
 import { roundFontSize, scaleFontSize } from "../chart/ChartUtils"
+import { getVisibleLabels } from "../chart/VisibleChartLabels"
 import { enrichSeriesWithLabels } from "../rowSeriesLabels/RowSeriesLabelHelpers.js"
 import {
     HorizontalAxisComponent,
@@ -322,16 +323,29 @@ export class StackedDiscreteBarChart
         })
     }
 
+    @computed private get shouldShowEntityLabels(): boolean {
+        return getVisibleLabels(this.manager.labelMode).rowLabelNames
+    }
+
     @computed private get labelWidth(): number {
+        if (!this.shouldShowEntityLabels) return 0
         return _.max(this.sizedRows.map((d) => d.label.width)) ?? 0
     }
 
+    @computed private get shouldShowValueLabels(): boolean {
+        return getVisibleLabels(this.manager.labelMode).values
+    }
+
     @computed private get showTotalValueLabel(): boolean {
-        return !this.manager.isRelativeMode && !this.manager.hideTotalValueLabel
+        return (
+            this.shouldShowValueLabels &&
+            !this.manager.isRelativeMode &&
+            !this.manager.hideTotalValueLabel
+        )
     }
 
     @computed private get showHorizontalAxis(): boolean {
-        return !this.showTotalValueLabel
+        return this.shouldShowValueLabels && !this.showTotalValueLabel
     }
 
     // The amount of space we need to allocate for total value labels on the right
@@ -415,15 +429,14 @@ export class StackedDiscreteBarChart
         const { innerBounds, barHeight, barSpacing, yAxis, x0 } = this
 
         const topYOffset = innerBounds.top + barHeight / 2 + barSpacing / 2
+        const place = yAxis.placer
 
         return this.sizedRows.map((d, i) => ({
             ...d,
             yPosition: topYOffset + (barHeight + barSpacing) * i,
             placedBars: d.bars.map((bar) => {
-                let barX = yAxis.place(x0 + bar.point.valueOffset)
-                const barWidth = Math.abs(
-                    yAxis.place(bar.point.value) - yAxis.place(x0)
-                )
+                let barX = place(x0 + bar.point.valueOffset)
+                const barWidth = Math.abs(place(bar.point.value) - place(x0))
                 if (bar.point.value < 0) barX -= barWidth
                 return { ...bar, x: barX, barWidth }
             }),
@@ -683,6 +696,8 @@ export class StackedDiscreteBarChart
                             barHeight={this.barHeight}
                             labelFontSize={this.labelFontSize}
                             showTotalValueLabel={this.showTotalValueLabel}
+                            showSegmentValueLabels={this.shouldShowValueLabels}
+                            showEntityLabel={this.shouldShowEntityLabels}
                             formatValueForLabel={this.formatValueForLabel}
                             onEntityMouseEnter={this.onEntityMouseEnter}
                             onEntityMouseLeave={this.onEntityMouseLeave}
@@ -722,6 +737,8 @@ export class StackedDiscreteBarChart
                             labelFontSize={this.labelFontSize}
                             yAxis={this.yAxis}
                             showTotalValueLabel={this.showTotalValueLabel}
+                            showSegmentValueLabels={this.shouldShowValueLabels}
+                            showEntityLabel={this.shouldShowEntityLabels}
                             formatValueForLabel={this.formatValueForLabel}
                             onEntityMouseEnter={this.onEntityMouseEnter}
                             onEntityMouseLeave={this.onEntityMouseLeave}

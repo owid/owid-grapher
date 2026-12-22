@@ -39,9 +39,13 @@ export async function getChartBulkUpdate(
         whitelistedColumnNamesAndTypes:
             chartBulkUpdateAllowedColumnNamesAndTypes,
     }
+    const { filter } = req.query
+    // A repeated query param (`?filter=a&filter=b`) arrives as an array
+    if (filter !== undefined && typeof filter !== "string")
+        throw new JsonError("The filter parameter must be a single string", 400)
     const filterSExpr =
-        req.query.filter !== undefined
-            ? parseToOperation(req.query.filter as string, context)
+        typeof filter === "string"
+            ? parseToOperation(filter, context)
             : undefined
 
     const offset = parseIntOrUndefined(req.query.offset as string) ?? 0
@@ -101,28 +105,41 @@ export async function updateBulkChartConfigs(
     const chartIds = new Set(patchesList.map((patch) => patch.id))
 
     const configsAndIds = await db.knexRaw<
-        Pick<DbPlainChart, "id"> & { config: DbRawChartConfig["config"] }
+        Pick<DbPlainChart, "id" | "published"> & {
+            config: DbRawChartConfig["config"]
+        }
     >(
         trx,
         `-- sql
-            SELECT c.id, cc.config as config
+            SELECT c.id, c.published, cc.config as config
             FROM charts c
             JOIN chart_configs cc ON cc.id = c.configId
             WHERE c.id IN (?)
         `,
         [chartIds.values().toArray()]
     )
-    const configMap = new Map<number, GrapherInterface>(
-        configsAndIds.map((item: any) => [
+    const existingChartById = new Map<
+        number,
+        { config: GrapherInterface; published: boolean }
+    >(
+        configsAndIds.map((item) => [
             item.id,
-            // make sure that the id is set, otherwise the update behaviour is weird
-            // TODO: discuss if this has unintended side effects
-            item.config
-                ? { ...parseAndMigrateChartConfig(item.config), id: item.id }
-                : {},
+            {
+                // make sure that the id is set, otherwise the update behaviour is weird
+                // TODO: discuss if this has unintended side effects
+                config: item.config
+                    ? {
+                          ...parseAndMigrateChartConfig(item.config),
+                          id: item.id,
+                      }
+                    : {},
+                published: Boolean(item.published),
+            },
         ])
     )
-    const oldValuesConfigMap = new Map(configMap)
+    const configMap = new Map(
+        existingChartById.entries().map(([id, chart]) => [id, chart.config])
+    )
     // console.log("ids", configsAndIds.map((item : any) => item.id))
     for (const patchSet of patchesList) {
         const config = configMap.get(patchSet.id)
@@ -134,7 +151,7 @@ export async function updateBulkChartConfigs(
         await saveGrapher(trx, {
             user: res.locals.user,
             newConfig,
-            existingConfig: oldValuesConfigMap.get(id),
+            existingChart: existingChartById.get(id),
         })
     }
 

@@ -3,7 +3,7 @@ info:
   title: Search API
   version: 0.1.0
   description: |
-    Search API for accessing Our World in Data charts and content pages powered by Algolia.
+    Search API for accessing Our World in Data charts and content pages.
 
     This API allows you to search through:
 
@@ -53,6 +53,7 @@ paths:
           schema:
             type: string
             default: ""
+            maxLength: 512
           example: "population"
 
         - name: type
@@ -68,7 +69,7 @@ paths:
             text, filtered by `topics`; `countries` and
             `requireAllCountries` don't apply there. Topic pages come in two layouts (a
             result's `type` is `topic-page` or `linear-topic-page`), and both
-            are returned. `closestMatches` is never set on a `topics` response.
+            are returned.
           required: false
           schema:
             type: string
@@ -106,7 +107,9 @@ paths:
           in: query
           description: |
             Country names separated by `~` (tilde). Only applicable when `type=charts`
-            or `type=topics`.
+            or `type=topics`. A country's name matches in any case, as do its
+            variant names (`Czech Republic` for Czechia).
+            At most 50 countries, each at most 200 characters; more is a 400.
           required: false
           schema:
             type: string
@@ -118,7 +121,9 @@ paths:
             Topic name for filtering charts. Only applicable when `type=charts`
             or `type=topics`.
 
-            [View all available topics](https://datasette-public.owid.io/owid/tags?slug__notnull=1&_sort=createdAt)
+            Takes topic tag names, e.g. `CO2 & Greenhouse Gas Emissions`. A
+            request naming a topic that doesn't exist returns an error listing
+            the available ones.
           required: false
           schema:
             type: string
@@ -154,6 +159,20 @@ paths:
             default: "article,about-page"
           example: "data-insight"
 
+        - name: engine
+          in: query
+          description: |
+            The search engine that answers: `turbopuffer` by default, or
+            `algolia`, to compare the two on the same request. Only `algolia`
+            responses can carry `closestMatches`.
+          required: false
+          schema:
+            type: string
+            enum:
+              - turbopuffer
+              - algolia
+            default: turbopuffer
+
       responses:
         "200":
           description: Successful search response
@@ -176,6 +195,7 @@ paths:
                         slug: "gdp-per-capita-worldbank"
                         subtitle: "GDP per capita is a country's gross domestic product divided by its population. This data is adjusted for inflation and differences in living costs between countries."
                         variantName: "World Bank, constant international-$"
+                        source: "Eurostat, OECD, IMF, and World Bank (2026)"
                         type: "chart"
                         availableEntities:
                           - "United States"
@@ -193,9 +213,9 @@ paths:
                         publishedAt: "2016-05-03T21:44:14.000Z"
                         updatedAt: "2025-12-20T15:23:24.000Z"
                         url: "https://ourworldindata.org/grapher/gdp-per-capita-worldbank"
-                    nbHits: 360
+                    nbHits: 84
                     page: 0
-                    nbPages: 18
+                    nbPages: 5
                     hitsPerPage: 20
 
                 pageSearch:
@@ -218,7 +238,7 @@ paths:
                         authors:
                           - "Hannah Ritchie"
                         url: "https://ourworldindata.org/climate-change-support"
-                    nbHits: 104
+                    nbHits: 29
                     offset: 0
                     length: 20
                 topicSearch:
@@ -241,7 +261,7 @@ paths:
                           - "Max Roser"
                           - "Bertha Rohenkohl"
                         url: "https://ourworldindata.org/economic-growth"
-                    nbHits: 40
+                    nbHits: 15
                     offset: 0
                     length: 20
 
@@ -290,11 +310,13 @@ components:
         nbHits:
           type: integer
           description: |
-            Total number of results found. Exception: when `closestMatches` is
-            true this is the number of closest matches actually returned, not
-            the number that exist — relaxed results come back as one
-            non-paginated page (see `closestMatches`).
-          example: 125
+            With a query, the number of relevant results, at most 100: results
+            scoring far below the best one are dropped, so this is not a count
+            of every record that mentions the query. Without a query, the
+            number of results; `page` goes no further than the 1,000th. With
+            `engine=algolia`, Algolia's count of matching records (see also
+            `closestMatches`).
+          example: 84
         page:
           type: integer
           description: Current page number (0-indexed)
@@ -302,7 +324,7 @@ components:
         nbPages:
           type: integer
           description: Total number of pages available
-          example: 7
+          example: 5
         hitsPerPage:
           type: integer
           description: Number of results per page
@@ -310,17 +332,12 @@ components:
         closestMatches:
           type: boolean
           description: |
-            Present and true when the query itself had no exact match and
-            these results were relaxed (Algolia's removeWordsIfNoResults),
-            keeping only the tier of hits that matched the most query words.
-            Absent for a normal exact-match response.
-
-            A relaxed response is deliberately a single page: `nbPages` is 1
-            and `nbHits` counts only the hits returned, so requesting a small
-            `hitsPerPage`/`length` yields a correspondingly small `nbHits`
-            even when more equally-ranked matches exist. Ask for a larger page
-            if you want more of them; do not treat `nbHits` as a total or page
-            past the first page.
+            `engine=algolia` only. Present and true when the query itself had
+            no exact match and these results were relaxed (Algolia's
+            removeWordsIfNoResults), keeping only the tier of hits that matched
+            the most query words. Such a response is a single page: `nbHits`
+            counts only the hits returned. Never set on a `type=topics`
+            response.
           example: true
         warnings:
           type: array
@@ -332,7 +349,7 @@ components:
             each warning names them, and says which parameters or types they
             belong to. `utm_*` tracking tags never produce a warning.
           example:
-            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
+            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage, engine. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
 
     ChartResult:
       type: object
@@ -361,6 +378,10 @@ components:
           type: string
           description: Name of the chart variant (if applicable)
           example: "Default"
+        source:
+          type: string
+          description: The chart's data sources as its footer shows them, in plain text. Not set for explorer views.
+          example: "Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024)"
         type:
           type: string
           enum:
@@ -434,7 +455,6 @@ components:
       description: |
         Response object for page searches (`type=pages`) and topic recommendations
         (`type=topics`), containing search results and pagination metadata.
-        `closestMatches` is never set on a `type=topics` response.
       required:
         - query
         - results
@@ -454,10 +474,12 @@ components:
         nbHits:
           type: integer
           description: |
-            Total number of results found. Exception: when `closestMatches` is
-            true this is the number of closest matches actually returned, not
-            the number that exist — relaxed results come back as one
-            non-paginated page (see `closestMatches`).
+            With a query, the number of relevant results (at most 40 for
+            `type=pages`): results scoring far below the best one are dropped,
+            so this is not a count of every record that mentions the query.
+            Without a query, the number of results; `offset` goes no further
+            than the 1,000th. With `engine=algolia`, Algolia's count of
+            matching records (see also `closestMatches`).
           example: 42
         offset:
           type: integer
@@ -470,17 +492,12 @@ components:
         closestMatches:
           type: boolean
           description: |
-            Present and true when the query itself had no exact match and
-            these results were relaxed (Algolia's removeWordsIfNoResults),
-            keeping only the tier of hits that matched the most query words.
-            Absent for a normal exact-match response.
-
-            A relaxed response is deliberately a single page: `nbPages` is 1
-            and `nbHits` counts only the hits returned, so requesting a small
-            `hitsPerPage`/`length` yields a correspondingly small `nbHits`
-            even when more equally-ranked matches exist. Ask for a larger page
-            if you want more of them; do not treat `nbHits` as a total or page
-            past the first page.
+            `engine=algolia` only. Present and true when the query itself had
+            no exact match and these results were relaxed (Algolia's
+            removeWordsIfNoResults), keeping only the tier of hits that matched
+            the most query words. Such a response is a single page: `nbHits`
+            counts only the hits returned. Never set on a `type=topics`
+            response.
           example: true
         warnings:
           type: array
@@ -492,7 +509,7 @@ components:
             each warning names them, and says which parameters or types they
             belong to. `utm_*` tracking tags never produce a warning.
           example:
-            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
+            - 'Ignored unknown parameter(s): "resultType". Valid parameters: type, q, countries, topics, requireAllCountries, pageTypes, page, hitsPerPage, engine. Use "type=pages" to search writing, "type=topics" for topic pages, or "type=charts" for charts.'
 
     PageResult:
       type: object
