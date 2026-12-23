@@ -38,12 +38,10 @@ import {
 import { getChartConfigById, mapSlugsToIds } from "../Chart.js"
 import {
     BAKED_BASE_URL,
-    EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
     IS_ARCHIVE,
 } from "../../../settings/clientSettings.mjs"
 import { PROD_URL } from "../../../site/SiteConstants.js"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import { match, P } from "ts-pattern"
 import { OwidGoogleAuth } from "../../OwidGoogleAuth.js"
 import { acceptAllGdocSuggestions } from "./acceptAllGdocSuggestions.js"
@@ -94,7 +92,6 @@ import {
     getEnrichedStaticVizList,
 } from "../StaticViz.js"
 import { getDods } from "../Dod.js"
-import { getLatestArchivedExplorerPageVersionsIfEnabled } from "../ArchivedExplorerVersion.js"
 import { getLatestArchivedMultiDimPageVersionsIfEnabled } from "../ArchivedMultiDimVersion.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../ArchivedChartVersion.js"
 
@@ -126,15 +123,12 @@ export async function loadLinkedChartsForSlugs(
     const chartIds = [...targets.grapher.values()].flatMap((target) =>
         target.type === "chart" ? [target.chartId] : []
     )
-    const [
-        archivedChartVersions,
-        archivedMultiDimVersions,
-        archivedExplorerVersions,
-    ] = await Promise.all([
-        getLatestArchivedChartPageVersionsIfEnabled(knex, chartIds),
-        getLatestArchivedMultiDimPageVersionsIfEnabled(knex),
-        getLatestArchivedExplorerPageVersionsIfEnabled(knex, explorerSlugs),
-    ])
+    const [archivedChartVersions, archivedMultiDimVersions] = await Promise.all(
+        [
+            getLatestArchivedChartPageVersionsIfEnabled(knex, chartIds),
+            getLatestArchivedMultiDimPageVersionsIfEnabled(knex),
+        ]
+    )
 
     for (const [sourceSlug, targetSlugs] of explorerRedirectFanOut) {
         await logErrorAndMaybeCaptureInSentry(
@@ -174,11 +168,6 @@ Explorer '/explorers/${sourceSlug}' is linked from a gdoc, but it redirects to s
                         : {}),
                 })
             }
-            case "explorer":
-                return makeExplorerLinkedChart(target.explorer, originalSlug, {
-                    archivedPageVersion:
-                        archivedExplorerVersions[originalSlug] || undefined,
-                })
         }
     }
 
@@ -1077,7 +1066,6 @@ export class GdocBase implements OwidGdocBaseInterface {
 
         const [
             chartIdsBySlug,
-            publishedExplorersBySlug,
             narrativeChartNames,
             dods,
             staticViz,
@@ -1085,7 +1073,6 @@ export class GdocBase implements OwidGdocBaseInterface {
             explorerMultiDimRedirects,
         ] = await Promise.all([
             mapSlugsToIds(knex),
-            db.getPublishedExplorersBySlug(knex),
             getAllNarrativeChartNames(knex),
             getDods(knex).then((dods) => indexBy(dods, (dod) => dod.name)),
             getEnrichedStaticVizList(knex),
@@ -1192,7 +1179,7 @@ export class GdocBase implements OwidGdocBaseInterface {
                     ) {
                         linkErrors.push({
                             property: "content",
-                            message: `Explorer tiles can only link to explorers or multi-dim data pages, but "${link.target}" is a regular grapher chart`,
+                            message: `Explorer tiles can only link to multi-dim data pages, but "${link.target}" is a regular grapher chart`,
                             type: OwidGdocErrorMessageType.Error,
                         })
                     }
@@ -1207,7 +1194,6 @@ export class GdocBase implements OwidGdocBaseInterface {
                             !!explorerRedirect.queryStr)
 
                     if (
-                        !publishedExplorersBySlug[link.target] &&
                         !hasMultiDimRedirect &&
                         !(await multiDimDataPageExists(knex, {
                             slug: link.target,
@@ -1216,7 +1202,7 @@ export class GdocBase implements OwidGdocBaseInterface {
                     ) {
                         linkErrors.push({
                             property: "content",
-                            message: `Explorer with slug "${link.target}" does not exist or is not published`,
+                            message: `Explorer link with slug "${link.target}" does not redirect to a published multi-dim data page`,
                             type: OwidGdocErrorMessageType.Error,
                         })
                     }
@@ -1487,31 +1473,6 @@ export function makeGrapherLinkedChart(
         thumbnail: `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${resolvedSlug}.png`,
         tags: [],
         archivedPageVersion,
-    }
-}
-
-export function makeExplorerLinkedChart(
-    explorer: {
-        slug: string
-        title?: string
-        subtitle?: string
-        tags?: string[]
-    },
-    originalSlug: string,
-    options?: {
-        archivedPageVersion?: ArchivedPageVersion
-    }
-): LinkedChart {
-    return {
-        configType: ChartConfigType.Explorer,
-        // we are assuming explorer slugs won't change
-        originalSlug,
-        title: explorer.title ?? "",
-        subtitle: explorer.subtitle ?? "",
-        resolvedUrl: `${BASE_URL}/${EXPLORERS_ROUTE_FOLDER}/${originalSlug}`,
-        thumbnail: `${EXPLORER_DYNAMIC_THUMBNAIL_URL}/${originalSlug}.png`,
-        tags: explorer.tags ?? [],
-        archivedPageVersion: options?.archivedPageVersion,
     }
 }
 

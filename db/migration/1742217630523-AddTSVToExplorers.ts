@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
 import { MigrationInterface, QueryRunner, Logger } from "typeorm"
 import fs from "fs-extra"
-import {
-    EXPLORER_FILE_SUFFIX,
-    EXPLORERS_GIT_CMS_FOLDER,
-} from "@ourworldindata/explorer"
 import * as path from "path"
 import { simpleGit } from "simple-git"
+
+const EXPLORER_FILE_SUFFIX = ".explorer.tsv"
+const EXPLORERS_GIT_CMS_FOLDER = "explorers"
 
 // Explorer configs are huge, use custom logger to avoid filling up the terminal.
 class SilentLogger implements Logger {

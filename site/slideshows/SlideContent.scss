@@ -133,11 +133,6 @@ $s-lato-font-size: px-to-cqh(24);
         display: flex;
         flex-direction: column;
     }
-
-    .Explorer,
-    .ExplorerFigure {
-        height: 100%;
-    }
 }
 
 .slideshow-slide__grapher-container {
@@ -410,8 +405,6 @@ $s-lato-font-size: px-to-cqh(24);
 }
 
 .slideshow-slide-chart-content {
-    .Explorer,
-    .ExplorerFigure,
     .GrapherComponent {
         height: 100%;
     }

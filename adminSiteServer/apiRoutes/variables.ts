@@ -26,7 +26,6 @@ import {
     deleteIndicators,
 } from "../../db/model/Variable.js"
 import { parseAndMigrateChartConfig } from "../../db/model/ChartConfigs.js"
-import { enqueueExplorerRefreshJobsForDependencies } from "../../db/model/Explorer.js"
 import { ingestGrapherConfig } from "../../db/grapherConfigValidation.js"
 import { DATA_API_URL } from "../../settings/clientSettings.mjs"
 import * as db from "../../db/db.js"
@@ -227,13 +226,6 @@ export async function putIndicatorChartConfig(
         await updateIndicatorChartConfig(trx, indicator, validConfig)
 
     await updateGrapherConfigsInR2(trx, updatedCharts, updatedMultiDimViews)
-    const chartIdsForRefresh = Array.from(
-        new Set(updatedCharts.map((chart) => chart.chartId))
-    )
-    await enqueueExplorerRefreshJobsForDependencies(trx, {
-        chartIds: chartIdsForRefresh,
-        variableIds: [variableId],
-    })
     const allUpdatedConfigs = [...updatedCharts, ...updatedMultiDimViews]
 
     if (allUpdatedConfigs.some(({ isPublished }) => isPublished)) {
@@ -298,13 +290,6 @@ export async function deleteIndicatorChartConfig(
             now
         )
     await updateGrapherConfigsInR2(trx, updatedCharts, updatedMultiDimViews)
-    const chartIdsForRefresh = Array.from(
-        new Set(updatedCharts.map((chart) => chart.chartId))
-    )
-    await enqueueExplorerRefreshJobsForDependencies(trx, {
-        chartIds: chartIdsForRefresh,
-        variableIds: [variableId],
-    })
     const allUpdatedConfigs = [...updatedCharts, ...updatedMultiDimViews]
 
     if (allUpdatedConfigs.some(({ isPublished }) => isPublished)) {
@@ -352,8 +337,7 @@ const deleteVariablesSchema = z.object({
 /**
  * Delete a set of indicators.
  *
- * An indicator a chart, a published explorer or a live multi-dim view still
- * uses is never deleted; it comes back in `blocked` instead (but it doesn't
+ * An indicator a chart or a live multi-dim view still uses is never deleted; it comes back in `blocked` instead (but it doesn't
  * fail the whole request).
  */
 export async function postVariablesDelete(

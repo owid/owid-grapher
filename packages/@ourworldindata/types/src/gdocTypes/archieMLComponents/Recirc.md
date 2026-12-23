@@ -1,5 +1,5 @@
 A small gray block, usually placed to the side of body text, that links
-readers to related content (articles, graphers, explorers, MDIMs, or
+readers to related content (articles, graphers, MDIMs, or
 external URLs).
 
 ```archie
@@ -17,7 +17,7 @@ url: https://ourworldindata.org/grapher/labor-force-participation-rate-by-age?ta
 ## When to use
 
 - Surfacing related reading alongside an article.
-- Linking to charts, explorers, MDIMs, or external sources without
+- Linking to charts, MDIMs, or external sources without
   interrupting the main flow.
 
 ## When NOT to use
@@ -37,7 +37,7 @@ url: https://ourworldindata.org/grapher/labor-force-participation-rate-by-age?ta
   the main text column. Other values are reported as a parse error.
 - `links`: The links themselves, authored as a `[.links]` section with
   a `url:` line per link, each optionally followed by `title:` and
-  `subtitle:` lines. Internal links (gdocs, graphers, explorers)
+  `subtitle:` lines. Internal links (gdocs, graphers)
   auto-fetch title, subtitle and thumbnail, so `url` alone is enough;
   external links must have a `title` (or the link is skipped) and get
   no thumbnail. Don't mix internal and external links in one block —

@@ -97,7 +97,7 @@ export class EmbedModal extends React.Component<EmbedModalProps> {
     }
 
     @computed private get iframeEmbedHeight(): number {
-        // The base iframe embed height is 600px. Explorers and multi-dims can
+        // The base iframe embed height is 600px. Multi-dims can
         // override this when their external controls are visible, because those
         // controls live inside the iframe and need extra vertical space.
         return this.manager.hideExternalControlsInEmbedUrl

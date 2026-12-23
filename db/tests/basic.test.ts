@@ -249,7 +249,6 @@ test("checkDatasetVariablesInUse returns false when no variables exist", async (
     expect(result.inUse).toBe(false)
     expect(result.usageDetails).toEqual({
         chartsCount: 0,
-        explorersCount: 0,
         multiDimCount: 0,
     })
 })
@@ -314,6 +313,5 @@ test("checkDatasetVariablesInUse returns true when variables are used in charts"
 
     expect(result.inUse).toBe(true)
     expect(result.usageDetails.chartsCount).toBe(1)
-    expect(result.usageDetails.explorersCount).toBe(0)
     expect(result.usageDetails.multiDimCount).toBe(0)
 })

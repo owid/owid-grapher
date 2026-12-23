@@ -277,18 +277,14 @@ function validateGrapherUrl(
 ) {
     const grapherUrl = gdoc.content["grapher-url"]
     if (grapherUrl) {
-        const validPrefixes = [
-            "https://ourworldindata.org/grapher/",
-            "https://ourworldindata.org/explorers/",
-        ]
-        const hasValidPrefix = validPrefixes.some((validPrefix) =>
-            grapherUrl.startsWith(validPrefix)
+        const hasValidPrefix = grapherUrl.startsWith(
+            "https://ourworldindata.org/grapher/"
         )
         if (!hasValidPrefix) {
             errors.push({
                 property: "grapher-url",
                 type: OwidGdocErrorMessageType.Warning,
-                message: `"grapher-url" should be a valid Grapher or Explorer URL`,
+                message: `"grapher-url" should be a valid Grapher URL`,
             })
         }
     }

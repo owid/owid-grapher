@@ -69,12 +69,9 @@ import { ForwardedRef } from "react"
 import {
     BAKED_BASE_URL,
     BAKED_GRAPHER_URL,
-    EXPLORER_DYNAMIC_CONFIG_URL,
-    EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_CONFIG_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../../settings/clientSettings.mjs"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import { RichDataComponentVariant } from "./SearchChartHitRichDataTypes.js"
 
 // Common English stop words that should be ignored in search
@@ -197,11 +194,9 @@ const generateQueryStrForChartHit = ({
     hit: SearchChartHit
     grapherParams?: GrapherQueryParams
 }): string => {
-    const isExplorerView = hit.type === ChartRecordType.ExplorerView
     const isMultiDimView = hit.type === ChartRecordType.MultiDimView
 
-    const viewQueryStr =
-        isExplorerView || isMultiDimView ? hit.queryParams : undefined
+    const viewQueryStr = isMultiDimView ? hit.queryParams : undefined
     const grapherQueryStr = grapherParams
         ? queryParamsToStr(grapherParams)
         : undefined
@@ -233,12 +228,7 @@ export const constructChartUrl = ({
     ].filter((queryStr) => queryStr)
     const queryStr = queryParts.length > 0 ? `?${queryParts.join("&")}` : ""
 
-    const isExplorerView = hit.type === ChartRecordType.ExplorerView
-    const basePath = isExplorerView
-        ? `${BAKED_BASE_URL}/${EXPLORERS_ROUTE_FOLDER}`
-        : BAKED_GRAPHER_URL
-
-    return `${basePath}/${hit.slug}${queryStr}`
+    return `${BAKED_GRAPHER_URL}/${hit.slug}${queryStr}`
 }
 
 export const constructChartInfoUrl = ({
@@ -256,12 +246,7 @@ export const constructChartInfoUrl = ({
         ? `${viewQueryStr}&ignoreProjections`
         : "?ignoreProjections"
 
-    const isExplorerView = hit.type === ChartRecordType.ExplorerView
-    const basePath = isExplorerView
-        ? EXPLORER_DYNAMIC_THUMBNAIL_URL
-        : GRAPHER_DYNAMIC_THUMBNAIL_URL
-
-    return `${basePath}/${hit.slug}.values.json${queryStr}`
+    return `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${hit.slug}.values.json${queryStr}`
 }
 
 export const constructSearchResultUrl = ({
@@ -292,12 +277,7 @@ export const constructSearchResultUrl = ({
     ].filter((queryStr) => queryStr)
     const queryStr = queryParts.length > 0 ? `?${queryParts.join("&")}` : ""
 
-    const isExplorerView = hit.type === ChartRecordType.ExplorerView
-    const basePath = isExplorerView
-        ? EXPLORER_DYNAMIC_THUMBNAIL_URL
-        : GRAPHER_DYNAMIC_THUMBNAIL_URL
-
-    return `${basePath}/${hit.slug}.search-result.json${queryStr}`
+    return `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${hit.slug}.search-result.json${queryStr}`
 }
 
 export const constructPreviewUrl = ({
@@ -309,19 +289,13 @@ export const constructPreviewUrl = ({
     grapherParams?: GrapherQueryParams
     imageRequest: ImageRequest
 }): string => {
-    const isExplorerView = hit.type === ChartRecordType.ExplorerView
-
     const queryParts = [
         generateQueryStrForChartHit({ hit, grapherParams }).replace(/^\?/, ""),
         serializeImageRequest(imageRequest).toString(),
     ].filter((queryStr) => queryStr)
     const fullQueryStr = queryParts.length > 0 ? `?${queryParts.join("&")}` : ""
 
-    const basePath = isExplorerView
-        ? EXPLORER_DYNAMIC_THUMBNAIL_URL
-        : GRAPHER_DYNAMIC_THUMBNAIL_URL
-
-    return `${basePath}/${hit.slug}.png${fullQueryStr}`
+    return `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${hit.slug}.png${fullQueryStr}`
 }
 
 export const constructConfigUrl = ({
@@ -339,16 +313,10 @@ export const constructConfigUrl = ({
             (hit) =>
                 `${GRAPHER_DYNAMIC_CONFIG_URL}/by-uuid/${hit.chartConfigId}.config.json`
         )
-        .with({ type: ChartRecordType.ExplorerView }, () => {
-            const queryStr = generateQueryStrForChartHit({ hit })
-            return `${EXPLORER_DYNAMIC_CONFIG_URL}/${hit.slug}.config.json${queryStr}`
-        })
         .exhaustive()
 }
 
-export const CHARTS_INDEX = getIndexName(
-    SearchIndexName.ExplorerViewsMdimViewsAndCharts
-)
+export const CHARTS_INDEX = getIndexName(SearchIndexName.MdimViewsAndCharts)
 export const PAGES_INDEX = getIndexName(SearchIndexName.Pages)
 export const PAGES_CHRONOLOGICAL_INDEX = getIndexName(
     SearchIndexName.PagesChronological
@@ -398,7 +366,6 @@ export const DATA_CATALOG_ATTRIBUTES = [
     "subtitle",
     "source",
     "chartConfigId",
-    "explorerType",
 ]
 
 // Re-exported for existing importers; the actual definitions live in

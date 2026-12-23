@@ -16,18 +16,17 @@ flowchart TD
         vars["Variable data &amp; metadata files<br><br><code>/api/v1/indicators/VARID.HASH.data.json</code><br><code>/api/v1/indicators/VARID.HASH.metadata.json</code>"]
         dods["Details on demand<br><br><code>/assets/dods.HASH.json</code>"]
         catalog["Catalog data<br><br><code>/catalog/CATALOG_KEY.HASH.json</code>"]
-        versions["Versions files<br><br><code>/versions/charts/CHARTID.json</code><br><code>/versions/multi-dim/ID.json</code><br><code>/versions/posts/POSTID.json</code><br><code>/versions/explorers/SLUG.json</code>"]
+        versions["Versions files<br><br><code>/versions/charts/CHARTID.json</code><br><code>/versions/multi-dim/ID.json</code><br><code>/versions/posts/POSTID.json</code>"]
         images["Images<br><br><code>/images/FILENAME.HASH.png</code>"]
         videos["Videos<br><br><code>/videos/FILENAME.HASH.mp4</code>"]
         narrative["Narrative charts<br><br><code>/images/narrative-charts/NAME.HASH.png</code>"]
   end
   subgraph other["Other files"]
-    manifests["Archive manifest files<br><br><code>/DATE-TIME/grapher/SLUG.manifest.json</code><br><code>/DATE-TIME/grapher/MULTIDIM-SLUG.manifest.json</code><br><code>/DATE-TIME/SLUG.manifest.json</code><br><code>/DATE-TIME/explorers/SLUG.manifest.json</code>"]
+    manifests["Archive manifest files<br><br><code>/DATE-TIME/grapher/SLUG.manifest.json</code><br><code>/DATE-TIME/grapher/MULTIDIM-SLUG.manifest.json</code><br><code>/DATE-TIME/SLUG.manifest.json</code>"]
   end
   subgraph archived["Archived pages"]
     page["Archived grapher page<br><br><code>/DATE-TIME/grapher/SLUG.html</code><br><code>/latest/grapher/SLUG.html</code>"]
     article["Archived article page<br><br><code>/DATE-TIME/SLUG.html</code><br><code>/latest/SLUG.html</code>"]
-    explorer["Archived explorer page<br><br><code>/DATE-TIME/explorers/SLUG.html</code><br><code>/latest/explorers/SLUG.html</code>"]
   end
     archived -- bakes into HTML --> static
     archived -- loads at runtime --> runtime
@@ -45,20 +44,19 @@ Legend:
     - in our case, it is the 10-character prefix of a sha256 hash in [base36 representation](https://en.wikipedia.org/wiki/Base36)
     - an example hash is `2e98tbpu0i`
 - `DATE-TIME` is a UTC date string in the format `YYYYMMDD-HHmmss`, e.g. `20250414-074331`
-- `SLUG` is a grapher slug (e.g. `life-expectancy`), an article slug (e.g. `poverty`), or an explorer slug (e.g. `co2`)
+- `SLUG` is a grapher slug (e.g. `life-expectancy`) or an article slug (e.g. `poverty`)
 - `CATALOG_KEY` is a catalog key, e.g. `population`
 
 ### Description of assets
 
 - Static assets are those where the path _only_ needs to be known at bake-time, but not at runtime. Those are the JS & CSS files, where we need to put the correct path into the `<script>` and `<link rel="stylesheet">` tags, so they can be loaded correctly.
     - In code, search for `staticAssetMap`.
-- Runtime assets are those that are fetched dynamically somewhere in our code. This includes multi-dim, explorer and grapher configs, variable files, images, videos, DoDs, and catalog data. It also includes a special kind of file only generated for archived pages, the version file.
+- Runtime assets are those that are fetched dynamically somewhere in our code. This includes multi-dim and grapher configs, variable files, images, videos, DoDs, and catalog data. It also includes a special kind of file only generated for archived pages, the version file.
     - Here, it's important that all calling sites in our code know that they need to alter their fetch requests to get the correct, archived runtime asset.
     - In code, search for `runtimeAssetMap` or `readFromAssetMap`.
 - The special versions file contains all the archived versions for a single page. It is mainly used to power the "Go to next version" button in the archive navigation bar, which we need to resolve at runtime because we're not aware of the next version at bake time (because the next version doesn't exist yet at bake time).
     - The file is named after the chart ID / multi-dim ID / post ID and not the slug such that we can also follow versions across slug changes.
-    - **Exception:** For explorers, the version file is named after the slug because they don't have IDs.
-- There's also a manifest file generated alongside every archived grapher, multi-dim page, explorer, and article. These are written to disk and also stored in the corresponding `archived_<entity>_versions` tables. They are not currently read at runtime, but they help debugging (checksums, commit shas, asset maps, hash-of-inputs that triggered the archival run).
+- There's also a manifest file generated alongside every archived grapher, multi-dim page, and article. These are written to disk and also stored in the corresponding `archived_<entity>_versions` tables. They are not currently read at runtime, but they help debugging (checksums, commit shas, asset maps, hash-of-inputs that triggered the archival run).
 - There are archival pages under `/DATE-TIME/` and, when requested via the CLI flag `--latestDir`, under `/latest/`. The `latest` directory is populated only when that flag is passed (e.g. for convenience in local testing) and otherwise may be missing. It contains a copy of the latest archived version of a page.
 
 ### Asset maps
@@ -89,15 +87,6 @@ We only **consider a multi-dimensional data page changed** when one of these thi
 - Any of its associated chart config checksums have been updated (DB: `chart_configs.fullMd5`)
 - At least one of its variables has been updated in some way (DB: `variables.dataChecksum` & `variables.metadataChecksum`)
 
-We only **consider an explorer changed** when one of these things happens:
-
-- Its explorer config checksum has been updated (DB: `explorers.configMd5`)
-- Any of its associated explorer view chart configs have been updated (DB: `chart_configs.fullMd5`)
-- At least one of its variables has been updated in some way (DB: `variables.dataChecksum` & `variables.metadataChecksum`)
-
-> [!NOTE]
-> We currently only archive indicator-based and grapher-based explorers. CSV-based explorers are not archived.
-
 We only **consider an article (post) changed** when one of these things happens:
 
 - Its content checksum has been updated (DB: `posts_gdocs.contentMd5`)
@@ -108,8 +97,8 @@ We only **consider an article (post) changed** when one of these things happens:
 > [!NOTE]
 > We don't re-archive articles when only a video changes (unless the video change also updates the `contentMd5`).
 
-Every time the `archiveChangedPages` script is run, we fetch these checksums for each published grapher chart, multi-dim page, explorer, and article, and generate a `hashOfInputs` hash. This hash combines all of these hashes for each page.
-We then match these with the `archived_chart_versions`, `archived_multi_dim_versions`, `archived_post_versions`, and `archived_explorer_versions` DB tables respectively, and find any hashes that are not present in those tables yet.
+Every time the `archiveChangedPages` script is run, we fetch these checksums for each published grapher chart, multi-dim page, and article, and generate a `hashOfInputs` hash. This hash combines all of these hashes for each page.
+We then match these with the `archived_chart_versions`, `archived_multi_dim_versions`, and `archived_post_versions` DB tables respectively, and find any hashes that are not present in those tables yet.
 These pages are then the ones that will be re-archived.
 
 The `archiveChangedPages` then takes care of re-archiving only the pages that have changed since the last archival run.
@@ -218,3 +207,7 @@ When the Wikipedia archive was first set up, a one-off script was used to popula
 ### Deployment
 
 The Wikipedia archive is deployed to R2 (bucket `owid-wikipedia-archive`) as part of every content deploy, after the main archive is built. See the `deploy-wikipedia-archive.sh` script in the ops repo.
+
+## Explorers
+
+Explorers are retired and no longer archived. The pages archived before stay at `/DATE-TIME/explorers/SLUG.html`. The hash of an article still contains an empty `explorers` key, because removing it would change every hash and re-archive every article.

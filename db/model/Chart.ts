@@ -212,17 +212,6 @@ export async function getPatchConfigByChartId(
     return parseAndMigrateChartConfig(chart.config)
 }
 
-export async function getEnrichedChartById(
-    knex: db.KnexReadonlyTransaction,
-    id: number
-): Promise<
-    (DbPlainChart & { config: DbEnrichedChartConfig["config"] }) | null
-> {
-    const rawChart = await getRawChartById(knex, id)
-    if (!rawChart) return null
-    return { ...rawChart, config: parseAndMigrateChartConfig(rawChart.config) }
-}
-
 export async function getEnrichedChartsByIds(
     knex: db.KnexReadonlyTransaction,
     ids: number[]

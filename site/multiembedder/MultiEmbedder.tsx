@@ -7,19 +7,12 @@ import {
     renderGrapherIntoContainer,
 } from "@ourworldindata/grapher"
 import {
-    fetchText,
     isPresent,
     Url,
     fetchWithRetry,
     NarrativeChartInfo,
 } from "@ourworldindata/utils"
 import { action, makeObservable } from "mobx"
-import {
-    Explorer,
-    ExplorerProps,
-    EXPLORER_EMBEDDED_FIGURE_SELECTOR,
-    buildExplorerProps,
-} from "@ourworldindata/explorer"
 import { GRAPHER_PREVIEW_CLASS } from "@ourworldindata/types"
 import {
     ADMIN_BASE_URL,
@@ -29,10 +22,6 @@ import {
     DATA_API_URL,
     GRAPHER_DYNAMIC_CONFIG_URL,
 } from "../../settings/clientSettings.mjs"
-import { match } from "ts-pattern"
-import { createRoot } from "react-dom/client"
-
-type EmbedType = "grapher" | "explorer" | "narrativeChart"
 
 const figuresFromDOM = (
     container: HTMLElement | Document = document,
@@ -64,9 +53,8 @@ class MultiEmbedder {
     }
 
     /**
-     * Finds all <figure data-grapher-src="..."> and <figure
-     * data-explorer-src="..."> elements in the document and loads the
-     * iframeless interactive charts when the user's viewport approaches them.
+     * Finds all <figure data-grapher-src="..."> and narrative chart figures
+     * in the document and loads the iframeless interactive charts when the user's viewport approaches them.
      * Uses an IntersectionObserver (see constructor).
      *
      * BEWARE: this method is hardcoded in some scripts, make sure to check
@@ -86,16 +74,15 @@ class MultiEmbedder {
         isPreviewing?: boolean
     ) {
         this.isPreviewing = isPreviewing
-        const figures = figuresFromDOM(container, GRAPHER_EMBEDDED_FIGURE_ATTR)
-            .concat(
-                figuresFromDOM(container, EXPLORER_EMBEDDED_FIGURE_SELECTOR)
+        const figures = figuresFromDOM(
+            container,
+            GRAPHER_EMBEDDED_FIGURE_ATTR
+        ).concat(
+            figuresFromDOM(
+                container,
+                GRAPHER_NARRATIVE_CHART_CONFIG_FIGURE_ATTR
             )
-            .concat(
-                figuresFromDOM(
-                    container,
-                    GRAPHER_NARRATIVE_CHART_CONFIG_FIGURE_ATTR
-                )
-            )
+        )
 
         figures.forEach((figure) => {
             this.figuresObserver?.observe(figure)
@@ -108,22 +95,6 @@ class MultiEmbedder {
                 void this.renderInteractiveFigure(entry.target)
             }
         })
-    }
-
-    async renderExplorerIntoFigure(figure: Element) {
-        const explorerUrl = figure.getAttribute(
-            EXPLORER_EMBEDDED_FIGURE_SELECTOR
-        )
-
-        if (!explorerUrl) return
-
-        const { fullUrl, queryStr } = Url.fromURL(explorerUrl)
-
-        const html = await fetchText(fullUrl)
-        const props: ExplorerProps = await buildExplorerProps(html, queryStr)
-
-        const root = createRoot(figure)
-        root.render(<Explorer {...props} />)
     }
 
     private async _renderGrapherComponentIntoFigure(
@@ -220,29 +191,15 @@ class MultiEmbedder {
 
     @action.bound
     async renderInteractiveFigure(figure: Element) {
-        const isExplorer = figure.hasAttribute(
-            EXPLORER_EMBEDDED_FIGURE_SELECTOR
-        )
         const isNarrativeChart = figure.hasAttribute(
             GRAPHER_NARRATIVE_CHART_CONFIG_FIGURE_ATTR
         )
 
-        const embedType: EmbedType = isExplorer
-            ? "explorer"
-            : isNarrativeChart
-              ? "narrativeChart"
-              : "grapher"
-
         // Stop observing visibility as soon as possible
         this.figuresObserver?.unobserve(figure)
 
-        await match(embedType)
-            .with("explorer", () => this.renderExplorerIntoFigure(figure))
-            .with("narrativeChart", () =>
-                this.renderNarrativeChartIntoFigure(figure)
-            )
-            .with("grapher", () => this.renderGrapherIntoFigure(figure))
-            .exhaustive()
+        if (isNarrativeChart) await this.renderNarrativeChartIntoFigure(figure)
+        else await this.renderGrapherIntoFigure(figure)
     }
 }
 

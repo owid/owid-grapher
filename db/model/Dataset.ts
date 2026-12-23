@@ -84,7 +84,7 @@ export async function setTagsForDataset(
 }
 
 /**
- * Check if any variables from a dataset are currently in use in charts, explorers, or MDims
+ * Check if any variables from a dataset are currently in use in charts or MDims
  */
 export async function checkDatasetVariablesInUse(
     trx: db.KnexReadonlyTransaction,
@@ -93,7 +93,6 @@ export async function checkDatasetVariablesInUse(
     inUse: boolean
     usageDetails: {
         chartsCount: number
-        explorersCount: number
         multiDimCount: number
     }
 }> {
@@ -114,13 +113,12 @@ export async function checkDatasetVariablesInUse(
     const chartsCount = new Set(
         usages.flatMap((u) => u.charts.map((chart) => chart.id))
     ).size
-    const explorersCount = new Set(usages.flatMap((u) => u.explorerSlugs)).size
     const multiDimCount = new Set(
         usages.flatMap((u) => u.multiDims.map((multiDim) => multiDim.id))
     ).size
 
     return {
-        inUse: chartsCount > 0 || explorersCount > 0 || multiDimCount > 0,
-        usageDetails: { chartsCount, explorersCount, multiDimCount },
+        inUse: chartsCount > 0 || multiDimCount > 0,
+        usageDetails: { chartsCount, multiDimCount },
     }
 }

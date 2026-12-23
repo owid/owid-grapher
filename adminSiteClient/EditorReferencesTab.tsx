@@ -121,7 +121,6 @@ export class EditorReferencesTabForChart extends Component<EditorReferencesTabFo
                     getFullReferencesCount(this.references) > 0 ? (
                         <>
                             <ReferencesGdocPosts references={this.references} />
-                            <ReferencesExplorers references={this.references} />
                             <ReferencesNarrativeCharts
                                 references={this.references}
                             />
@@ -378,39 +377,6 @@ const ReferencesGdocPosts = (props: {
                         (
                         <a
                             href={`/admin/gdocs/${post.id}/preview`}
-                            target="_blank"
-                            rel="noopener"
-                        >
-                            Edit
-                        </a>
-                        )
-                    </li>
-                ))}
-            </ul>
-        </>
-    )
-}
-
-const ReferencesExplorers = (props: {
-    references: Pick<References, "explorers">
-}) => {
-    if (!props.references.explorers?.length) return null
-    return (
-        <>
-            <p>Explorers (incl. unpublished ones) that reference this chart:</p>
-            <ul className="list-group">
-                {props.references.explorers.map((explorer) => (
-                    <li key={explorer} className="list-group-item">
-                        <a
-                            href={`https://ourworldindata.org/explorers/${explorer}`}
-                            target="_blank"
-                            rel="noopener"
-                        >
-                            <strong>{explorer}</strong>
-                        </a>{" "}
-                        (
-                        <a
-                            href={`/admin/explorers/${explorer}`}
                             target="_blank"
                             rel="noopener"
                         >

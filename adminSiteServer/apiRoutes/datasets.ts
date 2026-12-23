@@ -178,7 +178,7 @@ export async function getDataset(
 
     if (!dataset) throw new JsonError(`No dataset by id '${datasetId}'`, 404)
 
-    // Per-source distinct usage counts plus the MDim and explorer slug lists
+    // Per-source distinct usage counts plus the MDim slug list
     // so the admin UI can show them in a tooltip on the usage cell. Dedup uses
     // entity ids (charts.id, multi_dim_data_pages.id) where available, since
     // drafts can have NULL slugs.
@@ -188,10 +188,8 @@ export async function getDataset(
     > {
         chartsCount?: number
         multiDimCount?: number
-        explorersCount?: number
         usageCount?: number
         multiDims?: { id: number; slug: string }[]
-        explorerSlugs?: string[]
     }
 
     const variables = await db.knexRaw<VariableWithUsage>(
@@ -289,57 +287,6 @@ export async function getDataset(
 
     const availableTags = await getMinimalTagsWithMetadata(trx)
     dataset.availableTags = availableTags
-
-    // Fetch explorers that use variables or charts from this dataset
-    const explorers = await db.knexRaw<{
-        slug: string
-        title: string
-        isPublished: boolean
-        createdAt: string
-        lastEditedAt: string
-        lastEditedByUserName: string
-        pageviewsPerDay: number
-    }>(
-        trx,
-        `-- sql
-            -- Compute the set of explorer slugs that contain variables from this dataset
-            WITH explorer_slugs AS (
-                -- Indicator-based explorers
-                SELECT ev.explorerSlug AS slug
-                FROM explorer_variables ev
-                JOIN variables v ON v.id = ev.variableId
-                WHERE v.datasetId = ?
-
-                UNION
-
-                -- Chart-based explorers
-                SELECT ec.explorerSlug AS slug
-                FROM explorer_charts ec
-                JOIN chart_dimensions cd ON cd.chartId = ec.chartId
-                JOIN variables v ON v.id = cd.variableId
-                WHERE v.datasetId = ?
-            )
-            SELECT
-                e.slug,
-                e.config->>'$.explorerTitle' as title,
-                e.isPublished,
-                e.createdAt,
-                e.lastEditedAt,
-                u.fullName as lastEditedByUserName,
-                ROUND(COALESCE(ap.views_365d, 0) / 365, 1) as pageviewsPerDay
-            FROM explorers e
-            JOIN explorer_slugs s ON e.slug = s.slug
-            LEFT JOIN users u ON u.id = e.lastEditedByUserId
-            -- analytics_pageviews has one row per url per day, so restrict to
-            -- the latest day to avoid multiplying rows per explorer.
-            LEFT JOIN analytics_pageviews ap
-                ON ap.url = CONCAT('https://ourworldindata.org/explorers/', e.slug)
-                AND ap.day = (SELECT MAX(day) FROM analytics_pageviews)
-            ORDER BY pageviewsPerDay DESC
-        `,
-        [datasetId, datasetId]
-    )
-    dataset.explorers = explorers
 
     // Fetch multi-dimensional data pages that use variables from this dataset
     const multiDims = await db.knexRaw<{
@@ -440,7 +387,6 @@ export async function setArchived(
     if (usageCheck.inUse) {
         const labels: Record<string, string> = {
             chartsCount: "chart",
-            explorersCount: "explorer",
             multiDimCount: "multi-dimensional data page",
         }
 

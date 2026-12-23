@@ -17,9 +17,7 @@ html.js-disabled figure.chart.GrapherWithFallback__fallback {
     .GrapherWithFallback > figure,
     .multi-dim-embed,
     .multi-dim-container,
-    .multi-dim-grapher-container,
-    .Explorer,
-    .ExplorerFigure {
+    .multi-dim-grapher-container {
         width: 100%;
         height: 100%;
         margin: 0;
@@ -29,17 +27,6 @@ html.js-disabled figure.chart.GrapherWithFallback__fallback {
         display: block;
         margin: 0 auto;
     }
-
-    .Explorer {
-        max-width: none;
-        min-height: 0;
-        max-height: none;
-    }
-
-    .ExplorerFigure {
-        min-height: 0;
-        max-height: none;
-    }
 }
 
 // A widest chart in a split layout only spans its own column.
@@ -47,10 +34,6 @@ html.js-disabled figure.chart.GrapherWithFallback__fallback {
     @include lg-up {
         --chart-height: #{$widest-grapher-height};
     }
-}
-
-.owid-chart-frame--explorer-with-controls {
-    --chart-height: 700px;
 }
 
 .owid-chart-frame--multi-dim-with-controls {

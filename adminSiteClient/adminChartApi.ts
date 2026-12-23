@@ -100,7 +100,6 @@ export interface NarrativeChartMinimalInformation {
 
 export interface References {
     postsGdocs?: PostReference[]
-    explorers?: string[]
     narrativeCharts?: NarrativeChartMinimalInformation[]
     dataInsights?: DataInsightMinimalInformation[]
     staticViz?: StaticVizReference[]

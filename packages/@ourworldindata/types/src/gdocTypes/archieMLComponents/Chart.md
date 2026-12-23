@@ -3,7 +3,7 @@ pinned:
     - slug: us-crime-rates
 ---
 
-A Grapher chart, explorer, or MDIM embed. The default component for showing
+A Grapher chart or MDIM embed. The default component for showing
 an interactive Our World in Data chart inline.
 
 ```archie
@@ -15,7 +15,6 @@ url: https://ourworldindata.org/grapher/unemployment-rate
 ## When to use
 
 - A standalone chart readers should be able to interact with.
-- An explorer (same block, different URL under `/explorers/`).
 - An MDIM, with or without controls (set `hideControls=true` in the URL).
 
 ## When NOT to use
@@ -27,9 +26,9 @@ url: https://ourworldindata.org/grapher/unemployment-rate
 
 ## Properties
 
-- `url`: The chart to show — a Grapher, explorer or MDIM URL. Query params
+- `url`: The chart to show — a Grapher or MDIM URL. Query params
   in the URL are kept, so they are how you preselect countries or a tab,
-  and how you hide an explorer's or MDIM's drop-downs
+  and how you hide an MDIM's drop-downs
   (`?hideControls=true`); separate several with `&`. An MDIM with no
   dimension params shows its default view; add the view's dimension query
   params (e.g. `?metric=unvaccinated&antigen=comparison`) to select one
@@ -37,9 +36,8 @@ url: https://ourworldindata.org/grapher/unemployment-rate
 - `size`: How wide the chart sits. `wide` (what you get when it is
   omitted) is a little wider than the body text, `narrow` matches the text
   column, `widest` spans the full page. On phones every size fills the
-  screen width. An explorer with its drop-downs showing always spans the
-  full page, whatever `size` says; an MDIM does not, so give an MDIM that
-  keeps its drop-downs `size: widest` to lay it out the same way.
+  screen width. Give an MDIM that keeps its drop-downs `size: widest`, so
+  that they have room.
 - `height`: Forces the chart frame's height, as a CSS length like `600px`.
   Omitted, the frame keeps Grapher's own aspect ratio — only set it when a
   chart needs unusual vertical room.

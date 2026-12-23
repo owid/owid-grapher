@@ -297,8 +297,8 @@ function ChartRenderer(props: {
     }
 
     // Default SSR fallback: parse URL and render GrapherFigureView.
-    // This only handles /grapher/ URLs; multi-dim and explorer
-    // rendering requires the client-side SlideChartEmbed component.
+    // This only handles regular graphers; multi-dim rendering
+    // requires the client-side SlideChartEmbed component.
     const parsed = parseSlideChartUrl(url)
     return (
         <div className="slideshow-slide__grapher-container">

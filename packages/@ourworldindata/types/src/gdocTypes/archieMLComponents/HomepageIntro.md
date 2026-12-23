@@ -44,8 +44,8 @@ kicker: Topic page
 
 - `featuredWork`: The four featured tiles, authored as a
   `[.featured-work]` section with exactly four entries (any other count
-  is a parse error). Each entry needs a `url:` — a gdoc, grapher, or
-  explorer link resolves title, description, authors, and thumbnail
+  is a parse error). Each entry needs a `url:` — a gdoc or grapher
+  link resolves title, description, authors, and thumbnail
   automatically, while a plain external URL must supply `title:` and
   `authors:` explicitly (and, for the 1st and 3rd tiles, a `filename:`
   thumbnail); entries breaking these rules are dropped from the grid

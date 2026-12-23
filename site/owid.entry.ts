@@ -17,7 +17,6 @@ import { createRoot } from "react-dom/client"
 import { runNotFoundPage } from "./NotFoundPageMain.js"
 import { runFeedbackPage } from "./FeedbackPageMain.js"
 import { runDonateForm } from "./runDonateForm.js"
-import { Explorer } from "@ourworldindata/explorer"
 import { ENV } from "../settings/clientSettings.mjs"
 import {
     Grapher,
@@ -33,7 +32,6 @@ import { runSiteFooterScripts } from "./runSiteFooterScripts.js"
 declare let window: any
 window.Grapher = Grapher
 window.GrapherState = GrapherState
-window.Explorer = Explorer
 window.CoreTable = CoreTable
 window.OwidTable = OwidTable
 window.React = React

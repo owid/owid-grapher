@@ -182,7 +182,6 @@ import {
     DownloadModalTabName,
 } from "../modal/DownloadModal.js"
 import { SelectionArray } from "../selection/SelectionArray.js"
-import { SlideShowController } from "../slideshowController/SlideShowController.js"
 import {
     TimelineDragTarget,
     TimelineController,
@@ -537,7 +536,8 @@ export class GrapherState
     isConfigReady: boolean | undefined = true
     isDataReady: boolean | undefined = true
 
-    // Used in explorers
+    // Set when the columns to plot are given directly instead of through
+    // `dimensions`, e.g. for charts of a hand-built table
     ySlugs: ColumnSlugs | undefined = undefined
     xSlug: ColumnSlug | undefined = undefined
     colorSlug: ColumnSlug | undefined = undefined
@@ -650,8 +650,6 @@ export class GrapherState
     enableKeyboardShortcuts: boolean = false
     bindUrlToWindow: boolean = false
     enableServerSideDownloads: boolean = true
-
-    slideShow: SlideShowController<any> | undefined = undefined
 
     shouldApplyPeerCountries: boolean = false
 
@@ -779,7 +777,6 @@ export class GrapherState
             activeDownloadModalTab: observable.ref,
             shouldIncludeDetailsInStaticExport: observable,
             _externalBounds: observable,
-            slideShow: observable,
             activeActionMenu: observable.ref,
             isCommandPaletteOpen: observable,
             hideTitle: observable,
@@ -895,7 +892,7 @@ export class GrapherState
             delete obj.tab
         }
 
-        // Explorers set color properties directly on column defs.
+        // Color properties can be set directly on column defs.
         // These properties wouldn't be serialized in the JSON config by default,
         // so this code extracts them and adds them to the serialized object.
         // Color properties from the color column are stored as obj.colorScale
@@ -1730,7 +1727,7 @@ export class GrapherState
             devtools: {
                 track: "Grapher",
                 properties: [
-                    // might be missing for charts within explorers or mdims
+                    // might be missing for charts within mdims
                     ["slug", this.slug ?? "missing-slug"],
                     ["chartTypes", this.validChartTypes],
                     ["tab", this.tab],

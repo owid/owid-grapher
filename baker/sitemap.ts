@@ -15,13 +15,8 @@ import {
     OwidGdocType,
     SlideshowsTableName,
 } from "@ourworldindata/types"
-import {
-    EXPLORERS_ROUTE_FOLDER,
-    ExplorerProgram,
-} from "@ourworldindata/explorer"
 import * as db from "../db/db.js"
 import urljoin from "url-join"
-import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
 import { getAllPublishedMultiDimDataPages } from "../db/model/MultiDimDataPage.js"
 
 import { getMinimalAuthors } from "../db/model/Gdoc/GdocAuthor.js"
@@ -59,18 +54,6 @@ const xmlify = (url: SitemapUrl) => {
     </url>`
 }
 
-const explorerToSitemapUrl = (program: ExplorerProgram): SitemapUrl => {
-    const url = `${BAKED_BASE_URL}/${EXPLORERS_ROUTE_FOLDER}/${program.slug}`
-    const lastmod = program.lastCommit?.date
-        ? dayjs(program.lastCommit.date).format("YYYY-MM-DD")
-        : undefined
-
-    return {
-        loc: url,
-        lastmod,
-    }
-}
-
 async function getPublishedGdocPosts(knex: db.KnexReadonlyTransaction) {
     return db.knexRaw<DbRawPostGdoc>(
         knex,
@@ -97,10 +80,7 @@ async function getPublishedGdocPosts(knex: db.KnexReadonlyTransaction) {
     )
 }
 
-export const makeSitemap = async (
-    explorerAdminServer: ExplorerAdminServer,
-    knex: db.KnexReadonlyTransaction
-) => {
+export const makeSitemap = async (knex: db.KnexReadonlyTransaction) => {
     const gdocPosts = await getPublishedGdocPosts(knex)
     const authorPages = await getMinimalAuthors(knex)
     const profileTemplates = (await db
@@ -129,7 +109,6 @@ export const makeSitemap = async (
         "/subscribe",
     ]
 
-    const explorers = await explorerAdminServer.getAllPublishedExplorers(knex)
     const multiDims = await getAllPublishedMultiDimDataPages(knex)
     const slideshows = await knex<DbPlainSlideshow>(SlideshowsTableName)
         .select("slug", "updatedAt")
@@ -184,7 +163,6 @@ export const makeSitemap = async (
                 lastmod: dayjs(c.updatedAt).format("YYYY-MM-DD"),
             }))
         )
-        .concat(explorers.map(explorerToSitemapUrl))
         .concat(
             multiDims.flatMap((multiDim) => {
                 const lastmod = dayjs(multiDim.updatedAt).format("YYYY-MM-DD")

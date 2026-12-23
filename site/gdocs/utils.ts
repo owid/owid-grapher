@@ -242,7 +242,7 @@ export const useLinkedChart = (
         return {
             errorMessage:
                 linkType === "explorer"
-                    ? `Explorer with slug "${urlTarget}" not found`
+                    ? `Explorer link with slug "${urlTarget}" does not redirect to a multi-dim data page`
                     : `Chart or multi-dim data page with slug "${urlTarget}" not found`,
         }
     }

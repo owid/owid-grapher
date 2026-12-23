@@ -18,7 +18,7 @@ export function getTurbopufferClient(
     return new Turbopuffer({ apiKey: TURBOPUFFER_API_KEY, region })
 }
 
-/** Charts' dates come from the DB as Dates despite ChartRecord's type; explorer views carry ISO strings */
+/** Charts' dates come from the DB as Dates despite ChartRecord's type */
 const isoDate = (value: string | Date | undefined): string =>
     value instanceof Date ? value.toISOString() : (value ?? "")
 
@@ -45,7 +45,6 @@ export type ChartRow = {
     titleVariant: string
     availableTabs: string[]
     chartConfigId: string
-    explorerType: string
     /** ISO dates, which /api/search returns */
     publishedAt: string
     updatedAt: string
@@ -105,7 +104,6 @@ export const CHARTS_SCHEMA: RowSchema<ChartRow> = {
     titleVariant: { type: "string", filterable: false },
     availableTabs: { type: "[]string", filterable: false },
     chartConfigId: { type: "string", filterable: false },
-    explorerType: { type: "string", filterable: false },
     publishedAt: { type: "string", filterable: false },
     updatedAt: { type: "string", filterable: false },
     isDataExplorer: { type: "bool", filterable: false },
@@ -225,8 +223,6 @@ export function toChartRow(
         titleVariant: record.titleVariant ?? "",
         availableTabs: record.availableTabs,
         chartConfigId: record.chartConfigId ?? "",
-        explorerType:
-            "explorerType" in record ? String(record.explorerType) : "",
         publishedAt: isoDate(record.publishedAt),
         updatedAt: isoDate(record.updatedAt),
         isDataExplorer:

@@ -43,15 +43,9 @@ A client-side interactive data visualization library used by almost every chart 
 
 All grapher data is stored in a MySQL database that contains both JSON configuration objects for individual charts as well as the data values that they ingest.
 
-### [Explorer](explorer/)
-
-A Grapher-based tool that creates more complex [data visualization user interfaces](https://ourworldindata.org/explorers/poverty-explorer).
-
-Each explorer can be configured via a [panel](explorerAdminServer/) in the admin client.
-
 ### Grapher Admin
 
-- A [client-side](adminSiteClient/) project that provides a user interface for configuring graphers, explorers, and managing and uploading data.
+- A [client-side](adminSiteClient/) project that provides a user interface for configuring graphers, and managing and uploading data.
 
 - A [server-side](adminSiteServer/) project that manages the MySQL database used by graphers.
 
