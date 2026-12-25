@@ -17,6 +17,8 @@ import {
 import { CoreColumn } from "@ourworldindata/core-table"
 import * as R from "remeda"
 import { runBinningStrategy } from "./BinningStrategies.js"
+import { BinsAroundMidpoint } from "./ColorRamp.js"
+import { countBinsAroundMidpoint } from "./ColorScaleMidpoint.js"
 
 export const NO_DATA_LABEL = "No data"
 export const PROJECTED_DATA_LABEL = "Projected data"
@@ -146,10 +148,6 @@ export class ColorScale {
         return ColorSchemes.get(this.baseColorScheme) ?? this.defaultColorScheme
     }
 
-    @computed get singleColorScale(): boolean {
-        return this.colorScheme.singleColorScale
-    }
-
     @computed private get manualBinThresholds(): number[] {
         if (!this.sortedNumericValues.length || this.numNumericBins <= 0)
             return []
@@ -227,8 +225,46 @@ export class ColorScale {
         )
     }
 
+    /**
+     * How many bins there are on each side of the midpoint, or undefined if the
+     * bins are all on the same side, or if the midpoint should be disregarded
+     */
+    @computed private get binsAroundMidpoint(): BinsAroundMidpoint | undefined {
+        const { midpoint = 0, midpointMode } = this.config
+        if (midpointMode === "none") return undefined
+        return countBinsAroundMidpoint(this.bucketThresholds, midpoint)
+    }
+
     @computed get baseColors(): Color[] {
-        const { categoricalValues, colorScheme, isColorSchemeInverted } = this
+        const {
+            binsAroundMidpoint,
+            categoricalValues,
+            colorScheme,
+            isColorSchemeInverted,
+        } = this
+
+        if (colorScheme.isDiverging && binsAroundMidpoint) {
+            const { numBelow, hasMidpointBin } = binsAroundMidpoint
+            // Categories come after the numeric bins, so they continue the high side
+            const numAbove =
+                binsAroundMidpoint.numAbove + categoricalValues.length
+
+            if (isColorSchemeInverted)
+                return colorScheme
+                    .getColorsAroundMidpoint({
+                        numBelow: numAbove,
+                        numAbove: numBelow,
+                        hasMidpointBin,
+                    })
+                    .toReversed()
+
+            return colorScheme.getColorsAroundMidpoint({
+                numBelow,
+                numAbove,
+                hasMidpointBin,
+            })
+        }
+
         const numColors = this.numNumericBins + categoricalValues.length
         const colors = colorScheme.getColors(numColors)
 

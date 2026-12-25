@@ -75,10 +75,29 @@ We have a bunch of different midpoint modes:
 - `asymmetric`: like `symmetric`, but then prunes any bins that are not below `minValue` or above `maxValue`
     - example: `-10, -5, 0, 5, 10, 20`
 
-### NO integration with diverging color schemes
+### Diverging color schemes
 
-Note that currently, midpoints are not integrated with color scales.
-This means that modes other than `symmetric` will not pick "good/bad" colors from a _diverging color scheme_ for the bins on both sides of the midpoint.
-`symmetric` mode supports this, by virtue of it picking the same number of bins on both sides of the midpoint.
+If there are bins on both sides of the midpoint, a diverging color scheme changes sides at the midpoint: bins below it only get colors from the low side, and bins above it only get colors from the high side.
+A bin that contains the midpoint gets the neutral color.
+Bins that are equally far from the midpoint are equally strong, so if one side has fewer bins, it doesn't reach its outermost colors.
 
-This is a feature that's clearly relevant, and it shouldn't be too hard to implement this in the future.
+This also applies to manual bins. The midpoint is 0 unless specified otherwise, and the `none` midpoint mode turns this off.
+
+# Color schemes
+
+A color scheme is either _categorical_, i.e. a fixed list of colors, or a _ramp_, i.e. a gradient that can provide any number of colors.
+
+## Ramps
+
+Ramps are defined in `RampColorSchemes.ts` by a few key colors, and interpolated in `ColorRamp.ts`:
+
+1. We convert the key colors to [OKLab](https://bottosson.github.io/posts/oklab/), a color space in which equal distances look about equally different.
+2. We draw a monotone cubic spline through them. It's smooth, passes through every key color, and never overshoots, so a ramp whose key colors get darker gets darker throughout.
+3. We sample the curve at even steps along its length. Key colors thus decide which colors the ramp passes through, but not how quickly.
+4. If only a few colors are needed, we leave out the palest and darkest ends of the ramp.
+
+To add a ramp, start with its two ends and add key colors in between only where the ramp should bend. Diverging ramps additionally have a neutral color, which is always exactly in the middle.
+
+## Categorical schemes
+
+If a chart needs more colors than a categorical scheme has, we repeat its colors in lighter or darker shades. We don't blend them, since a blend of two colors suggests a relationship between categories that doesn't exist.

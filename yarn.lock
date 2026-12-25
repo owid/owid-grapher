@@ -2266,7 +2266,6 @@ __metadata:
     "@tippyjs/react": "npm:^4.2.6"
     "@tsdown/css": "npm:^0.23.7"
     "@turf/boolean-intersects": "npm:^7.2.0"
-    "@types/colorbrewer": "npm:^1.0.32"
     "@types/d3-array": "npm:^3.2.2"
     "@types/d3-color": "npm:^3.1.3"
     "@types/d3-ease": "npm:^3.0.2"
@@ -2284,7 +2283,6 @@ __metadata:
     "@types/react-dom": "npm:^19.3.0"
     "@types/topojson-client": "npm:^3.1.5"
     clsx: "npm:^2.1.1"
-    colorbrewer: "npm:^1.3.0"
     d3-array: "npm:^3.2.4"
     d3-color: "npm:^3.1.0"
     d3-ease: "npm:^3.0.1"
@@ -5100,13 +5098,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/colorbrewer@npm:^1.0.32":
-  version: 1.0.32
-  resolution: "@types/colorbrewer@npm:1.0.32"
-  checksum: 10/f0b56539d2fb07c6367d53ea6f50893982898cda9f04300ece1934792258444c2815b6bb964982c77039c2be32ccef1c89ef5b22889fe2a6bac227c595715d78
-  languageName: node
-  linkType: hard
-
 "@types/connect@npm:*":
   version: 3.4.38
   resolution: "@types/connect@npm:3.4.38"
@@ -6961,13 +6952,6 @@ __metadata:
   version: 1.1.4
   resolution: "color-name@npm:1.1.4"
   checksum: 10/b0445859521eb4021cd0fb0cc1a75cecf67fceecae89b63f62b201cca8d345baf8b952c966862a9d9a2632987d4f6581f0ec8d957dfacece86f0a7919316f610
-  languageName: node
-  linkType: hard
-
-"colorbrewer@npm:^1.3.0":
-  version: 1.3.0
-  resolution: "colorbrewer@npm:1.3.0"
-  checksum: 10/3b654533317865c525fc5d7e6ac59a9d88dc3a7c8acdca1122a05c97eabed1e8fef99b7c284c178a1f6399a4878020c0feab3f88f2e53daefb39b55adec22e1f
   languageName: node
   linkType: hard
 
