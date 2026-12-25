@@ -15,6 +15,12 @@ import {
 import type { ChartListItem } from "./ChartList.js"
 import { getChartListItemEtlSource, hasEtlDrift } from "./etlChartSync.js"
 import { plural } from "./variableSearchQuery.js"
+import {
+    DateFilter,
+    dateFilterPredicate,
+    formatDateFilter,
+    parseDateFilter,
+} from "./dateFilter.js"
 
 export const CHART_SEARCH_FIELDS = [
     {
@@ -55,6 +61,8 @@ export interface SearchableChart {
     isDataExplorer?: boolean
     tags: string[]
     authors: string[]
+    updatedAt?: string
+    publishedAt?: string
 }
 
 export function searchableChart(chart: ChartListItem): SearchableChart {
@@ -66,7 +74,40 @@ export function searchableChart(chart: ChartListItem): SearchableChart {
         isDrifted: !!etlSource && hasEtlDrift(etlSource.drift),
         tags: chart.tags.map((tag) => tag.name),
         authors: [chart.lastEditedBy, chart.publishedBy],
+        updatedAt: chart.lastEditedAt,
+        publishedAt: chart.publishedAt,
     }
+}
+
+/**
+ * The columns a list filters by date, e.g. `updated:4m` or
+ * `published:2026-01-01..2026-03-31` (see `parseDateFilter`)
+ */
+export type ChartDateField = "updated" | "published"
+
+const DATE_OF_FIELD = {
+    updated: (chart) => chart.updatedAt,
+    published: (chart) => chart.publishedAt,
+} as const satisfies Record<
+    ChartDateField,
+    (chart: SearchableChart) => string | undefined
+>
+
+/**
+ * The date filter a term sets, if it's one. Any other term, a malformed date
+ * included, is searched as text, and so is a negated one, as leaving out a
+ * range of days would rarely be meant.
+ */
+function dateFilterOfTerm(
+    term: SearchTerm
+): { field: ChartDateField; filter: DateFilter } | undefined {
+    if (
+        term.negate ||
+        !(term.field === "updated" || term.field === "published")
+    )
+        return undefined
+    const filter = parseDateFilter(term.value.toLowerCase())
+    return filter && { field: term.field, filter }
 }
 
 interface IsValue {
@@ -151,7 +192,9 @@ function toSearchWord(word: string, exclude: boolean): SearchWord {
 }
 
 function textWords(terms: SearchTerm[]): SearchWord[] {
-    return terms.filter(isTextTerm).flatMap(textSearchWords)
+    return terms
+        .filter((term) => isTextTerm(term) && !dateFilterOfTerm(term))
+        .flatMap(textSearchWords)
 }
 
 function chartTextFields(chart: ChartListItem): (string | undefined)[] {
@@ -234,6 +277,12 @@ export function chartSearchFilter<Row>(
         textWords(terms),
         (chart: SearchableChart) => chart.searchedText
     )
+    const dateFilters = terms.flatMap((term) => {
+        const dateFilter = dateFilterOfTerm(term)
+        if (!dateFilter) return []
+        const matches = dateFilterPredicate(dateFilter.filter)
+        return [{ field: dateFilter.field, matches }]
+    })
     const facets = Object.values(
         _.groupBy(filters, (filter) => filter.facet)
     ).map((group) => {
@@ -245,6 +294,10 @@ export function chartSearchFilter<Row>(
         const chart = describeOnce(row)
         return (
             matchesText(chart) &&
+            dateFilters.every(({ field, matches }) => {
+                const time = DATE_OF_FIELD[field](chart)
+                return !!time && matches(time)
+            }) &&
             facets.every(
                 ({ included, excluded }) =>
                     (included.length === 0 ||
@@ -336,9 +389,35 @@ export function toggleAuthorFacet(query: string, author: string): string {
     return setFacetValues(query, "author", isOnlyAuthor ? [] : [author])
 }
 
+export function getDateFilter(
+    query: string,
+    field: ChartDateField
+): DateFilter | undefined {
+    return parseSearchQuery(query)
+        .map(dateFilterOfTerm)
+        .findLast((date) => date?.field === field)?.filter
+}
+
+/** The query filtering this column by `filter`, or not by date if undefined */
+export function setDateFilter(
+    query: string,
+    field: ChartDateField,
+    filter: DateFilter | undefined
+): string {
+    const current = getDateFilter(query, field)
+    const formatted = filter && formatDateFilter(filter)
+    if (formatted === (current && formatDateFilter(current))) return query
+    const kept = parseSearchQuery(query)
+        .filter((term) => dateFilterOfTerm(term)?.field !== field)
+        .map(reformatTerm)
+    return [...kept, ...(formatted ? [`${field}:${formatted}`] : [])].join(" ")
+}
+
 export function hasChartFilters(query: string): boolean {
     return parseSearchQuery(query).some(
-        (term) => term.value !== "" && facetOfTerm(term) !== undefined
+        (term) =>
+            (term.value !== "" && facetOfTerm(term) !== undefined) ||
+            dateFilterOfTerm(term) !== undefined
     )
 }
 

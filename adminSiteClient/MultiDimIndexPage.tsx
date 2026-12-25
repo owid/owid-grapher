@@ -5,13 +5,16 @@ import {
     useQueryClient,
 } from "@tanstack/react-query"
 import {
+    memo,
     ReactNode,
+    RefObject,
     useContext,
     useDeferredValue,
     useMemo,
     useRef,
     useState,
 } from "react"
+import { useEventCallback } from "usehooks-ts"
 import {
     Button,
     Popconfirm,
@@ -38,12 +41,15 @@ import { excludeNull, Json } from "@ourworldindata/utils"
 import { Link } from "./Link.js"
 import { highlightFunctionForSearchWords } from "../adminShared/search.js"
 import {
+    ChartDateField,
     ChartSearchFacet,
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
     describeResults,
+    getDateFilter,
     SearchableChart,
+    setDateFilter,
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
@@ -55,6 +61,8 @@ import {
 } from "./ChartList.js"
 import { plural } from "./variableSearchQuery.js"
 import { useSearchQueryParam } from "./useSearchQueryParam.js"
+import { DateFilter } from "./dateFilter.js"
+import { dateFilterColumn } from "./dateFilterColumn.js"
 import {
     DEFAULT_PAGE_SIZE,
     listPagination,
@@ -329,8 +337,17 @@ function createColumns(
     deleteMutation: DeleteMutation,
     highlight: Highlighter,
     highlightAuthor: Highlighter,
-    onAuthorClick: (author: string) => void
+    onAuthorClick: (author: string) => void,
+    query: string,
+    onDateFilterChange: (
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) => void
 ): TableColumnsType<MultiDim> {
+    const dateFilterOf = (field: ChartDateField) =>
+        dateFilterColumn(getDateFilter(query, field), (filter) =>
+            onDateFilterChange(field, filter)
+        )
     return [
         {
             // The thumbnail and the title read as one cell, so the header
@@ -365,6 +382,7 @@ function createColumns(
             dataIndex: "updatedAt",
             key: "updatedAt",
             defaultSortOrder: "descend",
+            ...dateFilterOf("updated"),
             render: (updatedAt: Date, mdim) => (
                 <AuthoredTimestampCell
                     time={updatedAt.toISOString()}
@@ -413,6 +431,7 @@ function createColumns(
             sorter: (a, b) =>
                 new Date(a.publishedAt ?? 0).getTime() -
                 new Date(b.publishedAt ?? 0).getTime(),
+            ...dateFilterOf("published"),
         },
         {
             title: (
@@ -498,19 +517,34 @@ function searchableMultiDim(mdim: MultiDim): SearchableChart {
         isDataExplorer: mdim.isDataExplorer,
         tags: mdim.tags,
         authors: excludeNull([mdim.lastEditedBy, mdim.publishedBy]),
+        updatedAt: mdim.updatedAt.toISOString(),
+        publishedAt: mdim.publishedAt ?? undefined,
     }
 }
 
-export function MultiDimIndexPage() {
+/**
+ * Memoised so that typing in the search doesn't redraw every row. It holds the
+ * mutations, as passing them in would redraw it each time: they're new objects
+ * on every render.
+ */
+const MultiDimsTable = memo(function MultiDimsTable({
+    mdims,
+    loading,
+    query,
+    updateQuery,
+    listRef,
+}: {
+    mdims: MultiDim[]
+    loading: boolean
+    query: string
+    updateQuery: (update: (query: string) => string) => void
+    /** The list's top, to scroll to on a new page */
+    listRef: RefObject<HTMLElement | null>
+}) {
     const { admin } = useContext(AdminAppContext)
     const [notificationApi, notificationContextHolder] =
         notification.useNotification()
     const queryClient = useQueryClient()
-
-    const { data } = useQuery({
-        queryKey: ["multiDims"],
-        queryFn: () => fetchMultiDims(admin),
-    })
 
     const publishMutation = useMutation({
         mutationFn: ({ id, published }: { id: number; published: boolean }) =>
@@ -551,9 +585,72 @@ export function MultiDimIndexPage() {
         },
     })
 
-    const [searchValue, setSearchValue] = useSearchQueryParam()
     const [currentPage, setCurrentPage] = useState(1)
+    // A new search starts from page 1, also when Back brings it
+    const [lastQuery, setLastQuery] = useState(query)
+    if (query !== lastQuery) {
+        setLastQuery(query)
+        setCurrentPage(1)
+    }
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+    const wordsToHighlight = chartSearchWordsToHighlight(query)
+    const columns = createColumns(
+        slugMutation,
+        publishMutation,
+        deleteMutation,
+        highlightFunctionForSearchWords(wordsToHighlight.inText),
+        highlightFunctionForSearchWords(wordsToHighlight.inAuthors),
+        (author) => updateQuery((query) => toggleAuthorFacet(query, author)),
+        query,
+        (field, filter) =>
+            updateQuery((query) => setDateFilter(query, field, filter))
+    )
+
+    return (
+        <>
+            {notificationContextHolder}
+            <Table
+                className="chart-list__table"
+                size="small"
+                tableLayout="auto"
+                scroll={{ x: true }}
+                columns={columns}
+                dataSource={mdims}
+                rowKey={(x) => x.id}
+                loading={loading}
+                // Cycle back to descending so a column is always sorted
+                sortDirections={["descend", "ascend", "descend"]}
+                showSorterTooltip={{ target: "sorter-icon" }}
+                pagination={{
+                    ...listPagination({
+                        currentPage,
+                        pageSize,
+                        noun: "multi-dim",
+                    }),
+                    onChange: (page, size) => {
+                        // The pager is under the table, so a new page
+                        // starts at its top
+                        if (page !== currentPage) scrollToTopOf(listRef)
+                        setCurrentPage(page)
+                        setPageSize(size)
+                    },
+                }}
+                onChange={(_pagination, _filters, _sorter, { action }) => {
+                    if (action === "sort") setCurrentPage(1)
+                }}
+            />
+        </>
+    )
+})
+
+export function MultiDimIndexPage() {
+    const { admin } = useContext(AdminAppContext)
+    const { data } = useQuery({
+        queryKey: ["multiDims"],
+        queryFn: () => fetchMultiDims(admin),
+    })
+
+    const [searchValue, setSearchValue] = useSearchQueryParam()
     const listRef = useRef<HTMLElement>(null)
     const mdims = useMemo(() => data ?? [], [data])
     const tagCounts = useMemo(
@@ -573,32 +670,18 @@ export function MultiDimIndexPage() {
             ),
         [deferredQuery, mdims]
     )
-    const wordsToHighlight = useMemo(
-        () => chartSearchWordsToHighlight(deferredQuery),
-        [deferredQuery]
-    )
 
-    function onQueryChange(value: string) {
-        setSearchValue(value)
-        setCurrentPage(1)
-    }
-
-    const columns = createColumns(
-        slugMutation,
-        publishMutation,
-        deleteMutation,
-        highlightFunctionForSearchWords(wordsToHighlight.inText),
-        highlightFunctionForSearchWords(wordsToHighlight.inAuthors),
-        (author) => onQueryChange(toggleAuthorFacet(searchValue, author))
+    // The table shows deferred results, but filters apply to the latest input
+    const updateQuery = useEventCallback((update: (query: string) => string) =>
+        setSearchValue(update(searchValue), { push: true })
     )
 
     return (
         <AdminLayout title="Multidimensional Data Pages">
-            {notificationContextHolder}
             <main className="chart-list" ref={listRef}>
                 <ChartSearchToolbar
                     query={searchValue}
-                    onQueryChange={onQueryChange}
+                    onQueryChange={setSearchValue}
                     tags={tagCounts}
                     authors={authorCounts}
                     facets={FACETS}
@@ -613,35 +696,12 @@ export function MultiDimIndexPage() {
                         )
                     }
                 />
-                <Table
-                    className="chart-list__table"
-                    size="small"
-                    tableLayout="auto"
-                    scroll={{ x: true }}
-                    columns={columns}
-                    dataSource={filteredMdims}
-                    rowKey={(x) => x.id}
+                <MultiDimsTable
+                    mdims={filteredMdims}
                     loading={!data}
-                    // Cycle back to descending so a column is always sorted
-                    sortDirections={["descend", "ascend", "descend"]}
-                    showSorterTooltip={{ target: "sorter-icon" }}
-                    pagination={{
-                        ...listPagination({
-                            currentPage,
-                            pageSize,
-                            noun: "multi-dim",
-                        }),
-                        onChange: (page, size) => {
-                            // The pager is under the table, so a new page
-                            // starts at its top
-                            if (page !== currentPage) scrollToTopOf(listRef)
-                            setCurrentPage(page)
-                            setPageSize(size)
-                        },
-                    }}
-                    onChange={(_pagination, _filters, _sorter, { action }) => {
-                        if (action === "sort") setCurrentPage(1)
-                    }}
+                    query={deferredQuery}
+                    updateQuery={updateQuery}
+                    listRef={listRef}
                 />
             </main>
         </AdminLayout>
