@@ -11,7 +11,7 @@ import {
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
 } from "../../settings/clientSettings.mjs"
 import { getIndexName } from "../search/searchClient.js"
-import { getAutocompleteSearchClient } from "../search/searchClients.js"
+import { getLiteSearchClient } from "../search/searchClients.js"
 
 const MAX_OTHER_CHARTS = 3
 
@@ -74,7 +74,7 @@ export function useOtherCharts(
                 "variantName",
             ],
         }
-        getAutocompleteSearchClient()
+        getLiteSearchClient()
             .searchForHits<SearchChartHit>([searchParams])
             .then(({ results }) => {
                 const charts = (results[0]?.hits ?? [])
