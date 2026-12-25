@@ -47,6 +47,8 @@ $admin-section: "section:not(:where(.GrapherComponent *))";
 @import "./VariableSelector.scss";
 @import "./ChartList.scss";
 @import "./DatasetsIndexPage.scss";
+@import "./DatasetEditPage.scss";
+@import "./DatasetMetadata.scss";
 @import "./DateFilterDropdown.scss";
 @import "./ChartSearchToolbar.scss";
 @import "./SearchHelp.scss";
