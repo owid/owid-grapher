@@ -227,10 +227,15 @@ export async function selectPeersForGrapher(
     const targetEntity: EntityName | undefined =
         requestedTargetEntity ?? selectedEntities[0]
 
+    const { selectedSet } = grapherState.selection
     const isUnselected = (entityName: EntityName): boolean =>
-        !grapherState.selection.has(entityName)
+        !selectedSet.has(entityName)
+    const entityNamesInData = new Set(grapherState.availableEntityNames)
     const defaultSelection =
-        grapherState.authorsVersion.selectedEntityNames.filter(isUnselected)
+        grapherState.authorsVersion.selectedEntityNames.filter(
+            (entityName) =>
+                isUnselected(entityName) && entityNamesInData.has(entityName)
+        )
     const availableEntities =
         prepareEntitiesForPeerSelection(grapherState).filter(isUnselected)
     if (availableEntities.length === 0) return []

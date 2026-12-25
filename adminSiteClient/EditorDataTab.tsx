@@ -42,13 +42,14 @@ import { SortableList } from "./SortableList.js"
 interface EntityListItemProps extends React.HTMLProps<HTMLDivElement> {
     editor: ConfigEditor
     entityName: EntityName
+    isValid: boolean
     onRemove?: () => void
     isDndEnabled: boolean
 }
 
 interface SeriesListItemProps extends React.HTMLProps<HTMLDivElement> {
     seriesName: SeriesName
-    isValid?: boolean
+    isValid: boolean
     onRemove?: () => void
 }
 
@@ -90,15 +91,20 @@ class EntityListItem extends React.Component<EntityListItemProps> {
 
     override render() {
         const { props, color } = this
-        const { entityName, editor } = props
-        const rest = _.omit(props, ["entityName", "onRemove", "editor"])
+        const { entityName, editor, isValid } = props
+        const rest = _.omit(props, [
+            "entityName",
+            "isValid",
+            "onRemove",
+            "editor",
+        ])
+        const className = cx("list-group-item", "EditableListItem", {
+            invalid: !isValid,
+        })
+        const annotation = !isValid ? "(not plotted)" : ""
 
         return (
-            <div
-                className="list-group-item EditableListItem"
-                key={entityName}
-                {...rest}
-            >
+            <div className={className} key={entityName} {...rest}>
                 <div>
                     {props.isDndEnabled && <SortableList.DragHandle />}
                     <ColorBox
@@ -110,7 +116,7 @@ class EntityListItem extends React.Component<EntityListItemProps> {
                                 : "chart"
                         }
                     />
-                    {entityName}
+                    {entityName} {annotation}
                 </div>
                 <div className="clickable" onClick={this.onRemove}>
                     <FontAwesomeIcon icon={faTimes} />
@@ -498,7 +504,8 @@ export class EntitySelectionSection extends React.Component<{
     @computed get isSelectionDifferentFromLive() {
         const { liveSelection } = this
         const currentSelection =
-            this.editor.grapherState.selection.selectedEntityNames
+            this.editor.grapherState.selection
+                .selectedEntityNamesIncludingUnavailable
         return !_.isEqual(liveSelection, currentSelection)
     }
 
@@ -509,6 +516,11 @@ export class EntitySelectionSection extends React.Component<{
 
     @action.bound onRemoveKey(entityName: EntityName) {
         this.editor.grapherState.selection.deselectEntity(entityName)
+        this.editor.removeInvalidFocusedSeriesNames()
+    }
+
+    @action.bound onRemoveInvalidSelectedEntities() {
+        this.editor.removeInvalidSelectedEntityNames()
         this.editor.removeInvalidFocusedSeriesNames()
     }
 
@@ -542,7 +554,8 @@ export class EntitySelectionSection extends React.Component<{
         const { editor } = this
         const { grapherState } = editor
         const { selection } = grapherState
-        const { selectedEntityNames } = selection
+        const selectedEntityNames =
+            selection.selectedEntityNamesIncludingUnavailable
 
         const listItems = selectedEntityNames.map((entityName) => ({
             id: entityName,
@@ -551,6 +564,10 @@ export class EntitySelectionSection extends React.Component<{
         type SortableListItemType = (typeof listItems)[number]
 
         const isDndEnabled = listItems.length > 1
+
+        const invalidSelectedEntityNames = new Set(
+            editor.invalidSelectedEntityNames
+        )
 
         const unselectedEntityNames = _.difference(
             grapherState.availableEntityNames,
@@ -604,10 +621,29 @@ export class EntitySelectionSection extends React.Component<{
                                     this.onRemoveKey(item.entityName)
                                 }
                                 isDndEnabled={isDndEnabled}
+                                isValid={
+                                    !invalidSelectedEntityNames.has(
+                                        item.entityName
+                                    )
+                                }
                             />
                         </SortableList.Item>
                     )}
                 />
+                {invalidSelectedEntityNames.size > 0 && (
+                    <div className="alert alert-warning InvalidSelectionWarning">
+                        These selected entities aren't in the chart's data and
+                        won't be plotted:{" "}
+                        {[...invalidSelectedEntityNames].join(", ")}.{" "}
+                        <button
+                            className="InvalidSelectionWarning__remove"
+                            type="button"
+                            onClick={this.onRemoveInvalidSelectedEntities}
+                        >
+                            Remove
+                        </button>
+                    </div>
+                )}
                 <AddPeersSection editor={editor} />
                 <div className="SelectionResetButtons">
                     {this.liveSelection.length > 0 &&
@@ -620,7 +656,8 @@ export class EntitySelectionSection extends React.Component<{
                                 Reset to live
                             </button>
                         )}
-                    {!selection.isEmpty && (
+                    {selection.selectedEntityNamesIncludingUnavailable.length >
+                        0 && (
                         <button
                             className="btn btn-secondary"
                             onClick={this.onClearSelection}

@@ -1,19 +1,38 @@
 import { EntityName } from "@ourworldindata/types"
 import { action, computed, makeObservable, observable } from "mobx"
 
+export type AvailableEntityNamesProvider = () =>
+    | ReadonlySet<EntityName>
+    | undefined
+
 export class SelectionArray {
     private readonly store: Set<EntityName> = new Set()
+    private readonly availableEntityNamesProvider:
+        | AvailableEntityNamesProvider
+        | undefined
 
-    constructor(selectedEntityNames: EntityName[] = []) {
+    constructor(
+        selectedEntityNames: EntityName[] = [],
+        availableEntityNamesProvider?: AvailableEntityNamesProvider
+    ) {
         makeObservable<SelectionArray, "store">(this, { store: observable })
 
+        this.availableEntityNamesProvider = availableEntityNamesProvider
         for (const name of selectedEntityNames) {
             this.store.add(name)
         }
     }
 
-    @computed get selectedEntityNames(): EntityName[] {
+    @computed get selectedEntityNamesIncludingUnavailable(): EntityName[] {
         return [...this.store]
+    }
+
+    @computed get selectedEntityNames(): EntityName[] {
+        const available = this.availableEntityNamesProvider?.()
+        if (!available) return this.selectedEntityNamesIncludingUnavailable
+        return this.selectedEntityNamesIncludingUnavailable.filter((name) =>
+            available.has(name)
+        )
     }
 
     @computed get hasSelection(): boolean {
@@ -21,19 +40,19 @@ export class SelectionArray {
     }
 
     @computed get isEmpty(): boolean {
-        return this.store.size === 0
+        return !this.hasSelection
     }
 
     has(entityName: EntityName): boolean {
-        return this.store.has(entityName)
+        return this.selectedSet.has(entityName)
     }
 
     @computed get numSelectedEntities(): number {
-        return this.store.size
+        return this.selectedEntityNames.length
     }
 
     @computed get selectedSet(): Set<EntityName> {
-        return new Set(this.store)
+        return new Set(this.selectedEntityNames)
     }
 
     // Clears and sets selected entities

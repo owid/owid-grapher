@@ -812,7 +812,10 @@ export class GrapherState
         this.analytics = new GrapherAnalytics(this.initialOptions.env ?? "")
         this.selection =
             this.manager?.selection ??
-            new SelectionArray(this.initialOptions.selectedEntityNames ?? [])
+            new SelectionArray(
+                this.initialOptions.selectedEntityNames ?? [],
+                () => this.entityNamesInTable
+            )
         this.setAuthoredVersion(options)
         this.canHideExternalControlsInEmbed =
             options.canHideExternalControlsInEmbed ?? false
@@ -870,7 +873,8 @@ export class GrapherState
         )
 
         // Persist selection and focus
-        obj.selectedEntityNames = this.selection.selectedEntityNames
+        obj.selectedEntityNames =
+            this.selection.selectedEntityNamesIncludingUnavailable
         obj.focusedSeriesNames = this.focusArray.seriesNames
 
         deleteRuntimeAndUnchangedProps(obj, defaultObject)
@@ -2095,7 +2099,10 @@ export class GrapherState
         // If the chart type only shows a subset of entities at a time
         // (e.g. line chart), then an empty selection is not useful, so we
         // automatically apply the author's selection
-        if (!isChartTypeThatShowsAllEntities && !this.selection.hasSelection) {
+        if (
+            !isChartTypeThatShowsAllEntities &&
+            this.selection.selectedEntityNamesIncludingUnavailable.length === 0
+        ) {
             this.applyOriginalSelectionAsAuthored()
         }
     }
@@ -2142,7 +2149,7 @@ export class GrapherState
         // Switching from the chart tab to the map tab
         if (!isMapTab(oldTab) && isMapTab(newTab) && shouldSyncSelection) {
             this.mapConfig.selection.setSelectedEntities(
-                this.selection.selectedEntityNames
+                this.selection.selectedEntityNamesIncludingUnavailable
             )
         }
 
@@ -3601,6 +3608,13 @@ export class GrapherState
         return timeColumn
     }
 
+    @computed private get entityNamesInTable():
+        | ReadonlySet<EntityName>
+        | undefined {
+        if (!this.isReady || this.inputTable.numRows === 0) return undefined
+        return this.table.availableEntityNameSet
+    }
+
     @computed get availableEntityNames(): EntityName[] {
         return this.tableForSelection.availableEntityNames
     }
@@ -4070,7 +4084,8 @@ export class GrapherState
 
     @computed get areSelectedEntitiesDifferentThanAuthors(): boolean {
         const authoredConfig = this.legacyConfigAsAuthored
-        const currentSelectedEntityNames = this.selection.selectedEntityNames
+        const currentSelectedEntityNames =
+            this.selection.selectedEntityNamesIncludingUnavailable
         const originalSelectedEntityNames =
             authoredConfig.selectedEntityNames ?? []
 
