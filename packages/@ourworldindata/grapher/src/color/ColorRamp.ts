@@ -197,6 +197,11 @@ export function getRampColorsAroundMidpoint(
 ): Color[] {
     const numPerSide = Math.max(numBelow, numAbove)
     const numMidpointBins = hasMidpointBin ? 1 : 0
+
+    const isLoneMidpointBin = hasMidpointBin && numPerSide === 0
+    if (isLoneMidpointBin && ramp.type === "diverging")
+        return [ramp.neutralColor]
+
     const symmetricColors = getRampColors(
         ramp,
         2 * numPerSide + numMidpointBins

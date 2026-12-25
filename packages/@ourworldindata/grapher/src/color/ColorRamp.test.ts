@@ -144,4 +144,13 @@ describe(getRampColorsAroundMidpoint, () => {
         expect(colors).toHaveLength(5)
         expect(colors[1]).toEqual("#f7f7f7")
     })
+    it("gives the neutral color to a lone bin that contains the midpoint", () => {
+        expect(
+            getRampColorsAroundMidpoint(redBlue, {
+                numBelow: 0,
+                numAbove: 0,
+                hasMidpointBin: true,
+            })
+        ).toEqual(["#f7f7f7"])
+    })
 })
