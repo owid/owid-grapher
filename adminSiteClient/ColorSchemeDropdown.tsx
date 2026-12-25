@@ -1,10 +1,15 @@
 import { Component } from "react"
 import { computed, action, makeObservable } from "mobx"
 import { Select } from "antd"
-import { Color, GrapherChartOrMapType } from "@ourworldindata/types"
+import {
+    Color,
+    ColorSchemeName,
+    GrapherChartOrMapType,
+} from "@ourworldindata/types"
 import {
     ColorScheme,
     getColorSchemeForChartType,
+    isDiscouragedColorScheme,
 } from "@ourworldindata/grapher"
 import { observer } from "mobx-react"
 import { bind } from "@ourworldindata/utils"
@@ -51,7 +56,12 @@ export class ColorSchemeDropdown extends Component<ColorSchemeDropdownProps> {
 
     @computed get colorSchemeOptions() {
         return Object.entries(getColorSchemeForChartType(this.props.chartType))
-            .filter(([, v]) => v !== undefined)
+            .filter(
+                ([key]) =>
+                    // Keep showing the scheme that the chart already uses
+                    key === this.props.value ||
+                    !isDiscouragedColorScheme(key as ColorSchemeName)
+            )
             .map(([key, scheme]) => {
                 return {
                     colorScheme: scheme,
@@ -71,9 +81,9 @@ export class ColorSchemeDropdown extends Component<ColorSchemeDropdownProps> {
     }
 
     getPreviewColorCount(colorScheme: ColorScheme): number {
-        const { isDistinct, paletteSize } = colorScheme
-        if (!isDistinct || paletteSize === 0) return MAX_PREVIEW_BANDS
-        return Math.min(MAX_PREVIEW_BANDS, paletteSize)
+        const { isDistinct, palette } = colorScheme
+        if (!isDistinct) return MAX_PREVIEW_BANDS
+        return Math.min(MAX_PREVIEW_BANDS, palette.length)
     }
 
     @action.bound onChange(value: ColorSchemeOption | null) {

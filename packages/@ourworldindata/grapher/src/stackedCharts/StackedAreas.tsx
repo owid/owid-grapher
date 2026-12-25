@@ -5,9 +5,12 @@ import {
     makeFigmaId,
 } from "@ourworldindata/utils"
 import { SeriesName, Time } from "@ourworldindata/types"
-import { rgb } from "d3-color"
+import { shiftLightness } from "../color/Oklab"
 import { STACKED_AREA_STYLE, RenderStackedAreaSeries } from "./StackedConstants"
 import { Emphasis } from "../interaction/Emphasis.js"
+
+/** How much darker the border of an area is than its fill, in OKLab lightness */
+const BORDER_DARKENING = 0.06
 
 export function StackedAreas({
     series,
@@ -92,7 +95,7 @@ function Border({
             key={series.seriesName + "-border"}
             strokeLinecap="round"
             d={pointsToPath(series.placedPoints)}
-            stroke={rgb(series.color).darker(0.5).toString()}
+            stroke={shiftLightness(series.color, -BORDER_DARKENING)}
             strokeOpacity={style.borderOpacity}
             strokeWidth={style.borderWidth}
             fill="none"

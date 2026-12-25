@@ -1,4 +1,3 @@
-import * as R from "remeda"
 import { Color } from "@ourworldindata/utils"
 import { ColorScheme } from "./ColorScheme"
 import { getLeastUsedColor } from "./ColorUtils"
@@ -59,12 +58,10 @@ export class CategoricalColorAssigner {
     }
 
     private get availableColors(): Color[] {
-        // copy the colors array because we might need to reverse it
         const colors =
-            (this.numColorsInUse !== undefined
+            this.numColorsInUse !== undefined
                 ? this.colorScheme.getColors(this.numColorsInUse)
-                : R.last(this.colorScheme.colorSets)
-            )?.slice() ?? []
+                : this.colorScheme.palette
         if (this.invertColorScheme) return colors.toReversed()
         else return colors
     }
