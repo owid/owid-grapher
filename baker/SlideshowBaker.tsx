@@ -34,12 +34,7 @@ async function resolveChartInfo(
     url: string
 ): Promise<ResolvedSlideChartInfo> {
     const parsed = Url.fromURL(url)
-    const pathname = parsed.pathname ?? ""
     const slug = parsed.slug ?? ""
-
-    if (pathname.startsWith("/explorers/")) {
-        return { type: "explorer" }
-    }
 
     // Try as a regular grapher
     try {

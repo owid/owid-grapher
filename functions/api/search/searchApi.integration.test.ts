@@ -78,7 +78,7 @@ describe("searchCharts with real Algolia", () => {
 
         // URL should be properly constructed
         expect(result.results[0].url).toMatch(
-            /^https:\/\/ourworldindata\.org\/(grapher|explorers)\//
+            /^https:\/\/ourworldindata\.org\/grapher\//
         )
     })
 
@@ -222,8 +222,8 @@ describe("searchCharts with real Algolia", () => {
 
         // Find examples of different types if they exist
         const chartResult = result.results.find((r) => r.type === "chart")
-        const explorerResult = result.results.find(
-            (r) => r.type === "explorerView"
+        const multiDimResult = result.results.find(
+            (r) => r.type === "multiDimView"
         )
 
         if (chartResult) {
@@ -232,9 +232,9 @@ describe("searchCharts with real Algolia", () => {
             )
         }
 
-        if (explorerResult) {
-            expect(explorerResult.url).toMatch(
-                /^https:\/\/ourworldindata\.org\/explorers\//
+        if (multiDimResult) {
+            expect(multiDimResult.url).toMatch(
+                /^https:\/\/ourworldindata\.org\/grapher\//
             )
         }
     })

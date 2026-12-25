@@ -479,8 +479,8 @@ export class CoreTable<
         if (maybeTimeColumn instanceof ColumnTypeMap.Time)
             return maybeTimeColumn
         // If a valid "time" column doesn't exist, find _some_ time column to use.
-        // This is somewhat unreliable and currently only used to infer the time
-        // column on explorers.
+        // This is somewhat unreliable and only used for tables that weren't built
+        // from indicators.
         return (this.columnsAsArray.find(
             (col) => col instanceof ColumnTypeMap.Day
         ) ??

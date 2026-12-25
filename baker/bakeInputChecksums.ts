@@ -18,10 +18,10 @@ import { PageInputChecksums } from "./bakeState.js"
 // behind featured images and static visualizations, the multi-dim behind an
 // /explorers/ link that redirects to one, donors, and the archive. One comes
 // from Algolia rather than the database, so it changes with the search index:
-// the results baked into a gdoc's all-charts block. Two inputs no page in
+// the results baked into a gdoc's all-charts block. One input no page in
 // these steps reads today, and that would need covering once one does: the
-// legacy WordPress blocks some explorers embed (frozen), and the indicator
-// metadata a key indicator shows (only the homepage has key indicators).
+// indicator metadata a key indicator shows (only the homepage has key
+// indicators).
 
 const checksum = (parts: unknown[]): string => hashMd5(JSON.stringify(parts))
 
@@ -110,7 +110,6 @@ const getVariableVersions = async (
             FROM (
                 SELECT variableId FROM chart_dimensions
                 UNION SELECT variableId FROM multi_dim_x_chart_configs
-                UNION SELECT variableId FROM explorer_variables
             ) used
             JOIN variables v ON v.id = used.variableId
             LEFT JOIN datasets d ON d.id = v.datasetId
@@ -158,7 +157,7 @@ const versionsOf = (
 
 /**
  * By gdoc id, the version of what its data callouts quote: the data values
- * and metadata of every indicator of the chart, multi-dim or explorer each
+ * and metadata of every indicator of the chart or multi-dim each
  * callout reads from. dataChecksum is ETL's checksum of an indicator's
  * values; indicators that ETL didn't write fall back to updatedAt.
  */
@@ -181,8 +180,8 @@ const getCalloutDataVersions = async (
     if (callouts.length === 0) return new Map()
 
     // The indicators behind each callout target, keyed as links name it: a
-    // chart by its current slug or one that redirects to it, a multi-dim (all
-    // of its views) or an explorer (its indicators and the charts it embeds)
+    // chart by its current slug or one that redirects to it, or a multi-dim (all
+    // of its views)
     const targetVariables = await db.knexRaw<{
         linkType: string
         target: string
@@ -202,14 +201,7 @@ const getCalloutDataVersions = async (
             SELECT 'grapher', md.slug, mx.variableId
             FROM multi_dim_data_pages md
             JOIN multi_dim_x_chart_configs mx ON mx.multiDimId = md.id
-            WHERE md.slug IS NOT NULL
-            UNION
-            SELECT 'explorer', explorerSlug, variableId
-            FROM explorer_variables
-            UNION
-            SELECT 'explorer', ec.explorerSlug, cd.variableId
-            FROM explorer_charts ec
-            JOIN chart_dimensions cd ON cd.chartId = ec.chartId`
+            WHERE md.slug IS NOT NULL`
     )
     const calloutTargets = new Set(
         callouts.map((c) => `${c.linkType}:${c.target}`)
@@ -452,67 +444,6 @@ export const getMultiDimPageInputChecksums = async (
     )
 }
 
-/**
- * Keyed by slug. Unpublished explorers are included, so that publishing one
- * changes its checksum even if nothing else about it changed.
- */
-export const getExplorerPageInputChecksums = async (
-    knex: db.KnexReadonlyTransaction,
-    { variableVersions }: ChecksumInputs
-): Promise<PageInputChecksums> => {
-    const explorers = await db.knexRaw<{
-        slug: string
-        isPublished: number
-        updatedAt: Date
-        configMd5: string
-    }>(
-        knex,
-        `-- sql
-            SELECT slug, isPublished, updatedAt, MD5(config) AS configMd5
-            FROM explorers`
-    )
-    const charts = await db.knexRaw<{
-        explorerSlug: string
-        chartId: number
-        configMd5: string
-    }>(
-        knex,
-        `-- sql
-            SELECT ec.explorerSlug, ec.chartId, cc.configMd5
-            FROM explorer_charts ec
-            JOIN charts c ON c.id = ec.chartId
-            JOIN chart_configs cc ON cc.id = c.configId
-            ORDER BY ec.explorerSlug, ec.chartId`
-    )
-    const variables = await db.knexRaw<{
-        explorerSlug: string
-        variableId: number
-    }>(knex, `SELECT explorerSlug, variableId FROM explorer_variables`)
-    const chartsBySlug = _.groupBy(charts, (chart) => chart.explorerSlug)
-    const variablesBySlug = _.groupBy(variables, (v) => v.explorerSlug)
-
-    return Object.fromEntries(
-        explorers.map((explorer) => [
-            explorer.slug,
-            checksum([
-                explorer.isPublished,
-                explorer.updatedAt,
-                explorer.configMd5,
-                (chartsBySlug[explorer.slug] ?? []).map((chart) => [
-                    chart.chartId,
-                    chart.configMd5,
-                ]),
-                versionsOf(
-                    (variablesBySlug[explorer.slug] ?? []).map(
-                        (v) => v.variableId
-                    ),
-                    variableVersions
-                ),
-            ]),
-        ])
-    )
-}
-
 /** Keyed by slug */
 export const getGdocPostInputChecksums = async (
     knex: db.KnexReadonlyTransaction,
@@ -543,7 +474,7 @@ export const getCountryProfileInputChecksums = async (
  * Covers the gdoc itself, its tags (breadcrumbs), its images, the data its
  * data callouts quote, the version of everything it links to or embeds: other
  * gdocs (their title, excerpt and thumbnail appear in link previews, and for
- * a profile, the entities it has a page for), charts, multi-dims, explorers,
+ * a profile, the entities it has a page for), charts, multi-dims,
  * narrative charts and static visualizations; and for announcements, the
  * other announcements (their carousel).
  */
@@ -605,7 +536,7 @@ const getGdocInputChecksums = async (
             SELECT DISTINCT sourceId, linkType, target
             FROM posts_gdocs_links
             WHERE linkType IN (
-                'gdoc', 'grapher', 'explorer', 'narrative-chart', 'static-viz'
+                'gdoc', 'grapher', 'narrative-chart', 'static-viz'
             )
             ORDER BY sourceId, linkType, target`
     )
@@ -717,11 +648,6 @@ const getGdocLinkTargetVersions = async (
                 WHERE slug IS NOT NULL
             ) targets
             ORDER BY target, CAST(version AS CHAR)`),
-        explorer: await queryVersions(`-- sql
-            SELECT
-                slug AS target,
-                JSON_ARRAY(isPublished, updatedAt, MD5(config)) AS version
-            FROM explorers`),
         "narrative-chart": await queryVersions(`-- sql
             SELECT nc.name AS target, JSON_ARRAY(nc.updatedAt, cc.configMd5) AS version
             FROM narrative_charts nc

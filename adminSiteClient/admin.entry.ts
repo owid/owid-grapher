@@ -4,7 +4,6 @@ import "./instrument.js"
 
 import "./admin.scss"
 import "@ourworldindata/grapher/src/core/grapher.scss"
-import "./ExplorerCreatePage.scss"
 import updateLocale from "dayjs/plugin/updateLocale"
 import { dayjs } from "@ourworldindata/utils"
 import { Admin } from "./Admin"

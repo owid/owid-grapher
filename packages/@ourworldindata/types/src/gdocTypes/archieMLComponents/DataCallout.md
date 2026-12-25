@@ -24,7 +24,7 @@ In $latestTime(), Canada's life expectancy was $latestValue()
 
 ## Properties
 
-- `url`: The chart the values come from — a Grapher or explorer URL that
+- `url`: The chart the values come from — a Grapher URL that
   selects exactly one country via the `country` query parameter (e.g.
   `?country=CAN`). Required; without it, or with zero or several
   countries, the block is dropped.

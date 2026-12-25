@@ -3,7 +3,6 @@ import fs from "fs-extra"
 
 import * as db from "../db/db.js"
 import { DbPlainTag } from "@ourworldindata/utils"
-import { isPathRedirectedToExplorer } from "../explorerAdminServer/ExplorerRedirects.js"
 
 /**
  * Given a topic tag's name, return its slug.
@@ -33,8 +32,6 @@ export async function deleteOldGraphers(
             slug.replace(`${bakedSiteDir}/grapher/`, "").replace(".html", "")
         )
     const toRemove = _.without(oldSlugs, ...newSlugs)
-        // do not delete grapher slugs redirected to explorers
-        .filter((slug) => !isPathRedirectedToExplorer(`/grapher/${slug}`))
     for (const slug of toRemove) {
         const path = `${bakedSiteDir}/grapher/${slug}.html`
         console.log(`DELETING ${path}`)

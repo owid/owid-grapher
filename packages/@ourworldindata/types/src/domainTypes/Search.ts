@@ -65,14 +65,7 @@ export type PagesIndexRecordsResponse = z.infer<
 
 export enum ChartRecordType {
     Chart = "chart",
-    ExplorerView = "explorerView",
     MultiDimView = "multiDimView",
-}
-
-export enum ExplorerType {
-    Grapher = "grapher",
-    Indicator = "indicator",
-    Csv = "csv",
 }
 
 export interface ChartRecord {
@@ -128,7 +121,8 @@ export interface ChartRecord {
 export enum SearchIndexName {
     Pages = "pages",
     PagesChronological = "pages-chronological",
-    ExplorerViewsMdimViewsAndCharts = "explorer-views-and-charts",
+    // The index predates multi-dims and is named after the retired explorers.
+    MdimViewsAndCharts = "explorer-views-and-charts",
 }
 
 interface BaseSearchChartHit {
@@ -161,12 +155,6 @@ export type SearchChartViewHit = BaseSearchChartHit & {
     type: ChartRecordType.Chart
 }
 
-type SearchExplorerViewHit = BaseSearchChartHit & {
-    type: ChartRecordType.ExplorerView
-    explorerType: ExplorerType
-    queryParams: string
-}
-
 export type SearchMultiDimViewHit = BaseSearchChartHit & {
     type: ChartRecordType.MultiDimView
     queryParams: string
@@ -195,10 +183,7 @@ export interface BakedAllChartsBlockResults {
  * This is the type for the hits that we get back from algolia when we search
  * response.results[0].hits is an array of these
  */
-export type SearchChartHit =
-    | SearchChartViewHit
-    | SearchExplorerViewHit
-    | SearchMultiDimViewHit
+export type SearchChartHit = SearchChartViewHit | SearchMultiDimViewHit
 
 export interface SearchChartHitComponentProps {
     hit: SearchChartHit
@@ -371,7 +356,7 @@ export type IndicatorMetadataLoader = (
 ) => Promise<OwidVariableWithSourceAndDimension>
 
 /**
- * Context object containing shared enrichment data needed for Algolia indexing of chart, explorer and multi-dim views.
+ * Context object containing shared enrichment data needed for Algolia indexing of chart and multi-dim views.
  */
 export interface IndexingContext {
     /**
@@ -386,5 +371,3 @@ export interface IndexingContext {
 export type ChartsIndexingContext = IndexingContext & {
     redirectsByChartId: Map<number, string[]>
 }
-
-export type ExplorerIndexingContext = IndexingContext

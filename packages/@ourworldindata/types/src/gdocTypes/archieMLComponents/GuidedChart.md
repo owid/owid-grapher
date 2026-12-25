@@ -1,5 +1,5 @@
 A scroll-driven chart where links in the body text drive updates to a
-single chart (Grapher or MDIM; explorers are not supported). Link syntax
+single chart (Grapher or MDIM). Link syntax
 is a grapher URL prefixed with `#guide:` — e.g.
 `#guide:https://ourworldindata.org/grapher/life-expectancy?country=~NZL`.
 All `#guide:` links in the section must share the same slug; only query

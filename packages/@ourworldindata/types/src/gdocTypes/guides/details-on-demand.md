@@ -18,7 +18,7 @@ Details on demand let you define <a href="#dod:primaryenergy">primary energy</a>
 
 ## In chart subtitles and footers
 
-Grapher and explorer subtitles and footers use markdown instead of a
+Grapher subtitles and footers use markdown instead of a
 Docs link, e.g. `[Primary energy](#dod:primaryenergy)`.
 
 ## Where the definitions live

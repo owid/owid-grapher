@@ -15,9 +15,7 @@ export enum EventCategory {
     GrapherHover = "owid.grapher_hover",
     GrapherError = "owid.grapher_error",
     GrapherEntitySelector = "owid.grapher_entity_selector",
-    ExplorerView = "owid.explorer_view",
     Expander = "owid.expander",
-    ExplorerCountrySelector = "owid.explorer_country_selector",
     KeyboardShortcut = "owid.keyboard_shortcut",
     SiteClick = "owid.site_click",
     SiteError = "owid.site_error",
@@ -46,6 +44,8 @@ export enum EventCategory {
  */
 export enum RetiredEventCategory {
     CountryProfileSearch = "owid.country_profile_search",
+    ExplorerCountrySelector = "owid.explorer_country_selector",
+    ExplorerView = "owid.explorer_view",
     Filter = "owid.filter",
     GlobalEntitySelectorUsage = "owid.global_entity_selector_usage",
     SiteSearchClick = "owid.site_search_click",
@@ -68,8 +68,6 @@ export type EventParamsMap = {
     [EventCategory.GrapherHover]: GrapherHoverParams
     [EventCategory.GrapherError]: GrapherErrorParams
     [EventCategory.GrapherEntitySelector]: GrapherEntitySelectorParams
-    [EventCategory.ExplorerView]: ExplorerViewParams
-    [EventCategory.ExplorerCountrySelector]: ExplorerCountrySelectorParams
     [EventCategory.DetailOnDemand]: DetailOnDemandParams
     [EventCategory.Expander]: ExpanderParams
     [EventCategory.KeyboardShortcut]: KeyboardShortcutParams
@@ -87,6 +85,8 @@ export type EventParamsMap = {
     // Retired: not part of `GAEvent`, so they can't be sent
     /* oxlint-disable typescript/no-deprecated -- listed here on purpose */
     [RetiredEventCategory.CountryProfileSearch]: CountryProfileSearchParams
+    [RetiredEventCategory.ExplorerCountrySelector]: ExplorerCountrySelectorParams
+    [RetiredEventCategory.ExplorerView]: ExplorerViewParams
     [RetiredEventCategory.Filter]: FilterParams
     [RetiredEventCategory.GlobalEntitySelectorUsage]: GlobalEntitySelectorUsageParams
     [RetiredEventCategory.SiteSearchClick]: SiteSearchClickParams
@@ -248,6 +248,7 @@ export interface SiteSearchResultClickParams {
  * @change 2026-12 Data page redesign: `metadata_box_top_toggle` and `data_pipeline_link` added, and `related-data-charts` also sends `eventContext`
  * @change 2026-12 `related-data-charts` appends the ranking version to `eventContext` (`coviews:shuffle-20261216`) when the cards' order is a stored ranking
  * @change 2026-12 `related-data-charts` also lists the ids of all shown cards in `eventContext`, in display order (`coviews:shuffle-20261216:5321,88,7012`; empty version slot when there is none)
+ * @change 2026-12 Explorers removed: their controls sent `<explorer slug>_click_<control title>`, `explorer_customize_chart_mobile`, `entity_picker_search_input` and `entity_picker_clear_selection`
  */
 export interface SiteClickParams {
     /** The clicked element's track note, or an action logged from code */
@@ -367,8 +368,8 @@ export interface SiteGuidedChartLinkClickParams {
 /**
  * A chart preview shown for a link in an article.
  *
- * Fires when a visitor hovers over or tabs onto a link to a chart or
- * explorer in an article's text and the preview of that chart appears.
+ * Fires when a visitor hovers over or tabs onto a link to a chart
+ * in an article's text and the preview of that chart appears.
  * @since 2025-09
  * @change 2026-01 URLs over 100 characters continue in `eventTargetNext`. GA4 only gets that field from 2026-12, so until then URLs were still cut at 100
  * @change 2026-12 `eventTargetNext` reaches GA4. Before, GTM didn't forward it, so it was sent but not collected
@@ -520,8 +521,7 @@ export type SiteUserSurveyParams =
  * (`viewConfigId` says which). Depending on timing, its first view can
  * also send a second row without `viewConfigId`, so count only the rows
  * that have it. On the chart's own page, the row with `viewConfigId` is sent
- * as soon as the page loads, even before the chart is in view. Charts inside
- * explorers send `owid.explorer_view` instead.
+ * as soon as the page loads, even before the chart is in view.
  * @since 2024-11
  * @change 2025-01 New `chartViewName` field: a narrative chart is logged under its parent chart's path
  * @change 2025-04 Also fires for multi-dimensional charts embedded outside their own data page
@@ -659,46 +659,6 @@ export interface GrapherEntitySelectorParams {
     eventTarget?: string
 }
 
-// Explorer Events
-
-/**
- * An explorer view seen by a visitor.
- *
- * Fires when an explorer scrolls into view, and again each time the visitor
- * changes the explorer's controls to show another view.
- * @since 2024-11
- * @change 2026-01 New `viewConfigId` field
- * @change 2026-03 `viewConfigId` reaches GA4 from 2026-03-26. Before, GTM didn't forward it, so it was sent but not collected
- */
-export interface ExplorerViewParams {
-    /** Explorer path (e.g., '/explorers/poverty-explorer') */
-    explorerPath: string
-    /** JSON string of the explorer view state */
-    explorerView: string
-    /** Chart config ID of the explorer view */
-    viewConfigId?: string
-}
-
-/**
- * Use of the entity picker in an explorer's sidebar.
- *
- * Fires when a visitor selects or deselects an entity there, picks one by
- * pressing Enter in its search field, or changes how the list is sorted.
- * @since 2023-06
- * @formerly <explorer>ExplorerCountrySelectorUsage 2020-09 to 2023-06
- * @formerly <explorer>DataExplorerCountrySelector 2020-05 to 2020-09
- * @change 2023-06 Not sent until 2024-11: explorers had no analytics attached until #4098
- * @change 2026-05 New `viewConfigId` field
- */
-export interface ExplorerCountrySelectorParams {
-    /** Entity selector action */
-    eventAction: EntitySelectorEvent
-    /** Additional context */
-    eventContext?: string
-    /** Chart config ID of the explorer view */
-    viewConfigId?: string
-}
-
 // Shared Events
 
 /**
@@ -765,6 +725,7 @@ export interface SiteLatestAnnouncementExpandParams {
  * @since 2023-06
  * @formerly KeyboardShortcut 2020-07 to 2023-06
  * @change 2026-10 Key combinations in `eventContext` are written differently: `esc` became `Escape`, `shift+o` became `Shift+O`, `right` became `ArrowRight`
+ * @change 2026-12 `Next chart` and `Previous chart` removed: they moved between the views of an explorer
  */
 export interface KeyboardShortcutParams {
     /** The keyboard shortcut name */
@@ -807,6 +768,46 @@ export interface TranslatePageParams {
 export interface CountryProfileSearchParams {
     /** Slug of the picked country */
     eventContext: string
+}
+
+/**
+ * An explorer view seen by a visitor.
+ *
+ * Fired when an explorer scrolled into view, and again each time the visitor
+ * changed the explorer's controls to show another view.
+ * @since 2024-11
+ * @change 2026-01 New `viewConfigId` field
+ * @change 2026-03 `viewConfigId` reaches GA4 from 2026-03-26. Before, GTM didn't forward it, so it was sent but not collected
+ * @deprecated 2026-12 Explorers were replaced by multi-dimensional data pages, which send {@link GrapherViewParams}
+ */
+export interface ExplorerViewParams {
+    /** Explorer path (e.g., '/explorers/poverty-explorer') */
+    explorerPath: string
+    /** JSON string of the explorer view state */
+    explorerView: string
+    /** Chart config ID of the explorer view */
+    viewConfigId?: string
+}
+
+/**
+ * Use of the entity picker in an explorer's sidebar.
+ *
+ * Fired when a visitor selected or deselected an entity there, picked one by
+ * pressing Enter in its search field, or changed how the list was sorted.
+ * @since 2023-06
+ * @formerly <explorer>ExplorerCountrySelectorUsage 2020-09 to 2023-06
+ * @formerly <explorer>DataExplorerCountrySelector 2020-05 to 2020-09
+ * @change 2023-06 Not sent until 2024-11: explorers had no analytics attached until #4098
+ * @change 2026-05 New `viewConfigId` field
+ * @deprecated 2026-12 Explorers removed. The closest live event is {@link GrapherEntitySelectorParams}
+ */
+export interface ExplorerCountrySelectorParams {
+    /** Entity selector action */
+    eventAction: EntitySelectorEvent
+    /** Additional context */
+    eventContext?: string
+    /** Chart config ID of the explorer view */
+    viewConfigId?: string
 }
 
 /**
@@ -921,8 +922,6 @@ export type TrackNote =
     // Chart: entities
     | "chart_add_entity"
     | "entity_selector_search"
-    | "entity_picker_search_input"
-    | "entity_picker_clear_selection"
     // Chart: map
     | "map_zoom_to_region"
     | "map_zoom_to_selection"
@@ -935,9 +934,6 @@ export type TrackNote =
     // Chart: timeline
     | "timeline_play"
     | "timeline_pause"
-    // Explorer
-    | "explorer_customize_chart_mobile"
-    // (explorer controls also send ExplorerControlTrackNote, see below)
     // Multi-dimensional data page
     | "multi-dim-choice-dropdown"
     | "multi-dim-choice-toggle"
@@ -1023,17 +1019,6 @@ export type TrackNote =
     | "search-download-options"
 
 /**
- * Explorer controls send `<explorer slug>_click_<control title, lowercased>`.
- * Both parts come from content, so they can't be listed in `TrackNote`:
- * `ExplorerControls.tsx` checks its value against this pattern, then casts it.
- * Sent as `owid.site_click`, because the controls sit outside the chart's
- * root element. Explorers are being retired: when they go, remove this, its
- * pointer in `TrackNote` and the cast, as docs/analytics.md says for a value
- * that stops being sent.
- */
-export type ExplorerControlTrackNote = `${string}_click_${string}`
-
-/**
  * A chart setting. When the setting is shown in the controls row above the
  * chart instead of the settings drawer, it sends `<setting>_controls_row`.
  */
@@ -1090,8 +1075,6 @@ export type KeyboardShortcutAction =
     | "Latest/Earliest/All period"
     | "Reset to original"
     | "Toggle globe view"
-    | "Next chart"
-    | "Previous chart"
 
 /** Actions of the retired page-wide entity selector. */
 export type EntityControlEvent = "open" | "change" | "close"

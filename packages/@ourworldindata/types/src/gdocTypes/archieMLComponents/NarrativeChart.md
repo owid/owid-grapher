@@ -17,7 +17,6 @@ name: romania-fertility-rate-abortion
 ## When NOT to use
 
 - The reader is meant to freely explore — use `{.chart}` instead.
-- For explorers — narrative charts don't wrap those; use `{.chart}`.
 
 ## Properties
 

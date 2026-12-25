@@ -43,10 +43,10 @@ Read `docs/testing-strategy.md` when choosing, writing, or refactoring tests. It
 
 Dependency layers, enforced via TypeScript project references (diagram: `docs/imports-diagram.md`):
 
-1. **Reusable packages** — `packages/@ourworldindata/*` (yarn workspaces): `types` → `utils` → `core-table` (our custom dataframe classes consumed by charts), `components`, `gdoc-pipeline` (the pure gdocs/ArchieML conversion layer), `grapher` (the charting library itself), `explorer` (wraps Grapher with extra dropdowns for complex datasets).
+1. **Reusable packages** — `packages/@ourworldindata/*` (yarn workspaces): `types` → `utils` → `core-table` (our custom dataframe classes consumed by charts), `components`, `gdoc-pipeline` (the pure gdocs/ArchieML conversion layer), `grapher` (the charting library itself).
 2. **Foundation** — `settings/` (env config split into `clientSettings.mts` / `serverSettings.ts`, loaded from `.env`), `serverUtils/`.
-3. **Core** — `db/` (MySQL access; knex for queries, TypeORM only for migrations in `db/migration/`), `jobQueue/`.
-4. **Applications** — `adminSiteServer/` (Express admin API, entry `adminSiteServer/app.ts`), `adminSiteClient/` (admin React SPA), `baker/` (bakes the static public site), `site/` (React components for public pages, shared by baker and admin previews; uses React hooks, not MobX), `explorerAdminServer/`.
+3. **Core** — `db/` (MySQL access; knex for queries, TypeORM only for migrations in `db/migration/`).
+4. **Applications** — `adminSiteServer/` (Express admin API, entry `adminSiteServer/app.ts`), `adminSiteClient/` (admin React SPA), `baker/` (bakes the static public site), `site/` (React components for public pages, shared by baker and admin previews; uses React hooks, not MobX).
 5. **Edge** — `functions/`: Cloudflare Pages Functions serving dynamic routes (`/grapher/[slug]`, thumbnails, data downloads, `/api`, donations) with file-based routing plus `_routes.json`. Separate workspace with its own `package.json`; local dev via `yarn startLocalCloudflareFunctions` or `make up.full`.
 
 Other directories: `bespoke/` (self-contained custom data-viz components embedded in articles via Shadow DOM; each project under `bespoke/projects/` has its own build — see `bespoke/readme.md`), `devTools/` (various utilities), `packageDocs/` (public docs site for the `@ourworldindata/grapher` npm package, deployed to https://docs.owid.io/projects/grapher/ — keep it in sync when changing the package's public API, schema, or consumer-facing behavior).

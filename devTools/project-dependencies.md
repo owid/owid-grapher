@@ -8,16 +8,12 @@ graph TD;
     clientUtils;
     coreTable;
     db;
-    explorer;
-    explorerAdminServer;
     grapher;
-    gridLang;
     serverUtils;
     settings;
     site;
 
     adminSiteClient --> clientUtils;
-    adminSiteClient --> explorer;
     adminSiteClient --> grapher;
     adminSiteClient --> settings;
     adminSiteClient --> site;
@@ -25,8 +21,6 @@ graph TD;
     adminSiteServer --> baker;
     adminSiteServer --> clientUtils;
     adminSiteServer --> db;
-    adminSiteServer --> explorer;
-    adminSiteServer --> explorerAdminServer;
     adminSiteServer --> grapher;
     adminSiteServer --> serverUtils;
     adminSiteServer --> settings;
@@ -34,7 +28,6 @@ graph TD;
 
     baker --> clientUtils;
     baker --> db;
-    baker --> explorerAdminServer;
     baker --> serverUtils;
     baker --> settings;
     baker --> site;
@@ -45,24 +38,9 @@ graph TD;
     db --> grapher;
     db --> settings;
 
-    explorer --> clientUtils;
-    explorer --> coreTable;
-    explorer --> grapher;
-    explorer --> gridLang;
-
-    explorerAdminServer --> clientUtils;
-    explorerAdminServer --> coreTable;
-    explorerAdminServer --> db;
-    explorerAdminServer --> explorer;
-    explorerAdminServer --> grapher;
-    explorerAdminServer --> site;
-
     grapher --> clientUtils;
     grapher --> coreTable;
     grapher --> settings;
-
-    gridLang --> clientUtils;
-    gridLang --> coreTable;
 
     serverUtils --> clientUtils;
     serverUtils --> settings;
@@ -70,7 +48,6 @@ graph TD;
     settings --> clientUtils;
 
     site --> clientUtils;
-    site --> explorer;
     site --> grapher;
     site --> settings;
 ```

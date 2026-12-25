@@ -129,10 +129,10 @@ export const configureAlgolia = async () => {
         },
     })
 
-    const explorerViewsAndChartsIndexName = CHARTS_INDEX
+    const mdimViewsAndChartsIndexName = CHARTS_INDEX
 
     await client.setSettings({
-        indexName: explorerViewsAndChartsIndexName,
+        indexName: mdimViewsAndChartsIndexName,
         indexSettings: {
             ...baseSettings,
             searchableAttributes: [
@@ -154,13 +154,7 @@ export const configureAlgolia = async () => {
                 "custom",
                 "proximity",
             ],
-            customRanking: [
-                "desc(score)",
-                // For multiple explorer views with the same title, we want to avoid surfacing duplicates.
-                // So, rank a result with viewTitleIndexWithinExplorer=0 way more highly than one with 1, 2, etc.
-                "asc(viewTitleIndexWithinExplorer)",
-                "asc(titleLength)",
-            ],
+            customRanking: ["desc(score)", "asc(titleLength)"],
             attributesToSnippet: ["subtitle:24"],
             attributeForDistinct: "id",
             optionalWords: ["vs"],
@@ -218,7 +212,7 @@ export const configureAlgolia = async () => {
     }
 
     // Save synonyms for all indices
-    for (const indexName of [pagesIndexName, explorerViewsAndChartsIndexName]) {
+    for (const indexName of [pagesIndexName, mdimViewsAndChartsIndexName]) {
         await client.saveSynonyms({
             indexName,
             synonymHit: algoliaSynonyms,

@@ -10,7 +10,7 @@ interface BatchTagWithGptArgs {
 }
 
 /*
-Add LLM-suggested topics to eligible charts (and later posts, explorers).
+Add LLM-suggested topics to eligible charts (and later posts).
 
 Usage:
 $ yarn batchTagWithGpt --help

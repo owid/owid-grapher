@@ -196,12 +196,6 @@ $zindex-cookie-notice: $zindex-lightbox + 2;
 $zindex-adminbar: 99999;
 
 /*******************************************************************************
-  * Explorers
-  */
-
-$max-width-data-explorer: 1200px;
-
-/*******************************************************************************
 * Icons
 */
 
@@ -235,7 +229,7 @@ $margin-bottom-section-heading-ltp: 32px;
  * Motion
  *
  * Easing curves and durations for UI animation. Prefer these over hand-typed
- * values so motion stays consistent across the site, grapher and explorers.
+ * values so motion stays consistent across the site and grapher.
  *
  * Easing: use --ease-out for anything entering or leaving the screen (the
  * default choice), --ease-in-out only for something moving or morphing while

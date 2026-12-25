@@ -287,7 +287,6 @@ async function main(parsedArgs: parseArgs.ParsedArgs, dryRun: boolean) {
                  select configId from charts
                  union select chartConfigId from multi_dim_x_chart_configs
                  union select chartConfigId from narrative_charts
-                 union select chartConfigId from explorer_views
              )`
         )
 

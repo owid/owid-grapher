@@ -50,7 +50,6 @@ import {
 import { SiteAnalytics } from "../SiteAnalytics.js"
 import * as Sentry from "@sentry/react"
 import { match } from "ts-pattern"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import { SearchFilterPill } from "./SearchFilterPill.js"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faLineChart, faSearch } from "@fortawesome/free-solid-svg-icons"
@@ -110,7 +109,7 @@ const onSelect: AutocompleteSource<BaseItem>["onSelect"] = ({
 const getItemUrl: AutocompleteSource<BaseItem>["getItemUrl"] = ({ item }) =>
     item.slug as string
 
-// The slugs we index to Algolia don't include grapher/, explorers/, or data-insights/ subdirectories
+// The slugs we index to Algolia don't include grapher/ or data-insights/ subdirectories
 // Prepend them with this function when we need them
 const prependSubdirectoryToAlgoliaItemUrl = (item: BaseItem): string => {
     const indexName = item.__autocomplete_indexName as string
@@ -125,22 +124,6 @@ const prependSubdirectoryToAlgoliaItemUrl = (item: BaseItem): string => {
         })
         .with(CHARTS_INDEX, () => {
             return match(item.type as ChartRecordType)
-                .with(ChartRecordType.ExplorerView, () => {
-                    const url = new URL(
-                        urljoin(
-                            BAKED_BASE_URL,
-                            EXPLORERS_ROUTE_FOLDER,
-                            item.slug as string
-                        )
-                    )
-                    const queryParams = new URLSearchParams(
-                        item.queryParams as string
-                    )
-                    for (const [key, value] of queryParams) {
-                        url.searchParams.set(key, value)
-                    }
-                    return url.toString()
-                })
                 .with(ChartRecordType.Chart, () => {
                     return urljoin(BAKED_GRAPHER_URL, item.slug as string)
                 })
@@ -201,10 +184,7 @@ const algoliaItemTemplate: AutocompleteSource<BaseItem>["templates"] = {
 
         const { label: indexLabel, icon: indexIcon } = match(indexName)
             .with(CHARTS_INDEX, () => ({
-                label:
-                    item.type === ChartRecordType.ExplorerView
-                        ? "Explorer"
-                        : "Chart",
+                label: "Chart",
                 icon: faLineChart,
             }))
             .with(PAGES_INDEX, () => {

@@ -11,8 +11,8 @@ export const escapeJSONStringForInlineScript = (json: string): string =>
 // everything after it is parsed as HTML, which turns any free-text field into stored XSS.
 //
 // Prefer this over serializeJSONForHTML for inline scripts. That one pretty-prints and wraps
-// the payload in //EMBEDDED_JSON delimiters so it can be recovered from raw HTML later — only
-// the explorer needs that, and on a large payload the indentation is pure page weight.
+// the payload in //EMBEDDED_JSON delimiters so it can be recovered from raw HTML
+// later, and on a large payload the indentation is pure page weight.
 export const serializeJSONForInlineScript = (obj: unknown): string =>
     escapeJSONStringForInlineScript(JSON.stringify(obj))
 

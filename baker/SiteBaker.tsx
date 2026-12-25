@@ -54,12 +54,6 @@ import {
 import { execWrapper } from "../db/execWrapper.js"
 import { getCloudflarePagesRedirects } from "./redirects.js"
 import { bakeAllChangedGrapherPagesAndDeleteRemovedGraphers } from "./GrapherBaker.js"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
-import {
-    bakeAllExplorerRedirects,
-    bakeAllPublishedExplorers,
-} from "./ExplorerBaker.js"
-import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
 import { getAllImages } from "../db/model/Image.js"
 import { generateEmbedSnippet } from "../site/viteUtils.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
@@ -92,7 +86,6 @@ import {
 } from "../db/model/TagGraph.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import {
-    makeExplorerLinkedChart,
     makeGrapherLinkedChart,
     makeMultiDimLinkedChart,
 } from "../db/model/Gdoc/GdocBase.js"
@@ -130,7 +123,6 @@ import {
 import {
     getChartPageInputChecksums,
     getCountryProfileInputChecksums,
-    getExplorerPageInputChecksums,
     getGdocPostInputChecksums,
     getMultiDimPageInputChecksums,
     ChecksumInputs,
@@ -146,10 +138,7 @@ type PrefetchedAttachments = {
         charts: Record<number, ArchiveContext | undefined>
         multiDims: Record<number, ArchiveContext | undefined>
     }
-    linkedCharts: {
-        graphers: Record<string, LinkedChart>
-        explorers: Record<string, LinkedChart>
-    }
+    linkedCharts: Record<string, LinkedChart>
     linkedNarrativeCharts: Record<string, NarrativeChartInfo>
     linkedStaticViz: Record<string, LinkedStaticViz>
     // For the carousel at the bottom of announcement pages
@@ -166,7 +155,6 @@ const wordpressSteps = ["assets", "blogIndex", "redirects", "rss"] as const
 const nonWordpressSteps = [
     "specialPages",
     "countryProfiles",
-    "explorers",
     "charts",
     "multiDimPages",
     "gdocPosts",
@@ -200,7 +188,6 @@ export class SiteBaker {
     private readonly bakedSiteDir: string
     baseUrl: string
     progressBar: ProgressBar
-    explorerAdminServer: ExplorerAdminServer
     bakeSteps: BakeStepConfig
     private readonly incremental: boolean
     private readonly _renderedProfileEntityCodes: Map<string, string[]> =
@@ -228,7 +215,6 @@ export class SiteBaker {
                 renderThrottle: 0,
             }
         )
-        this.explorerAdminServer = new ExplorerAdminServer()
     }
 
     private _bakeState: Promise<BakeState> | undefined
@@ -374,7 +360,6 @@ export class SiteBaker {
                             profileTemplate.linkedDocumentIds,
                             profileTemplate.linkedImageFilenames,
                             profileTemplate.linkedChartSlugs.grapher,
-                            profileTemplate.linkedChartSlugs.explorer,
                             profileTemplate.linkedNarrativeChartNames,
                             profileTemplate.linkedStaticVizNames,
                         ]
@@ -385,10 +370,7 @@ export class SiteBaker {
                     profileTemplate.linkedDocuments =
                         attachments.linkedDocuments
                     profileTemplate.imageMetadata = attachments.imageMetadata
-                    profileTemplate.linkedCharts = {
-                        ...attachments.linkedCharts.graphers,
-                        ...attachments.linkedCharts.explorers,
-                    }
+                    profileTemplate.linkedCharts = attachments.linkedCharts
                     await profileTemplate.loadLinkedIndicators(knex)
                     profileTemplate.linkedNarrativeCharts =
                         attachments.linkedNarrativeCharts
@@ -541,15 +523,7 @@ export class SiteBaker {
     _prefetchedAttachmentsCache: PrefetchedAttachments | undefined = undefined
     private async getPrefetchedGdocAttachments(
         knex: db.KnexReadonlyTransaction,
-        picks?: [
-            string[],
-            string[],
-            string[],
-            string[],
-            string[],
-            string[],
-            string[],
-        ]
+        picks?: [string[], string[], string[], string[], string[], string[]]
     ): Promise<PrefetchedAttachments> {
         if (!this._prefetchedAttachmentsCache) {
             this._prefetchedAttachmentsCache = await traceJob(
@@ -573,26 +547,6 @@ export class SiteBaker {
                     ).then((images) => _.keyBy(images, "filename"))
                     console.log(
                         `✅ Prefetched ${Object.keys(imageMetadataDictionary).length} images`
-                    )
-
-                    console.log("Prefetching explorers")
-                    const publishedExplorersBySlug =
-                        await this.explorerAdminServer
-                            .getAllPublishedExplorersBySlugCached(knex)
-                            .then((results) =>
-                                _.mapValues(results, (explorer) => {
-                                    return makeExplorerLinkedChart(
-                                        {
-                                            slug: explorer.slug,
-                                            title: explorer.explorerTitle,
-                                            subtitle: explorer.explorerSubtitle,
-                                        },
-                                        explorer.slug
-                                    )
-                                })
-                            )
-                    console.log(
-                        `✅ Prefetched ${Object.keys(publishedExplorersBySlug).length} explorers`
                     )
 
                     console.log("Prefetching archived versions")
@@ -714,10 +668,7 @@ export class SiteBaker {
                             charts: archivedVersions.charts,
                             multiDims: archivedVersions.multiDims,
                         },
-                        linkedCharts: {
-                            explorers: publishedExplorersBySlug,
-                            graphers: publishedChartsBySlug,
-                        },
+                        linkedCharts: publishedChartsBySlug,
                         linkedNarrativeCharts: narrativeChartsInfoByName,
                         linkedStaticViz: staticVizByName,
                         latestAnnouncementsByType,
@@ -732,7 +683,6 @@ export class SiteBaker {
                 linkedDocumentIds,
                 imageFilenames,
                 linkedGrapherSlugs,
-                linkedExplorerSlugs,
                 linkedNarrativeChartNames,
                 linkedStaticVizNames,
             ] = picks
@@ -746,11 +696,6 @@ export class SiteBaker {
                 .map((gdoc) => gdoc["featured-image"])
                 .filter((filename): filename is string => !!filename)
 
-            const linkedGrapherCharts = _.pick(
-                this._prefetchedAttachmentsCache.linkedCharts.graphers,
-                linkedGrapherSlugs
-            )
-
             return {
                 donors: this._prefetchedAttachmentsCache.donors,
                 linkedDocuments,
@@ -763,18 +708,10 @@ export class SiteBaker {
                 archivedVersions:
                     this._prefetchedAttachmentsCache.archivedVersions,
 
-                linkedCharts: {
-                    graphers: {
-                        ...linkedGrapherCharts,
-                    },
-                    explorers: {
-                        ..._.pick(
-                            this._prefetchedAttachmentsCache.linkedCharts
-                                .explorers,
-                            linkedExplorerSlugs
-                        ),
-                    },
-                },
+                linkedCharts: _.pick(
+                    this._prefetchedAttachmentsCache.linkedCharts,
+                    linkedGrapherSlugs
+                ),
                 linkedAuthors:
                     this._prefetchedAttachmentsCache.linkedAuthors.filter(
                         (author) => authorNames.includes(author.name)
@@ -877,7 +814,6 @@ export class SiteBaker {
                             publishedGdoc.linkedDocumentIds,
                             publishedGdoc.linkedImageFilenames,
                             publishedGdoc.linkedChartSlugs.grapher,
-                            publishedGdoc.linkedChartSlugs.explorer,
                             publishedGdoc.linkedNarrativeChartNames,
                             publishedGdoc.linkedStaticVizNames,
                         ]
@@ -886,10 +822,7 @@ export class SiteBaker {
                     publishedGdoc.linkedAuthors = attachments.linkedAuthors
                     publishedGdoc.linkedDocuments = attachments.linkedDocuments
                     publishedGdoc.imageMetadata = attachments.imageMetadata
-                    publishedGdoc.linkedCharts = {
-                        ...attachments.linkedCharts.graphers,
-                        ...attachments.linkedCharts.explorers,
-                    }
+                    publishedGdoc.linkedCharts = attachments.linkedCharts
                     await publishedGdoc.loadLinkedIndicators(knex)
                     publishedGdoc.linkedNarrativeCharts =
                         attachments.linkedNarrativeCharts
@@ -1072,31 +1005,7 @@ export class SiteBaker {
             renderNotFoundPage()
         )
         await this.bakeSpecialPage(`${this.bakedSiteDir}/sitemap.xml`, () =>
-            makeSitemap(this.explorerAdminServer, knex)
-        )
-    }
-
-    private async bakeExplorers(knex: db.KnexReadonlyTransaction) {
-        if (!this.bakeSteps.has("explorers")) return
-        this.progressBar.tick({ name: "Baking explorers" })
-
-        await bakeAllExplorerRedirects(
-            this.bakedSiteDir,
-            this.explorerAdminServer,
-            knex
-        )
-
-        await this.bakeChangedPages(
-            knex,
-            "explorers",
-            (inputs) => getExplorerPageInputChecksums(knex, inputs),
-            (slugsToBake) =>
-                bakeAllPublishedExplorers(
-                    `${this.bakedSiteDir}/${EXPLORERS_ROUTE_FOLDER}`,
-                    this.explorerAdminServer,
-                    knex,
-                    slugsToBake
-                )
+            makeSitemap(knex)
         )
     }
 
@@ -1228,7 +1137,6 @@ export class SiteBaker {
                             dataInsight.linkedDocumentIds,
                             dataInsight.linkedImageFilenames,
                             dataInsight.linkedChartSlugs.grapher,
-                            dataInsight.linkedChartSlugs.explorer,
                             dataInsight.linkedNarrativeChartNames,
                             dataInsight.linkedStaticVizNames,
                         ]
@@ -1238,10 +1146,7 @@ export class SiteBaker {
                         ...attachments.imageMetadata,
                         ...latestDataInsightsImageMetadata,
                     }
-                    dataInsight.linkedCharts = {
-                        ...attachments.linkedCharts.graphers,
-                        ...attachments.linkedCharts.explorers,
-                    }
+                    dataInsight.linkedCharts = attachments.linkedCharts
                     dataInsight.linkedStaticViz = attachments.linkedStaticViz
                     await dataInsight.loadAndClearLinkedCallouts(knex)
                     dataInsight.latestDataInsights = latestDataInsights
@@ -1289,7 +1194,6 @@ export class SiteBaker {
                             publishedAuthor.linkedDocumentIds,
                             publishedAuthor.linkedImageFilenames,
                             publishedAuthor.linkedChartSlugs.grapher,
-                            publishedAuthor.linkedChartSlugs.explorer,
                             publishedAuthor.linkedNarrativeChartNames,
                             publishedAuthor.linkedStaticVizNames,
                         ]
@@ -1298,10 +1202,7 @@ export class SiteBaker {
                     // We don't need these to be attached to the gdoc in the current
                     // state of author pages. We'll keep them here as documentation
                     // of intent, until we need them.
-                    // publishedAuthor.linkedCharts = {
-                    //     ...attachments.linkedCharts.graphers,
-                    //     ...attachments.linkedCharts.explorers,
-                    // }
+                    // publishedAuthor.linkedCharts = attachments.linkedCharts
                     // publishedAuthor.linkedAuthors = attachments.linkedAuthors
 
                     // Attach documents metadata linked to in the "featured work" section
@@ -1517,8 +1418,8 @@ export class SiteBaker {
                 JSON.stringify(Object.fromEntries(grapherRedirects), null, 2)
             )
 
-            // Per-slug explorer redirects, resolved by the explorers Cloudflare Pages
-            // Function (see functions/_common/redirectTools.ts). Each value is either
+            // Redirects from the retired explorers to multi-dims, resolved by the
+            // explorers Cloudflare Pages Function (see functions/_common/redirectTools.ts). Each value is either
             // a plain target slug or a query-param decision tree.
             const explorerRedirects = await getExplorerRedirects(knex, "")
             await this.stageWrite(
@@ -1541,7 +1442,6 @@ export class SiteBaker {
     private async _bakeNonWordpressPages(knex: db.KnexReadonlyTransaction) {
         await this.bakeSpecialPages(knex)
         await this.bakeCountryProfiles(knex)
-        await this.bakeExplorers(knex)
         if (this.bakeSteps.has("charts")) {
             this.progressBar.tick({
                 name: "Baking all changed grapher pages and deleting removed graphers",

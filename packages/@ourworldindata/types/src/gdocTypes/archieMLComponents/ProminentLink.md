@@ -21,7 +21,7 @@ url: https://docs.google.com/document/d/1MSK510rncMZBqM4yaIkeq4D4N0L70NIO5dt8rzX
 ## Properties
 
 - `url`: The link target — a Google Doc URL of a published gdoc, a
-  Grapher or explorer URL, or an external URL. Required; without it the
+  Grapher URL, or an external URL. Required; without it the
   block is dropped and reported as a parse error. For internal targets,
   passing just `url` is enough — the other fields are auto-fetched.
 - `title`: The tile's headline. Omitted on an internal link, the linked

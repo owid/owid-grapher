@@ -235,15 +235,6 @@ function createColumns(ctx: {
                             Grapher page
                         </Button>
                     )}
-                    {dataInsight.explorerUrl && (
-                        <Button
-                            href={dataInsight.explorerUrl}
-                            target="_blank"
-                            icon={linkIcon}
-                        >
-                            Explorer view
-                        </Button>
-                    )}
                     {dataInsight.figmaUrl && (
                         <Button
                             href={dataInsight.figmaUrl}

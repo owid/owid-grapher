@@ -15,7 +15,7 @@ export const GRAPHER_NARRATIVE_CHART_CONFIG_FIGURE_ATTR =
 
 export const GRAPHER_ROUTE_FOLDER = "grapher"
 
-export const GRAPHER_PAGE_BODY_CLASS = "StandaloneGrapherOrExplorerPage"
+export const GRAPHER_PAGE_BODY_CLASS = "StandaloneGrapherPage"
 export const GRAPHER_IS_IN_IFRAME_CLASS = "IsInIframe"
 export const GRAPHER_TIMELINE_CLASS = "GrapherTimeline"
 export const GRAPHER_SIDE_PANEL_CLASS = "side-panel"

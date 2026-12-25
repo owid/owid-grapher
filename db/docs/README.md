@@ -6,11 +6,10 @@ The most important tables are:
 - analytics_grapher_views: chart views for all our charts. Where analytics_pageviews captures views at the page level (data page, grapher page), analytics_grapher_views captures views at the chart level, whenever charts are scrolled into view. In some environments this table might be empty, but in general this is a useful table to join content with so that you can sort by chart views descending and show the most viewed charts first.
 - charts: stores standalone charts that are published at https://ourworldindata.org/grapher/SLUG. Charts are rendered as data pages on our website.
 - chart_configs: stores the actual JSON configuration for all charts that we have anywhere in our system.
-- chart_references_view: view that aggregates chart reference and usage counts (narrative charts, gdocs references, explorer references) used across admin interfaces.
+- chart_references_view: view that aggregates chart reference and usage counts (narrative charts, gdocs references, static viz references) used across admin interfaces.
 - chart_slug_redirects: redirects for charts - this table needs to be taken into account when looking up charts by slug as several slugs can point to one standalone chart
 - dods: Our Detail-on-Demands entry that our website uses to explain many technical terms when hovering over them
-- explorers: Our data explorers (collections of multiple charts with drop-downs to switch between them), published at https://ourworldindata.org/explorers/SLUG
-- multi_dim_data_pages: Our new multi-dim charts that also live under https://ourworldindata.org/grapher/SLUG. Similar to explorers in functionality but support data page features.
+- multi_dim_data_pages: Our new multi-dim charts that also live under https://ourworldindata.org/grapher/SLUG: collections of charts with drop-downs to switch between them. They replaced our former explorers.
 - multi_dim_redirects: Redirects from graphers, explorers or multi-dims to multi-dims. Important to consider when resolving URLs that point to any of the aforementioned types of content.
 - origins: Describe data sources (e.g. a UN division, the WHO, an academic group that published a paper)
 - posts_gdocs: The heart of our CMS. This table stores practically all the text on our website. The original text is written in Google Docs using ArchieML. This table contains the ArchieML content serialized to JSON.

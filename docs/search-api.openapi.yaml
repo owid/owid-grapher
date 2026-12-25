@@ -391,19 +391,18 @@ components:
           example: "Default"
         source:
           type: string
-          description: The chart's data sources as its footer shows them, in plain text. Not set for explorer views.
+          description: The chart's data sources as its footer shows them, in plain text.
           example: "Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024)"
         type:
           type: string
           enum:
             - chart
-            - explorerView
             - multiDimView
           description: Type of visualization
           example: "chart"
         queryParams:
           type: string
-          description: URL query parameters for explorer or multi-dimensional views
+          description: URL query parameters for multi-dimensional views
           example: "tab=chart&time=2020"
         availableEntities:
           type: array

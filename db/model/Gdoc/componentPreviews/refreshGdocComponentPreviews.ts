@@ -3,7 +3,6 @@ import pMap from "p-map"
 import { GdocComponentPreviewRefreshResult } from "@ourworldindata/types"
 import {
     CLOUDFLARE_IMAGES_URL,
-    GDOCS_CHART_PREVIEW_EXPLORER_URL,
     GDOCS_CHART_PREVIEW_GRAPHER_URL,
 } from "../../../../settings/serverSettings.js"
 import { OwidGoogleAuth } from "../../../OwidGoogleAuth.js"
@@ -56,7 +55,6 @@ async function checkImageRenders(imageUrl: string): Promise<string | null> {
 
 const PREVIEW_URL_PREFIXES = [
     GDOCS_CHART_PREVIEW_GRAPHER_URL,
-    GDOCS_CHART_PREVIEW_EXPLORER_URL,
     CLOUDFLARE_IMAGES_URL,
 ].filter(Boolean)
 

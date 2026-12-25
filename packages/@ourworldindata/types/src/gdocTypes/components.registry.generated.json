@@ -84,7 +84,7 @@
       "sourceFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/AllCharts.ts",
       "sidecarFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/AllCharts.md",
       "prose": {
-        "intro": "Lists every chart and multi-dim view tagged with any of the document's tags. The block needs at least one tag on the document (set in the admin).\n\nThe charts and multi-dim views come from Algolia, picked and ordered as the site search does (explorer views are left out).\n\nThe heading reads \"All charts on <first tag's name> (N charts)\". Each row shows the chart title, its variant name and its source line. It also shows up to three tab thumbnails that switch the live chart preview.\n\n```archie\n{.all-charts}\n{}\n```",
+        "intro": "Lists every chart and multi-dim view tagged with any of the document's tags. The block needs at least one tag on the document (set in the admin).\n\nThe charts and multi-dim views come from Algolia, picked and ordered as the site search does.\n\nThe heading reads \"All charts on <first tag's name> (N charts)\". Each row shows the chart title, its variant name and its source line. It also shows up to three tab thumbnails that switch the live chart preview.\n\n```archie\n{.all-charts}\n{}\n```",
         "whenToUse": "- Topic pages that should surface every chart associated with the topic.",
         "whenNotToUse": "- You want to hand-pick a small number of related charts — use\n  `{.chart-rows}` or `{.additional-charts}`."
       },
@@ -313,8 +313,8 @@
       "sourceFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/Chart.ts",
       "sidecarFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/Chart.md",
       "prose": {
-        "intro": "A Grapher chart, explorer, or MDIM embed. The default component for showing\nan interactive Our World in Data chart inline.\n\n```archie\n{.chart}\nurl: https://ourworldindata.org/grapher/unemployment-rate\n{}\n```",
-        "whenToUse": "- A standalone chart readers should be able to interact with.\n- An explorer (same block, different URL under `/explorers/`).\n- An MDIM, with or without controls (set `hideControls=true` in the URL).",
+        "intro": "A Grapher chart or MDIM embed. The default component for showing\nan interactive Our World in Data chart inline.\n\n```archie\n{.chart}\nurl: https://ourworldindata.org/grapher/unemployment-rate\n{}\n```",
+        "whenToUse": "- A standalone chart readers should be able to interact with.\n- An MDIM, with or without controls (set `hideControls=true` in the URL).",
         "whenNotToUse": "- Prefer `{.narrative-chart}` when the chart is making a specific argument\n  in the article — narrative charts lock selection/title so future data\n  updates don't change the point being made.\n- Prefer `{.pull-chart}` to reference a chart without giving it full width.",
         "notes": "Pair two chart blocks with opposite `visibility` to serve a different\naspect ratio per layout.\n\nFor an MDIM, prefer creating a narrative chart over overriding its title:\nselect the view you want on its datapage, open the share menu, and choose\n\"Create narrative chart\"."
       },
@@ -331,7 +331,7 @@
           "name": "url",
           "type": "string",
           "optional": false,
-          "description": "The chart to show — a Grapher, explorer or MDIM URL. Query params in the URL are kept, so they are how you preselect countries or a tab, and how you hide an explorer's or MDIM's drop-downs (`?hideControls=true`); separate several with `&`. An MDIM with no dimension params shows its default view; add the view's dimension query params (e.g. `?metric=unvaccinated&antigen=comparison`) to select one specific view instead."
+          "description": "The chart to show — a Grapher or MDIM URL. Query params in the URL are kept, so they are how you preselect countries or a tab, and how you hide an MDIM's drop-downs (`?hideControls=true`); separate several with `&`. An MDIM with no dimension params shows its default view; add the view's dimension query params (e.g. `?metric=unvaccinated&antigen=comparison`) to select one specific view instead."
         },
         {
           "name": "height",
@@ -343,7 +343,7 @@
           "name": "size",
           "type": "\"narrow\" | \"wide\" | \"widest\"",
           "optional": false,
-          "description": "How wide the chart sits. `wide` (what you get when it is omitted) is a little wider than the body text, `narrow` matches the text column, `widest` spans the full page. On phones every size fills the screen width. An explorer with its drop-downs showing always spans the full page, whatever `size` says; an MDIM does not, so give an MDIM that keeps its drop-downs `size: widest` to lay it out the same way."
+          "description": "How wide the chart sits. `wide` (what you get when it is omitted) is a little wider than the body text, `narrow` matches the text column, `widest` spans the full page. On phones every size fills the screen width. Give an MDIM that keeps its drop-downs `size: widest`, so that they have room."
         },
         {
           "name": "caption",
@@ -681,7 +681,7 @@
           "name": "url",
           "type": "string",
           "optional": false,
-          "description": "The chart the values come from — a Grapher or explorer URL that selects exactly one country via the `country` query parameter (e.g. `?country=CAN`). Required; without it, or with zero or several countries, the block is dropped."
+          "description": "The chart the values come from — a Grapher URL that selects exactly one country via the `country` query parameter (e.g. `?country=CAN`). Required; without it, or with zero or several countries, the block is dropped."
         },
         {
           "name": "content",
@@ -866,7 +866,7 @@
       "sourceFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/ExploreDataSection.ts",
       "sidecarFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/ExploreDataSection.md",
       "prose": {
-        "intro": "A blue-background section with a chart icon and title, wrapping any\nGdoc content. Used on linear topic pages to group the\n\"explore the data\" charts/explorers.\n\n```archie\n{.explore-data-section}\ntitle: Explore the data\n[.+content]\n[.+guided-chart]\n{ .sticky-right }\n[.+right]\n{.chart}\nurl: https://ourworldindata.org/grapher/religious-composition\nsize: wide\n{}\n[]\n[.+left]\n{.heading}\ntext: Global data on religious affiliation from Pew Research Center\nlevel: 2\n{}\nThis page features a range of data on religious affiliation: the share of people who are religious, what religion they belong to, and how these patterns have been changing over time.\nThis is based on self-identification: what people <i>say</i> about their religious affiliation.\nIn this chart, you can explore this data in more granular detail for each country.\nHere are a few insights from these key indicators:\n[.list]\n* Levels of religiosity <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=discrete-bar&time=2020&country=OWID_WRL%7EIND%7EIDN%7EGBR%7EUSA%7ECHN%7EJPN%7EKOR%7EVNM%7ECZE&religion=any_religion&indicator=share\" class=\"guided-chart-link\">can vary from</a> as high as almost 100% in some countries (such as India) and as low as 10% in others (such as China). You can add and remove other countries to compare.\n* The share of people who are religious <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=slope&time=earliest..2020&country=USA%7EGBR%7ENOR%7EFRA%7EAUS%7ECAN&religion=any_religion&indicator=share\" class=\"guided-chart-link\">has declined substantially</a> in many countries between 2010 and 2020, including the United States, Canada, Australia, and much of Europe.\n* The geographical distribution of particular religions varies a lot. Christianity <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=christians&indicator=share\" class=\"guided-chart-link\">is very widespread</a>, with high population shares across Europe, North and South America, and much of Africa. Islam is more concentrated, but still <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=muslims&indicator=share\" class=\"guided-chart-link\">has high shares</a> across multiple regions, including North Africa, the Middle East, and Southeast Asia. Religions such as Hinduism and Buddhism are very geographically concentrated; <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=hindus&indicator=share\" class=\"guided-chart-link\">Hinduism in South Asia</a> and <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=buddhists&indicator=share\" class=\"guided-chart-link\">Buddhism in South-East and East Asia</a>.\n* Rates and absolute numbers can give a very different perspective. While <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=discrete-bar&time=latest&country=IND%7EIDN%7EPAK%7EBGD%7ENGA%7EEGY%7EIRN%7ETUR&religion=muslims&indicator=share\" class=\"guided-chart-link\">just 15% of people</a> in India identify as Muslim, compared to 97% in its neighbor, Pakistan, it has <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=discrete-bar&time=latest&country=IND%7EIDN%7EPAK%7EBGD%7ENGA%7EEGY%7EIRN%7ETUR&religion=muslims&indicator=count_unrounded\" class=\"guided-chart-link\">almost the same number</a> of Muslims in total.\n[]\n[]\n{}\n[]\n[]\n{}\n```",
+        "intro": "A blue-background section with a chart icon and title, wrapping any\nGdoc content. Used on linear topic pages to group the\n\"explore the data\" charts.\n\n```archie\n{.explore-data-section}\ntitle: Explore the data\n[.+content]\n[.+guided-chart]\n{ .sticky-right }\n[.+right]\n{.chart}\nurl: https://ourworldindata.org/grapher/religious-composition\nsize: wide\n{}\n[]\n[.+left]\n{.heading}\ntext: Global data on religious affiliation from Pew Research Center\nlevel: 2\n{}\nThis page features a range of data on religious affiliation: the share of people who are religious, what religion they belong to, and how these patterns have been changing over time.\nThis is based on self-identification: what people <i>say</i> about their religious affiliation.\nIn this chart, you can explore this data in more granular detail for each country.\nHere are a few insights from these key indicators:\n[.list]\n* Levels of religiosity <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=discrete-bar&time=2020&country=OWID_WRL%7EIND%7EIDN%7EGBR%7EUSA%7ECHN%7EJPN%7EKOR%7EVNM%7ECZE&religion=any_religion&indicator=share\" class=\"guided-chart-link\">can vary from</a> as high as almost 100% in some countries (such as India) and as low as 10% in others (such as China). You can add and remove other countries to compare.\n* The share of people who are religious <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=slope&time=earliest..2020&country=USA%7EGBR%7ENOR%7EFRA%7EAUS%7ECAN&religion=any_religion&indicator=share\" class=\"guided-chart-link\">has declined substantially</a> in many countries between 2010 and 2020, including the United States, Canada, Australia, and much of Europe.\n* The geographical distribution of particular religions varies a lot. Christianity <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=christians&indicator=share\" class=\"guided-chart-link\">is very widespread</a>, with high population shares across Europe, North and South America, and much of Africa. Islam is more concentrated, but still <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=muslims&indicator=share\" class=\"guided-chart-link\">has high shares</a> across multiple regions, including North Africa, the Middle East, and Southeast Asia. Religions such as Hinduism and Buddhism are very geographically concentrated; <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=hindus&indicator=share\" class=\"guided-chart-link\">Hinduism in South Asia</a> and <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=map&religion=buddhists&indicator=share\" class=\"guided-chart-link\">Buddhism in South-East and East Asia</a>.\n* Rates and absolute numbers can give a very different perspective. While <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=discrete-bar&time=latest&country=IND%7EIDN%7EPAK%7EBGD%7ENGA%7EEGY%7EIRN%7ETUR&religion=muslims&indicator=share\" class=\"guided-chart-link\">just 15% of people</a> in India identify as Muslim, compared to 97% in its neighbor, Pakistan, it has <a href=\"#guide:https://ourworldindata.org/grapher/religious-composition?tab=discrete-bar&time=latest&country=IND%7EIDN%7EPAK%7EBGD%7ENGA%7EEGY%7EIRN%7ETUR&religion=muslims&indicator=count_unrounded\" class=\"guided-chart-link\">almost the same number</a> of Muslims in total.\n[]\n[]\n{}\n[]\n[]\n{}\n```",
         "whenToUse": "- On linear topic pages to introduce the charts-and-data portion of\n  the page.",
         "whenNotToUse": "- On regular topic pages or articles."
       },
@@ -895,7 +895,7 @@
           "name": "content",
           "type": "OwidEnrichedGdocBlock[]",
           "optional": false,
-          "description": "The wrapped blocks, authored as a `[.+content]` freeform section — typically guided charts, sticky containers, or explorers. Required."
+          "description": "The wrapped blocks, authored as a `[.+content]` freeform section — typically guided charts, sticky containers, or MDIMs. Required."
         }
       ],
       "valueProps": [
@@ -912,7 +912,7 @@
       "prose": {
         "intro": "A grid of tiles linking to data explorers. Typically shown on the\nhomepage. Each tile pulls its icon from the explorer's tag in admin.\n\n```archie\n{.explorer-tiles}\ntitle: Data explorers\nsubtitle: Interactive visualization tools to explore a wide range of related indicators.\n[.explorers]\nurl: https://ourworldindata.org/explorers/poverty-explorer\nurl: https://ourworldindata.org/grapher/population-and-demography\nurl: https://ourworldindata.org/grapher/global-health\nurl: https://ourworldindata.org/grapher/energy-mix\n[]\n{}\n```",
         "whenToUse": "- On the homepage to feature OWID data explorers.",
-        "whenNotToUse": "- For a single explorer embed — use `{.chart}` with the explorer URL."
+        "whenNotToUse": "- For a single data explorer embed — use `{.chart}` with its URL."
       },
       "examples": [
         {
@@ -939,7 +939,7 @@
           "name": "explorers",
           "type": "{ url: string }[]",
           "optional": false,
-          "description": "The tiles, authored as an `[.explorers]` section with one `url:` line per tile. Supply exactly 4 URLs, each an explorer or a multi-dim data page — any other kind of URL drops the whole block with a parse error. Each tile's title comes from the explorer itself, and its icon from the explorer's tag in the admin, so every explorer must be tagged and the tag needs an icon in the repo's tag-icons folder."
+          "description": "The tiles, authored as an `[.explorers]` section with one `url:` line per tile. Supply exactly 4 URLs, each a multi-dim data page (an old `/explorers/` URL that redirects to one works too) — any other kind of URL drops the whole block with a parse error. Each tile's title comes from the explorer itself, and its icon from the explorer's tag in the admin, so every explorer must be tagged and the tag needs an icon in the repo's tag-icons folder."
         }
       ],
       "valueProps": [],
@@ -1006,7 +1006,7 @@
       "sidecarFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/GraySection.md",
       "prose": {
         "intro": "A full-width section with a light-gray background. Wraps any other\nArchieML content to visually set it apart from the surrounding prose.\n\n```archie\n[.+gray-section]\n{.heading}\ntext: Explore Data on Energy\nlevel: 1\n{}\n{.chart}\nurl: https://ourworldindata.org/grapher/energy-mix?metric=per_capita&source=total&country=USA~GBR~CHN~OWID_WRL~IND~BRA~ZAF&tab=map&hideControls=false\nsize: widest\n{}\n[]\n```",
-        "whenToUse": "- To group a small set of related blocks into a visually distinct section\n  (e.g. a methods callout that includes a heading and a few paragraphs).\n- Featuring an explorer or chart with an explanation beneath it.",
+        "whenToUse": "- To group a small set of related blocks into a visually distinct section\n  (e.g. a methods callout that includes a heading and a few paragraphs).\n- Featuring a chart with an explanation beneath it.",
         "whenNotToUse": "- For single-block callouts — use `{.callout}` instead (smaller, inline).\n- For recirculation modules — use `{.recirc}`."
       },
       "examples": [
@@ -1022,7 +1022,7 @@
           "name": "items",
           "type": "OwidEnrichedGdocBlock[]",
           "optional": false,
-          "description": "The wrapped content. There is no named key — the block is itself a freeform section, so everything between `[.+gray-section]` and the closing `[]` renders on the gray background. Any blocks are allowed (headings, text, charts, explorers, …); an empty section renders an empty gray band."
+          "description": "The wrapped content. There is no named key — the block is itself a freeform section, so everything between `[.+gray-section]` and the closing `[]` renders on the gray background. Any blocks are allowed (headings, text, charts, …); an empty section renders an empty gray band."
         }
       ],
       "valueProps": [],
@@ -1045,7 +1045,7 @@
       "sourceFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/GuidedChart.ts",
       "sidecarFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/GuidedChart.md",
       "prose": {
-        "intro": "A scroll-driven chart where links in the body text drive updates to a\nsingle chart (Grapher or MDIM; explorers are not supported). Link syntax\nis a grapher URL prefixed with `#guide:` — e.g.\n`#guide:https://ourworldindata.org/grapher/life-expectancy?country=~NZL`.\nAll `#guide:` links in the section must share the same slug; only query\nparams (selection, time, tab, etc.) can change.\n\n```archie\n[.+guided-chart]\n{ .sticky-right }\n[.+right]\n{.chart}\nurl: https://ourworldindata.org/grapher/plastic-waste-generation\nsize: wide\n{}\n[]\n[.+left]\n{.heading}\ntext: How much plastic waste is generated\nlevel: 2\n{}\nOne metric commonly cited in discussions of plastics is how much waste is generated in the first place.\nWhile this does not necessarily translate into how much <i>pollution</i> is generated (as we described above, and will come on to next), it gives us some idea of how much plastic is used, and how much waste countries will need to deal with if they want to manage this well.\nIn this chart, you can explore data on plastic waste generation, both in total quantities produced by a country or income group and per capita. This data is for municipal plastic waste generated by households only. It does not include waste generated by industry or construction, or oceanic sources such as fishing gear.\nFrom this data, we see:\n[.list]\n* Most of the <a href=\"#guide:https://ourworldindata.org/grapher/plastic-waste-generation?tab=chart&country=CHN%7EIND%7EUSA%7EBRA%7EIDN%7ERUS%7EJPN&mapSelect=%7EOWID_HIC&measure=total\" class=\"guided-chart-link\">largest producers of plastic waste</a> are, unsurprisingly, the world’s most populous countries: China and India top the list. The United States, Brazil, and Indonesia complete the top five because they all have reasonably large populations and have relatively high levels of plastic use per person.\n* When <a href=\"#guide:https://ourworldindata.org/grapher/plastic-waste-generation?tab=map&measure=per_person\" class=\"guided-chart-link\">adjusted for population</a>, countries across Europe, North America, and Oceania generate much more plastic waste per person than other regions.\n* This is reflected in the <a href=\"#guide:https://ourworldindata.org/grapher/plastic-waste-generation?tab=chart&country=OWID_LIC%7EOWID_HIC%7EOWID_LMC%7EOWID_UMC&mapSelect=%7EOWID_LIC&measure=per_person\" class=\"guided-chart-link\">breakdowns by income group</a>: people in high-income countries generate more than four times as much plastic waste as those in low-income one, and twice as much as those in upper-middle income countries.\n[]\n[]\n{}\n[]\n```",
+        "intro": "A scroll-driven chart where links in the body text drive updates to a\nsingle chart (Grapher or MDIM). Link syntax\nis a grapher URL prefixed with `#guide:` — e.g.\n`#guide:https://ourworldindata.org/grapher/life-expectancy?country=~NZL`.\nAll `#guide:` links in the section must share the same slug; only query\nparams (selection, time, tab, etc.) can change.\n\n```archie\n[.+guided-chart]\n{ .sticky-right }\n[.+right]\n{.chart}\nurl: https://ourworldindata.org/grapher/plastic-waste-generation\nsize: wide\n{}\n[]\n[.+left]\n{.heading}\ntext: How much plastic waste is generated\nlevel: 2\n{}\nOne metric commonly cited in discussions of plastics is how much waste is generated in the first place.\nWhile this does not necessarily translate into how much <i>pollution</i> is generated (as we described above, and will come on to next), it gives us some idea of how much plastic is used, and how much waste countries will need to deal with if they want to manage this well.\nIn this chart, you can explore data on plastic waste generation, both in total quantities produced by a country or income group and per capita. This data is for municipal plastic waste generated by households only. It does not include waste generated by industry or construction, or oceanic sources such as fishing gear.\nFrom this data, we see:\n[.list]\n* Most of the <a href=\"#guide:https://ourworldindata.org/grapher/plastic-waste-generation?tab=chart&country=CHN%7EIND%7EUSA%7EBRA%7EIDN%7ERUS%7EJPN&mapSelect=%7EOWID_HIC&measure=total\" class=\"guided-chart-link\">largest producers of plastic waste</a> are, unsurprisingly, the world’s most populous countries: China and India top the list. The United States, Brazil, and Indonesia complete the top five because they all have reasonably large populations and have relatively high levels of plastic use per person.\n* When <a href=\"#guide:https://ourworldindata.org/grapher/plastic-waste-generation?tab=map&measure=per_person\" class=\"guided-chart-link\">adjusted for population</a>, countries across Europe, North America, and Oceania generate much more plastic waste per person than other regions.\n* This is reflected in the <a href=\"#guide:https://ourworldindata.org/grapher/plastic-waste-generation?tab=chart&country=OWID_LIC%7EOWID_HIC%7EOWID_LMC%7EOWID_UMC&mapSelect=%7EOWID_LIC&measure=per_person\" class=\"guided-chart-link\">breakdowns by income group</a>: people in high-income countries generate more than four times as much plastic waste as those in low-income one, and twice as much as those in upper-middle income countries.\n[]\n[]\n{}\n[]\n```",
         "whenToUse": "- Walking readers through different views of the same chart inline.\n- Pairing a chart with prose where clicking phrases updates the chart.",
         "whenNotToUse": "- The chart and text are independent — use `{.chart}` in a `{.sticky-left}`\n  / `{.sticky-right}` layout.\n- You need more than one chart slug — guided-chart sections must have\n  exactly one chart.",
         "notes": "Designed for `{.sticky-left}` / `{.sticky-right}` two-column layouts but\nworks in a single column too. Multiple guided-chart sections per page are\nfine.\n\nCan contain a `{.chart-rows}` block — clicking a row updates the main\nchart rather than navigating away. In guided-chart mode, `title` and\n`source` on the chart-rows are hidden."
@@ -1159,7 +1159,7 @@
           "name": "featuredWork",
           "type": "EnrichedBlockHomepageIntroPost[]",
           "optional": false,
-          "description": "The four featured tiles, authored as a `[.featured-work]` section with exactly four entries (any other count is a parse error). Each entry needs a `url:` — a gdoc, grapher, or explorer link resolves title, description, authors, and thumbnail automatically, while a plain external URL must supply `title:` and `authors:` explicitly (and, for the 1st and 3rd tiles, a `filename:` thumbnail); entries breaking these rules are dropped from the grid with a parse error. `kicker:` is free text shown above the tile's title (e.g. \"Article - 10 Min Read\", \"Announcement\") — no strong conventions yet. `isNew: true` shows a red \"NEW\" pill before that tile's kicker."
+          "description": "The four featured tiles, authored as a `[.featured-work]` section with exactly four entries (any other count is a parse error). Each entry needs a `url:` — a gdoc or grapher link resolves title, description, authors, and thumbnail automatically, while a plain external URL must supply `title:` and `authors:` explicitly (and, for the 1st and 3rd tiles, a `filename:` thumbnail); entries breaking these rules are dropped from the grid with a parse error. `kicker:` is free text shown above the tile's title (e.g. \"Article - 10 Min Read\", \"Announcement\") — no strong conventions yet. `isNew: true` shows a red \"NEW\" pill before that tile's kicker."
         }
       ],
       "valueProps": [],
@@ -1631,7 +1631,7 @@
       "prose": {
         "intro": "A chart derivative that can only be viewed inside an article. Narrative\ncharts are the preferred way of embedding charts in articles — they let\nyou pin the title, country selection, time range, and chart type so that\nfuture data updates don't change the point being made.\n\n```archie\n{.narrative-chart}\nname: romania-fertility-rate-abortion\n{}\n```",
         "whenToUse": "- The chart is making a specific argument and the selection/title matters.\n- You want editorial control independent of the underlying Grapher config.",
-        "whenNotToUse": "- The reader is meant to freely explore — use `{.chart}` instead.\n- For explorers — narrative charts don't wrap those; use `{.chart}`.",
+        "whenNotToUse": "- The reader is meant to freely explore — use `{.chart}` instead.",
         "notes": "Narrative charts can be based on standalone charts or MDIM views. To\ncreate one from an MDIM, open the share menu on the datapage view and\npick \"Create narrative chart\"."
       },
       "examples": [
@@ -1926,7 +1926,7 @@
           "name": "url",
           "type": "string",
           "optional": false,
-          "description": "The link target — a Google Doc URL of a published gdoc, a Grapher or explorer URL, or an external URL. Required; without it the block is dropped and reported as a parse error. For internal targets, passing just `url` is enough — the other fields are auto-fetched."
+          "description": "The link target — a Google Doc URL of a published gdoc, a Grapher URL, or an external URL. Required; without it the block is dropped and reported as a parse error. For internal targets, passing just `url` is enough — the other fields are auto-fetched."
         },
         {
           "name": "title",
@@ -2081,8 +2081,8 @@
       "sourceFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/Recirc.ts",
       "sidecarFile": "packages/@ourworldindata/types/src/gdocTypes/archieMLComponents/Recirc.md",
       "prose": {
-        "intro": "A small gray block, usually placed to the side of body text, that links\nreaders to related content (articles, graphers, explorers, MDIMs, or\nexternal URLs).\n\n```archie\n{.recirc}\ntitle: Related charts\n[.links]\nurl: https://ourworldindata.org/grapher/labor-force-participation-rate?age_group=_15_plus&sex=female\ntitle: Explore labor force participation data\nsubtitle: Participation rates by age groups and sex\nurl: https://ourworldindata.org/grapher/labor-force-participation-rate-by-age?tab=discrete-bar&time=latest\n[]\n{}\n```",
-        "whenToUse": "- Surfacing related reading alongside an article.\n- Linking to charts, explorers, MDIMs, or external sources without\n  interrupting the main flow.",
+        "intro": "A small gray block, usually placed to the side of body text, that links\nreaders to related content (articles, graphers, MDIMs, or\nexternal URLs).\n\n```archie\n{.recirc}\ntitle: Related charts\n[.links]\nurl: https://ourworldindata.org/grapher/labor-force-participation-rate?age_group=_15_plus&sex=female\ntitle: Explore labor force participation data\nsubtitle: Participation rates by age groups and sex\nurl: https://ourworldindata.org/grapher/labor-force-participation-rate-by-age?tab=discrete-bar&time=latest\n[]\n{}\n```",
+        "whenToUse": "- Surfacing related reading alongside an article.\n- Linking to charts, MDIMs, or external sources without\n  interrupting the main flow.",
         "whenNotToUse": "- Prefer `{.prominent-link}` for a single, more visually prominent link\n  tile.\n- Prefer `{.resource-panel}` on linear topic pages when you want a sticky\n  sidebar CTA."
       },
       "examples": [
@@ -2110,7 +2110,7 @@
           "name": "links",
           "type": "EnrichedHybridLink[]",
           "optional": false,
-          "description": "The links themselves, authored as a `[.links]` section with a `url:` line per link, each optionally followed by `title:` and `subtitle:` lines. Internal links (gdocs, graphers, explorers) auto-fetch title, subtitle and thumbnail, so `url` alone is enough; external links must have a `title` (or the link is skipped) and get no thumbnail. Don't mix internal and external links in one block — the parser reports it as an error; use a separate recirc for each."
+          "description": "The links themselves, authored as a `[.links]` section with a `url:` line per link, each optionally followed by `title:` and `subtitle:` lines. Internal links (gdocs, graphers) auto-fetch title, subtitle and thumbnail, so `url` alone is enough; external links must have a `title` (or the link is skipped) and get no thumbnail. Don't mix internal and external links in one block — the parser reports it as an error; use a separate recirc for each."
         }
       ],
       "valueProps": [
@@ -2264,7 +2264,7 @@
           "name": "links",
           "type": "EnrichedHybridLink[]",
           "optional": false,
-          "description": "The charts to link to, authored as a `[.links]` section with a `url:` line per link, each optionally followed by `title:` and `subtitle:` lines. Internal links (graphers, explorers, gdocs) auto-fetch title, subtitle and thumbnail; external links must have a `title` (or the link is skipped) and get no thumbnail."
+          "description": "The charts to link to, authored as a `[.links]` section with a `url:` line per link, each optionally followed by `title:` and `subtitle:` lines. Internal links (graphers, gdocs) auto-fetch title, subtitle and thumbnail; external links must have a `title` (or the link is skipped) and get no thumbnail."
         },
         {
           "name": "buttonText",

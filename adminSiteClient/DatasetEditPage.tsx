@@ -7,7 +7,6 @@ import { UnsavedChangesPrompt } from "./UnsavedChangesPrompt.js"
 import { OwidSource, DbChartTagJoin, OwidOrigin } from "@ourworldindata/utils"
 
 import { AdminLayout } from "./AdminLayout.js"
-import { Link } from "./Link.js"
 import { BindString, Toggle, FieldsRow, Timeago } from "./Forms.js"
 import { EditableTags } from "./EditableTags.js"
 import { MinimalTagWithMetadata } from "./TagGraphMetadata.js"
@@ -31,10 +30,8 @@ import {
     ADMIN_BASE_URL,
     BAKED_BASE_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
-    EXPLORER_DYNAMIC_THUMBNAIL_URL,
     BAKED_GRAPHER_URL,
 } from "../settings/clientSettings.mjs"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import {
     SearchWord,
     buildSearchWordsFromSearchString,
@@ -47,16 +44,6 @@ import {
     faMagnifyingGlass,
 } from "@fortawesome/free-solid-svg-icons"
 import { Button, Divider, Flex, Select, Space, Typography } from "antd"
-
-interface ExplorerListItem {
-    slug: string
-    title: string | null
-    isPublished: boolean
-    createdAt: string
-    lastEditedAt: string
-    lastEditedByUserName: string | null
-    pageviewsPerDay: number
-}
 
 interface MultiDimListItem {
     id: number
@@ -108,7 +95,6 @@ interface DatasetPageData {
     variableSources: OwidSource[]
 
     origins: OwidOrigin[]
-    explorers: ExplorerListItem[]
     multiDims: MultiDimListItem[]
 }
 
@@ -147,99 +133,6 @@ class DatasetEditable {
                 else this[key] = (json as any)[key]
             }
         }
-    }
-}
-
-interface ExplorerListProps {
-    explorers: ExplorerListItem[]
-}
-
-@observer
-class ExplorerList extends Component<ExplorerListProps> {
-    constructor(props: ExplorerListProps) {
-        super(props)
-        makeObservable(this)
-    }
-
-    override render() {
-        const { explorers } = this.props
-
-        if (explorers.length === 0) {
-            return <p>No explorers use variables from this dataset.</p>
-        }
-
-        return (
-            <table className="table table-bordered">
-                <thead>
-                    <tr>
-                        <th className="table-preview-col">Preview</th>
-                        <th>Slug</th>
-                        <th>Title</th>
-                        <th>Status</th>
-                        <th>Views per day</th>
-                        <th>Last updated</th>
-                        <th>Created</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {explorers.map((explorer) => (
-                        <tr key={explorer.slug}>
-                            <td className="table-preview-col table-preview-col--centered">
-                                {explorer.isPublished ? (
-                                    <a
-                                        href={`${BAKED_BASE_URL}/${EXPLORERS_ROUTE_FOLDER}/${explorer.slug}`}
-                                    >
-                                        <img
-                                            src={`${EXPLORER_DYNAMIC_THUMBNAIL_URL}/${explorer.slug}.png`}
-                                            width={850}
-                                            height={600}
-                                            className="chartPreview"
-                                        />
-                                    </a>
-                                ) : null}
-                            </td>
-                            <td>
-                                <Link
-                                    native
-                                    to={`/${EXPLORERS_ROUTE_FOLDER}/${explorer.slug}`}
-                                >
-                                    {explorer.slug}
-                                </Link>
-                            </td>
-                            <td>{explorer.title || <em>No title</em>}</td>
-                            <td>
-                                {explorer.isPublished ? (
-                                    <a
-                                        href={`${BAKED_BASE_URL}/${EXPLORERS_ROUTE_FOLDER}/${explorer.slug}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                    >
-                                        Published
-                                    </a>
-                                ) : (
-                                    <span className="text-secondary">
-                                        Unpublished
-                                    </span>
-                                )}
-                            </td>
-                            <td>
-                                {explorer.pageviewsPerDay?.toLocaleString() ??
-                                    "0"}
-                            </td>
-                            <td>
-                                <Timeago
-                                    time={explorer.lastEditedAt}
-                                    by={explorer.lastEditedByUserName}
-                                />
-                            </td>
-                            <td>
-                                <Timeago time={explorer.createdAt} />
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        )
     }
 }
 
@@ -749,7 +642,7 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                                             />
                                         )}
                                         <Toggle
-                                            label="Used in chart, multi-dim or path-based explorer"
+                                            label="Used in chart or multi-dim"
                                             value={this.usedOnly}
                                             onValue={action(
                                                 (v: boolean) =>
@@ -784,14 +677,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
                         </button>
                         <h3>Charts</h3>
                         <ChartList charts={dataset.charts} />
-                    </section>
-                )
-
-            case "explorers":
-                return (
-                    <section>
-                        <h3>Explorers</h3>
-                        <ExplorerList explorers={dataset.explorers} />
                     </section>
                 )
 
@@ -867,14 +752,6 @@ class DatasetEditor extends Component<DatasetEditorProps> {
             },
             { key: "charts", label: `Charts (${dataset.charts.length})` },
         ]
-
-        // Add explorers tab only if there are explorers
-        if (dataset.explorers && dataset.explorers.length > 0) {
-            tabs.push({
-                key: "explorers",
-                label: `Explorers (${dataset.explorers.length})`,
-            })
-        }
 
         // Add multi-dims tab only if there are multi-dims
         if (dataset.multiDims && dataset.multiDims.length > 0) {

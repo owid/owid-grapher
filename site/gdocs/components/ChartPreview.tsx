@@ -1,30 +1,20 @@
 import { useState } from "react"
-import {
-    EXPLORER_DYNAMIC_THUMBNAIL_URL,
-    GRAPHER_DYNAMIC_THUMBNAIL_URL,
-} from "../../../settings/clientSettings.mjs"
+import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../../../settings/clientSettings.mjs"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faHeartBroken } from "@fortawesome/free-solid-svg-icons"
 
 interface ChartPreviewProps {
     chartSlug: string
     queryString?: string
-    chartType?: "chart" | "explorer"
 }
 
 export function ChartPreview({
     chartSlug,
     queryString = "",
-    chartType,
 }: ChartPreviewProps) {
     const [imgLoaded, setImgLoaded] = useState(false)
     const [imgError, setImgError] = useState(false)
-    const baseUrl =
-        chartType === "explorer"
-            ? EXPLORER_DYNAMIC_THUMBNAIL_URL
-            : GRAPHER_DYNAMIC_THUMBNAIL_URL
-
-    const thumbnailUrl = `${baseUrl}/${chartSlug}.png${queryString}`
+    const thumbnailUrl = `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${chartSlug}.png${queryString}`
 
     return (
         <div className="chart-preview">

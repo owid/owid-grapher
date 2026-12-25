@@ -1,8 +1,8 @@
 import * as db from "../../../db.js"
 
 /**
- * Gdocs with components pointing at charts, multi-dims, narrative charts or
- * explorers whose config or data changed since the given date, or at uploaded
+ * Gdocs with components pointing at charts, multi-dims or narrative charts
+ * whose config or data changed since the given date, or at uploaded
  * images and static viz that were replaced since then, i.e. those whose
  * preview images may be outdated.
  *
@@ -92,28 +92,8 @@ export async function getGdocIdsWithOutdatedPreviews(
             JOIN variables v ON v.id = mx.variableId
             WHERE v.updatedAt >= ?
         ),
-        changed_explorers AS (
-            SELECT slug
-            FROM explorers
-            WHERE updatedAt >= ?
-            UNION
-            SELECT ev.explorerSlug AS slug
-            FROM explorer_views ev
-            JOIN chart_configs cc ON cc.id = ev.chartConfigId
-            WHERE cc.updatedAt >= ?
-            UNION
-            SELECT ev.explorerSlug AS slug
-            FROM explorer_variables ev
-            JOIN variables v ON v.id = ev.variableId
-            WHERE v.updatedAt >= ?
-            UNION
-            SELECT ec.explorerSlug AS slug
-            FROM explorer_charts ec
-            JOIN chart_dimensions cd ON cd.chartId = ec.chartId
-            JOIN variables v ON v.id = cd.variableId
-            WHERE v.updatedAt >= ?
-            UNION
-            -- Explorers that now redirect to a multi-dim
+        changed_explorer_redirects AS (
+            -- Slugs of retired explorers that redirect to a multi-dim
             SELECT REPLACE(mdr.source, '/explorers/', '')
             FROM changed_multi_dims cm
             JOIN multi_dim_redirects mdr ON mdr.multiDimId = cm.id
@@ -136,7 +116,7 @@ export async function getGdocIdsWithOutdatedPreviews(
         UNION
         SELECT l.sourceId AS gdocId
         FROM posts_gdocs_links l
-        JOIN changed_explorers e ON e.slug = l.target
+        JOIN changed_explorer_redirects e ON e.slug = l.target
         WHERE l.linkType = 'explorer'
             AND l.componentType IN ('chart', 'chart-story', 'key-indicator')
         UNION
@@ -153,7 +133,7 @@ export async function getGdocIdsWithOutdatedPreviews(
         WHERE l.linkType = 'static-viz'
             AND (sv.updatedAt >= ? OR i.updatedAt >= ?)`,
         [
-            ...Array(15).fill(since),
+            ...Array(11).fill(since),
             // images.updatedAt is in epoch milliseconds
             since.getTime(),
             since,

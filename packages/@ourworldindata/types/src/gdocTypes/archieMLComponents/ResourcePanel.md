@@ -39,7 +39,7 @@ subtitle: Varieties of Democracy Project
   dropped and reported as a parse error.
 - `links`: The charts to link to, authored as a `[.links]` section with
   a `url:` line per link, each optionally followed by `title:` and
-  `subtitle:` lines. Internal links (graphers, explorers, gdocs)
+  `subtitle:` lines. Internal links (graphers, gdocs)
   auto-fetch title, subtitle and thumbnail; external links must have a
   `title` (or the link is skipped) and get no thumbnail.
 - `buttonText`: Labels the call-to-action button at the bottom, which

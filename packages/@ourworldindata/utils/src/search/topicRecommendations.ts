@@ -19,7 +19,7 @@ export const TOPIC_VOTING_CHART_HITS = 50
  * for its topic tags with a weight that decays with its rank (reciprocal
  * rank), so the topics of the charts a searcher sees first win; a topic with
  * hundreds of poorly-ranked matches does not. Facet counts over every match
- * would do exactly that: "population" matches thousands of explorer views
+ * would do exactly that: "population" matches thousands of multi-dim views
  * about migration and natural disasters, which would outvote the Population
  * Growth charts ranked at the top.
  *

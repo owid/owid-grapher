@@ -540,8 +540,8 @@ reindex: node_modules
 	yarn tsx --tsconfig tsconfig.tsx.json baker/algolia/indexPagesToAlgolia.js
 	@echo '--- Running indexPagesChronologicalToAlgolia...'
 	yarn tsx --tsconfig tsconfig.tsx.json baker/algolia/indexPagesChronologicalToAlgolia.js
-	@echo '--- Running indexExplorerViewsMdimViewsAndChartsToAlgolia...'
-	yarn tsx --tsconfig tsconfig.tsx.json baker/algolia/indexExplorerViewsMdimViewsAndChartsToAlgolia.js
+	@echo '--- Running indexMdimViewsAndChartsToAlgolia...'
+	yarn tsx --tsconfig tsconfig.tsx.json baker/algolia/indexMdimViewsAndChartsToAlgolia.js
 
 index-scheduled: node_modules
 	@echo '==> Indexing scheduled (newly-live) gdocs into the pages-chronological Algolia index'

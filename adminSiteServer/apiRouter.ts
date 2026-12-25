@@ -31,14 +31,6 @@ import {
     republishCharts,
 } from "./apiRoutes/datasets.js"
 import {
-    addExplorerTags,
-    deleteExplorerTags,
-    handleGetExplorer,
-    handlePutExplorer,
-    handleDeleteExplorer,
-    getExplorerRecordsJson,
-} from "./apiRoutes/explorer.js"
-import {
     getAllGdocIndexItems,
     getIndividualGdoc,
     getGdocCalloutCoverage,
@@ -383,14 +375,6 @@ deleteRouteWithRWTransaction(
     deleteStaticViz
 )
 
-// explorer routes
-postRouteWithRWTransaction(apiRouter, "/explorer/:slug/tags", addExplorerTags)
-deleteRouteWithRWTransaction(
-    apiRouter,
-    "/explorer/:slug/tags",
-    deleteExplorerTags
-)
-
 // File routes
 postFileUploadWithRWTransaction(apiRouter, "/files", uploadFileToR2)
 getRouteWithROTransaction(apiRouter, "/files.json", getFiles)
@@ -544,20 +528,6 @@ deleteRouteWithRWTransaction(
     apiRouter,
     "/multi-dims/:id/redirects/:redirectId",
     handleDeleteMultiDimRedirect
-)
-
-// Explorer routes
-getRouteWithROTransaction(apiRouter, "/explorers/:slug", handleGetExplorer)
-getRouteWithROTransaction(
-    apiRouter,
-    "/explorers/:slug/records",
-    getExplorerRecordsJson
-)
-putRouteWithRWTransaction(apiRouter, "/explorers/:slug", handlePutExplorer)
-deleteRouteWithRWTransaction(
-    apiRouter,
-    "/explorers/:slug",
-    handleDeleteExplorer
 )
 
 // Featured Metric routes

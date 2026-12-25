@@ -21,8 +21,8 @@ function ExplorerTile({ url }: { url: string }) {
         if (isPreviewing) {
             return (
                 <p>
-                    Explorer tiles can only link to explorers or multi-dim data
-                    pages, but {url} is a regular grapher chart
+                    Explorer tiles can only link to multi-dim data pages, but{" "}
+                    {url} is a regular grapher chart
                 </p>
             )
         }

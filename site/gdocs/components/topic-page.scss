@@ -221,22 +221,6 @@
     }
 }
 
-// Collapse margins for "More about this data" heading below the explorer
-.centered-article-container--topic-page
-    .article-block__explorer
-    + .article-block__sticky-right {
-    margin-top: 0;
-
-    .article-block__sticky-right-left-column h2:first-child {
-        margin-top: 0;
-    }
-
-    // Override grid-margin-overrides for the prominent link below the explorer on the migration topic page.
-    .article-block__prominent-link:first-child {
-        margin-top: 32px !important;
-    }
-}
-
 .centered-article-container--topic-page #article-citation h3 {
     text-align: left;
 }

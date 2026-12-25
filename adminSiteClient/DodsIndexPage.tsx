@@ -488,9 +488,6 @@ function DodUsageModal({
                                 dodUsageRecord: DodUsageRecord
                             ): string | undefined {
                                 return match(dodUsageRecord.type)
-                                    .with("explorer", () => {
-                                        return `/admin/explorers/${dodUsageRecord.id}`
-                                    })
                                     .with("gdoc", () => {
                                         return `/admin/gdocs/${dodUsageRecord.id}/preview`
                                     })

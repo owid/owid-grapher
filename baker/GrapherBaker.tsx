@@ -14,7 +14,6 @@ import {
     BAKED_GRAPHER_URL,
 } from "../settings/serverSettings.js"
 import * as db from "../db/db.js"
-import { isPathRedirectedToExplorer } from "../explorerAdminServer/ExplorerRedirects.js"
 import {
     getPostIdFromSlug,
     getPostRelatedCharts,
@@ -497,13 +496,6 @@ export const bakeSingleGrapherChart = async (
 ) => {
     const grapher = parseAndMigrateChartConfig(args.config)
     grapher.id = args.id
-
-    // Avoid baking paths that have an Explorer redirect.
-    // Redirects take precedence.
-    if (isPathRedirectedToExplorer(`/grapher/${grapher.slug}`)) {
-        console.log(`⏩ ${grapher.slug} redirects to explorer`)
-        return
-    }
 
     await bakeGrapherPage(args, grapher, knex)
     return args
