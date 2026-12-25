@@ -123,8 +123,14 @@ describe(getRampColorsAroundMidpoint, () => {
             hasMidpointBin: false,
         })
         expect(colors.map(isRed)).toEqual([
-            true, true,
-            false, false, false, false, false, false,
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
         ])
         expect(colors.slice(2).map(isBlue)).toEqual(Array(6).fill(true))
     })
