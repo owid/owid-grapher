@@ -681,24 +681,6 @@ export async function setChartPublished(
     enqueueDeployChange(user, `Publishing chart ${slug}`)
 }
 
-async function setChartForceDatapage(
-    knex: db.KnexReadWriteTransaction,
-    chartId: number,
-    forceDatapage: boolean,
-    user: DbPlainUser
-): Promise<void> {
-    const now = new Date()
-    await db.knexRaw(
-        knex,
-        `-- sql
-            UPDATE charts
-            SET forceDatapage=?, updatedAt=?, lastEditedAt=?, lastEditedByUserId=?
-            WHERE id = ?
-        `,
-        [forceDatapage, now, now, user.id, chartId]
-    )
-}
-
 export async function getChartsJson(
     req: Request,
     res: HandlerResponse,
@@ -1039,8 +1021,7 @@ async function replaceChartDimensions(
 }
 
 const chartPatchBodySchema = z.object({
-    published: z.boolean().optional(),
-    forceDatapage: z.boolean().optional(),
+    published: z.boolean(),
 })
 
 export async function patchChart(
@@ -1055,34 +1036,13 @@ export async function patchChart(
             400
         )
     }
-    const { published, forceDatapage } = parseResult.data
-    if (published === undefined && forceDatapage === undefined) {
-        throw new JsonError(
-            "Expected published or forceDatapage in the request body",
-            400
-        )
-    }
+    const { published } = parseResult.data
 
     const chartId = await expectChartId(trx, req.params.chartId)
     const chartRow = await expectChartRowById(trx, chartId)
-    const {
-        config: chart,
-        published: isPublished,
-        forceDatapage: storedForceDatapage,
-    } = chartRow
-    const user = res.locals.user
 
-    const forceDatapageChanged =
-        forceDatapage !== undefined && forceDatapage !== storedForceDatapage
-    if (forceDatapageChanged)
-        await setChartForceDatapage(trx, chartId, forceDatapage, user)
-
-    const publicationChanged =
-        published !== undefined && published !== isPublished
-    if (publicationChanged)
-        await setChartPublished(trx, chartRow, published, user)
-    else if (forceDatapageChanged && isPublished)
-        enqueueDeployChange(user, `Updating chart ${chart.slug}`)
+    if (published !== chartRow.published)
+        await setChartPublished(trx, chartRow, published, res.locals.user)
 
     return { success: true }
 }

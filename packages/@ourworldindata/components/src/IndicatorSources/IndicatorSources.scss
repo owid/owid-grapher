@@ -115,4 +115,9 @@
         @include body-3-medium;
         font-size: var(--content-size);
     }
+
+    // A source that has only a name
+    &.NonExpandable--title-only h4.NonExpandable__title {
+        margin-bottom: 0;
+    }
 }
