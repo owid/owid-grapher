@@ -1,5 +1,5 @@
 import { MultiDimDimensionChoices, QueryParams } from "@ourworldindata/types"
-import { omitUndefinedValues } from "../Util.js"
+import { omitNotApplicableDimensions, omitUndefinedValues } from "../Util.js"
 
 /**
  * Converts a query string into an object of key-value pairs, with URI-decoded
@@ -53,12 +53,15 @@ export const queryParamsToStr = (params: QueryParams): string => {
  * Serialize a multi-dim view's dimension choices into a canonical query
  * string, e.g. `antigen=hepb_bd&metric=vaccinated`. The parameters are sorted
  * so the same view always produces the same string; this is used as the
- * view's identifier.
+ * view's identifier. Dimensions that don't apply to the view (`null`) are left
+ * out.
  */
 export function multiDimDimensionsToViewQueryStr(
     dimensions: MultiDimDimensionChoices
 ): string {
-    const searchParams = new URLSearchParams(dimensions)
+    const searchParams = new URLSearchParams(
+        omitNotApplicableDimensions(dimensions)
+    )
     searchParams.sort()
     return searchParams.toString()
 }

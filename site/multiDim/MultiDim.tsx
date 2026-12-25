@@ -4,6 +4,7 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useReducer,
     useRef,
     useState,
 } from "react"
@@ -24,6 +25,10 @@ import {
     MultiDimDataPageConfig,
     MultiDimDimensionChoices,
 } from "@ourworldindata/utils"
+import {
+    resolveMultiDimTransition,
+    withDimensionChoices,
+} from "./multiDimSettings.js"
 import { ArchiveContext } from "@ourworldindata/types"
 import { cachedGetGrapherConfigByUuid } from "./api.js"
 import MultiDimEmbedSettingsPanel from "./MultiDimEmbedSettingsPanel.js"
@@ -117,27 +122,43 @@ export default function MultiDim({
     const hasControls = searchParams.get("hideControls") !== "true"
     const hasHeader = Boolean(explorerTitle) || hasControls
 
-    const [settings, setSettings] = useState(() => {
-        const choices = extractMultiDimChoicesFromSearchParams(
-            searchParams,
-            config
-        )
-        return config.filterToAvailableChoices(choices).selectedChoices
-    })
+    const [{ settings }, dispatchSettingsChange] = useReducer(
+        (
+            state: {
+                settings: MultiDimDimensionChoices
+                previousChoices: MultiDimDimensionChoices
+            },
+            requested: MultiDimDimensionChoices
+        ) => {
+            const next = resolveMultiDimTransition({
+                config,
+                previousChoices: state.previousChoices,
+                currentChoices: state.settings,
+                requested,
+            })
+            return {
+                settings: next.selectedChoices,
+                previousChoices: next.previousChoices,
+            }
+        },
+        undefined,
+        () => {
+            const choices = extractMultiDimChoicesFromSearchParams(
+                searchParams,
+                config
+            )
+            return {
+                settings:
+                    config.filterToAvailableChoices(choices).selectedChoices,
+                previousChoices: {},
+            }
+        }
+    )
     const [viewParams, setViewParams] = useState<ViewParams>({ source: "url" })
 
-    const handleBaseSettingsChange = useCallback(
-        (settings: MultiDimDimensionChoices) => {
-            const { selectedChoices } =
-                config.filterToAvailableChoices(settings)
-            setSettings(selectedChoices)
-        },
-        [config]
-    )
-
     const handleSettingsChange = useCallback(
-        (settings: MultiDimDimensionChoices) => {
-            handleBaseSettingsChange(settings)
+        (requested: MultiDimDimensionChoices) => {
+            dispatchSettingsChange(requested)
             const grapherState = grapherStateRef.current
             // Until a view has loaded there are no reader changes to carry
             // over, and the URL still has to be applied
@@ -150,18 +171,18 @@ export default function MultiDim({
                     : prev
             )
         },
-        [handleBaseSettingsChange, grapherStateRef]
+        [grapherStateRef]
     )
 
     const handleGuidedChartSettingsChange = useCallback(
         (
-            settings: MultiDimDimensionChoices,
+            requested: MultiDimDimensionChoices,
             queryParams: GrapherQueryParams
         ) => {
-            handleBaseSettingsChange(settings)
+            dispatchSettingsChange(requested)
             setViewParams({ source: "guidedChart", params: queryParams })
         },
-        [handleBaseSettingsChange]
+        []
     )
 
     useMultiDimAnalytics(slug, config, settings, grapherContainerRef)
@@ -208,12 +229,12 @@ export default function MultiDim({
         if (isPublished)
             manager.current.adminCreateNarrativeChartPath = `narrative-charts/create?type=multiDim&chartConfigId=${newView.fullConfigId}`
 
-        const newGrapherParams: GrapherQueryParams = {
-            ...(viewParams.source === "url"
+        const newGrapherParams: GrapherQueryParams = withDimensionChoices(
+            viewParams.source === "url"
                 ? Object.fromEntries(searchParams.entries())
-                : viewParams.params),
-            ...settings,
-        }
+                : viewParams.params,
+            settings
+        )
         // We want to preserve the grapher tab when switching between views,
         // except when the switch happens via a guided chart link.
         if (viewParams.source !== "guidedChart") {

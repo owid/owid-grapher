@@ -23,7 +23,7 @@ function renderAttrWithReact(name: string, value: string): string {
 const MULTI_DIM_BASE_URL =
     "https://ourworldindata.org/grapher/vaccination-coverage"
 const MULTI_DIM_PAGE_TITLE = "Childhood vaccination coverage - by vaccine"
-const MULTI_DIM_DEFAULT_DIMENSIONS = { antigen: "dtp3", metric: "coverage" }
+const MULTI_DIM_DEFAULT_DIMENSIONS = { metric: "coverage", antigen: "dtp3" }
 const MULTI_DIM_COMPANION: MultiDimPageCompanion = {
     title: MULTI_DIM_PAGE_TITLE,
     views: {

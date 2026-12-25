@@ -15,4 +15,4 @@ fields:
   chartConfigId:
     description: Chart configuration id for the multi-dim view (chart_configs.id)
   dimensions:
-    description: JSON object of multi-dim dimension key/value pairs for this view
+    description: JSON object of multi-dim dimension key/value pairs for this view. A null value means the dimension doesn't apply to the view.
