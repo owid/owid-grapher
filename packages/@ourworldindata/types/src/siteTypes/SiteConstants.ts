@@ -16,7 +16,8 @@ export const MAILCHIMP_DATA_INSIGHTS_INTEREST_ID = "7f9fa4b5c4"
 export const MAILCHIMP_ARTICLES_INTEREST_ID = "800640889b"
 
 // Sentry constants
-export const SENTRY_DEFAULT_REPLAYS_SESSION_SAMPLE_RATE = 0.05
+// Labs records every session (of staff who accepted analytics cookies)
+export const SENTRY_DEFAULT_REPLAYS_SESSION_SAMPLE_RATE = 1
 export const SENTRY_SESSION_STORAGE_KEY = "sentryReplaySession"
 export const SENTRY_SAMPLED_RATE_KEY = "sentrySampledRate"
 

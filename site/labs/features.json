@@ -1,0 +1,15 @@
+{
+    "master": "ccd6a12e75",
+    "features": [
+        {
+            "number": 8137,
+            "title": "Search bar suggestions from /api/search?type=autocomplete",
+            "author": "Marigold"
+        },
+        {
+            "number": 8139,
+            "title": "Viewfinder: \"Find a view\" as a drawer along the country list",
+            "author": "JoeHasell"
+        }
+    ]
+}
