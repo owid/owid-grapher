@@ -403,13 +403,7 @@ export class AdminApp extends React.Component<{
                         <AdminErrorMessage admin={this.props.admin} />
                         <AdminLoader admin={this.props.admin} />
                         <AdminRoutes admin={this.props.admin} />
-                        {this.props.admin.settings.AGENTS_SERVER_URL && (
-                            <AgentDrawer
-                                serverUrl={
-                                    this.props.admin.settings.AGENTS_SERVER_URL
-                                }
-                            />
-                        )}
+                        <AgentDrawer />
                     </div>
                 ),
             },

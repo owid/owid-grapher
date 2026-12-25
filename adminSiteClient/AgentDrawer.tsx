@@ -3,10 +3,53 @@ import { useLocation } from "react-router"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faRobot, faXmark } from "@fortawesome/free-solid-svg-icons"
 import {
-    agentsServerOrigin,
+    type AgentWorkItem,
+    AGENTS_SERVER_ORIGIN,
     parseEmbedMessage,
     workItemFromAdminPath,
 } from "./agentDrawerBridge.js"
+
+/**
+ * Elsewhere (localhost, staging) the drawer can't sign in: the agents server's
+ * login cookie is only sent to frames within owid.io.
+ */
+const CAN_CONNECT = window.location.hostname.endsWith(".owid.io")
+
+/**
+ * The title of the page at `pathname`, or undefined until the page has set one.
+ * Editors only know their title once their data has loaded; until then
+ * document.title is still the previous page's. Later changes are ignored, since
+ * a new title makes the embed reload the item's conversations.
+ */
+function usePageTitle(pathname: string): string | undefined {
+    // Runs while rendering the new page, so before it can set its own title.
+    const previousTitle = useMemo(
+        () => document.title,
+        // oxlint-disable-next-line react-hooks/exhaustive-deps
+        [pathname]
+    )
+    const [loaded, setLoaded] = useState<{ pathname: string; title: string }>()
+
+    useEffect(() => {
+        const observer = new MutationObserver(update)
+        function update(): void {
+            if (document.title === previousTitle) return
+            observer.disconnect()
+            setLoaded({ pathname, title: document.title })
+        }
+        observer.observe(document.head, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+        })
+        update()
+        return () => observer.disconnect()
+    }, [pathname, previousTitle])
+
+    return loaded?.pathname === pathname
+        ? loaded.title.replace(/ - owid-admin$/, "").replace(/^Previewing /, "")
+        : undefined
+}
 
 /**
  * A right-hand drawer with the OWID agents server's chat (its /embed page in an iframe).
@@ -15,8 +58,7 @@ import {
  * get_active_context tool. Messages go to, and are accepted from, the agents server's
  * origin and this drawer's own iframe only.
  */
-export function AgentDrawer({ serverUrl }: { serverUrl: string }) {
-    const origin = useMemo(() => agentsServerOrigin(serverUrl), [serverUrl])
+export function AgentDrawer() {
     const location = useLocation()
     const iframeRef = useRef<HTMLIFrameElement>(null)
     const [open, setOpen] = useState(false)
@@ -31,30 +73,33 @@ export function AgentDrawer({ serverUrl }: { serverUrl: string }) {
         return () => window.clearTimeout(timeout)
     }, [mounted, ready, timedOut])
 
-    const [count, setCount] = useState(0)
+    const title = usePageTitle(location.pathname)
+    const workItem = useMemo(() => {
+        const item = workItemFromAdminPath(location.pathname)
+        return item && title ? { ...item, title } : item
+    }, [location.pathname, title])
 
-    const workItem = useMemo(
-        () => workItemFromAdminPath(location.pathname),
-        [location.pathname]
-    )
+    // The open item's conversations; the embed only reports counts for items.
+    const [counted, setCounted] = useState<{
+        workItem: AgentWorkItem
+        count: number
+    }>()
+    const count =
+        counted &&
+        counted.workItem.kind === workItem?.kind &&
+        counted.workItem.externalId === workItem.externalId
+            ? counted.count
+            : 0
 
-    const post = useCallback(
-        (message: unknown) => {
-            const target = iframeRef.current?.contentWindow
-            if (target && origin) target.postMessage(message, origin)
-        },
-        [origin]
-    )
+    const post = useCallback((message: unknown) => {
+        const target = iframeRef.current?.contentWindow
+        target?.postMessage(message, AGENTS_SERVER_ORIGIN)
+    }, [])
 
     const activeContext = useCallback(
         () => ({
             route: location.pathname,
-            workItem: workItem
-                ? {
-                      ...workItem,
-                      title: document.title.replace(/ - owid-admin$/, ""),
-                  }
-                : null,
+            workItem,
             pageTitle: document.title,
             url: window.location.href,
         }),
@@ -73,16 +118,15 @@ export function AgentDrawer({ serverUrl }: { serverUrl: string }) {
     }, [ready, activeContext, post])
 
     useEffect(() => {
-        if (!origin) return
         const onMessage = (event: MessageEvent) => {
             const msg = parseEmbedMessage(event, {
-                origin,
+                origin: AGENTS_SERVER_ORIGIN,
                 source: iframeRef.current?.contentWindow ?? null,
             })
             if (!msg) return
             if (msg.type === "owid-agents:ready") setReady(true)
             else if (msg.type === "owid-agents:conversation-count")
-                setCount(msg.count)
+                setCounted({ workItem: msg.workItem, count: msg.count })
             else if (msg.type === "owid-agents:client-tool-call") {
                 if (msg.toolName === "get_active_context") {
                     post({
@@ -103,57 +147,92 @@ export function AgentDrawer({ serverUrl }: { serverUrl: string }) {
         }
         window.addEventListener("message", onMessage)
         return () => window.removeEventListener("message", onMessage)
-    }, [origin, post, activeContext])
+    }, [post, activeContext])
 
-    if (!origin) return null
-
-    const toggle = () => {
-        setMounted(true)
-        setOpen((o) => !o)
-    }
+    const disconnected = timedOut && !ready
 
     return (
         <>
-            <button
-                type="button"
-                className="AgentDrawerToggle"
-                onClick={toggle}
-                title={open ? "Close the agent" : "Ask the OWID agent"}
-            >
-                <FontAwesomeIcon icon={open ? faXmark : faRobot} />
-                {!open && count > 0 && (
-                    <span className="AgentDrawerToggle__count">{count}</span>
-                )}
-            </button>
+            {!open && (
+                <button
+                    type="button"
+                    className="AgentDrawerToggle"
+                    onClick={() => {
+                        setMounted(true)
+                        setOpen(true)
+                    }}
+                    title="Ask the OWID agent"
+                >
+                    <FontAwesomeIcon icon={faRobot} />
+                    {count > 0 && (
+                        <span className="AgentDrawerToggle__count">
+                            {count}
+                        </span>
+                    )}
+                </button>
+            )}
             {mounted && (
                 <aside
                     className="AgentDrawer"
                     hidden={!open}
                     aria-label="OWID agent"
                 >
-                    {timedOut && !ready && (
-                        <div role="status" style={{ padding: 16 }}>
-                            The agent hasn't connected.{" "}
-                            <a href={origin} target="_blank" rel="noreferrer">
-                                Open Agents to sign in
-                            </a>{" "}
-                            then{" "}
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setTimedOut(false)
-                                    setAttempt((a) => a + 1)
-                                }}
-                            >
-                                Retry
-                            </button>
+                    <header className="AgentDrawer__header">
+                        <span>OWID agent</span>
+                        <button
+                            type="button"
+                            className="AgentDrawer__close"
+                            onClick={() => setOpen(false)}
+                            title="Close the agent"
+                        >
+                            <FontAwesomeIcon icon={faXmark} />
+                        </button>
+                    </header>
+                    {disconnected && (
+                        <div role="status" className="AgentDrawer__status">
+                            {CAN_CONNECT ? (
+                                <>
+                                    The agent hasn't connected.{" "}
+                                    <a
+                                        href={AGENTS_SERVER_ORIGIN}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        Open Agents to sign in
+                                    </a>{" "}
+                                    then{" "}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setTimedOut(false)
+                                            setAttempt((a) => a + 1)
+                                        }}
+                                    >
+                                        Retry
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    The agent only connects to the live admin,
+                                    not to {window.location.host}. You can still{" "}
+                                    <a
+                                        href={AGENTS_SERVER_ORIGIN}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        open Agents in a new tab
+                                    </a>
+                                    .
+                                </>
+                            )}
                         </div>
                     )}
                     <iframe
                         key={attempt}
                         ref={iframeRef}
+                        hidden={disconnected}
                         title="OWID agent"
-                        src={`${origin}/embed?surface=admin&tools=get_active_context`}
+                        src={`${AGENTS_SERVER_ORIGIN}/embed?surface=admin&tools=get_active_context`}
                         allow="clipboard-write"
                     />
                 </aside>

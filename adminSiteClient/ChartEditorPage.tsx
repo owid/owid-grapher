@@ -632,7 +632,14 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
 
     override render(): React.ReactElement {
         return (
-            <AdminLayout noSidebar>
+            <AdminLayout
+                title={
+                    this.isLoaded
+                        ? (this.patchConfig.title ?? this.baseConfig.title)
+                        : undefined
+                }
+                noSidebar
+            >
                 {this.newChartId && (
                     <Navigate to={`/charts/${this.newChartId}/edit`} replace />
                 )}
