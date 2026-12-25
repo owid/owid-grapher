@@ -21,8 +21,7 @@ export function countBinsAroundMidpoint(
         // threshold if that bin is open-ended, e.g. [0, -10, 0, 10, 0]
         const isOutOfOrder = min > max
         const lower = isOutOfOrder && index === 0 ? -Infinity : min
-        const upper =
-            isOutOfOrder && index === bins.length - 1 ? Infinity : max
+        const upper = isOutOfOrder && index === bins.length - 1 ? Infinity : max
 
         if (lower === midpoint && upper === midpoint) return "midpoint"
         if (upper <= midpoint) return "below"

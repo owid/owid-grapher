@@ -1,11 +1,6 @@
 import * as R from "remeda"
 import { Color, ColorRamp } from "@ourworldindata/types"
-import {
-    OklabColor,
-    oklabDistance,
-    oklabToHex,
-    toOklab,
-} from "./Oklab"
+import { OklabColor, oklabDistance, oklabToHex, toOklab } from "./Oklab"
 
 /**
  * Color ramps are gradients that are defined by a few key colors.
