@@ -4,6 +4,7 @@
 
 import { expect, it, describe, beforeAll, beforeEach, vi } from "vitest"
 import { render } from "@testing-library/react"
+import { runInAction } from "mobx"
 import {
     ColumnTypeNames,
     EntitySelectionMode,
@@ -21,8 +22,8 @@ import {
     GrapherWithStaggeredSeries,
 } from "./DataTable.sample"
 import { LifeExpectancyGrapher } from "../testData/OwidTestData.sample.js"
-import { DataTable } from "./DataTable.js"
-import { PointColumnKey } from "./DataTableConstants.js"
+import { DataTable, parseAbbreviatedNumber } from "./DataTable.js"
+import { PointColumnKey, RangeColumnKey } from "./DataTableConstants.js"
 import { GrapherState } from "../core/GrapherState"
 
 const findRow = (
@@ -632,5 +633,168 @@ describe("when the table is sorted by an ordinal column", () => {
             "Chad",
             "Fiji",
         ])
+    })
+})
+
+describe("when the table has column filters", () => {
+    // Afghanistan falls from 22.45% to 21.56% (−4%), Iceland from 33.37%
+    // to 22.61% (−32%)
+    const rangeGrapher = (): GrapherState => {
+        const grapher = childMortalityGrapher({
+            chartTypes: [GRAPHER_CHART_TYPES.LineChart],
+            tab: GRAPHER_TAB_CONFIG_OPTIONS.table,
+        })
+        grapher.timelineHandleTimeBounds = [1950, 2019]
+        return grapher
+    }
+    const rowNames = (container: HTMLElement): (string | null)[] =>
+        Array.from(
+            container.querySelectorAll("tbody td.entity"),
+            (td) => td.textContent
+        )
+
+    it("keeps only the rows past a threshold, in the units the table shows", () => {
+        const grapher = rangeGrapher()
+        grapher.dataTableColumnFilters = [
+            {
+                kind: "threshold",
+                dimIndex: 0,
+                columnKey: RangeColumnKey.deltaRatio,
+                op: "lt",
+                value: -10,
+            },
+        ]
+        const { container } = render(<DataTable manager={grapher} />)
+        expect(rowNames(container)).toEqual(["Iceland"])
+    })
+
+    it("keeps only the countries in a continent", () => {
+        const grapher = rangeGrapher()
+        grapher.dataTableColumnFilters = [
+            { kind: "continent", continent: "Asia" },
+        ]
+        const { container } = render(<DataTable manager={grapher} />)
+        expect(rowNames(container)).toEqual(["Afghanistan"])
+    })
+
+    it("shows each filter as a chip the reader can remove", () => {
+        const grapher = rangeGrapher()
+        grapher.dataTableColumnFilters = [
+            { kind: "continent", continent: "Asia" },
+        ]
+        const { container } = render(<DataTable manager={grapher} />)
+        const chip = container.querySelector(".data-table-filters__chip")
+        expect(chip?.textContent).toBe("In Asia")
+        chip?.querySelector("button")?.click()
+        expect(grapher.dataTableColumnFilters).toEqual([])
+    })
+})
+
+describe("additional metrics", () => {
+    const grapherWithCatalog = (): GrapherState => {
+        const grapher = childMortalityGrapher({
+            chartTypes: [GRAPHER_CHART_TYPES.LineChart],
+            tab: GRAPHER_TAB_CONFIG_OPTIONS.table,
+        })
+        grapher.timelineHandleTimeBounds = [1950, 2019]
+        grapher.loadDataTableCatalogData = vi.fn()
+        // Population for the end year of the range; Iceland's is a year early
+        grapher.dataTableCatalogData = {
+            population: new Map([
+                [
+                    "Afghanistan",
+                    [{ entity: "Afghanistan", year: 2019, value: 38e6 }],
+                ],
+                ["Iceland", [{ entity: "Iceland", year: 2018, value: 350e3 }]],
+            ]),
+        }
+        return grapher
+    }
+    const headerTexts = (container: HTMLElement): (string | null)[] =>
+        Array.from(
+            container.querySelectorAll("thead th.extra"),
+            (th) => th.textContent?.trim() ?? null
+        )
+    const column = (container: HTMLElement, index: number): string[] =>
+        Array.from(
+            container.querySelectorAll("tbody tr"),
+            (tr) =>
+                tr.querySelectorAll("td.cell-extra")[index]?.textContent ?? ""
+        )
+    const rowNames = (container: HTMLElement): (string | null)[] =>
+        Array.from(
+            container.querySelectorAll("tbody td.entity"),
+            (td) => td.textContent
+        )
+
+    it("shows each country's region after the data columns by default", () => {
+        const { container } = render(
+            <DataTable manager={grapherWithCatalog()} />
+        )
+        expect(headerTexts(container)).toEqual(["Region"])
+        expect(column(container, 0)).toContain("Asia")
+    })
+
+    it("shows population for the last year of the range, naming the year when it differs", () => {
+        const grapher = grapherWithCatalog()
+        grapher.dataTableExtraColumns = ["region", "population"]
+        const { container } = render(<DataTable manager={grapher} />)
+        expect(headerTexts(container)[1]).toBe("Population, 2019")
+        const byCountry = Object.fromEntries(
+            rowNames(container).map((name, i) => [
+                name,
+                column(container, 1)[i],
+            ])
+        )
+        expect(byCountry["Afghanistan"]).toBe("38 million")
+        expect(byCountry["Iceland"]).toBe("350,000 in 2018")
+    })
+
+    it("sorts and filters by an additional metric", () => {
+        const grapher = grapherWithCatalog()
+        grapher.dataTableExtraColumns = ["population"]
+        grapher.dataTableSort = {
+            dimIndex: -2,
+            columnKey: undefined,
+            order: SortOrder.asc,
+            extraColumn: "population",
+        }
+        const { container, rerender } = render(<DataTable manager={grapher} />)
+        // Countries without population data go last
+        expect(rowNames(container).slice(0, 2)).toEqual([
+            "Iceland",
+            "Afghanistan",
+        ])
+
+        runInAction(() => {
+            grapher.dataTableColumnFilters = [
+                { kind: "extra", column: "population", op: "gt", value: 1e6 },
+            ]
+        })
+        rerender(<DataTable manager={grapher} />)
+        expect(rowNames(container)).toEqual(["Afghanistan"])
+        expect(
+            container.querySelector(".data-table-filters__chip")?.textContent
+        ).toBe("Population > 1 million")
+    })
+
+    it("asks for the catalog data the shown metrics need", () => {
+        const grapher = grapherWithCatalog()
+        grapher.dataTableExtraColumns = ["gdp"]
+        render(<DataTable manager={grapher} />)
+        expect(grapher.loadDataTableCatalogData).toHaveBeenCalledWith(
+            "population"
+        )
+        expect(grapher.loadDataTableCatalogData).toHaveBeenCalledWith("gdp")
+    })
+})
+
+describe(parseAbbreviatedNumber, () => {
+    it("reads the ways people write large numbers", () => {
+        expect(parseAbbreviatedNumber("50m")).toBe(50e6)
+        expect(parseAbbreviatedNumber("1.5 billion")).toBe(1.5e9)
+        expect(parseAbbreviatedNumber("$10k")).toBe(10e3)
+        expect(parseAbbreviatedNumber("12,000")).toBe(12000)
+        expect(parseAbbreviatedNumber("lots")).toBeUndefined()
     })
 })

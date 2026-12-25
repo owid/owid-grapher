@@ -276,3 +276,271 @@
     text-align: center;
     padding: 4px;
 }
+
+// Filters on the table's columns: chips above the table, and a filter
+// button in each column header
+.DataTableContainer .data-table-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding-bottom: 8px;
+    font-size: 13px;
+}
+
+.DataTableContainer .data-table-filters__label {
+    color: $gray-70;
+}
+
+.DataTableContainer .data-table-filters__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 4px 3px 10px;
+    border-radius: 999px;
+    background: $blue-10;
+    color: $blue-90;
+
+    button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: $blue-60;
+        font-size: 11px;
+        cursor: pointer;
+
+        &:hover {
+            background: $blue-20;
+            color: $blue-90;
+        }
+    }
+}
+
+.DataTableContainer .data-table-filters__clear {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.DataTableContainer .data-table-filters__count {
+    margin-left: auto;
+    color: $gray-70;
+}
+
+.DataTableContainer .column-filter {
+    position: relative;
+    display: inline-flex;
+    font-weight: 400;
+}
+
+.DataTableContainer .column-filter__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    color: $gray-50;
+    font-size: 10px;
+    cursor: pointer;
+
+    &:hover {
+        background: $gray-10;
+        color: $dark-text;
+    }
+}
+
+.DataTableContainer .column-filter__button--active {
+    color: $blue-90;
+}
+
+// The menus are drawn over the chart frame, outside the table, so the
+// table's scrolling area doesn't cut them off
+.data-table-filter-menu {
+    position: absolute;
+    z-index: 1000;
+    color: $dark-text;
+    font-family: $sans-serif-font-stack;
+    font-size: 13px;
+}
+
+.data-table-filter-menu .column-filter__menu {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 180px;
+    padding: 8px;
+    background: #fff;
+    box-shadow:
+        0 0 0 1px rgba(0, 0, 0, 0.05),
+        0 2px 6px rgba(0, 0, 0, 0.12);
+    text-align: left;
+    cursor: default;
+
+    > button {
+        padding: 6px 8px;
+        border: 0;
+        background: none;
+        color: $dark-text;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover {
+            background: $gray-10;
+        }
+
+        &[aria-checked="true"] {
+            background: $blue-20;
+            color: $blue-90;
+        }
+    }
+}
+
+.data-table-filter-menu .column-filter__reset {
+    border-top: 1px solid $gray-10 !important;
+    color: $blue-60 !important;
+}
+
+.data-table-filter-menu .column-filter__title {
+    color: $gray-70;
+    font-size: 12px;
+    white-space: normal;
+}
+
+.data-table-filter-menu .column-filter__row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    select,
+    input {
+        height: 28px;
+        border: 1px solid $gray-20;
+        border-radius: 2px;
+        font-size: 13px;
+    }
+
+    input {
+        width: 80px;
+        padding: 0 6px;
+    }
+}
+
+.data-table-filter-menu .column-filter__apply {
+    align-self: flex-end;
+    height: 28px;
+    padding: 0 12px;
+    border: 0;
+    background: $blue-90;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+}
+
+// Additional metrics (region, population, GDP) sit after the data columns,
+// set apart by a heavier rule and quieter type: they're context for the
+// chart's data, not part of it
+.DataTableContainer table {
+    th.extra,
+    td.cell-extra {
+        color: $gray-70;
+    }
+
+    thead th.extra {
+        background-color: $blue-5;
+        font-weight: 400;
+
+        &.sortable:hover {
+            background-color: $blue-10;
+            border-color: $blue-10;
+        }
+    }
+
+    th.extra-first,
+    td.cell-extra-first {
+        border-left: 2px solid $gray-30 !important;
+    }
+
+    th.extra-region,
+    td.cell-region {
+        text-align: left;
+    }
+
+    th.extra-region .content {
+        justify-content: flex-start;
+    }
+
+    .extra-header-year,
+    .extra-year {
+        color: $gray-60;
+    }
+
+    .extra-year {
+        font-size: 0.8125em;
+    }
+
+    th.add-metric,
+    td.cell-add-metric {
+        width: 1px;
+        padding: 0 8px;
+        vertical-align: middle;
+    }
+
+    thead th.add-metric {
+        background-color: $blue-5;
+    }
+}
+
+.DataTableContainer .add-metric__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid $gray-30;
+    border-radius: 50%;
+    background: #fff;
+    color: $blue-90;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover {
+        border-color: $blue-90;
+    }
+}
+
+.data-table-filter-menu .add-metric__option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px;
+    cursor: pointer;
+
+    input {
+        margin: 0;
+        accent-color: $blue-90;
+    }
+}
