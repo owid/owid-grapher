@@ -4,6 +4,9 @@
  * "Embed postMessage Protocol"). Kept free of React so it is easy to test.
  */
 
+/** The OWID agents server, whose /embed page the drawer frames. */
+export const AGENTS_SERVER_ORIGIN = "https://agents.owid.io"
+
 export type AgentWorkItemKind = "gdoc" | "chart" | "multi-dim" | "pr"
 
 export interface AgentWorkItem {
@@ -74,17 +77,5 @@ export function parseEmbedMessage(
         }
         default:
             return undefined
-    }
-}
-
-/** The origin of the agents server URL, or undefined when it is not a valid http(s) URL. */
-export function agentsServerOrigin(serverUrl: string): string | undefined {
-    try {
-        const url = new URL(serverUrl)
-        return url.protocol === "https:" || url.protocol === "http:"
-            ? url.origin
-            : undefined
-    } catch {
-        return undefined
     }
 }
