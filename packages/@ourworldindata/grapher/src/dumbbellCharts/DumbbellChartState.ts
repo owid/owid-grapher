@@ -68,9 +68,9 @@ export class DumbbellChartState implements ChartState {
 
         table = table.replaceNonNumericCellsWithErrorValues(this.yColumnSlugs)
 
-        this.yColumnSlugs.forEach((slug) => {
-            table = table.interpolateColumnWithTolerance(slug)
-        })
+        table = table.interpolateColumnsWithTolerance(
+            this.yColumnSlugs.map((columnSlug) => ({ columnSlug }))
+        )
 
         return table
     }

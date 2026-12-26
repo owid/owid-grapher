@@ -29,6 +29,8 @@ import {
     ColorScaleConfigInterface,
     SeriesName,
     ValueRange,
+    ColumnToleranceConfig,
+    ToleranceRowMode,
 } from "@ourworldindata/types"
 import {
     domainExtent,
@@ -115,13 +117,34 @@ export class ScatterPlotChartState implements ChartState, ColorScaleManager {
             timeDomainEnd ?? Infinity
         )
 
+        const auxToleranceConfigs: ColumnToleranceConfig[] = []
+        if (this.sizeColumnSlug) {
+            auxToleranceConfigs.push({
+                columnSlug: this.sizeColumnSlug,
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            })
+        }
+        if (this.colorColumnSlug) {
+            auxToleranceConfigs.push({
+                columnSlug: this.colorColumnSlug,
+                rowMode: ToleranceRowMode.ExistingRowsOnly,
+            })
+        }
+
         if (this.xOverrideTime !== undefined) {
-            table = table.interpolateColumnWithTolerance(this.yColumnSlug)
+            table = table.interpolateColumnsWithTolerance([
+                { columnSlug: this.yColumnSlug },
+                ...auxToleranceConfigs,
+            ])
         } else {
             table = table.interpolateColumnsByClosestTimeMatch(
                 this.xColumnSlug,
                 this.yColumnSlug
             )
+            if (auxToleranceConfigs.length) {
+                table =
+                    table.interpolateColumnsWithTolerance(auxToleranceConfigs)
+            }
         }
 
         // Drop any rows which have non-number values for X or Y.

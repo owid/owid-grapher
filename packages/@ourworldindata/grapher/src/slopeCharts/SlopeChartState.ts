@@ -87,9 +87,9 @@ export class SlopeChartState implements ChartState {
         if (this.isLogScale)
             table = table.replaceNonPositiveCellsForLogScale(this.yColumnSlugs)
 
-        this.yColumnSlugs.forEach((slug) => {
-            table = table.interpolateColumnWithTolerance(slug)
-        })
+        table = table.interpolateColumnsWithTolerance(
+            this.yColumnSlugs.map((columnSlug) => ({ columnSlug }))
+        )
 
         return table
     }
@@ -97,9 +97,9 @@ export class SlopeChartState implements ChartState {
     transformTableForSelection(table: OwidTable): OwidTable {
         table = table.replaceNonNumericCellsWithErrorValues(this.yColumnSlugs)
 
-        this.yColumnSlugs.forEach((slug) => {
-            table = table.interpolateColumnWithTolerance(slug)
-        })
+        table = table.interpolateColumnsWithTolerance(
+            this.yColumnSlugs.map((columnSlug) => ({ columnSlug }))
+        )
 
         // if time selection is disabled, then filter all entities that
         // don't have data for the current time period

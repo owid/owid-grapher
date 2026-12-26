@@ -435,16 +435,14 @@ export class EntitySelector extends React.Component<EntitySelectorProps> {
     ): OwidTable {
         const { projectedSlug, historicalSlug } = info
 
-        // Interpolate the historical and projected columns separately
-        const table = this.table
-            .interpolateColumnWithTolerance(historicalSlug, {
+        // Interpolate the historical and projected columns separately in a single pass
+        const table = this.table.interpolateColumnsWithTolerance(
+            [{ columnSlug: historicalSlug }, { columnSlug: projectedSlug }],
+            {
                 toleranceOverride: this.toleranceOverride.value,
                 toleranceStrategyOverride: this.toleranceOverride.strategy,
-            })
-            .interpolateColumnWithTolerance(projectedSlug, {
-                toleranceOverride: this.toleranceOverride.value,
-                toleranceStrategyOverride: this.toleranceOverride.strategy,
-            })
+            }
+        )
 
         // Combine the interpolated columns
         return combineHistoricalAndProjectionColumns(table, info, {
