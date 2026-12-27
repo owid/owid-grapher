@@ -98,28 +98,47 @@ const editChartInput = z.strictObject({
         ),
 })
 
-/** `editChartInput`, with `patch` spelled out using the grapher config schema */
+const configProperties = _.omit(
+    latestGrapherSchema.properties,
+    SERVER_MANAGED_KEYS
+)
+const configKeys = Object.keys(configProperties)
+
+/**
+ * `editChartInput`, with the names of the config properties. Their schemas are
+ * too large to send with every request, so `get_config_schema` serves them.
+ */
 function editChartInputSchema(): Record<string, unknown> {
     const schema = z.toJSONSchema(editChartInput, {
         io: "input",
         target: "draft-7",
     }) as unknown as { properties: Record<string, unknown> }
-    const configProperties = _.omit(
-        latestGrapherSchema.properties,
-        SERVER_MANAGED_KEYS
-    )
     schema.properties.patch = {
         type: "object",
         description:
-            "The parts of the config to change. Objects are merged into the current config, arrays and other values replace it, and null removes a key.",
-        properties: _.mapValues(configProperties, (property) => ({
-            anyOf: [property, { type: "null" }],
-        })),
+            "The parts of the config to change. Objects are merged into the current config, arrays and other values replace it, and null removes a key. Call get_config_schema to see what a property accepts.",
+        properties: _.mapValues(configProperties, () => ({})),
         additionalProperties: false,
         minProperties: 1,
     }
-    // The config schema's `$ref`s point at `#/$defs`, so they go at the root
-    return { ...schema, $defs: latestGrapherSchema.$defs }
+    return schema
+}
+
+/** The schema of the given config properties, with the `$defs` they refer to */
+function configSchemaFor(keys: string[]): Record<string, unknown> {
+    const properties = _.pick(configProperties, keys)
+    const allDefs = (latestGrapherSchema.$defs ?? {}) as Record<string, unknown>
+    const defs: Record<string, unknown> = {}
+    const addReferencedDefs = (schema: unknown): void => {
+        const refs = JSON.stringify(schema).matchAll(/"#\/\$defs\/([^"/]+)/g)
+        for (const [, name] of refs) {
+            if (name in defs) continue
+            defs[name] = allDefs[name]
+            addReferencedDefs(allDefs[name])
+        }
+    }
+    addReferencedDefs(properties)
+    return { properties, $defs: defs }
 }
 
 export const agentTools: AgentTool[] = [
@@ -174,6 +193,21 @@ export const agentTools: AgentTool[] = [
                 throw new JsonError(`No chart found for id ${chartId}`, 404)
             return { published: chart.published, config: chart.config }
         },
+    }),
+    defineTool({
+        name: "get_config_schema",
+        description:
+            "Get the JSON Schema of chart config properties, to see what edit_chart accepts for them.",
+        method: "GET",
+        path: "/agent/config-schema",
+        input: z.strictObject({
+            // A query param that's given once arrives as a string
+            properties: z.preprocess(
+                (value) => (typeof value === "string" ? [value] : value),
+                z.array(z.enum(configKeys)).min(1)
+            ),
+        }),
+        run: async ({ properties }) => configSchemaFor(properties),
     }),
     defineTool({
         name: "edit_chart",

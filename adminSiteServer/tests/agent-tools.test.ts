@@ -47,6 +47,17 @@ describe("Agent tools", { timeout: 10000 }, () => {
         )
     })
 
+    it("serves the schema of single config properties", async () => {
+        const one = await env.fetchJson("/agent/config-schema?properties=yAxis")
+        expect(Object.keys(one.properties)).toEqual(["yAxis"])
+        expect(Object.keys(one.$defs)).toEqual(["axis"])
+        const two = await env.fetchJson(
+            "/agent/config-schema?properties=title&properties=note"
+        )
+        expect(Object.keys(two.properties)).toEqual(["title", "note"])
+        expect(two.$defs).toEqual({})
+    })
+
     it("finds and reads a chart", async () => {
         const chartId = await createChart()
         const { charts } = await env.fetchJson(
