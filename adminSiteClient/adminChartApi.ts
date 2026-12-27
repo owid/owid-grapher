@@ -17,6 +17,8 @@ export interface Log {
     userName: string
     config: Json
     createdAt: string
+    isAgentEdit?: number
+    agentConversationUrl?: string | null
 }
 
 export interface MapColorScaleEdit {

@@ -9,6 +9,9 @@ export interface DbInsertChartRevision {
     id?: number
     updatedAt?: Date
     userId?: number | null
+    /** The user's edit was made for them by an agent */
+    isAgentEdit?: number
+    agentConversationUrl?: string | null
 }
 export type DbRawChartRevision = Required<DbInsertChartRevision>
 export type DbEnrichedChartRevision = Omit<DbRawChartRevision, "config"> & {

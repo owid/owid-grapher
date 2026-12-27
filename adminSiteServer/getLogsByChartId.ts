@@ -10,6 +10,8 @@ export async function getLogsByChartId(
         config: Json
         userName: string
         createdAt: Date
+        isAgentEdit: number
+        agentConversationUrl: string | null
     }[]
 > {
     const logs = await db.knexRaw<{
@@ -17,9 +19,11 @@ export async function getLogsByChartId(
         config: string
         userName: string
         createdAt: Date
+        isAgentEdit: number
+        agentConversationUrl: string | null
     }>(
         knex,
-        `SELECT userId, config, fullName as userName, l.createdAt
+        `SELECT userId, config, fullName as userName, l.createdAt, l.isAgentEdit, l.agentConversationUrl
         FROM chart_revisions l
         LEFT JOIN users u on u.id = userId
         WHERE chartId = ?

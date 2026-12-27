@@ -163,6 +163,7 @@ export class EditorHistoryTab extends Component<EditorHistoryTabProps> {
                         <Typography.Text strong>
                             {formatUser(log)}
                         </Typography.Text>
+                        {!!log.isAgentEdit && <AgentAttribution log={log} />}
                         <Tooltip
                             title={dayjs(log.createdAt).format(
                                 "D MMM YYYY, HH:mm"
@@ -430,7 +431,35 @@ function renderSavedBy(log: Log): React.ReactElement {
     return (
         <>
             saved <Timeago time={log.createdAt} by={formatUser(log)} />
+            {!!log.isAgentEdit && (
+                <>
+                    {" "}
+                    <AgentAttribution log={log} />
+                </>
+            )}
         </>
+    )
+}
+
+function AgentAttribution({ log }: { log: Log }): React.ReactElement {
+    return (
+        <Typography.Text type="secondary">
+            via agent
+            {log.agentConversationUrl && (
+                <>
+                    {" "}
+                    (
+                    <a
+                        href={log.agentConversationUrl}
+                        target="_blank"
+                        rel="noopener"
+                    >
+                        conversation
+                    </a>
+                    )
+                </>
+            )}
+        </Typography.Text>
     )
 }
 

@@ -519,6 +519,8 @@ interface SaveGrapherParams {
     /** Turns inheritance on or off; undefined keeps the chart's current setting */
     shouldInherit?: boolean
     chartConfigId?: string
+    /** Set when an agent saves on the user's behalf */
+    agent?: { conversationUrl?: string }
 }
 
 export const saveGrapher = async (
@@ -529,6 +531,7 @@ export const saveGrapher = async (
         existingChart,
         shouldInherit,
         chartConfigId: providedChartConfigId,
+        agent,
     }: SaveGrapherParams
 ): Promise<{ chartId: number; savedPatch: GrapherInterface }> => {
     const existingConfig = existingChart?.config
@@ -609,6 +612,7 @@ export const saveGrapher = async (
         userId: user.id,
         patchConfig,
         createdAt: now,
+        agent,
     })
 
     if (existingConfig) await replaceChartDimensions(knex, chartId, fullConfig)
@@ -1115,11 +1119,13 @@ async function insertChartRevision(
         userId,
         patchConfig,
         createdAt,
+        agent,
     }: {
         chartId: number
         userId: number
         patchConfig: GrapherInterface
         createdAt: Date
+        agent?: { conversationUrl?: string }
     }
 ): Promise<void> {
     const chartRevisionLog = {
@@ -1128,16 +1134,20 @@ async function insertChartRevision(
         config: serializeChartConfig(patchConfig),
         createdAt,
         updatedAt: createdAt,
+        isAgentEdit: agent ? 1 : 0,
+        agentConversationUrl: agent?.conversationUrl ?? null,
     } satisfies DbInsertChartRevision
     await db.knexRaw(
         trx,
-        `INSERT INTO chart_revisions (chartId, userId, config, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO chart_revisions (chartId, userId, config, createdAt, updatedAt, isAgentEdit, agentConversationUrl) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
             chartRevisionLog.chartId,
             chartRevisionLog.userId,
             chartRevisionLog.config,
             chartRevisionLog.createdAt,
             chartRevisionLog.updatedAt,
+            chartRevisionLog.isAgentEdit,
+            chartRevisionLog.agentConversationUrl,
         ]
     )
 }
