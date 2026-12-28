@@ -150,7 +150,7 @@
         "mobx": "^6.16.1",
         "mobx-react": "^7.6.0",
         "multer": "^2.5.0",
-        "mysql2": "^3.24.6",
+        "mysql2": "^3.25.0",
         "nodejs-polars": "^0.26.2",
         "normalize.css": "^8.0.1",
         "p-map": "^7.1.1",
