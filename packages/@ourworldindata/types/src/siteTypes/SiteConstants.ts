@@ -23,8 +23,6 @@ export const SENTRY_SAMPLED_RATE_KEY = "sentrySampledRate"
 // The subscribe page is baked in its initial state and hydrated as a whole, so
 // that submitting the form can swap out the hero and aside as well as the form.
 export const SUBSCRIBE_PAGE_ROOT_ID = "subscribe-page-root"
-export const OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID =
-    "old-subscribe-page-form-container"
 export const PREFERENCES_PAGE_ROOT_ID = "email-notifications-preferences-root"
 
 // The production catalog, whatever environment this is

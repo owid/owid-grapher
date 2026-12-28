@@ -1,101 +1,8 @@
-.newsletter-subscription-form {
-    display: flex;
-    flex-wrap: wrap;
-    row-gap: 16px;
-    @include body-3-medium;
-}
-
-// hidden by default, shown on the /subscribe page
-.newsletter-subscription-form__checkbox-image {
-    display: none;
-}
-
-.newsletter-subscription-form__label-title {
-    @include body-2-bold-tight;
-}
-
-// hidden by default, shown on the /subscribe page and homepage
-.newsletter-subscription-form__label-frequency {
-    display: none;
-    color: $blue-60;
-    margin-left: 4px;
-}
-
-.newsletter-subscription-form__label-text {
-    color: $blue-60;
-    padding: 0 0.5rem;
-}
-
-// short latest-edition link in compact forms, hidden on the /subscribe page
-// in favour of the longer example link below
-.newsletter-subscription-form__latest {
-    white-space: nowrap;
-
-    a {
-        @include owid-link-60;
-    }
-}
-
-// hidden by default, shown on the /subscribe page
-.newsletter-subscription-form__example-link {
-    display: none;
-    padding: 0 0.5rem;
-    color: $blue-60;
-
-    a {
-        @include owid-link-60;
-    }
-}
-
-.newsletter-subscription-form__alert {
-    color: $error-text-color;
-}
-
-.newsletter-subscription-form__checkbox {
-    margin: 0;
-    flex: 1 1 100%;
-}
-
-.newsletter-subscription-form__email-submit {
-    flex: 1 1 100%;
-    display: flex;
-    justify-content: space-between;
-    column-gap: 8px;
-}
-
-.newsletter-subscription-form__email {
-    flex: 1;
-    width: 100%;
-
-    @include sm-only {
-        font-size: 16px; // Prevents auto-zoom in iOS Safari.
-    }
-}
-
-.newsletter-subscription-form__submit {
-    padding: 0 24px;
-    color: $white;
-    border: none;
-    background-color: $vermillion;
-    cursor: pointer;
-    border-width: 1px;
-    &:hover {
-        background-color: #b40000;
-    }
-    @include button-disabled;
-}
-
-.newsletter-subscription-form__privacy-notice {
-    a {
-        @include owid-link-60;
-    }
-}
-
 .newsletter-subscription-header {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin-bottom: 8px;
+    margin-bottom: 16px;
     align-items: center;
     .newsletter-subscription-header__icon {
         height: 56px;
@@ -114,8 +21,4 @@
 
 .homepage-subscribe .newsletter-subscription {
     flex: 1;
-}
-
-.site-tools .newsletter-subscription .newsletter-subscription-form {
-    padding: 32px 40px;
 }

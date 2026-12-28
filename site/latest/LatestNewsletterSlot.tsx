@@ -2,7 +2,6 @@ import cx from "clsx"
 import { NewsletterSignupBlock } from "../NewsletterSignupBlock.js"
 import { NewsletterSubscriptionContext } from "../newsletter.js"
 import TopicNewsletterCard from "../TopicNewsletterCard.js"
-import { hasTopicNewsletterCard } from "../topicNewsletter.js"
 import { LATEST_NEWSLETTER_SIGNUP_CLASSES } from "./latestUtils.js"
 
 /**
@@ -10,7 +9,7 @@ import { LATEST_NEWSLETTER_SIGNUP_CLASSES } from "./latestUtils.js"
  * area is selected. Format-only filters (`?type=…`) carry no topic area.
  */
 export const LatestNewsletterSlot = ({ topicArea }: { topicArea?: string }) =>
-    hasTopicNewsletterCard(topicArea) ? (
+    topicArea ? (
         <TopicNewsletterCard
             className={cx(
                 "topic-newsletter-card--latest",

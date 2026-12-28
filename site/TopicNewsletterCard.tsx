@@ -8,7 +8,6 @@ import {
 } from "@ourworldindata/types"
 import { IS_ARCHIVE } from "../settings/clientSettings.mjs"
 import { PROD_URL } from "./SiteConstants.js"
-import { hasTopicNewsletterCard } from "./topicNewsletter.js"
 
 // We don't archive the subscribe page.
 const BASE_URL = IS_ARCHIVE ? PROD_URL : ""
@@ -27,7 +26,7 @@ export default function TopicNewsletterCard({
     variant?: "wide" | "narrow"
     className?: string
 }) {
-    if (!hasTopicNewsletterCard(topicArea)) return null
+    if (!topicArea) return null
 
     const heading =
         pageType === "chart"

@@ -37,6 +37,10 @@ export const getCloudflarePagesRedirects = async (
             (_unused, i) =>
                 `/data-insights/${i + 1} ${buildLatestPagePath("data-insight")} 301`
         ),
+
+        // Retired Data Insights Mailchimp RSS newsletter latest-edition route
+        // (replaced by email notifications); keep redirecting old links.
+        `/subscribe/latest/data-insights ${buildLatestPagePath("data-insight")} 301`,
     ]
 
     // Dynamic redirects are all redirects that contain an asterisk

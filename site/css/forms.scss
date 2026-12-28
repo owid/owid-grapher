@@ -86,26 +86,6 @@ $checkbox-check-height: 4px;
     @extend %owid-checkbox;
 }
 
-.newsletter-subscription-form__checkbox {
-    display: block;
-
-    @extend %owid-checkbox;
-
-    input[type="checkbox"] + label::before {
-        top: 0;
-        margin-top: -$checkbox-icon-size * 0.5 + 11px;
-    }
-
-    input[type="checkbox"]:checked + label::after {
-        top: -1px;
-        margin-top: -$checkbox-check-height * 0.5 + 10px;
-    }
-
-    label {
-        display: block;
-    }
-}
-
 /* Text fields
    ========================================================================== */
 

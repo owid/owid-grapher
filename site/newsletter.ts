@@ -15,10 +15,8 @@ export enum NewsletterSubscriptionContext {
 }
 
 // Served by a Cloudflare function that redirects to the newest edition in the
-// Mailchimp archive (functions/subscribe/latest/[newsletter].ts)
+// Mailchimp archive (functions/subscribe/latest/owid-brief.ts)
 export const LATEST_OWID_BRIEF_PATH = "/subscribe/latest/owid-brief"
-export const LATEST_DATA_INSIGHTS_NEWSLETTER_PATH =
-    "/subscribe/latest/data-insights"
 
 // The latest-edition redirects are Cloudflare functions, which don't run on
 // the archive

@@ -35,7 +35,7 @@ const analytics = new SiteAnalytics()
 
 /**
  * The compact signup form shown in the header, the floating button, the
- * homepage and /latest once email notifications are enabled.
+ * homepage and /latest.
  *
  * The OWID Brief alone subscribes in place through our API (which adds the
  * address to Mailchimp). "Follow Topics" needs the topic and cadence controls
