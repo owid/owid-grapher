@@ -1,7 +1,7 @@
 @use "sass:math";
 
-.StandaloneGrapherOrExplorerPage main figure[data-grapher-src],
-.StandaloneGrapherOrExplorerPage main figure.grapher-component,
+.StandaloneGrapherPage main figure[data-grapher-src],
+.StandaloneGrapherPage main figure.grapher-component,
 #fallback {
     display: flex;
     align-items: center;
@@ -65,7 +65,7 @@
     border: 1px solid #ccc;
 }
 
-.StandaloneGrapherOrExplorerPage main {
+.StandaloneGrapherPage main {
     .related-research-data {
         background-color: $blue-10;
         max-width: 800px;
@@ -91,7 +91,7 @@
     }
 }
 
-html.IsInIframe .StandaloneGrapherOrExplorerPage {
+html.IsInIframe .StandaloneGrapherPage {
     background-color: inherit;
 
     > main {
@@ -109,8 +109,7 @@ html.IsInIframe .StandaloneGrapherOrExplorerPage {
 
     @include hide-site-chrome;
 
-    .related-research-data,
-    .explorerContentContainer {
+    .related-research-data {
         display: none;
     }
 }

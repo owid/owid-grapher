@@ -81,20 +81,6 @@ export interface MultiDimChecksumsObjectWithHash {
     checksumsHashed: string
 }
 
-export interface ExplorerChecksums {
-    explorerConfigMd5: string
-    chartConfigs: {
-        [id: string]: string // chartId -> chart_configs.configMd5 of explorer view configs
-    }
-    indicators: IndicatorChecksums
-}
-
-export interface ExplorerChecksumsObjectWithHash {
-    explorerSlug: string
-    checksums: ExplorerChecksums
-    checksumsHashed: string
-}
-
 export interface NarrativeChartChecksums {
     chartConfigMd5: string
     queryParamsForParentChartMd5: string
@@ -116,14 +102,11 @@ export interface PostChecksums {
             chartConfigMd5: string
         }
     }
-    explorers: {
-        [slug: string]: {
-            explorerConfigMd5: string
-            chartConfigs: {
-                [id: string]: string // chartConfigId -> MD5
-            }
-        }
-    }
+    /**
+     * Always empty, since explorers are retired. Still part of the hash,
+     * because leaving it out would re-archive every post.
+     */
+    explorers: Record<string, never>
     multiDims: {
         [multiDimId: string]: {
             slug: string

@@ -1,8 +1,5 @@
 import * as _ from "lodash-es"
-import {
-    DbEnrichedMultiDimDataPage,
-    MinimalExplorerInfo,
-} from "@ourworldindata/types"
+import { DbEnrichedMultiDimDataPage } from "@ourworldindata/types"
 import * as db from "../../db.js"
 import { mapSlugsToIds } from "../Chart.js"
 import { getMultiDimDataPageBySlug } from "../MultiDimDataPage.js"
@@ -38,7 +35,6 @@ export type GdocLinkTarget =
            */
           isDraft?: true
       }
-    | { type: "explorer"; explorer: MinimalExplorerInfo }
 
 export interface GdocLinkTargets {
     /** By the slug of `/grapher/<slug>` links */
@@ -73,8 +69,8 @@ async function getDraftChartIdsBySlug(
  * - `/grapher/` links: an old chart slug that now redirects to a multi-dim
  *   goes there, then published charts by current or redirected slug, then
  *   multi-dims by slug.
- * - `/explorers/` links: an explorer that now redirects to a multi-dim goes
- *   there, then published explorers.
+ * - `/explorers/` links: explorers are retired, so these resolve only if the
+ *   old slug redirects to a multi-dim.
  *
  * Only published multi-dims count. With `includeDrafts`, unpublished
  * multi-dims count too, and `/grapher/` slugs that resolve to nothing else fall
@@ -96,20 +92,12 @@ export async function resolveGdocLinkTargets(
     const targets: GdocLinkTargets = { grapher: new Map(), explorer: new Map() }
     if (grapherSlugs.length === 0 && explorerSlugs.length === 0) return targets
 
-    const noExplorers: Record<string, MinimalExplorerInfo> = {}
-    const [
-        slugToIdMap,
-        grapherMultiDimRedirects,
-        explorerMultiDimRedirects,
-        publishedExplorersBySlug,
-    ] = await Promise.all([
-        mapSlugsToIds(knex),
-        getMultiDimRedirectTargets(knex, grapherSlugs, "/grapher/"),
-        getMultiDimRedirectTargets(knex, explorerSlugs, "/explorers/"),
-        explorerSlugs.length
-            ? db.getPublishedExplorersBySlug(knex)
-            : noExplorers,
-    ])
+    const [slugToIdMap, grapherMultiDimRedirects, explorerMultiDimRedirects] =
+        await Promise.all([
+            mapSlugsToIds(knex),
+            getMultiDimRedirectTargets(knex, grapherSlugs, "/grapher/"),
+            getMultiDimRedirectTargets(knex, explorerSlugs, "/explorers/"),
+        ])
 
     const multiDimsBySlug = new Map<
         string,
@@ -171,10 +159,7 @@ export async function resolveGdocLinkTargets(
     await Promise.all(
         explorerSlugs.map(async (slug) => {
             const redirect = explorerMultiDimRedirects.get(slug)
-            const explorer = publishedExplorersBySlug[slug]
-            let target: GdocLinkTarget | undefined
-            if (redirect) target = await resolveRedirect(redirect)
-            else if (explorer) target = { type: "explorer", explorer }
+            const target = redirect && (await resolveRedirect(redirect))
             if (target) targets.explorer.set(slug, target)
         })
     )

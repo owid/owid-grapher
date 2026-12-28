@@ -16,7 +16,6 @@ import {
     UrlAndMaybeDate,
     GrapherChecksumsObjectWithHash,
     MultiDimChecksumsObjectWithHash,
-    ExplorerChecksumsObjectWithHash,
     PostChecksumsObjectWithHash,
 } from "@ourworldindata/types"
 import fs from "fs-extra"
@@ -28,7 +27,6 @@ import { parseAndMigrateChartConfig } from "../../db/model/ChartConfigs.js"
 import findProjectBaseDir from "../../settings/findBaseDir.mjs"
 import { bakeSingleGrapherPageForArchival } from "../GrapherBaker.js"
 import { bakeSingleMultiDimDataPageForArchival } from "../MultiDimBaker.js"
-import { bakeSingleExplorerPageForArchival } from "../ExplorerBaker.js"
 import { bakeSinglePostPageForArchival } from "../SiteBaker.js"
 import { grapherToPng } from "../GrapherImageBaker.js"
 import {
@@ -38,14 +36,11 @@ import {
 import {
     GrapherArchivalManifest,
     MultiDimArchivalManifest,
-    ExplorerArchivalManifest,
     PostArchivalManifest,
     assembleGrapherArchivalUrl,
     assembleGrapherManifest,
-    assembleExplorerArchivalUrl,
     assembleMultiDimArchivalUrl,
     assembleMultiDimManifest,
-    assembleExplorerManifest,
     assemblePostArchivalUrl,
     assemblePostManifest,
 } from "../../serverUtils/archivalUtils.js"
@@ -65,15 +60,10 @@ import {
 } from "@ourworldindata/utils"
 import { PROD_URL } from "../../site/SiteConstants.js"
 import { getParsedDodsDictionary } from "../../db/model/Dod.js"
-import { ExplorerProgram } from "@ourworldindata/explorer"
 import {
     getArchivedChartVersionsByChartId,
     getLatestArchivedChartVersions,
 } from "../../db/model/ArchivedChartVersion.js"
-import {
-    getArchivedExplorerVersionsByExplorerSlug,
-    getLatestArchivedExplorerVersions,
-} from "../../db/model/ArchivedExplorerVersion.js"
 import {
     getArchivedMultiDimVersionsByMultiDimId,
     getLatestArchivedMultiDimVersions,
@@ -767,129 +757,6 @@ export const bakeArchivalMultiDimPagesToFolder = async (
     return { manifests }
 }
 
-export const bakeArchivalExplorerPagesToFolder = async (
-    knex: db.KnexReadonlyTransaction,
-    explorerChecksumsObjsToBeArchived: ExplorerChecksumsObjectWithHash[],
-    explorerPrograms: ExplorerProgram[],
-    commonCtx: CommonArchivalContext,
-    variableFiles: Record<number, AssetMap>
-) => {
-    const { latestArchivalVersions, manifests } = await traceJob(
-        "prepare-archival-explorer-pages",
-        async () => {
-            await fs.mkdirp(path.join(commonCtx.archiveDir, "explorers"))
-            console.log(
-                `Baking explorer pages locally to dir '${commonCtx.archiveDir}'`
-            )
-
-            const manifests: Record<string, ExplorerArchivalManifest> = {}
-
-            const slugs = explorerChecksumsObjsToBeArchived.map(
-                (c) => c.explorerSlug
-            )
-            const latestArchivalVersions =
-                await getLatestArchivedExplorerVersions(knex, slugs).then(
-                    (rows) => _.keyBy(rows, (v) => v.explorerSlug)
-                )
-            return { latestArchivalVersions, manifests }
-        }
-    )
-
-    let i = 0
-    for (const program of explorerPrograms) {
-        await traceJob(
-            "archive-explorer-page",
-            async () => {
-                i++
-
-                const checksumsObj = explorerChecksumsObjsToBeArchived.find(
-                    (c) => c.explorerSlug === program.slug
-                )
-                if (!checksumsObj)
-                    throw new Error(
-                        `Could not find checksums for explorer '${program.slug}', this shouldn't happen`
-                    )
-
-                const runtimeFiles: AssetMap = {
-                    ...commonCtx.dodsFiles,
-                    ...commonCtx.catalogFiles,
-                }
-                const indicatorIds = Object.keys(
-                    checksumsObj.checksums.indicators
-                ).map((k) => parseInt(k, 10))
-                for (const variableId of indicatorIds) {
-                    if (!variableFiles[variableId])
-                        throw new Error(
-                            `Could not find variable info for variableId ${variableId}`
-                        )
-                    Object.assign(runtimeFiles, variableFiles[variableId])
-                }
-
-                const manifest = await assembleExplorerManifest({
-                    staticAssetMap: commonCtx.staticAssetMap,
-                    runtimeAssetMap: runtimeFiles,
-                    checksumsObj,
-                    archivalDate: commonCtx.date.formattedDate,
-                })
-
-                // Create archive navigation for explorer
-                const previousVersionInfo =
-                    latestArchivalVersions[program.slug] ?? undefined
-                const previousVersion: UrlAndMaybeDate | undefined =
-                    previousVersionInfo
-                        ? {
-                              date: previousVersionInfo.archivalTimestamp,
-                              url: assembleExplorerArchivalUrl(
-                                  previousVersionInfo.archivalTimestamp,
-                                  previousVersionInfo.explorerSlug,
-                                  { relative: true }
-                              ),
-                          }
-                        : undefined
-
-                const archiveNavigation: ArchiveSiteNavigationInfo = {
-                    contentType: "data",
-                    liveUrl: `${PROD_URL}/explorers/${program.slug}`,
-                    previousVersion,
-                    versionsFileUrl: `/versions/explorers/${program.slug}.json`,
-                }
-
-                const fullUrl = assembleExplorerArchivalUrl(
-                    commonCtx.date.formattedDate,
-                    program.slug,
-                    { relative: false }
-                )
-
-                const archiveInfo: ArchiveMetaInformation = {
-                    archivalDate: commonCtx.date.formattedDate,
-                    archiveNavigation,
-                    archiveUrl: fullUrl,
-                    assets: {
-                        runtime: runtimeFiles,
-                        static: commonCtx.staticAssetMap,
-                    },
-                    type: "archive-page",
-                }
-
-                await bakeSingleExplorerPageForArchival(
-                    commonCtx.archiveDir,
-                    program,
-                    knex,
-                    { manifest, archiveInfo }
-                )
-
-                manifests[program.slug] = manifest
-
-                console.log(`${i}/${explorerPrograms.length} ${program.slug}`)
-            },
-            { "page.slug": program.slug }
-        )
-    }
-    console.log(`Baked ${explorerPrograms.length} explorer pages`)
-
-    return { manifests }
-}
-
 export const bakeArchivalPostPagesToFolder = async (
     knex: db.KnexReadonlyTransaction,
     postChecksumsObjsToBeArchived: PostChecksumsObjectWithHash[],
@@ -1398,57 +1265,6 @@ export async function generateMultiDimVersionsFiles(
     )
     console.log(
         `Finished generating multi-dim versions files for ${multiDimIds.length} multi-dim pages`
-    )
-}
-
-export async function generateExplorerVersionsFiles(
-    knex: db.KnexReadWriteTransaction,
-    dir: string,
-    explorerSlugs: string[]
-) {
-    console.log(
-        `Generating explorer versions files for ${explorerSlugs.length} explorers`
-    )
-    const targetPath = path.join(dir, "versions", "explorers")
-    await fs.mkdirp(targetPath)
-
-    await pMap(
-        explorerSlugs,
-        async (slug) => {
-            const explorerVersions =
-                await getArchivedExplorerVersionsByExplorerSlug(
-                    knex,
-                    slug
-                ).then((rows) =>
-                    rows.map((r) => ({
-                        archivalDate: convertToArchivalDateStringIfNecessary(
-                            r.archivalTimestamp
-                        ),
-                        url: assembleExplorerArchivalUrl(
-                            r.archivalTimestamp,
-                            r.explorerSlug,
-                            { relative: true }
-                        ),
-                        slug: r.explorerSlug,
-                    }))
-                )
-
-            const fileContent = {
-                explorerSlug: slug,
-                versions: explorerVersions,
-            }
-            await fs.writeFile(
-                path.join(targetPath, `${slug}.json`),
-                JSON.stringify(fileContent, undefined, 2),
-                {
-                    encoding: "utf8",
-                }
-            )
-        },
-        { concurrency: 10 }
-    )
-    console.log(
-        `Finished generating explorer versions files for ${explorerSlugs.length} explorers`
     )
 }
 

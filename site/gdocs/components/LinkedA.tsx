@@ -52,7 +52,6 @@ export default function LinkedA({ span }: { span: SpanLink }) {
             <Tippy
                 content={
                     <ChartPreview
-                        chartType={url.isExplorer ? "explorer" : "chart"}
                         chartSlug={chartSlug}
                         queryString={queryString}
                     />

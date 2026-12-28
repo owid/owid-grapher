@@ -22,7 +22,7 @@ import { getChartIndexRecords } from "./utils/chartIndexRecords.js"
 import { CHARTS_INDEX } from "../../site/search/searchUtils.js"
 import { reportFeaturedMetricFailuresToSlack } from "./utils/slackReport.js"
 
-const indexExplorerViewsMdimViewsAndChartsToAlgolia = async () => {
+const indexMdimViewsAndChartsToAlgolia = async () => {
     const dryRun = process.argv.includes("--dry-run")
 
     if (!dryRun && !ALGOLIA_INDEXING) {
@@ -35,19 +35,19 @@ const indexExplorerViewsMdimViewsAndChartsToAlgolia = async () => {
         console.log(`Dry run: building records and writing to ${dryRunOutput}`)
     } else {
         console.log(
-            `Indexing explorer views and charts to the "${indexName}" index on Algolia`
+            `Indexing charts and multi-dim views to the "${indexName}" index on Algolia`
         )
     }
     const client = dryRun ? null : getAlgoliaClient()
     if (!dryRun && !client) {
         throw new Error(
-            `Failed indexing explorer views (Algolia client not initialized)`
+            `Failed indexing charts (Algolia client not initialized)`
         )
     }
 
     const { records, failures } = await db.knexReadonlyTransaction(
         async (trx) => {
-            // Scale charts, mdim views, and explorer views together so scores are directly comparable.
+            // Scale charts and mdim views together so scores are directly comparable.
             // Makes it easier to intuit what bonuses and boosts will do
             const scaledRecords = scaleRecordScores(
                 await getChartIndexRecords(trx),
@@ -93,6 +93,6 @@ const indexExplorerViewsMdimViewsAndChartsToAlgolia = async () => {
 }
 
 void runSentryScript(
-    "indexExplorerViewsMdimViewsAndChartsToAlgolia",
-    indexExplorerViewsMdimViewsAndChartsToAlgolia
+    "indexMdimViewsAndChartsToAlgolia",
+    indexMdimViewsAndChartsToAlgolia
 )

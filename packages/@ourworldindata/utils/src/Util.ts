@@ -204,7 +204,7 @@ export const getRelativeMouse = (
     )
 }
 
-// Just a quick and dirty way to expose window.chart/explorer/etc for debugging. Last caller wins.
+// Just a quick and dirty way to expose window.chart/grapher/etc for debugging. Last caller wins.
 export const exposeInstanceOnWindow = (
     component: unknown,
     name = "chart",
@@ -673,14 +673,6 @@ export const trimObject = <Obj>(
         } else if (val !== undefined) clone[key] = obj[key]
     }
     return clone
-}
-
-export const fetchText = async (url: string): Promise<string> => {
-    return await fetchWithRetry(url).then((res) => {
-        if (!res.ok)
-            throw new Error(`Fetch failed: ${res.status} ${res.statusText}`)
-        return res.text()
-    })
 }
 
 export async function fetchJson<TResult>(

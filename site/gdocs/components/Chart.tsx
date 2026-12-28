@@ -43,9 +43,8 @@ export default function Chart({
     // and it should all resolve correctly via the same linkedChart
     const { linkedChart } = useLinkedChart(d.url)
     const configType = linkedChart?.configType
-    const isExplorer = configType === ChartConfigType.Explorer
     const isMultiDim = configType === ChartConfigType.MultiDim
-    const shouldApplyHideControls = hideControls && (isExplorer || isMultiDim)
+    const shouldApplyHideControls = hideControls && isMultiDim
     const resolvedUrl = linkedChart?.resolvedUrl ?? ""
     const resolvedUrlParsed = useMemo(() => {
         let baseUrl = Url.fromURL(resolvedUrl)
@@ -74,7 +73,6 @@ export default function Chart({
     )
     const controlsAreVisible =
         resolvedUrlParsed.queryParams.hideControls !== "true"
-    const isExplorerWithControls = isExplorer && controlsAreVisible
     const isMultiDimWithControls = isMultiDim && controlsAreVisible
 
     const archivedChartVersion = linkedChart?.archivedPageVersion
@@ -119,7 +117,6 @@ export default function Chart({
     if (!linkedChart || !slug) return null
 
     const frameClassName = cx("owid-chart-frame", {
-        "owid-chart-frame--explorer-with-controls": isExplorerWithControls,
         "owid-chart-frame--multi-dim-with-controls": isMultiDimWithControls,
     })
     const frameStyle = d.height ? { height: d.height } : undefined
@@ -127,8 +124,7 @@ export default function Chart({
     return (
         <div
             className={cx(className, {
-                "full-width-on-mobile":
-                    !isExplorerWithControls && fullWidthOnMobile,
+                "full-width-on-mobile": fullWidthOnMobile,
             })}
             ref={refChartContainer}
         >
@@ -143,17 +139,7 @@ export default function Chart({
                 />
             ) : (
                 <div className={frameClassName} style={frameStyle}>
-                    {isExplorer ? (
-                        <figure
-                            key={resolvedUrl}
-                            className={
-                                isExplorerWithControls ? "explorer" : "chart"
-                            }
-                            data-explorer-src={resolvedUrlParsed.fullUrl}
-                        >
-                            <div className="js--show-warning-block-if-js-disabled" />
-                        </figure>
-                    ) : isMultiDim ? (
+                    {isMultiDim ? (
                         <MultiDimEmbed
                             url={resolvedUrlParsed.fullUrl}
                             chartConfig={chartConfig}

@@ -110,7 +110,7 @@ interface NarrativeChart {
     title: string
 }
 
-type ImageSource = "figma" | "narrativeChart" | "grapher" | "explorer"
+type ImageSource = "figma" | "narrativeChart" | "grapher"
 
 const spinnerIcon = <FontAwesomeIcon icon={faSpinner} size="sm" spin />
 const checkIcon = <FontAwesomeIcon icon={faCheck} size="sm" />
@@ -202,13 +202,7 @@ export function CreateDataInsightModal(props: {
         if (grapherUrl?.includes("/grapher/")) {
             return {
                 source: "grapher",
-                url: makePngUrlForGrapherOrExplorer(grapherUrl, options),
-            }
-        }
-        if (grapherUrl?.includes("/explorers/")) {
-            return {
-                source: "explorer",
-                url: makePngUrlForGrapherOrExplorer(grapherUrl, options),
+                url: makePngUrlForGrapher(grapherUrl, options),
             }
         }
 
@@ -542,7 +536,7 @@ export function CreateDataInsightModal(props: {
                             />
 
                             <FormField
-                                label="Grapher or Explorer URL"
+                                label="Grapher URL"
                                 name="grapherUrl"
                                 placeholder="https://ourworldindata.org/grapher/***"
                                 initialValue={initialValues.grapherUrl}
@@ -551,9 +545,9 @@ export function CreateDataInsightModal(props: {
                                 rules={[
                                     {
                                         pattern:
-                                            /^https:\/\/ourworldindata\.org\/(grapher|explorers)\/.*/gm,
+                                            /^https:\/\/ourworldindata\.org\/grapher\/.*/gm,
                                         message:
-                                            "The URL should start with https://ourworldindata.org/grapher/ or https://ourworldindata.org/explorers/",
+                                            "The URL should start with https://ourworldindata.org/grapher/",
                                     },
                                 ]}
                             />
@@ -1065,8 +1059,6 @@ function makeImageUploadFeedbackText(source: ImageSource): string {
             return "Uploading a PNG of the narrative chart as the image for this data insight"
         case "grapher":
             return "Uploading a PNG of the grapher chart as the image for this data insight"
-        case "explorer":
-            return "Uploading a PNG of the explorer chart as the image for this data insight"
     }
 }
 
@@ -1085,7 +1077,7 @@ function makePngUrlForNarrativeChart(
     return `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/by-uuid/${configId}.png?${searchParams}`
 }
 
-function makePngUrlForGrapherOrExplorer(
+function makePngUrlForGrapher(
     urlString: string,
     { cache = false } = {}
 ): string {

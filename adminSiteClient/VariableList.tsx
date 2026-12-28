@@ -137,14 +137,6 @@ function UsageCell({
                     `Multi-dim #${multiDim.id}`,
             })),
         },
-        {
-            noun: "explorer",
-            links: (variable.explorerSlugs ?? []).map((slug) => ({
-                key: slug,
-                href: `/admin/explorers/${slug}`,
-                label: slug,
-            })),
-        },
     ].filter((part) => part.links.length > 0)
 
     return (
@@ -298,7 +290,7 @@ const COLUMN_WEIGHTS: Record<VariableListField | "name", number> = {
     catalogPath: 35,
     table: 20,
     // "3 charts" is what this says on almost every row; the rare row that also
-    // names a multi-dim and an explorer wraps rather than taxing all the rest
+    // names a multi-dim wraps rather than taxing all the rest
     usage: 10,
     uploadedAt: 13,
 }

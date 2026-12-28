@@ -146,8 +146,8 @@ export class Url {
         return !!(this.pathname && /^\/uploads\/[\w]+/.test(this.pathname))
     }
 
-    // todo(refactor): move outisde of generic Url class
-    // see EXPLORERS_ROUTE_FOLDER
+    // Explorers are retired, but links to them still redirect to multi-dims
+    // todo(refactor): move outside of generic Url class
     get isExplorer(): boolean {
         return !!(this.pathname && /^\/explorers\/[\w]+/.test(this.pathname))
     }

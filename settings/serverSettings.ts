@@ -174,9 +174,6 @@ export const GDOCS_EDIT_GDOC_FOLDER_ID: string =
 export const GDOCS_CHART_PREVIEW_GRAPHER_URL: string =
     serverSettings.GDOCS_CHART_PREVIEW_GRAPHER_URL ??
     "https://ourworldindata.org/grapher"
-export const GDOCS_CHART_PREVIEW_EXPLORER_URL: string =
-    serverSettings.GDOCS_CHART_PREVIEW_EXPLORER_URL ??
-    "https://ourworldindata.org/explorers"
 
 // Load R2 credentials from rclone config
 let rcloneConfig: any = {}

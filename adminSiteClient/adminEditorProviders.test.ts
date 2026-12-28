@@ -26,7 +26,6 @@ function indicator(
         popularity: null,
         charts: [],
         multiDims: [],
-        explorerSlugs: [],
         usageCount: 0,
     }
 }

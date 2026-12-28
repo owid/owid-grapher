@@ -64,26 +64,19 @@ export class GdocHomepage
     ): Promise<void> => {
         const [
             grapherCount,
-            nonGrapherExplorerViewCount,
             multiDimViewCount,
-            explorers,
             // Multi-dim pages that present themselves as data explorers count
             // towards the "N data explorers" stat, since they are listed on
             // /explorers.
-            multiDimDataExplorerCount,
+            explorerCount,
         ] = await Promise.all([
             db.getTotalNumberOfCharts(knex),
-            db.getNonGrapherExplorerViewCount(knex),
             db.getMultiDimViewCount(knex),
-            db.getPublishedExplorersBySlug(knex, false),
             db.getMultiDimDataExplorerCount(knex),
         ])
-        const explorerCount =
-            Object.keys(explorers).length + multiDimDataExplorerCount
 
         this.homepageMetadata = {
-            chartCount:
-                grapherCount + nonGrapherExplorerViewCount + multiDimViewCount,
+            chartCount: grapherCount + multiDimViewCount,
             topicCount: await db.getUniqueTopicCount(knex),
             explorerCount,
             articleCount: await db.getPublishedArticleCount(knex),

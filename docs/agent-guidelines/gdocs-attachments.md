@@ -11,7 +11,7 @@ All Google Doc subclasses inherit the attachment workflow from `GdocBase` (`db/m
     - `loadLinkedAuthors` → `linkedAuthors`: batched lookup of published author pages via `getMinimalAuthorsByNames`.
     - `loadLinkedDocuments` → `linkedDocuments`: single query (`getMinimalGdocPostsByIds`) for referenced Google Docs.
     - `loadImageMetadataFromDB` → `imageMetadata`: batch query (`getImageMetadataByFilenames`) driven by filenames extracted from blocks, linked docs, and referenced authors.
-    - `loadLinkedCharts` → `linkedCharts`: fetches Grapher, Explorer, or MultiDim configs for all linked slugs. (Currently an `O(n)` set of queries; see limitations below.)
+    - `loadLinkedCharts` → `linkedCharts`: fetches Grapher or MultiDim configs for all linked slugs. (Currently an `O(n)` set of queries; see limitations below.)
     - `loadLinkedIndicators` → `linkedIndicators`: derives indicator metadata for the datapages and multi-dim views linked in key-indicator blocks.
     - `loadNarrativeChartsInfo` → `linkedNarrativeCharts`: fetches metadata for referenced narrative charts.
     - Subclass overrides `_loadSubclassAttachments` to append type-specific data (e.g., donor names, homepage metrics, latest insights, author “latest work” tiles).
@@ -64,16 +64,16 @@ Pages that do not rely on Google Docs (e.g., WordPress articles) bypass this sys
 
 ## Batch vs. Single-item Fetches
 
-| Attachment type           | Loader                            | Query strategy                         |
-| ------------------------- | --------------------------------- | -------------------------------------- |
-| Authors                   | `loadLinkedAuthors`               | Single `IN` clause on author titles    |
-| Linked documents          | `loadLinkedDocuments`             | Single `IN` clause on document IDs     |
-| Images                    | `loadImageMetadataFromDB`         | Single `IN` clause on filenames        |
-| Grapher / Explorer charts | `loadLinkedCharts`                | **Per-slug lookup** (`Promise.all`)    |
-| Indicators                | `loadLinkedIndicators`            | Batched query using indicator IDs      |
-| Narrative charts          | `loadNarrativeChartsInfo`         | Single batched query                   |
-| Latest insights           | `getLatestDataInsights`           | Single query + batched image lookup    |
-| Author latest work        | `GdocAuthor.loadLatestWorkImages` | Single query for work + batched images |
+| Attachment type    | Loader                            | Query strategy                         |
+| ------------------ | --------------------------------- | -------------------------------------- |
+| Authors            | `loadLinkedAuthors`               | Single `IN` clause on author titles    |
+| Linked documents   | `loadLinkedDocuments`             | Single `IN` clause on document IDs     |
+| Images             | `loadImageMetadataFromDB`         | Single `IN` clause on filenames        |
+| Grapher charts     | `loadLinkedCharts`                | **Per-slug lookup** (`Promise.all`)    |
+| Indicators         | `loadLinkedIndicators`            | Batched query using indicator IDs      |
+| Narrative charts   | `loadNarrativeChartsInfo`         | Single batched query                   |
+| Latest insights    | `getLatestDataInsights`           | Single query + batched image lookup    |
+| Author latest work | `GdocAuthor.loadLatestWorkImages` | Single query for work + batched images |
 
 Understanding these hotspots helps when optimising for new features. For example, when adding another attachment type, prefer the existing “batch with `IN` clause” pattern to avoid the N+1 behaviour that currently exists for charts.
 

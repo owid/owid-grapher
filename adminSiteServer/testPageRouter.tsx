@@ -29,8 +29,6 @@ import {
     GrapherTabConfigOption,
     GrapherChartOrMapType,
 } from "@ourworldindata/types"
-import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
-import { ExplorerChartCreationMode } from "@ourworldindata/explorer"
 import { getPlainRouteWithROTransaction } from "./plainRouterHelpers.js"
 import { getAllPublishedMultiDimDataPages } from "../db/model/MultiDimDataPage.js"
 
@@ -38,8 +36,6 @@ import { GRAPHER_DYNAMIC_THUMBNAIL_URL } from "../settings/clientSettings.mjs"
 
 const IS_LIVE = ADMIN_BASE_URL === "https://owid.cloud"
 const DEFAULT_COMPARISON_URL = "https://ourworldindata.org"
-
-const explorerAdminServer = new ExplorerAdminServer()
 
 const testPageRouter = Router()
 
@@ -82,22 +78,6 @@ function getViewPropsFromQueryParams(
     return { comparisonUrl, hasComparisonView }
 }
 
-function getChartCreationModeFromQueryParams(
-    params: Pick<ExplorerTestPageQueryParams, "type">
-): ExplorerChartCreationMode | undefined {
-    switch (params.type) {
-        case "grapher-ids":
-            return ExplorerChartCreationMode.FromGrapherId
-        case "csv-files":
-            return ExplorerChartCreationMode.FromExplorerTableColumnSlugs
-        case "indicators":
-            return ExplorerChartCreationMode.FromVariableIds
-        case undefined:
-        default:
-            return undefined
-    }
-}
-
 function parseStringArrayOrUndefined(param: string | undefined): string[] {
     if (param === undefined) return []
     return param.split(",")
@@ -131,12 +111,6 @@ interface EmbedTestPageQueryParams {
     readonly namespace?: string
     readonly namespaces?: string
     readonly allColorSchemes?: string
-}
-
-interface ExplorerTestPageQueryParams {
-    readonly originalUrl?: string
-    readonly comparisonUrl?: QueryStringParam
-    readonly type?: "grapher-ids" | "csv-files" | "indicators"
 }
 
 async function propsFromQueryParams(
@@ -737,120 +711,6 @@ getPlainRouteWithROTransaction(
         res.send(svg)
     }
 )
-
-getPlainRouteWithROTransaction(
-    testPageRouter,
-    "/explorers",
-    async (req, res, trx) => {
-        let explorers = await explorerAdminServer.getAllPublishedExplorers(trx)
-        const viewProps = getViewPropsFromQueryParams(req.query)
-        const chartCreationMode = getChartCreationModeFromQueryParams(req.query)
-
-        if (chartCreationMode) {
-            explorers = explorers.filter(
-                (explorer) => explorer.chartCreationMode === chartCreationMode
-            )
-        }
-
-        const slugs = explorers.map((explorer) => explorer.slug)
-
-        res.send(
-            renderToHtmlPage(<ExplorerTestPage slugs={slugs} {...viewProps} />)
-        )
-    }
-)
-
-interface ExplorerTestPageProps {
-    slugs: string[]
-    comparisonUrl?: string
-    hasComparisonView?: boolean
-}
-
-function ExplorerTestPage(props: ExplorerTestPageProps) {
-    const comparisonUrl = props.comparisonUrl ?? DEFAULT_COMPARISON_URL
-
-    const style = `
-        html, body {
-            height: 100%;
-            margin: 0;
-            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-        }
-
-        figure, iframe {
-            border: 0;
-            flex: 1;
-            height: 700px;
-            width: 100%;
-            margin: 10px;
-            max-width: 1200px;
-        }
-
-        .row {
-            padding: 10px;
-            margin: 0;
-            border-bottom: 1px solid #ddd;
-        }
-
-        .side-by-side {
-            display: flex;
-            align-items: center;
-            justify-content: space-around;
-            width: 100%;
-        }
-
-        .side-by-side + .side-by-side {
-            margin-top: 64px;
-        }
-
-        h3 {
-            font-size: 18px;
-            font-weight: bold;
-        }
-
-        .row > h3 {
-          text-align: center;
-        }
-    `
-
-    return (
-        <html>
-            <Head
-                canonicalUrl=""
-                pageTitle="Test Explorers"
-                baseUrl={BAKED_BASE_URL}
-            >
-                <style dangerouslySetInnerHTML={{ __html: style }} />
-            </Head>
-            <body>
-                <div className="row">
-                    <div className="side-by-side">
-                        {props.hasComparisonView && <h3>{comparisonUrl}</h3>}
-                        <h3>{BAKED_BASE_URL}</h3>
-                    </div>
-                </div>
-                {props.slugs.map((slug, index) => (
-                    <div key={slug} className="row">
-                        <h3>
-                            {slug} ({index + 1}/{props.slugs.length})
-                        </h3>
-                        <div className="side-by-side">
-                            {props.hasComparisonView && (
-                                <iframe
-                                    src={`${comparisonUrl}/explorers/${slug}`}
-                                    loading="lazy"
-                                />
-                            )}
-                            <iframe
-                                src={`${BAKED_BASE_URL}/explorers/${slug}`}
-                                loading="lazy"
-                            />
-                        </div>
-                    </div>
-                ))}
-            </body>
-        </html>
-    )
-}
 
 getPlainRouteWithROTransaction(
     testPageRouter,

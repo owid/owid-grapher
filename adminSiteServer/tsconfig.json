@@ -6,9 +6,6 @@
     },
     "references": [
         {
-            "path": "../packages/@ourworldindata/explorer"
-        },
-        {
             "path": "../packages/@ourworldindata/grapher"
         },
         {
@@ -30,12 +27,6 @@
             "path": "../db"
         },
         {
-            "path": "../explorerAdminServer"
-        },
-        {
-            "path": "../jobQueue"
-        },
-        {
             "path": "../serverUtils"
         },
         {
@@ -43,9 +34,6 @@
         },
         {
             "path": "../site"
-        },
-        {
-            "path": "../jobQueue"
         }
     ]
 }

@@ -10,14 +10,8 @@ import {
     AdminApiKeysTableName,
     DbInsertChart,
     DbInsertChartConfig,
-    ExplorerChartsTableName,
-    ExplorerVariablesTableName,
-    ExplorerViewDimensionsTableName,
-    ExplorerViewsTableName,
-    ExplorersTableName,
     GrapherInterface,
     ImagesTableName,
-    JobsTableName,
     MultiDimDataPagesTableName,
     MultiDimRedirectsTableName,
     MultiDimViewDimensionsTableName,
@@ -50,12 +44,6 @@ export const TABLES_IN_USE = [
     MultiDimXChartConfigsTableName,
     MultiDimViewDimensionsTableName,
     MultiDimDataPagesTableName,
-    ExplorerViewsTableName, // Must come before ExplorersTableName due to foreign key
-    ExplorerViewDimensionsTableName,
-    ExplorerChartsTableName, // Must come before ChartsTableName due to foreign key
-    ExplorerVariablesTableName,
-    ExplorersTableName,
-    JobsTableName,
     RelatedChartsTableName, // Must come before ChartsTableName due to foreign keys
     ChartTagsTableName, // Must come before ChartsTableName and TagsTableName due to foreign keys
     ChartsTableName,

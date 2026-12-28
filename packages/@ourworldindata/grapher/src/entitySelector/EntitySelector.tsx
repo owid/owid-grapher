@@ -231,7 +231,7 @@ export class EntitySelector extends React.Component<EntitySelectorProps> {
             )
         )
 
-        // Mdims and explorers can change the columns available for sorting, and
+        // Mdims can change the columns available for sorting, and
         // we need to change the sort config accordingly
         this.disposers.push(
             reaction(

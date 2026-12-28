@@ -47,17 +47,16 @@ const lifeExpectancy = {
 const covidDeaths = {
     id: "covid-3",
     $dist: 0.5,
-    chart_key: "explorer/covid?metric=deaths",
-    type: "explorerView",
+    chart_key: "multiDim/covid?metric=deaths",
+    type: "multiDimView",
     slug: "covid",
     queryParams: "?metric=deaths",
     title: "Covid deaths",
     subtitle: "Confirmed deaths",
     variantName: "",
-    containerTitle: "Covid explorer",
+    containerTitle: "COVID-19",
     availableEntities: ["France"],
     availableTabs: ["chart"],
-    explorerType: "indicator",
     tags: ["COVID-19"],
     popularity: 0.8,
 }
@@ -218,14 +217,14 @@ describe("/api/search on turbopuffer", () => {
                 },
                 {
                     title: "Covid deaths",
-                    containerTitle: "Covid explorer",
+                    containerTitle: "COVID-19",
                     slug: "covid",
                     subtitle: "Confirmed deaths",
-                    type: "explorerView",
+                    type: "multiDimView",
                     queryParams: "?metric=deaths",
                     availableEntities: ["France"],
                     availableTabs: ["chart"],
-                    url: "http://localhost/explorers/covid?metric=deaths",
+                    url: "http://localhost/grapher/covid?metric=deaths",
                 },
             ])
         })

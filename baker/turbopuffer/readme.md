@@ -4,7 +4,7 @@ Charts and pages indexes in [turbopuffer](https://turbopuffer.com), built from t
 
 ## What's here
 
-- `indexToTurbopuffer.ts --index charts` builds the Algolia charts index's records (charts, explorer views, multi-dim views and the featured-metric copies) through `getChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-v1` namespace.
+- `indexToTurbopuffer.ts --index charts` builds the Algolia charts index's records (charts, multi-dim views and the featured-metric copies) through `getChartIndexRecords` in `baker/algolia/utils/chartIndexRecords.ts`, which the Algolia indexer also calls, and writes them to the `owid-charts-v1` namespace.
 - `indexToTurbopuffer.ts --index pages` does the same for the Algolia pages index's records (`getPagesRecords` in `baker/algolia/utils/pages.ts`: articles, data insights, topic, about and profile pages, one record per 1,000-character content chunk) and the `owid-pages-v1` namespace.
 - `namespaces.ts` holds the schemas and the record-to-row mappings.
 
@@ -111,7 +111,6 @@ None of the charts index's settings in `configureAlgolia.ts` were measured, so t
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `ranking` order (typo, words, exact, attribute, custom, proximity)                                                         | Text match decides; popularity only breaks ties                                  | BM25 sum plus a weighted popularity term                               |
 | `customRanking: desc(score)`                                                                                               | Popular charts first among equal text matches                                    | `popularity`                                                           |
-| `customRanking: asc(viewTitleIndexWithinExplorer)`                                                                         | Avoid several explorer views with the same title                                 | Not ported                                                             |
 | `customRanking: asc(titleLength)`                                                                                          | Prefer shorter, more general titles                                              | Not ported (BM25 length normalisation does part of it)                 |
 | `searchableAttributes` order                                                                                               | Title matches over subtitle and tag matches                                      | Title weight 3                                                         |
 | `slug`, `availableEntities`, `datasetProducers` searchable                                                                 | Match slugs, country names and producers in the query                            | Not searched; countries come in as a filter                            |

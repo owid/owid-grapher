@@ -1,5 +1,4 @@
 import { GRAPHER_EMBEDDED_FIGURE_ATTR } from "@ourworldindata/grapher"
-import { EXPLORER_EMBEDDED_FIGURE_SELECTOR } from "@ourworldindata/explorer"
 import { Head } from "../../site/Head.js"
 import { SiteFooter } from "../../site/SiteFooter.js"
 import { SiteHeader } from "../../site/SiteHeader.js"
@@ -13,11 +12,6 @@ export const MultiEmbedderTestPage = (
         width: "600px",
         height: "400px",
         border: "1px solid blue",
-    }
-    const styleExplorer = {
-        ...style,
-        width: "1200px",
-        height: "600px",
     }
     return (
         <Html>
@@ -77,18 +71,9 @@ Chart embedded on
                         loading="lazy"
                         style={{ ...style, marginLeft: "40px" }}
                     ></iframe>
-                    <h1>An explorer about poverty</h1>
-                    <figure
-                        data-test="within-bounds"
-                        style={styleExplorer}
-                        {...{
-                            [EXPLORER_EMBEDDED_FIGURE_SELECTOR]:
-                                "http://localhost:3030/explorers/poverty-explorer",
-                        }}
-                    />
                     <h1 data-test="heading-before-spacer">
-                        When you see this, the explorer located 2 viewports
-                        below will start loading.
+                        When you see this, the grapher located 2 viewports below
+                        will start loading.
                     </h1>
                     200vh matches MultiEmbedder's IntersectionObserver
                     rootMargin parameter of 200%. You can manually test this by
@@ -98,10 +83,10 @@ Chart embedded on
                     <div style={{ height: "200vh" }}></div>
                     <figure
                         data-test="out-of-bounds"
-                        style={styleExplorer}
+                        style={style}
                         {...{
-                            [EXPLORER_EMBEDDED_FIGURE_SELECTOR]:
-                                "http://localhost:3030/explorers/poverty-explorer",
+                            [GRAPHER_EMBEDDED_FIGURE_ATTR]:
+                                "http://localhost:3030/grapher/total-shark-attacks-per-year",
                         }}
                     />
                 </main>

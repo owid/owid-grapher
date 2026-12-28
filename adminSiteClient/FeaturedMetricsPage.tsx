@@ -141,14 +141,6 @@ function FeaturedMetricList({
     )
 }
 
-// Explorer UI params that don't define the view and should be stripped from FM URLs.
-// These come from ExplorerStandardQueryParams (beyond GrapherQueryParams).
-const EXPLORER_UI_QUERY_PARAM_KEYS = [
-    "pickerSort",
-    "pickerMetric",
-    "hideControls",
-]
-
 function filterUrlQueryParams(url: string): string {
     if (!url) return ""
     if (!url.includes("?")) return url
@@ -164,12 +156,7 @@ function filterUrlQueryParams(url: string): string {
         )
     }
 
-    const paramsToStrip = [
-        ...GRAPHER_QUERY_PARAM_KEYS,
-        ...EXPLORER_UI_QUERY_PARAM_KEYS,
-    ]
-
-    url = paramsToStrip.reduce(
+    url = GRAPHER_QUERY_PARAM_KEYS.reduce(
         (currentUrl, param) => removeQueryParam(currentUrl, param),
         url
     )
@@ -182,16 +169,10 @@ function validateFeaturedMetricUrl(value: string): {
     reason: string
 } {
     const url = Url.fromURL(value)
-    if (!url.isExplorer && !url.isGrapher) {
+    if (!url.isGrapher) {
         return {
             isValid: false,
-            reason: "URL must be an OWID grapher/explorer URL",
-        }
-    }
-    if (url.isExplorer && !url.queryStr) {
-        return {
-            isValid: false,
-            reason: "Explorer URLs must have the view's query string",
+            reason: "URL must be an OWID grapher URL",
         }
     }
     return { isValid: true, reason: "" }
@@ -351,8 +332,7 @@ function FeaturedMetricsExplainer() {
                                 Featured metrics (FMs) are charts that we think
                                 are most important for the public to see when
                                 getting an overview of a topic or area. They are
-                                specified here as grapher, explorer, or MDIM
-                                URLs.
+                                specified here as grapher or MDIM URLs.
                             </p>
                             <p>
                                 Currently, the only impact of designating an FM
@@ -415,15 +395,15 @@ function FeaturedMetricsExplainer() {
                     ),
                 },
                 {
-                    key: "explorers",
-                    label: "How do I set an Explorer or multidim Featured Metric?",
+                    key: "multiDims",
+                    label: "How do I set a multidim Featured Metric?",
                     children: (
                         <>
                             <p>
-                                Explorer and multidim Featured Metrics require
-                                the view's whole query string, minus any query
-                                parameters that customize the grapher chart
-                                (country, tab, etc...)
+                                Multidim Featured Metrics require the view's
+                                whole query string, minus any query parameters
+                                that customize the grapher chart (country, tab,
+                                etc...)
                             </p>
                             <p>e.g.</p>
                             <p>

@@ -119,8 +119,7 @@ export interface VariableUsage {
     charts: { id: number; slug: string | null; title: string | null }[]
     /** An unpublished multi-dim has no slug yet, only a title. */
     multiDims: { id: number; slug: string | null; title: string | null }[]
-    explorerSlugs: string[]
-    /** Charts, multi-dims and path-based explorers together. */
+    /** Charts and multi-dims together. */
     usageCount: number
 }
 

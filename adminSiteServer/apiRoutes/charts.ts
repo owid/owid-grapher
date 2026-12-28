@@ -47,7 +47,6 @@ import {
     setChartTags,
 } from "../../db/model/Chart.js"
 import { getGdocsPostReferencesByChartId } from "../../db/model/Post.js"
-import { enqueueExplorerRefreshJobsForDependencies } from "../../db/model/Explorer.js"
 import { ingestGrapherConfig } from "../../db/grapherConfigValidation.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import {
@@ -84,16 +83,6 @@ export const getReferencesByChartId = async (
     knex: db.KnexReadonlyTransaction
 ): Promise<References> => {
     const postGdocsPromise = getGdocsPostReferencesByChartId(chartId, knex)
-    const explorerSlugsPromise = db.knexRaw<{ explorerSlug: string }>(
-        knex,
-        `SELECT DISTINCT
-            explorerSlug
-        FROM
-            explorer_charts
-        WHERE
-            chartId = ?`,
-        [chartId]
-    )
     const narrativeChartsPromise = db
         .knexRaw<Omit<NarrativeChartMinimalInformation, "publishedIn">>(
             knex,
@@ -199,25 +188,16 @@ export const getReferencesByChartId = async (
         LEFT JOIN images i ON i.filename = ggs.image_filename AND i.replacedBy IS NULL`,
         [chartId, chartId]
     )
-    const [
-        postsGdocs,
-        explorerSlugs,
-        narrativeCharts,
-        dataInsights,
-        staticVizReferences,
-    ] = await Promise.all([
-        postGdocsPromise,
-        explorerSlugsPromise,
-        narrativeChartsPromise,
-        dataInsightsPromise,
-        staticVizPromise,
-    ])
+    const [postsGdocs, narrativeCharts, dataInsights, staticVizReferences] =
+        await Promise.all([
+            postGdocsPromise,
+            narrativeChartsPromise,
+            dataInsightsPromise,
+            staticVizPromise,
+        ])
 
     return {
         postsGdocs,
-        explorers: explorerSlugs.map(
-            (row: { explorerSlug: string }) => row.explorerSlug
-        ),
         narrativeCharts,
         dataInsights,
         staticViz: staticVizReferences,
@@ -620,10 +600,6 @@ export const saveGrapher = async (
             filename: `${fullConfig.slug}.json`,
         })
     }
-
-    await enqueueExplorerRefreshJobsForDependencies(knex, {
-        chartIds: [chartId],
-    })
 
     if (published)
         enqueueDeployChange(user, `Updating chart ${fullConfig.slug}`)
@@ -1459,10 +1435,6 @@ async function upsertEtlConfigForChart(
     if (row.published) {
         enqueueDeployChange(user, `Updating ETL config for chart ${chartId}`)
     }
-
-    await enqueueExplorerRefreshJobsForDependencies(trx, {
-        chartIds: [chartId],
-    })
 
     return { success: true, etlConfig, patch: newPatch }
 }

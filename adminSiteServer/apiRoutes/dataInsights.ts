@@ -34,7 +34,6 @@ import { GDOCS_DATA_INSIGHT_API_TEMPLATE_ID } from "../../settings/clientSetting
 import { GrapherState } from "@ourworldindata/grapher"
 
 const GRAPHER_URL_PREFIX = "https://ourworldindata.org/grapher/"
-const EXPLORER_URL_PREFIX = "https://ourworldindata.org/explorers/"
 
 type DataInsightRow = Pick<
     DbRawPostGdoc,
@@ -177,12 +176,9 @@ function extractDataInsightIndexItem(
         ? parseAndMigrateChartConfig(dataInsight.chartConfig)
         : undefined
 
-    // check if the given grapher-url is a valid Grapher or Explorer URL
+    // check if the given grapher-url is a valid Grapher URL
     const grapherUrlField = content["grapher-url"]
     const grapherUrl = grapherUrlField?.startsWith(GRAPHER_URL_PREFIX)
-        ? grapherUrlField
-        : undefined
-    const explorerUrl = grapherUrlField?.startsWith(EXPLORER_URL_PREFIX)
         ? grapherUrlField
         : undefined
 
@@ -227,7 +223,6 @@ function extractDataInsightIndexItem(
         authors: content.authors,
         narrativeChart,
         grapherUrl,
-        explorerUrl,
         figmaUrl: content["figma-url"],
         chartType,
         image,

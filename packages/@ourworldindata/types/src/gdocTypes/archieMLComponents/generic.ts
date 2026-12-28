@@ -29,14 +29,14 @@ export const blockAlignments = ["left", "center", "right"] as const
 
 export type BlockAlignment = (typeof blockAlignments)[number]
 
-/* This can either be a link to a gdoc/grapher/explorer or external URL */
+/* This can either be a link to a gdoc/grapher or external URL */
 export type RawHybridLink = {
     url?: string
     title?: string
     subtitle?: string
 }
 
-/* This can either be a link to a gdoc/grapher/explorer or external URL */
+/* This can either be a link to a gdoc/grapher or external URL */
 export type EnrichedHybridLink = {
     url: string
     title?: string

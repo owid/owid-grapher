@@ -3,7 +3,6 @@ import { getAdminTestEnv } from "./testEnv.js"
 import {
     ChartConfigsTableName,
     DbPlainMultiDimXChartConfig,
-    ExplorerVariablesTableName,
     IndicatorsBeforePreProcessing,
     MultiDimDataPagesTableName,
     MultiDimXChartConfigsTableName,
@@ -73,32 +72,6 @@ describe("Bulk indicator deletion", { timeout: 15000 }, () => {
             .first()
         if (!view) throw new Error("The multi-dim page has no view to delete")
         return view
-    }
-
-    const explorerSlug = "test-explorer"
-
-    /** An explorer offering the indicator we delete, published or not. */
-    async function seedExplorer(isPublished: boolean): Promise<void> {
-        const put = async (): Promise<void> =>
-            await env.request({
-                method: "PUT",
-                path: `/explorers/${explorerSlug}`,
-                body: JSON.stringify({
-                    tsv: [
-                        "explorerTitle\tTest explorer",
-                        `isPublished\t${isPublished}`,
-                        "graphers",
-                        "\tyVariableIds\tMetric Radio",
-                        `\t${otherVariableId}\tDeleted`,
-                    ].join("\n"),
-                    commitMessage: "Explorer naming the indicator we delete",
-                }),
-            })
-
-        await put()
-        // `upsertExplorer` stores a newly created explorer unpublished whatever
-        // its TSV says, so publishing one takes a second write
-        if (isPublished) await put()
     }
 
     beforeEach(async () => {
@@ -280,23 +253,5 @@ describe("Bulk indicator deletion", { timeout: 15000 }, () => {
                 ref: `${catalogPath}#${view.viewId}`,
             },
         ])
-    })
-
-    it("reports an indicator a published explorer offers as blocked", async () => {
-        await seedExplorer(true)
-        expect(await env.getCount(ExplorerVariablesTableName)).toBe(1)
-
-        const response = await deleteIndicators([otherVariableId])
-
-        expect(response.deleted).toEqual([])
-        expect(response.blocked).toEqual([
-            {
-                variableId: otherVariableId,
-                variableName: null,
-                usedBy: "explorer",
-                ref: explorerSlug,
-            },
-        ])
-        expect(await env.getCount(ExplorerVariablesTableName)).toBe(1)
     })
 })

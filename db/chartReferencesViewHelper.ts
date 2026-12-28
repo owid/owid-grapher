@@ -19,7 +19,7 @@ import { QueryRunner } from "typeorm"
  *        public async up(queryRunner: QueryRunner): Promise<void> {
  *            await createChartReferencesView(queryRunner, [
  *                REFERENCE_SOURCES.gdocs,
- *                REFERENCE_SOURCES.explorer,
+ *                REFERENCE_SOURCES.staticViz,
  *                REFERENCE_SOURCES.myNewRef,
  *            ])
  *        }
@@ -28,7 +28,7 @@ import { QueryRunner } from "typeorm"
  *            // Recreate without the new source
  *            await createChartReferencesView(queryRunner, [
  *                REFERENCE_SOURCES.gdocs,
- *                REFERENCE_SOURCES.explorer,
+ *                REFERENCE_SOURCES.staticViz,
  *            ])
  *        }
  *    }
@@ -62,6 +62,7 @@ export const REFERENCE_SOURCES = {
                   AND pg.type NOT IN ('fragment', 'about-page')
                 GROUP BY csm.chartId`,
     },
+    // Only for past migrations: explorers are gone, and so are their tables
     explorer: {
         cteName: "explorer_refs",
         query: `

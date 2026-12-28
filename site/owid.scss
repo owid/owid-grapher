@@ -42,9 +42,6 @@
 @import "../packages/@ourworldindata/components/src/MetadataBox/MetadataBoxKeyData.scss";
 @import "../packages/@ourworldindata/components/src/BespokeMetadata/BespokeMetadataSections.scss";
 
-@import "../packages/@ourworldindata/explorer/src/Explorer.scss";
-@import "../packages/@ourworldindata/explorer/src/ExplorerControls.scss";
-
 @import "css/grid.scss";
 @import "css/grid-margin-overrides.scss";
 @import "css/layout.scss";
@@ -148,7 +145,6 @@
 
 @import "./blocks/front-matter.scss";
 @import "./blocks/expandable-paragraph.scss";
-@import "./blocks/prominent-link.scss";
 @import "./blocks/related-charts.scss";
 @import "./blocks/AllChartsBlockHeading.scss";
 @import "./blocks/AllChartsBlockSearch.scss";

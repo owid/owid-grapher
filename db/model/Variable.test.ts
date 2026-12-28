@@ -313,10 +313,6 @@ describe(getVariableUsagesByIds, () => {
             .mockResolvedValueOnce([
                 { variableId: 1, id: 30, slug: null, title: "Multi-dim draft" },
             ])
-            .mockResolvedValueOnce([
-                { variableId: 2, explorerSlug: "explorer-a" },
-                { variableId: 1, explorerSlug: "explorer-b" },
-            ])
 
         expect(await getVariableUsagesByIds(trx, [1, 2, 3])).toEqual(
             new Map([
@@ -330,8 +326,7 @@ describe(getVariableUsagesByIds, () => {
                         multiDims: [
                             { id: 30, slug: null, title: "Multi-dim draft" },
                         ],
-                        explorerSlugs: ["explorer-b"],
-                        usageCount: 4,
+                        usageCount: 3,
                     },
                 ],
                 [
@@ -339,8 +334,7 @@ describe(getVariableUsagesByIds, () => {
                     {
                         charts: [{ id: 20, slug: "chart", title: "Chart" }],
                         multiDims: [],
-                        explorerSlugs: ["explorer-a"],
-                        usageCount: 2,
+                        usageCount: 1,
                     },
                 ],
                 [
@@ -348,7 +342,6 @@ describe(getVariableUsagesByIds, () => {
                     {
                         charts: [],
                         multiDims: [],
-                        explorerSlugs: [],
                         usageCount: 0,
                     },
                 ],

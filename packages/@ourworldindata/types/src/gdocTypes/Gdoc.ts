@@ -52,7 +52,6 @@ export interface LinkedAuthor {
 
 export enum ChartConfigType {
     Grapher = "grapher",
-    Explorer = "explorer",
     MultiDim = "multi-dim",
 }
 
@@ -257,7 +256,6 @@ export type OwidGdocDataInsightIndexItem = Pick<
 > &
     Pick<OwidGdocDataInsightContent, "title" | "authors"> & {
         grapherUrl?: OwidGdocDataInsightContent["grapher-url"]
-        explorerUrl?: OwidGdocDataInsightContent["grapher-url"]
         narrativeChart?: Pick<
             DbPlainNarrativeChart,
             "id" | "name" | "chartConfigId"

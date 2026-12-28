@@ -62,33 +62,6 @@ export class GrapherAnalytics {
         })
     }
 
-    logExplorerView(
-        slug: string,
-        view: Record<string, string>,
-        viewConfigId?: string
-    ): void {
-        this.logToGA({
-            event: EventCategory.ExplorerView,
-            explorerPath: `/explorers/${slug}`,
-            explorerView: JSON.stringify(view),
-            viewConfigId,
-        })
-    }
-
-    /** Logs events for the explorer's entity selector */
-    logEntityPickerEvent(
-        action: EntitySelectorEvent,
-        note?: string,
-        viewConfigId?: string
-    ): void {
-        this.logToGA({
-            event: EventCategory.ExplorerCountrySelector,
-            eventAction: action,
-            eventContext: note,
-            viewConfigId,
-        })
-    }
-
     /** Logs events for Grapher's entity selector */
     logEntitySelectorEvent(
         action: EntitySelectorEvent,
@@ -217,7 +190,7 @@ export class GrapherAnalytics {
 
 function getPathname(url?: string): string | undefined {
     // GA4 trims metadata fields down to 100 characters, so we want to be concise and only send
-    // the pathname, e.g. `/grapher/life-expectancy` or `/explorers/poverty-explorer`
+    // the pathname, e.g. `/grapher/life-expectancy`
     if (url === undefined) return undefined
 
     try {

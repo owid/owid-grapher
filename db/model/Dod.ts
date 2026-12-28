@@ -5,7 +5,6 @@ import {
     PostsGdocsLinksTableName,
     PostsGdocsTableName,
     ContentGraphLinkType,
-    ExplorersTableName,
     ChartConfigsTableName,
     ChartsTableName,
     VariablesTableName,
@@ -47,7 +46,7 @@ export async function getParsedDodsDictionary(
  * These 'usage' objects are maps of dod names to lists of places where the dod is referenced.
  * e.g. { gdp: [{ id: 'real-gdp-growth', title: 'Annual GDP growth', type: "grapher" }] }
  * where 'gdp' is the name of the dod and the property is an array of DodUsageRecord objects.
- * We find all the graphers that reference the gdp dod, and all the explorers, and the indicators, etc
+ * We find all the graphers that reference the gdp dod, and the indicators, etc
  * then merge them all together
  **/
 function mergeDodUsage(
@@ -71,7 +70,7 @@ function extractDodUsageFromString(
     id: string,
     config: string,
     title: string,
-    type: "explorer" | "grapher" | "indicator" | "dod"
+    type: "grapher" | "indicator" | "dod"
 ): Record<string, DodUsageRecord[]> {
     const usage = {} as Record<string, DodUsageRecord[]>
     const dodReferences = extractDetailsFromSyntax(config)
@@ -121,30 +120,6 @@ export async function getDodsUsage(
             (acc, { target, usage }) => {
                 acc[target] = JSON.parse(usage)
                 return acc
-            },
-            {} as Record<string, DodUsageRecord[]>
-        )
-    )
-
-    const explorerUsagePromise = knexRaw<{ slug: string; config: string }>(
-        knex,
-        `-- sql
-        SELECT slug, config
-        FROM ${ExplorersTableName}
-        WHERE config LIKE "%#dod:%"
-        AND isPublished = 1`
-    ).then((rows) =>
-        rows.reduce(
-            (acc, cur) => {
-                const { slug, config } = cur
-                const parsedConfig = JSON.parse(config)
-                const usage = extractDodUsageFromString(
-                    slug,
-                    config,
-                    parsedConfig.explorerTitle,
-                    "explorer"
-                )
-                return mergeDodUsage(acc, usage)
             },
             {} as Record<string, DodUsageRecord[]>
         )
@@ -225,7 +200,6 @@ export async function getDodsUsage(
 
     const results = await Promise.all([
         postsGdocsUsagePromise,
-        explorerUsagePromise,
         chartsUsagePromise,
         indicatorUsagePromise,
         dodUsagePromise,

@@ -54,7 +54,7 @@ import { Socials } from "./Socials.js"
 import Person from "./Person.js"
 import NarrativeChart from "./NarrativeChart.js"
 import { BespokeComponent } from "./BespokeComponent.js"
-import { Container, getLayout, LayoutName } from "./layout.js"
+import { Container, getLayout } from "./layout.js"
 import { Expander } from "./Expander.js"
 import { BlockSize, ChartConfigType } from "@ourworldindata/types"
 import { normalizeBlockType, useLinkedChart } from "../utils.js"
@@ -85,9 +85,6 @@ function ArticleBlockInternal({
     const { tags } = useContext(AttachmentsContext)
     const block = normalizeBlockType(rawBlock)
 
-    const { linkedChart } = useLinkedChart(
-        block.type === "chart" ? block.url : ""
-    )
     // Special handling for mdims in side-by-side blocks to align them with
     // other charts.
     const isSideBySide = block.type === "side-by-side"
@@ -155,19 +152,12 @@ function ArticleBlockInternal({
             )
         })
         .with({ type: "chart" }, (block) => {
-            const resolvedUrl = linkedChart?.resolvedUrl ?? block.url
-            const { isExplorer, queryParams } = Url.fromURL(resolvedUrl)
-            const areControlsHidden = queryParams.hideControls === "true"
             const size = block.size ?? BlockSize.Wide
-            const layoutSubtype: LayoutName =
-                isExplorer && !areControlsHidden
-                    ? `explorer--${size}`
-                    : `chart--${size}`
             return (
                 <Chart
                     className={cx(
                         "article-block__chart",
-                        getLayout(layoutSubtype, containerType),
+                        getLayout(`chart--${size}`, containerType),
                         {
                             "hide-sm-only": block.visibility === "desktop",
                             "show-sm-only": block.visibility === "mobile",

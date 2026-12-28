@@ -293,7 +293,6 @@ export const runSiteFooterScriptsForArchive = (args: SiteFooterScriptsArgs) => {
             void runDetailsOnDemand()
             break
         case SiteFooterContext.grapherPage:
-        case SiteFooterContext.explorerPage:
             runSiteNavigation({ isPreviewing })
             // runSiteTools()
             // runCookiePreferencesManager()
@@ -347,7 +346,6 @@ export const runSiteFooterScripts = async (
             void runDetailsOnDemand()
             break
         case SiteFooterContext.grapherPage:
-        case SiteFooterContext.explorerPage:
             runSiteNavigation({ hideDonationFlag, isPreviewing })
             runSiteTools()
             runCookiePreferencesManager()

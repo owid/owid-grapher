@@ -53,7 +53,6 @@ export {
     type Integer,
     JsonError,
     type JsonString,
-    type SerializedGridProgram,
     SiteFooterContext,
     TaggableType,
     type OwidVariableId,
@@ -514,12 +513,6 @@ export {
     ArchivedMultiDimVersionsTableName,
 } from "./dbTypes/ArchivedMultiDimVersion.js"
 export {
-    type DbInsertArchivedExplorerVersion,
-    type DbPlainArchivedExplorerVersion,
-    type DbEnrichedArchivedExplorerVersion,
-    ArchivedExplorerVersionsTableName,
-} from "./dbTypes/ArchivedExplorerVersion.js"
-export {
     type DbInsertArchivedPostVersion,
     type DbPlainArchivedPostVersion,
     type DbEnrichedArchivedPostVersion,
@@ -601,35 +594,10 @@ export {
     EntitiesTableName,
 } from "./dbTypes/Entities.js"
 export {
-    type DbPlainExplorerChart,
-    type DbInsertExplorerChart,
-    ExplorerChartsTableName,
-} from "./dbTypes/ExplorerCharts.js"
-export {
-    type DbPlainExplorer,
-    type DbInsertExplorer,
-    ExplorersTableName,
-    type MinimalExplorerInfo,
-    type ExplorerViewsRefreshStatus,
-} from "./dbTypes/Explorers.js"
-export {
-    type DbPlainExplorerVariable,
-    type DbInsertExplorerVariable,
-    ExplorerVariablesTableName,
-} from "./dbTypes/ExplorerVariables.js"
-export {
     type DbInsertFile,
     type DbPlainFile,
     FilesTableName,
 } from "./dbTypes/Files.js"
-export {
-    type DbInsertJob,
-    type DbRawJob,
-    type DbPlainJob,
-    type JobState,
-    type JobType,
-    JobsTableName,
-} from "./dbTypes/Jobs.js"
 export {
     type DbRawImage,
     type DbEnrichedImage,
@@ -856,20 +824,6 @@ export {
 } from "./dbTypes/RelatedCharts.js"
 
 export {
-    ExplorerViewsTableName,
-    type DbInsertExplorerView,
-    type DbRawExplorerView,
-    type DbEnrichedExplorerView,
-    parseExplorerViewRow,
-    serializeExplorerViewRow,
-} from "./dbTypes/ExplorerViews.js"
-
-export {
-    ExplorerViewDimensionsTableName,
-    type DbInsertExplorerViewDimensions,
-} from "./dbTypes/ExplorerViewDimensions.js"
-
-export {
     MultiDimViewDimensionsTableName,
     type DbInsertMultiDimViewDimensions,
 } from "./dbTypes/MultiDimViewDimensions.js"
@@ -968,8 +922,6 @@ export {
     type GrapherChecksumsObjectWithHash,
     type MultiDimChecksums,
     type MultiDimChecksumsObjectWithHash,
-    type ExplorerChecksums,
-    type ExplorerChecksumsObjectWithHash,
     type NarrativeChartChecksums,
     type NarrativeChartChecksumsResult,
     type PostChecksums,

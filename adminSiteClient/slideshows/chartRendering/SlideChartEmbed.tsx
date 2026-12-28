@@ -3,7 +3,6 @@ import { ResolvedSlideChartInfo } from "@ourworldindata/types"
 import { GRAPHER_DYNAMIC_CONFIG_URL } from "../../../settings/clientSettings.mjs"
 import { parseSlideChartUrl } from "../../../site/slideshows/slideshowUtils.js"
 import { SlideGrapher } from "./SlideGrapher.js"
-import { SlideExplorer } from "./SlideExplorer.js"
 
 interface SlideChartEmbedProps {
     /** The persisted slide URL. Updates as the user interacts with the chart, but
@@ -23,7 +22,7 @@ interface SlideChartEmbedProps {
 }
 
 /**
- * Embeds a chart (grapher, multi-dim, or explorer) in a slide.
+ * Embeds a chart (grapher or multi-dim) in a slide.
  *
  * The persisted slide URL flows in via `url` and updates as the user interacts
  * with the chart. The preview only consumes a new URL when `chartApplyVersion`
@@ -53,20 +52,6 @@ export function SlideChartEmbed(
 
     const parsed = parseSlideChartUrl(applied.url)
     const instanceKey = `${parsed.slug}-${applied.version}`
-
-    const chartType = resolvedInfo?.type ?? parsed.type
-
-    if (chartType === "explorer") {
-        return (
-            <SlideExplorer
-                key={instanceKey}
-                url={applied.url}
-                onQueryStringChange={onQueryStringChange}
-                interactiveCharts={interactiveCharts}
-                onChartReady={onChartReady}
-            />
-        )
-    }
 
     // For multi-dim with bake-time resolution, use the pre-resolved config UUID.
     // Without resolution info (admin editor), configUrl is left undefined so

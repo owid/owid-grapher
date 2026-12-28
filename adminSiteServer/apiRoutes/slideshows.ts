@@ -25,16 +25,11 @@ function chartUrlToLink(
     url: string
 ): Omit<DbInsertSlideshowLink, "slideshowId"> {
     const path = url.replace(/^https?:\/\/[^/]+/, "")
-    const isExplorer = path.startsWith("/explorers/")
-    const rest = isExplorer
-        ? path.slice("/explorers/".length)
-        : path.replace(/^\/grapher\//, "")
+    const rest = path.replace(/^\/grapher\//, "")
     const [slug, qs] = rest.split("?", 2)
     return {
         target: slug,
-        linkType: isExplorer
-            ? ContentGraphLinkType.Explorer
-            : ContentGraphLinkType.Grapher,
+        linkType: ContentGraphLinkType.Grapher,
         queryString: qs ? `?${qs}` : "",
         hash: "",
     }

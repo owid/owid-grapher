@@ -17,7 +17,6 @@ import {
 } from "@ourworldindata/grapher"
 import {
     CLOUDFLARE_IMAGES_URL,
-    GDOCS_CHART_PREVIEW_EXPLORER_URL,
     GDOCS_CHART_PREVIEW_GRAPHER_URL,
 } from "../../../../settings/serverSettings.js"
 import * as db from "../../../db.js"
@@ -34,8 +33,7 @@ import { type ComponentPreviewComponentSpec } from "./componentPreviewBlocks.js"
  * preview image.
  *
  * The URL carries a version hash of everything that changes what the chart
- * looks like: its config and the data and metadata of the indicators it shows
- * (for explorers: the explorer config, its views and all their indicators).
+ * looks like: its config and the data and metadata of the indicators it shows.
  * Google keeps the URL an image was inserted from (as `sourceUri`), so an
  * image is up to date exactly when its `sourceUri` equals the URL we'd insert
  * now. The hash also busts the thumbnail cache on Cloudflare.
@@ -248,62 +246,6 @@ interface GrapherLink {
     queryParams: QueryParams
 }
 
-/**
- * Hashes of everything an explorer's render depends on: its config, the
- * grapher configs of all its views and the checksums of the indicators it
- * uses, aggregated in SQL since an explorer can have thousands of views. Data
- * loaded from CSV files isn't covered.
- */
-async function getExplorerConfigHashes(
-    knex: db.KnexReadonlyTransaction,
-    slugs: string[]
-): Promise<Map<string, string[]>> {
-    if (slugs.length === 0) return new Map()
-    const rows = await db.knexRaw<{
-        slug: string
-        configMd5: string
-        viewsHash: string | null
-        variablesHash: string | null
-    }>(
-        knex,
-        `-- sql
-        SELECT
-            e.slug,
-            MD5(e.config) AS configMd5,
-            (
-                SELECT BIT_XOR(CRC32(cc.configMd5))
-                FROM explorer_views ev
-                JOIN chart_configs cc ON cc.id = ev.chartConfigId
-                WHERE ev.explorerSlug = e.slug
-            ) AS viewsHash,
-            (
-                SELECT BIT_XOR(CRC32(CONCAT_WS(
-                    ':', v.id, v.dataChecksum, v.metadataChecksum
-                )))
-                FROM variables v
-                WHERE v.id IN (
-                    SELECT variableId
-                    FROM explorer_variables
-                    WHERE explorerSlug = e.slug
-                    UNION
-                    SELECT cd.variableId
-                    FROM explorer_charts ec
-                    JOIN chart_dimensions cd ON cd.chartId = ec.chartId
-                    WHERE ec.explorerSlug = e.slug
-                )
-            ) AS variablesHash
-        FROM explorers e
-        WHERE e.slug IN (?)`,
-        [_.uniq(slugs)]
-    )
-    return new Map(
-        rows.map((row) => [
-            row.slug,
-            [row.configMd5, String(row.viewsHash), String(row.variablesHash)],
-        ])
-    )
-}
-
 const DRAFT_CHART_MESSAGE =
     "Draft chart: the article shows this link as broken until the chart is published"
 const DRAFT_MULTI_DIM_MESSAGE =
@@ -322,8 +264,6 @@ const DRAFT_MULTI_DIM_MESSAGE =
  *   the link's query params, and the rule's params take precedence over the
  *   link's, like the site's explorer redirects. (Grapher slugs redirect to one
  *   target regardless of query params, both here and on the site.)
- * - Explorers are rendered from their published page, which picks the view
- *   from the query params.
  */
 async function resolveChartLinks(
     knex: db.KnexReadonlyTransaction,
@@ -349,7 +289,6 @@ async function resolveChartLinks(
 
     const charts: { key: string; chartId: number; queryStr: string }[] = []
     const views: { key: string; viewConfigId: string; queryStr: string }[] = []
-    const explorers: { key: string; slug: string; queryStr: string }[] = []
     const draftKeys = new Set<string>()
     const draftMultiDimKeys = new Set<string>()
 
@@ -400,13 +339,6 @@ async function resolveChartLinks(
                     queryStr: queryParamsToStr(link.queryParams),
                 })
                 return
-            case "explorer":
-                explorers.push({
-                    key: link.key,
-                    slug: link.slug,
-                    queryStr: queryParamsToStr(link.queryParams),
-                })
-                return
             case "multiDim": {
                 const { config } = target.multiDim
                 // The link's params win, like createRedirectResponse in
@@ -430,7 +362,11 @@ async function resolveChartLinks(
     for (const link of explorerLinks) {
         const target = linkTargets.explorer.get(link.slug)
         if (target?.type !== "multiDim") {
-            addTarget(link, target, "No published explorer with this slug")
+            addTarget(
+                link,
+                target,
+                "No multi-dim redirect for this explorer slug"
+            )
             continue
         }
         const redirect = explorerRedirects.get(link.key)
@@ -445,7 +381,7 @@ async function resolveChartLinks(
             })
     }
 
-    const [chartConfigs, viewConfigs, explorerHashes] = await Promise.all([
+    const [chartConfigs, viewConfigs] = await Promise.all([
         getChartConfigsByChartId(
             knex,
             charts.map((chart) => chart.chartId)
@@ -453,10 +389,6 @@ async function resolveChartLinks(
         getChartConfigsById(
             knex,
             views.map((view) => view.viewConfigId)
-        ),
-        getExplorerConfigHashes(
-            knex,
-            explorers.map((explorer) => explorer.slug)
         ),
     ])
     for (const { key, chartId, queryStr } of charts) {
@@ -485,21 +417,6 @@ async function resolveChartLinks(
                           : {}),
                   }
                 : { status: "unresolved", message: "Multi-dim view not found" }
-        )
-    }
-    for (const { key, slug, queryStr } of explorers) {
-        const configHashes = explorerHashes.get(slug)
-        targets.set(
-            key,
-            configHashes
-                ? {
-                      status: "resolved",
-                      baseUrl: `${GDOCS_CHART_PREVIEW_EXPLORER_URL}/${slug}.png`,
-                      queryStr,
-                      configHashes,
-                      variableIds: [],
-                  }
-                : { status: "unresolved", message: "Explorer not found" }
         )
     }
     return targets
@@ -737,7 +654,7 @@ export async function resolveComponentPreviewSources(
         } else {
             sources.set(key, {
                 status: "unresolved",
-                message: "Not a link to a chart or explorer",
+                message: "Not a link to a chart",
             })
         }
     }

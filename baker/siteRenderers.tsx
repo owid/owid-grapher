@@ -26,15 +26,12 @@ import {
 import TombstonePage from "../site/TombstonePage.js"
 import OwidGdocPage from "../site/gdocs/OwidGdocPage.js"
 import ReactDOMServer from "react-dom/server"
-import { isCanonicalInternalUrl } from "./formatting.js"
-import * as cheerio from "cheerio"
 import {
     BAKED_BASE_URL,
     GDOCS_DONATE_FAQS_DOCUMENT_ID,
 } from "../settings/serverSettings.js"
 import {
     BAKED_GRAPHER_URL,
-    EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
     CLOUDFLARE_IMAGES_URL,
     FEATURE_FLAGS,
@@ -42,7 +39,6 @@ import {
 } from "../settings/clientSettings.mjs"
 import { FeedbackPage } from "../site/FeedbackPage.js"
 import {
-    Url,
     OwidGdocType,
     OwidGdoc,
     TombstonePageData,
@@ -52,10 +48,6 @@ import {
     ArchiveContext,
     DEFAULT_THUMBNAIL_FILENAME,
     DbEnrichedImage,
-    DbPlainChart,
-    DbRawChartConfig,
-    ExplorerViewsTableName,
-    GrapherInterface,
     ImageMetadata,
     LinkedAuthor,
     OwidGdocMinimalPostInterface,
@@ -65,36 +57,14 @@ import {
     UNLISTED_TAG_NAME,
 } from "@ourworldindata/types"
 import {
-    knexRaw,
     KnexReadonlyTransaction,
     getHomepageId,
-    getPublishedExplorersBySlug,
     getImageMetadataByFilenames,
 } from "../db/db.js"
 import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { getLinkedAuthorsForOwners } from "./DatapageHelpers.js"
-import { ProminentLink } from "../site/blocks/ProminentLink.js"
-import { formatUrls } from "../site/formatting.js"
 
-import { GrapherProgrammaticInterface } from "@ourworldindata/grapher"
-import {
-    ExplorerProgram,
-    ExplorerPageUrlMigrationSpec,
-    ExplorerFullQueryParams,
-    EXPLORERS_ROUTE_FOLDER,
-} from "@ourworldindata/explorer"
-import { ExplorerPage } from "../site/ExplorerPage.js"
-import {
-    getChartConfigBySlug,
-    getEnrichedChartById,
-} from "../db/model/Chart.js"
-import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
-import {
-    getBlockContentFromSnapshot,
-    getFullPostBySlugFromSnapshot,
-} from "../db/model/Post.js"
 import { GdocPost } from "../db/model/Gdoc/GdocPost.js"
-import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
 import { fetchAllChartsBlockResults } from "./allChartsBlockResults.js"
 import {
     getAndLoadGdocBySlug,
@@ -102,17 +72,14 @@ import {
     getAndLoadLastPublishedDataInsights,
     getMinimalGdocBaseObjects,
 } from "../db/model/Gdoc/GdocFactory.js"
-import { transformExplorerProgramToResolveCatalogPaths } from "../db/model/ExplorerCatalogResolver.js"
 import {
     Attachments,
     AttachmentsContext,
 } from "../site/gdocs/AttachmentsContext.js"
 import AtomArticleBlocks from "../site/gdocs/components/AtomArticleBlocks.js"
-import { getLatestArchivedExplorerPageVersionsIfEnabled } from "../db/model/ArchivedExplorerVersion.js"
 import { GdocDataInsight } from "../db/model/Gdoc/GdocDataInsight.js"
 import { getImagesByFilenames } from "../db/model/Image.js"
 import { getCanonicalUrl } from "@ourworldindata/components"
-import { parseAndMigrateChartConfig } from "../db/model/ChartConfigs.js"
 import { getLatestArchivedPostPageVersionsIfEnabled } from "../db/model/ArchivedPostVersion.js"
 import { SlideshowPage } from "../site/slideshows/SlideshowPage.js"
 
@@ -394,156 +361,26 @@ ${dataInsights
 export const feedbackPage = () =>
     renderToHtmlPage(<FeedbackPage baseUrl={BAKED_BASE_URL} />)
 
-const renderPostThumbnailBySlug = async (
-    knex: KnexReadonlyTransaction,
-    slug: string | undefined
-): Promise<string | undefined> => {
-    if (!slug) return
-
-    let post
-    try {
-        post = await getFullPostBySlugFromSnapshot(knex, slug)
-    } catch {
-        // if no post is found, then we return early instead of throwing
-    }
-
-    if (!post?.thumbnailUrl) return
-    return ReactDOMServer.renderToStaticMarkup(
-        <img src={formatUrls(post.thumbnailUrl)} />
-    )
-}
-
-export const renderProminentLinks = async (
-    $: cheerio.CheerioAPI,
-    containerPostId: number,
-    knex: KnexReadonlyTransaction
-) => {
-    const blocks = $("block[type='prominent-link']").toArray()
-    await Promise.all(
-        blocks.map(async (block) => {
-            const $block = $(block)
-            const formattedUrlString = $block.find("link-url").text() // never empty, see prominent-link.php
-            const resolvedUrl = Url.fromURL(formattedUrlString)
-            const resolvedUrlString = resolvedUrl.fullUrl
-
-            const style = $block.attr("style")
-            const content = $block.find("content").html()
-
-            let title
-            try {
-                // TODO: consider prefetching the related information instead of inline with 3 awaits here
-                title =
-                    $block.find("title").text() ||
-                    (!isCanonicalInternalUrl(resolvedUrl)
-                        ? null // attempt fallback for internal urls only
-                        : resolvedUrl.isExplorer
-                          ? await getExplorerTitleByUrl(knex, resolvedUrl)
-                          : resolvedUrl.isGrapher && resolvedUrl.slug
-                            ? (
-                                  await getChartConfigBySlug(
-                                      knex,
-                                      resolvedUrl.slug
-                                  )
-                              )?.config?.title // optim?
-                            : resolvedUrl.slug &&
-                              (
-                                  await getFullPostBySlugFromSnapshot(
-                                      knex,
-                                      resolvedUrl.slug
-                                  )
-                              ).title)
-            } finally {
-                if (!title) {
-                    void logErrorAndMaybeCaptureInSentry(
-                        new Error(
-                            `No fallback title found for prominent link ${resolvedUrlString} in wordpress post with id ${containerPostId}. Block removed.`
-                        )
-                    )
-                    $block.remove()
-                }
-            }
-            if (!title) return
-
-            const image =
-                $block.find("figure").html() ||
-                (!isCanonicalInternalUrl(resolvedUrl)
-                    ? null
-                    : resolvedUrl.isExplorer
-                      ? renderExplorerDefaultThumbnail()
-                      : resolvedUrl.isGrapher && resolvedUrl.slug
-                        ? renderGrapherThumbnailByResolvedChartSlug(
-                              resolvedUrl.slug
-                          )
-                        : await renderPostThumbnailBySlug(
-                              knex,
-                              resolvedUrl.slug
-                          ))
-
-            const rendered = ReactDOMServer.renderToStaticMarkup(
-                <div className="block-wrapper">
-                    <ProminentLink
-                        href={resolvedUrlString}
-                        style={style ?? null}
-                        title={title}
-                        content={content}
-                        image={image}
-                    />
-                </div>
-            )
-
-            $block.replaceWith(rendered)
-        })
-    )
-}
-
-export const renderReusableBlock = async (
-    html: string | undefined,
-    containerPostId: number,
-    knex: KnexReadonlyTransaction
-): Promise<string | undefined> => {
-    if (!html) return
-
-    const cheerioEl = cheerio.load(formatUrls(html))
-    await renderProminentLinks(cheerioEl, containerPostId, knex)
-
-    return cheerioEl("body").html() ?? undefined
-}
-
 export const renderExplorerIndexPage = async (
     knex: KnexReadonlyTransaction
 ): Promise<string> => {
-    const explorers = await getPublishedExplorersBySlug(knex, false)
-    const explorerItems: ExplorerIndexItem[] = Object.values(explorers).map(
-        (explorer) => ({
-            slug: explorer.slug,
-            title: explorer.title,
-            subtitle: explorer.subtitle,
-            href: `${BAKED_BASE_URL}/${EXPLORERS_ROUTE_FOLDER}/${explorer.slug}`,
-            thumbnailUrl: `${EXPLORER_DYNAMIC_THUMBNAIL_URL}/${explorer.slug}.png`,
-        })
-    )
-
-    // Multi-dim data pages that present themselves as data explorers are
-    // listed alongside the actual explorers, but live at their regular
-    // /grapher URLs. Like explorers, those tagged "Unlisted" are left out.
+    // Lists the multi-dim data pages that present themselves as data explorers.
+    // They live at their regular /grapher URLs. Those tagged "Unlisted" are
+    // left out.
     const multiDims = await getAllPublishedMultiDimDataPages(knex)
-    const multiDimItems: ExplorerIndexItem[] = multiDims.flatMap(
-        ({ slug, config }) => {
-            if (!isMultiDimDataExplorer(config)) return []
-            if (config.topicTags?.includes(UNLISTED_TAG_NAME)) return []
-            return {
-                slug,
-                title: config.title.title,
-                subtitle: config.presentation.explorerSubtitle ?? "",
-                href: `${BAKED_GRAPHER_URL}/${slug}`,
-                thumbnailUrl: `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${slug}.png`,
-            }
+    const items: ExplorerIndexItem[] = multiDims.flatMap(({ slug, config }) => {
+        if (!isMultiDimDataExplorer(config)) return []
+        if (config.topicTags?.includes(UNLISTED_TAG_NAME)) return []
+        return {
+            slug,
+            title: config.title.title,
+            subtitle: config.presentation.explorerSubtitle ?? "",
+            href: `${BAKED_GRAPHER_URL}/${slug}`,
+            thumbnailUrl: `${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${slug}.png`,
         }
-    )
+    })
 
-    const items = [...explorerItems, ...multiDimItems].sort((a, b) =>
-        a.title.localeCompare(b.title)
-    )
+    items.sort((a, b) => a.title.localeCompare(b.title))
 
     return renderToHtmlPage(
         <ExplorerIndexPage baseUrl={BAKED_BASE_URL} items={items} />
@@ -621,201 +458,6 @@ export const renderEmailNotificationsPreferencesPage = (): string =>
     renderToHtmlPage(
         <EmailNotificationsPreferencesPage baseUrl={BAKED_BASE_URL} />
     )
-
-interface ExplorerRenderOpts {
-    urlMigrationSpec?: ExplorerPageUrlMigrationSpec
-    isPreviewing?: boolean
-    archiveContext?: ArchiveContext
-    skipArchiveContext?: boolean
-}
-
-export const renderExplorerPage = async (
-    program: ExplorerProgram,
-    knex: KnexReadonlyTransaction,
-    opts?: ExplorerRenderOpts
-) => {
-    const transformResult = await transformExplorerProgramToResolveCatalogPaths(
-        program,
-        knex,
-        logErrorAndMaybeCaptureInSentry
-    )
-    const { program: transformedProgram, unresolvedCatalogPaths } =
-        transformResult
-    if (unresolvedCatalogPaths?.size) {
-        const errMessage = new Error(
-            `${unresolvedCatalogPaths.size} catalog paths cannot be found for explorer ${transformedProgram.slug}: ${[...unresolvedCatalogPaths].join(", ")}.`
-        )
-        if (opts?.isPreviewing) console.error(errMessage)
-        else void logErrorAndMaybeCaptureInSentry(errMessage)
-    }
-
-    // This needs to run after transformExplorerProgramToResolveCatalogPaths, so that the catalog paths
-    // have already been resolved and all the required grapher and variable IDs are available
-    const { requiredGrapherIds, requiredVariableIds } =
-        transformedProgram.decisionMatrix
-
-    type ChartRow = { id: number; config: string }
-    let grapherConfigRows: ChartRow[] = []
-    if (requiredGrapherIds.length)
-        grapherConfigRows = await knexRaw<
-            Pick<DbPlainChart, "id"> & { config: DbRawChartConfig["config"] }
-        >(
-            knex,
-            `-- sql
-                SELECT c.id, cc.config as config
-                FROM charts c
-                JOIN chart_configs cc ON c.configId=cc.id
-                WHERE c.id IN (?)
-            `,
-            [requiredGrapherIds]
-        )
-
-    let partialGrapherConfigRows: {
-        id: number
-        grapherConfigETL: string | null
-    }[] = []
-    if (requiredVariableIds.length) {
-        partialGrapherConfigRows = await knexRaw(
-            knex,
-            `-- sql
-                SELECT
-                    v.id,
-                    cc.config AS grapherConfigETL
-                FROM variables v
-                    LEFT JOIN chart_configs cc ON cc.id=v.patchConfigIdETL
-                WHERE v.id IN (?)
-            `,
-            [requiredVariableIds]
-        )
-
-        // check if all required variable IDs exist in the database
-        const missingIds = requiredVariableIds.filter(
-            (id) => !partialGrapherConfigRows.some((row) => row.id === id)
-        )
-        if (missingIds.length > 0) {
-            void logErrorAndMaybeCaptureInSentry(
-                new Error(
-                    `Referenced variable IDs do not exist in the database for explorer ${transformedProgram.slug}: ${missingIds.join(", ")}.`
-                )
-            )
-        }
-    }
-
-    const parseGrapherConfigFromRow = (row: ChartRow): GrapherInterface => {
-        const config: GrapherProgrammaticInterface = parseAndMigrateChartConfig(
-            row.config
-        )
-        config.id = row.id // Ensure each grapher has an id
-        return config
-    }
-    const grapherConfigs = grapherConfigRows.map(parseGrapherConfigFromRow)
-    const partialGrapherConfigs = partialGrapherConfigRows
-        .filter((row) => row.grapherConfigETL)
-        .map((row) => {
-            const config = parseGrapherConfigFromRow({
-                id: row.id,
-                config: row.grapherConfigETL!,
-            })
-            // explorers set their own dimensions, so we don't need to include them here
-            return _.omit(config, "dimensions")
-        })
-
-    const wpContent = transformedProgram.wpBlockId
-        ? await renderReusableBlock(
-              await getBlockContentFromSnapshot(
-                  knex,
-                  transformedProgram.wpBlockId
-              ),
-              transformedProgram.wpBlockId,
-              knex
-          )
-        : undefined
-
-    let archiveContext = opts?.archiveContext
-    if (!archiveContext && !opts?.skipArchiveContext) {
-        const latestBySlug =
-            await getLatestArchivedExplorerPageVersionsIfEnabled(knex, [
-                program.slug,
-            ])
-        archiveContext = latestBySlug[program.slug]
-    }
-
-    const explorerViewConfigIdRows = await knex<{
-        viewId: string
-        chartConfigId: string
-    }>(ExplorerViewsTableName)
-        .select("viewId", "chartConfigId")
-        .where("explorerSlug", program.slug)
-        .whereNotNull("chartConfigId")
-    const chartConfigIdByViewId = Object.fromEntries(
-        explorerViewConfigIdRows.map((row) => [row.viewId, row.chartConfigId])
-    )
-
-    return (
-        `<!doctype html>` +
-        ReactDOMServer.renderToString(
-            <ExplorerPage
-                grapherConfigs={grapherConfigs}
-                partialGrapherConfigs={partialGrapherConfigs}
-                chartConfigIdByViewId={chartConfigIdByViewId}
-                program={transformedProgram}
-                wpContent={wpContent}
-                baseUrl={BAKED_BASE_URL}
-                urlMigrationSpec={opts?.urlMigrationSpec}
-                isPreviewing={opts?.isPreviewing}
-                archiveContext={archiveContext}
-            />
-        )
-    )
-}
-
-const getExplorerTitleByUrl = async (
-    knex: KnexReadonlyTransaction,
-    url: Url
-): Promise<string | undefined> => {
-    if (!url.isExplorer || !url.slug) return
-    const explorerAdminServer = new ExplorerAdminServer()
-    const explorer = await explorerAdminServer.getExplorerFromSlug(
-        knex,
-        url.slug
-    )
-    if (!explorer) return
-
-    if (url.queryStr) {
-        explorer.initDecisionMatrix(url.queryParams as ExplorerFullQueryParams)
-        return (
-            explorer.explorerGrapherConfig.title ??
-            (explorer.explorerGrapherConfig.grapherId
-                ? (
-                      await getEnrichedChartById(
-                          knex,
-                          explorer.explorerGrapherConfig.grapherId
-                      )
-                  )?.config?.title
-                : undefined)
-        )
-    }
-    // Maintaining old behaviour so that we don't have to redesign WP prominent links
-    // since we're removing WP soon
-    return `${explorer.explorerTitle} Data Explorer`
-}
-
-/**
- * Renders a chart thumbnail given a slug. The slug is considered "resolved",
- * meaning it has gone through the internal URL resolver and is final from a
- * redirects perspective.
- */
-const renderGrapherThumbnailByResolvedChartSlug = (
-    chartSlug: string
-): string | null => {
-    return `<img src="${GRAPHER_DYNAMIC_THUMBNAIL_URL}/${chartSlug}.png" />`
-}
-
-const renderExplorerDefaultThumbnail = (): string => {
-    return ReactDOMServer.renderToStaticMarkup(
-        <img src={`${BAKED_BASE_URL}/${DEFAULT_THUMBNAIL_FILENAME}`} />
-    )
-}
 
 export const renderSlideshowPage = async (
     slideshow: {

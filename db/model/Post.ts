@@ -2,26 +2,17 @@ import * as _ from "lodash-es"
 import * as db from "../db"
 import {
     DbRawPost,
-    DbEnrichedPost,
-    parsePostRow,
-    FullPost,
-    JsonError,
-    PostRestApi,
     RelatedChart,
-    snapshotIsPostRestApi,
-    snapshotIsBlockGraphQlApi,
     PostReference,
     DataPageRelatedResearch,
     OwidGdocType,
     DbRawLatestWork,
     DbEnrichedLatestWork,
     parseLatestWork,
-    DEFAULT_THUMBNAIL_FILENAME,
     ARCHIVED_THUMBNAIL_FILENAME,
 } from "@ourworldindata/types"
 import type { Knex } from "knex"
 import { BAKED_BASE_URL } from "../../settings/clientSettings.mjs"
-import { decodeHTML } from "entities"
 
 export const postsTable = "posts"
 
@@ -46,44 +37,6 @@ export const getPostRawBySlug = async (
     slug: string
 ): Promise<DbRawPost | undefined> =>
     (await trx.table(postsTable).where({ slug }))[0]
-
-export const getPostRawById = async (
-    trx: db.KnexReadonlyTransaction,
-    id: number
-): Promise<DbRawPost | undefined> =>
-    (await trx.table(postsTable).where({ id }))[0]
-
-export const getPostEnrichedBySlug = async (
-    trx: db.KnexReadonlyTransaction,
-    slug: string
-): Promise<DbEnrichedPost | undefined> => {
-    const post = await getPostRawBySlug(trx, slug)
-    if (!post) return undefined
-    return parsePostRow(post)
-}
-
-export const getPostEnrichedById = async (
-    trx: db.KnexReadonlyTransaction,
-    id: number
-): Promise<DbEnrichedPost | undefined> => {
-    const post = await getPostRawById(trx, id)
-    if (!post) return undefined
-    return parsePostRow(post)
-}
-
-export const getFullPostBySlugFromSnapshot = async (
-    trx: db.KnexReadonlyTransaction,
-    slug: string
-): Promise<FullPost> => {
-    const postEnriched = await getPostEnrichedBySlug(trx, slug)
-    if (
-        !postEnriched?.wpApiSnapshot ||
-        !snapshotIsPostRestApi(postEnriched.wpApiSnapshot)
-    )
-        throw new JsonError(`No page snapshot found by slug ${slug}`, 404)
-
-    return getFullPost(trx, postEnriched.wpApiSnapshot)
-}
 
 // There are no longer any citable WP posts.
 // Will remove this and related code in the future.
@@ -112,50 +65,6 @@ export const getPostRelatedCharts = async (
         ORDER BY title ASC
     `
     )
-
-const getFullPost = async (
-    knex: db.KnexReadonlyTransaction,
-    postApi: PostRestApi,
-    excludeContent?: boolean
-): Promise<FullPost> => ({
-    id: postApi.id,
-    type: postApi.type,
-    slug: postApi.slug,
-    path: postApi.slug, // kept for transitioning between legacy BPES (blog post as entry section) and future hierarchical paths
-    title: decodeHTML(postApi.title.rendered),
-    date: new Date(postApi.date_gmt),
-    modifiedDate: new Date(postApi.modified_gmt),
-    authors: postApi.authors_name || [],
-    content: excludeContent ? "" : postApi.content.rendered,
-    excerpt: decodeHTML(postApi.excerpt.rendered),
-    imageUrl: `${BAKED_BASE_URL}${
-        postApi.featured_media_paths.medium_large ??
-        `/${DEFAULT_THUMBNAIL_FILENAME}`
-    }`,
-    thumbnailUrl: `${BAKED_BASE_URL}${
-        postApi.featured_media_paths?.thumbnail ??
-        `/${DEFAULT_THUMBNAIL_FILENAME}`
-    }`,
-    imageId: postApi.featured_media,
-    relatedCharts:
-        postApi.type === "page"
-            ? await getPostRelatedCharts(knex, postApi.id)
-            : undefined,
-})
-
-export const getBlockContentFromSnapshot = async (
-    trx: db.KnexReadonlyTransaction,
-    id: number
-): Promise<string | undefined> => {
-    const enrichedBlock = await getPostEnrichedById(trx, id)
-    if (
-        !enrichedBlock?.wpApiSnapshot ||
-        !snapshotIsBlockGraphQlApi(enrichedBlock.wpApiSnapshot)
-    )
-        return
-
-    return enrichedBlock?.wpApiSnapshot.data?.wpBlock?.content
-}
 
 export const getGdocsPostReferencesByChartId = async (
     chartId: number,

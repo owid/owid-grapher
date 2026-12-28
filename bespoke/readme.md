@@ -181,7 +181,7 @@ featured viz has no fallback image.
 
 ### Embedding in a key insight
 
-A key insight slide normally takes an image (`filename`), a grapher/explorer chart (`url`) or a narrative chart (`narrativeChartName`). To put a bespoke component in the asset column instead, use the `[.+asset]` array, which accepts any block:
+A key insight slide normally takes an image (`filename`), a grapher chart (`url`) or a narrative chart (`narrativeChartName`). To put a bespoke component in the asset column instead, use the `[.+asset]` array, which accepts any block:
 
 ```yaml
 {.key-insights}

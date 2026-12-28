@@ -2,23 +2,19 @@
 
 [note: This readme is a stub.]
 
-Other sites can embed all our Graphers and Explorers as iFrames. Internally we can do something a little more efficient and powerful using this "MultiEmbedder" concept.
+Other sites can embed all our Graphers as iFrames. Internally we can do something a little more efficient and powerful using this "MultiEmbedder" concept.
 
 ## Step 1
 
-Authors can drop one of two kinds of tags into their Wordpress posts:
+Posts contain figures like this one for each embedded chart:
 
 ```
 <figure some-selector-for-graphers />
-
-// or:
-
-<figure some-selector-for-explorers />
 ```
 
 ## Step 2
 
-On page load, and/or during scrolls, we can render a Grapher or Explorer into those containers, respectively.
+On page load, and/or during scrolls, we can render a Grapher into those containers.
 
 ## Testing
 

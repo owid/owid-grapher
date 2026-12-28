@@ -311,7 +311,6 @@
                 "db/**/*",
                 "devTools/**/*",
                 "functions/**/*",
-                "explorerAdminServer/**/*",
                 "serverUtils/**/*",
                 "settings/**/*"
             ],

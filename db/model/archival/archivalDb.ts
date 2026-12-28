@@ -2,25 +2,19 @@ import * as _ from "lodash-es"
 import { logErrorAndMaybeCaptureInSentry } from "../../../serverUtils/errorLog.js"
 import {
     DbPlainMultiDimDataPage,
-    DbPlainExplorer,
     JsonString,
     MultiDimDataPagesTableName,
     MultiDimDataPageConfigEnriched,
-    ExplorersTableName,
     PostsGdocsTableName,
     GrapherChecksumsObjectWithHash,
     GrapherChecksums,
     MultiDimChecksums,
     MultiDimChecksumsObjectWithHash,
-    ExplorerChecksums,
-    ExplorerChecksumsObjectWithHash,
     PostChecksums,
     PostChecksumsObjectWithHash,
     IndicatorChecksums,
     NarrativeChartChecksums,
     NarrativeChartChecksumsResult,
-    ExplorerVariablesTableName,
-    DbPlainExplorerVariable,
     VariablesTableName,
     DbRawVariable,
     DbRawPostGdoc,
@@ -32,12 +26,10 @@ import {
     ImagesTableName,
 } from "@ourworldindata/types"
 import * as db from "../../db.js"
-import { parseAndMigrateChartConfig } from "../ChartConfigs.js"
 import { stringify } from "safe-stable-stringify"
 import { hashHex } from "../../../serverUtils/hash.js"
 import { es6mapValues, getAllVariableIds } from "@ourworldindata/utils"
 import { getLatestArchivedChartVersionHashes } from "../ArchivedChartVersion.js"
-import { getLatestArchivedExplorerVersionHashes } from "../ArchivedExplorerVersion.js"
 import { getLatestArchivedMultiDimVersionHashes } from "../ArchivedMultiDimVersion.js"
 import { getLatestArchivedPostVersionHashes } from "../ArchivedPostVersion.js"
 import { getGdocBaseObjectById } from "../Gdoc/GdocFactory.js"
@@ -122,14 +114,6 @@ const hashGrapherChecksumsObj = (checksums: GrapherChecksums): string => {
 const hashMultiDimChecksumsObj = (checksums: MultiDimChecksums): string => {
     const stringified = stringify(
         _.pick(checksums, "multiDimConfigMd5", "chartConfigs", "indicators")
-    )
-    const hashed = hashHex(stringified, null)
-    return hashed
-}
-
-const hashExplorerChecksumsObj = (checksums: ExplorerChecksums): string => {
-    const stringified = stringify(
-        _.pick(checksums, "explorerConfigMd5", "chartConfigs", "indicators")
     )
     const hashed = hashHex(stringified, null)
     return hashed
@@ -321,161 +305,6 @@ export const getMultiDimChecksumsFromDb = async (
     )
 }
 
-export const getExplorerChecksumsFromDb = async (
-    knex: db.KnexReadonlyTransaction,
-    slugs?: string[]
-): Promise<ExplorerChecksumsObjectWithHash[]> => {
-    // Get all published explorers that are either indicator-based or grapher-based
-    // (excludes CSV-based explorers that have no variables or charts)
-    const explorersQuery = knex<DbPlainExplorer>(ExplorersTableName)
-        .select("slug", "config", "configMd5")
-        .where("isPublished", true)
-        .where(function () {
-            this.whereExists(function () {
-                this.select("*")
-                    .from(ExplorerVariablesTableName)
-                    .whereRaw("explorerSlug = explorers.slug")
-            }).orWhereExists(function () {
-                this.select("*")
-                    .from("explorer_charts")
-                    .whereRaw("explorerSlug = explorers.slug")
-            })
-        })
-        .orderBy("slug")
-
-    if (slugs) {
-        explorersQuery.whereIn("slug", slugs)
-    }
-
-    const explorers = await explorersQuery
-
-    if (explorers.length === 0) return []
-
-    type ViewConfigResult = {
-        explorerSlug: string
-        chartConfigId: string
-        chartConfigMd5: string
-        chartConfigFull: string
-    }
-
-    const viewConfigRows = await db.knexRaw<ViewConfigResult>(
-        knex,
-        `-- sql
-        SELECT
-            ev.explorerSlug,
-            ev.chartConfigId,
-            cc.configMd5 AS chartConfigMd5,
-            cc.config AS chartConfigFull
-        FROM explorer_views ev
-        JOIN chart_configs cc ON ev.chartConfigId = cc.id
-        WHERE ev.chartConfigId IS NOT NULL
-          AND ev.explorerSlug IN (${explorers.map(() => "?").join(",")})`,
-        explorers.map((e) => e.slug)
-    )
-
-    // Group per-view chart configs by explorerSlug (chartConfigId -> MD5)
-    const chartConfigsByExplorerSlug = new Map<string, Record<string, string>>()
-    for (const row of viewConfigRows) {
-        if (!chartConfigsByExplorerSlug.has(row.explorerSlug)) {
-            chartConfigsByExplorerSlug.set(row.explorerSlug, {})
-        }
-        chartConfigsByExplorerSlug.get(row.explorerSlug)![row.chartConfigId] =
-            row.chartConfigMd5
-    }
-
-    // Get variable IDs used by explorers
-    // 1) From explorer_variables (indicator-based references captured by config)
-    const allVariableIds = new Set<number>()
-    const variablesByExplorerSlug = new Map<string, Set<number>>()
-
-    const explorerVariableRows = await knex<DbPlainExplorerVariable>(
-        ExplorerVariablesTableName
-    )
-        .select("explorerSlug", "variableId")
-        .whereIn(
-            "explorerSlug",
-            explorers.map((e) => e.slug)
-        )
-
-    for (const row of explorerVariableRows) {
-        if (!variablesByExplorerSlug.has(row.explorerSlug)) {
-            variablesByExplorerSlug.set(row.explorerSlug, new Set<number>())
-        }
-        variablesByExplorerSlug.get(row.explorerSlug)!.add(row.variableId)
-        allVariableIds.add(row.variableId)
-    }
-
-    // 2) From generated explorer view configs (both grapher- and indicator-based)
-    for (const row of viewConfigRows) {
-        const slug = row.explorerSlug
-        if (!variablesByExplorerSlug.has(slug)) {
-            variablesByExplorerSlug.set(slug, new Set<number>())
-        }
-        const config = parseAndMigrateChartConfig(row.chartConfigFull)
-        if (config.dimensions) {
-            for (const dimension of config.dimensions) {
-                const variableId = dimension.variableId
-                if (variableId === undefined) continue
-                variablesByExplorerSlug.get(slug)?.add(variableId)
-                allVariableIds.add(variableId)
-            }
-        }
-    }
-
-    // Get variable checksums
-    const variableChecksums = await knex<VariableChecksums>(VariablesTableName)
-        .select("id", "metadataChecksum", "dataChecksum")
-        .whereIn("id", [...allVariableIds])
-
-    const variableChecksumsMap = new Map(
-        variableChecksums.map((v) => [
-            v.id.toString(),
-            {
-                metadataChecksum: v.metadataChecksum,
-                dataChecksum: v.dataChecksum,
-            },
-        ])
-    )
-
-    return await Promise.all(
-        explorers.map(async (explorer) => {
-            const chartConfigs =
-                chartConfigsByExplorerSlug.get(explorer.slug) || {}
-            const usedVariableIds = [
-                ...(variablesByExplorerSlug.get(explorer.slug) || []),
-            ]
-
-            const indicators: {
-                [id: string]: { metadataChecksum: string; dataChecksum: string }
-            } = {}
-            for (const variableId of usedVariableIds) {
-                const checksum = variableChecksumsMap.get(variableId.toString())
-                if (checksum) {
-                    indicators[variableId.toString()] = checksum
-                } else {
-                    await logErrorAndMaybeCaptureInSentry(
-                        new Error(
-                            `Variable ${variableId} is missing a checksum`
-                        )
-                    )
-                }
-            }
-
-            const checksums: ExplorerChecksums = {
-                explorerConfigMd5: explorer.configMd5,
-                chartConfigs,
-                indicators,
-            }
-
-            return {
-                explorerSlug: explorer.slug,
-                checksums,
-                checksumsHashed: hashExplorerChecksumsObj(checksums),
-            }
-        })
-    )
-}
-
 export const getNarrativeChartChecksumsFromDb = async (
     knex: db.KnexReadonlyTransaction,
     names?: string[]
@@ -566,29 +395,6 @@ export const getNarrativeChartChecksumsFromDb = async (
     })
 }
 
-export const findChangedExplorerPages = async (
-    knex: db.KnexReadonlyTransaction
-): Promise<ExplorerChecksumsObjectWithHash[]> => {
-    const allExplorerChecksums = await getExplorerChecksumsFromDb(knex)
-
-    // We're gonna find the hashes of all the explorers that are already archived and up-to-date
-    const explorerSlugs = allExplorerChecksums.map((c) => c.explorerSlug)
-    const hashesFoundInDb =
-        explorerSlugs.length > 0
-            ? await getLatestArchivedExplorerVersionHashes(knex, explorerSlugs)
-            : new Map<string, string>()
-    const [alreadyArchived, needToBeArchived] = _.partition(
-        allExplorerChecksums,
-        (c) => hashesFoundInDb.get(c.explorerSlug) === c.checksumsHashed
-    )
-
-    console.log("total published explorers", allExplorerChecksums.length)
-    console.log("already archived", alreadyArchived.length)
-    console.log("need archived", needToBeArchived.length)
-
-    return needToBeArchived
-}
-
 type LinkedChart = Pick<DbPlainPostGdocLink, "sourceId" | "linkType" | "target">
 
 interface ChartsByPost {
@@ -601,7 +407,6 @@ interface ChartsByPost {
 type ResolvedSlug =
     | { type: "grapher"; slug: string }
     | { type: "multiDim"; slug: string }
-    | { type: "explorer"; slug: string }
 
 async function getLinkedChartsFromPosts(
     knex: db.KnexReadonlyTransaction,
@@ -825,31 +630,6 @@ function classifyGrapherSlugs(
     return result
 }
 
-/**
- * Classifies explorer slugs to their final content type.
- * An explorer slug may:
- *
- * 1. Stay as an explorer
- * 2. Redirect to a multi-dim
- */
-function classifyExplorerSlugs(
-    slugs: string[],
-    multiDimRedirectMap: Map<string, string>
-): Map<string, ResolvedSlug> {
-    const result = new Map<string, ResolvedSlug>()
-    for (const slug of slugs) {
-        const multiDimTarget = multiDimRedirectMap.get(slug)
-        if (multiDimTarget) {
-            // Explicit redirect to multi-dim
-            result.set(slug, { type: "multiDim", slug: multiDimTarget })
-        } else {
-            // Stays as explorer
-            result.set(slug, { type: "explorer", slug })
-        }
-    }
-    return result
-}
-
 /** Collects all variable IDs referenced in a set of indicator checksums. */
 function collectVariableIdsFromIndicators(
     indicators: IndicatorChecksums
@@ -901,12 +681,11 @@ export async function getPostChecksumsFromDb(
             Array.from(allGrapherSlugs)
         )
 
-    const { explorerChecksumsMap, explorerResolutions } =
-        await resolveExplorerSlugsAndFetchChecksums(
-            knex,
-            Array.from(allExplorerSlugs),
-            multiDimChecksumsMap
-        )
+    const explorerResolutions = await resolveExplorerSlugsAndFetchChecksums(
+        knex,
+        Array.from(allExplorerSlugs),
+        multiDimChecksumsMap
+    )
 
     const narrativeChartChecksumsMap = await fetchNarrativeChartChecksums(
         knex,
@@ -917,7 +696,6 @@ export async function getPostChecksumsFromDb(
     const allVariableIds = collectAllVariableIds(
         grapherChecksumsMap,
         multiDimChecksumsMap,
-        explorerChecksumsMap,
         narrativeChartChecksumsMap
     )
     const variableChecksumsMap = await getVariableChecksumsForIds(
@@ -934,7 +712,6 @@ export async function getPostChecksumsFromDb(
             explorerResolutions,
             grapherChecksumsMap,
             multiDimChecksumsMap,
-            explorerChecksumsMap,
             narrativeChartChecksumsMap,
             variableChecksumsMap,
             imagesByPostId[post.id] ?? []
@@ -1038,51 +815,34 @@ async function resolveGrapherSlugsAndFetchChecksums(
 }
 
 /**
- * Resolves explorer slugs, checking for multi-dim redirects.
- * Returns checksums and adds any new multi-dims to the provided map.
+ * Resolves the slugs of retired explorers through their multi-dim redirects.
+ * Adds the checksums of any new multi-dims to the provided map.
  */
 async function resolveExplorerSlugsAndFetchChecksums(
     knex: db.KnexReadonlyTransaction,
     originalSlugs: string[],
     existingMultiDimMap: Map<string, MultiDimChecksumsObjectWithHash>
-): Promise<{
-    explorerChecksumsMap: Map<string, ExplorerChecksumsObjectWithHash>
-    explorerResolutions: Map<string, ResolvedSlug>
-}> {
-    if (originalSlugs.length === 0) {
-        return {
-            explorerChecksumsMap: new Map(),
-            explorerResolutions: new Map(),
-        }
-    }
+): Promise<Map<string, ResolvedSlug>> {
+    const explorerResolutions = new Map<string, ResolvedSlug>()
+    if (originalSlugs.length === 0) return explorerResolutions
 
-    // Check for multi-dim redirects
     const multiDimRedirects = await resolveMultiDimRedirects(
         knex,
         originalSlugs,
         "/explorers/"
     )
+    for (const slug of originalSlugs) {
+        const multiDimSlug = multiDimRedirects.get(slug)
+        if (multiDimSlug)
+            explorerResolutions.set(slug, {
+                type: "multiDim",
+                slug: multiDimSlug,
+            })
+    }
 
-    const slugsRedirectingToMultiDim = new Set(
-        originalSlugs.filter((slug) => multiDimRedirects.has(slug))
-    )
-
-    // Fetch explorer checksums for non-redirected slugs
-    const slugsForExplorerLookup = originalSlugs.filter(
-        (slug) => !slugsRedirectingToMultiDim.has(slug)
-    )
-    const explorerChecksums = await getExplorerChecksumsFromDb(
-        knex,
-        slugsForExplorerLookup
-    )
-    const explorerChecksumsMap = new Map(
-        explorerChecksums.map((e) => [e.explorerSlug, e])
-    )
-
-    // Fetch any new multi-dim checksums for redirected explorers
-    const newMultiDimSlugs = Array.from(slugsRedirectingToMultiDim)
-        .map((slug) => multiDimRedirects.get(slug)!)
-        .filter((slug) => !existingMultiDimMap.has(slug))
+    const newMultiDimSlugs = _.uniq(
+        [...explorerResolutions.values()].map(({ slug }) => slug)
+    ).filter((slug) => !existingMultiDimMap.has(slug))
 
     if (newMultiDimSlugs.length > 0) {
         const additionalMultiDims = await getMultiDimChecksumsFromDb(
@@ -1094,13 +854,7 @@ async function resolveExplorerSlugsAndFetchChecksums(
         }
     }
 
-    // Build resolution map
-    const explorerResolutions = classifyExplorerSlugs(
-        originalSlugs,
-        multiDimRedirects
-    )
-
-    return { explorerChecksumsMap, explorerResolutions }
+    return explorerResolutions
 }
 
 async function fetchNarrativeChartChecksums(
@@ -1114,7 +868,6 @@ async function fetchNarrativeChartChecksums(
 function collectAllVariableIds(
     grapherMap: Map<string, GrapherChecksumsObjectWithHash>,
     multiDimMap: Map<string, MultiDimChecksumsObjectWithHash>,
-    explorerMap: Map<string, ExplorerChecksumsObjectWithHash>,
     narrativeChartMap: Map<string, NarrativeChartChecksumsResult>
 ): Set<number> {
     const allIds = new Set<number>()
@@ -1125,11 +878,6 @@ function collectAllVariableIds(
     }
     for (const multiDim of multiDimMap.values()) {
         collectVariableIdsFromIndicators(multiDim.checksums.indicators).forEach(
-            (id) => allIds.add(id)
-        )
-    }
-    for (const explorer of explorerMap.values()) {
-        collectVariableIdsFromIndicators(explorer.checksums.indicators).forEach(
             (id) => allIds.add(id)
         )
     }
@@ -1148,7 +896,6 @@ function buildPostChecksums(
     explorerResolutions: Map<string, ResolvedSlug>,
     grapherChecksumsMap: Map<string, GrapherChecksumsObjectWithHash>,
     multiDimChecksumsMap: Map<string, MultiDimChecksumsObjectWithHash>,
-    explorerChecksumsMap: Map<string, ExplorerChecksumsObjectWithHash>,
     narrativeChartChecksumsMap: Map<string, NarrativeChartChecksumsResult>,
     variableChecksumsMap: Map<
         string,
@@ -1192,32 +939,15 @@ function buildPostChecksums(
         }
     }
 
-    // Process explorer slugs (may also resolve to multi-dims)
-    const explorers: Record<
-        string,
-        { explorerConfigMd5: string; chartConfigs: Record<string, string> }
-    > = {}
-
+    // Explorer slugs resolve to the multi-dims they redirect to
     for (const originalSlug of postCharts.explorer) {
         const resolved = explorerResolutions.get(originalSlug)
-        if (!resolved) continue
-
-        if (resolved.type === "explorer") {
-            const checksum = explorerChecksumsMap.get(resolved.slug)
-            if (checksum) {
-                explorers[resolved.slug] = {
-                    explorerConfigMd5: checksum.checksums.explorerConfigMd5,
-                    chartConfigs: checksum.checksums.chartConfigs,
-                }
-            }
-        } else if (resolved.type === "multiDim") {
-            const checksum = multiDimChecksumsMap.get(resolved.slug)
-            if (checksum) {
-                multiDims[checksum.multiDimId.toString()] = {
-                    slug: checksum.multiDimSlug,
-                    multiDimConfigMd5: checksum.checksums.multiDimConfigMd5,
-                    chartConfigs: checksum.checksums.chartConfigs,
-                }
+        const checksum = resolved && multiDimChecksumsMap.get(resolved.slug)
+        if (checksum) {
+            multiDims[checksum.multiDimId.toString()] = {
+                slug: checksum.multiDimSlug,
+                multiDimConfigMd5: checksum.checksums.multiDimConfigMd5,
+                chartConfigs: checksum.checksums.chartConfigs,
             }
         }
     }
@@ -1251,7 +981,6 @@ function buildPostChecksums(
         explorerResolutions,
         grapherChecksumsMap,
         multiDimChecksumsMap,
-        explorerChecksumsMap,
         narrativeChartChecksumsMap,
         variableChecksumsMap
     )
@@ -1260,7 +989,7 @@ function buildPostChecksums(
         postContentMd5: post.contentMd5,
         indicators: postIndicators,
         graphers,
-        explorers,
+        explorers: {},
         multiDims,
         narrativeCharts,
         images: _.mapValues(_.keyBy(images, "id"), (image) => ({
@@ -1283,7 +1012,6 @@ function collectPostIndicators(
     explorerResolutions: Map<string, ResolvedSlug>,
     grapherChecksumsMap: Map<string, GrapherChecksumsObjectWithHash>,
     multiDimChecksumsMap: Map<string, MultiDimChecksumsObjectWithHash>,
-    explorerChecksumsMap: Map<string, ExplorerChecksumsObjectWithHash>,
     narrativeChartChecksumsMap: Map<string, NarrativeChartChecksumsResult>,
     variableChecksumsMap: Map<
         string,
@@ -1319,21 +1047,12 @@ function collectPostIndicators(
         }
     }
 
-    // From explorer slugs (which may resolve to explorers or multi-dims)
+    // From explorer slugs (which resolve to the multi-dims they redirect to)
     for (const originalSlug of postCharts.explorer) {
         const resolved = explorerResolutions.get(originalSlug)
-        if (!resolved) continue
-
-        if (resolved.type === "explorer") {
-            const checksum = explorerChecksumsMap.get(resolved.slug)
-            if (checksum) {
-                addIndicatorsFromChecksums(checksum.checksums.indicators)
-            }
-        } else if (resolved.type === "multiDim") {
-            const checksum = multiDimChecksumsMap.get(resolved.slug)
-            if (checksum) {
-                addIndicatorsFromChecksums(checksum.checksums.indicators)
-            }
+        const checksum = resolved && multiDimChecksumsMap.get(resolved.slug)
+        if (checksum) {
+            addIndicatorsFromChecksums(checksum.checksums.indicators)
         }
     }
 

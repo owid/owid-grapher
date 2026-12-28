@@ -42,7 +42,6 @@ export enum SiteFooterContext {
     grapherPage = "grapherPage",
     dataPageV2 = "dataPageV2",
     multiDimDataPage = "multiDimDataPage",
-    explorerPage = "explorerPage",
     explorerIndexPage = "explorerIndexPage",
     default = "default",
     latestPage = "latestPage",
@@ -60,12 +59,6 @@ export interface GitCommit {
     hash: string
     message: string
 }
-export interface SerializedGridProgram {
-    slug: string
-    program: string
-    lastCommit?: GitCommit
-}
-
 export enum TaggableType {
     Charts = "charts",
 }

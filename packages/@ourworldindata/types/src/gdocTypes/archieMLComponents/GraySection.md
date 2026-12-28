@@ -18,7 +18,7 @@ size: widest
 
 - To group a small set of related blocks into a visually distinct section
   (e.g. a methods callout that includes a heading and a few paragraphs).
-- Featuring an explorer or chart with an explanation beneath it.
+- Featuring a chart with an explanation beneath it.
 
 ## When NOT to use
 
@@ -30,5 +30,5 @@ size: widest
 - `items`: The wrapped content. There is no named key — the block is
   itself a freeform section, so everything between `[.+gray-section]` and
   the closing `[]` renders on the gray background. Any blocks are allowed
-  (headings, text, charts, explorers, …); an empty section renders an
+  (headings, text, charts, …); an empty section renders an
   empty gray band.

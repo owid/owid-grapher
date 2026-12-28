@@ -36,11 +36,10 @@ describe(withOwnViews, () => {
         expect(unseenView.views_7d).toBe(0)
     })
 
-    it("leaves charts and explorer views as they are", () => {
-        const records = [
-            record(ChartRecordType.Chart, 2134),
-            record(ChartRecordType.ExplorerView, 50, "view-a"),
-        ]
-        expect(withOwnViews(records, new Map([["view-a", 1]]))).toEqual(records)
+    it("leaves charts as they are", () => {
+        const records = [record(ChartRecordType.Chart, 2134, "chart-a")]
+        expect(withOwnViews(records, new Map([["chart-a", 1]]))).toEqual(
+            records
+        )
     })
 })

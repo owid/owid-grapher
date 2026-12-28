@@ -2083,12 +2083,13 @@ function parseDataCallout(raw: RawBlockDataCallout): EnrichedBlockDataCallout {
         })
     }
 
-    // Validate that the URL is a grapher or explorer link
+    // Validate that the URL is a grapher link. Links to retired explorers are
+    // resolved through their redirects.
     const url = Url.fromURL(extractUrl(raw.value.url))
 
     if (!url.isGrapher && !url.isExplorer) {
         return createError({
-            message: "data-callout url must be a grapher or explorer link",
+            message: "data-callout url must be a grapher link",
         })
     }
     const countryQueryParams = url.queryParams["country"]
@@ -2841,7 +2842,7 @@ function parseExplorerTiles(
         const linkType = getLinkType(url)
         if (linkType !== "explorer" && linkType !== "grapher") {
             return createError({
-                message: `Explorer tiles can only link to explorers or multi-dim data pages, but got: ${url}`,
+                message: `Explorer tiles can only link to multi-dim data pages, but got: ${url}`,
             })
         }
         parsedExplorerUrls.push({ url })

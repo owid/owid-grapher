@@ -26,7 +26,6 @@ import { TestIndexPage } from "./TestIndexPage.js"
 import { TestRegionMapsPage } from "./TestRegionMapsPage.js"
 import { NotFoundPage } from "./NotFoundPage.js"
 import { DeployStatusPage } from "./DeployStatusPage.js"
-import { ExplorerTagsPage } from "./ExplorerTagsPage.js"
 import {
     createBrowserRouter,
     Navigate,
@@ -39,10 +38,6 @@ import {
 } from "react-router"
 import { LoadingBlocker, Modal } from "./Forms.js"
 import { AdminAppContext } from "./AdminAppContext.js"
-import { ExplorerCreatePage } from "./ExplorerCreatePage.js"
-import { ExplorersIndexPage } from "./ExplorersListPage.js"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
-import { AdminLayout } from "./AdminLayout.js"
 import { BulkGrapherConfigEditorPage } from "./BulkGrapherConfigEditor.js"
 import { GdocsIndexPage } from "./GdocsIndexPage.js"
 import { OrphanedArticlesIndexPage } from "./OrphanedArticlesIndexPage.js"
@@ -163,7 +158,7 @@ function ChartCreatePage(): React.ReactElement {
     return <ChartEditorPage grapherConfig={grapherConfig} />
 }
 
-function AdminRoutes({ admin }: { admin: Admin }): React.ReactElement {
+function AdminRoutes(): React.ReactElement {
     return (
         <Routes>
             <Route path="/charts/create" element={<ChartCreatePage />} />
@@ -255,29 +250,6 @@ function AdminRoutes({ admin }: { admin: Admin }): React.ReactElement {
                             />
                         )}
                     />
-                }
-            />
-            <Route
-                path={`/${EXPLORERS_ROUTE_FOLDER}/:slug`}
-                element={
-                    <WithParams
-                        render={({ slug }) => (
-                            <AdminLayout title="Create Explorer">
-                                <ExplorerCreatePage
-                                    slug={slug ?? ""}
-                                    manager={admin}
-                                />
-                            </AdminLayout>
-                        )}
-                    />
-                }
-            />
-            <Route
-                path={`/${EXPLORERS_ROUTE_FOLDER}`}
-                element={
-                    <AdminLayout title="Explorers">
-                        <ExplorersIndexPage />
-                    </AdminLayout>
                 }
             />
             <Route
@@ -381,7 +353,6 @@ function AdminRoutes({ admin }: { admin: Admin }): React.ReactElement {
             <Route path="/test" element={<TestIndexPage />} />
             <Route path="/test-region-maps" element={<TestRegionMapsPage />} />
             <Route path="/deploys" element={<DeployStatusPage />} />
-            <Route path="/explorer-tags" element={<ExplorerTagsPage />} />
             <Route path="/" element={<Navigate to="/charts" replace />} />
             <Route path="*" element={<NotFoundPage />} />
         </Routes>
@@ -401,7 +372,7 @@ export class AdminApp extends React.Component<{
                     <div className="AdminApp">
                         <AdminErrorMessage admin={this.props.admin} />
                         <AdminLoader admin={this.props.admin} />
-                        <AdminRoutes admin={this.props.admin} />
+                        <AdminRoutes />
                     </div>
                 ),
             },

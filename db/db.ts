@@ -20,8 +20,6 @@ import {
     TagGraphRootName,
     DbPlainPostGdocLink,
     ContentGraphLinkType,
-    DbPlainTag,
-    MinimalExplorerInfo,
     DbEnrichedImage,
     DbEnrichedImageWithUserId,
     DbEnrichedImageWithPageviews,
@@ -35,7 +33,6 @@ import {
     PostsGdocsXTagsTableName,
     PostsGdocsLinksTableName,
     TopicPageOrphanReport,
-    ExplorersTableName,
     MultiDimDataPagesTableName,
     MultiDimExplorerPresentation,
     OwidGdocMinimalAnnouncementInterface,
@@ -227,82 +224,6 @@ export const knexRawInsert = async (
     str: string,
     params?: any[]
 ): Promise<{ insertId: number }> => (await knex.raw(str, params ?? []))[0]
-
-export const getExplorerTags = async (
-    knex: KnexReadonlyTransaction
-): Promise<{ slug: string; tags: Pick<DbPlainTag, "name" | "id">[] }[]> => {
-    return knexRaw<{ slug: string; tags: string }>(
-        knex,
-        `-- sql
-        SELECT
-        ext.explorerSlug as slug,
-        CASE
-            WHEN COUNT(t.id) = 0 THEN JSON_ARRAY()
-            ELSE JSON_ARRAYAGG(JSON_OBJECT('name', t.name, 'id', t.id))
-        END AS tags
-        FROM
-            explorer_tags ext
-        LEFT JOIN tags t ON
-            ext.tagId = t.id
-        GROUP BY
-            ext.explorerSlug`
-    ).then((rows) =>
-        rows.map((row) => ({
-            slug: row.slug,
-            tags: JSON.parse(row.tags) as Pick<DbPlainTag, "name" | "id">[],
-        }))
-    )
-}
-
-export const getPublishedExplorersBySlug = async (
-    knex: KnexReadonlyTransaction,
-    includeUnlisted: boolean = true
-): Promise<Record<string, MinimalExplorerInfo>> => {
-    return cachedInTransaction(
-        knex,
-        includeUnlisted
-            ? "publishedExplorersBySlug"
-            : "unlistedPublishedExplorersBySlug",
-        async () => {
-            const tags = await getExplorerTags(knex)
-            const tagsBySlug = _.keyBy(tags, "slug")
-            return knexRaw(
-                knex,
-                `-- sql
-            SELECT
-                e.slug,
-                e.config->>"$.explorerTitle" as title,
-                e.config->>"$.explorerSubtitle" as subtitle,
-                e.createdAt,
-                e.updatedAt
-            FROM
-                explorers e
-            WHERE
-                e.isPublished = TRUE`
-            ).then((rows) => {
-                let processed = rows.map((row: any) => {
-                    const tagsForExplorer = tagsBySlug[row.slug]
-                    return {
-                        slug: row.slug,
-                        title: row.title,
-                        subtitle: row.subtitle === "null" ? "" : row.subtitle,
-                        tags: tagsForExplorer
-                            ? tagsForExplorer.tags.map((tag) => tag.name)
-                            : [],
-                        createdAt: row.createdAt,
-                        updatedAt: row.updatedAt,
-                    }
-                })
-                if (!includeUnlisted) {
-                    processed = processed.filter(
-                        (row) => !row.tags.includes(UNLISTED_TAG_NAME)
-                    )
-                }
-                return _.keyBy(processed, "slug")
-            })
-        }
-    )
-}
 
 export const getPublishedDataInsights = (
     knex: KnexReadonlyTransaction,
@@ -546,30 +467,6 @@ export const getRecentlyPublishedGdocIds = async (
     return rows.map((r) => r.id)
 }
 
-export const getNonGrapherExplorerViewCount = (
-    knex: KnexReadonlyTransaction
-): Promise<number> => {
-    return knexRawFirst<{ count: number }>(
-        knex,
-        `-- sql
-        SELECT
-            COUNT(*) as count
-        FROM
-            explorers,
-            json_table(config, "$.blocks[*]"
-                COLUMNS (
-                    type TEXT PATH "$.type",
-                    NESTED PATH "$.block[*]"
-                        COLUMNS (grapherId INT PATH "$.grapherId")
-                    )
-            ) t1
-        WHERE
-            isPublished = 1
-            AND type = "graphers"
-            AND grapherId IS NULL`
-    ).then((res) => res?.count ?? 0)
-}
-
 /** Published multi-dim pages that present themselves as data explorers. */
 export const getMultiDimDataExplorerCount = (
     knex: KnexReadonlyTransaction
@@ -583,7 +480,7 @@ export const getMultiDimDataExplorerCount = (
         FROM ${MultiDimDataPagesTableName}
         WHERE published = TRUE
             AND config ->> "$.presentation.pageType" = ?
-            -- Like explorers, unlisted ones aren't listed on /explorers
+            -- Unlisted ones aren't listed on /explorers
             AND NOT JSON_CONTAINS(
                 COALESCE(config -> "$.topicTags", JSON_ARRAY()),
                 JSON_QUOTE(?)
@@ -1102,7 +999,7 @@ export const getFeaturedMetricsByParentTagName = async (
 }
 
 /**
- * Takes a URL and checks if it points to a valid grapher, explorer, or multi-dim view.
+ * Takes a URL and checks if it points to a valid grapher or multi-dim view.
  * Doesn't validate query params as this would be quite complicated / overkill for our needs
  */
 export async function validateChartSlug(
@@ -1110,24 +1007,6 @@ export async function validateChartSlug(
     urlString: string
 ): Promise<{ isValid: boolean; reason: string }> {
     const url = Url.fromURL(urlString)
-    if (url.isExplorer) {
-        const urlSlug = url.slug
-        if (!urlSlug)
-            return { isValid: false, reason: "Missing slug in explorer URL" }
-
-        const explorer = await trx(ExplorersTableName)
-            .where({ slug: urlSlug, isPublished: true })
-            .first()
-
-        if (!explorer)
-            return {
-                isValid: false,
-                reason: "Explorer not found or not published",
-            }
-
-        return { isValid: true, reason: "" }
-    }
-
     if (url.isGrapher) {
         const slug = url.slug
         if (!slug)
@@ -1159,7 +1038,7 @@ export async function validateChartSlug(
         return { isValid: true, reason: "" }
     }
 
-    return { isValid: false, reason: "URL is neither explorer nor grapher" }
+    return { isValid: false, reason: "URL is not a grapher URL" }
 }
 
 export const getUniqueTopicCount = async (

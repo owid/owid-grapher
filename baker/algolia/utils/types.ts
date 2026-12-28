@@ -1,10 +1,6 @@
 import {
-    DbEnrichedVariable,
     FeaturedMetricIncomeGroup,
     GrapherInterface,
-    GrapherTabName,
-    ChartRecord,
-    ExplorerType,
 } from "@ourworldindata/types"
 import { OwidIncomeGroupCode } from "@ourworldindata/utils"
 
@@ -48,123 +44,11 @@ export type ParsedChartRecordRow = {
     titleVariant: string | null
 } & DatasetChartRecordDimensions
 
-/** Explorers */
-export interface ExplorerViewGrapherInfo {
-    id: number
-    title: string
-    subtitle: string
-    datasetNamespaces: JsonArrayString
-    datasetVersions: JsonArrayString
-    datasetProducts: JsonArrayString
-    datasetProducers: JsonArrayString
-}
-
 export type DatasetDimensionsForVariable = {
     datasetNamespace?: string | null
     datasetVersion?: string | null
     datasetProduct?: string | null
     datasetProducers: string[]
-}
-
-export type EntitiesByColumnDictionary = Record<
-    string,
-    Record<string, string[]>
->
-
-export type ExplorerIndicatorMetadataFromDb = Pick<
-    DbEnrichedVariable,
-    | "id"
-    | "catalogPath"
-    | "name"
-    | "titlePublic"
-    | "display"
-    | "descriptionShort"
-> &
-    DatasetDimensionsForVariable
-
-export type ExplorerIndicatorMetadataDictionary = Record<
-    string | number,
-    ExplorerIndicatorMetadataFromDb & {
-        entityNames?: string[]
-    }
->
-
-export interface ExplorerViewBaseRecord {
-    explorerType: ExplorerType
-    availableEntities: string[]
-    numNonDefaultSettings: number
-    tableSlug?: string
-    viewGrapherId?: number
-    viewIndexWithinExplorer: number
-    viewQueryParams: string
-    viewId: string
-    // TODO: are nulls necessary here?
-    viewSettings: Array<string | null>
-    viewSubtitle?: string
-    viewTitle?: string
-    viewAvailableTabs?: GrapherTabName[]
-    ySlugs: Array<string>
-    yVariableIds: Array<number | string>
-    explorerSlug: string
-}
-
-export type GrapherUnenrichedExplorerViewRecord = ExplorerViewBaseRecord & {
-    explorerType: ExplorerType.Grapher
-    viewGrapherId: number
-}
-
-export type GrapherEnrichedExplorerViewRecord = ExplorerViewBaseRecord &
-    DatasetChartRecordDimensions & {
-        explorerType: ExplorerType.Grapher
-        viewTitle: string
-        viewSubtitle: string
-        titleLength: number
-    }
-
-export type IndicatorUnenrichedExplorerViewRecord = ExplorerViewBaseRecord & {
-    explorerType: ExplorerType.Indicator
-    viewGrapherId: never
-    ySlugs: []
-    tableSlug: never
-}
-
-export type IndicatorEnrichedExplorerViewRecord = ExplorerViewBaseRecord &
-    DatasetChartRecordDimensions & {
-        explorerType: ExplorerType.Indicator
-        viewGrapherId: never
-        ySlugs: string[]
-        tableSlug: never
-        availableEntities: string[]
-        titleLength: number
-    }
-
-export type CsvUnenrichedExplorerViewRecord = ExplorerViewBaseRecord & {
-    explorerType: ExplorerType.Csv
-    viewGrapherId: never
-    ySlugs: string[]
-    tableSlug: string
-}
-
-export type CsvEnrichedExplorerViewRecord = ExplorerViewBaseRecord &
-    DatasetChartRecordDimensions & {
-        explorerType: ExplorerType.Csv
-        viewGrapherId: never
-        ySlugs: string[]
-        tableSlug: string
-        titleLength: number
-    }
-
-export type EnrichedExplorerRecord =
-    | GrapherEnrichedExplorerViewRecord
-    | IndicatorEnrichedExplorerViewRecord
-    | CsvEnrichedExplorerViewRecord
-
-// This is the final record we index to Algolia for the `explorer-views-and-charts` index
-// These properties are only used in Algolia for ranking purposes.
-// This type shouldn't be necessary in any client-side code.
-export type FinalizedExplorerRecord = ChartRecord & {
-    explorerType: ExplorerType
-    viewTitleIndexWithinExplorer: number
 }
 
 export const REAL_FM_INCOME_GROUPS: Exclude<

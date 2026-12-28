@@ -121,8 +121,6 @@ export function chartHitUrl(
 ): string {
     const queryParams = hit.queryParams || ""
     switch (hit.type) {
-        case ChartRecordType.ExplorerView:
-            return `${baseUrl}/explorers/${hit.slug}${queryParams}`
         case ChartRecordType.MultiDimView:
             return `${baseUrl}/grapher/${hit.slug}${queryParams}`
         default:
@@ -196,7 +194,7 @@ export const DATA_CATALOG_ATTRIBUTES = [
  */
 async function getAvailableTopics(config: AlgoliaConfig): Promise<string[]> {
     const indexName = getIndexName(
-        SearchIndexName.ExplorerViewsMdimViewsAndCharts,
+        SearchIndexName.MdimViewsAndCharts,
         config.indexPrefix
     )
     const client = createSearchClient(config)
@@ -259,7 +257,7 @@ export async function searchCharts(
     })
 
     const indexName = getIndexName(
-        SearchIndexName.ExplorerViewsMdimViewsAndCharts,
+        SearchIndexName.MdimViewsAndCharts,
         config.indexPrefix
     )
 
@@ -373,7 +371,7 @@ export async function searchTopicPages(
 
     const result = await recommendTopicPages<SearchPageHit>(client, {
         chartsIndexName: getIndexName(
-            SearchIndexName.ExplorerViewsMdimViewsAndCharts,
+            SearchIndexName.MdimViewsAndCharts,
             config.indexPrefix
         ),
         pagesIndexName: getIndexName(SearchIndexName.Pages, config.indexPrefix),

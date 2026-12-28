@@ -43,7 +43,7 @@ const SlideImageOnlySchema = z.object({
 
 const SlideChartOnlySchema = z.object({
     template: z.literal(SlideTemplate.Chart),
-    /** Relative URL path, e.g. "/grapher/life-expectancy?tab=table" or "/explorers/poverty-explorer" */
+    /** Relative URL path, e.g. "/grapher/life-expectancy?tab=table" */
     url: z.string().check(z.minLength(1)),
     title: z.optional(z.string()),
     subtitle: z.optional(z.string()),
@@ -168,4 +168,3 @@ export type SlideshowConfig = z.infer<typeof SlideshowConfigSchema>
 export type ResolvedSlideChartInfo =
     | { type: "grapher" }
     | { type: "multi-dim"; configId: string }
-    | { type: "explorer" }

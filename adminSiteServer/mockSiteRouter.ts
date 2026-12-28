@@ -11,7 +11,6 @@ import {
     feedbackPage,
     renderNotFoundPage,
     renderLatestPage,
-    renderExplorerPage,
     makeAtomFeedNoTopicPages,
     renderThankYouPage,
     makeDataInsightsAtomFeed,
@@ -34,7 +33,6 @@ import { makeSitemap } from "../baker/sitemap.js"
 import { getChartConfigBySlug } from "../db/model/Chart.js"
 import { loadTopicTagGraph } from "../db/model/TagGraph.js"
 import { getChartConfigByUuid } from "../db/model/ChartConfigs.js"
-import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
 import { getVariableData, getVariableMetadata } from "../db/model/Variable.js"
 import { MultiEmbedderTestPage } from "../site/multiembedder/MultiEmbedderTestPage.js"
 import {
@@ -51,11 +49,6 @@ import {
     SlideTemplate,
 } from "@ourworldindata/utils"
 import { checkShouldProfileRender } from "../db/model/Gdoc/dataCallouts.js"
-import {
-    EXPLORERS_ROUTE_FOLDER,
-    explorerUrlMigrationsById,
-} from "@ourworldindata/explorer"
-import { getExplorerRedirectForPath } from "../explorerAdminServer/ExplorerRedirects.js"
 import { generateEmbedSnippet } from "../site/viteUtils.js"
 import {
     renderPreviewDataPageOrGrapherPage,
@@ -152,7 +145,7 @@ getPlainRouteWithROTransaction(
     "/sitemap.xml",
     async (req, res, trx) => {
         res.set("Content-Type", "application/xml")
-        const sitemap = await makeSitemap(explorerAdminServer, trx)
+        const sitemap = await makeSitemap(trx)
         res.send(sitemap)
     }
 )
@@ -180,58 +173,11 @@ mockSiteRouter.get("/assets/embedCharts.js", async (req, res) => {
     res.contentType("text/javascript").send(generateEmbedSnippet())
 })
 
-const explorerAdminServer = new ExplorerAdminServer()
-
 getPlainRouteWithROTransaction(
     mockSiteRouter,
-    `/${EXPLORERS_ROUTE_FOLDER}`,
+    "/explorers",
     async (_, res, trx) => {
         return res.send(await renderExplorerIndexPage(trx))
-    }
-)
-
-getPlainRouteWithROTransaction(
-    mockSiteRouter,
-    `/${EXPLORERS_ROUTE_FOLDER}/:slug`,
-    async (req, res, trx) => {
-        res.set("Access-Control-Allow-Origin", "*")
-        const explorers =
-            await explorerAdminServer.getAllPublishedExplorers(trx)
-        const explorerProgram = explorers.find(
-            (program) => program.slug === req.params.slug
-        )
-        if (explorerProgram) {
-            const explorerPage = await renderExplorerPage(explorerProgram, trx)
-
-            res.send(explorerPage)
-        } else
-            throw new JsonError(
-                "A published explorer with that slug was not found",
-                404
-            )
-    }
-)
-getPlainRouteWithROTransaction(
-    mockSiteRouter,
-    "/{*splat}",
-    async (req, res, trx, next) => {
-        const explorerRedirect = getExplorerRedirectForPath(req.path)
-        // If no explorer redirect exists, continue to next express handler
-        if (!explorerRedirect) return next?.()
-
-        const { migrationId, baseQueryStr } = explorerRedirect
-        const { explorerSlug } = explorerUrlMigrationsById[migrationId]
-        const program = await explorerAdminServer.getExplorerFromSlug(
-            trx,
-            explorerSlug
-        )
-        const explorerPage = await renderExplorerPage(program, trx, {
-            urlMigrationSpec: {
-                explorerUrlMigrationId: migrationId,
-                baseQueryStr,
-            },
-        })
-        res.send(explorerPage)
     }
 )
 

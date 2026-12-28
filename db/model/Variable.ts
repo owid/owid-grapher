@@ -939,8 +939,8 @@ export async function getOwnersForVariables(
 }
 
 /**
- * Where each of the given indicators is used: which charts, multi-dims and
- * path-based explorers. Deduplicated on entity ids rather than slugs, since a
+ * Where each of the given indicators is used: which charts and multi-dims.
+ * Deduplicated on entity ids rather than slugs, since a
  * draft chart or multi-dim can have none.
  *
  * Scoped to the ids passed in — call it with one page of results or one
@@ -994,22 +994,8 @@ export async function getVariableUsagesByIds(
         [variableIds]
     )
 
-    const explorerUsages = await knexRaw<{
-        variableId: number
-        explorerSlug: string
-    }>(
-        knex,
-        `-- sql
-        SELECT DISTINCT variableId, explorerSlug
-        FROM explorer_variables
-        WHERE variableId IN (?)
-        `,
-        [variableIds]
-    )
-
     const chartsById = _.groupBy(chartUsages, "variableId")
     const multiDimsById = _.groupBy(multiDimUsages, "variableId")
-    const explorersById = _.groupBy(explorerUsages, "variableId")
 
     for (const variableId of variableIds) {
         const charts = (chartsById[variableId] ?? []).map(
@@ -1018,14 +1004,10 @@ export async function getVariableUsagesByIds(
         const multiDims = (multiDimsById[variableId] ?? []).map(
             ({ id, slug, title }) => ({ id, slug, title })
         )
-        const explorerSlugs = (explorersById[variableId] ?? []).map(
-            ({ explorerSlug }) => explorerSlug
-        )
         usages.set(variableId, {
             charts,
             multiDims,
-            explorerSlugs,
-            usageCount: charts.length + multiDims.length + explorerSlugs.length,
+            usageCount: charts.length + multiDims.length,
         })
     }
 
@@ -1665,16 +1647,15 @@ const INDICATOR_CHILD_TABLES = [
     "origins_variables",
     "tags_variables_topic_tags",
     "posts_gdocs_variables_faqs",
-    "explorer_variables",
     "multi_dim_x_chart_configs",
 ] as const
 
-/** One indicator a chart, an explorer or a multi-dim view still uses, and what uses it. */
+/** One indicator a chart or a multi-dim view still uses, and what uses it. */
 export interface BlockedIndicator {
     variableId: number
     variableName: string | null
-    usedBy: "chart" | "explorer" | "multiDimView"
-    /** Chart slug or id, explorer slug, or `catalogPath#viewId` */
+    usedBy: "chart" | "multiDimView"
+    /** Chart slug or id, or `catalogPath#viewId` */
     ref: string | null
 }
 
@@ -1684,8 +1665,8 @@ export interface DeleteIndicatorsResult {
 }
 
 /**
- * Delete indicators, refusing any a chart, an explorer or a multi-dim view
- * still uses.
+ * Delete indicators, refusing any a chart or a multi-dim view still
+ * uses.
  *
  * An indicator in use is never deleted, but it also doesn't result in a failed
  * transaction: the caller can report the blocked indicators to the user and
@@ -1706,8 +1687,8 @@ export async function deleteIndicators(
         (indicator) => indicator.id
     )
 
-    // Check if any of the indicators are still in use by a chart, an explorer
-    // or a multi-dim view
+    // Check if any of the indicators are still in use by a chart or a
+    // multi-dim view
     const blocked = await db.knexRaw<BlockedIndicator>(
         trx,
         `-- sql
@@ -1722,18 +1703,6 @@ export async function deleteIndicators(
         JOIN charts c ON c.id = cd.chartId
         JOIN chart_configs cc ON cc.id = c.configId
         WHERE cd.variableId IN (?)
-
-        UNION ALL
-
-        SELECT DISTINCT
-            ev.variableId,
-            v.name AS variableName,
-            'explorer' AS usedBy,
-            ev.explorerSlug AS ref
-        FROM explorer_variables ev
-        JOIN variables v ON v.id = ev.variableId
-        JOIN explorers e ON e.slug = ev.explorerSlug
-        WHERE ev.variableId IN (?) AND e.isPublished
 
         UNION ALL
 
@@ -1761,7 +1730,7 @@ export async function deleteIndicators(
 
         ORDER BY variableId, usedBy, ref
         `,
-        [existingIndicatorIds, existingIndicatorIds, existingIndicatorIds]
+        [existingIndicatorIds, existingIndicatorIds]
     )
 
     const blockedIndicatorIds = new Set(blocked.map((row) => row.variableId))

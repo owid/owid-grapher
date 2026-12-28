@@ -1,7 +1,6 @@
 import {
     fetchInputTableForConfig,
     getEntityNamesParam,
-    type GrapherProgrammaticInterface,
     prepareCalloutTable,
     constructGrapherValuesJsonFromTable,
     type PreparedCalloutTable,
@@ -11,7 +10,6 @@ import {
     GrapherInterface,
     OwidEnrichedGdocBlock,
     LinkedCallouts,
-    DimensionProperty,
     OwidGdocProfileContent,
     EnrichedBlockDataCallout,
     EnrichedBlockDataCalloutGroup,
@@ -20,27 +18,15 @@ import {
     makeLinkedCalloutKey,
     Url,
     traverseEnrichedBlock,
-    mergeGrapherConfigs,
-    parseIntOrUndefined,
     searchParamsToMultiDimView,
     makeCalloutGrapherStateKey,
     checkShouldDataCalloutRender,
     getEntitiesForProfile,
 } from "@ourworldindata/utils"
-import {
-    ExplorerProgram,
-    ExplorerChartCreationMode,
-    ExplorerChoiceParams,
-    ExplorerGrapherInterface,
-} from "@ourworldindata/explorer"
-import { match } from "ts-pattern"
 import pMap from "p-map"
 import { DATA_API_URL } from "../../../settings/serverSettings.js"
 import * as db from "../../db.js"
 import { mapSlugsToIds, getChartConfigById } from "../Chart.js"
-import { getIndicatorChartConfig } from "../Variable.js"
-import { getExplorerBySlug } from "../Explorer.js"
-import { transformExplorerProgramToResolveCatalogPaths } from "../ExplorerCatalogResolver.js"
 import { getMultiDimDataPageBySlug } from "../MultiDimDataPage.js"
 import { getChartConfigByUuid } from "../ChartConfigs.js"
 
@@ -74,7 +60,7 @@ export function extractDataCalloutUrls(
  * This is the optimized alternative to prepareCalloutStateForUrl that
  * avoids creating a full GrapherState.
  *
- * Supports regular grapher charts, multi-dim pages, and explorers.
+ * Supports regular grapher charts and multi-dim pages.
  */
 export async function prepareCalloutTableForUrl(
     knex: db.KnexReadonlyTransaction,
@@ -83,16 +69,7 @@ export async function prepareCalloutTableForUrl(
 ): Promise<{ config: GrapherInterface; inputTable: OwidTable } | undefined> {
     const url = Url.fromURL(calloutUrl)
     const slug = url.slug
-    if (!slug) return undefined
-
-    // Handle explorer URLs
-    if (url.isExplorer) {
-        return prepareCalloutTableForExplorer(
-            knex,
-            slug,
-            url.queryParams as ExplorerChoiceParams
-        )
-    }
+    if (!slug || url.isExplorer) return undefined
 
     const map = slugToIdMap ?? (await mapSlugsToIds(knex))
     const chartId = map[slug]
@@ -132,131 +109,10 @@ export async function prepareCalloutTableForUrl(
 }
 
 /**
- * Prepare a chart config and input table for an explorer URL.
- * This resolves the explorer's config based on query params and fetches the data.
- */
-async function prepareCalloutTableForExplorer(
-    knex: db.KnexReadonlyTransaction,
-    explorerSlug: string,
-    queryParams: ExplorerChoiceParams
-): Promise<{ config: GrapherInterface; inputTable: OwidTable } | undefined> {
-    try {
-        // Get explorer from database
-        const explorerRecord = await getExplorerBySlug(knex, explorerSlug)
-        if (!explorerRecord || !explorerRecord.tsv) {
-            console.error(`Explorer not found: ${explorerSlug}`)
-            return undefined
-        }
-
-        // Create ExplorerProgram and resolve catalog paths
-        let program = new ExplorerProgram(explorerSlug, explorerRecord.tsv)
-        const { program: transformedProgram } =
-            await transformExplorerProgramToResolveCatalogPaths(program, knex)
-        program = transformedProgram
-
-        // Initialize decision matrix with query params to select the right row
-        program.initDecisionMatrix(queryParams)
-
-        // Get the explorer grapher config for the selected row
-        const explorerGrapherConfig = program.explorerGrapherConfig
-        const chartCreationMode =
-            program.getChartCreationModeForExplorerGrapherConfig(
-                explorerGrapherConfig
-            )
-
-        const finalConfig = await match(chartCreationMode)
-            .with(ExplorerChartCreationMode.FromGrapherId, async () => {
-                const grapherId = explorerGrapherConfig.grapherId
-                if (!grapherId) {
-                    console.error(
-                        `No grapherId in explorer config: ${explorerSlug}`
-                    )
-                    return undefined
-                }
-
-                const chartRecord = await getChartConfigById(knex, grapherId)
-                if (!chartRecord) {
-                    console.error(`Chart not found for grapherId: ${grapherId}`)
-                    return undefined
-                }
-
-                return mergeGrapherConfigs(
-                    chartRecord.config,
-                    program.grapherConfig
-                )
-            })
-            .with(ExplorerChartCreationMode.FromVariableIds, async () => {
-                const yVariableIdsList = (
-                    explorerGrapherConfig.yVariableIds ?? ""
-                )
-                    .split(" ")
-                    .map(parseIntOrUndefined)
-                    .filter((item): item is number => item !== undefined)
-
-                if (yVariableIdsList.length === 0) {
-                    console.error(
-                        `No valid yVariableIds in explorer config: ${explorerSlug}`
-                    )
-                    return undefined
-                }
-
-                const variableConfig =
-                    (await getIndicatorChartConfig(
-                        knex,
-                        yVariableIdsList[0]
-                    )) ?? {}
-
-                const { dimensions: _, ...configWithoutDimensions } =
-                    variableConfig
-                const config: GrapherProgrammaticInterface =
-                    mergeGrapherConfigs(
-                        configWithoutDimensions,
-                        program.grapherConfig
-                    )
-
-                config.dimensions = buildDimensionsFromExplorerConfig(
-                    explorerGrapherConfig
-                )
-                return config
-            })
-            .with(
-                ExplorerChartCreationMode.FromExplorerTableColumnSlugs,
-                () => {
-                    console.error(
-                        `ExplorerChartCreationMode.FromExplorerTableColumnSlugs is not yet supported for data callouts: ${explorerSlug}`
-                    )
-                    return undefined
-                }
-            )
-            .exhaustive()
-
-        if (!finalConfig) return undefined
-
-        // Fetch the input table
-        const inputTable = await fetchInputTableForConfig({
-            dimensions: finalConfig.dimensions,
-            dataApiUrl: DATA_API_URL,
-        })
-
-        if (!inputTable) return undefined
-
-        return { config: finalConfig, inputTable }
-    } catch (error) {
-        console.error(
-            "Failed to prepare explorer callout table for %s:",
-            explorerSlug,
-            error
-        )
-        return undefined
-    }
-}
-
-/**
  * Load LinkedCallouts for a list of data-callout blocks by computing values
  * on the fly using the optimized table-based approach.
  *
- * Supports grapher URLs (/grapher/slug), explorer URLs (/explorers/slug),
- * and multi-dimensional data page URLs (/grapher/slug with multi-dim config).
+ * Supports grapher URLs (/grapher/slug) and multi-dimensional data page URLs (/grapher/slug with multi-dim config).
  */
 export async function loadLinkedCalloutsForBlocks(
     knex: db.KnexReadonlyTransaction,
@@ -314,39 +170,6 @@ export async function loadLinkedCalloutsForBlocks(
     }
 
     return linkedCallouts
-}
-
-/**
- * Build dimensions array from explorer config's variable IDs.
- * Used for ExplorerChartCreationMode.FromVariableIds.
- */
-function buildDimensionsFromExplorerConfig(
-    explorerConfig: ExplorerGrapherInterface
-): GrapherInterface["dimensions"] {
-    const dimensions: GrapherInterface["dimensions"] = []
-
-    const addDimension = (
-        idStr: string | undefined,
-        property: DimensionProperty
-    ): void => {
-        const variableId = parseIntOrUndefined(idStr)
-        if (variableId !== undefined) {
-            dimensions.push({ variableId, property })
-        }
-    }
-
-    // Add y dimensions (space-separated list)
-    const yIds = (explorerConfig.yVariableIds ?? "").split(" ")
-    for (const id of yIds) {
-        addDimension(id, DimensionProperty.y)
-    }
-
-    // Add other dimensions
-    addDimension(explorerConfig.xVariableId, DimensionProperty.x)
-    addDimension(explorerConfig.colorVariableId, DimensionProperty.color)
-    addDimension(explorerConfig.sizeVariableId, DimensionProperty.size)
-
-    return dimensions
 }
 
 /**

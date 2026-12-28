@@ -4,8 +4,6 @@ import {
     DbPlainAnalyticsChartView,
     DbPlainMultiDimDataPage,
     DbPlainMultiDimRedirect,
-    DbRawExplorerView,
-    ExplorerViewsTableName,
     MultiDimDataPagesTableName,
     MultiDimRedirectsTableName,
 } from "@ourworldindata/types"
@@ -141,21 +139,4 @@ export async function getChartViewsMap(
         }
     }
     return map
-}
-
-/**
- * Fetches a mapping from "explorerSlug:viewId" to chartConfigId
- * from the explorer_views table. This is needed to look up per-view
- * analytics for explorer views, since the indexing code identifies
- * views by (slug, viewId) but analytics are keyed by chartConfigId.
- */
-export async function getExplorerViewConfigIds(
-    trx: db.KnexReadonlyTransaction
-): Promise<Map<string, string>> {
-    const rows = await trx<DbRawExplorerView>(ExplorerViewsTableName)
-        .select("explorerSlug", "viewId", "chartConfigId")
-        .whereNotNull("chartConfigId")
-    return new Map(
-        rows.map((r) => [`${r.explorerSlug}:${r.viewId}`, r.chartConfigId!])
-    )
 }

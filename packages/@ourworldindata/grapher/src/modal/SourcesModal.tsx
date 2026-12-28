@@ -507,7 +507,7 @@ export class Source extends React.Component<SourceProps> {
             return `${this.props.editBaseUrl}/datasets/${datasetId}`
         }
 
-        // we can't link to an edit page for explorers that define the FASTT in TSV
+        // we can't link to an edit page for columns that don't come from our database
         return undefined
     }
 

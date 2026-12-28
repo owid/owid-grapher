@@ -761,17 +761,10 @@ div.raw-html-table__container {
     margin: 48px 0;
 }
 
-.article-block__chart,
-.article-block__explorer {
+.article-block__chart {
     // width is necessary for containerNode.getBoundingClientRect() in Grapher.renderGrapherIntoContainer
     width: 100%;
     margin: 32px 0 48px 0;
-
-    .Explorer {
-        label {
-            margin-bottom: 0;
-        }
-    }
 }
 
 [class*="article-block__bespoke-component"] {

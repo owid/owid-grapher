@@ -18,7 +18,6 @@ import {
 } from "../../../db/db.js"
 import {
     ChartRecord,
-    ChartRecordType,
     ExpandedFeaturedMetric,
     GrapherInterface,
     IndicatorMetadataLoader,
@@ -32,7 +31,6 @@ import {
     DatasetChartRecordDimensions,
     REAL_FM_INCOME_GROUPS,
 } from "./types.js"
-import { EXPLORERS_ROUTE_FOLDER } from "@ourworldindata/explorer"
 import {
     GRAPHER_ROUTE_FOLDER,
     GrapherState,
@@ -77,7 +75,7 @@ export const processAvailableEntities = (
 // Algolia rejects records larger than 20,000 bytes. We aim for a slightly lower
 // target to leave headroom for any size differences between our serialization
 // and Algolia's. Records exceeding this are almost always blown up by a very
-// long `availableEntities` array (e.g. the "fish-stocks" explorer), so we shrink that
+// long `availableEntities` array, so we shrink that
 // field — which is pre-sorted by priority in `processAvailableEntities` — until
 // the record fits.
 const ALGOLIA_TARGET_RECORD_BYTES = 19500
@@ -158,9 +156,6 @@ export function scaleRecordScores<T extends { score: number }>(
     const [min, max] = range
     const maxScore = Math.max(...scores)
     return records.map((record): T => {
-        // For ExplorerView records, we want to keep negative scores,
-        // because they're intentionally downranked as near-duplicates of existing views
-        if (record.score < 0) return record
         // A value between 0 and 1
         const normalized = record.score / maxScore
         const scaled = Math.round(normalized * (max - min) + min)
@@ -175,9 +170,7 @@ function createRecordUrl(record: ChartRecord) {
     return Url.fromURL(
         urljoin(
             BAKED_BASE_URL,
-            record.type === ChartRecordType.ExplorerView
-                ? EXPLORERS_ROUTE_FOLDER
-                : GRAPHER_ROUTE_FOLDER,
+            GRAPHER_ROUTE_FOLDER,
             record.slug,
             record.queryParams ?? ""
         )
@@ -199,7 +192,7 @@ function findMatchingRecordByPathnameAndQueryParams(
 export const MAX_NON_FM_RECORD_SCORE = 10000
 
 /**
- * Unified score formula for all record types (charts, multi-dim views, explorer views).
+ * Unified score formula for all record types (charts and multi-dim views).
  * Pageviews are the dominant signal — for most records they're far larger than
  * the related-articles term, so ranking is effectively pageview-driven. The
  * related-articles term adds a modest editorial bump that mainly matters at the
@@ -411,35 +404,24 @@ export const EMPTY_DATASET_CHART_RECORD_DIMENSIONS: DatasetChartRecordDimensions
     }
 
 /**
- * The route-folder a featured metric lives under, used to disambiguate keys
- * since graphers/multi-dims and explorers can share the same slug.
- * Charts and multi-dim views both live under /grapher/ and share a slug
- * namespace, so a single "grapher" source covers both.
- */
-export type FeaturedMetricSource = "grapher" | "explorer"
-
-/**
- * Builds a canonical key for FM lookup from a source, slug and optional query
- * params. Params are sorted alphabetically so that order differences don't
- * matter. The source disambiguates records that share a slug across
- * /grapher/ and /explorers/.
+ * Builds a canonical key for FM lookup from a slug and optional query params. Params
+ * are sorted alphabetically so that order differences don't matter. Charts and
+ * multi-dim views share one slug namespace, so the slug is unambiguous.
  */
 export function makeFeaturedMetricKey(
-    source: FeaturedMetricSource,
     slug: string,
     queryParams?: string | null
 ): string {
-    const base = `${source}:${slug}`
-    if (!queryParams) return base
+    if (!queryParams) return slug
     const params = new URLSearchParams(queryParams.replace(/^\?/, ""))
     params.sort()
-    return `${base}?${params.toString()}`
+    return `${slug}?${params.toString()}`
 }
 
 /**
- * Returns a set of FM keys (source + slug + sorted query params) for all
+ * Returns a set of FM keys (slug + sorted query params) for all
  * featured metrics. This is used to give a scoring bonus to records whose
- * specific chart/explorer/multi-dim view is editorially featured.
+ * specific chart or multi-dim view is editorially featured.
  */
 export async function getFeaturedMetricSlugs(
     trx: KnexReadonlyTransaction
@@ -451,9 +433,8 @@ export async function getFeaturedMetricSlugs(
     const keys = new Set<string>()
     for (const row of rows) {
         const url = Url.fromURL(row.url)
-        if (!url.slug || (!url.isExplorer && !url.isGrapher)) continue
-        const source = url.isExplorer ? "explorer" : "grapher"
-        keys.add(makeFeaturedMetricKey(source, url.slug, url.queryStr))
+        if (!url.slug || !url.isGrapher) continue
+        keys.add(makeFeaturedMetricKey(url.slug, url.queryStr))
     }
     return keys
 }
@@ -474,15 +455,7 @@ export function applyFMSourceBonus(
 
     return records.map((record) => {
         if (record.isFM) return record
-        const source: FeaturedMetricSource =
-            record.type === ChartRecordType.ExplorerView
-                ? "explorer"
-                : "grapher"
-        const key = makeFeaturedMetricKey(
-            source,
-            record.slug,
-            record.queryParams
-        )
+        const key = makeFeaturedMetricKey(record.slug, record.queryParams)
         if (fmSlugs.has(key)) {
             return {
                 ...record,

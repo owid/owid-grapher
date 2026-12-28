@@ -1,6 +1,6 @@
 A blue-background section with a chart icon and title, wrapping any
 Gdoc content. Used on linear topic pages to group the
-"explore the data" charts/explorers.
+"explore the data" charts.
 
 ```archie
 {.explore-data-section}
@@ -54,5 +54,5 @@ Here are a few insights from these key indicators:
   and text inside the section. Any other value keeps `left` and reports
   a parse error.
 - `content`: The wrapped blocks, authored as a `[.+content]` freeform
-  section — typically guided charts, sticky containers, or explorers.
+  section — typically guided charts, sticky containers, or MDIMs.
   Required.

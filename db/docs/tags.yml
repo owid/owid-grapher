@@ -5,8 +5,6 @@ metadata:
       column: tagId
     - table: dataset_tags
       column: tagId
-    - table: explorer_tags
-      column: tagId
     - table: featured_metrics
       column: parentTagId
     - table: post_tags

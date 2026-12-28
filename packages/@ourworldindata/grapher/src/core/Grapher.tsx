@@ -378,22 +378,6 @@ export class Grapher extends React.Component<GrapherProps> {
             },
         ]
 
-        if (this.grapherState.slideShow) {
-            const slideShow = this.grapherState.slideShow
-            shortcuts.push({
-                combo: "ArrowRight",
-                fn: slideShow.playNext,
-                title: "Next chart",
-                category: "Browse",
-            })
-            shortcuts.push({
-                combo: "ArrowLeft",
-                fn: slideShow.playPrevious,
-                title: "Previous chart",
-                category: "Browse",
-            })
-        }
-
         return shortcuts
     }
 

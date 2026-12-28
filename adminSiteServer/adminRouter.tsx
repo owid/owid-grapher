@@ -6,19 +6,8 @@ import { expectInt } from "../serverUtils/serverUtil.js"
 import { logOut } from "./authentication.js"
 import * as db from "../db/db.js"
 import { writeDatasetCSV } from "../db/model/Dataset.js"
-import { ExplorerAdminServer } from "../explorerAdminServer/ExplorerAdminServer.js"
-import {
-    renderExplorerPage,
-    renderSlideshowPage,
-} from "../baker/siteRenderers.js"
-import { JsonError, parseIntOrUndefined, slugify } from "@ourworldindata/utils"
-import {
-    DefaultNewExplorerSlug,
-    EXPLORERS_PREVIEW_ROUTE,
-    GetAllExplorersRoute,
-    GetAllExplorersTagsRoute,
-    ExplorerProgram,
-} from "@ourworldindata/explorer"
+import { renderSlideshowPage } from "../baker/siteRenderers.js"
+import { JsonError, parseIntOrUndefined } from "@ourworldindata/utils"
 import {
     renderDataPageV2,
     renderPreviewDataPageOrGrapherPage,
@@ -106,49 +95,6 @@ adminRouter.get("/nodeVersion", (req, res) => {
     res.send(process.version)
 })
 
-const explorerAdminServer = new ExplorerAdminServer()
-
-getPlainRouteWithROTransaction(
-    adminRouter,
-    `/${GetAllExplorersRoute}`,
-    async (_, res, trx) => {
-        res.send(await explorerAdminServer.getAllExplorersCommand(trx))
-    }
-)
-
-getPlainRouteWithROTransaction(
-    adminRouter,
-    `/${GetAllExplorersTagsRoute}`,
-    async (_, res, trx) => {
-        return res.send({
-            explorers: await db.getExplorerTags(trx),
-        })
-    }
-)
-
-getPlainRouteWithROTransaction(
-    adminRouter,
-    `/${EXPLORERS_PREVIEW_ROUTE}/:slug`,
-    async (req, res, knex) => {
-        const slug = slugify(req.params.slug)
-
-        if (slug === DefaultNewExplorerSlug)
-            return renderExplorerPage(
-                new ExplorerProgram(DefaultNewExplorerSlug, ""),
-                knex,
-                { isPreviewing: true }
-            )
-        const explorer = await explorerAdminServer.getExplorerFromSlug(
-            knex,
-            slug
-        )
-        const explorerPage = await renderExplorerPage(explorer, knex, {
-            isPreviewing: true,
-        })
-
-        return res.send(explorerPage)
-    }
-)
 getPlainRouteWithROTransaction(
     adminRouter,
     "/datapage-preview/:id",

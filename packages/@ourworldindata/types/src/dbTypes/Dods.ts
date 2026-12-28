@@ -11,13 +11,7 @@ export interface DbInsertDod {
 
 export type DbPlainDod = Required<DbInsertDod>
 
-export const DodUsageTypes = [
-    "explorer",
-    "gdoc",
-    "grapher",
-    "indicator",
-    "dod",
-] as const
+export const DodUsageTypes = ["gdoc", "grapher", "indicator", "dod"] as const
 
 export type DodUsageType = (typeof DodUsageTypes)[number]
 

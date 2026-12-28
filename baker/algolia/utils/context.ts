@@ -4,7 +4,6 @@ import { loadTagGraph } from "../../../db/model/TagGraph.js"
 import {
     ChartsIndexingContext,
     DbPlainMultiDimXChartConfig,
-    ExplorerIndexingContext,
     IndexingContext,
     MultiDimXChartConfigsTableName,
 } from "@ourworldindata/types"
@@ -54,21 +53,6 @@ export async function createChartsIndexingContext(
         ...base,
         redirectsByChartId,
     }
-}
-
-/**
- * Creates an IndexingContext for explorers.
- * If a base context is provided, uses it; otherwise fetches everything.
- */
-export async function createExplorersIndexingContext(
-    knex: db.KnexReadonlyTransaction,
-    baseContext?: IndexingContext
-): Promise<ExplorerIndexingContext> {
-    const [base] = await Promise.all([
-        baseContext ?? createBaseIndexingContext(knex),
-    ])
-
-    return base
 }
 
 export type MultiDimIndexingContext = IndexingContext & {

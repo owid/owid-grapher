@@ -38,7 +38,6 @@ export {
     isTouchDevice,
     type Json,
     trimObject,
-    fetchText,
     fetchJson,
     fetchWithTimeout,
     TimeoutError,
