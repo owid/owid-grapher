@@ -23,14 +23,21 @@ import {
 export function ChartSourceBadge({
     etl,
     onClick,
+    className: extraClassName,
 }: {
     etl?: EtlSource
     onClick?: () => void
+    className?: string
 }): React.ReactElement {
     if (!etl)
         return (
             <Tooltip title="Created and edited in the admin">
-                <span className="chart-source-badge chart-source-badge--admin">
+                <span
+                    className={cx(
+                        "chart-source-badge chart-source-badge--admin",
+                        extraClassName
+                    )}
+                >
                     Admin
                 </span>
             </Tooltip>
@@ -38,13 +45,18 @@ export function ChartSourceBadge({
 
     const isDrifted = hasEtlDrift(etl.drift)
     const gitHubUrl = makeEtlConfigGitHubUrl(etl.catalogPath)
-    const className = cx("chart-source-badge", "chart-source-badge--etl", {
-        "chart-source-badge--drifted": isDrifted,
-        "chart-source-badge--button": onClick,
-    })
+    const className = cx(
+        "chart-source-badge",
+        "chart-source-badge--etl",
+        {
+            "chart-source-badge--drifted": isDrifted,
+            "chart-source-badge--button": onClick,
+        },
+        extraClassName
+    )
     const content = (
         <>
-            <FontAwesomeIcon icon={isDrifted ? faUnlink : faLink} /> ETL
+            ETL <FontAwesomeIcon icon={isDrifted ? faUnlink : faLink} />
         </>
     )
 

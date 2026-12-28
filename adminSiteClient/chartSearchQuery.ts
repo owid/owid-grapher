@@ -103,7 +103,7 @@ export const IS_VALUES = {
     },
     explorer: {
         facet: "type",
-        label: "Data explorer",
+        label: "Explorer",
         test: (chart) => !!chart.isDataExplorer,
     },
     datapage: {

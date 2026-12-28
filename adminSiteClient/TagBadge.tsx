@@ -8,6 +8,7 @@ import cx from "clsx"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faClock } from "@fortawesome/free-solid-svg-icons"
 import { TagGraphMarker } from "./TagGraphMarker.js"
+import { TAG_GRAPH_ROLE_DESCRIPTIONS } from "./TagGraphMetadata.js"
 
 interface TagBadgeProps {
     tag: DbChartTagJoin
@@ -26,6 +27,12 @@ export const TagBadge = observer(function TagBadge({
 
     return (
         <span
+            // Also on the tag, for where the lists leave out the icon
+            title={
+                tagGraphRole === "area" || tagGraphRole === "orphan"
+                    ? TAG_GRAPH_ROLE_DESCRIPTIONS[tagGraphRole]
+                    : undefined
+            }
             className={cx("TagBadge", {
                 "TagBadge--is-pending": isPending,
                 "TagBadge--is-area": tagGraphRole === "area",

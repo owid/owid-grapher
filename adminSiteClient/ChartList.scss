@@ -1,3 +1,10 @@
+// Column titles stay on one line. Columns are sized to their content, and the
+// long chart titles squeeze the others, which would break a two-word title
+// like "Narrative charts" in two
+.chart-list__table .ant-table-thead > tr > th {
+    white-space: nowrap;
+}
+
 .chart-list__preview {
     display: block;
     width: 104px;
@@ -7,6 +14,61 @@
 
 .chart-list__preview--draft {
     opacity: 0.6;
+}
+
+// The thumbnail opens the live chart, which a label says on hover, to make it
+// the way there rather than the title
+.chart-list__preview-link {
+    position: relative;
+    display: block;
+    width: fit-content;
+
+    &::after {
+        content: attr(data-label);
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        left: 1px;
+        padding: 1px 0;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+        font-size: 0.75rem;
+        text-align: center;
+        opacity: 0;
+        transition: opacity 0.15s;
+        pointer-events: none;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+        opacity: 1;
+    }
+}
+
+// Marks a multi-dim that is an explorer, in the thumbnail's top-left corner
+.chart-list__preview-badge {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    z-index: 1;
+    padding: 0 5px;
+    border-bottom-right-radius: 3px;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    font-size: 0.7rem;
+    line-height: 16px;
+    pointer-events: none;
+}
+
+// Two sheets peeking out from behind the thumbnail, for a chart with many
+// views. Each sheet is a light grey shadow over a darker one 1px larger, its
+// edge. Grey rather than white, so the sheets stand out from the page.
+.chart-list__preview--stacked {
+    box-shadow:
+        4px -4px 0 -1px #ececec,
+        4px -4px 0 0 #aaa,
+        8px -8px 0 -1px #dadada,
+        8px -8px 0 0 #aaa;
 }
 
 .chart-list__preview--empty {
@@ -36,27 +98,74 @@
     color: #b5524b;
 }
 
-.chart-list__tags {
+// What kind of chart it is, then the topic tags, with the ETL tag at the end
+// of their first line
+.chart-list__tags-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     margin-top: 6px;
+}
 
+// A multi-dim's kind is long, so its tags go to the next line rather than
+// squeeze beside it
+.chart-list__tags-row--wrap {
+    flex-wrap: wrap;
+    row-gap: 0;
+}
+
+// Grey text rather than a coloured badge, so ETL charts are recognisable
+// without drawing the eye. No box either, which would make it look like a
+// button: it opens the config, but doesn't change anything
+.chart-list__etl-tag.chart-source-badge {
+    flex: none;
+    gap: 3px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #888;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 18px;
+
+    &:hover {
+        color: #0d6efd;
+    }
+}
+
+.chart-list__tags {
     // Tighter pills than elsewhere in the admin, as tags are one line of many
-    // in this cell
+    // in this cell. Round, so they don't look like the buttons in the row,
+    // which are boxes with a border
     .TagBadge {
+        // A long name wraps beside a pending tag's approve clock, not above
+        // it, and the pill rounds by half its height, so on two lines it
+        // stays a pill
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
         margin-right: 4px;
         margin-bottom: 4px;
-        border-radius: 4px;
+        border-radius: 11px;
     }
 
     .TagBadge__name,
     .TagBadge__approve {
-        padding: 1px 6px;
+        padding: 1px 8px;
         vertical-align: middle;
     }
 
     .TagBadge__approve {
-        padding: 1px 5px;
-        border-top-right-radius: 4px;
-        border-bottom-right-radius: 4px;
+        padding: 1px 7px;
+        border-top-right-radius: 11px;
+        border-bottom-right-radius: 11px;
+    }
+
+    // An area or orphan tag's colour is enough to tell it apart, and hovering
+    // it says what the colour means
+    .TagBadge__graph-icon {
+        display: none;
     }
 }
 
@@ -70,13 +179,16 @@
     font-weight: normal;
 }
 
-.chart-list__source {
+.chart-list__note {
     margin-left: 6px;
+    color: #b8a24a;
+    font-size: 0.85em;
+    cursor: help;
+}
 
-    .chart-source-badge {
-        font-size: 0.7rem;
-        padding: 0 6px;
-    }
+// Notes can have paragraphs and bullets
+.chart-list__note-text {
+    white-space: pre-line;
 }
 
 .chart-list__meta {
@@ -90,44 +202,19 @@
     padding: 0 5px;
 }
 
-.chart-list__dimensions,
-.chart-list__data-explorer {
-    display: inline-block;
-    padding: 0 6px;
-    border: 1px solid #d6dde6;
-    border-radius: 4px;
-    background: #f2f5f9;
-    color: #3f5170;
-    font-size: 0.95em;
-    line-height: 1.5;
-}
-
-.chart-list__dimensions {
-    cursor: help;
-}
-
-.chart-list__data-explorer {
-    border-color: #ddd0ea;
-    background: #f6f1fb;
-    color: #5b3f80;
-}
-
+// Smaller than the line above it: monospace letters are wider, so at the same
+// size the slug looks larger
 .chart-list__slug-field .ant-typography {
     font-family: monospace;
-    font-size: 0.85em;
+    font-size: 0.8em;
     color: #777;
 }
 
-.chart-list__page-links {
-    padding-top: 5px;
-    white-space: nowrap;
-}
-
-.chart-list__notes {
-    margin-top: 4px;
-    font-size: 0.85em;
-    color: #666;
-    font-style: italic;
+// A prompt to click, not a slug
+.chart-list__slug-field .chart-list__add-slug {
+    font-family: inherit;
+    color: #999;
+    cursor: pointer;
 }
 
 // The publish switch, then when and by whom
@@ -170,7 +257,9 @@
     }
 }
 
-.chart-list__header-help {
+// Text whose explanation shows on hovering it
+.chart-list__header-help,
+.chart-list__dimensions {
     cursor: help;
     white-space: nowrap;
     text-decoration: underline;
@@ -183,18 +272,49 @@
     border-bottom-color: #dedede;
 }
 
-.chart-list__actions {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: 72px;
+// The tag and slug actions show on the row being hovered or tabbed into, so
+// they don't repeat down the whole list
+@media (hover: hover) {
+    .chart-list .ant-table-row:not(:hover, :focus-within) {
+        .EditableTags__action,
+        .chart-list__slug .ant-typography-actions {
+            visibility: hidden;
+        }
+    }
 }
 
-.chart-list__secondary-actions {
+// The title, with Edit and Delete at its right
+.chart-list__head {
     display: flex;
-    gap: 4px;
+    align-items: flex-start;
+    gap: 12px;
+}
 
-    .ant-btn {
-        flex: 1;
+.chart-list__head .chart-list__title {
+    flex: 1;
+}
+
+.chart-list__actions {
+    display: flex;
+    flex: none;
+    gap: 4px;
+}
+
+// The chart's tabs as icons, at the start of the tags' row. Not a flex box,
+// so the icons sit on the tags' line as icons in text do
+.chart-list__types {
+    flex: none;
+    white-space: nowrap;
+    color: #888;
+    cursor: help;
+
+    svg + svg {
+        margin-left: 6px;
     }
+}
+
+// A multi-dim's kind and views, where a chart has its tabs
+.chart-list__kind {
+    flex: none;
+    margin: 0;
 }
