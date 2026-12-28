@@ -14,7 +14,6 @@ import { formatAttributions } from "@ourworldindata/utils"
 import KeyDataTable from "./KeyDataTable.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
 import TopicNewsletterCard from "./TopicNewsletterCard.js"
-import { hasTopicNewsletterCard } from "./topicNewsletter.js"
 import { isDescriptionColumnShorter } from "./datapageUtils.js"
 
 const analytics = new SiteAnalytics()
@@ -166,7 +165,7 @@ export default function AboutThisData({
                             // Make room for the card only when there is one.
                             {
                                 "about-this-data__key-data--with-newsletter-card":
-                                    hasTopicNewsletterCard(topicArea),
+                                    !!topicArea,
                             }
                         )}
                     >

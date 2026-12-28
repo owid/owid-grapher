@@ -1,22 +1,15 @@
 import * as Sentry from "@sentry/cloudflare"
 import { Env } from "../../_common/env.js"
 import {
-    findLatestNewsletterEditionUrl,
-    isNewsletterSlug,
+    findLatestOwidBriefUrl,
     NEWSLETTER_ARCHIVE_URL,
 } from "../../_common/newsletters.js"
 
-// Redirects /subscribe/latest/owid-brief and /subscribe/latest/data-insights
-// to the most recent edition in the Mailchimp campaign archive, so the site can
-// link to it without being rebaked whenever a newsletter goes out.
-export const onRequestGet: PagesFunction<Env, "newsletter"> = async (
-    context
-) => {
-    const { request, params } = context
-    const newsletter = params.newsletter
-    if (typeof newsletter !== "string" || !isNewsletterSlug(newsletter)) {
-        return context.next()
-    }
+// Redirects /subscribe/latest/owid-brief to the most recent edition in the
+// Mailchimp campaign archive, so the site can link to it without being rebaked
+// whenever a newsletter goes out.
+export const onRequestGet: PagesFunction<Env> = async (context) => {
+    const { request } = context
 
     // Ignore query params (e.g. utm tags) so they all share one cache entry
     const url = new URL(request.url)
@@ -33,13 +26,10 @@ export const onRequestGet: PagesFunction<Env, "newsletter"> = async (
                 `Fetching the newsletter archive failed: ${archiveResponse.status}`
             )
         }
-        const latestUrl = findLatestNewsletterEditionUrl(
-            await archiveResponse.text(),
-            newsletter
-        )
+        const latestUrl = findLatestOwidBriefUrl(await archiveResponse.text())
         if (!latestUrl) {
             throw new Error(
-                `No ${newsletter} edition found in the newsletter archive`
+                "No OWID Brief edition found in the newsletter archive"
             )
         }
 

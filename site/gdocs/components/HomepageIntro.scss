@@ -250,33 +250,9 @@
         margin-bottom: 16px;
     }
 
-    .newsletter-subscription-form,
     .newsletter-signup-form {
         border-bottom: 1px solid #bdd4f7;
         padding-bottom: 16px;
-    }
-
-    .newsletter-subscription-form__subheader {
-        @include body-2-regular;
-        color: $blue-70;
-    }
-
-    .newsletter-subscription-form__label-frequency {
-        display: inline;
-        margin-left: 2px;
-    }
-
-    .newsletter-subscription-form__email-submit {
-        display: flex;
-        flex-direction: column;
-        .newsletter-subscription-form__submit {
-            margin-top: 8px;
-            height: 40px;
-        }
-    }
-
-    .newsletter-subscription-form__privacy-notice {
-        color: $blue-70;
     }
 
     .newsletter-form__verification--visible {
@@ -294,7 +270,6 @@
         background-color: $gray-5;
         padding-top: 8px;
         .newsletter-subscription-header,
-        .newsletter-subscription-form,
         .newsletter-signup-form {
             display: none;
         }

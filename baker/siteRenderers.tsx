@@ -8,7 +8,6 @@ import { ExplorerIndexPage } from "../site/ExplorerIndexPage.js"
 import { ExplorerIndexItem } from "../site/ExplorerIndex.js"
 import { getAllPublishedMultiDimDataPages } from "../db/model/MultiDimDataPage.js"
 import { SubscribePage } from "../site/Newsletter/SubscribePage.js"
-import { OldSubscribePage } from "../site/Newsletter/OldSubscribePage.js"
 import { EmailNotificationsPreferencesPage } from "../site/Newsletter/EmailNotificationsPreferencesPage.js"
 import { ThankYouPage } from "../site/ThankYouPage.js"
 import { DatasetPage } from "../site/datasetPage/DatasetPage.js"
@@ -37,8 +36,6 @@ import {
     EXPLORER_DYNAMIC_THUMBNAIL_URL,
     GRAPHER_DYNAMIC_THUMBNAIL_URL,
     CLOUDFLARE_IMAGES_URL,
-    FEATURE_FLAGS,
-    Features,
 } from "../settings/clientSettings.mjs"
 import { FeedbackPage } from "../site/FeedbackPage.js"
 import {
@@ -610,12 +607,8 @@ export const renderDatasetPage = async (
     )
 }
 
-export const renderSubscribePage = (): string => {
-    if (!FEATURE_FLAGS.includes(Features.EmailNotifications)) {
-        return renderToHtmlPage(<OldSubscribePage baseUrl={BAKED_BASE_URL} />)
-    }
-    return renderToHtmlPage(<SubscribePage baseUrl={BAKED_BASE_URL} />)
-}
+export const renderSubscribePage = (): string =>
+    renderToHtmlPage(<SubscribePage baseUrl={BAKED_BASE_URL} />)
 
 export const renderEmailNotificationsPreferencesPage = (): string =>
     renderToHtmlPage(

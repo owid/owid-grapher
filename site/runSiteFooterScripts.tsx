@@ -34,14 +34,11 @@ import {
 import { REDUCED_TRACKING } from "../settings/clientSettings.mjs"
 import { SiteHeaderNavigation } from "./SiteHeader.js"
 import {
-    OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID,
     PREFERENCES_PAGE_ROOT_ID,
     SUBSCRIBE_PAGE_ROOT_ID,
 } from "@ourworldindata/types"
 import { SubscribeFlow } from "./Newsletter/SubscribeFlow.js"
 import { EmailNotificationsPreferencesForm } from "./Newsletter/EmailNotificationsPreferencesForm.js"
-import { MailchimpSubscriptionForm } from "./NewsletterSubscription.js"
-import { NewsletterSubscriptionContext } from "./newsletter.js"
 import UserSurvey from "./gdocs/components/UserSurvey.js"
 import {
     DATASET_PAGE_CONTENT_ROOT_ID,
@@ -77,22 +74,6 @@ function renderEmailNotificationsPreferencesPage() {
     const root = document.getElementById(PREFERENCES_PAGE_ROOT_ID)
     if (root) {
         createRoot(root).render(<EmailNotificationsPreferencesForm />)
-    }
-}
-
-// Baked instead of the new form when the EmailNotifications feature flag is
-// off.
-function hydrateOldSubscribePage() {
-    const container = document.getElementById(
-        OLD_SUBSCRIBE_PAGE_FORM_CONTAINER_ID
-    )
-    if (container) {
-        hydrateRoot(
-            container,
-            <MailchimpSubscriptionForm
-                context={NewsletterSubscriptionContext.SubscribePage}
-            />
-        )
     }
 }
 
@@ -391,7 +372,6 @@ export const runSiteFooterScripts = async (
         case SiteFooterContext.subscribePage:
             hydrateSubscribePage()
             renderEmailNotificationsPreferencesPage()
-            hydrateOldSubscribePage()
         // falls through
         case SiteFooterContext.default:
         case undefined:

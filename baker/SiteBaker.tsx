@@ -10,7 +10,6 @@ import ProgressBar from "progress"
 import { stringify } from "safe-stable-stringify"
 import * as db from "../db/db.js"
 import { BASE_DIR } from "../settings/serverSettings.js"
-import { FEATURE_FLAGS, Features } from "../settings/clientSettings.mjs"
 
 import {
     renderFrontPage,
@@ -1060,14 +1059,10 @@ export class SiteBaker {
             `${this.bakedSiteDir}/subscribe.html`,
             renderSubscribePage
         )
-        // The magic-link preferences page is only linked from emails the new
-        // notifications system sends, so it only exists behind the flag.
-        if (FEATURE_FLAGS.includes(Features.EmailNotifications)) {
-            await this.bakeSpecialPage(
-                `${this.bakedSiteDir}/preferences.html`,
-                renderEmailNotificationsPreferencesPage
-            )
-        }
+        await this.bakeSpecialPage(
+            `${this.bakedSiteDir}/preferences.html`,
+            renderEmailNotificationsPreferencesPage
+        )
         await this.bakeSpecialPage(`${this.bakedSiteDir}/404.html`, () =>
             renderNotFoundPage()
         )
