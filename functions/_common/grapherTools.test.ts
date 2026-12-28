@@ -135,6 +135,15 @@ describe(resolveMultiDimViewQueryStr, () => {
             )
         ).toBe("antigen=dtp3&metric=vaccinated")
     })
+
+    it("leaves out dimensions that don't apply to the default view", () => {
+        expect(
+            resolveMultiDimViewQueryStr(new URLSearchParams(""), {
+                metric: "fur_farming",
+                per_capita: null,
+            })
+        ).toBe("metric=fur_farming")
+    })
 })
 
 describe(resolveMultiDimViewFromCompanion, () => {
@@ -172,6 +181,53 @@ describe(resolveMultiDimViewFromCompanion, () => {
             viewQueryStr: "antigen=hepb_bd&metric=vaccinated",
             view: { title: "Newborns given" },
         })
+    })
+
+    it("ignores a param for a dimension that doesn't apply to the view", () => {
+        // Per capita doesn't apply to fur farming, so its key leaves it out
+        const companionWithNotApplicable = {
+            title: "Animal welfare",
+            views: {
+                "metric=count&per_capita=total": { title: "Animals" },
+                "metric=fur_farming": { title: "Fur farming" },
+            },
+        }
+        const defaults = { metric: "count", per_capita: "total" }
+        const resolve = (queryStr: string) =>
+            resolveMultiDimViewFromCompanion(
+                companionWithNotApplicable,
+                new URLSearchParams(queryStr),
+                defaults
+            )?.viewQueryStr
+        expect(resolve("metric=fur_farming")).toBe("metric=fur_farming")
+        expect(resolve("metric=fur_farming&per_capita=total")).toBe(
+            "metric=fur_farming"
+        )
+        expect(resolve("metric=count&per_capita=bogus")).toBeUndefined()
+        expect(resolve("per_capita=bogus")).toBeUndefined()
+    })
+
+    it("resolves omitted left dimensions before testing stale params for a null default dimension", () => {
+        const companionWithNullDefault = {
+            title: "Animal welfare",
+            views: {
+                "metric=count&per_capita=total": { title: "Animals" },
+                "metric=fur_farming": { title: "Fur farming" },
+            },
+        }
+        const defaults = { metric: "fur_farming", per_capita: null }
+        const resolve = (queryStr: string) =>
+            resolveMultiDimViewFromCompanion(
+                companionWithNullDefault,
+                new URLSearchParams(queryStr),
+                defaults
+            )?.viewQueryStr
+        // Omitted `metric` defaults to `fur_farming`, where `per_capita`
+        // doesn't apply, so stale `per_capita=total` is ignored instead of
+        // jumping to `metric=count`.
+        expect(resolve("per_capita=total")).toBe("metric=fur_farming")
+        expect(resolve("per_capita=bogus")).toBe("metric=fur_farming")
+        expect(resolve("metric=count")).toBe("metric=count&per_capita=total")
     })
 
     it("returns undefined when no existing view matches the specified params", () => {

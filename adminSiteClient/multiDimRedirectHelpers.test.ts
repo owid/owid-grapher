@@ -273,4 +273,13 @@ describe(formatRedirectTargetPath, () => {
             "/grapher/co2-emissions"
         )
     })
+
+    it("omits dimensions that do not apply", () => {
+        expect(
+            formatRedirectTargetPath("co2-emissions", {
+                metric: "total",
+                scale: null,
+            })
+        ).toBe("/grapher/co2-emissions?metric=total")
+    })
 })

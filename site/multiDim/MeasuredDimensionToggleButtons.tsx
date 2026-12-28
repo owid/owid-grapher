@@ -26,7 +26,7 @@ export default function MeasuredDimensionToggleButtons({
     dimension: DimensionEnriched
     availableDimension: DimensionEnriched
     availableWidth?: number
-    value: string
+    value: string | null
     onChange: (value: string) => void
     readOnly?: boolean
 }) {

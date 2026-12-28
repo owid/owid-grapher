@@ -30,6 +30,7 @@ import {
 import {
     MultiDimDataPageConfig,
     MultiDimDimensionChoices,
+    omitNotApplicableDimensions,
     queryParamsToStr,
 } from "@ourworldindata/utils"
 import {
@@ -81,7 +82,7 @@ function DimensionSelector({
     onChange,
 }: {
     dimension: DimensionEnriched
-    value: string
+    value: string | null
     onChange: (value: string) => void
 }) {
     const options = dimension.choices.map((choice) => ({
@@ -96,10 +97,11 @@ function DimensionSelector({
             </label>
             <Select
                 className="w-100"
-                value={value}
+                value={value ?? undefined}
+                placeholder={value === null ? "Not applicable" : undefined}
                 onChange={onChange}
                 options={options}
-                disabled={dimension.choices.length <= 1}
+                disabled={value === null || dimension.choices.length <= 1}
             />
         </div>
     )
@@ -225,7 +227,9 @@ function getRedirectColumns(ctx: {
                     redirect.viewConfigId
                 )
                 const queryStr = viewDimensions
-                    ? queryParamsToStr(viewDimensions)
+                    ? queryParamsToStr(
+                          omitNotApplicableDimensions(viewDimensions)
+                      )
                     : null
                 if (queryStr && viewDimensions) {
                     return (
@@ -786,7 +790,10 @@ function MultiDimPreview({
 }) {
     const iframeSrc =
         previewUrl +
-        queryParamsToStr({ hideControls: "true", ...currentDimensions })
+        queryParamsToStr({
+            hideControls: "true",
+            ...omitNotApplicableDimensions(currentDimensions),
+        })
     return (
         <div className="preview-container">
             <div className="preview-wrapper">
