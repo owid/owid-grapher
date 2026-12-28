@@ -88,6 +88,15 @@ export const ALGOLIA_CACHED_QUERIES_URL: string =
     process.env.ALGOLIA_CACHED_QUERIES_URL ??
     (ENV === "development" ? "" : `${BAKED_BASE_URL}/api/search/cached-queries`)
 
+// The search API (functions/api/search) the search bar's suggestions query.
+// In development it's the local functions server that `make up.full` and
+// `make up.worktree` start; with only `make up`, point it at a staging site's.
+export const SEARCH_API_URL: string =
+    process.env.SEARCH_API_URL ??
+    (ENV === "development"
+        ? `http://localhost:${process.env.WRANGLER_PORT || 8788}/api/search`
+        : `${BAKED_BASE_URL}/api/search`)
+
 // Cloudflare Images has one store shared by all environments, so in development
 // images come from the production delivery URL unless set. `||` rather than `??`
 // because .env.example-full sets it to an empty value.
@@ -96,6 +105,11 @@ export const CLOUDFLARE_IMAGES_URL: string =
     (ENV === "development"
         ? "https://ourworldindata.org/cdn-cgi/imagedelivery/qLq-8BTgXU8yG0N6HnOy8g"
         : "")
+
+// "Configure with AI" prototype. In development, set it to the local functions
+// server, e.g. http://localhost:<WRANGLER_PORT>/api/configure-with-ai
+export const CONFIGURE_WITH_AI_API_URL: string =
+    process.env.CONFIGURE_WITH_AI_API_URL ?? "/api/configure-with-ai"
 
 export const DONATE_API_URL: string =
     process.env.DONATE_API_URL ?? "http://localhost:8788/donation/donate"

@@ -1,0 +1,1202 @@
+// "Find a view" prototype in Grapher's side panel: a card over the entity
+// selector. Loaded with the prototype's own chunk, so it imports the colours
+// itself.
+@use "../../packages/@ourworldindata/components/src/styles/colors.scss" as *;
+
+// A drawer along the bottom of the entity selector, flush with its edges:
+// open over the lower part of the selector (--card), closed to a bar
+// (--bar), or the panel's full height once the reader asks (--expanded).
+
+$bar-height: 46px;
+$drawer-radius: 12px;
+
+.viewfinder {
+    position: relative;
+    height: 100%;
+    color: $blue-90;
+    font-size: 0.875rem;
+}
+
+// Zero specificity, so every class rule below wins over these
+:where(.viewfinder) :where(button) {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+:where(.viewfinder) :where(button:disabled) {
+    cursor: default;
+}
+
+:where(.viewfinder) :where(a) {
+    color: $vermillion;
+}
+
+.viewfinder__selector {
+    height: 100%;
+    // The entity selector scrolls its own list; never let it spill out
+    overflow: hidden;
+}
+
+// Tabs without a country list (e.g. the table) leave the panel empty, so it
+// loses its outline too and only the drawer shows
+.side-panel:has(> .viewfinder--no-selector) {
+    border-left-color: transparent;
+}
+
+// Room for the bar, so the end of the country list can still be reached
+.viewfinder--bar .viewfinder__selector {
+    height: calc(100% - #{$bar-height});
+}
+
+// The card, in the entity selector's own type and colours
+
+.viewfinder__card {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 100%;
+    padding: 16px;
+    box-sizing: border-box;
+    border: 1px solid $gray-20;
+    border-bottom: 0;
+    border-radius: $drawer-radius $drawer-radius 0 0;
+    background: #fff;
+    box-shadow: 0 -6px 16px rgba(0, 33, 71, 0.06);
+}
+
+.viewfinder--expanded .viewfinder__card {
+    top: 0;
+    gap: 12px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.viewfinder__card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+// As the selector's "Add/remove countries and regions"
+.viewfinder__heading {
+    margin: 0;
+    color: $gray-70;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1.3333;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.viewfinder__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px auto;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: $gray-70;
+    font-size: 14px;
+
+    &:hover {
+        background: $gray-10;
+        color: $gray-80;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $blue-60;
+        outline-offset: 0;
+    }
+}
+
+.viewfinder__intro {
+    margin: 0 0 4px;
+    color: $gray-70;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+// The bar it closes to
+
+.viewfinder .viewfinder__bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: $bar-height;
+    padding: 0 12px 0 16px;
+    box-sizing: border-box;
+    border: 1px solid $gray-20;
+    border-bottom: 0;
+    border-radius: $drawer-radius $drawer-radius 0 0;
+    background: #fff;
+    box-shadow: 0 -4px 12px rgba(0, 33, 71, 0.05);
+    text-align: left;
+
+    &:hover {
+        background: $gray-5;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $blue-60;
+        outline-offset: -2px;
+    }
+}
+
+// Lines up with the card's collapse chevron when the drawer is open
+.viewfinder__chevron {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    color: $gray-70;
+    font-size: 14px;
+}
+
+// Scoped, to win over Grapher's `.GrapherComponent button { background: none }`
+.viewfinder .viewfinder__round {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: $blue-90;
+    color: #fff;
+    font-size: 0.8125rem;
+}
+
+@keyframes viewfinder-pulse {
+    50% {
+        opacity: 0.5;
+    }
+}
+
+// The request box: one line that grows, like the selector's search field
+
+.viewfinder__ask {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.viewfinder__ask-input {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    max-height: 120px;
+    padding: 11px 46px 11px 12px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    border: 1px solid $gray-30;
+    border-radius: 6px;
+    background: #fff;
+    color: $gray-80;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.35;
+    resize: none;
+
+    &::placeholder {
+        color: $gray-60;
+    }
+
+    &:focus {
+        outline: none;
+        border-color: $blue-60;
+    }
+}
+
+// A suggested request types itself over the box (the placeholder holds the
+// same text for screen readers, hidden); Tab takes it
+.viewfinder__ask--suggesting .viewfinder__ask-input::placeholder {
+    color: transparent;
+}
+
+.viewfinder__ask-ghost {
+    position: absolute;
+    inset: 0;
+    // The input's padding plus its border
+    padding: 12px 47px 12px 13px;
+    overflow: hidden;
+    color: $gray-60;
+    font-size: 14px;
+    font-style: italic;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    pointer-events: none;
+}
+
+.viewfinder__ask-caret {
+    display: inline-block;
+    width: 1.5px;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: -0.15em;
+    background: $blue-60;
+}
+
+.viewfinder__ask-caret--blinking {
+    animation: viewfinder-blink 1.1s steps(1) infinite;
+}
+
+@keyframes viewfinder-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+.viewfinder__submit {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+
+    &:hover:not(:disabled) {
+        background: $blue-100;
+    }
+
+    &:disabled {
+        background: $gray-20;
+        color: $gray-60;
+    }
+}
+
+.viewfinder .viewfinder__submit--empty,
+.viewfinder .viewfinder__submit--empty:hover:not(:disabled) {
+    background: $gray-20;
+    color: $gray-60;
+}
+
+.viewfinder .viewfinder__stop {
+    position: absolute;
+    right: 6px;
+    bottom: 8px;
+    padding: 4px 10px;
+    border: 1px solid $gray-50;
+    border-radius: 999px;
+    background: #fff;
+    color: $gray-80;
+    font-size: 0.75rem;
+}
+
+// After asking: the views
+
+.viewfinder__answers {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    // Scrolling is set by the panel, not adjusted by the browser
+    overflow-anchor: none;
+    // Room for the focus outlines of the previews
+    margin: 0 -4px;
+    padding: 0 4px;
+}
+
+// What was asked, as a bubble on the right
+.viewfinder__asked {
+    align-self: flex-end;
+    width: fit-content;
+    max-width: 85%;
+    margin: 0 0 12px auto;
+    padding: 8px 12px;
+    border-radius: 12px 12px 2px 12px;
+    background: $blue-90;
+    color: #fff;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+// While the model works: a turning icon and "Thinking", with a sweep of
+// darker colour passing through the word
+.viewfinder__thinking {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 20px;
+    margin: 0;
+    font-size: 0.8125rem;
+}
+
+.viewfinder__thinking-icon {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: $blue-60;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    animation: viewfinder-spin 4s linear infinite;
+}
+
+.viewfinder__thinking-text {
+    display: inline-block;
+    white-space: nowrap;
+    transform-origin: left center;
+    background: linear-gradient(
+        90deg,
+        $gray-60 0%,
+        $gray-60 40%,
+        $blue-90 50%,
+        $gray-60 60%,
+        $gray-60 100%
+    );
+    background-size: 200% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: viewfinder-sweep 2.2s linear infinite;
+}
+
+@keyframes viewfinder-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes viewfinder-sweep {
+    from {
+        background-position: 200% 0;
+    }
+    to {
+        background-position: -200% 0;
+    }
+}
+
+// The views, with a column on the left for the marker: the icon that was
+// thinking, which then sits next to the title of the view on the chart
+.viewfinder__matches {
+    position: relative;
+    padding-left: 22px;
+}
+
+.viewfinder__matches-header {
+    display: flex;
+    align-items: center;
+    height: 20px;
+    font-size: 0.8125rem;
+}
+
+.viewfinder__matches-heading {
+    color: $gray-70;
+    font-size: 13px;
+    animation: viewfinder-fade-in var(--viewfinder-fade) ease-out both;
+}
+
+// "Thinking" folds into its icon
+.viewfinder__thinking-text--closing {
+    opacity: 0;
+    transform: translateX(-22px) scaleX(0.2);
+    transition:
+        opacity var(--viewfinder-close) ease-in,
+        transform var(--viewfinder-close) ease-in;
+}
+
+.viewfinder__marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 14px;
+    pointer-events: none;
+    transition: transform var(--viewfinder-move, 500ms) ease-in-out;
+
+    .viewfinder__thinking-icon {
+        display: block;
+        animation: none;
+    }
+}
+
+.viewfinder__marker--thinking .viewfinder__thinking-icon {
+    animation: viewfinder-spin 4s linear infinite;
+}
+
+// Each view fades in after the one before
+.viewfinder__result--arriving {
+    animation: viewfinder-rise var(--viewfinder-fade) ease-out both;
+}
+
+@keyframes viewfinder-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes viewfinder-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.viewfinder__status {
+    margin: 0;
+    color: $blue-60;
+    font-size: 0.8125rem;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.viewfinder__placeholders {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+    margin-left: 22px;
+
+    span {
+        display: block;
+        height: 64px;
+        border-radius: 4px;
+        background: $blue-10;
+        animation: viewfinder-pulse 1.4s ease-in-out infinite;
+    }
+}
+
+.viewfinder__message {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: $blue-90;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+
+    p {
+        margin: 0;
+    }
+}
+
+.viewfinder__text-button {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $vermillion;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.viewfinder__search-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+// Charts on other pages, when this one can't answer
+.viewfinder__elsewhere {
+    margin: 6px 0 0;
+}
+
+.viewfinder__elsewhere-heading {
+    margin: 0 0 6px;
+    color: $gray-70;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.viewfinder__elsewhere-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.viewfinder__elsewhere-arrow {
+    margin-left: 6px;
+    color: $blue-60;
+    font-size: 0.75em;
+}
+
+.viewfinder__placeholders--short {
+    margin-left: 0;
+}
+
+.viewfinder__placeholders--short span {
+    height: 48px;
+}
+
+// One view per row: a small preview, then what it shows
+.viewfinder__views {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0 0 8px;
+    list-style: none;
+}
+
+.viewfinder__view {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: none;
+    text-align: left;
+
+    &:hover:not(:disabled) {
+        background: $blue-5;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $blue-60;
+        outline-offset: 2px;
+    }
+}
+
+// The simplified thumbnails search and the all-charts block show: 300×160
+.viewfinder__view-image,
+.viewfinder__view-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 96px;
+    aspect-ratio: 15 / 8;
+    border: 1px solid $blue-10;
+    box-sizing: border-box;
+    background: #fff;
+}
+
+.viewfinder__view-image {
+    object-fit: contain;
+}
+
+.viewfinder__view-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: $blue-5;
+    color: $blue-40;
+    font-size: 1rem;
+}
+
+// A table view's first rows, in the space of a thumbnail
+.viewfinder__table-preview {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 96px;
+    aspect-ratio: 15 / 8;
+    padding: 2px 5px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid $blue-10;
+    background: #fff;
+    color: $gray-80;
+    font-size: 7px;
+    line-height: 8.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.viewfinder__table-preview-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    border-bottom: 0.5px solid $gray-10;
+
+    &:last-child {
+        border-bottom: 0;
+    }
+}
+
+.viewfinder__table-preview-entity {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.viewfinder__view-visual {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+    width: 96px;
+}
+
+// The chart type, years and countries, under the preview
+.viewfinder__view-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    color: $gray-70;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.viewfinder__view-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.viewfinder__view-label {
+    color: $blue-90;
+    font-size: 0.875rem;
+    line-height: 1.3;
+}
+
+// The countries shown, as a subtitle to the label
+.viewfinder__view-places {
+    color: $gray-80;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.viewfinder__view-description {
+    color: $blue-60;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+// The answer's views, one under another: a title, a large picture, and how
+// it was picked folded away underneath
+.viewfinder__result {
+    padding-bottom: 8px;
+    border-bottom: 1px solid $blue-10;
+
+    &:last-child {
+        border-bottom: 0;
+    }
+}
+
+.viewfinder__result .viewfinder__view {
+    flex-direction: column;
+    gap: 8px;
+
+    &:hover:not(:disabled) {
+        background: none;
+
+        .viewfinder__view-visual {
+            border-color: $blue-30;
+        }
+
+        .viewfinder__view-label {
+            color: $blue-90;
+        }
+    }
+}
+
+.viewfinder__result .viewfinder__view-label {
+    color: $blue-60;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    transition: color var(--viewfinder-settle, 300ms) ease-out;
+}
+
+.viewfinder__result .viewfinder__view-visual {
+    width: 100%;
+    padding: 4px;
+    box-sizing: border-box;
+    border: 1px solid $blue-10;
+    background: #fff;
+    transition:
+        border-color var(--viewfinder-settle, 300ms) ease-out,
+        box-shadow var(--viewfinder-settle, 300ms) ease-out;
+}
+
+.viewfinder__result .viewfinder__view-image,
+.viewfinder__result .viewfinder__view-icon,
+.viewfinder__result .viewfinder__table-preview {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border: 0;
+}
+
+.viewfinder__result .viewfinder__table-preview {
+    justify-content: center;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+// The view on the chart: its title darker and its picture framed
+.viewfinder__result--marked .viewfinder__view-label {
+    color: $blue-90;
+}
+
+.viewfinder__result--marked .viewfinder__view-visual {
+    border-color: $blue-90;
+    box-shadow: inset 0 0 0 1px $blue-90;
+}
+
+.viewfinder__result--marked
+    .viewfinder__view:hover:not(:disabled)
+    .viewfinder__view-visual {
+    border-color: $blue-90;
+}
+
+// "Selection & reasoning"
+.viewfinder__reasoning {
+    margin: 0 8px;
+}
+
+.viewfinder .viewfinder__reasoning-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    font-size: 0.875rem;
+    text-align: left;
+
+    .viewfinder__reasoning-label {
+        flex: 1;
+        text-decoration: underline;
+        text-decoration-color: $blue-30;
+        text-underline-offset: 3px;
+    }
+
+    svg {
+        color: $blue-30;
+        font-size: 0.75rem;
+    }
+
+    .viewfinder__reasoning-icon {
+        color: $blue-50;
+        font-size: 0.875rem;
+    }
+
+    &:hover {
+        color: $blue-90;
+    }
+}
+
+.viewfinder__reasoning-body {
+    padding: 4px 0 8px;
+    color: $blue-90;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.viewfinder__reasoning-note {
+    margin: 0 0 8px;
+}
+
+// Label and value side by side: "Ranked by   absolute change, 1950–2023"
+.viewfinder__reasoning-rows {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 0;
+
+    div {
+        display: contents;
+    }
+
+    dt {
+        color: $gray-70;
+        white-space: nowrap;
+    }
+
+    dd {
+        margin: 0;
+    }
+}
+
+.viewfinder__reasoning-check-note {
+    display: block;
+    margin-top: 2px;
+}
+
+.viewfinder__reasoning-check {
+    margin: 10px 0 0;
+    color: $gray-70;
+    font-size: 0.75rem;
+
+    .viewfinder__text-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-right: 4px;
+        font-size: 0.8125rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .viewfinder__placeholders span,
+    .viewfinder__thinking-icon,
+    .viewfinder__marker--thinking .viewfinder__thinking-icon,
+    .viewfinder__result--arriving,
+    .viewfinder__matches-heading {
+        animation: none;
+    }
+
+    .viewfinder__marker,
+    .viewfinder__result .viewfinder__view-label,
+    .viewfinder__result .viewfinder__view-visual {
+        transition: none;
+    }
+
+    .viewfinder__thinking-text {
+        background: none;
+        color: $gray-60;
+        animation: none;
+    }
+}
+
+// The thread of requests: oldest first, settled at the bottom so the latest
+// sits just above the request box
+.viewfinder__thread {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: auto;
+}
+
+.viewfinder__turn {
+    display: flex;
+    flex-direction: column;
+}
+
+// Room below the latest request for its answer, so the request can scroll
+// to the top and the answer arrives without the panel moving
+.viewfinder__turn--latest {
+    min-height: calc(var(--viewfinder-viewport, 0px) - 8px);
+}
+
+// An earlier request: a paler bubble that goes back to it
+.viewfinder .viewfinder__asked--earlier {
+    border: 0;
+    background: $blue-10;
+    color: $blue-90;
+    font: inherit;
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: $blue-20;
+    }
+}
+
+.viewfinder__earlier-views {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0 0 0 22px;
+    list-style: none;
+}
+
+.viewfinder .viewfinder__earlier-view {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $gray-70;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $blue-90;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+}
+
+.viewfinder .viewfinder__earlier-view--chosen {
+    color: $blue-60;
+}
+
+// A direct edit, done like a control: a tick, what was done, and Undo
+.viewfinder__done {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+    background: $gray-5;
+    color: $blue-90;
+    font-size: 0.875rem;
+    line-height: 1.35;
+}
+
+.viewfinder__done-icon {
+    color: $blue-60;
+}
+
+.viewfinder .viewfinder__done-undo {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    font-size: 0.8125rem;
+    text-decoration: underline;
+    text-decoration-color: $blue-30;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $blue-90;
+    }
+}
+
+.viewfinder__done--earlier {
+    padding: 0 0 0 22px;
+    background: none;
+    color: $gray-70;
+    font-size: 0.8125rem;
+
+    .viewfinder__done-icon {
+        color: $gray-60;
+    }
+}
+
+.viewfinder .viewfinder__new-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    font-size: 0.8125rem;
+    text-decoration: underline;
+    text-decoration-color: $blue-30;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    svg {
+        color: $blue-50;
+        font-size: 0.6875rem;
+    }
+
+    &:hover:not(:disabled) {
+        color: $blue-90;
+    }
+}
+
+.viewfinder .viewfinder__new-search + .viewfinder__close {
+    margin-left: 10px;
+}
+
+// Above the box while the chart shows an earlier request
+.viewfinder__back {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    flex-shrink: 0;
+    margin: 0;
+    color: $gray-70;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.viewfinder .viewfinder__back-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $blue-60;
+    font-size: 0.75rem;
+    text-decoration: underline;
+    text-decoration-color: $blue-30;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+// After "New search": the cleared thread, one click away
+.viewfinder .viewfinder__earlier {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    background: $gray-5;
+    color: $gray-70;
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &:hover {
+        color: $blue-90;
+    }
+}
+
+// A tiny thumbnail of a view in the thread, the height of a line of text
+.viewfinder__thumb {
+    flex-shrink: 0;
+    width: 24px;
+    height: 16px;
+    margin-right: 8px;
+    border: 1px solid $gray-20;
+    background: $white;
+    object-fit: cover;
+    vertical-align: -3px;
+}
+
+.viewfinder__thumb--icon {
+    box-sizing: border-box;
+    padding: 2px;
+    color: $gray-60;
+}
+
+.viewfinder .viewfinder__earlier-view {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+.viewfinder__done-text {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+// The view previewed on hover, as for chart links in articles
+.viewfinder__hover-preview img {
+    display: block;
+    width: 400px;
+    max-width: 100%;
+    height: auto;
+}
+
+.viewfinder__hover-preview--table {
+    width: 300px;
+    padding: 8px;
+}
+
+.viewfinder
+    .viewfinder__earlier-view:hover:not(:disabled)
+    .viewfinder__link-text {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.viewfinder .viewfinder__earlier-view:hover:not(:disabled) .viewfinder__thumb {
+    border-color: $blue-50;
+}
+
+.viewfinder .viewfinder__done--earlier .viewfinder__earlier-view {
+    font-size: inherit;
+}
+
+// A view's note, when it has one: small print under the picture
+.viewfinder__view-note {
+    margin: 8px 0 0;
+    color: $gray-70;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+// The table a ranked view was calculated from: quiet, so the view stays
+// the main thing
+.viewfinder__behind {
+    margin-top: 6px;
+}
+
+.viewfinder__behind-body {
+    padding: 2px 0 8px;
+}
+
+.viewfinder__behind-scroll {
+    max-height: 148px;
+    overflow-y: auto;
+    border-top: 1px solid $gray-10;
+    border-bottom: 1px solid $gray-10;
+}
+
+.viewfinder__behind-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: $gray-70;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+
+    th {
+        position: sticky;
+        top: 0;
+        padding: 5px 4px;
+        background: $white;
+        color: $gray-80;
+        font-weight: 700;
+        text-align: right;
+        box-shadow: inset 0 -1px 0 $gray-20;
+    }
+
+    td {
+        padding: 4px;
+        border-bottom: 1px solid $gray-10;
+        text-align: right;
+    }
+
+    th:first-child,
+    td:first-child {
+        text-align: left;
+    }
+}
+
+// The rule after the last row the chart shows
+.viewfinder__behind-table .viewfinder__behind-row--last-shown td {
+    border-bottom: 1px solid $blue-30;
+}
+
+.viewfinder__behind-table .viewfinder__behind-row--not-shown td {
+    color: $gray-50;
+}
+
+.viewfinder .viewfinder__behind-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: $blue-60;
+    font-size: 0.8125rem;
+    text-decoration-color: $blue-30;
+    cursor: pointer;
+
+    svg {
+        color: $blue-50;
+        font-size: 0.75rem;
+    }
+
+    &:hover:not(:disabled) {
+        color: $blue-90;
+    }
+}
