@@ -156,9 +156,9 @@ describe("/api/search on turbopuffer", () => {
                 "https://aws-eu-central-1.turbopuffer.com/v2/namespaces/owid-charts-v1/query"
             )
             expect(body.rerank_by.model).toBe("zeroentropy/zerank-2")
-            // A pool of 50 from each half
-            expect(body.queries[0].limit.total).toBe(50)
-            expect(body.limit).toBe(100)
+            // A pool of 25 from each half
+            expect(body.queries[0].limit.total).toBe(25)
+            expect(body.limit).toBe(50)
             const textRanking = JSON.stringify(body.queries[0].rank_by)
             expect(textRanking).toContain("Fuzzy")
             expect(textRanking).toContain('"life"')
@@ -233,9 +233,9 @@ describe("/api/search on turbopuffer", () => {
         it("cuts every page of a typed search from the same ranked rows, and counts only those", async () => {
             const json = await searchJson("q=life&page=1&hitsPerPage=1")
 
-            // The rerank scores a fixed pool, so page 1 asks for the same top 100
+            // The rerank scores a fixed pool, so page 1 asks for the same top 50
             expect(sent()).toHaveLength(1)
-            expect(sent()[0].body.limit).toBe(100)
+            expect(sent()[0].body.limit).toBe(50)
             expect(json.results.map((hit) => hit.slug)).toEqual(["covid"])
             expect(json).toMatchObject({ nbHits: 2, nbPages: 2, page: 1 })
         })
@@ -265,13 +265,13 @@ describe("/api/search on turbopuffer", () => {
                     id: `${i}`,
                     chart_key: `grapher/chart-${i}`,
                 }))
-            rows = pool(50)
+            rows = pool(25)
             const full = await searchJson("q=population")
-            expect(full).toMatchObject({ nbHits: 50, exhaustiveNbHits: false })
+            expect(full).toMatchObject({ nbHits: 25, exhaustiveNbHits: false })
 
-            rows = pool(49)
+            rows = pool(24)
             const all = await searchJson("q=tetanus")
-            expect(all.nbHits).toBe(49)
+            expect(all.nbHits).toBe(24)
             expect(all).not.toHaveProperty("exhaustiveNbHits")
 
             // Browsing counts every row
