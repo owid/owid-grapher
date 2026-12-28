@@ -1018,9 +1018,11 @@ export class DatasetEditPage extends Component<DatasetEditPageProps> {
     }
 
     override componentDidMount() {
-        this.UNSAFE_componentWillReceiveProps()
-    }
-    override UNSAFE_componentWillReceiveProps() {
         void this.getData()
+    }
+
+    // The router also renders the page again when the charts' search changes
+    override componentDidUpdate(prevProps: DatasetEditPageProps) {
+        if (prevProps.datasetId !== this.props.datasetId) void this.getData()
     }
 }

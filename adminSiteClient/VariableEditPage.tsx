@@ -498,9 +498,11 @@ export class VariableEditPage extends Component<{ variableId: number }> {
     }
 
     override componentDidMount() {
-        this.UNSAFE_componentWillReceiveProps()
-    }
-    override UNSAFE_componentWillReceiveProps() {
         void this.getData()
+    }
+
+    // The router also renders the page again when the charts' search changes
+    override componentDidUpdate(prevProps: { variableId: number }) {
+        if (prevProps.variableId !== this.props.variableId) void this.getData()
     }
 }

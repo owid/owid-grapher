@@ -48,12 +48,8 @@ import {
     withDateFilter,
     withFacet,
 } from "./datasetSearchQuery.js"
-import {
-    DateFilter,
-    formatDateFilter,
-    dateFilterPredicate,
-} from "./dateFilter.js"
-import { DateFilterDropdown } from "./DateFilterDropdown.js"
+import { DateFilter, dateFilterPredicate } from "./dateFilter.js"
+import { dateFilterColumn } from "./dateFilterColumn.js"
 import { ADMIN_BASE_URL } from "../settings/clientSettings.mjs"
 
 interface Sort {
@@ -277,21 +273,10 @@ function createColumns(
         })),
         filteredValue: query.facets[facet].included,
     })
-    const dateFilterOf = (field: DateField) => {
-        const filter = query.dates[field]
-        return {
-            filteredValue: filter ? [formatDateFilter(filter)] : null,
-            // So it opens with the search's filter, not its last choice
-            filterDropdownProps: { destroyOnHidden: true },
-            filterDropdown: ({ close }: { close: () => void }) => (
-                <DateFilterDropdown
-                    value={filter}
-                    onChange={(next) => setDateFilter(field, next)}
-                    close={close}
-                />
-            ),
-        }
-    }
+    const dateFilterOf = (field: DateField) =>
+        dateFilterColumn(query.dates[field], (filter) =>
+            setDateFilter(field, filter)
+        )
     return [
         {
             title: "Dataset",

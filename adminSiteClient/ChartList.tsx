@@ -17,8 +17,6 @@ import {
     DbChartTagJoin,
     TaggableType,
     excludeUndefined,
-    getWindowUrl,
-    setWindowUrl,
     slugify,
 } from "@ourworldindata/utils"
 import { AdminAppContext, AdminAppContextType } from "./AdminAppContext.js"
@@ -41,8 +39,11 @@ import {
     chartSearchFilter,
     chartSearchWordsToHighlight,
     countNames,
+    ChartDateField,
     describeResults,
+    getDateFilter,
     NameCount,
+    setDateFilter,
     toggleAuthorFacet,
 } from "./chartSearchQuery.js"
 import { ChartSearchToolbar } from "./ChartSearchToolbar.js"
@@ -67,11 +68,14 @@ import {
     References,
 } from "./adminChartApi.js"
 import { getChartListItemEtlSource } from "./etlChartSync.js"
+import { DateFilter } from "./dateFilter.js"
+import { dateFilterColumn } from "./dateFilterColumn.js"
 import {
     DEFAULT_PAGE_SIZE,
     listPagination,
     scrollToTopOf,
 } from "./listPagination.js"
+import { SetSearch, useSearchQueryParam } from "./useSearchQueryParam.js"
 
 // These properties are coming from OldChart.ts
 export interface ChartListItem {
@@ -468,6 +472,7 @@ export function HeaderWithHelp({
 }
 
 function createColumns({
+    query,
     highlight,
     highlightAuthor,
     availableTags,
@@ -476,7 +481,9 @@ function createColumns({
     onDelete,
     onAuthorClick,
     onTogglePublished,
+    onDateFilterChange,
 }: {
+    query: string
     highlight: Highlighter
     highlightAuthor: Highlighter
     availableTags: MinimalTagWithMetadata[]
@@ -485,7 +492,16 @@ function createColumns({
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
+    onDateFilterChange: (
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) => void
 }): TableColumnsType<ChartListItem> {
+    const dateFilterOf = (field: ChartDateField) =>
+        dateFilterColumn(getDateFilter(query, field), (filter) =>
+            onDateFilterChange(field, filter)
+        )
+
     return excludeUndefined([
         {
             // The thumbnail and the title read as one cell, so the header
@@ -530,6 +546,7 @@ function createColumns({
             sorter: (a, b) => compareTimes(a.lastEditedAt, b.lastEditedAt),
             // the API lists charts most recently edited first
             defaultSortOrder: "descend",
+            ...dateFilterOf("updated"),
             render: (_, chart) => (
                 <AuthoredTimestampCell
                     time={chart.lastEditedAt}
@@ -543,6 +560,7 @@ function createColumns({
             title: "Published",
             key: "publishedAt",
             sorter: (a, b) => compareTimes(a.publishedAt, b.publishedAt),
+            ...dateFilterOf("published"),
             render: (_, chart) => (
                 <div className="chart-list__published">
                     <PublishedSwitch
@@ -607,12 +625,23 @@ interface ChartListProps {
     onPublishedChange?: (chart: ChartListItem) => Promise<void>
 }
 
+export function ChartList(props: ChartListProps): React.ReactElement {
+    const [search, setSearch] = useSearchQueryParam("chartSearch")
+    return (
+        <SearchedChartList {...props} search={search} setSearch={setSearch} />
+    )
+}
+
+interface SearchedChartListProps extends ChartListProps {
+    search: string
+    setSearch: SetSearch
+}
+
 @observer
-export class ChartList extends React.Component<ChartListProps> {
+class SearchedChartList extends React.Component<SearchedChartListProps> {
     static override contextType = AdminAppContext
     declare context: AdminAppContextType
 
-    searchInput: string = ""
     currentPage = 1
     pageSize = DEFAULT_PAGE_SIZE
     availableTags: MinimalTagWithMetadata[] | undefined = undefined
@@ -623,11 +652,10 @@ export class ChartList extends React.Component<ChartListProps> {
         result: IComputedValue<ChartListItem[]>
     }
 
-    constructor(props: ChartListProps) {
+    constructor(props: SearchedChartListProps) {
         super(props)
 
         makeObservable(this, {
-            searchInput: observable,
             currentPage: observable,
             pageSize: observable,
             availableTags: observable,
@@ -637,9 +665,11 @@ export class ChartList extends React.Component<ChartListProps> {
     /**
      * The charts the search finds. Kept for the last query, as both the table
      * and the count under the search ask for them.
+     *
+     * They pass `charts` in, as mobx-react tracks reading `this.props`: the
+     * table would redraw on every letter typed, not once the search settles.
      */
-    @bind findCharts(query: string): ChartListItem[] {
-        const { charts } = this.props
+    @bind findCharts(query: string, charts: ChartListItem[]): ChartListItem[] {
         if (
             this.foundCache?.query !== query ||
             this.foundCache.charts !== charts
@@ -756,22 +786,12 @@ export class ChartList extends React.Component<ChartListProps> {
         runInAction(() => (this.availableTags = json.tags))
     }
 
-    getSearchInputFromUrl(): string {
-        const params = new URLSearchParams(window.location.search)
-        return params.get("chartSearch") || ""
-    }
-
-    setSearchInputInUrl(searchInput: string) {
-        setWindowUrl(
-            getWindowUrl().updateQueryParams({
-                chartSearch: searchInput || undefined,
-            })
-        )
-    }
-
     override componentDidMount() {
-        runInAction(() => (this.searchInput = this.getSearchInputFromUrl()))
         void this.getTags()
+    }
+
+    @action override componentDidUpdate(prevProps: SearchedChartListProps) {
+        if (prevProps.search !== this.props.search) this.currentPage = 1
     }
 
     @computed get tagCounts(): NameCount[] {
@@ -787,14 +807,17 @@ export class ChartList extends React.Component<ChartListProps> {
         ])
     }
 
-    @action.bound onSearchInput(input: string) {
-        this.searchInput = input
-        this.currentPage = 1
-        this.setSearchInputInUrl(input)
+    @bind onAuthorClick(author: string) {
+        const { search, setSearch } = this.props
+        setSearch(toggleAuthorFacet(search, author), { push: true })
     }
 
-    @action.bound onAuthorClick(author: string) {
-        this.onSearchInput(toggleAuthorFacet(this.searchInput, author))
+    @bind onDateFilterChange(
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) {
+        const { search, setSearch } = this.props
+        setSearch(setDateFilter(search, field, filter), { push: true })
     }
 
     private readonly listRef = React.createRef<HTMLDivElement>()
@@ -811,29 +834,30 @@ export class ChartList extends React.Component<ChartListProps> {
     }
 
     override render() {
-        const { searchInput, availableTags } = this
+        const { availableTags } = this
+        const { search, setSearch } = this.props
         const loading = this.props.loading || !availableTags
 
         return (
             <div className="chart-list" ref={this.listRef}>
                 <ChartSearchToolbar
-                    query={searchInput}
-                    onQueryChange={this.onSearchInput}
+                    query={search}
+                    onQueryChange={setSearch}
                     tags={this.tagCounts}
                     authors={this.authorCounts}
                     autoFocus={this.props.autofocusSearchInput}
                     summary={
                         !loading && (
                             <DeferredChartCount
-                                query={searchInput}
-                                total={this.props.charts.length}
+                                query={search}
+                                charts={this.props.charts}
                                 findCharts={this.findCharts}
                             />
                         )
                     }
                 />
                 <DeferredChartTable
-                    query={searchInput}
+                    query={search}
                     charts={this.props.charts}
                     availableTags={availableTags}
                     loading={loading}
@@ -845,6 +869,7 @@ export class ChartList extends React.Component<ChartListProps> {
                     onDelete={this.onDeleteChart}
                     onAuthorClick={this.onAuthorClick}
                     onTogglePublished={this.onTogglePublished}
+                    onDateFilterChange={this.onDateFilterChange}
                 />
             </div>
         )
@@ -853,8 +878,8 @@ export class ChartList extends React.Component<ChartListProps> {
 
 interface ChartCountProps {
     query: string
-    total: number
-    findCharts: (query: string) => ChartListItem[]
+    charts: ChartListItem[]
+    findCharts: (query: string, charts: ChartListItem[]) => ChartListItem[]
 }
 
 function DeferredChartCount(props: ChartCountProps): React.ReactElement {
@@ -866,8 +891,12 @@ function DeferredChartCount(props: ChartCountProps): React.ReactElement {
 @observer
 class ChartCount extends React.Component<ChartCountProps> {
     override render(): React.ReactNode {
-        const { query, total, findCharts } = this.props
-        return describeResults(findCharts(query).length, total, "chart")
+        const { query, charts, findCharts } = this.props
+        return describeResults(
+            findCharts(query, charts).length,
+            charts.length,
+            "chart"
+        )
     }
 }
 
@@ -878,12 +907,16 @@ interface ChartTableProps {
     loading: boolean
     currentPage: number
     pageSize: number
-    findCharts: (query: string) => ChartListItem[]
+    findCharts: (query: string, charts: ChartListItem[]) => ChartListItem[]
     onPageChange: (page: number, pageSize: number) => void
     onSortChange: () => void
     onDelete: (chart: ChartListItem) => void
     onAuthorClick: (author: string) => void
     onTogglePublished: (chart: ChartListItem) => Promise<void>
+    onDateFilterChange: (
+        field: ChartDateField,
+        filter: DateFilter | undefined
+    ) => void
 }
 
 function DeferredChartTable(props: ChartTableProps): React.ReactElement {
@@ -896,13 +929,14 @@ class ChartTable extends React.Component<ChartTableProps> {
     override render() {
         const { query, charts, availableTags, loading } = this.props
         const { currentPage, pageSize, onPageChange, onSortChange } = this.props
-        const found = this.props.findCharts(query)
+        const found = this.props.findCharts(query, charts)
 
         const showInheritanceColumn =
             charts[0]?.isInheritanceEnabled !== undefined
 
         const wordsToHighlight = chartSearchWordsToHighlight(query)
         const columns = createColumns({
+            query,
             highlight: highlightFunctionForSearchWords(wordsToHighlight.inText),
             highlightAuthor: highlightFunctionForSearchWords(
                 wordsToHighlight.inAuthors
@@ -913,6 +947,7 @@ class ChartTable extends React.Component<ChartTableProps> {
             onDelete: this.props.onDelete,
             onAuthorClick: this.props.onAuthorClick,
             onTogglePublished: this.props.onTogglePublished,
+            onDateFilterChange: this.props.onDateFilterChange,
         })
 
         return (

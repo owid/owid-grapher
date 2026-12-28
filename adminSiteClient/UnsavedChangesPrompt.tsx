@@ -16,7 +16,11 @@ export function UnsavedChangesPrompt({
     when: boolean
     message?: string
 }): null {
-    const blocker = useBlocker(when)
+    // A query change stays on the page, e.g. searching a tag's charts
+    const blocker = useBlocker(
+        ({ currentLocation, nextLocation }) =>
+            when && currentLocation.pathname !== nextLocation.pathname
+    )
 
     useEffect(() => {
         if (blocker.state !== "blocked") return
