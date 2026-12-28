@@ -520,17 +520,44 @@ export const colorScaleConfigDefaults = {
     customHiddenCategories: {},
 } satisfies ColorScaleConfigInterface
 
-export interface ColorSchemeInterface {
+/** A color gradient, defined by a few key colors that we interpolate between */
+export type ColorRamp =
+    | {
+          type:
+              | "sequential" // from light to dark
+              | "darkToLight"
+              | "fullRange" // always uses the outermost colors
+          keyColors: readonly Color[]
+      }
+    | {
+          type: "diverging"
+          /** From the outermost color to the one next to the neutral color */
+          lowKeyColors: readonly Color[]
+          neutralColor: Color
+          /** From the color next to the neutral color to the outermost one */
+          highKeyColors: readonly Color[]
+      }
+
+interface BaseColorScheme {
     name: string
-    colorSets: Color[][] // Different color sets depending on how many distinct colors you want
-    singleColorScale?: boolean
-    isDistinct?: boolean
     displayName?: string
     colorMap?: Record<string, Color> // Optional mapping from categorical values to specific colors
 }
 
-// Note: TypeScript does not currently support extending or merging enums. Ideally we would have 2 enums here (one for custom and one for brewer) and then just merge them.
-// https://github.com/microsoft/TypeScript/issues/17592
+export interface CategoricalColorSchemeInterface extends BaseColorScheme {
+    colorSets: Color[][] // Different color sets depending on how many distinct colors you want
+    ramp?: undefined
+}
+
+export interface RampColorSchemeInterface extends BaseColorScheme {
+    ramp: ColorRamp
+    colorSets?: undefined
+}
+
+export type ColorSchemeInterface =
+    | CategoricalColorSchemeInterface
+    | RampColorSchemeInterface
+
 export enum ColorSchemeName {
     // Brewer schemes:
     YlGn = "YlGn",

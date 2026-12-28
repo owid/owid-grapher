@@ -1,114 +1,98 @@
 import * as _ from "lodash-es"
-import { rgb } from "d3-color"
-import { interpolate } from "d3-interpolate"
 import { lastOfNonEmptyArray, Color } from "@ourworldindata/utils"
-import { ColorSchemeInterface } from "@ourworldindata/types"
-import { interpolateArray } from "./ColorUtils"
+import { ColorRamp, ColorSchemeInterface } from "@ourworldindata/types"
+import {
+    BinsAroundMidpoint,
+    getRampColors,
+    getRampColorsAroundMidpoint,
+} from "./ColorRamp"
+import { shiftLightness, toOklab } from "./Oklab"
 
-export class ColorScheme implements ColorSchemeInterface {
-    name: string
-    colorSets: Color[][]
-    singleColorScale: boolean
-    isDistinct: boolean
-    colorMap?: Record<string, Color>
+/** How many colors to offer if we pick from a ramp one color at a time */
+const DEFAULT_NUM_RAMP_COLORS = 9
 
-    constructor(
-        name: string,
-        colorSets: Color[][],
-        singleColorScale?: boolean,
-        isDistinct?: boolean,
-        colorMap?: Record<string, Color>
-    ) {
-        this.name = name
-        this.colorSets = []
-        this.singleColorScale = !!singleColorScale
-        this.isDistinct = !!isDistinct
-        this.colorMap = colorMap
-        colorSets.forEach((set) => (this.colorSets[set.length] = set))
+const REPEATED_COLOR_LIGHTNESS_SHIFT = 0.14
+
+/** Repeats the given colors in lighter or darker shades until there are enough */
+function repeatColorsInOtherShades(
+    colors: Color[],
+    numColors: number
+): Color[] {
+    return _.range(numColors).map((index) => {
+        const color = colors[index % colors.length]
+        const round = Math.floor(index / colors.length)
+        if (round === 0) return color
+
+        // Shift dark colors up and light colors down in the second round, the
+        // other way around in the third round, and further with every two rounds
+        const [lightness] = toOklab(color)
+        const direction = (lightness < 0.65 ? 1 : -1) * (round % 2 ? 1 : -1)
+        const distance = Math.ceil(round / 2) * REPEATED_COLOR_LIGHTNESS_SHIFT
+        return shiftLightness(color, direction * distance)
+    })
+}
+
+/**
+ * A color scheme is either a ramp, i.e. a gradient that can provide any number
+ * of colors, or categorical, i.e. one or more lists of distinct colors.
+ */
+export class ColorScheme {
+    readonly name: string
+    readonly colorMap?: Record<string, Color>
+    readonly ramp?: ColorRamp
+    /** Lists of distinct colors, indexed by their length. Empty for ramps. */
+    readonly colorSets: Color[][] = []
+
+    constructor(scheme: ColorSchemeInterface) {
+        this.name = scheme.displayName ?? scheme.name
+        this.colorMap = scheme.colorMap
+        this.ramp = scheme.ramp
+        scheme.colorSets?.forEach((set) => (this.colorSets[set.length] = set))
     }
 
-    /** How many colors the scheme defines, before any interpolation */
-    get paletteSize(): number {
-        if (this.colorSets.length === 0) return 0
-        return lastOfNonEmptyArray(this.colorSets).length
+    get isDistinct(): boolean {
+        return this.ramp === undefined
     }
 
-    improviseGradientFromShorter(
-        shortColors: Color[],
-        numColors: number
-    ): Color[] {
-        const newColors = _.clone(shortColors)
-
-        while (newColors.length < numColors) {
-            for (let index = newColors.length - 1; index > 0; index -= 1) {
-                const startColor = rgb(newColors[index - 1])
-                const endColor = rgb(newColors[index])
-                const newColor = interpolate(startColor, endColor)(0.5)
-                newColors.splice(index, 0, newColor)
-
-                if (newColors.length >= numColors) break
-            }
-        }
-
-        return newColors
+    get isDiverging(): boolean {
+        return this.ramp?.type === "diverging"
     }
 
-    improviseGradientFromLonger(
-        knownColors: Color[],
-        numColors: number
-    ): Color[] {
-        const newColors = []
-        const scale = interpolateArray(knownColors)
-        for (let index = 0; index < numColors; index++) {
-            newColors.push(scale(index / numColors))
-        }
-        return newColors
+    /** All colors to choose from when the number of needed colors is unknown */
+    get palette(): Color[] {
+        if (this.ramp) return getRampColors(this.ramp, DEFAULT_NUM_RAMP_COLORS)
+        return lastOfNonEmptyArray(this.colorSets)
     }
 
-    getGradientColors(numColors: number): Color[] {
-        const { colorSets } = this
+    private getDistinctColors(numColors: number): Color[] {
+        const smallestSufficientSet = this.colorSets.find(
+            (set) => set && set.length >= numColors
+        )
+        if (smallestSufficientSet)
+            return smallestSufficientSet.slice(0, numColors)
 
-        if (colorSets[numColors]) return _.clone(colorSets[numColors])
-
-        const prevColors = colorSets
-            .toReversed()
-            .find((set) => set && set.length < numColors)
-        if (prevColors)
-            return this.improviseGradientFromShorter(prevColors, numColors)
-        else
-            return this.improviseGradientFromLonger(
-                colorSets.find((set) => !!set) as Color[],
-                numColors
-            )
-    }
-
-    getDistinctColors(numColors: number): Color[] {
-        const { colorSets } = this
-        if (colorSets.length === 0) return []
-        if (colorSets[numColors]) return _.clone(colorSets[numColors])
-
-        if (numColors > colorSets.length - 1) {
-            // If more colors are wanted than we have defined, have to improvise
-            const colorSet = lastOfNonEmptyArray(colorSets)
-            // Special case for colorSchemes with a single color where the usual interpolation would not work
-            if (colorSet.length === 1) return Array(numColors).fill(colorSet[0])
-            return this.improviseGradientFromShorter(colorSet, numColors)
-        }
-
-        // We have enough colors but not a specific set for this number-- improvise from the closest longer set
-        for (let i = numColors; i < colorSets.length; i++) {
-            if (colorSets[i]) {
-                return colorSets[i].slice(0, numColors)
-            }
-        }
-
-        return []
+        const { palette } = this
+        // Schemes with a single color are meant to use the same color throughout
+        if (palette.length === 1) return Array(numColors).fill(palette[0])
+        return repeatColorsInOtherShades(palette, numColors)
     }
 
     getColors(numColors: number): Color[] {
-        return this.isDistinct
-            ? this.getDistinctColors(numColors)
-            : this.getGradientColors(numColors)
+        return this.ramp
+            ? getRampColors(this.ramp, numColors)
+            : this.getDistinctColors(numColors)
+    }
+
+    /**
+     * Like `getColors`, but makes sure that a diverging scheme changes sides at
+     * the midpoint. Has no effect on other schemes.
+     */
+    getColorsAroundMidpoint(bins: BinsAroundMidpoint): Color[] {
+        if (this.ramp?.type === "diverging")
+            return getRampColorsAroundMidpoint(this.ramp, bins)
+
+        const numMidpointBins = bins.hasMidpointBin ? 1 : 0
+        return this.getColors(bins.numBelow + numMidpointBins + bins.numAbove)
     }
 
     getUniqValueColorMap(
@@ -125,18 +109,5 @@ export class ColorScheme implements ColorSchemeInterface {
             colorByValue.set(value, colors[index])
         )
         return colorByValue
-    }
-
-    static fromObject(
-        name: string,
-        colorSets: { [key: string]: Color[] },
-        singleColorScale?: boolean
-    ): ColorScheme {
-        const colorSetsArray: Color[][] = []
-        Object.keys(colorSets).forEach(
-            (numColors): string[] =>
-                (colorSetsArray[+numColors] = colorSets[numColors])
-        )
-        return new ColorScheme(name, colorSetsArray, singleColorScale)
     }
 }

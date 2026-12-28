@@ -3,7 +3,11 @@ import { expect, it, describe } from "vitest"
 import { CoreTable, ErrorValueTypes } from "@ourworldindata/core-table"
 import { ColorScale } from "./ColorScale"
 import { ColorScaleConfig } from "./ColorScaleConfig"
-import { ColorScaleConfigInterface } from "@ourworldindata/types"
+import {
+    ColorScaleConfigInterface,
+    ColorSchemeName,
+} from "@ourworldindata/types"
+import { rgb } from "d3-color"
 
 const createColorScaleFromTable = (
     colorValuePairs: { value: number; color?: string }[],
@@ -110,6 +114,71 @@ describe(ColorScale, () => {
             "No data": "#fff",
         })
         expect(scale["defaultNoDataColor"]).toEqual("#fff")
+    })
+    describe("diverging color schemes", () => {
+        const getBinColors = (
+            config: Partial<ColorScaleConfigInterface>
+        ): string[] =>
+            createColorScaleFromTable([{ value: -20 }, { value: 60 }], {
+                ...new ColorScaleConfig(),
+                binningStrategy: "manual",
+                baseColorScheme: ColorSchemeName.RdBu,
+                customNumericValues: [-20, -10, 0, 10, 20, 30, 40, 50, 60],
+                ...config,
+            }).legendBins.map((bin) => bin.color)
+
+        const isReddish = (color: string): boolean => {
+            const { r, b } = rgb(color)
+            return r > b
+        }
+
+        it("change sides at zero, even if there are more positive bins", () => {
+            expect(getBinColors({}).map(isReddish)).toEqual([
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            ])
+        })
+
+        it("change sides at zero if inverted", () => {
+            const colors = getBinColors({ colorSchemeInvert: true })
+            expect(colors.map(isReddish)).toEqual([
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+            ])
+            // The side with more bins still gets the strongest color
+            expect(colors[7]).toEqual("#67001f")
+        })
+
+        it("change sides at a custom midpoint", () => {
+            expect(getBinColors({ midpoint: 50 }).map(isReddish)).toEqual([
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+            ])
+        })
+
+        it("change sides in the middle if the midpoint is turned off", () => {
+            expect(
+                getBinColors({ midpointMode: "none" }).map(isReddish)
+            ).toEqual([true, true, true, true, false, false, false, false])
+        })
     })
     describe("inapplicableColor", () => {
         it("defaults to light gray", () => {

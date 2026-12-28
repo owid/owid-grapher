@@ -659,35 +659,35 @@ describe("constructSearchResultDataTableContent for WorldMap", () => {
         expect(dataTable!.title).toBe("GDP")
         expect(dataTable!.rows).toMatchObject([
             {
-                color: "#eff3ff",
+                color: "#e6f3f9",
                 label: "$1 billion-$3 billion",
                 outlined: true,
                 striped: false,
                 time: "2009",
             },
             {
-                color: "#bdd7e7",
+                color: "#a6d0e4",
                 label: "$3 billion-$5 billion",
                 outlined: true,
                 striped: false,
                 time: "2009",
             },
             {
-                color: "#6baed6",
+                color: "#6fa9d5",
                 label: "$5 billion-$7 billion",
                 outlined: true,
                 striped: false,
                 time: "2009",
             },
             {
-                color: "#3182bd",
+                color: "#3782c4",
                 label: "$7 billion-$9 billion",
                 outlined: true,
                 striped: false,
                 time: "2009",
             },
             {
-                color: "#08519c",
+                color: "#095b9d",
                 label: ">$9 billion",
                 outlined: true,
                 striped: false,

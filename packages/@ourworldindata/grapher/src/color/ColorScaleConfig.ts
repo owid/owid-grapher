@@ -22,7 +22,7 @@ export class ColorScaleConfigDefaults implements ColorScaleConfigInterface {
     // Color scheme
     // ============
 
-    /** Key for a colorbrewer scheme */
+    /** Key for a color scheme */
     baseColorScheme: ColorSchemeName | undefined = undefined
 
     /** Reverse the order of colors in the color scheme (defined by `baseColorScheme`) */

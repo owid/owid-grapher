@@ -1,29 +1,7 @@
 import * as _ from "lodash-es"
 import { Color } from "@ourworldindata/types"
 import { rgb, color, RGBColor } from "d3-color"
-import { interpolate } from "d3-interpolate"
-
-export const interpolateArray = (
-    scaleArr: string[]
-): ((t: number) => string) => {
-    const N = scaleArr.length - 2 // -1 for spacings, -1 for number of interpolate fns
-    const intervalWidth = 1 / N
-    const intervals: Array<(t: number) => string> = []
-
-    for (let i = 0; i <= N; i++) {
-        intervals[i] = interpolate(rgb(scaleArr[i]), rgb(scaleArr[i + 1]))
-    }
-
-    return (t: number): string => {
-        if (t < 0 || t > 1)
-            throw new Error("Outside the allowed range of [0, 1]")
-
-        const i = Math.floor(t * N)
-        const intervalOffset = i * intervalWidth
-
-        return intervals[i](t / intervalWidth - intervalOffset / intervalWidth)
-    }
-}
+import { oklabToHex, toOklab } from "./Oklab"
 
 export function getLeastUsedColor(
     availableColors: Color[],
@@ -64,13 +42,28 @@ export function isDarkColor(colorSpecifier: string): boolean | undefined {
     return getYiq(rgb) < 128
 }
 
-// See https://observablehq.com/@danielgavrilov/darken-colors-to-meet-a-target-contrast-ratio
-function darkenColorToTargetYiq(colorHex: Color, targetYiq: number): Color {
-    const c = color(colorHex)?.rgb()
-    if (!c) return colorHex
-    const darkenCoeff = getYiq(c) / targetYiq - 1.0
-    if (darkenCoeff > 0) return c.darker(darkenCoeff).formatHex()
-    return c.formatHex()
+/**
+ * Lowers the lightness of a color until its YIQ brightness is at or below the
+ * target. Keeps the hue.
+ */
+function darkenColorToTargetYiq(
+    colorSpecifier: Color,
+    targetYiq: number
+): Color {
+    const c = color(colorSpecifier)?.rgb()
+    if (!c) return colorSpecifier
+    if (getYiq(c) <= targetYiq) return c.formatHex()
+
+    const [lightness, a, b] = toOklab(colorSpecifier)
+    let darkEnough = 0
+    let tooLight = lightness
+    for (let i = 0; i < 12; i++) {
+        const middle = (darkEnough + tooLight) / 2
+        const candidate = rgb(oklabToHex([middle, a, b]))
+        if (getYiq(candidate) <= targetYiq) darkEnough = middle
+        else tooLight = middle
+    }
+    return oklabToHex([darkEnough, a, b])
 }
 
 export function darkenColorForLine(colorHex: Color): Color {

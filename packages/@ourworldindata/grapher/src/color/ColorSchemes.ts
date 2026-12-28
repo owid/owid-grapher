@@ -4,12 +4,12 @@ import { ColorScheme } from "./ColorScheme"
 import { match } from "ts-pattern"
 import {
     GRAPHER_CHART_TYPES,
-    ColorSchemeInterface,
     ColorSchemeName,
     GRAPHER_MAP_TYPE,
     GrapherChartOrMapType,
 } from "@ourworldindata/types"
-import { getColorBrewerScheme } from "./ColorBrewerSchemes.js"
+import { BrewerCategoricalColorSchemes } from "./BrewerCategoricalColorSchemes.js"
+import { RampColorSchemes } from "./RampColorSchemes.js"
 
 function getPreferredSchemesByType(
     type: GrapherChartOrMapType
@@ -115,14 +115,19 @@ function getPreferredSchemesByType(
     )
 }
 
-const initColorScheme = (scheme: ColorSchemeInterface): ColorScheme =>
-    new ColorScheme(
-        scheme.displayName ?? scheme.name,
-        scheme.colorSets,
-        scheme.singleColorScale,
-        scheme.isDistinct,
-        scheme.colorMap
-    )
+/**
+ * Schemes that existing charts may use, but that we don't recommend for new ones.
+ * Categorical ColorBrewer schemes clash with our own palettes, and schemes that
+ * include grey are easily confused with missing data.
+ */
+const DISCOURAGED_COLOR_SCHEMES = new Set<string>([
+    ...BrewerCategoricalColorSchemes.map((scheme) => scheme.name),
+    ColorSchemeName.Greys,
+    ColorSchemeName.RdGy,
+])
+
+export const isDiscouragedColorScheme = (name: ColorSchemeName): boolean =>
+    DISCOURAGED_COLOR_SCHEMES.has(name)
 
 const _colorSchemes = new Map<ColorSchemeName, ColorScheme>()
 
@@ -132,10 +137,11 @@ export const ColorSchemes = {
     get: (name: ColorSchemeName): ColorScheme => {
         if (!_colorSchemes.has(name)) {
             const schemeRaw =
-                getColorBrewerScheme(name) ??
+                RampColorSchemes.find((s) => s.name === name) ??
+                BrewerCategoricalColorSchemes.find((s) => s.name === name) ??
                 CustomColorSchemes.find((s) => s.name === name)
             if (!schemeRaw) throw new Error(`Color scheme ${name} not found`)
-            const scheme = initColorScheme(schemeRaw)
+            const scheme = new ColorScheme(schemeRaw)
             _colorSchemes.set(name, scheme)
         }
         return _colorSchemes.get(name)!
