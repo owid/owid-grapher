@@ -15,13 +15,13 @@ import {
     checkDatasetVariablesInUse,
 } from "../../db/model/Dataset.js"
 import { attachVariableUsages } from "../../db/model/Variable.js"
-import { getMinimalTagsWithMetadata } from "../../db/model/TagGraph.js"
 import { expectInt } from "../../serverUtils/serverUtil.js"
 import { enqueueDeployChange } from "../../baker/DeployUtils.js"
 import * as db from "../../db/db.js"
 import { Request } from "express"
 import { HandlerResponse } from "../FunctionalRouter.js"
 import {
+    ApiDatasetDetails,
     ApiDatasetOverview,
     ApiDatasetsResponse,
 } from "../../adminShared/AdminTypes.js"
@@ -141,6 +141,22 @@ export async function getDatasets(
     }
 }
 
+// Per-source distinct usage counts plus the MDim and explorer slug lists
+// so the admin UI can show them in a tooltip on the usage cell. Dedup uses
+// entity ids (charts.id, multi_dim_data_pages.id) where available, since
+// drafts can have NULL slugs.
+interface VariableWithUsage extends Pick<
+    DbRawVariable,
+    "id" | "name" | "description" | "display" | "catalogPath"
+> {
+    chartsCount?: number
+    multiDimCount?: number
+    explorersCount?: number
+    usageCount?: number
+    multiDims?: { id: number; slug: string }[]
+    explorerSlugs?: string[]
+}
+
 export async function getDataset(
     req: Request,
     _res: HandlerResponse,
@@ -148,7 +164,11 @@ export async function getDataset(
 ) {
     const datasetId = expectInt(req.params.datasetId)
 
-    const dataset = await db.knexRawFirst<Record<string, any>>(
+    type DatasetRow = Omit<
+        ApiDatasetDetails,
+        "dataEditedAt" | "owners" | "newerVersion" | "multiDims"
+    > & { dataEditedAt: Date; owners: string | null }
+    const dataset = await db.knexRawFirst<DatasetRow>(
         trx,
         `-- sql
     SELECT d.id,
@@ -156,21 +176,15 @@ export async function getDataset(
         d.name,
         d.shortName,
         d.version,
-        d.description,
-        d.updatedAt,
         d.dataEditedAt,
-        d.dataEditedByUserId,
         du.fullName AS dataEditedByUserName,
-        d.metadataEditedAt,
-        d.metadataEditedByUserId,
-        mu.fullName AS metadataEditedByUserName,
         d.isPrivate,
         d.isArchived,
         d.nonRedistributable,
-        d.updatePeriodDays
+        d.updatePeriodDays,
+        d.owners
     FROM datasets AS d
     JOIN users du ON du.id=d.dataEditedByUserId
-    JOIN users mu ON mu.id=d.metadataEditedByUserId
     WHERE d.id = ?
     `,
         [datasetId]
@@ -178,21 +192,16 @@ export async function getDataset(
 
     if (!dataset) throw new JsonError(`No dataset by id '${datasetId}'`, 404)
 
-    // Per-source distinct usage counts plus the MDim and explorer slug lists
-    // so the admin UI can show them in a tooltip on the usage cell. Dedup uses
-    // entity ids (charts.id, multi_dim_data_pages.id) where available, since
-    // drafts can have NULL slugs.
-    interface VariableWithUsage extends Pick<
-        DbRawVariable,
-        "id" | "name" | "description" | "display" | "catalogPath"
-    > {
-        chartsCount?: number
-        multiDimCount?: number
-        explorersCount?: number
-        usageCount?: number
-        multiDims?: { id: number; slug: string }[]
-        explorerSlugs?: string[]
-    }
+    // Stored as a JSON string by the ETL
+    const parsedOwners: unknown = dataset.owners
+        ? JSON.parse(dataset.owners)
+        : []
+    const owners = Array.isArray(parsedOwners)
+        ? parsedOwners.filter(
+              (owner): owner is string =>
+                  typeof owner === "string" && owner !== ""
+          )
+        : []
 
     const variables = await db.knexRaw<VariableWithUsage>(
         trx,
@@ -206,8 +215,6 @@ export async function getDataset(
 
     for (const v of variables) v.display = JSON.parse(v.display)
     await attachVariableUsages(trx, variables)
-
-    dataset.variables = variables
 
     // add all origins
     const origins: DbRawOrigin[] = await db.knexRaw<DbRawOrigin>(
@@ -225,10 +232,6 @@ export async function getDataset(
         [datasetId]
     )
 
-    const parsedOrigins = origins.map(parseOriginsRow)
-
-    dataset.origins = parsedOrigins
-
     const sources = await db.knexRaw<{
         id: number
         name: string
@@ -245,7 +248,7 @@ export async function getDataset(
     )
 
     // expand description of sources and add to dataset as variableSources
-    dataset.variableSources = sources.map((s: any) => {
+    const variableSources = sources.map((s: any) => {
         return {
             id: s.id,
             name: s.name,
@@ -271,113 +274,58 @@ export async function getDataset(
         [datasetId]
     )
 
-    dataset.charts = charts
-
     await assignTagsForCharts(trx, charts)
 
-    const tags = await db.knexRaw<{ id: number; name: string }>(
-        trx,
-        `
-    SELECT t.id, t.name
-    FROM tags t
-    JOIN dataset_tags dt ON dt.tagId = t.id
-    WHERE dt.datasetId = ?
-    `,
-        [datasetId]
-    )
-    dataset.tags = tags
-
-    const availableTags = await getMinimalTagsWithMetadata(trx)
-    dataset.availableTags = availableTags
-
-    // Fetch explorers that use variables or charts from this dataset
-    const explorers = await db.knexRaw<{
-        slug: string
-        title: string
-        isPublished: boolean
-        createdAt: string
-        lastEditedAt: string
-        lastEditedByUserName: string
-        pageviewsPerDay: number
-    }>(
-        trx,
-        `-- sql
-            -- Compute the set of explorer slugs that contain variables from this dataset
-            WITH explorer_slugs AS (
-                -- Indicator-based explorers
-                SELECT ev.explorerSlug AS slug
-                FROM explorer_variables ev
-                JOIN variables v ON v.id = ev.variableId
-                WHERE v.datasetId = ?
-
-                UNION
-
-                -- Chart-based explorers
-                SELECT ec.explorerSlug AS slug
-                FROM explorer_charts ec
-                JOIN chart_dimensions cd ON cd.chartId = ec.chartId
-                JOIN variables v ON v.id = cd.variableId
-                WHERE v.datasetId = ?
-            )
-            SELECT
-                e.slug,
-                e.config->>'$.explorerTitle' as title,
-                e.isPublished,
-                e.createdAt,
-                e.lastEditedAt,
-                u.fullName as lastEditedByUserName,
-                ROUND(COALESCE(ap.views_365d, 0) / 365, 1) as pageviewsPerDay
-            FROM explorers e
-            JOIN explorer_slugs s ON e.slug = s.slug
-            LEFT JOIN users u ON u.id = e.lastEditedByUserId
-            -- analytics_pageviews has one row per url per day, so restrict to
-            -- the latest day to avoid multiplying rows per explorer.
-            LEFT JOIN analytics_pageviews ap
-                ON ap.url = CONCAT('https://ourworldindata.org/explorers/', e.slug)
-                AND ap.day = (SELECT MAX(day) FROM analytics_pageviews)
-            ORDER BY pageviewsPerDay DESC
+    // The latest active version of the same ETL dataset, if this isn't it.
+    // Only dated versions compare, or "latest" would pass for a newer one.
+    const newerVersion =
+        dataset.shortName &&
+        dataset.version &&
+        /^\d{4}-\d{2}-\d{2}$/.test(dataset.version)
+            ? ((await db.knexRawFirst<{ id: number; version: string }>(
+                  trx,
+                  `-- sql
+        SELECT id, version
+        FROM datasets
+        WHERE namespace = ? AND shortName = ? AND version > ?
+            AND version REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+            AND NOT isArchived
+        ORDER BY version DESC
+        LIMIT 1
         `,
-        [datasetId, datasetId]
-    )
-    dataset.explorers = explorers
+                  [dataset.namespace, dataset.shortName, dataset.version]
+              )) ?? null)
+            : null
 
-    // Fetch multi-dimensional data pages that use variables from this dataset
-    const multiDims = await db.knexRaw<{
-        id: number
-        slug: string
-        catalogPath: string
-        title: string
-        titleVariant: string
-        published: boolean
-        createdAt: string
-        updatedAt: string
-        grapherViewsPerDay: number
-    }>(
+    // The multi-dims that use variables from this dataset. The page shows them
+    // with the multi-dims list, which fetches the rest.
+    const multiDims = await db.knexRaw<{ id: number }>(
         trx,
         `-- sql
-        SELECT
-            mdp.id,
-            mdp.slug,
-            mdp.catalogPath,
-            mdp.config->>'$.title.title' as title,
-            mdp.config->>'$.title.titleVariant' as titleVariant,
-            mdp.published,
-            mdp.createdAt,
-            mdp.updatedAt,
-            ROUND(COALESCE(agv.views_365d, 0) / 365, 1) as grapherViewsPerDay
-        FROM multi_dim_data_pages mdp
-        JOIN multi_dim_x_chart_configs mdxcc ON mdxcc.multiDimId = mdp.id
+        SELECT DISTINCT mdxcc.multiDimId AS id
+        FROM multi_dim_x_chart_configs mdxcc
         JOIN variables v ON v.id = mdxcc.variableId
-        LEFT JOIN analytics_grapher_views agv ON agv.grapher_slug = mdp.slug
         WHERE v.datasetId = ?
-        GROUP BY mdp.id, agv.views_365d
-        ORDER BY grapherViewsPerDay DESC
         `,
         [datasetId]
     )
-    dataset.multiDims = multiDims
 
-    return { dataset: dataset }
+    const details: ApiDatasetDetails = {
+        ...dataset,
+        dataEditedAt: dataset.dataEditedAt.toISOString(),
+        owners,
+        newerVersion,
+        multiDims,
+    }
+    return {
+        dataset: {
+            ...details,
+            variables,
+            origins: origins.map(parseOriginsRow),
+            variableSources,
+            charts,
+        },
+    }
 }
 
 export async function updateDataset(

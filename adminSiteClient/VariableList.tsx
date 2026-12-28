@@ -422,7 +422,7 @@ function createColumns<Item extends VariableListItem>({
     return [
         {
             width: width.name,
-            title: "Name",
+            title: "Indicator",
             dataIndex: "name",
             key: "name",
             sorter: sortable && ((a, b) => a.name.localeCompare(b.name)),
