@@ -7,7 +7,12 @@
 
 import * as Sentry from "@sentry/react"
 import { TimeoutError, SENTRY_DATA_COLLECTION } from "@ourworldindata/utils"
-import { ENV, SENTRY_DSN, LOAD_SENTRY } from "../settings/clientSettings.mjs"
+import {
+    BAKED_BASE_URL,
+    ENV,
+    SENTRY_DSN,
+    LOAD_SENTRY,
+} from "../settings/clientSettings.mjs"
 import {
     getSessionSampleRate,
     hasSessionBeenSampled,
@@ -45,6 +50,15 @@ if (LOAD_SENTRY) {
             }),
         ],
         tracesSampleRate: 0.1,
+        // Translation proxies such as Google Translate add a <base> tag that
+        // makes our relative fetches cross-origin. Sentry ignores the tag,
+        // takes them for same-origin and adds tracing headers, which trigger a
+        // CORS preflight that our static files can't answer. So only propagate
+        // traces on our own origin; `undefined` is Sentry's default behavior.
+        tracePropagationTargets:
+            window.location.origin === new URL(BAKED_BASE_URL).origin
+                ? undefined
+                : [],
         replaysSessionSampleRate: sampleRate,
         replaysOnErrorSampleRate: 0,
         beforeSend(event, hint) {
