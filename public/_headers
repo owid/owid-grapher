@@ -21,6 +21,10 @@
     Access-Control-Allow-Origin: *
     Access-Control-Allow-Headers: content-type
 
+/topicTagGraph.json
+    ! Access-Control-Allow-Origin
+    Access-Control-Allow-Origin: *
+
 /fonts/*
     ! Access-Control-Allow-Origin
     Access-Control-Allow-Origin: *
