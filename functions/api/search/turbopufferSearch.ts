@@ -53,7 +53,11 @@ const SEARCH_TUNING = {
     charts: {
         rerank: true,
         fuzzy: true,
-        poolSize: 50,
+        // The rerank bills per candidate. Over 139 real searches, a pool of 25
+        // costs about half as much as 50 and keeps the first result in 90%
+        // of those that find anything (35: 94%, for 29% less); most other
+        // changes swap near-ties
+        poolSize: 25,
         rerankPopularityWeight: 0.005,
     },
     // Without fuzzy matching: on 1,000-character chunks it costs 150–350 ms
@@ -249,7 +253,7 @@ function chartsQuery(state: SearchState): TurbopufferQuery {
  * Whether a reranked search's count is all there is. The rerank merges the
  * text and vector pools, so which one filled up can't be seen; but once more
  * rows pass the cutoff than one pool holds, the pools likely ended the list,
- * not relevance ("population": 98 of 1,000+ text matches; "tetanus": 32 of 32)
+ * not relevance ("population": 49 of 1,000+ text matches; "cement production": 11)
  */
 const isRankedCountExhaustive = (
     relevantCount: number,

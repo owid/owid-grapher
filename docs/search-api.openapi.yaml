@@ -213,10 +213,11 @@ paths:
                         publishedAt: "2016-05-03T21:44:14.000Z"
                         updatedAt: "2025-12-20T15:23:24.000Z"
                         url: "https://ourworldindata.org/grapher/gdp-per-capita-worldbank"
-                    nbHits: 84
+                    nbHits: 38
                     page: 0
-                    nbPages: 5
+                    nbPages: 2
                     hitsPerPage: 20
+                    exhaustiveNbHits: false
 
                 pageSearch:
                   summary: Page search
@@ -310,14 +311,14 @@ components:
         nbHits:
           type: integer
           description: |
-            With a query, the number of relevant results, at most 100: results
+            With a query, the number of relevant results, at most 50: results
             scoring far below the best one are dropped, so this is not a count
             of every record that mentions the query. Without a query, the
             number of results; `page` goes no further than the 1,000th. With
             `engine=algolia`, Algolia's count of matching records (see also
             `closestMatches`). See `exhaustiveNbHits` for when it is only a
             lower bound.
-          example: 84
+          example: 38
         page:
           type: integer
           description: Current page number (0-indexed)
@@ -325,7 +326,7 @@ components:
         nbPages:
           type: integer
           description: Total number of pages available
-          example: 5
+          example: 2
         hitsPerPage:
           type: integer
           description: Number of results per page
