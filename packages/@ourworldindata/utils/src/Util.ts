@@ -1869,14 +1869,13 @@ export function traverseEnrichedBlock(
             )
             return
         case "blockquote":
-        case "key-indicator":
         case "person":
             callback(node)
             node.text.forEach(recurse)
             return
         case "key-indicator-collection":
             callback(node)
-            node.blocks.forEach(recurse)
+            node.blocks.forEach((indicator) => indicator.text.forEach(recurse))
             return
         case "people":
             callback(node)

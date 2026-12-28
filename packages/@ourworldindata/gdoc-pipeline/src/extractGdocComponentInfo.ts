@@ -328,23 +328,25 @@ export function enumerateGdocComponentsWithoutChildren(
                     path
                 )
             )
-            .with({ type: "key-indicator" }, (keyIndicator) =>
+            .with({ type: "key-indicator-collection" }, (collection) =>
                 handleComponent(
-                    keyIndicator,
-                    [{ prop: "text", iterator: iterateArrayProp }],
+                    collection,
+                    [
+                        {
+                            prop: "blocks",
+                            iterator: ({ blocks }, parentPath) =>
+                                blocks.flatMap((indicator, i) =>
+                                    indicator.text.map((child, j) => ({
+                                        child,
+                                        parentPath,
+                                        path: `${parentPath}.blocks[${i}].text[${j}]`,
+                                    }))
+                                ),
+                        },
+                    ],
                     parentPath,
                     path
                 )
-            )
-            .with(
-                { type: "key-indicator-collection" },
-                (keyIndicatorCollection) =>
-                    handleComponent(
-                        keyIndicatorCollection,
-                        [{ prop: "blocks", iterator: iterateArrayProp }],
-                        parentPath,
-                        path
-                    )
             )
             .with({ type: "person" }, (person) =>
                 handleComponent(

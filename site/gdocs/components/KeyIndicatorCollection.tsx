@@ -18,14 +18,17 @@ import {
 } from "@fortawesome/free-solid-svg-icons"
 
 import {
+    BlockSize,
     EnrichedBlockKeyIndicatorCollection,
-    EnrichedBlockKeyIndicator,
+    EnrichedKeyIndicator,
+    LinkedIndicator,
 } from "@ourworldindata/types"
 import { Url, commafyNumber } from "@ourworldindata/utils"
 import { isValidTabQueryParam } from "@ourworldindata/grapher"
 
 import { useLinkedChart, useLinkedIndicator } from "../utils.js"
-import KeyIndicator from "./KeyIndicator.js"
+import Chart from "./Chart.js"
+import Paragraph from "./Paragraph.js"
 import { AttachmentsContext } from "../AttachmentsContext.js"
 import { Button } from "@ourworldindata/components"
 import { SEARCH_BASE_PATH } from "../../search/searchUtils.js"
@@ -44,7 +47,7 @@ export default function KeyIndicatorCollection({
     className?: string
 }) {
     const disclosureIds = d.blocks.map(
-        (block: EnrichedBlockKeyIndicator, index: number) =>
+        (block, index) =>
             `key-indicator-collection_${Url.fromURL(block.datapageUrl).slug ?? ""}_${index}`
     )
 
@@ -77,21 +80,13 @@ export default function KeyIndicatorCollection({
                 className="span-cols-12"
                 defaultExpandedKeys={disclosureIds.slice(0, 1)}
             >
-                {blocks.map(
-                    (block: EnrichedBlockKeyIndicator, blockIndex: number) => {
-                        const disclosureId = disclosureIds[blockIndex]
-
-                        return (
-                            <AccordionItem
-                                id={disclosureId}
-                                key={disclosureId}
-                                block={block}
-                            >
-                                <KeyIndicator d={block} />
-                            </AccordionItem>
-                        )
-                    }
-                )}
+                {blocks.map((block, index) => (
+                    <AccordionItem
+                        id={disclosureIds[index]}
+                        key={disclosureIds[index]}
+                        block={block}
+                    />
+                ))}
             </DisclosureGroup>
         </section>
     )
@@ -100,12 +95,20 @@ export default function KeyIndicatorCollection({
 function AccordionItem({
     id,
     block,
-    children,
 }: {
     id: string
-    block: EnrichedBlockKeyIndicator
-    children: React.ReactNode
-}): React.ReactElement {
+    block: EnrichedKeyIndicator
+}): React.ReactElement | null {
+    const { linkedChart } = useLinkedChart(block.datapageUrl)
+    const { linkedIndicator } = useLinkedIndicator(block.datapageUrl)
+    if (!linkedChart || !linkedIndicator) return null
+
+    const { resolvedUrl } = linkedChart
+    const headerProps = {
+        linkedIndicator,
+        resolvedUrl,
+        source: block.source || linkedIndicator.attributionShort,
+    }
     return (
         <Disclosure
             id={id}
@@ -125,22 +128,28 @@ function AccordionItem({
                             className="accordion-item__button"
                         >
                             <KeyIndicatorHeader
-                                block={block}
+                                {...headerProps}
                                 isContentVisible={isExpanded}
                             />
                         </AriaButton>
                     </h3>
                     {/* mobile */}
                     {!isExpanded && (
-                        <KeyIndicatorLink block={block}>
-                            <KeyIndicatorHeader block={block} />
-                        </KeyIndicatorLink>
+                        <a
+                            className="accordion-item__link-mobile"
+                            href={resolvedUrl}
+                        >
+                            <KeyIndicatorHeader {...headerProps} />
+                        </a>
                     )}
                     <DisclosurePanel
                         className="accordion-item__content"
                         role="region"
                     >
-                        {children}
+                        <KeyIndicatorPanel
+                            block={block}
+                            resolvedUrl={resolvedUrl}
+                        />
                     </DisclosurePanel>
                 </>
             )}
@@ -149,19 +158,17 @@ function AccordionItem({
 }
 
 function KeyIndicatorHeader({
-    block,
+    linkedIndicator,
+    resolvedUrl,
+    source,
     isContentVisible,
 }: {
-    block: EnrichedBlockKeyIndicator
+    linkedIndicator: LinkedIndicator
+    resolvedUrl: string
+    source?: string
     isContentVisible?: boolean
 }) {
-    const { linkedChart } = useLinkedChart(block.datapageUrl)
-    const { linkedIndicator } = useLinkedIndicator(block.datapageUrl)
-
-    if (!linkedChart) return null
-    if (!linkedIndicator) return null
-
-    const { queryParams } = Url.fromURL(linkedChart.resolvedUrl)
+    const { queryParams } = Url.fromURL(resolvedUrl)
     const tabFromQueryParams =
         queryParams.tab && isValidTabQueryParam(queryParams.tab)
             ? queryParams.tab
@@ -169,8 +176,6 @@ function KeyIndicatorHeader({
     const activeTab = tabFromQueryParams || linkedIndicator.tab
     const activeTabType =
         activeTab === "table" || activeTab === "map" ? activeTab : "chart"
-
-    const source = block.source || linkedIndicator.attributionShort
 
     return (
         <div className="key-indicator-header">
@@ -211,25 +216,45 @@ function KeyIndicatorHeader({
     )
 }
 
-function KeyIndicatorLink({
+function KeyIndicatorPanel({
     block,
-    children,
+    resolvedUrl,
 }: {
-    block: EnrichedBlockKeyIndicator
-    children: React.ReactNode
+    block: EnrichedKeyIndicator
+    resolvedUrl: string
 }) {
-    const { linkedChart } = useLinkedChart(block.datapageUrl)
-    const { linkedIndicator } = useLinkedIndicator(block.datapageUrl)
-
-    if (!linkedChart) return null
-    if (!linkedIndicator) return null
-
     return (
-        <a
-            className="accordion-item__link-mobile"
-            href={linkedChart.resolvedUrl}
-        >
-            {children}
-        </a>
+        <div className="key-indicator grid grid-cols-12">
+            <div className="left col-start-1 span-cols-4 span-md-cols-12">
+                <h4 className="narrative-title">{block.title}</h4>
+                <div className="text">
+                    {block.text.map((textBlock, i) => (
+                        <Paragraph d={textBlock} key={i} />
+                    ))}
+                </div>
+                <Button
+                    className="datapage-link datapage-link-desktop"
+                    href={resolvedUrl}
+                    text="Explore the data"
+                    theme="solid-blue"
+                />
+            </div>
+            <Chart
+                className="key-indicator-chart col-start-5 span-cols-8 span-md-cols-12 margin-0"
+                d={{
+                    url: block.datapageUrl,
+                    type: "chart",
+                    size: BlockSize.Wide,
+                    parseErrors: [],
+                }}
+                hideControls
+            />
+            <Button
+                className="datapage-link datapage-link-mobile col-start-1 span-cols-12"
+                href={resolvedUrl}
+                text="Explore the data"
+                theme="solid-blue"
+            />
+        </div>
     )
 }

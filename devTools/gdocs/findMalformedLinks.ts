@@ -111,7 +111,6 @@ function collectAllSpanArrays(body: OwidEnrichedGdocBlock[]): Span[][] {
             case "homepage-search":
             case "horizontal-rule":
             case "html":
-            case "key-indicator":
             case "key-indicator-collection":
             case "key-insights":
             case "latest-data-insights":

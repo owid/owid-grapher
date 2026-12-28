@@ -38,7 +38,6 @@ import {
     RawBlockTable,
     RawBlockBlockquote,
     RawBlockExplorerTiles,
-    RawBlockKeyIndicator,
     RawBlockKeyIndicatorCollection,
     RawBlockPillRow,
     RawBlockHomepageSearch,
@@ -563,20 +562,6 @@ export function enrichedBlockToRawBlock(
                 },
             }
         })
-        .with({ type: "key-indicator" }, (b): RawBlockKeyIndicator => {
-            return {
-                type: "key-indicator",
-                value: {
-                    datapageUrl: b.datapageUrl,
-                    title: b.title,
-                    text: b.text.map((enriched) => ({
-                        type: "text",
-                        value: spansToHtmlText(enriched.value),
-                    })),
-                    source: b.source,
-                },
-            }
-        })
         .with(
             { type: "latest-data-insights" },
             (_): RawBlockLatestDataInsights => ({
@@ -590,7 +575,20 @@ export function enrichedBlockToRawBlock(
                 return {
                     type: "key-indicator-collection",
                     value: {
-                        indicators: b.blocks.map(enrichedBlockToRawBlock),
+                        indicators: b.blocks.map(
+                            ({ datapageUrl, title, source, text }) => ({
+                                type: "key-indicator",
+                                value: {
+                                    datapageUrl,
+                                    title,
+                                    source,
+                                    text: text.map((paragraph) => ({
+                                        type: "text",
+                                        value: spansToHtmlText(paragraph.value),
+                                    })),
+                                },
+                            })
+                        ),
                     },
                 }
             }

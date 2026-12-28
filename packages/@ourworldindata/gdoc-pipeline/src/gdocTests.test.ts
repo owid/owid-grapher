@@ -86,6 +86,22 @@ caption: Lorem ipsum dolor sit amet, consectetur adipiscing elit.
         })
     })
 
+    it("reports a standalone key indicator as a misplaced collection entry", () => {
+        const doc = getArchieMLDocWithContent(`{.key-indicator}
+datapageUrl: https://ourworldindata.org/grapher/life-expectancy
+title: How long do people live?
+[.+text]
+Life expectancy has increased.
+[]
+{}`)
+        expect(archieToEnriched(doc).body?.[0].parseErrors).toEqual([
+            {
+                message:
+                    "{.key-indicator} must be inside the [.+indicators] section of a {.key-indicator-collection}.",
+            },
+        ])
+    })
+
     describe("all-charts block", () => {
         const legacyBlock = `{.all-charts}
 heading: Interactive charts on homelessness

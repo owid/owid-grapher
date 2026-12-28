@@ -872,13 +872,6 @@ export const enrichedBlockExamples: Record<
         citation: "Max Roser",
         parseErrors: [],
     },
-    "key-indicator": {
-        type: "key-indicator",
-        datapageUrl: "https://ourworldindata.org/grapher/life-expectancy",
-        title: "How did people's life expectancy change over time?",
-        text: [enrichedBlockText],
-        parseErrors: [],
-    },
     "key-indicator-collection": {
         type: "key-indicator-collection",
         blocks: [

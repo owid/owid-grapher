@@ -303,32 +303,6 @@ describe(enrichedBlocksToIndexableText, () => {
         )
     })
 
-    it("should include key-indicator text content", () => {
-        const block: OwidEnrichedGdocBlock = {
-            type: "key-indicator",
-            parseErrors: [],
-            datapageUrl: "/grapher/life-expectancy",
-            title: "Life expectancy",
-            source: "UN WPP",
-            text: [
-                {
-                    type: "text",
-                    parseErrors: [],
-                    value: [
-                        {
-                            spanType: "span-simple-text",
-                            text: "Average years lived at birth.",
-                        },
-                    ],
-                },
-            ],
-        }
-
-        expect(enrichedBlocksToIndexableText([block])).toBe(
-            "Life expectancy. Average years lived at birth. UN WPP"
-        )
-    })
-
     it("should include key-indicator-collection heading and indicator content", () => {
         const block: OwidEnrichedGdocBlock = {
             type: "key-indicator-collection",
@@ -336,6 +310,25 @@ describe(enrichedBlocksToIndexableText, () => {
             heading: "Core indicators",
             subtitle: "Global snapshot",
             blocks: [
+                {
+                    type: "key-indicator",
+                    parseErrors: [],
+                    datapageUrl: "/grapher/life-expectancy",
+                    title: "Life expectancy",
+                    source: "UN WPP",
+                    text: [
+                        {
+                            type: "text",
+                            parseErrors: [],
+                            value: [
+                                {
+                                    spanType: "span-simple-text",
+                                    text: "Average years lived at birth.",
+                                },
+                            ],
+                        },
+                    ],
+                },
                 {
                     type: "key-indicator",
                     parseErrors: [],
@@ -358,7 +351,7 @@ describe(enrichedBlocksToIndexableText, () => {
         }
 
         expect(enrichedBlocksToIndexableText([block])).toBe(
-            "Core indicators. Global snapshot. Population. Total population in latest year."
+            "Core indicators. Global snapshot. Life expectancy. Average years lived at birth. UN WPP. Population. Total population in latest year."
         )
     })
 

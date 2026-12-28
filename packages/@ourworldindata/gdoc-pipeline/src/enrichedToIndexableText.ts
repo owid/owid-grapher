@@ -258,24 +258,17 @@ export function enrichedBlockToIndexableText(
                     : undefined
                 return joinBlocksAsSentences([b.alt, caption]) || undefined
             })
-            .with({ type: "key-indicator" }, (b): string | undefined => {
-                return (
-                    joinBlocksAsSentences([
-                        b.title,
-                        enrichedBlocksToIndexableText(b.text, options),
-                        b.source,
-                    ]) || undefined
-                )
-            })
             .with(
                 { type: "key-indicator-collection" },
                 (b): string | undefined =>
                     joinBlocksAsSentences([
                         b.heading,
                         b.subtitle,
-                        ...b.blocks.map((childBlock) =>
-                            enrichedBlockToIndexableText(childBlock, options)
-                        ),
+                        ...b.blocks.flatMap(({ title, text, source }) => [
+                            title,
+                            enrichedBlocksToIndexableText(text, options),
+                            source,
+                        ]),
                     ]) || undefined
             )
             .with({ type: "key-insights" }, (b): string | undefined => {

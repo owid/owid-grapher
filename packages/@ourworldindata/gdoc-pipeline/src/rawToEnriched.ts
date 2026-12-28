@@ -40,7 +40,7 @@ import {
     EnrichedChartStoryItem,
     EnrichedHybridLink,
     EnrichedSDGGridItem,
-    EnrichedBlockKeyIndicator,
+    EnrichedKeyIndicator,
     OwidEnrichedGdocBlock,
     OwidRawGdocBlock,
     OwidGdocErrorMessage,
@@ -75,7 +75,7 @@ import {
     RawBlockStickyRightContainer,
     RawBlockLTPToc,
     RawBlockText,
-    RawBlockKeyIndicator,
+    RawKeyIndicator,
     Span,
     SpanSimpleText,
     EnrichedBlockSimpleText,
@@ -202,7 +202,8 @@ import { P, match } from "ts-pattern"
 import * as R from "remeda"
 
 export function parseRawBlocksToEnrichedBlocks(
-    block: OwidRawGdocBlock
+    // ArchieML can also produce a misplaced collection entry. Report it to the author.
+    block: OwidRawGdocBlock | RawKeyIndicator
 ): OwidEnrichedGdocBlock | null {
     return match(block)
         .with({ type: "all-charts" }, parseAllCharts)
@@ -277,8 +278,10 @@ export function parseRawBlocksToEnrichedBlocks(
         .with({ type: "align" }, parseAlign)
         .with({ type: "explorer-tiles" }, parseExplorerTiles)
         .with({ type: "table" }, parseTable)
-        .with({ type: "key-indicator" }, parseKeyIndicator)
-        .with({ type: "key-indicator-collection" }, parseKeyIndicatorCollection)
+        .with(
+            { type: P.union("key-indicator-collection", "key-indicator") },
+            parseKeyIndicatorCollection
+        )
         .with({ type: "latest-data-insights" }, parseLatestDataInsights)
         .with({ type: "pill-row" }, parsePillRow)
         .with({ type: "homepage-search" }, parseHomepageSearch)
@@ -2939,66 +2942,33 @@ export function parseRefs({
     return { definitions: parsedRefs, errors: refErrors }
 }
 
-const parseKeyIndicator = (
-    raw: RawBlockKeyIndicator
-): EnrichedBlockKeyIndicator => {
-    const createError = (
-        error: ParseError,
-        datapageUrl = ""
-    ): EnrichedBlockKeyIndicator => ({
+function parseKeyIndicator({
+    value,
+}: RawKeyIndicator): EnrichedKeyIndicator | undefined {
+    if (
+        typeof value === "string" ||
+        !value.datapageUrl ||
+        !value.title ||
+        !Array.isArray(value.text)
+    )
+        return undefined
+
+    const text = value.text.map(parseText)
+    const parseErrors = text.flatMap((block) => block.parseErrors)
+    if (parseErrors.some((error) => !error.isWarning)) return undefined
+
+    return {
         type: "key-indicator",
-        datapageUrl,
-        title: "",
-        text: [],
-        parseErrors: [error],
-    })
-
-    const val = raw.value
-
-    if (typeof val === "string")
-        return createError({
-            message: `key-indicator block must be written as "{.key-indicator}"`,
-        })
-
-    if (!val.datapageUrl)
-        return createError({
-            message: "datapageUrl property is missing or empty",
-        })
-
-    const url = extractUrl(val.datapageUrl)
-
-    if (!val.title)
-        return createError(
-            { message: "title property is missing or empty" },
-            url
-        )
-
-    if (!val.text) return createError({ message: "text is missing" }, url)
-
-    if (!Array.isArray(val.text))
-        return createError(
-            {
-                message:
-                    "Blurb is not a freeform array. Make sure you've written [.+text]",
-            },
-            url
-        )
-
-    const parsedBlurb = val.text.map(parseText)
-    const parsedBlurbErrors = parsedBlurb.flatMap((block) => block.parseErrors)
-
-    return omitUndefinedValues({
-        type: "key-indicator",
-        datapageUrl: url,
-        text: parsedBlurb,
-        title: val.title,
-        source: val.source,
-        parseErrors: parsedBlurbErrors,
-    }) as EnrichedBlockKeyIndicator
+        datapageUrl: extractUrl(value.datapageUrl),
+        text,
+        title: value.title,
+        source: value.source,
+        parseErrors,
+    }
 }
 
 function parseKeyIndicatorCollection(
-    raw: RawBlockKeyIndicatorCollection
+    raw: RawBlockKeyIndicatorCollection | RawKeyIndicator
 ): EnrichedBlockKeyIndicatorCollection {
     const createError = (
         error: ParseError,
@@ -3009,8 +2979,14 @@ function parseKeyIndicatorCollection(
         parseErrors: [error, ...warnings],
     })
 
-    const warnings = []
+    if (raw.type === "key-indicator") {
+        return createError({
+            message:
+                "{.key-indicator} must be inside the [.+indicators] section of a {.key-indicator-collection}.",
+        })
+    }
 
+    const warnings = []
     if (!Array.isArray(raw.value.indicators)) {
         return createError({
             message:
@@ -3026,24 +3002,17 @@ function parseKeyIndicatorCollection(
     if (keyIndicatorBlocks.length < blocks.length) {
         warnings.push({
             message:
-                "key-indicator-collection contains blocks that are not key-indicators blocks",
+                "key-indicator-collection contains blocks that are not key indicators",
             isWarning: true,
         })
     }
 
-    const parsedBlocks = _.compact(
-        keyIndicatorBlocks.map(parseRawBlocksToEnrichedBlocks)
-    ) as EnrichedBlockKeyIndicator[]
+    const validBlocks = _.compact(keyIndicatorBlocks.map(parseKeyIndicator))
 
-    const validBlocks = parsedBlocks.filter(
-        (block) =>
-            block.parseErrors.filter((error) => !error.isWarning).length === 0
-    )
-
-    if (validBlocks.length < parsedBlocks.length) {
+    if (validBlocks.length < keyIndicatorBlocks.length) {
         warnings.push({
             message:
-                "key-indicator-collection contains at least one invalid key-indicators block",
+                "key-indicator-collection contains at least one invalid key indicator",
             isWarning: true,
         })
     }

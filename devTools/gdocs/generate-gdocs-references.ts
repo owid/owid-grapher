@@ -210,7 +210,6 @@ const COMPONENT_CATEGORY_BY_ID: Record<string, ComponentCategory> = {
     "chart-story": "Charts & data",
     "chart-rows": "Charts & data",
     "static-viz": "Charts & data",
-    "key-indicator": "Charts & data",
     "key-indicator-collection": "Charts & data",
     "missing-data": "Charts & data",
     "data-callout": "Charts & data",

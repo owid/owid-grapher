@@ -1,24 +1,22 @@
-import type { OwidRawGdocBlock } from "../ArchieMlComponents.js"
 import {
     ArchieMLUnexpectedNonObjectValue,
     EnrichedBlockWithParseErrors,
 } from "./generic.js"
 import { EnrichedBlockText, RawBlockText } from "./Text.js"
 
-export type RawBlockKeyIndicatorValue = {
+type RawKeyIndicatorValue = {
     datapageUrl?: string
     title?: string
     text?: RawBlockText[]
     source?: string
 }
 
-export type RawBlockKeyIndicator = {
+export type RawKeyIndicator = {
     type: "key-indicator"
-    value: RawBlockKeyIndicatorValue | ArchieMLUnexpectedNonObjectValue
+    value: RawKeyIndicatorValue | ArchieMLUnexpectedNonObjectValue
 }
 
-/** @see [KeyIndicator.md](./KeyIndicator.md) */
-export type EnrichedBlockKeyIndicator = {
+export type EnrichedKeyIndicator = {
     type: "key-indicator"
     datapageUrl: string
     title: string
@@ -35,7 +33,7 @@ export type RawBlockKeyIndicatorCollection = {
             text?: string
             url?: string
         }
-        indicators: OwidRawGdocBlock[]
+        indicators: RawKeyIndicator[]
     }
 }
 
@@ -48,5 +46,5 @@ export type EnrichedBlockKeyIndicatorCollection = {
         text: string
         url: string
     }
-    blocks: EnrichedBlockKeyIndicator[]
+    blocks: EnrichedKeyIndicator[]
 } & EnrichedBlockWithParseErrors

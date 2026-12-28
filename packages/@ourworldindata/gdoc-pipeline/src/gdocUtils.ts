@@ -287,7 +287,6 @@ export function extractFilenamesFromBlock(
                     "horizontal-rule",
                     "html",
                     "key-indicator-collection",
-                    "key-indicator",
                     "latest-data-insights",
                     "list",
                     "missing-data",

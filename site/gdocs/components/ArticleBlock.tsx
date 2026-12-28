@@ -44,7 +44,6 @@ import Video from "./Video.js"
 import StaticViz from "./StaticViz.js"
 import { Table } from "./Table.js"
 import { ExplorerTiles } from "./ExplorerTiles.js"
-import KeyIndicator from "./KeyIndicator.js"
 import KeyIndicatorCollection from "./KeyIndicatorCollection.js"
 import { PillRow } from "./PillRow.js"
 import { HomepageIntro } from "./HomepageIntro.js"
@@ -904,9 +903,6 @@ function ArticleBlockInternal({
             <LatestDataInsightsBlock
                 className={getLayout("latest-data-insights", containerType)}
             />
-        ))
-        .with({ type: "key-indicator" }, (block) => (
-            <KeyIndicator className={getLayout("key-indicator")} d={block} />
         ))
         .with({ type: "key-indicator-collection" }, (block) => (
             <KeyIndicatorCollection

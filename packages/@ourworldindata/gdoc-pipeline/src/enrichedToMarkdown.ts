@@ -1,6 +1,5 @@
 import * as _ from "lodash-es"
 import {
-    EnrichedBlockKeyIndicator,
     gdocUrlRegex,
     LinkedCallouts,
     RESEARCH_AND_WRITING_DEFAULT_HEADING,
@@ -526,25 +525,13 @@ ${links}`
             ).join("\n\n> ")
             return `> ${text}` + b.citation ? `\n-- ${b.citation}` : ""
         })
-        .with({ type: "key-indicator" }, (b): string | undefined =>
-            markdownComponent(
-                "KeyIndicator",
-                {
-                    datapageUrl: b.datapageUrl,
-                    title: b.title,
-                    source: b.source,
-                    // text ignored
-                },
-                exportComponents
-            )
-        )
         .with({ type: "key-indicator-collection" }, (b): string | undefined => {
             const keyIndicators = b.blocks
-                .map((keyIndicatorBlock: EnrichedBlockKeyIndicator) =>
-                    enrichedBlockToMarkdown(
-                        keyIndicatorBlock,
-                        exportComponents,
-                        options
+                .map(({ datapageUrl, title, source }) =>
+                    markdownComponent(
+                        "KeyIndicator",
+                        { datapageUrl, title, source },
+                        exportComponents
                     )
                 )
                 .join("\n")

@@ -408,8 +408,9 @@ export class GdocBase implements OwidGdocBaseInterface {
         for (const enrichedBlockSource of this.enrichedBlockSources) {
             for (const block of enrichedBlockSource) {
                 traverseEnrichedBlock(block, (block) => {
-                    if (block.type === "key-indicator" && block.datapageUrl) {
-                        urls.add(block.datapageUrl)
+                    if (block.type !== "key-indicator-collection") return
+                    for (const indicator of block.blocks) {
+                        urls.add(indicator.datapageUrl)
                     }
                 })
             }
@@ -720,15 +721,15 @@ export class GdocBase implements OwidGdocBaseInterface {
                     }),
                 ]
             })
-            .with({ type: "key-indicator" }, (block) => {
-                return [
+            .with({ type: "key-indicator-collection" }, ({ blocks }) =>
+                blocks.map((indicator) =>
                     createLinkFromUrl({
-                        url: block.datapageUrl,
+                        url: indicator.datapageUrl,
                         sourceId: this.id,
-                        componentType: block.type,
-                    }),
-                ]
-            })
+                        componentType: indicator.type,
+                    })
+                )
+            )
             .with({ type: "pill-row" }, (pillRow) => {
                 return pillRow.pills.map((pill) =>
                     createLinkFromUrl({
@@ -823,7 +824,6 @@ export class GdocBase implements OwidGdocBaseInterface {
                         "heading",
                         "horizontal-rule",
                         "html",
-                        "key-indicator-collection",
                         "list",
                         "missing-data",
                         "numbered-list",
