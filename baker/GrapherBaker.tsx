@@ -22,11 +22,13 @@ import {
     getRelatedResearchAndWritingForVariables,
 } from "../db/model/Post.js"
 import {
+    FaqDictionary,
     GrapherInterface,
     DimensionProperty,
     OwidVariableWithSource,
     OwidChartDimensionInterface,
     FaqEntryData,
+    DataPageRelatedResearch,
     ImageMetadata,
     DbPlainChart,
     DbRawChartConfig,
@@ -38,6 +40,7 @@ import ProgressBar from "progress"
 import {
     getVariableDistribution,
     getIndicatorChartConfig,
+    getVariableMetadata,
     getVariableOfDatapageIfApplicable,
     getOwnersForVariables,
 } from "../db/model/Variable.js"
@@ -48,7 +51,7 @@ import {
     resolveFaqsForVariable,
 } from "./DatapageHelpers.js"
 import { getTeamPagePhotos, TeamPagePhoto } from "../db/model/Gdoc/GdocBase.js"
-import { getDatapageDataV2 } from "../site/dataPage.js"
+import { getDatapageDataV2, processRelatedResearch } from "../site/dataPage.js"
 import { getAllImages } from "../db/model/Image.js"
 import { parseAndMigrateChartConfig } from "../db/model/ChartConfigs.js"
 import { logErrorAndMaybeCaptureInSentry } from "../serverUtils/errorLog.js"
@@ -60,6 +63,13 @@ import { getAllMultiDimDataPageSlugs } from "../db/model/MultiDimDataPage.js"
 import pMap from "p-map"
 import { stringify } from "safe-stable-stringify"
 import { GrapherArchivalManifest } from "../serverUtils/archivalUtils.js"
+import {
+    ChartIndicatorWithMetadata,
+    arrangeIndicatorPanes,
+    getUnitAsCharted,
+    getChartIndicators,
+    putPrimaryIndicatorFirst,
+} from "./indicatorPanes.js"
 import { getLatestArchivedChartPageVersionsIfEnabled } from "../db/model/ArchivedChartVersion.js"
 
 const renderDatapageIfApplicable = async (
@@ -72,19 +82,15 @@ const renderDatapageIfApplicable = async (
         archiveContextDictionary,
         teamPagePhotos,
         topicAreaAssignments,
-        forceDatapage,
     }: {
         isPublished: boolean
         imageMetadataDictionary?: Record<string, DbEnrichedImage>
         archiveContextDictionary?: Record<number, ArchiveContext | undefined>
         teamPagePhotos?: TeamPagePhoto[]
         topicAreaAssignments?: db.TopicAreaAssignments
-        forceDatapage?: boolean
     }
 ) => {
-    const variable = await getVariableOfDatapageIfApplicable(knex, grapher, {
-        forceDatapage,
-    })
+    const variable = await getVariableOfDatapageIfApplicable(grapher)
 
     if (!variable) return undefined
 
@@ -150,6 +156,165 @@ export const renderDataPageOrGrapherPage = async (
     })
 }
 
+const getFaqGdocIds = (variables: OwidVariableWithSource[]): string[] =>
+    _.compact(
+        _.uniq(
+            variables.flatMap((variable) =>
+                variable.presentation?.faqs?.map((faq) => faq.gdocId)
+            )
+        )
+    )
+
+async function getFaqEntries(
+    faqGdocs: Record<string, FaqDictionary>,
+    variableMetadata: OwidVariableWithSource
+): Promise<FaqEntryData> {
+    const { resolvedFaqs, errors } = resolveFaqsForVariable(
+        faqGdocs,
+        variableMetadata
+    )
+    for (const error of errors) {
+        await logErrorAndMaybeCaptureInSentry(
+            new Error(
+                `Data page error in finding FAQs for variable ${variableMetadata.id}: ${error.error}`
+            )
+        )
+    }
+    return {
+        faqs: resolvedFaqs?.flatMap((faq) => faq.enrichedFaq.content) ?? [],
+    }
+}
+
+/**
+ * Loads a pane for each of the chart's indicators that the metadata box
+ * documents, the page's primary indicator first.
+ */
+async function loadIndicatorPanes(
+    knex: db.KnexReadonlyTransaction,
+    grapher: GrapherInterface,
+    primaryIndicator: {
+        variableId: number
+        variableMetadata: OwidVariableWithSource
+    },
+    { isPreviewing }: { isPreviewing: boolean }
+): Promise<ChartIndicatorWithMetadata[]> {
+    const chartIndicators = putPrimaryIndicatorFirst(
+        getChartIndicators(grapher),
+        primaryIndicator.variableId
+    )
+    const indicators = await pMap(
+        chartIndicators,
+        async (chartIndicator) => ({
+            chartIndicator,
+            variableMetadata:
+                chartIndicator.variableId === primaryIndicator.variableId
+                    ? primaryIndicator.variableMetadata
+                    : // Not cached, like the primary indicator's
+                      await getVariableMetadata(chartIndicator.variableId, {
+                          noCache: true,
+                      }),
+        }),
+        { concurrency: 5 }
+    )
+
+    // Indicators of one dataset tend to share their FAQ documents and owners,
+    // so each is read once for all of the panes
+    const faqGdocs = await fetchAndParseFaqs(
+        knex,
+        getFaqGdocIds(
+            indicators.map(({ variableMetadata }) => variableMetadata)
+        ),
+        { isPreviewing }
+    )
+    const datasetOwners = await getOwnersForVariables(
+        knex,
+        chartIndicators.map((chartIndicator) => chartIndicator.variableId)
+    )
+    // A lone indicator is described by the chart, and so titled by it. One of
+    // several is titled as the chart names it or, failing that, by its own
+    // name.
+    const isOneOfSeveral = indicators.length > 1
+
+    return pMap(
+        indicators,
+        async ({ chartIndicator, variableMetadata }) => {
+            const datapageData = getDatapageDataV2(
+                variableMetadata,
+                grapher,
+                isOneOfSeveral
+                    ? (chartIndicator.chartDimensionName ??
+                          (variableMetadata.display?.name?.trim() ||
+                              variableMetadata.name))
+                    : undefined
+            )
+            // An indicator that is described only the old way is described by
+            // that, as in the chart's Sources tab. Multi-dimensional data
+            // pages keep master's behaviour: their views add key information
+            // in place of a short description.
+            datapageData.descriptionShort ||= variableMetadata.description
+            // The box gives the unit the chart shows
+            datapageData.unit = getUnitAsCharted(datapageData, chartIndicator)
+            // Each pane shows who manages its own indicator's dataset
+            datapageData.owners = datasetOwners.filter(
+                ({ datasetId }) => datasetId === variableMetadata.datasetId
+            )
+            return {
+                chartIndicator,
+                datapageData,
+                faqEntries: await getFaqEntries(faqGdocs, variableMetadata),
+                // The chart's word on it outranks the indicator's own
+                isProjection:
+                    chartIndicator.chartIsProjection ??
+                    variableMetadata.display?.isProjection ??
+                    false,
+                variableName: variableMetadata.name,
+            }
+        },
+        { concurrency: 5 }
+    )
+}
+
+/**
+ * The page's Research & Writing: articles that embed a chart of its primary
+ * indicator, narrowed by `processRelatedResearch` as on any data page, then
+ * articles that embed a chart of one of its other Y indicators, but only those
+ * that share a topic tag with the page. A scatter's X, size and colour
+ * indicators are left out: they set the chart's axes and scales rather than
+ * its subject, and one X like GDP per capita sits under dozens of unrelated
+ * articles.
+ */
+async function getRelatedResearch(
+    knex: db.KnexReadonlyTransaction,
+    grapher: GrapherInterface,
+    primaryVariableId: number,
+    topicTags: string[]
+): Promise<DataPageRelatedResearch[]> {
+    const primaryResearch = processRelatedResearch(
+        await getRelatedResearchAndWritingForVariables(knex, [
+            primaryVariableId,
+        ]),
+        topicTags
+    )
+    const otherYVariableIds = _.uniq(
+        _.compact(
+            (grapher.dimensions ?? [])
+                .filter((dim) => dim.property === DimensionProperty.y)
+                .map((dim) => dim.variableId)
+        )
+    ).filter((id) => id !== primaryVariableId)
+    if (!otherYVariableIds.length || !topicTags.length) return primaryResearch
+
+    const primaryUrls = new Set(primaryResearch.map((research) => research.url))
+    const otherResearch = (
+        await getRelatedResearchAndWritingForVariables(knex, otherYVariableIds)
+    ).filter(
+        (research) =>
+            !primaryUrls.has(research.url) &&
+            _.intersection(research.tags, topicTags).length > 0
+    )
+    return [...primaryResearch, ...otherResearch]
+}
+
 export async function renderDataPageV2(
     {
         variableId,
@@ -188,31 +353,6 @@ export async function renderDataPageV2(
           )
         : (pageGrapher ?? {})
 
-    const faqDocIds = _.compact(
-        _.uniq(variableMetadata.presentation?.faqs?.map((faq) => faq.gdocId))
-    )
-
-    const faqGdocs = await fetchAndParseFaqs(knex, faqDocIds, { isPreviewing })
-
-    const { resolvedFaqs, errors: faqResolveErrors } = resolveFaqsForVariable(
-        faqGdocs,
-        variableMetadata
-    )
-
-    if (faqResolveErrors.length > 0) {
-        for (const error of faqResolveErrors) {
-            await logErrorAndMaybeCaptureInSentry(
-                new Error(
-                    `Data page error in finding FAQs for variable ${variableId}: ${error.error}`
-                )
-            )
-        }
-    }
-
-    const faqEntries: FaqEntryData = {
-        faqs: resolvedFaqs?.flatMap((faq) => faq.enrichedFaq.content) ?? [],
-    }
-
     // If we are rendering this in the context of an indicator page preview or similar,
     // then the chart config might be entirely empty. Make sure that dimensions is
     // set to the variableId as a Y variable in theses cases.
@@ -226,8 +366,17 @@ export async function renderDataPageV2(
         _.compact(grapher.dimensions.map(({ variableId }) => variableId))
     )
     const distribution = await getVariableDistribution(knex, variableIds)
-    const datapageData = getDatapageDataV2(variableMetadata, grapher)
 
+    const panes = await loadIndicatorPanes(
+        knex,
+        grapher,
+        { variableId, variableMetadata },
+        { isPreviewing }
+    )
+    const { datapageData, faqEntries, multiIndicatorMetadata } =
+        arrangeIndicatorPanes(panes, { chartTitle: grapher.title })
+    // The page is part of one publication, its primary indicator's topic,
+    // whichever indicator's pane is showing
     datapageData.primaryTopic = await getPrimaryTopic(
         knex,
         datapageData.topicTagsLinks
@@ -245,19 +394,11 @@ export async function renderDataPageV2(
 
     let imageMetadata: Record<string, ImageMetadata> = {}
 
-    // y-indicators only: the x is usually GDP or population, and only the first
-    // dataset's owners are shown
-    const ownerVariableIds = _.uniq(
-        _.compact(
-            grapher.dimensions
-                .filter(({ property }) => property === DimensionProperty.y)
-                .map(({ variableId }) => variableId)
-        )
-    )
-    datapageData.owners = await getOwnersForVariables(knex, ownerVariableIds)
-
+    // The managers of every pane's dataset, whose author pages the box links
     const ownerNames = _.uniq(
-        datapageData.owners.flatMap((dataset) => dataset.owners)
+        panes
+            .flatMap((pane) => pane.datapageData.owners ?? [])
+            .flatMap((dataset) => dataset.owners)
     )
     const archiveContext =
         grapher.id !== undefined
@@ -289,8 +430,12 @@ export async function renderDataPageV2(
             }))
         }
 
-        datapageData.relatedResearch =
-            await getRelatedResearchAndWritingForVariables(knex, [variableId])
+        datapageData.relatedResearch = await getRelatedResearch(
+            knex,
+            grapher,
+            variableId,
+            datapageData.topicTagsLinks ?? []
+        )
 
         const relatedResearchFilenames = datapageData.relatedResearch
             .map((r) => r.imageUrl)
@@ -323,6 +468,7 @@ export async function renderDataPageV2(
         <DataPageV2
             grapher={grapher}
             datapageData={datapageData}
+            multiIndicatorMetadata={multiIndicatorMetadata}
             topicArea={topicArea}
             canonicalUrl={canonicalUrl}
             baseUrl={BAKED_BASE_URL}
@@ -344,14 +490,13 @@ export const renderPreviewDataPageOrGrapherPage = async (
     grapher: GrapherInterface,
     chartId: number,
     knex: db.KnexReadonlyTransaction,
-    options: { isPublished: boolean; forceDatapage?: boolean }
+    options: { isPublished: boolean }
 ) => {
     const archiveContextDictionary =
         await getLatestArchivedChartPageVersionsIfEnabled(knex)
     const datapage = await renderDatapageIfApplicable(grapher, true, knex, {
         isPublished: options.isPublished,
         archiveContextDictionary,
-        forceDatapage: options.forceDatapage,
     })
     if (datapage) return datapage
 

@@ -4,12 +4,12 @@
     "files": [
         {
             "path": "owid.mjs",
-            "maxSize": "830kB",
+            "maxSize": "832kB",
             "maxPercentIncrease": 2
         },
         {
             "path": "owid.css",
-            "maxSize": "68kB"
+            "maxSize": "69kB"
         }
     ],
     "groups": [

@@ -27,7 +27,11 @@ import { SiteHeader } from "./SiteHeader.js"
 import { IFrameDetector } from "./IframeDetector.js"
 import { DebugProvider } from "./gdocs/DebugProvider.js"
 import { Html } from "./Html.js"
-import { ArchiveContext, Distribution } from "@ourworldindata/types"
+import {
+    MultiIndicatorMetadata,
+    ArchiveContext,
+    Distribution,
+} from "@ourworldindata/types"
 import { DEFAULT_PAGE_DESCRIPTION } from "./dataPage.js"
 import { makeJsonLdGrapherImageUrl } from "./jsonLdHelpers.js"
 import { JsonLdDataPage } from "./jsonLd.js"
@@ -35,6 +39,7 @@ import { JsonLdDataPage } from "./jsonLd.js"
 export const DataPageV2 = (props: {
     grapher: GrapherInterface | undefined
     datapageData: DataPageDataV2
+    multiIndicatorMetadata?: MultiIndicatorMetadata
     topicArea?: string
     baseUrl: string
     canonicalUrl: string
@@ -49,6 +54,7 @@ export const DataPageV2 = (props: {
     const {
         grapher,
         datapageData,
+        multiIndicatorMetadata,
         topicArea,
         baseUrl,
         canonicalUrl,
@@ -120,6 +126,13 @@ export const DataPageV2 = (props: {
                         datapageData={datapageData}
                         canonicalUrl={canonicalUrlForHead}
                         imageUrl={mainImageUrl}
+                        // A stitched pane's sources and attribution are already
+                        // every indicator's: they must match to be stitched
+                        pageProducers={
+                            multiIndicatorMetadata?.type === "switcher"
+                                ? multiIndicatorMetadata.citedPage.producers
+                                : undefined
+                        }
                     />
                 )}
                 <IFrameDetector />
@@ -160,6 +173,7 @@ export const DataPageV2 = (props: {
                             __html: `window._OWID_DATAPAGEV2_PROPS = ${serializeJSONForInlineScript(
                                 {
                                     datapageData,
+                                    multiIndicatorMetadata,
                                     topicArea,
                                     faqEntries,
                                     isPublished,
@@ -174,6 +188,7 @@ export const DataPageV2 = (props: {
                         <DebugProvider debug={isPreviewing}>
                             <DataPageV2Content
                                 datapageData={datapageData}
+                                multiIndicatorMetadata={multiIndicatorMetadata}
                                 topicArea={topicArea}
                                 grapherConfig={grapherConfig}
                                 imageMetadata={imageMetadata}

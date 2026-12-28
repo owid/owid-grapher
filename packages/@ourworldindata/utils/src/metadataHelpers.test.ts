@@ -566,6 +566,36 @@ describe(prepareSourcesForDisplay, () => {
             },
         ])
     })
+
+    it("gives a source its indicators' own references in place of its link and citation", () => {
+        const references = [
+            { label: "Urban population", retrievedFrom: "https://urban" },
+            { label: "Rural population", retrievedFrom: "https://rural" },
+        ]
+        const sources = prepareSourcesForDisplay(
+            {
+                origins: [
+                    { producer: "UN", urlMain: "https://un.org" },
+                    {
+                        producer: "World Bank",
+                        urlMain: "https://urban",
+                        citationFull: "World Bank (2026).",
+                    },
+                ],
+            },
+            { 1: references }
+        )
+        expect(sources).toMatchObject([
+            { label: "UN", retrievedFrom: "https://un.org" },
+            {
+                label: "World Bank",
+                retrievedFrom: undefined,
+                citation: undefined,
+                indicatorReferences: references,
+            },
+        ])
+        expect(sources[0]).not.toHaveProperty("indicatorReferences")
+    })
 })
 
 describe(getIndicatorCitations, () => {
@@ -876,6 +906,30 @@ describe(getIndicatorCitations, () => {
             ).toContain("Data adapted from A, B.")
         })
 
+        // As on master: only a page of several indicators splits them
+        it("keeps producers that an origin names together as written", () => {
+            expect(
+                citations({
+                    origins: [{ producer: "A; B" }, { producer: "B" }],
+                    citationUrl,
+                }).datapage
+            ).toContain("Data adapted from A; B, B.")
+        })
+
+        it("cites a page of several indicators by its title and all their producers", () => {
+            expect(
+                citations({
+                    origins: [{ producer: "A" }],
+                    citedPage: { title: "Chart", producers: ["A", "B"] },
+                    citationUrl,
+                }).datapage
+            ).toEqual(
+                `“Data Page: Chart”. Our World in Data (${dayjs().year()}). ` +
+                    `Data adapted from A, B. ` +
+                    `Retrieved from ${citationUrl} [online resource]`
+            )
+        })
+
         it("falls back to the source name if there are no origins", () => {
             expect(
                 citations({ source: { name: "Source" }, citationUrl }).datapage
@@ -962,6 +1016,19 @@ describe(getDateRange, () => {
 
     it("shows a single year as that year", () => {
         expect(getDateRange("1990")).toEqual("1990")
+    })
+
+    it("keeps a range that starts in the first millennium and ends later", () => {
+        expect(getDateRange("1-2022")).toEqual("1–2022")
+        expect(getDateRange("500-1450")).toEqual("500–1450")
+    })
+
+    it("returns null for months, weeks or ages kept where the years go", () => {
+        expect(getDateRange("1-12")).toBeNull()
+        expect(getDateRange("1-52")).toBeNull()
+        expect(getDateRange("15-85")).toBeNull()
+        expect(getDateRange("0-0")).toBeNull()
+        expect(getDateRange("7")).toBeNull()
     })
 
     it("returns null for an unrecognised separator", () => {

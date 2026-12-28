@@ -31,4 +31,18 @@ describe(IndicatorSources, () => {
             expect(link.getAttribute("rel")).toBe("noopener")
         }
     })
+
+    it("shows only the name of a source that has nothing else to show", () => {
+        const { container } = render(
+            <IndicatorSources
+                sources={[{ label: "Our World in Data – Regions" }, source]}
+            />
+        )
+        const [nameOnly, withLink] =
+            container.querySelectorAll(".NonExpandable")
+        expect(nameOnly.className).toContain("NonExpandable--title-only")
+        expect(nameOnly.querySelector(".NonExpandable__content")).toBeNull()
+        expect(withLink.className).not.toContain("NonExpandable--title-only")
+        expect(withLink.querySelector(".NonExpandable__content")).not.toBeNull()
+    })
 })

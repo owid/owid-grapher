@@ -23,13 +23,23 @@ import {
 } from "@ourworldindata/components"
 import {
     ArchiveContext,
+    CitedPage,
     DataPageDataV2,
     FaqEntryData,
+    IndicatorListEntry,
+    IndicatorPaneData,
+    IndicatorPaneMetadata,
+    IndicatorProducerDocs,
+    IndicatorSourceReference,
     LicenseOption,
+    MultiIndicatorMetadata,
     OwidEnrichedGdocBlock,
+    PrimaryTopic,
+    StitchedIndicatorMetadata,
 } from "@ourworldindata/types"
 import cx from "clsx"
-import { useEffect, useRef } from "react"
+import * as _ from "lodash-es"
+import { createRef, useEffect, useRef, useState } from "react"
 import {
     formatAttributions,
     prepareSourcesForDisplay,
@@ -38,10 +48,33 @@ import {
 } from "@ourworldindata/utils"
 import AvatarByline from "./gdocs/components/AvatarByline.js"
 import { ArticleBlocks } from "./gdocs/components/ArticleBlocks.js"
-import { getProducerDocsLabel, splitDescriptionKey } from "./datapageUtils.js"
+import {
+    countDescriptionKeyBullets,
+    getProducerDocsLabel,
+    splitDescriptionKey,
+} from "./datapageUtils.js"
 import { SiteAnalytics } from "./SiteAnalytics.js"
+import { IndicatorSwitcher } from "./IndicatorSwitcher.js"
 
 const analytics = new SiteAnalytics()
+
+// A longer list of indicators shows its first few until the reader asks for
+// the rest
+const MAX_INDICATORS_LISTED_IN_FULL = 5
+const INDICATORS_LISTED_WHEN_COLLAPSED = 3
+
+/** What the citations of every pane of a box have in common */
+interface CitationContext {
+    citationUrl: string
+    archivalDate: string | undefined
+    /** Set on a page with several indicators */
+    citedPage: CitedPage | undefined
+    /** The publication the page is part of */
+    primaryTopic: PrimaryTopic | undefined
+    /** Whether the data citation names the pane's indicator as the dataset */
+    includeDatasetTitle: boolean
+    dataCitationLabel: string
+}
 
 interface FaqQuestion {
     id: string
@@ -101,13 +134,29 @@ function openDetailsAroundLinkTarget(event: React.MouseEvent): void {
 }
 
 function IndicatorDataDetails({
-    datapageData,
+    metadata,
+    indicatorList = [],
 }: {
-    datapageData: DataPageDataV2
+    metadata: IndicatorPaneMetadata
+    /** A stitched pane's indicators, when it lists them */
+    indicatorList?: IndicatorListEntry[]
 }): React.ReactElement | null {
-    const { unit, dateRange, lastUpdated, nextUpdate } = datapageData
-    const formattedDateRange = makeDateRange({ dateRange })
-    if (!unit && !formattedDateRange && !lastUpdated && !nextUpdate) return null
+    const { unit, dateRange, lastUpdated, nextUpdate } = metadata
+    // Indicators that give their own date ranges make the span of them all
+    // redundant
+    const formattedDateRange = indicatorList.some(
+        (indicator) => indicator.dateRange
+    )
+        ? undefined
+        : makeDateRange({ dateRange })
+    if (
+        !unit &&
+        !formattedDateRange &&
+        !lastUpdated &&
+        !nextUpdate &&
+        indicatorList.length === 0
+    )
+        return null
     return (
         <MetadataBoxSection
             title="Data details"
@@ -137,16 +186,149 @@ function IndicatorDataDetails({
                     </MetadataBoxKeyDataRow>
                 )}
             </MetadataBoxKeyData>
+            {indicatorList.length > 0 && (
+                <StitchedIndicatorList indicators={indicatorList} />
+            )}
         </MetadataBoxSection>
+    )
+}
+
+/** What differs between a stitched pane's indicators, one entry for each. */
+function StitchedIndicatorList({
+    indicators,
+}: {
+    indicators: IndicatorListEntry[]
+}): React.ReactElement {
+    const [isExpanded, setIsExpanded] = useState(false)
+    const isCollapsible = indicators.length > MAX_INDICATORS_LISTED_IN_FULL
+    const visibleCount =
+        isCollapsible && !isExpanded
+            ? INDICATORS_LISTED_WHEN_COLLAPSED
+            : indicators.length
+    const listRef = useRef<HTMLDivElement>(null)
+    const collapse = (): void => {
+        setIsExpanded(false)
+        // Collapsing pulls the page up under the reader, so a list whose top
+        // has scrolled out of view is brought back
+        const list = listRef.current
+        if (list && list.getBoundingClientRect().top < 0)
+            list.scrollIntoView({ block: "start" })
+    }
+    return (
+        <div className="indicator-metadata-box__indicator-list" ref={listRef}>
+            <h3 className="indicator-metadata-box__indicator-list-heading">
+                {indicators.length} indicators
+            </h3>
+            <ul>
+                {indicators.map((indicator, i) => (
+                    // Collapsed indicators stay in the HTML, where crawlers
+                    // and agents can read them
+                    <StitchedIndicatorListItem
+                        key={i}
+                        indicator={indicator}
+                        hidden={i >= visibleCount}
+                    />
+                ))}
+            </ul>
+            {isCollapsible && (
+                <button
+                    type="button"
+                    className="indicator-metadata-box__indicator-list-toggle js--hide-if-js-disabled"
+                    onClick={isExpanded ? collapse : () => setIsExpanded(true)}
+                    aria-expanded={isExpanded}
+                    data-track-note="metadata_box_indicator_list_toggle"
+                >
+                    <span aria-hidden>{isExpanded ? "−" : "+"}</span>{" "}
+                    {isExpanded
+                        ? "Show fewer indicators"
+                        : `${indicators.length - INDICATORS_LISTED_WHEN_COLLAPSED} more indicators`}
+                </button>
+            )}
+        </div>
+    )
+}
+
+/** One indicator of a stitched pane's list */
+function StitchedIndicatorListItem({
+    indicator,
+    hidden,
+}: {
+    indicator: IndicatorListEntry
+    hidden: boolean
+}): React.ReactElement {
+    const { label, descriptionShort, descriptionKey, unit } = indicator
+    // A note of several points keeps its bullets, under the description. Any
+    // other note runs on from the description, in the same paragraph.
+    const isNoteBulleted =
+        !!descriptionKey && countDescriptionKeyBullets(descriptionKey) > 0
+    const note = descriptionKey && (
+        <SimpleMarkdownText
+            text={descriptionKey}
+            useParagraphs={isNoteBulleted}
+            dataTrackNote="wysk_link"
+            dodTrackNote="wysk/indicator_list"
+        />
+    )
+    const runOnNote = isNoteBulleted ? undefined : note
+    // Null for a range that isn't of years, like the ages of "15-85"
+    const dateRange = makeDateRange({ dateRange: indicator.dateRange })
+    return (
+        <li hidden={hidden}>
+            <span className="indicator-metadata-box__indicator-list-title">
+                {label}
+            </span>
+            {(descriptionShort || runOnNote) && (
+                <span className="indicator-metadata-box__indicator-list-text">
+                    {descriptionShort && (
+                        <SimpleMarkdownText
+                            text={descriptionShort}
+                            useParagraphs={false}
+                            dodTrackNote="indicator_list"
+                        />
+                    )}
+                    {descriptionShort && runOnNote && " "}
+                    {runOnNote}
+                </span>
+            )}
+            {isNoteBulleted && (
+                <div className="indicator-metadata-box__indicator-list-note">
+                    {note}
+                </div>
+            )}
+            {(unit || dateRange) && (
+                <span className="indicator-metadata-box__indicator-list-key-data">
+                    {unit && (
+                        <span>
+                            <span className="indicator-metadata-box__indicator-list-key">
+                                Unit
+                            </span>{" "}
+                            {unit}
+                        </span>
+                    )}
+                    {dateRange && (
+                        <span>
+                            <span className="indicator-metadata-box__indicator-list-key">
+                                {makeDateRangeLabel({
+                                    dateRange: indicator.dateRange,
+                                })}
+                            </span>{" "}
+                            {dateRange}
+                        </span>
+                    )}
+                </span>
+            )}
+        </li>
     )
 }
 
 function IndicatorFaqs({
     descriptionProcessing,
     faqEntries,
+    idSuffix,
 }: {
     descriptionProcessing: string | undefined
     faqEntries: FaqEntryData | undefined
+    idSuffix: string
 }): React.ReactElement | null {
     const faqQuestions = groupFaqsByQuestion(faqEntries?.faqs ?? [])
     if (!descriptionProcessing && faqQuestions.length === 0) return null
@@ -154,13 +336,13 @@ function IndicatorFaqs({
     return (
         <MetadataBoxSection
             title="Frequently asked questions"
-            id="faqs"
+            id={`faqs${idSuffix}`}
             className="metadata-box-section--faqs"
         >
             {descriptionProcessing && (
                 <ExpandableToggle
                     label="How did Our World in Data process this data?"
-                    id={INDICATOR_PROCESSING_SECTION_ID}
+                    id={`${INDICATOR_PROCESSING_SECTION_ID}${idSuffix}`}
                     content={
                         <div className="indicator-metadata-box__processing-notes">
                             <SimpleMarkdownText
@@ -181,7 +363,7 @@ function IndicatorFaqs({
             {faqQuestions.map((faq) => (
                 <ExpandableToggle
                     key={faq.id}
-                    id={faq.id}
+                    id={`${faq.id}${idSuffix}`}
                     label={faq.question}
                     content={
                         <ArticleBlocks
@@ -202,49 +384,60 @@ function IndicatorFaqs({
     )
 }
 
-function IndicatorProducerDocs({
-    datapageData,
+function IndicatorProducerDocsSection({
+    docs,
 }: {
-    datapageData: DataPageDataV2
+    docs: IndicatorProducerDocs[]
 }): React.ReactElement | null {
-    if (!datapageData.descriptionFromProducer) return null
+    if (docs.length === 0) return null
     return (
         <MetadataBoxSection title="Documentation from data sources">
-            <ExpandableToggle
-                label={getProducerDocsLabel(datapageData)}
-                content={
-                    <div className="indicator-metadata-box__producer-docs">
-                        <SimpleMarkdownText
-                            text={datapageData.descriptionFromProducer}
-                            dataTrackNote="producer_link"
-                            dodTrackNote="producer_documentation"
-                        />
-                    </div>
-                }
-                onToggle={(isOpen) =>
-                    analytics.logExpandableToggle(
-                        "producer_documentation",
-                        isOpen
-                    )
-                }
-            />
+            {docs.map(({ label, text }, i) => (
+                <ExpandableToggle
+                    key={i}
+                    label={label}
+                    content={
+                        <div className="indicator-metadata-box__producer-docs">
+                            <SimpleMarkdownText
+                                text={text}
+                                dataTrackNote="producer_link"
+                                dodTrackNote="producer_documentation"
+                            />
+                        </div>
+                    }
+                    onToggle={(isOpen) =>
+                        analytics.logExpandableToggle(
+                            "producer_documentation",
+                            isOpen
+                        )
+                    }
+                />
+            ))}
         </MetadataBoxSection>
     )
 }
 
 function IndicatorDataSources({
-    datapageData,
+    metadata,
+    indicatorReferencesByOriginIndex,
+    idSuffix,
 }: {
-    datapageData: DataPageDataV2
+    metadata: IndicatorPaneMetadata
+    /** A stitched pane's, for the sources its indicators reference differently */
+    indicatorReferencesByOriginIndex?: Record<
+        number,
+        IndicatorSourceReference[]
+    >
+    idSuffix: string
 }): React.ReactElement {
-    const sourcesForDisplay = prepareSourcesForDisplay({
-        origins: datapageData.origins,
-        source: datapageData.source,
-    })
+    const sourcesForDisplay = prepareSourcesForDisplay(
+        { origins: metadata.origins, source: metadata.source },
+        indicatorReferencesByOriginIndex
+    )
     return (
         <MetadataBoxSection
             title="Data sources"
-            id={DATAPAGE_SOURCES_AND_PROCESSING_SECTION_ID}
+            id={`${DATAPAGE_SOURCES_AND_PROCESSING_SECTION_ID}${idSuffix}`}
         >
             <IndicatorSources
                 sources={sourcesForDisplay}
@@ -284,29 +477,38 @@ function CitationSnippet({
 }
 
 function IndicatorCitations({
-    datapageData,
-    canonicalUrl,
-    archiveContext,
+    metadata,
+    citationContext: {
+        citationUrl,
+        archivalDate,
+        citedPage,
+        primaryTopic,
+        includeDatasetTitle,
+        dataCitationLabel,
+    },
+    idSuffix,
 }: {
-    datapageData: DataPageDataV2
-    canonicalUrl: string
-    archiveContext: ArchiveContext | undefined
+    metadata: IndicatorPaneMetadata
+    citationContext: CitationContext
+    idSuffix: string
 }): React.ReactElement | null {
     const {
         short: citationShort,
         long: citationLong,
         datapage: citationDatapage,
     } = getIndicatorCitations({
-        indicatorTitle: datapageData.title,
-        origins: datapageData.origins,
-        source: datapageData.source,
-        attributions: datapageData.attributions,
-        attributionShort: datapageData.attributionShort,
-        titleVariant: datapageData.titleVariant,
-        owidProcessingLevel: datapageData.owidProcessingLevel,
-        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
-        archivalDate: archiveContext?.archivalDate,
-        primaryTopic: datapageData.primaryTopic,
+        indicatorTitle: metadata.title,
+        origins: metadata.origins,
+        source: metadata.source,
+        attributions: metadata.attributions,
+        attributionShort: metadata.attributionShort,
+        titleVariant: metadata.titleVariant,
+        owidProcessingLevel: metadata.owidProcessingLevel,
+        citationUrl,
+        archivalDate,
+        primaryTopic,
+        citedPage,
+        includeDatasetTitle,
     })
 
     if (!citationShort && !citationLong) return null
@@ -314,7 +516,7 @@ function IndicatorCitations({
         <MetadataBoxSection
             title="How to cite"
             // The old layout's id, which existing links still use
-            id={REUSE_THIS_WORK_SECTION_ID}
+            id={`${REUSE_THIS_WORK_SECTION_ID}${idSuffix}`}
         >
             {citationDatapage && (
                 <ExpandableToggle
@@ -343,7 +545,7 @@ function IndicatorCitations({
             )}
             {citationShort && (
                 <ExpandableToggle
-                    label="How to cite this data"
+                    label={dataCitationLabel}
                     content={
                         <>
                             <p>
@@ -407,31 +609,48 @@ function IndicatorFinePrint({
     )
 }
 
-export default function IndicatorMetadataBox({
-    datapageData,
-    faqEntries,
-    id,
-    canonicalUrl,
-    archiveContext,
+/**
+ * One indicator's metadata, or what a stitched pane's indicators share: a
+ * header with the box's toggle, the key data and the expandable sections. A
+ * box with a switcher holds one for each indicator and shows the active one.
+ */
+function IndicatorPane({
+    pane: { metadata, faqEntries },
+    stitched,
+    citationContext,
+    isActive,
+    idSuffix,
+    detailsRef,
+    detailsId,
+    onToggle,
+    switcher,
 }: {
-    datapageData: DataPageDataV2
-    id?: string
-    faqEntries: FaqEntryData | undefined
-    canonicalUrl: string
-    archiveContext: ArchiveContext | undefined
+    pane: IndicatorPaneData
+    /** Set when the pane is a stitched one */
+    stitched: StitchedIndicatorMetadata | undefined
+    citationContext: CitationContext
+    isActive: boolean
+    /** Keeps the section ids unique among the panes of a box */
+    idSuffix: string
+    detailsRef: React.RefObject<HTMLDetailsElement | null>
+    detailsId: string | undefined
+    onToggle: (isOpen: boolean) => void
+    /** The box's indicator switcher, which sits beside the title */
+    switcher: React.ReactNode
 }): React.ReactElement {
-    // Owners of the dataset backing this indicator. For now we show a single
-    // indicator's owners; multi-indicator charts will get a separate metadata
-    // expander per indicator, so we don't merge owners across datasets here.
-    const owners = datapageData.owners?.[0]?.owners ?? []
+    // A stitched pane's indicators can come from several datasets
+    const owners = _.uniq(
+        (metadata.owners ?? []).flatMap((dataset) => dataset.owners)
+    )
 
-    const descriptionProcessing = datapageData.descriptionProcessing?.trim()
-    const attribution = formatAttributions(datapageData.attributions ?? [])
+    const descriptionProcessing = metadata.descriptionProcessing?.trim()
+    const attribution = formatAttributions(metadata.attributions ?? [])
     const sourceString = makeSource({
         attribution,
-        owidProcessingLevel: datapageData.owidProcessingLevel,
+        owidProcessingLevel: metadata.owidProcessingLevel,
+        // Without processing notes there's nothing to link to
         processingId: descriptionProcessing
-            ? INDICATOR_PROCESSING_SECTION_ID
+            ? `${INDICATOR_PROCESSING_SECTION_ID}${idSuffix}`
             : null,
     })
 
@@ -439,56 +658,56 @@ export default function IndicatorMetadataBox({
     // rest goes inside the <details> so that it works without JavaScript and
     // browsers auto-expand it when in-page search matches hidden text.
     const { preview: descriptionKeyPreview, remainder: descriptionKeyRest } =
-        splitDescriptionKey(datapageData.descriptionKey ?? "")
+        splitDescriptionKey(metadata.descriptionKey ?? "")
 
-    const detailsRef = useRef<HTMLDetailsElement | null>(null)
-    const rootRef = useRef<HTMLDivElement | null>(null)
-    useEffect(() => {
-        const revealHashTarget = (): void => {
-            const root = rootRef.current
-            if (!root) return
-            const target = revealMetadataTarget(root, window.location.hash)
-            // Fragment navigation may have run while the target was hidden.
-            target?.scrollIntoView()
-        }
-        revealHashTarget()
-        window.addEventListener("hashchange", revealHashTarget)
-        return () => window.removeEventListener("hashchange", revealHashTarget)
-    }, [])
-    // Not useId(): the client hydrates only part of the server-rendered page,
-    // so generated ids wouldn't match
-    const detailsId = id ? `${id}-details` : undefined
+    // Where a stitched pane's indicators have different producer docs, it
+    // shows each one's
+    const producerDocs =
+        stitched?.producerDocs ??
+        (metadata.descriptionFromProducer
+            ? [
+                  {
+                      label: getProducerDocsLabel(metadata),
+                      text: metadata.descriptionFromProducer,
+                  },
+              ]
+            : [])
 
+    const titleVariant = metadata.titleVariant?.trim()
     return (
-        <div
-            className="metadata-box indicator-metadata-box"
-            id={id}
-            ref={rootRef}
-            onClick={openDetailsAroundLinkTarget}
-        >
+        <div className="indicator-metadata-box__pane" hidden={!isActive}>
             <div className="indicator-metadata-box__header">
-                <h2 className="indicator-metadata-box__title">
-                    {datapageData.title.title}
-                    {datapageData.titleVariant && (
-                        <span className="indicator-metadata-box__title-variant">
-                            {datapageData.titleVariant}
-                        </span>
+                <div className="indicator-metadata-box__heading">
+                    <h2 className="indicator-metadata-box__title">
+                        {stitched ? "About this data" : metadata.title.title}
+                        {/* A stitched pane keeps a title variant only if all
+                            of its indicators share it */}
+                        {titleVariant && (
+                            <span className="indicator-metadata-box__title-variant">
+                                {titleVariant}
+                            </span>
+                        )}
+                    </h2>
+                    {switcher && (
+                        <div className="indicator-metadata-box__switcher js--hide-if-js-disabled">
+                            {switcher}
+                        </div>
                     )}
-                </h2>
+                </div>
                 <MetadataBoxToggleButton
                     detailsRef={detailsRef}
                     detailsId={detailsId}
                 />
             </div>
             <MetadataBoxKeyData>
-                {datapageData.descriptionShort && (
+                {metadata.descriptionShort && (
                     <MetadataBoxKeyDataRow
                         label="Description"
                         isFullWidth
                         isLabelScreenReaderOnly
                     >
                         <SimpleMarkdownText
-                            text={datapageData.descriptionShort}
+                            text={metadata.descriptionShort}
                             dodTrackNote="key_data"
                         />
                     </MetadataBoxKeyDataRow>
@@ -536,11 +755,7 @@ export default function IndicatorMetadataBox({
                         </>
                     ) : undefined
                 }
-                onToggle={(isOpen) =>
-                    analytics.logSiteClick(
-                        isOpen ? "expand_metadata_box" : "collapse_metadata_box"
-                    )
-                }
+                onToggle={onToggle}
             >
                 {descriptionKeyRest && (
                     <div className="metadata-box-expander__remainder metadata-box-expander__prose">
@@ -551,20 +766,162 @@ export default function IndicatorMetadataBox({
                         />
                     </div>
                 )}
-                <IndicatorDataDetails datapageData={datapageData} />
+                <IndicatorDataDetails
+                    metadata={metadata}
+                    indicatorList={stitched?.indicatorList}
+                />
                 <IndicatorFaqs
                     descriptionProcessing={descriptionProcessing}
                     faqEntries={faqEntries}
+                    idSuffix={idSuffix}
                 />
-                <IndicatorProducerDocs datapageData={datapageData} />
-                <IndicatorDataSources datapageData={datapageData} />
+                <IndicatorProducerDocsSection docs={producerDocs} />
+                <IndicatorDataSources
+                    metadata={metadata}
+                    indicatorReferencesByOriginIndex={
+                        stitched?.indicatorReferencesByOriginIndex
+                    }
+                    idSuffix={idSuffix}
+                />
                 <IndicatorCitations
-                    datapageData={datapageData}
-                    canonicalUrl={canonicalUrl}
-                    archiveContext={archiveContext}
+                    metadata={metadata}
+                    citationContext={citationContext}
+                    idSuffix={idSuffix}
                 />
-                <IndicatorFinePrint license={datapageData.license} />
+                <IndicatorFinePrint license={metadata.license} />
             </MetadataBoxExpander>
+        </div>
+    )
+}
+
+export default function IndicatorMetadataBox({
+    datapageData,
+    faqEntries,
+    multiIndicatorMetadata,
+    id,
+    canonicalUrl,
+    archiveContext,
+}: {
+    datapageData: DataPageDataV2
+    faqEntries: FaqEntryData | undefined
+    multiIndicatorMetadata?: MultiIndicatorMetadata
+    id?: string
+    canonicalUrl: string
+    archiveContext: ArchiveContext | undefined
+}): React.ReactElement {
+    const stitched =
+        multiIndicatorMetadata?.type === "stitched"
+            ? multiIndicatorMetadata
+            : undefined
+    const switcherMetadata =
+        multiIndicatorMetadata?.type === "switcher"
+            ? multiIndicatorMetadata
+            : undefined
+    const panes: IndicatorPaneData[] = [
+        { metadata: datapageData, faqEntries },
+        ...(switcherMetadata?.additionalPanes ?? []),
+    ]
+    const citationContext: CitationContext = {
+        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
+        archivalDate: archiveContext?.archivalDate,
+        citedPage: multiIndicatorMetadata?.citedPage,
+        primaryTopic: datapageData.primaryTopic,
+        // A stitched pane's one citation covers several indicators, so it
+        // can't name the primary one as the dataset. A switcher pane
+        // documents one indicator and cites it as a single-indicator page does.
+        includeDatasetTitle: !stitched,
+        dataCitationLabel: switcherMetadata
+            ? "How to cite this indicator"
+            : "How to cite this data",
+    }
+
+    const rootRef = useRef<HTMLDivElement | null>(null)
+    useEffect(() => {
+        const revealHashTarget = (): void => {
+            const root = rootRef.current
+            if (!root) return
+            const target = revealMetadataTarget(root, window.location.hash)
+            // Fragment navigation may have run while the target was hidden.
+            target?.scrollIntoView()
+        }
+        revealHashTarget()
+        window.addEventListener("hashchange", revealHashTarget)
+        return () => window.removeEventListener("hashchange", revealHashTarget)
+    }, [])
+
+    const [activeIndex, setActiveIndex] = useState(0)
+    const [hasSwitched, setHasSwitched] = useState(false)
+    const [detailsRefs] = useState(() =>
+        panes.map(() => createRef<HTMLDetailsElement>())
+    )
+    // The panes whose <details> a switch has opened or closed, until their
+    // toggle events arrive
+    const panesToggledBySwitch = useRef(new Set<number>())
+
+    const switchToPane = (index: number): void => {
+        // Asking for an indicator is asking to see its metadata, so its pane
+        // opens, and the hidden ones close
+        detailsRefs.forEach((detailsRef, paneIndex) => {
+            const details = detailsRef.current
+            const shouldBeOpen = paneIndex === index
+            if (!details || details.open === shouldBeOpen) return
+            panesToggledBySwitch.current.add(paneIndex)
+            details.open = shouldBeOpen
+        })
+        setActiveIndex(index)
+        setHasSwitched(true)
+    }
+
+    const logToggle = (paneIndex: number, isOpen: boolean): void => {
+        // A switch opens and closes panes too, which isn't the reader
+        // expanding or collapsing the box
+        if (panesToggledBySwitch.current.delete(paneIndex)) return
+        analytics.logSiteClick(
+            isOpen ? "expand_metadata_box" : "collapse_metadata_box"
+        )
+    }
+
+    return (
+        <div
+            className="metadata-box indicator-metadata-box"
+            id={id}
+            ref={rootRef}
+            onClick={openDetailsAroundLinkTarget}
+        >
+            {/* Every pane is in the HTML, where agents can read it */}
+            {panes.map((pane, paneIndex) => {
+                const isActive = paneIndex === activeIndex
+                // The active pane has the plain ids, which the rest of the
+                // page links to. Not useId(): the client hydrates only part
+                // of the server-rendered page, so generated ids wouldn't match.
+                const idSuffix = isActive ? "" : `--${paneIndex}`
+                return (
+                    <IndicatorPane
+                        key={paneIndex}
+                        pane={pane}
+                        stitched={stitched}
+                        citationContext={citationContext}
+                        isActive={isActive}
+                        idSuffix={idSuffix}
+                        detailsRef={detailsRefs[paneIndex]}
+                        detailsId={id ? `${id}-details${idSuffix}` : undefined}
+                        onToggle={(isOpen) => logToggle(paneIndex, isOpen)}
+                        switcher={
+                            switcherMetadata &&
+                            isActive && (
+                                <IndicatorSwitcher
+                                    options={switcherMetadata.options}
+                                    activeIndex={activeIndex}
+                                    onChange={switchToPane}
+                                    // A switch replaces the button that had
+                                    // focus with this pane's
+                                    focusOnMount={hasSwitched}
+                                />
+                            )
+                        }
+                    />
+                )
+            })}
         </div>
     )
 }

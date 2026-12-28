@@ -179,15 +179,12 @@ getPlainRouteWithROTransaction(
         const chartId = expectInt(req.params.id)
         const chart = await getChartConfigById(trx, chartId)
         if (chart) {
-            const forceDatapage = req.query.forceDatapage
-                ? req.query.forceDatapage === "true"
-                : chart.forceDatapage
             const previewDataPageOrGrapherPage =
                 await renderPreviewDataPageOrGrapherPage(
                     chart.config,
                     chart.id,
                     trx,
-                    { isPublished: chart.published, forceDatapage }
+                    { isPublished: chart.published }
                 )
             res.send(previewDataPageOrGrapherPage)
             return
@@ -214,10 +211,7 @@ getPlainRouteWithROTransaction(
                     chart.config,
                     chart.id,
                     trx,
-                    {
-                        isPublished: chart.published,
-                        forceDatapage: chart.forceDatapage,
-                    }
+                    { isPublished: chart.published }
                 )
             res.send(previewDataPageOrGrapherPage)
             return

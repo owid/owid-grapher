@@ -78,19 +78,26 @@ export function JsonLdDataPage({
     datapageData,
     canonicalUrl,
     imageUrl,
+    pageProducers,
 }: {
     baseUrl: string
     grapher: GrapherInterface | undefined
     datapageData?: DataPageDataV2
     canonicalUrl: string
     imageUrl?: string
+    /** See makeJsonLdGrapherCreditText */
+    pageProducers?: string[]
 }) {
     const image: ImageObject | undefined = imageUrl
         ? {
               "@type": "ImageObject",
               contentUrl: imageUrl,
               creator: makeJsonLdOwidOrganization(baseUrl),
-              creditText: makeJsonLdGrapherCreditText(grapher, datapageData),
+              creditText: makeJsonLdGrapherCreditText(
+                  grapher,
+                  datapageData,
+                  pageProducers
+              ),
               copyrightNotice: "Our World in Data",
               license:
                   CHART_LICENSES[grapher?.license ?? DEFAULT_CHART_LICENSE].url,

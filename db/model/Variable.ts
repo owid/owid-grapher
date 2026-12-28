@@ -29,6 +29,7 @@ import {
     OwidVariableMixedData,
     OwidVariableWithSourceAndDimension,
     OwidVariableDisplayConfigInterface,
+    isIndicatorDimension,
     OwidVariableId,
     DimensionProperty,
     GrapherInterface,
@@ -392,24 +393,14 @@ export async function updateIndicatorChartConfig(
 }
 
 /**
- * Returns the indicator ID to use for datapage metadata if the grapher is
- * eligible for a datapage, otherwise undefined.
+ * The indicator of a chart's `datapages` row, if it has one. Key-indicator
+ * blocks go by this. A chart's own page doesn't: every chart with a
+ * Y-indicator is a data page (see `getVariableOfDatapageIfApplicable`).
  */
 export async function getDatapageIndicatorId(
     knex: db.KnexReadonlyTransaction,
-    grapher: GrapherInterface,
-    options?: {
-        forceDatapage?: boolean
-    }
+    grapher: GrapherInterface
 ): Promise<number | undefined> {
-    // If a data page is forced, simply return the first y-dimension
-    if (options?.forceDatapage) {
-        const yVariableIds = grapher
-            .dimensions!.filter((d) => d.property === DimensionProperty.y)
-            .map((d) => d.variableId)
-        return yVariableIds[0]
-    }
-
     if (!grapher.id) {
         console.warn(
             "Grapher must have an ID to check for datapage eligibility"
@@ -836,14 +827,22 @@ export const readSQLasDF = async <S extends Record<string, DataType>>(
     return createDataFrame(columns, schema)
 }
 
+/**
+ * The indicator a chart's data page is about, with its metadata: the chart's
+ * first Y-indicator. Every chart that has one is a data page.
+ */
 export async function getVariableOfDatapageIfApplicable(
-    knex: db.KnexReadonlyTransaction,
-    grapher: GrapherInterface,
-    options?: { forceDatapage?: boolean }
+    grapher: GrapherInterface
 ): Promise<
     { id: number; metadata: OwidVariableWithSourceAndDimension } | undefined
 > {
-    const indicatorId = await getDatapageIndicatorId(knex, grapher, options)
+    // A stored config can hold a dimension whose variableId is null
+    const indicatorId = grapher.dimensions?.find(
+        (dimension) =>
+            dimension.property === DimensionProperty.y &&
+            isIndicatorDimension(dimension) &&
+            !!dimension.variableId
+    )?.variableId
     if (indicatorId) {
         const fullMetadata = await getVariableMetadata(indicatorId, {
             noCache: true,

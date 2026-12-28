@@ -87,7 +87,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
 
     tags: DbChartTagJoin[] | undefined = undefined
     availableTags: MinimalTagWithMetadata[] | undefined = undefined
-    forceDatapage = false
     published = false
 
     variableIdsByCatalogPath: Record<string, number | null> | undefined =
@@ -116,7 +115,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
             topicSlugs: observable.ref,
             tags: observable,
             availableTags: observable,
-            forceDatapage: observable.ref,
             published: observable.ref,
             variableIdsByCatalogPath: observable.ref,
             newChartId: observable.ref,
@@ -142,8 +140,7 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
     @computed get previewUrl(): string | undefined {
         const { grapherId } = this.props
         if (grapherId === undefined) return undefined
-        const query = this.forceDatapage ? "?forceDatapage=true" : ""
-        return `/admin/charts/${grapherId}/preview${query}`
+        return `/admin/charts/${grapherId}/preview`
     }
 
     /** Undefined unless the chart has an ETL config layer */
@@ -189,7 +186,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                 this.etlConfig = parent?.etlConfig
                 this.etlConfigCatalogPath = parent?.etlConfigCatalogPath
                 this.isInheritanceEnabled = parent?.isInheritanceEnabled ?? true
-                this.forceDatapage = settings?.forceDatapage ?? false
                 this.published = settings?.published ?? false
             })
         } else if (grapherConfig) {
@@ -415,17 +411,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
         })
     }
 
-    @action.bound async onForceDatapageChange(
-        forceDatapage: boolean
-    ): Promise<void> {
-        await this.admin.requestJSON(
-            `/api/charts/${this.props.grapherId}`,
-            { forceDatapage },
-            "PATCH"
-        )
-        runInAction(() => (this.forceDatapage = forceDatapage))
-    }
-
     private saveActions(editor: ConfigEditor): ChartSaveActions {
         return {
             saveAsNew: async () => {
@@ -440,12 +425,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                     "POST"
                 )
                 if (json.success) {
-                    if (this.forceDatapage)
-                        await this.admin.requestJSON(
-                            `/api/charts/${json.chartId}`,
-                            { forceDatapage: true },
-                            "PATCH"
-                        )
                     w.location.assign(
                         this.admin.url(`charts/${json.chartId}/edit`)
                     )
@@ -575,8 +554,6 @@ export class ChartEditorPage extends React.Component<ChartEditorPageProps> {
                             tags={this.tags}
                             availableTags={this.availableTags}
                             onSaveTags={this.saveTags}
-                            forceDatapage={this.forceDatapage}
-                            onForceDatapageChange={this.onForceDatapageChange}
                         />
                     </>
                 ),

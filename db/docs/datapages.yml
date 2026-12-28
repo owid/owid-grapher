@@ -1,13 +1,13 @@
 metadata:
   description: |
-    View that identifies which charts render as data pages and which indicator they use for metadata.
-    A chart appearing in this view is a data page; charts not in this view are not.
+    View that lists the charts that were data pages before every chart with a Y indicator became one, and which indicator each uses for metadata.
+    The site no longer reads it to decide how a chart's page renders. Key-indicator blocks still accept a chart only if it is listed here.
 
-    A chart qualifies as a data page when:
+    A chart is listed when:
     1. Dimension eligibility: the chart has exactly one Y indicator and is not a scatter plot with a mapped X variable.
     2. Metadata check: the selected Y indicator has schemaVersion >= 2 and at least one of descriptionShort, descriptionProcessing, descriptionKey, descriptionFromProducer, or titlePublic populated.
 
-    If charts.forceDatapage is true, then the chart is a data page regardless of the above criteria.
+    If charts.forceDatapage is true, then the chart is listed regardless of the above criteria.
 fields:
   chartId:
     description: Foreign key to charts table. Identifies the chart.
