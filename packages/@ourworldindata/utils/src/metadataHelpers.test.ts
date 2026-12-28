@@ -270,9 +270,29 @@ describe(getLastUpdatedFromVariable, () => {
         expect(
             getLastUpdatedFromVariable({
                 catalogPath: "grapher/un/2024-07-12/dataset/table",
+            })
+        ).toEqual("2024-07-12")
+    })
+
+    it("uses the catalog path version if it is newer than all origins", () => {
+        expect(
+            getLastUpdatedFromVariable({
+                catalogPath: "grapher/un/2024-07-12/dataset/table",
                 origins: [{ dateAccessed: "2020-01-01" }],
             })
         ).toEqual("2024-07-12")
+    })
+
+    it("uses the newest date accessed if it is newer than the catalog path version", () => {
+        expect(
+            getLastUpdatedFromVariable({
+                catalogPath: "grapher/un/2024-07-12/dataset/table",
+                origins: [
+                    { dateAccessed: "2020-01-01" },
+                    { dateAccessed: "2025-03-20" },
+                ],
+            })
+        ).toEqual("2025-03-20")
     })
 
     it("falls back to the origins if the version is not a full date", () => {
