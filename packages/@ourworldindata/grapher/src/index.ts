@@ -89,7 +89,7 @@ export {
     type GrapherProgrammaticInterface,
     type GrapherManager,
 } from "./core/Grapher"
-export { GrapherState } from "./core/GrapherState"
+export { GrapherState, type SidePanelRenderer } from "./core/GrapherState"
 export { GrapherAnalytics, splitPathForGA4 } from "./core/GrapherAnalytics"
 export { legacyToCurrentGrapherUrl } from "./core/GrapherUrlMigrations"
 export { appendSelectedEntityColors } from "./core/appendSelectedEntityColors"
@@ -102,6 +102,11 @@ export {
     type TooltipKey,
 } from "./seriesLabel/RegionTooltipData"
 export { regionGroupLabels, parseLabel } from "./core/RegionGroups"
+export type {
+    DataTableColumnFilter,
+    DataTableExtraColumn,
+} from "./dataTable/DataTableConstants"
+export { EXTRA_SORT_INDEX } from "./dataTable/DataTableConstants"
 export {
     MAP_REGION_LABELS,
     type GeoFeature,
