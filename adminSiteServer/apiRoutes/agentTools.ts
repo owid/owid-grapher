@@ -3,17 +3,17 @@
  * `agentTools`: the Zod schema validates its requests and is also what
  * `/agent/tools.json` publishes as the tool's input schema.
  *
- * Only add operations a person could do to a single chart in the admin. Nothing
- * here deletes, publishes, or changes several charts at once.
+ * Only add operations a person could do to a single item in the admin. Nothing
+ * here deletes, publishes, or changes several items at once. The chart tools are
+ * here, the others in ./agentTools/.
  */
 import * as _ from "lodash-es"
 import * as z from "zod"
 import { DbChartTagJoin, JsonError } from "@ourworldindata/types"
+import { latestGrapherConfigSchema } from "@ourworldindata/grapher"
 import * as db from "../../db/db.js"
 import { getChartConfigById, setChartTags } from "../../db/model/Chart.js"
-import { latestGrapherSchema } from "../../db/grapherConfigValidation.js"
-import { Request } from "../authentication.js"
-import { FunctionalRouter, HandlerResponse } from "../FunctionalRouter.js"
+import { FunctionalRouter } from "../FunctionalRouter.js"
 import { validateNewGrapherSlug } from "../validation.js"
 import {
     expectChartById,
@@ -23,81 +23,28 @@ import {
 } from "./charts.js"
 import { handlePostNewChartRedirect } from "./redirects.js"
 import { getAllTags } from "./tags.js"
-
-interface Context {
-    req: Request
-    res: HandlerResponse
-    trx: db.KnexReadWriteTransaction
-}
-
-interface AgentTool {
-    name: string
-    description: string
-    method: "GET" | "POST" | "PATCH"
-    /** Express path below the admin API; its params are part of the input */
-    path: string
-    input: z.ZodType
-    /** Overrides the JSON Schema derived from `input` */
-    inputSchema?: Record<string, unknown>
-    run(rawInput: unknown, context: Context): Promise<unknown>
-}
-
-function defineTool<Input extends z.ZodType>(
-    tool: Omit<AgentTool, "input" | "run"> & {
-        input: Input
-        run(input: z.output<Input>, context: Context): Promise<unknown>
-    }
-): AgentTool {
-    return {
-        ...tool,
-        run: (rawInput, context) => {
-            const parsed = tool.input.safeParse(rawInput)
-            if (!parsed.success)
-                throw new JsonError(
-                    `Invalid input:\n${z.prettifyError(parsed.error)}`,
-                    400
-                )
-            return tool.run(parsed.data, context)
-        },
-    }
-}
+import {
+    applyMergePatch,
+    configKeys,
+    configPatch,
+    configProperties,
+    configSchemaFor,
+} from "./agentTools/chartConfig.js"
+import {
+    AgentTool,
+    Context,
+    defineTool,
+    getConversationUrl,
+} from "./agentTools/defineTool.js"
+import { dodTools } from "./agentTools/dods.js"
+import { gdocTools } from "./agentTools/gdocs.js"
+import { imageTools } from "./agentTools/images.js"
+import { narrativeChartTools } from "./agentTools/narrativeCharts.js"
+import { siteTools } from "./agentTools/site.js"
+import { staticVizTools } from "./agentTools/staticViz.js"
 
 // Path and query params arrive as strings
 const chartId = z.coerce.number().int().positive().describe("Numeric chart id")
-
-/** Where the agent sends a link to the conversation that led to an edit */
-const CONVERSATION_URL_HEADER = "x-agent-conversation"
-
-/** The link ends up in the admin UI, so only the agents server's are accepted */
-function getConversationUrl(req: Request): string | undefined {
-    const url = req.get(CONVERSATION_URL_HEADER)
-    if (!url) return undefined
-    const parsed = z
-        .url({ protocol: /^https$/, hostname: /^agents\.owid\.io$/ })
-        .max(512)
-        .safeParse(url)
-    if (!parsed.success)
-        throw new JsonError(`Invalid ${CONVERSATION_URL_HEADER} header`, 400)
-    return parsed.data
-}
-
-/** Config keys that the server owns */
-const SERVER_MANAGED_KEYS = ["$schema", "id", "version", "isPublished"]
-
-/** RFC 7386 JSON merge patch: objects merge, `null` removes, the rest replaces */
-export function applyMergePatch(target: unknown, patch: unknown): unknown {
-    if (!_.isPlainObject(patch)) return patch
-    const result: Record<string, unknown> = _.isPlainObject(target)
-        ? { ...(target as Record<string, unknown>) }
-        : {}
-    for (const [key, value] of Object.entries(
-        patch as Record<string, unknown>
-    )) {
-        if (value === null) delete result[key]
-        else result[key] = applyMergePatch(result[key], value)
-    }
-    return result
-}
 
 const editChartInput = z.strictObject({
     chartId,
@@ -105,20 +52,11 @@ const editChartInput = z.strictObject({
         .number()
         .int()
         .describe("The `version` of the config your edit is based on"),
-    patch: z
-        .record(z.string(), z.unknown())
-        .refine((patch) => Object.keys(patch).length > 0, "must not be empty")
-        .refine(
-            (patch) => !SERVER_MANAGED_KEYS.some((key) => key in patch),
-            `must not contain ${SERVER_MANAGED_KEYS.join(", ")}`
-        ),
+    patch: configPatch.refine(
+        (patch) => Object.keys(patch).length > 0,
+        "must not be empty"
+    ),
 })
-
-const configProperties = _.omit(
-    latestGrapherSchema.properties,
-    SERVER_MANAGED_KEYS
-)
-const configKeys = Object.keys(configProperties)
 
 /**
  * `editChartInput`, with the names of the config properties. Their schemas are
@@ -138,23 +76,6 @@ function editChartInputSchema(): Record<string, unknown> {
         minProperties: 1,
     }
     return schema
-}
-
-/** The schema of the given config properties, with the `$defs` they refer to */
-function configSchemaFor(keys: string[]): Record<string, unknown> {
-    const properties = _.pick(configProperties, keys)
-    const allDefs = (latestGrapherSchema.$defs ?? {}) as Record<string, unknown>
-    const defs: Record<string, unknown> = {}
-    const addReferencedDefs = (schema: unknown): void => {
-        const refs = JSON.stringify(schema).matchAll(/"#\/\$defs\/([^"/]+)/g)
-        for (const [, name] of refs) {
-            if (name in defs) continue
-            defs[name] = allDefs[name]
-            addReferencedDefs(allDefs[name])
-        }
-    }
-    addReferencedDefs(properties)
-    return { properties, $defs: defs }
 }
 
 export const agentTools: AgentTool[] = [
@@ -224,6 +145,22 @@ export const agentTools: AgentTool[] = [
             ),
         }),
         run: async ({ properties }) => configSchemaFor(properties),
+    }),
+    defineTool({
+        name: "create_chart",
+        description:
+            "Create a draft chart. It stays unpublished. `config` takes the same properties as edit_chart; find indicator ids for `dimensions` with search_indicators.",
+        method: "POST",
+        path: "/agent/charts",
+        input: z.strictObject({ config: configPatch }),
+        run: async ({ config }, { req, res, trx }) => {
+            const { chartId } = await saveGrapher(trx, {
+                user: res.locals.user,
+                newConfig: { $schema: latestGrapherConfigSchema, ...config },
+                agent: { conversationUrl: getConversationUrl(req) },
+            })
+            return { chartId, config: await expectChartById(trx, chartId) }
+        },
     }),
     defineTool({
         name: "edit_chart",
@@ -333,7 +270,17 @@ export const agentTools: AgentTool[] = [
     }),
 ]
 
-const toolManifest = agentTools.map((tool) => ({
+const allTools: AgentTool[] = [
+    ...agentTools,
+    ...gdocTools,
+    ...imageTools,
+    ...staticVizTools,
+    ...narrativeChartTools,
+    ...dodTools,
+    ...siteTools,
+]
+
+const toolManifest = allTools.map((tool) => ({
     name: tool.name,
     description: tool.description,
     method: tool.method,
@@ -341,6 +288,7 @@ const toolManifest = agentTools.map((tool) => ({
     inputSchema:
         tool.inputSchema ??
         z.toJSONSchema(tool.input, { io: "input", target: "draft-7" }),
+    ...(tool.fileInputs && { fileInputs: tool.fileInputs }),
 }))
 
 export function registerAgentRoutes(router: FunctionalRouter): void {
@@ -351,13 +299,17 @@ export function registerAgentRoutes(router: FunctionalRouter): void {
         POST: router.post.bind(router),
         PATCH: router.patch.bind(router),
     }
-    for (const tool of agentTools) {
+    for (const tool of allTools) {
         register[tool.method](tool.path, (req, res) => {
+            const input = { ...req.query, ...req.body, ...req.params }
+            if (tool.ownsTransactions)
+                return tool.run(input, { req, res } as Context)
             const run = (trx: db.KnexReadonlyTransaction) =>
-                tool.run(
-                    { ...req.query, ...req.body, ...req.params },
-                    { req, res, trx: trx as db.KnexReadWriteTransaction }
-                )
+                tool.run(input, {
+                    req,
+                    res,
+                    trx: trx as db.KnexReadWriteTransaction,
+                })
             // Reads get a read-only transaction, and never write
             return tool.method === "GET"
                 ? db.knexReadonlyTransaction(run)
