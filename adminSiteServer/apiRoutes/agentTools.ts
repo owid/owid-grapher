@@ -65,6 +65,22 @@ function defineTool<Input extends z.ZodType>(
 // Path and query params arrive as strings
 const chartId = z.coerce.number().int().positive().describe("Numeric chart id")
 
+/** Where the agent sends a link to the conversation that led to an edit */
+const CONVERSATION_URL_HEADER = "x-agent-conversation"
+
+/** The link ends up in the admin UI, so only the agents server's are accepted */
+function getConversationUrl(req: Request): string | undefined {
+    const url = req.get(CONVERSATION_URL_HEADER)
+    if (!url) return undefined
+    const parsed = z
+        .url({ protocol: /^https$/, hostname: /^agents\.owid\.io$/ })
+        .max(512)
+        .safeParse(url)
+    if (!parsed.success)
+        throw new JsonError(`Invalid ${CONVERSATION_URL_HEADER} header`, 400)
+    return parsed.data
+}
+
 /** Config keys that the server owns */
 const SERVER_MANAGED_KEYS = ["$schema", "id", "version", "isPublished"]
 
@@ -217,7 +233,7 @@ export const agentTools: AgentTool[] = [
         path: "/agent/charts/:chartId",
         input: editChartInput,
         inputSchema: editChartInputSchema(),
-        run: async ({ chartId, expectedVersion, patch }, { trx, res }) => {
+        run: async ({ chartId, expectedVersion, patch }, { req, res, trx }) => {
             // Lock the chart, so that two edits can't both pass the version check
             await db.knexRaw(
                 trx,
@@ -236,6 +252,7 @@ export const agentTools: AgentTool[] = [
                 user: res.locals.user,
                 newConfig: applyMergePatch(chart.config, patch) as object,
                 existingChart: chart,
+                agent: { conversationUrl: getConversationUrl(req) },
             })
             return { config: await expectChartById(trx, chartId) }
         },

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import Ajv from "ajv"
 import addFormats from "ajv-formats"
 import {
+    ChartRevisionsTableName,
     ChartSlugRedirectsTableName,
     ChartTagsTableName,
     ChartsTableName,
@@ -84,6 +85,35 @@ describe("Agent tools", { timeout: 10000 }, () => {
             map: { time: 2010, hideTimeline: true },
         })
         expect(edited.subtitle).toBeUndefined()
+    })
+
+    it("records that an agent made an edit, and in which conversation", async () => {
+        const chartId = await createChart()
+        const conversationUrl = "https://agents.owid.io/c/abc"
+        const edit = (url: string) =>
+            fetch(`${env.baseUrl}/agent/charts/${chartId}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${env.apiKey}`,
+                    "x-agent-conversation": url,
+                },
+                body: JSON.stringify({
+                    expectedVersion: 1,
+                    patch: { note: "a" },
+                }),
+            })
+        expect((await edit("https://example.com/")).status).toBe(400)
+        expect((await edit(conversationUrl)).status).toBe(200)
+
+        const revisions = await env
+            .testKnex(ChartRevisionsTableName)
+            .where({ chartId })
+            .orderBy("id")
+        expect(revisions).toMatchObject([
+            { isAgentEdit: 0, agentConversationUrl: null },
+            { isAgentEdit: 1, agentConversationUrl: conversationUrl },
+        ])
     })
 
     it.each([

@@ -18,6 +18,10 @@ fields:
     description: Foreign key to charts table. The chart this revision belongs to.
   userId:
     description: Foreign key to users table. The user who created this revision.
+  isAgentEdit:
+    description: Whether an agent made the edit on behalf of the user in userId
+  agentConversationUrl:
+    description: Link to the agent conversation that led to the edit, if there is one
   config:
     description: |
       The chart's admin patch after the change this row records (chart_configs.config of the row named by charts.patchConfigId, not the merged config).
