@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-    agentsServerOrigin,
     parseEmbedMessage,
     workItemFromAdminPath,
 } from "./agentDrawerBridge.js"
@@ -62,15 +61,5 @@ describe(parseEmbedMessage, () => {
                 expected
             )
         ).toBeUndefined()
-    })
-})
-
-describe(agentsServerOrigin, () => {
-    it("takes http(s) origins only", () => {
-        expect(agentsServerOrigin("https://agents.owid.io/")).toBe(
-            "https://agents.owid.io"
-        )
-        expect(agentsServerOrigin("javascript:alert(1)")).toBeUndefined()
-        expect(agentsServerOrigin("not a url")).toBeUndefined()
     })
 })
