@@ -1,5 +1,13 @@
 import * as z from "zod"
 import {
+    DbRawImage,
+    ImagesTableName,
+    JsonError,
+    StaticVizTableName,
+} from "@ourworldindata/types"
+import * as db from "../../../db/db.js"
+import { isSlugUsedInOtherGrapher } from "../../validation.js"
+import {
     createStaticViz,
     getStaticVizByIdHandler,
     getStaticVizListHandler,
@@ -34,6 +42,48 @@ const fields = {
         .describe("Its source, if not an OWID chart"),
     imageId,
     mobileImageId: imageId.nullable().optional(),
+}
+
+/** Replaced images are never re-pointed again, so nothing may start using one */
+async function assertCurrentImages(
+    trx: db.KnexReadonlyTransaction,
+    imageIds: (number | null | undefined)[]
+) {
+    const ids = imageIds.filter((id) => typeof id === "number")
+    const replaced = await trx<DbRawImage>(ImagesTableName)
+        .whereIn("id", ids)
+        .whereNotNull("replacedBy")
+        .first()
+    if (replaced)
+        throw new JsonError(
+            `Image ${replaced.id} was replaced by image ${replaced.replacedBy}`,
+            400
+        )
+}
+
+/** Published docs refer to a static viz by name, so renaming would break them */
+async function assertCanRename(
+    trx: db.KnexReadonlyTransaction,
+    staticVizId: number,
+    name: string
+) {
+    const used = await db.knexRawFirst<{ slug: string }>(
+        trx,
+        `-- sql
+            SELECT pg.slug
+            FROM ${StaticVizTableName} sv
+            JOIN posts_gdocs_links pgl
+                ON pgl.target = sv.name AND pgl.linkType = 'static-viz'
+            JOIN posts_gdocs pg ON pg.id = pgl.sourceId
+            WHERE sv.id = ? AND sv.name != ? AND pg.published
+        `,
+        [staticVizId, name]
+    )
+    if (used)
+        throw new JsonError(
+            `The static viz can't be renamed: the published doc "${used.slug}" refers to it by name`,
+            400
+        )
 }
 
 export const staticVizTools: AgentTool[] = [
@@ -74,8 +124,10 @@ export const staticVizTools: AgentTool[] = [
         method: "POST",
         path: "/agent/static-viz",
         input: z.strictObject(fields),
-        run: (input, { res, trx }) =>
-            createStaticViz(asRequest({ body: input }), res, trx),
+        run: async (input, { res, trx }) => {
+            await assertCurrentImages(trx, [input.imageId, input.mobileImageId])
+            return createStaticViz(asRequest({ body: input }), res, trx)
+        },
     }),
     defineTool({
         name: "update_static_viz",
@@ -89,14 +141,25 @@ export const staticVizTools: AgentTool[] = [
             name: fields.name.optional(),
             imageId: imageId.optional(),
         }),
-        run: ({ staticVizId, ...body }, { res, trx }) =>
-            updateStaticViz(
+        run: async ({ staticVizId, ...body }, { res, trx }) => {
+            await assertCurrentImages(trx, [body.imageId, body.mobileImageId])
+            if (body.name) await assertCanRename(trx, staticVizId, body.name)
+            if (
+                body.grapherSlug &&
+                !(await isSlugUsedInOtherGrapher(trx, body.grapherSlug))
+            )
+                throw new JsonError(
+                    `Grapher with slug "${body.grapherSlug}" does not exist`,
+                    400
+                )
+            return updateStaticViz(
                 asRequest({
                     params: { staticVizId: String(staticVizId) },
                     body,
                 }),
                 res,
                 trx
-            ),
+            )
+        },
     }),
 ]

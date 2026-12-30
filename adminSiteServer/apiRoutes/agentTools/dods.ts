@@ -1,3 +1,4 @@
+import crypto from "crypto"
 import * as z from "zod"
 import { DodsTableName, JsonError } from "@ourworldindata/types"
 import * as db from "../../../db/db.js"
@@ -17,6 +18,15 @@ import {
 
 const dodId = id("Numeric DoD id")
 const content = z.string().min(1).describe("Markdown")
+
+// Not `updatedAt`, which only has a resolution of one second
+function hashContent(content: string): string {
+    return crypto
+        .createHash("sha256")
+        .update(content)
+        .digest("hex")
+        .slice(0, 12)
+}
 
 async function expectDod(trx: db.KnexReadonlyTransaction, dodId: number) {
     const dod = (await dodDb.getDods(trx)).find((dod) => dod.id === dodId)
@@ -38,7 +48,10 @@ export const dodTools: AgentTool[] = [
             )
             return {
                 total: found.length,
-                dods: found.slice(offset, offset + limit),
+                dods: found.slice(offset, offset + limit).map((dod) => ({
+                    ...dod,
+                    contentHash: hashContent(dod.content),
+                })),
             }
         },
     }),
@@ -81,22 +94,19 @@ export const dodTools: AgentTool[] = [
         path: "/agent/dods/:dodId",
         input: z.strictObject({
             dodId,
-            expectedUpdatedAt: z
+            expectedContentHash: z
                 .string()
-                .describe("The `updatedAt` of the DoD you are editing"),
+                .describe("The `contentHash` of the DoD you are editing"),
             content,
         }),
-        run: async ({ dodId, expectedUpdatedAt, content }, { res, trx }) => {
+        run: async ({ dodId, expectedContentHash, content }, { res, trx }) => {
             await db.knexRaw(
                 trx,
                 `SELECT id FROM ${DodsTableName} WHERE id = ? FOR UPDATE`,
                 [dodId]
             )
             const dod = await expectDod(trx, dodId)
-            if (
-                new Date(dod.updatedAt).getTime() !==
-                new Date(expectedUpdatedAt).getTime()
-            )
+            if (hashContent(dod.content) !== expectedContentHash)
                 throw new JsonError(
                     `DoD ${dodId} has changed. Get it again and redo your edit.`,
                     409

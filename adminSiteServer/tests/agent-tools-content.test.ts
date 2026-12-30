@@ -103,13 +103,9 @@ describe("Agent content tools", { timeout: 10000 }, () => {
         await post("/agent/dods", { name, content: "Again" }, 400)
         const { dods } = await env.fetchJson(`/agent/dods?search=${name}`)
         const [dod] = dods
-        const edit = { expectedUpdatedAt: dod.updatedAt, content: "New" }
-        await patch(
-            `/agent/dods/${dod.id}`,
-            { ...edit, expectedUpdatedAt: "2000-01-01T00:00:00.000Z" },
-            409
-        )
+        const edit = { expectedContentHash: dod.contentHash, content: "New" }
         await patch(`/agent/dods/${dod.id}`, edit)
+        await patch(`/agent/dods/${dod.id}`, edit, 409)
         const row = await env.testKnex(DodsTableName).where({ name }).first()
         expect(row.content).toBe("New")
         expect(await env.fetchJson(`/agent/dods/${dod.id}/usage`)).toEqual({
@@ -124,7 +120,12 @@ describe("Agent content tools", { timeout: 10000 }, () => {
         const before = await env.getCount(RedirectsTableName)
         await post("/agent/site-redirects", { source: a, target: b })
         await post("/agent/site-redirects", { source: b, target: c }, 400)
-        await post("/agent/site-redirects", { source: "/", target: c }, 400)
+        for (const [source, target] of [
+            ["/", c],
+            ["/agent x", c],
+            [c, "//example.com/x"],
+        ])
+            await post("/agent/site-redirects", { source, target }, 400)
         expect(await env.getCount(RedirectsTableName)).toBe(before + 1)
         const { total } = await env.fetchJson(
             "/agent/site-redirects?search=agent-a"
@@ -200,6 +201,11 @@ describe("Agent content tools", { timeout: 10000 }, () => {
         await patch(`/agent/static-viz/${staticViz.id}`, {
             description: "Updated",
         })
+        await patch(
+            `/agent/static-viz/${staticViz.id}`,
+            { grapherSlug: "no-such-chart" },
+            400
+        )
         const found = await env.fetchJson("/agent/static-viz?search=updated")
         expect(found.total).toBe(1)
     })

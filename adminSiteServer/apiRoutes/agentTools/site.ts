@@ -17,9 +17,11 @@ import {
     search,
 } from "./defineTool.js"
 
-// The rules of the admin's site redirects form: no trailing slash
-const SOURCE_PATTERN = /^\/(?!\/).*[^/]$/
-const TARGET_PATTERN = /^\/$|^(https?:\/\/|\/).*[^/]$/
+// The rules of the admin's site redirects form (no trailing slash), and no
+// whitespace, which would break the line in the baked `_redirects` file, or
+// protocol-relative "//host" paths
+const SOURCE_PATTERN = /^\/(?!\/)\S*[^/\s]$/
+const TARGET_PATTERN = /^(\/|\/(?!\/)\S*[^/\s]|https?:\/\/\S*[^/\s])$/
 
 export const siteTools: AgentTool[] = [
     defineTool({
@@ -72,6 +74,8 @@ export const siteTools: AgentTool[] = [
         input: z.strictObject({
             limit: z.coerce.number().int().min(1).max(30).default(5),
         }),
+        // Holds no database connection while waiting for Buildkite
+        ownsTransactions: true,
         run: async ({ limit }) => ({
             // Local dev has no token, and so no deploys to list
             builds: BUILDKITE_API_ACCESS_TOKEN

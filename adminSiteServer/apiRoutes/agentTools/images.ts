@@ -54,7 +54,10 @@ const FILE_DESCRIPTION = "Path of the image file in your working directory"
 async function toImagePayload(filename: string, content: string) {
     const format = await sharp(Buffer.from(content, "base64"))
         .metadata()
-        .then((metadata) => metadata.format)
+        .then(({ format, compression }) =>
+            // AVIF and HEIC share a container, which we only accept for AVIF
+            format === "heif" && compression !== "av1" ? undefined : format
+        )
         .catch(() => undefined)
     const extensions = format ? EXTENSIONS_BY_FORMAT[format] : undefined
     if (!format || !extensions)
