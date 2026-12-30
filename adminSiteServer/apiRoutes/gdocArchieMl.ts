@@ -75,15 +75,18 @@ function readArchieMlBody(req: Request): string {
             `The request body must be the ArchieML text, sent with Content-Type: text/plain.`,
             400
         )
-    const text: string = req.body
+    assertWritableText(req.body)
+    return req.body
+}
 
+/** Refuses (400) text with a character Google strips on insert */
+export function assertWritableText(text: string): void {
     const unwritable = findUnwritableCharacter(text)
     if (unwritable)
         throw new JsonError(
             `Line ${unwritable.line} contains ${unwritable.codePoint}, which Google strips on insert. Remove it and send again.`,
             400
         )
-    return text
 }
 
 /**
@@ -186,28 +189,39 @@ export async function putGdocArchieMl(
 export async function createGdocArchieMl(
     req: Request,
     _res: HandlerResponse
-): Promise<{
+): Promise<CreatedGdoc> {
+    return createGdocFromArchieMl(() => readArchieMlBody(req), {
+        email: req.query.email,
+        folderId: req.query.folderId,
+    })
+}
+
+interface CreatedGdoc {
     id: string
     url: string
     revisionId: string
     readBack: ReadBack
     report: DocReport
-}> {
-    const email = req.query.email
+}
+
+export async function createGdocFromArchieMl(
+    readText: () => string,
+    params: { email: unknown; folderId?: unknown }
+): Promise<CreatedGdoc> {
+    const { email } = params
     if (!isShareableEmail(email))
         throw new JsonError(
             `The "email" query parameter must be the email address to share the new doc with.`,
             400
         )
-    const folderId =
-        req.query.folderId ?? (GDOCS_EDIT_GDOC_FOLDER_ID || undefined)
+    const folderId = params.folderId ?? (GDOCS_EDIT_GDOC_FOLDER_ID || undefined)
     if (!isDriveFolderId(folderId))
         throw new JsonError(
             `The "folderId" query parameter must be the id of the Drive folder to create the doc in (the part of the folder URL after /folders/). It can be left out when the server's .env sets GDOCS_EDIT_GDOC_FOLDER_ID.`,
             400
         )
 
-    const text = readArchieMlBody(req)
+    const text = readText()
 
     // Parse with the subclass enrichment, so text the admin can't load is
     // refused before anything is created. The doc doesn't exist yet, so parse
