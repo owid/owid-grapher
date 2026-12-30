@@ -26,7 +26,8 @@ export type GrapherConfigIngestResult =
 
 const ajv = new Ajv({ allErrors: true, strict: true, strictRequired: false })
 addFormats(ajv)
-const validateAgainstSchema = ajv.compile(readLatestGrapherSchema())
+export const latestGrapherSchema = readLatestGrapherSchema()
+const validateAgainstSchema = ajv.compile(latestGrapherSchema)
 
 export class GrapherConfigValidationError extends JsonError {
     constructor(public readonly issues: GrapherConfigValidationIssue[]) {

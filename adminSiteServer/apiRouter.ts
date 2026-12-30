@@ -1,6 +1,7 @@
 /* eslint @typescript-eslint/no-unused-vars: [ "warn", { argsIgnorePattern: "^(res|req)$" } ] */
 
 import express from "express"
+import { registerAgentRoutes } from "./apiRoutes/agentTools.js"
 import { TaggableType } from "@ourworldindata/types"
 import {
     getSlideshows,
@@ -749,6 +750,9 @@ getRouteWithROTransaction(
     "/gdocs-reference/bespoke-viz/usage.json",
     getBespokeVizUsage
 )
+
+// The allowlisted tools for agents, under /agent/
+registerAgentRoutes(apiRouter)
 
 // Deploy helpers
 apiRouter.get("/deploys.json", async () => ({
