@@ -50,7 +50,7 @@ workflows:
     '.github/workflows/update-regions.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.1.0'
-        - 'peter-evans/create-pull-request@v8.1.4'
+        - 'peter-evans/create-pull-request@v8.1.5'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -141,9 +141,9 @@ dependencies:
         uses:
             - 'leonsteinhaeuser/project-beta-automations@v2.0.1'
             - 'leonsteinhaeuser/project-beta-automations@v2.1.0'
-    'peter-evans/create-pull-request@v8.1.4':
-        ref: 'v8.1.4'
-        commit: 'sha1-197560e40247a4a511e4a792e6dbcfbcabd37b03'
+    'peter-evans/create-pull-request@v8.1.5':
+        ref: 'v8.1.5'
+        commit: 'sha1-e5b5aa8e18f676760a46ca8f5678522165749f77'
         owner_id: 18365890
         repo_id: 197176365
     'phntmxyz/pr_todo_checker@v1.2.0':
