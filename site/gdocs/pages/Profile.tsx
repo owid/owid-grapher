@@ -14,7 +14,7 @@ import { CitationSection } from "../components/CitationSection.js"
 import { LicenseSection } from "../components/LicenseSection.js"
 import { Byline } from "../components/Byline.js"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faBook } from "@fortawesome/free-solid-svg-icons"
+import { faQuoteRight } from "@fortawesome/free-solid-svg-icons"
 import { faCreativeCommons } from "@fortawesome/free-brands-svg-icons"
 import { SidebarTableOfContents } from "../../SidebarTableOfContents.js"
 
@@ -36,7 +36,7 @@ export function Profile({ content, publishedAt, slug, tags }: ProfileProps) {
             : content.toc
     const instantiatedEntity = content.instantiatedEntity
 
-    const { citationText, bibtex } = buildGdocCitation({
+    const { shortCitation, citationText, bibtex } = buildGdocCitation({
         authors: content.authors,
         title: content.title ?? "",
         publishedAt,
@@ -85,8 +85,8 @@ export function Profile({ content, publishedAt, slug, tags }: ProfileProps) {
                 )}
                 <div className="topic-page-header__cta-buttons col-start-11 span-cols-3 col-md-start-3 span-md-cols-10 span-sm-cols-12 col-sm-start-2">
                     <a href={`#${CITATION_ID}`}>
-                        <FontAwesomeIcon icon={faBook} />
-                        Cite this work
+                        <FontAwesomeIcon icon={faQuoteRight} />
+                        Cite
                     </a>
                     <a href={`#${LICENSE_ID}`}>
                         <FontAwesomeIcon icon={faCreativeCommons} />
@@ -105,6 +105,7 @@ export function Profile({ content, publishedAt, slug, tags }: ProfileProps) {
                 <Footnotes definitions={content.refs.definitions} />
             ) : null}
             <CitationSection
+                shortCitation={shortCitation}
                 citationText={citationText}
                 bibtex={bibtex}
                 description={CITATION_DESCRIPTION}

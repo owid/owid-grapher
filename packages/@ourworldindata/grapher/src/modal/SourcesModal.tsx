@@ -15,12 +15,13 @@ import {
     openLinkInNewTabAttrs,
     parseTimespan,
     excludeUndefined,
+    Url,
 } from "@ourworldindata/utils"
 import {
     IndicatorSources,
     IndicatorProcessing,
     SimpleMarkdownText,
-    DataCitation,
+    CitationOptions,
     OverlayHeader,
     CLOSE_BUTTON_WIDTH,
     CloseButton,
@@ -69,6 +70,8 @@ export interface SourcesModalManager {
     isInIFrame?: boolean
     isNarrow?: boolean
     fontSize?: number
+    canonicalUrl?: string
+    chartCitations?: { short: string; full: string; bibtex: string }
 }
 
 interface SourcesModalProps {
@@ -127,6 +130,15 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
 
     @computed private get modalPadding(): number {
         return 1.5 * (this.manager.fontSize ?? 16)
+    }
+
+    // The chart's link, without the query parameter that opens this tab
+    @computed private get citationUrl(): string | undefined {
+        const { canonicalUrl } = this.manager
+        if (!canonicalUrl) return undefined
+        return Url.fromURL(canonicalUrl).updateQueryParams({
+            overlay: undefined,
+        }).fullUrl
     }
 
     @computed private get editBaseUrl(): string | undefined {
@@ -248,6 +260,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
     }
 
     private renderSource({
+        showCitation = true,
         column,
         title,
         attribution,
@@ -257,6 +270,7 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
         title?: string
         attribution?: string
         timespan?: string
+        showCitation?: boolean
     }): React.ReactElement {
         return (
             <Source
@@ -269,6 +283,8 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
                     this.manager.isEmbeddedInADataPage ?? false
                 }
                 openLinksInNewTab={this.manager.isInIFrame}
+                citationUrl={this.citationUrl}
+                showCitation={showCitation}
             />
         )
     }
@@ -360,14 +376,31 @@ export class SourcesModal extends React.Component<SourcesModalProps> {
             (tab) => tab.label.key === this.activeTabKey
         )
 
+        const { chartCitations } = this.manager
         return (
             <>
+                {chartCitations && (
+                    <div className="sources-modal__cite">
+                        <CitationOptions
+                            label="Cite this chart"
+                            citations={{
+                                short: chartCitations.short,
+                                full: chartCitations.full,
+                                bibtex: chartCitations.bibtex,
+                            }}
+                        />
+                    </div>
+                )}
                 <p className="note-multiple-indicators">
                     This chart is composed of multiple indicators. Select an
                     indicator for more information.
                 </p>
                 {this.renderTabs()}
-                {activeTab && this.renderSource(activeTab)}
+                {activeTab &&
+                    this.renderSource({
+                        ...activeTab,
+                        showCitation: !chartCitations,
+                    })}
             </>
         )
     }
@@ -454,7 +487,7 @@ interface SourceContent {
     additionalInfo?: string
     hasFaqs: boolean
     sourcesForDisplay: DisplaySource[]
-    citations: { short: string; long: string }
+    citations: { short: string; long: string; bibtex: string }
 }
 
 interface SourceProps {
@@ -465,6 +498,8 @@ interface SourceProps {
     editBaseUrl?: string
     isEmbeddedInADataPage?: boolean
     openLinksInNewTab?: boolean
+    citationUrl?: string
+    showCitation?: boolean
 }
 
 @observer
@@ -475,7 +510,7 @@ export class Source extends React.Component<SourceProps> {
     }
 
     @computed private get content(): SourceContent {
-        return getSourceContent(this.props.column)
+        return getSourceContent(this.props.column, this.props.citationUrl)
     }
 
     @computed private get title(): string {
@@ -551,6 +586,10 @@ export class Source extends React.Component<SourceProps> {
     }
 
     override render(): React.ReactElement {
+        // The Cite panel takes the place of the "Source" row, which shows the
+        // same text
+        const showCitation =
+            this.props.showCitation !== false && !!this.content.citations.short
         return (
             <div className="source">
                 {this.renderTitle()}
@@ -562,7 +601,19 @@ export class Source extends React.Component<SourceProps> {
                         />
                     </div>
                 )}
+                {showCitation && (
+                    <div className="sources-modal__cite">
+                        <CitationOptions
+                            citations={{
+                                short: this.content.citations.short,
+                                full: this.content.citations.long,
+                                bibtex: this.content.citations.bibtex,
+                            }}
+                        />
+                    </div>
+                )}
                 <SourcesKeyDataTable
+                    showSource={!showCitation}
                     attribution={this.content.attribution}
                     owidProcessingLevel={this.content.owidProcessingLevel}
                     dateRange={this.timespan}
@@ -595,9 +646,6 @@ export class Source extends React.Component<SourceProps> {
                         </h3>
                         <IndicatorSources
                             sources={this.content.sourcesForDisplay}
-                            isEmbeddedInADataPage={
-                                this.props.isEmbeddedInADataPage
-                            }
                             openLinksInNewTab={this.props.openLinksInNewTab}
                         />
                     </>
@@ -608,13 +656,6 @@ export class Source extends React.Component<SourceProps> {
                 <IndicatorProcessing
                     descriptionProcessing={this.content.descriptionProcessing}
                     openLinksInNewTab={this.props.openLinksInNewTab}
-                />
-                <h3 className="heading heading--tight">
-                    How to cite this data:
-                </h3>
-                <DataCitation
-                    citationShort={this.content.citations.short}
-                    citationLong={this.content.citations.long}
                 />
             </div>
         )
@@ -647,7 +688,10 @@ const makeTabMergeKey = (label: string, column: CoreColumn): string => {
     ])
 }
 
-const getSourceContent = (column: CoreColumn): SourceContent => {
+const getSourceContent = (
+    column: CoreColumn,
+    citationUrl?: string
+): SourceContent => {
     const def: OwidColumnDef & { source: OwidSource } = {
         ...column.def,
         source: column.source,
@@ -692,6 +736,7 @@ const getSourceContent = (column: CoreColumn): SourceContent => {
             attributionShort: getAttributionShortFromVariable(def),
             titleVariant: def.presentation?.titleVariant,
             owidProcessingLevel: def.owidProcessingLevel,
+            citationUrl,
         }),
     }
 }

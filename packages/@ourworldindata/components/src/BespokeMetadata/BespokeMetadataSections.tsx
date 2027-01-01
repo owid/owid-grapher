@@ -82,12 +82,7 @@ export function BespokeMetadataSections({
             </MetadataBoxSection>
             <MetadataBoxSection title="Data sources">
                 {sources.length > 0 && (
-                    <IndicatorSources
-                        sources={sources}
-                        isEmbeddedInADataPage={false}
-                        hideReuseThisWorkText
-                        hideTeasers
-                    />
+                    <IndicatorSources sources={sources} hideTeasers />
                 )}
             </MetadataBoxSection>
             <MetadataBoxSection

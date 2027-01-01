@@ -4,8 +4,8 @@ import {
     SimpleMarkdownText,
     IndicatorSources,
     ExpandableToggle,
-    CodeSnippet,
-    makeSource,
+    CitationOptions,
+    type CitationFormat,
     INDICATOR_PROCESSING_SECTION_ID,
     REUSE_THIS_WORK_SECTION_ID,
     MetadataBoxExpander,
@@ -13,8 +13,6 @@ import {
     MetadataBoxSection,
     MetadataBoxKeyData,
     MetadataBoxKeyDataRow,
-    MetadataBoxReuseNotice,
-    ChartLicenseNotice,
     makeDateRange,
     makeDateRangeLabel,
     makeLastUpdated,
@@ -22,6 +20,8 @@ import {
     getHeadingId,
 } from "@ourworldindata/components"
 import {
+    CHART_LICENSES,
+    DEFAULT_CHART_LICENSE,
     ArchiveContext,
     DataPageDataV2,
     FaqEntryData,
@@ -31,7 +31,6 @@ import {
 import cx from "clsx"
 import { useEffect, useRef } from "react"
 import {
-    formatAttributions,
     prepareSourcesForDisplay,
     getIndicatorCitations,
     spansToUnformattedPlainText,
@@ -144,12 +143,13 @@ function IndicatorDataDetails({
 function IndicatorFaqs({
     descriptionProcessing,
     faqEntries,
+    license,
 }: {
     descriptionProcessing: string | undefined
     faqEntries: FaqEntryData | undefined
-}): React.ReactElement | null {
+    license?: LicenseOption
+}): React.ReactElement {
     const faqQuestions = groupFaqsByQuestion(faqEntries?.faqs ?? [])
-    if (!descriptionProcessing && faqQuestions.length === 0) return null
 
     return (
         <MetadataBoxSection
@@ -198,6 +198,7 @@ function IndicatorFaqs({
                     }
                 />
             ))}
+            <IndicatorReuseQuestion license={license} />
         </MetadataBoxSection>
     )
 }
@@ -251,7 +252,6 @@ function IndicatorDataSources({
                 retrievedFromTrackNote="retrieved_from"
                 descriptionTrackNote="source_link"
                 dodTrackNote="data_sources"
-                hideReuseThisWorkText
                 hideTeasers
                 onSourceToggle={(_source, index, isOpen) =>
                     analytics.logExpandableToggle(
@@ -264,146 +264,70 @@ function IndicatorDataSources({
     )
 }
 
-function CitationSnippet({
-    citation,
-    trackingContext,
+// The citation in several formats, opening on the short one. Old links to the
+// removed "How to cite" section (#reuse-this-work) land here.
+function IndicatorCitation({
+    citations,
 }: {
-    citation: string
-    trackingContext: string
+    citations: Partial<Record<CitationFormat, string>>
 }): React.ReactElement {
     return (
-        <CodeSnippet
-            code={citation}
-            theme="light"
-            useMarkdown={true}
-            onCopy={() =>
-                analytics.logSiteClick("copy_citation", trackingContext)
-            }
-        />
-    )
-}
-
-function IndicatorCitations({
-    datapageData,
-    canonicalUrl,
-    archiveContext,
-}: {
-    datapageData: DataPageDataV2
-    canonicalUrl: string
-    archiveContext: ArchiveContext | undefined
-}): React.ReactElement | null {
-    const {
-        short: citationShort,
-        long: citationLong,
-        datapage: citationDatapage,
-    } = getIndicatorCitations({
-        indicatorTitle: datapageData.title,
-        origins: datapageData.origins,
-        source: datapageData.source,
-        attributions: datapageData.attributions,
-        attributionShort: datapageData.attributionShort,
-        titleVariant: datapageData.titleVariant,
-        owidProcessingLevel: datapageData.owidProcessingLevel,
-        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
-        archivalDate: archiveContext?.archivalDate,
-        primaryTopic: datapageData.primaryTopic,
-    })
-
-    if (!citationShort && !citationLong) return null
-    return (
-        <MetadataBoxSection
-            title="How to cite"
-            // The old layout's id, which existing links still use
+        <div
+            className="indicator-metadata-box__cite"
             id={REUSE_THIS_WORK_SECTION_ID}
         >
-            {citationDatapage && (
-                <ExpandableToggle
-                    label="How to cite this page"
-                    content={
-                        <>
-                            <p>
-                                To cite this page overall, including any
-                                descriptions, FAQs or explanations of the data
-                                authored by Our World in Data, please use the
-                                following citation:
-                            </p>
-                            <CitationSnippet
-                                citation={citationDatapage}
-                                trackingContext="citation_page"
-                            />
-                        </>
-                    }
-                    onToggle={(isOpen) =>
-                        analytics.logExpandableToggle(
-                            "how_to_cite_page",
-                            isOpen
-                        )
-                    }
-                />
-            )}
-            {citationShort && (
-                <ExpandableToggle
-                    label="How to cite this data"
-                    content={
-                        <>
-                            <p>
-                                If you have limited space (e.g. in data
-                                visualizations), you can use this abbreviated
-                                in-line citation:
-                            </p>
-                            <CitationSnippet
-                                citation={citationShort}
-                                trackingContext="citation_data_short"
-                            />
-                            {citationLong && (
-                                <>
-                                    <p>Full citation</p>
-                                    <CitationSnippet
-                                        citation={citationLong}
-                                        trackingContext="citation_data_full"
-                                    />
-                                </>
-                            )}
-                        </>
-                    }
-                    onToggle={(isOpen) =>
-                        analytics.logExpandableToggle(
-                            "how_to_cite_data",
-                            isOpen
-                        )
-                    }
-                />
-            )}
-        </MetadataBoxSection>
+            <CitationOptions
+                citations={citations}
+                onCopy={(format) =>
+                    analytics.logSiteClick(
+                        "copy_citation",
+                        `citation_cite_button_${format}`
+                    )
+                }
+            />
+        </div>
     )
 }
 
-function IndicatorFinePrint({
+function IndicatorReuseQuestion({
     license,
 }: {
     license?: LicenseOption
 }): React.ReactElement {
+    const ccBy = CHART_LICENSES[DEFAULT_CHART_LICENSE]
+    const chartLicense =
+        license && license !== DEFAULT_CHART_LICENSE
+            ? CHART_LICENSES[license]
+            : undefined
     return (
-        <MetadataBoxSection className="indicator-metadata-box__reuse-notice">
-            <p>
-                All data and visualizations on Our World in Data rely on
-                original data providers. We process this data, for example by
-                standardizing country names and world region definitions,
-                converting units, calculating derived indicators such as per
-                capita measures, as well as adding or adapting indicator
-                metadata. You can{" "}
-                <a
-                    href="https://docs.owid.io/projects/etl/"
-                    data-track-note="data_pipeline_link"
-                >
-                    read about our data pipeline
-                </a>
-                , which includes all the code we use to process the data.
-            </p>
-            <MetadataBoxReuseNotice>
-                <ChartLicenseNotice license={license} />
-            </MetadataBoxReuseNotice>
-        </MetadataBoxSection>
+        <ExpandableToggle
+            label="Can I reuse the content on this page?"
+            content={
+                <p>
+                    {chartLicense && (
+                        <>
+                            The chart on this page is an exception: it is
+                            licensed under{" "}
+                            <a href={chartLicense.url}>
+                                {chartLicense.name} 4.0
+                            </a>
+                            , as its data producer requires.{" "}
+                        </>
+                    )}
+                    Unless otherwise stated, the charts, text, and data produced
+                    by Our World in Data are licensed under{" "}
+                    <a href={ccBy.url}>CC BY 4.0</a>. You may reuse them for any
+                    purpose, provided that you give appropriate credit and
+                    comply with the license terms. Data from third-party
+                    producers remains subject to their own license terms, which
+                    may be more restrictive. Please check and follow those
+                    terms, and cite the producers appropriately.
+                </p>
+            }
+            onToggle={(isOpen) =>
+                analytics.logExpandableToggle("reuse_content", isOpen)
+            }
+        />
     )
 }
 
@@ -426,13 +350,17 @@ export default function IndicatorMetadataBox({
     const owners = datapageData.owners?.[0]?.owners ?? []
 
     const descriptionProcessing = datapageData.descriptionProcessing?.trim()
-    const attribution = formatAttributions(datapageData.attributions ?? [])
-    const sourceString = makeSource({
-        attribution,
+
+    const citations = getIndicatorCitations({
+        indicatorTitle: datapageData.title,
+        origins: datapageData.origins,
+        source: datapageData.source,
+        attributions: datapageData.attributions ?? [],
+        attributionShort: datapageData.attributionShort,
+        titleVariant: datapageData.titleVariant,
         owidProcessingLevel: datapageData.owidProcessingLevel,
-        processingId: descriptionProcessing
-            ? INDICATOR_PROCESSING_SECTION_ID
-            : null,
+        citationUrl: archiveContext?.archiveUrl ?? canonicalUrl,
+        archivalDate: archiveContext?.archivalDate,
     })
 
     // Only the start of a long descriptionKey is shown above the fold; the
@@ -504,15 +432,16 @@ export default function IndicatorMetadataBox({
                         />
                     </MetadataBoxKeyDataRow>
                 )}
-                {sourceString && (
-                    <MetadataBoxKeyDataRow
-                        label="Data source"
-                        labelClassName="metadata-box-key-data__key--source"
-                    >
-                        {sourceString}
-                    </MetadataBoxKeyDataRow>
-                )}
             </MetadataBoxKeyData>
+            {citations.short && (
+                <IndicatorCitation
+                    citations={{
+                        short: citations.short,
+                        full: citations.long,
+                        bibtex: citations.bibtex,
+                    }}
+                />
+            )}
             <MetadataBoxExpander
                 className={cx({
                     "indicator-metadata-box__expander--has-preview":
@@ -555,15 +484,10 @@ export default function IndicatorMetadataBox({
                 <IndicatorFaqs
                     descriptionProcessing={descriptionProcessing}
                     faqEntries={faqEntries}
+                    license={datapageData.license}
                 />
                 <IndicatorProducerDocs datapageData={datapageData} />
                 <IndicatorDataSources datapageData={datapageData} />
-                <IndicatorCitations
-                    datapageData={datapageData}
-                    canonicalUrl={canonicalUrl}
-                    archiveContext={archiveContext}
-                />
-                <IndicatorFinePrint license={datapageData.license} />
             </MetadataBoxExpander>
         </div>
     )

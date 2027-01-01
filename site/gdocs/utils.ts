@@ -355,7 +355,7 @@ export function buildGdocCitation({
     slug: string
     canonicalUrl: string
     archivalPhrase?: string
-}): { citationText: string; bibtex: string } {
+}): { shortCitation: string; citationText: string; bibtex: string } {
     const shortPageCitation = getShortPageCitation(authors, title, publishedAt)
     const citationText = `${shortPageCitation} Published online at OurWorldinData.org. Retrieved from: '${canonicalUrl}' [Online Resource]${archivalPhrase ? ` ${archivalPhrase}` : ""}`
 
@@ -367,7 +367,7 @@ export function buildGdocCitation({
     note = {${canonicalUrl}}
 }`
 
-    return { citationText, bibtex }
+    return { shortCitation: shortPageCitation, citationText, bibtex }
 }
 
 /**
